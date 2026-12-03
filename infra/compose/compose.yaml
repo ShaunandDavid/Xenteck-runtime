@@ -1,0 +1,40 @@
+services:
+  runtime:
+    image: xenteck-runtime:local
+    build:
+      context: ../..
+      dockerfile: infra/compose/Dockerfile
+    ports:
+      - "127.0.0.1:${XENTECK_PORT:-8765}:8765"
+    volumes:
+      - control-state:/var/lib/xenteck/state
+      - workspace:/var/lib/xenteck/workspace
+      - workflows:/var/lib/xenteck/workflows
+      - type: bind
+        source: ${XENTECK_TOKEN_FILE:?Create a private token file and set XENTECK_TOKEN_FILE}
+        target: /run/xenteck-secrets/operator-token
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:mode=1777"]
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    networks: [isolated]
+    healthcheck:
+      test: ["CMD","python","/opt/xenteck/container_app.py","--health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  isolated:
+    internal: true
+
+volumes:
+  control-state:
+  workspace:
+  workflows:

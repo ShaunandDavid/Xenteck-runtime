@@ -1,0 +1,17 @@
+# Local Compose fixture
+
+The Compose package builds the operator console and runtime from locked npm/Python packages. The default development image uses a simulated provider and persistent SQLite so it needs no model weights, GPU, hosted inference or database setup. PostgreSQL remains separately supported for operators who configure it; this Compose fixture does not install a PostgreSQL server.
+
+On a local Linux host (or a configured Docker-backed WSL2 environment), put a dedicated token file in a private host directory that the container cannot browse. Keep the directory mode 0700, and make the single token file readable by UID 10001 inside the explicitly mounted file (mode 0444 inside a private parent is a portable test fixture).
+
+```bash
+private="$(mktemp -d)"
+export XENTECK_TOKEN_FILE="$private/operator-token"
+python -c 'import secrets; print(secrets.token_urlsafe(48))' > "$XENTECK_TOKEN_FILE"
+chmod 0444 "$XENTECK_TOKEN_FILE"
+docker compose -f infra/compose/compose.yaml up -d --build --wait
+```
+
+The console is local at `http://127.0.0.1:8765/console/`. Supply the token in the console; do not put it in the URL, environment committed to Git, or a chat. The runtime container runs as UID 10001 with a read-only root, no added capabilities, an internal network and a host loopback-only port. Three named volumes preserve the task database, standalone workspaces and isolated workflow workspaces across recreation. Keep the volumes together for backup and restore. Do not run `docker compose down -v` against data you want to keep.
+
+The CI smoke fixture uses a disposable project and tests boot, auth, console serving and task persistence after a container is recreated. Pin base image digests and test off-host backups, optional PostgreSQL deployment, private remote access/TLS and disaster recovery separately before a release.

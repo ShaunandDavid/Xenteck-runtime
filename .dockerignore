@@ -1,0 +1,11 @@
+.git
+.venv
+**/__pycache__
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+*.sqlite*
+.env
+docs/MASTER_PLAN.md
+state/
