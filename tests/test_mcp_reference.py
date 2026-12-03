@@ -44,8 +44,8 @@ class ReferenceFixture(unittest.IsolatedAsyncioTestCase):
         self.assertIn("fixture setup", first["text"])
         self.assertTrue(first["source"].endswith("/manual"))
         self.assertEqual(first, await peer.request("read", "manual"))
-        rendered = await peer.request("prompt", "compare", {"part": "OP20 \$symbol"})
-        self.assertIn("OP20 \$symbol", rendered["text"])
+        rendered = await peer.request("prompt", "compare", {"part": "OP20 $symbol"})
+        self.assertIn("OP20 $symbol", rendered["text"])
         self.assertIn("does not grant permissions", rendered["text"])
         with self.assertRaises(PermissionError):
             await peer.request("read", "extra")

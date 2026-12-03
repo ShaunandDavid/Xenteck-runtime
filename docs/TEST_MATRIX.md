@@ -74,3 +74,5 @@ Four Textual tests exercised startup/help, task start from keyboard input, exact
 
 ### MCP reference catalogs
 Four new checks exercised an actual stdio peer and CLI consumer, SDK-level authenticated HTTP reads/prompts, reconnection, explicit allowlists on both sides, invalid arguments, excluded general file access, denied protected paths and bounded payloads. The live socket smoke test now reads and reconnects to a catalog resource in addition to the original tool call.
+
+[Live loopback CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47197577250/job/144579868209) passed the SDK reference read and reconnect over a real local socket. The ordinary locked suite discovered 112 tests and passed 82 with 30 service-dependent skips; the socket smoke runs separately in that job.
