@@ -30,34 +30,40 @@ class LocalPeer:
         async with asyncio.timeout(self.timeout):
             async with stdio_client(params) as (reader, writer):
                 async with ClientSession(reader, writer) as session:
-                    await session.initialize()
-                    tools = await session.list_tools()
-                    found = next((tool for tool in tools.tools if tool.name == name), None)
-                    if found is None:
-                        failure = "approved MCP tool is unavailable"
-                    else:
-                        schema = found.inputSchema
-                        fields = schema.get("properties", {})
-                        # Support the bounded string-only subset. Reject schemas that require other types.
-                        if (not isinstance(arguments, dict) or set(arguments) != set(schema.get("required", ()))
-                            or any(key not in fields or fields[key].get("type") != "string"
-                                   or not isinstance(value, str) or len(value.encode()) > 1024
-                                   for key, value in arguments.items())):
-                            failure = "tool arguments outside supported schema"
-                        else:
-                            result = await session.call_tool(name, arguments)
-                            if result.isError:
-                                failure = "MCP tool reported an error"
-                            elif len(result.model_dump_json().encode()) > 80_000:
-                                failure = "MCP output exceeds limit"
+                    failure,result=await approved_call(session,name,arguments)
         if failure:
             raise ValueError(failure)
         return result
 
 
-def create_server(workspace):
+async def approved_call(session,name,arguments):
+    failure,result=None,None
+    await session.initialize()
+    tools = await session.list_tools()
+    found = next((tool for tool in tools.tools if tool.name == name), None)
+    if found is None:
+        failure = "approved MCP tool is unavailable"
+    else:
+        schema = found.inputSchema
+        fields = schema.get("properties", {})
+        # Support the bounded string-only subset. Reject schemas that require other types.
+        if (not isinstance(arguments, dict) or set(arguments) != set(schema.get("required", ()))
+            or any(key not in fields or fields[key].get("type") != "string"
+                   or not isinstance(value, str) or len(value.encode()) > 1024
+                   for key, value in arguments.items())):
+            failure = "tool arguments outside supported schema"
+        else:
+            result = await session.call_tool(name, arguments)
+            if result.isError:
+                failure = "MCP tool reported an error"
+            elif len(result.model_dump_json().encode()) > 80_000:
+                failure = "MCP output exceeds limit"
+    return failure,result
+
+
+def create_server(workspace, **options):
     root = Workspace(workspace)
-    peer = FastMCP("XenTeck workspace")
+    peer = FastMCP("XenTeck workspace",**options)
 
     @peer.tool()
     async def read_text(path: str) -> str:
