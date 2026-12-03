@@ -7,6 +7,7 @@ import selectors
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from xenteck.engine import Engine
@@ -86,6 +87,25 @@ class WorkerScenarios:
         self.assertTrue(any("manual reconciliation" in e["payload"].get("code", "")
                             for e in self.ledger.events(task) if e["kind"] == "failure"))
 
+    async def test_expired_approval_resumes_as_denied_without_writing(self):
+        identity = self.work.identity()
+        state = State(self.ledger)
+        provider = ScriptedProvider({
+            0: (ModelEvent("tool", call=ToolCall("file.write", {"path": "expired", "text": "no"})),
+                ModelEvent("done")),
+            1: (ModelEvent("text", "Action expired"), ModelEvent("done")),
+        })
+        engine = Engine(self.ledger, ProviderRegistry({"fixture": provider}), Broker(self.work.specs()),
+                        workspace=identity)
+        task = self.ledger.create("do not write after expiry", scopes=("files:write",), workspace=identity)
+        state.schedule(task, 0)
+        self.assertEqual((await once(state, engine))["outcome"], "WAITING_OPERATOR")
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE approval SET expires=? WHERE task_id=?", (time.time() - 1, task))
+        self.assertEqual((await once(state, engine))["outcome"], "DONE")
+        self.assertFalse((self.work.root / "expired").exists())
+        self.assertTrue(any(e["kind"] == "tool_denied" for e in self.ledger.events(task)))
+
     async def test_limits_claims_to_matching_workspace_profile_and_tool_catalog(self):
         state = State(self.ledger, clock=lambda: 100)
         identity = self.work.identity()
@@ -131,7 +151,7 @@ class WorkerCLI(unittest.TestCase):
 
             def start():
                 proc = subprocess.Popen(base + ["worker-run", "--poll-seconds", "0.2"],
-                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
                 self.addCleanup(kill, proc)
                 self.assertEqual(line(proc)["worker"], "ready")
                 return proc
