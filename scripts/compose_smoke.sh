@@ -5,6 +5,11 @@ config="$(cd "$(dirname "$0")/.." && pwd)/infra/compose/compose.yaml"
 project="xenteck-smoke-${GITHUB_RUN_ID:-$$}"
 scratch="$(mktemp -d)"
 cleanup() {
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    docker compose -f "$config" -p "$project" ps || true
+    docker compose -f "$config" -p "$project" logs --tail=30 || true
+  fi
   docker compose -f "$config" -p "$project" down -v >/dev/null || true
   rm -rf "$scratch"
 }
@@ -17,9 +22,16 @@ docker compose -f "$config" -p "$project" up -d --build --wait --wait-timeout 90
 export XENTECK_SMOKE_URL="http://127.0.0.1:$XENTECK_PORT"
 export XENTECK_SMOKE_HEADERS="$XENTECK_TOKEN_FILE"
 runtime="$(docker compose -f "$config" -p "$project" ps -q runtime)"
-test "$(docker inspect --format '{{.Config.User}}' "$runtime")" = "10001:10001"
-test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$runtime")" = "true"
-test "$(docker compose -f "$config" -p "$project" port runtime 8765)" = "127.0.0.1:$XENTECK_PORT"
+docker inspect --format '{{json .Config.User}} {{json .HostConfig.ReadonlyRootfs}} {{json .HostConfig.PortBindings}}' "$runtime"
+docker inspect "$runtime" | python -c '
+import json,os,sys
+runtime=json.load(sys.stdin)[0]
+assert runtime["Config"]["User"]=="10001:10001", runtime["Config"]["User"]
+host=runtime["HostConfig"]
+assert host["ReadonlyRootfs"] is True
+binding=host["PortBindings"]["8765/tcp"]
+assert binding==[{"HostIp":"127.0.0.1","HostPort":os.environ["XENTECK_PORT"]}], binding
+'
 existing="$(python - <<'PY'
 import json,os,pathlib,urllib.request
 url=os.environ["XENTECK_SMOKE_URL"]
