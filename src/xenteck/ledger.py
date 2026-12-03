@@ -6,6 +6,7 @@ from time import time
 from uuid import uuid4
 
 TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
+LIVE_REVIEW_SCOPE = "review:live"
 TRANSITIONS = {
     "NEW": {"PLANNING", "CANCELLED"},
     "PLANNING": {"RUNNING", "FAILED", "CANCELLED"},
@@ -137,14 +138,27 @@ class Ledger:
             return "expired"
         return row["decision"] or "pending"
 
-    def approve(self, task_id, operation, decision, actor, *, use_until=None):
-        now = time()
+    def approve(self, task_id, operation, decision, actor):
+        return self._decide_approval(task_id, operation, decision, actor)
+
+    def _approve_live(self, task_id, operation, decision, actor, *, use_until):
+        # Trusted caller: HumanReview, after authenticating and verifying the complete proof.
+        if not 0 < use_until - time() <= 120:
+            raise Conflict("approval proof is no longer live")
+        return self._decide_approval(task_id, operation, decision, actor, live_deadline=use_until)
+
+    def _decide_approval(self, task_id, operation, decision, actor, *, live_deadline=None):
         if decision not in {"allow", "deny"} or not actor:
             raise ValueError("invalid approval")
-        deadline = 253402300799 if use_until is None else use_until
-        if not now < deadline <= 253402300799:
-            raise Conflict("approval proof is no longer live")
+        deadline = 253402300799 if live_deadline is None else live_deadline
         with self.transaction() as db:
+            now = time()
+            task = db.execute("SELECT scopes FROM task WHERE id=?", (task_id,)).fetchone()
+            if (task and decision == "allow" and live_deadline is None
+                    and LIVE_REVIEW_SCOPE in json.loads(task["scopes"])):
+                raise Conflict("this task requires fresh signed human review")
+            if not now < deadline <= 253402300799:
+                raise Conflict("approval proof is no longer live")
             changed = db.execute("""UPDATE approval SET decision=?, actor=?,
                  expires=CASE WHEN ? < expires THEN ? ELSE expires END
                  WHERE task_id=? AND operation=?

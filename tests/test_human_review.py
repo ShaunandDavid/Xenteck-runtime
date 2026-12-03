@@ -14,7 +14,7 @@ except ImportError:
     Ed25519PrivateKey = None
 
 from xenteck.engine import Engine
-from xenteck.ledger import Ledger
+from xenteck.ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import Broker
 from xenteck.state import State
@@ -39,7 +39,7 @@ class FixtureReviewAdapter:
 
 
 class ReviewScenarios:
-    async def pending(self):
+    async def pending(self, *, protected=False):
         self.telegram = FixtureReviewAdapter("telegram", "fixture-local-user", Ed25519PrivateKey.generate())
         self.brain = FixtureReviewAdapter("mcp-brain", "fixture-local-user", Ed25519PrivateKey.generate())
         self.identity = self.workspace.identity()
@@ -49,7 +49,8 @@ class ReviewScenarios:
             1: (ModelEvent("text", "Finished"), ModelEvent("done")),
         })
         self.providers = ProviderRegistry({"fixture": self.provider})
-        self.task = self.ledger.create("Apply the approved fixture", scopes=("files:write",), workspace=self.identity)
+        scopes = ("files:write", LIVE_REVIEW_SCOPE) if protected else ("files:write",)
+        self.task = self.ledger.create("Apply the approved fixture", scopes=scopes, workspace=self.identity)
         self.queue = State(self.ledger)
         self.queue.schedule(self.task, 0)
         self.engine = Engine(self.ledger, self.providers, Broker(self.workspace.specs()), workspace=self.identity)
@@ -60,7 +61,9 @@ class ReviewScenarios:
         self.review = HumanReview(self.ledger, self.enrollment)
 
     async def test_exact_live_authorization_releases_queue_and_second_channel_cannot_replay(self):
-        await self.pending()
+        await self.pending(protected=True)
+        with self.assertRaisesRegex(Conflict, "fresh signed human"):
+            self.ledger.approve(self.task, self.operation, "allow", "telegram:fixture-local-user")
         a, proposed = self.review.issue(self.telegram.principal, self.task, self.operation)
         b, _ = self.review.issue(self.brain.principal, self.task, self.operation)
         self.assertEqual(proposed, {"name": "file.write", "arguments": {"path": "change.txt", "text": "reviewed"}})
@@ -130,6 +133,12 @@ class ReviewScenarios:
         self.assertEqual(deadline, live.expires_at)
         with self.ledger.transaction() as db:
             db.execute("UPDATE approval SET expires=? WHERE task_id=?", (time.time() - 1, self.task))
+        self.assertEqual((await once(self.queue, self.engine))["outcome"], "DONE")
+        self.assertFalse((self.workspace.root / "change.txt").exists())
+
+    async def test_protected_task_still_accepts_a_local_denial(self):
+        await self.pending(protected=True)
+        self.ledger.approve(self.task, self.operation, "deny", "fixture-local-operator")
         self.assertEqual((await once(self.queue, self.engine))["outcome"], "DONE")
         self.assertFalse((self.workspace.root / "change.txt").exists())
 

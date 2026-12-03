@@ -134,10 +134,10 @@ class HumanReview:
             if (operation != proof.operation
                     or sha256(_canonical(proposal)).hexdigest() != proof.proposal_sha256):
                 raise ReviewDenied("operation changed; review it again")
-            # Ledger.approve performs the same atomic, exact pending check as the local console.
+            # The same ledger performs the atomic, exact pending check used by the local console.
             # The accepted grant itself cannot outlive the live proof.
             try:
-                self._ledger.approve(proof.task, proof.operation, decision,
+                self._ledger._approve_live(proof.task, proof.operation, decision,
                                      f"{actor.channel}:{actor.subject}", use_until=proof.expires_at)
             except Conflict:
                 raise ReviewDenied("operation is no longer open for review") from None

@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 from .engine import Engine
-from .ledger import Conflict, Ledger
+from .ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
 from .models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from .ollama import OllamaProvider
 from .policy import Broker
@@ -95,6 +95,8 @@ def main(argv=None):
     start = sub.add_parser("start")
     start.add_argument("prompt")
     start.add_argument("--allow-file-write", action="store_true")
+    start.add_argument("--require-live-review", action="store_true",
+                       help="Require signed human proof for approval-gated actions")
     start.add_argument("--memory-scope", help="Explicitly allow relevant memory from one private scope")
     start.add_argument("--queue-only", action="store_true")
     start.add_argument("--max-turns", default=8, type=int)
@@ -190,6 +192,8 @@ def main(argv=None):
                 scopes.append("git:read")
             if args.allow_file_write and workspace:
                 scopes.append("files:write")
+            if args.require_live_review:
+                scopes.append(LIVE_REVIEW_SCOPE)
             task_id = ledger.create(args.prompt, profile="local" if args.local_model else "fixture",
                                     max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace)
             if not args.queue_only:

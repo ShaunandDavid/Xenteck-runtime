@@ -66,3 +66,5 @@ The expiry case additionally checks that waking an expired approval resumes as a
 
 ### Shared human-review proof
 Synthetic Telegram and MCP brain identities exercised the same explicit public-key challenge and queue. Local cases cover forged/mismatched actor/signature/decision, workspace confinement, expiry, broker restart, exact write only after approval, audit without proof material, and only one winner between ingress instances. The live PostgreSQL job reruns all cases on the same transactional ledger.
+
+Protected-task fixtures additionally verify a copied actor label or normal operator approval cannot grant the action, and that an operator can still deny and resume without a write.
