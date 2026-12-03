@@ -4,8 +4,6 @@ services:
     build:
       context: ../..
       dockerfile: infra/compose/Dockerfile
-    ports:
-      - "127.0.0.1:${XENTECK_PORT:-8765}:8765"
     volumes:
       - control-state:/var/lib/xenteck/state
       - workspace:/var/lib/xenteck/workspace
@@ -30,7 +28,28 @@ services:
       timeout: 3s
       retries: 10
 
+  console-gateway:
+    image: nginx:stable-alpine
+    entrypoint: ["/usr/sbin/nginx","-g","daemon off;"]
+    user: "101:101"
+    depends_on:
+      runtime:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${XENTECK_PORT:-8765}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - type: bind
+        source: ./nginx.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+    networks: [host-gateway, isolated]
+
 networks:
+  host-gateway: {}
   isolated:
     internal: true
 

@@ -22,40 +22,60 @@ docker compose -f "$config" -p "$project" up -d --build --wait --wait-timeout 90
 export XENTECK_SMOKE_URL="http://127.0.0.1:$XENTECK_PORT"
 export XENTECK_SMOKE_HEADERS="$XENTECK_TOKEN_FILE"
 runtime="$(docker compose -f "$config" -p "$project" ps -q runtime)"
-docker inspect --format '{{json .Config.User}} {{json .HostConfig.ReadonlyRootfs}} {{json .HostConfig.PortBindings}}' "$runtime"
-docker inspect "$runtime" | python -c '
+gateway="$(docker compose -f "$config" -p "$project" ps -q console-gateway)"
+docker inspect "$runtime" "$gateway" | python -c '
 import json,os,sys
-runtime=json.load(sys.stdin)[0]
-assert runtime["Config"]["User"]=="10001:10001", runtime["Config"]["User"]
-host=runtime["HostConfig"]
-assert host["ReadonlyRootfs"] is True
-binding=host["PortBindings"]["8765/tcp"]
+runtime,gateway=json.load(sys.stdin)
+assert runtime["Config"]["User"]=="10001:10001"
+assert gateway["Config"]["User"]=="101:101"
+assert runtime["HostConfig"]["ReadonlyRootfs"] is True
+assert gateway["HostConfig"]["ReadonlyRootfs"] is True
+assert not runtime["HostConfig"]["PortBindings"]
+networks=runtime["NetworkSettings"]["Networks"]
+assert len(networks)==1 and next(iter(networks)).endswith("_isolated")
+binding=gateway["HostConfig"]["PortBindings"]["8080/tcp"]
 assert binding==[{"HostIp":"127.0.0.1","HostPort":os.environ["XENTECK_PORT"]}], binding
 '
 existing="$(python - <<'PY'
-import json,os,pathlib,urllib.request
+import json,os,pathlib,time,urllib.request
 url=os.environ["XENTECK_SMOKE_URL"]
 token=pathlib.Path(os.environ["XENTECK_SMOKE_HEADERS"]).read_text().strip()
+opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 for route in ("/console/","/health"):
     request=urllib.request.Request(url+route,headers={"Authorization":"Bearer "+token})
-    with urllib.request.urlopen(request,timeout=5) as reply:
-        assert reply.status==200
+    for attempt in range(20):
+        try:
+            with opener.open(request,timeout=2) as reply:
+                assert reply.status==200
+            break
+        except OSError:
+            if attempt==19:
+                raise
+            time.sleep(.5)
 req=urllib.request.Request(url+"/tasks",data=b'{"prompt":"persist across container replacement"}',
      headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"},method="POST")
-with urllib.request.urlopen(req,timeout=5) as reply:
+with opener.open(req,timeout=5) as reply:
     print(json.load(reply)["id"])
 PY
 )"
 export XENTECK_WORKFLOW_TEST_ID="$existing"
 docker compose -f "$config" -p "$project" up -d --no-build --force-recreate --wait --wait-timeout 90
 python - <<'PY'
-import json,os,pathlib,urllib.request
+import json,os,pathlib,time,urllib.request
 token=pathlib.Path(os.environ["XENTECK_SMOKE_HEADERS"]).read_text().strip()
 task=os.environ["XENTECK_WORKFLOW_TEST_ID"]
 request=urllib.request.Request(os.environ["XENTECK_SMOKE_URL"]+"/tasks/"+task,
                                headers={"Authorization":"Bearer "+token})
-with urllib.request.urlopen(request,timeout=5) as reply:
-    row=json.load(reply)
+opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+for attempt in range(20):
+    try:
+        with opener.open(request,timeout=2) as reply:
+            row=json.load(reply)
+        break
+    except OSError:
+        if attempt==19:
+            raise
+        time.sleep(.5)
 assert row["id"]==task and row["state"]=="NEW"
 print("Container recreated and persisted task reopened.")
 PY
