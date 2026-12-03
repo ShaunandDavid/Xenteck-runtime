@@ -1,0 +1,83 @@
+"""Local operator CLI for persisted workflow plans."""
+import argparse
+import asyncio
+import json
+import os
+
+from .cli import status
+from .ledger import Conflict, Ledger
+from .profiles import load_profiles, read_json
+from .workflow import Node, Workflow
+
+
+def load_nodes(path):
+    items=read_json(path,64*1024)
+    if not isinstance(items,list) or not all(isinstance(item,dict) for item in items):
+        raise ValueError("workflow plan must be a JSON array of node objects")
+    return tuple(Node(**item) for item in items)
+
+
+def main(argv=None):
+    os.umask(0o077)
+    parser=argparse.ArgumentParser(description="Manage local workflows and their operator approval gates")
+    backend=parser.add_mutually_exclusive_group(required=True)
+    backend.add_argument("--db")
+    backend.add_argument("--postgres",action="store_true")
+    parser.add_argument("--workspaces",required=True)
+    parser.add_argument("--profiles",required=True)
+    parser.add_argument("--allow-local-model",action="store_true")
+    sub=parser.add_subparsers(dest="command",required=True)
+    create=sub.add_parser("create")
+    create.add_argument("plan")
+    create.add_argument("--parallel",type=int,default=2)
+    create.add_argument("--due",type=float)
+    for name in ("inspect","run-once","cancel"):
+        sub.add_parser(name).add_argument("workflow")
+    for name in ("resume","approve"):
+        subcommand=sub.add_parser(name)
+        subcommand.add_argument("workflow")
+        subcommand.add_argument("label")
+        if name=="approve":
+            subcommand.add_argument("operation")
+            subcommand.add_argument("decision",choices=("allow","deny"))
+    args=parser.parse_args(argv)
+    try:
+        if args.postgres:
+            from .postgres import PostgresLedger
+            dsn=os.environ.get("XENTECK_POSTGRES_DSN")
+            if not dsn:
+                raise ValueError("XENTECK_POSTGRES_DSN is required")
+            ledger=PostgresLedger(dsn)
+        else:
+            ledger=Ledger(args.db)
+        workflow=Workflow(ledger,args.workspaces,load_profiles(args.profiles,allow_local=args.allow_local_model))
+        if args.command=="create":
+            key=workflow.create(load_nodes(args.plan),parallel=args.parallel,due=args.due)
+            result=workflow.inspect(key)
+        elif args.command=="run-once":
+            result={"executed":asyncio.run(workflow.run_once(args.workflow))}
+        elif args.command=="inspect":
+            result=workflow.inspect(args.workflow)
+            for node in result["nodes"]:
+                if node["status"] in {"WAITING","COMPLETE","FAILED"}:
+                    node["task"]=status(ledger,node["task_id"])
+        else:
+            if args.command=="cancel":
+                workflow.cancel(args.workflow)
+            elif args.command=="resume":
+                workflow.resume(args.workflow,args.label)
+            else:
+                node=next((n for n in workflow.inspect(args.workflow)["nodes"] if n["label"]==args.label),None)
+                if not node or node["status"]!="WAITING":
+                    raise Conflict("not a waiting workflow node")
+                ledger.approve(node["task_id"],args.operation,args.decision,f"uid:{os.getuid()}")
+                workflow.resume(args.workflow,args.label)
+            result=workflow.inspect(args.workflow)
+        print(json.dumps(result,ensure_ascii=True))
+        return 0
+    except (Conflict, KeyError, OSError, ValueError, TypeError) as error:
+        parser.exit(2,f"{error}\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

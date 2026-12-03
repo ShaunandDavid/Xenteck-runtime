@@ -7,8 +7,9 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 
 from .ledger import Conflict, Ledger
+from .workflow_schema import WORKFLOW_SCHEMA
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MIGRATIONS = {
     1: """
     CREATE TABLE task(
@@ -32,7 +33,8 @@ MIGRATIONS = {
       lease TEXT, lease_until DOUBLE PRECISION, attempts INTEGER NOT NULL DEFAULT 0,
       max_attempts INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'PENDING');
     CREATE INDEX due_job ON job(state, due);
-    """
+    """,
+    2: WORKFLOW_SCHEMA,
 }
 
 

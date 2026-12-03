@@ -15,14 +15,18 @@ PRIVATE = {".git", ".env", ".aws", ".ssh", ".codex"}
 
 
 class Workspace:
-    def __init__(self, root):
+    def __init__(self, root, readonly_prefixes=()):
         self.root = Path(root).absolute()
+        self.readonly_prefixes = frozenset(readonly_prefixes)
         if not self.root.is_dir() or self.root.is_symlink():
             raise ValueError("workspace must be an existing directory")
 
     def identity(self):
         meta = self.root.stat(follow_symlinks=False)
-        return f"{self.root}:{meta.st_dev}:{meta.st_ino}"
+        boundary = f"{self.root}:{meta.st_dev}:{meta.st_ino}"
+        if self.readonly_prefixes:
+            boundary += ":readonly=" + ",".join(sorted(self.readonly_prefixes))
+        return boundary
 
     @contextmanager
     def entry(self, path):
@@ -78,7 +82,12 @@ class Workspace:
         return {"sha256": sha256(original.encode()).hexdigest(), "diff": delta[:1400],
                 "truncated": len(delta) > 1400}
 
+    def writable(self, path):
+        if path.split("/", 1)[0] in self.readonly_prefixes:
+            raise ValueError("workspace path is read-only")
+
     async def patch(self, path, expected_sha256, old, new):
+        self.writable(path)
         if not old or len(expected_sha256) != 64:
             raise ValueError("expected content digest and unique nonempty match required")
         with self.entry(path) as (fd, name):
@@ -95,6 +104,7 @@ class Workspace:
             return result | {"before": expected_sha256, "after": sha256(data).hexdigest()}
 
     async def write(self, path, text):
+        self.writable(path)
         data = text.encode()
         if len(data) > MAX_FILE:
             raise ValueError("file exceeds size limit")

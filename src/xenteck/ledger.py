@@ -63,13 +63,16 @@ class Ledger:
                    (task_id, kind, json.dumps(payload, ensure_ascii=False, allow_nan=False), time(), task_id))
 
     def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace=""):
+        with self.transaction() as db:
+            return self.create_in(db, prompt, profile=profile, max_turns=max_turns, scopes=scopes, workspace=workspace)
+
+    def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace=""):
         if not 1 <= max_turns <= 100 or not isinstance(prompt, str) or not 0 < len(prompt) <= 32768:
             raise ValueError("invalid task limits or prompt")
         key = uuid4().hex
-        with self.transaction() as db:
-            db.execute("INSERT INTO task(id,state,profile,max_turns,prompt,workspace,scopes,created) VALUES(?,?,?,?,?,?,?,?)",
-                       (key, "NEW", profile, max_turns, prompt, workspace, json.dumps(sorted(set(scopes))), time()))
-            self._append(db, key, "state", {"from": None, "to": "NEW"})
+        db.execute("INSERT INTO task(id,state,profile,max_turns,prompt,workspace,scopes,created) VALUES(?,?,?,?,?,?,?,?)",
+                   (key, "NEW", profile, max_turns, prompt, workspace, json.dumps(sorted(set(scopes))), time()))
+        self._append(db, key, "state", {"from": None, "to": "NEW"})
         return key
 
     def get(self, task_id):

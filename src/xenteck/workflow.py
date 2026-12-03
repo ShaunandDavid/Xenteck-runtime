@@ -1,0 +1,248 @@
+"""A durable bounded DAG with operator-declared plan and isolated node workspaces."""
+from contextlib import closing
+from dataclasses import dataclass
+from hashlib import sha256
+import math
+from pathlib import Path
+import re
+import shutil
+from time import time
+from uuid import uuid4
+
+from .engine import Engine
+from .ledger import Conflict, TERMINAL
+from .policy import Broker
+from .workflow_schema import WORKFLOW_SCHEMA
+from .workspace import Workspace
+
+LABEL = r"[a-z][a-z0-9_-]{0,31}"
+ARTIFACT = r"[a-zA-Z0-9_-]{1,48}\.[a-zA-Z0-9]{1,8}"
+ALLOWED_SCOPES = {"files:read", "files:write"}
+NODE_FINAL = {"COMPLETE", "FAILED", "CANCELLED", "BLOCKED"}
+LEASE_SECONDS = 120
+MAX_ARTIFACT = 16_384
+
+
+@dataclass(frozen=True)
+class Node:
+    label: str
+    prompt: str
+    depends_on: tuple[str, ...] = ()
+    profile: str = "fixture"
+    scopes: tuple[str, ...] = ("files:read",)
+    output: str | None = None
+    turns: int = 8
+
+
+def validate(nodes, max_parallel, due):
+    if (not 1 <= len(nodes) <= 20 or type(max_parallel) is not int or not 1 <= max_parallel <= 4
+        or type(due) not in (int, float) or not math.isfinite(due) or not 0 <= due < 253402300800):
+        raise ValueError("workflow exceeds its bounds")
+    plan = {node.label: node for node in nodes}
+    if len(plan) != len(nodes):
+        raise ValueError("node labels must be unique")
+    for node in nodes:
+        if (not re.fullmatch(LABEL, node.label) or not re.fullmatch(LABEL, node.profile)
+            or not set(node.scopes) <= ALLOWED_SCOPES
+            or type(node.turns) is not int or not 1 <= node.turns <= 16
+            or (node.output is not None and not re.fullmatch(ARTIFACT, node.output))):
+            raise ValueError("node has an invalid label, profile, scope or output path")
+        if len(node.depends_on) != len(set(node.depends_on)) or not set(node.depends_on) <= plan.keys():
+            raise ValueError("invalid node prerequisites")
+    visiting, visited = set(), set()
+
+    def visit(label):
+        if label in visiting:
+            raise ValueError("workflow has a dependency cycle")
+        if label not in visited:
+            visiting.add(label)
+            for parent in plan[label].depends_on:
+                visit(parent)
+            visiting.remove(label)
+            visited.add(label)
+
+    for label in plan:
+        visit(label)
+
+
+class Workflow:
+    def __init__(self, ledger, workspace_root, profiles, *, clock=time):
+        self.ledger, self.profiles, self.clock = ledger, profiles, clock
+        self.root = Path(workspace_root).resolve(strict=True)
+        if not self.root.is_dir():
+            raise ValueError("workflow workspaces require an operator-owned directory")
+        if getattr(ledger, "path", None) and Path(ledger.path).resolve().is_relative_to(self.root):
+            raise ValueError("keep the operator database outside graph workspaces")
+        if getattr(ledger, "dialect", "") != "postgres":
+            with closing(ledger.connect()) as db:
+                db.executescript(WORKFLOW_SCHEMA)
+
+    def create(self, nodes, *, parallel=2, due=None):
+        nodes = tuple(nodes)
+        due = self.clock() if due is None else due
+        validate(nodes, parallel, due)
+        for node in nodes:
+            self.profiles.resolve(node.profile)
+        key = uuid4().hex
+        directory = self.root / key
+        directory.mkdir(mode=0o700)
+        try:
+            with self.ledger.transaction() as db:
+                db.execute("INSERT INTO workflow(id,root,max_parallel,due) VALUES(?,?,?,?)",
+                           (key, Workspace(directory).identity(), parallel, due))
+                for node in nodes:
+                    child = directory / node.label
+                    child.mkdir(mode=0o700)
+                    (child / "inputs").mkdir(mode=0o700)
+                    task = self.ledger.create_in(db, node.prompt, max_turns=node.turns, profile=node.profile,
+                                                 scopes=node.scopes, workspace=Workspace(child, readonly_prefixes={"inputs"}).identity())
+                    db.execute("INSERT INTO workflow_node(workflow_id,label,task_id,output) VALUES(?,?,?,?)",
+                               (key, node.label, task, node.output))
+                for node in nodes:
+                    for source in node.depends_on:
+                        db.execute("INSERT INTO workflow_edge VALUES(?,?,?)", (key,node.label,source))
+        except BaseException:
+            shutil.rmtree(directory)
+            raise
+        return key
+
+    def _graph(self, db, key):
+        if not re.fullmatch(r"[a-f0-9]{32}", key):
+            raise KeyError(key)
+        graph = db.execute("SELECT * FROM workflow WHERE id=?", (key,)).fetchone()
+        if graph is None:
+            raise KeyError(key)
+        workspace = Workspace(self.root / key)
+        if workspace.identity() != graph["root"]:
+            raise Conflict("workflow is bound to another workspace directory")
+        return graph
+
+    def inspect(self, key):
+        with closing(self.ledger.connect()) as db:
+            graph = self._graph(db,key)
+            nodes = db.execute("""SELECT label,task_id,status,attempts,artifact_digest,failure
+                                  FROM workflow_node WHERE workflow_id=? ORDER BY label""", (key,))
+            return {"id":key, "due":graph["due"], "cancelled":bool(graph["cancelled"]),
+                    "nodes":[dict(row) for row in nodes]}
+
+    def _block_failed_dependencies(self, db, key):
+        for _ in range(20):
+            changed = db.execute("""UPDATE workflow_node SET status='BLOCKED',failure='prerequisite failed'
+              WHERE workflow_id=? AND status='PENDING' AND EXISTS(
+                SELECT 1 FROM workflow_edge e JOIN workflow_node s
+                ON s.workflow_id=e.workflow_id AND s.label=e.prerequisite
+                WHERE e.workflow_id=workflow_node.workflow_id AND e.node=workflow_node.label
+                AND s.status IN ('FAILED','BLOCKED','CANCELLED'))""",(key,))
+            if not changed.rowcount:
+                break
+        blocked=db.execute("""UPDATE task SET state='CANCELLED',revision=revision+1 WHERE state='NEW'
+          AND id IN (SELECT task_id FROM workflow_node WHERE workflow_id=? AND status='BLOCKED')
+          RETURNING id""",(key,)).fetchall()
+        for row in blocked:
+            self.ledger._append(db,row["id"],"state",{"from":"NEW","to":"CANCELLED","reason":"blocked"})
+
+    def claim(self,key):
+        now, token = self.clock(), uuid4().hex
+        with self.ledger.transaction() as db:
+            graph = self._graph(db,key)
+            if graph["cancelled"] or graph["due"]>now:
+                return None
+            db.execute("""UPDATE workflow_node SET status='FAILED',failure='lease attempts exhausted',lease=NULL
+                WHERE workflow_id=? AND status='RUNNING' AND lease_until<=? AND attempts>=3""",(key,now))
+            self._block_failed_dependencies(db,key)
+            active = db.execute("""SELECT COUNT(*) AS count FROM workflow_node WHERE workflow_id=?
+                    AND status='RUNNING' AND lease_until>?""",(key,now)).fetchone()["count"]
+            if active >= graph["max_parallel"]:
+                return None
+            row = db.execute("""UPDATE workflow_node SET status='RUNNING',lease=?,lease_until=?,attempts=attempts+1
+              WHERE workflow_id=? AND label=(SELECT n.label FROM workflow_node n WHERE n.workflow_id=?
+                AND (n.status='PENDING' OR (n.status='RUNNING' AND n.lease_until<=?))
+                AND NOT EXISTS(SELECT 1 FROM workflow_edge e JOIN workflow_node s
+                    ON s.workflow_id=e.workflow_id AND s.label=e.prerequisite
+                    WHERE e.workflow_id=n.workflow_id AND e.node=n.label AND s.status<>'COMPLETE')
+                ORDER BY n.label LIMIT 1) RETURNING *""",(token,now+LEASE_SECONDS,key,key,now)).fetchone()
+            return dict(row) if row else None
+
+    def _own(self,db,claim):
+        row = db.execute("""SELECT * FROM workflow_node WHERE workflow_id=? AND label=?
+                AND status='RUNNING' AND lease=? AND lease_until>?""",
+                (claim["workflow_id"],claim["label"],claim["lease"],self.clock())).fetchone()
+        if row is None:
+            raise Conflict("workflow lease expired or was cancelled")
+        return row
+
+    async def _seed(self,claim,workspace):
+        with closing(self.ledger.connect()) as db:
+            owner = self._own(db,claim)
+            if owner["seeded"]:
+                return
+            rows = db.execute("""SELECT s.label,s.artifact,s.artifact_digest FROM workflow_edge e
+                      JOIN workflow_node s ON s.workflow_id=e.workflow_id AND s.label=e.prerequisite
+                     WHERE e.workflow_id=? AND e.node=? AND s.status='COMPLETE'
+                     AND s.artifact_digest IS NOT NULL""",(claim["workflow_id"],claim["label"])).fetchall()
+        for row in rows:
+            if sha256(row["artifact"].encode()).hexdigest()!=row["artifact_digest"]:
+                raise Conflict("stored artifact integrity check failed")
+            await workspace.write(f"inputs/{row['label']}.txt",row["artifact"])
+        with self.ledger.transaction() as db:
+            self._own(db,claim)
+            db.execute("UPDATE workflow_node SET seeded=1 WHERE workflow_id=? AND label=?",
+                      (claim["workflow_id"],claim["label"]))
+
+    def finish(self,claim,status,*,artifact=None,failure=None):
+        if status not in {"COMPLETE","FAILED","CANCELLED","WAITING"}:
+            raise ValueError("invalid workflow result")
+        if artifact is not None and (status!="COMPLETE" or len(artifact.encode())>MAX_ARTIFACT):
+            raise ValueError("invalid workflow artifact")
+        digest=sha256(artifact.encode()).hexdigest() if artifact is not None else None
+        with self.ledger.transaction() as db:
+            self._own(db,claim)
+            db.execute("""UPDATE workflow_node SET status=?,lease=NULL,lease_until=NULL,attempts=0,
+                        artifact=?,artifact_digest=?,failure=? WHERE workflow_id=? AND label=?""",
+                       (status,artifact,digest,failure,claim["workflow_id"],claim["label"]))
+            self._block_failed_dependencies(db,claim["workflow_id"])
+
+    def resume(self,key,label):
+        with self.ledger.transaction() as db:
+            graph = self._graph(db,key)
+            if graph["cancelled"] or db.execute("""UPDATE workflow_node SET status='PENDING'
+                   WHERE workflow_id=? AND label=? AND status='WAITING'""",(key,label)).rowcount!=1:
+                raise Conflict("no paused node with this label")
+
+    def cancel(self,key):
+        with self.ledger.transaction() as db:
+            self._graph(db,key)
+            db.execute("UPDATE workflow SET cancelled=1 WHERE id=?",(key,))
+            nodes=db.execute("""SELECT t.id,t.state FROM task t JOIN workflow_node n ON n.task_id=t.id
+                    WHERE n.workflow_id=?""",(key,)).fetchall()
+            for node in nodes:
+                if node["state"] not in TERMINAL:
+                    db.execute("UPDATE task SET state='CANCELLED',revision=revision+1 WHERE id=?",(node["id"],))
+                    self.ledger._append(db,node["id"],"state",{"from":node["state"],"to":"CANCELLED"})
+            db.execute("""UPDATE workflow_node SET status='CANCELLED',lease=NULL,lease_until=NULL
+                      WHERE workflow_id=? AND status NOT IN ('COMPLETE','FAILED','CANCELLED','BLOCKED')""",(key,))
+
+    async def run_once(self,key):
+        claim=self.claim(key)
+        if claim is None:
+            return None
+        path=self.root / key / claim["label"]
+        task=self.ledger.get(claim["task_id"])
+        try:
+            workspace=Workspace(path,readonly_prefixes={"inputs"})
+            if task["workspace"]!=workspace.identity():
+                raise Conflict("node is bound to a different workspace")
+            await self._seed(claim,Workspace(path))
+            engine=Engine(self.ledger,self.profiles,Broker(workspace.specs()),workspace=workspace.identity())
+            task=await engine.run(task["id"])
+            state=task["state"]
+            outcome = state if state in TERMINAL else "WAITING"
+            artifact=await workspace.read(claim["output"]) if outcome=="COMPLETE" and claim["output"] else None
+            self.finish(claim,outcome,artifact=artifact)
+        except (OSError,ValueError) as exc:
+            outcome="FAILED"
+            self.finish(claim,outcome,failure=type(exc).__name__)
+        except Conflict:
+            # A stale/lost lease cannot publish output. Do not cancel another worker's task.
+            return {"label":claim["label"],"status":"CONFLICT"}
+        return {"label":claim["label"],"status":outcome}

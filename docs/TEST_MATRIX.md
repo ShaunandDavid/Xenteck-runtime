@@ -20,4 +20,8 @@ Open: GitHub CI, approved repository and PR, PostgreSQL and pgvector, container 
 
 GitHub Actions verified the PostgreSQL job: 4 passed, including live migration/approval/reopen, one claimant per scheduled job, and exclusion of a second worker. The Docker job passed a real isolated syntax-check fixture; it did not run user code. See [PostgreSQL and sandbox CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47125604508).
 
-Latest local suite: 26 passed, five service-dependent tests skipped. Local patch tests verify preview digest, stale rejection, overlapping-match rejection and exact reverse patch. Live pgvector CI pending on the commit that adds its integration test.
+Latest local suite: 26 passed, five service-dependent tests skipped. Local patch tests verify preview digest, stale rejection, overlapping-match rejection and exact reverse patch. The live pgvector test then passed in GitHub Actions run 47126018193, alongside the PostgreSQL and Docker tests.
+
+## Workflow and qualification increment
+
+Verified locally: parent waits for both approved child results, artifacts survive separate process invocations, leases reject stale workers, dependency failures block descendants, and the validator rejects cycles and unauthorized scopes. The same code-task fixture scores the actual file edit as success and a success claim without the edit as failure. Live PostgreSQL graph CI is a separate job step.

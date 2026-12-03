@@ -1,0 +1,11 @@
+[
+  {
+    "name": "fix-answer",
+    "prompt": "Read answer.py. Correct its assignment to the integer 42 and reply 'Corrected the result.'",
+    "files": {"answer.py": "answer = 0\n"},
+    "expected_files": {"answer.py": "answer = 42\n"},
+    "expected_answer": "Corrected the result.",
+    "required_tools": ["file.read", "file.write"],
+    "max_turns": 5
+  }
+]

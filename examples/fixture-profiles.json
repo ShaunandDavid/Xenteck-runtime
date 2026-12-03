@@ -1,0 +1,16 @@
+{
+  "fixture-pass": {
+    "type": "fixture",
+    "turns": [
+      [{"kind": "tool", "name": "file.read", "arguments": {"path": "answer.py"}}, {"kind": "done"}],
+      [{"kind": "tool", "name": "file.write", "arguments": {"path": "answer.py", "text": "answer = 42\n"}}, {"kind": "done"}],
+      [{"kind": "text", "text": "Corrected the result."}, {"kind": "done"}]
+    ]
+  },
+  "fixture-fail": {
+    "type": "fixture",
+    "turns": [
+      [{"kind": "text", "text": "Corrected the result."}, {"kind": "done"}]
+    ]
+  }
+}
