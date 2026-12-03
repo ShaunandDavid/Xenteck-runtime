@@ -71,3 +71,6 @@ Protected-task fixtures additionally verify a copied actor label or normal opera
 
 ### Terminal cockpit
 Four Textual tests exercised startup/help, task start from keyboard input, exact operation review and approve/resume, no side effect before approval, audit display, queue view, cancellation, workspace isolation, protected-task denial, and rejection of a stale approval. The queue test used an 80×24 simulated terminal. These are actual Textual event-loop tests with a fixture provider, not a physical Windows or Android device test.
+
+### MCP reference catalogs
+Four new checks exercised an actual stdio peer and CLI consumer, SDK-level authenticated HTTP reads/prompts, reconnection, explicit allowlists on both sides, invalid arguments, excluded general file access, denied protected paths and bounded payloads. The live socket smoke test now reads and reconnects to a catalog resource in addition to the original tool call.

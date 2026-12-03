@@ -8,9 +8,11 @@ import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.shared.exceptions import McpError
 from starlette.responses import PlainTextResponse
 
 from .mcp_local import approved_call, create_server
+from .mcp_reference import reference_request, validate_request
 
 
 def _validate_token(token):
@@ -39,13 +41,13 @@ class OperatorBearer:
         await self.app(scope,receive,reply)
 
 
-def create_http_app(workspace,token,*,port=8877):
+def create_http_app(workspace,token,*,port=8877,catalog=None,allow_path_tool=True):
     _validate_token(token)
     if type(port) is not int or not 1<=port<=65535:
         raise ValueError("invalid local MCP port")
     settings=TransportSecuritySettings(allowed_hosts=[f"127.0.0.1:{port}",f"localhost:{port}"],
                                        allowed_origins=[f"http://127.0.0.1:{port}",f"http://localhost:{port}"])
-    server=create_server(workspace,host="127.0.0.1",port=port,stateless_http=True,json_response=True,
+    server=create_server(workspace,catalog=catalog,allow_path_tool=allow_path_tool,host="127.0.0.1",port=port,stateless_http=True,json_response=True,
                          streamable_http_path="/mcp",transport_security=settings,max_request_body_size=16_384)
     app=server.streamable_http_app()
     app.add_middleware(OperatorBearer,token=token)
@@ -81,6 +83,23 @@ class HttpReadPeer:
             raise ValueError(failure)
         return result
 
+    async def reference(self, policy, operation, name=None, arguments=None, *, transport=None):
+        validate_request(policy, operation, name, arguments)
+        error, result = None, None
+        async with asyncio.timeout(self.timeout):
+            async with httpx.AsyncClient(trust_env=False, follow_redirects=False, transport=transport,
+                                         headers={"authorization": "Bearer " + self.token}) as client:
+                async with streamable_http_client(self.endpoint, http_client=client,
+                                                  terminate_on_close=False) as (read, write, _):
+                    async with ClientSession(read, write) as session:
+                        try:
+                            result = await reference_request(session, policy, operation, name, arguments)
+                        except (McpError, OSError, ValueError):
+                            error = "peer reference request failed"
+        if error:
+            raise ValueError(error)
+        return result
+
 
 def main():
     import argparse
@@ -90,8 +109,10 @@ def main():
     cli=argparse.ArgumentParser(description="Run the local read-only MCP HTTP endpoint")
     cli.add_argument("--workspace",required=True)
     cli.add_argument("--port",type=int,default=8877)
+    cli.add_argument("--catalog",help="Approved read-only resource and template catalog")
+    cli.add_argument("--references-only",action="store_true")
     args=cli.parse_args()
-    app=create_http_app(args.workspace,os.environ.get("XENTECK_MCP_TOKEN"),port=args.port)
+    app=create_http_app(args.workspace,os.environ.get("XENTECK_MCP_TOKEN"),port=args.port,catalog=args.catalog,allow_path_tool=not args.references_only)
     uvicorn.run(app,host="127.0.0.1",port=args.port,access_log=False,proxy_headers=False)
 
 

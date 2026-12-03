@@ -61,11 +61,12 @@ async def approved_call(session,name,arguments):
     return failure,result
 
 
-def create_server(workspace, **options):
+def create_server(workspace, *, catalog=None, allow_path_tool=True, **options):
+    from .mcp_reference import register
+
     root = Workspace(workspace)
     peer = FastMCP("XenTeck workspace",**options)
 
-    @peer.tool()
     async def read_text(path: str) -> str:
         """Read UTF-8 text from the workspace configured by the operator."""
         try:
@@ -73,6 +74,9 @@ def create_server(workspace, **options):
         except (ValueError, OSError):
             raise ValueError("file unavailable under workspace policy") from None
 
+    if allow_path_tool:
+        peer.tool()(read_text)
+    register(peer, root, catalog)
     return peer
 
 
@@ -80,8 +84,10 @@ def main():
     import argparse
     cli = argparse.ArgumentParser(description="Serve a trusted, read-only workspace to a local MCP client")
     cli.add_argument("--workspace", required=True)
+    cli.add_argument("--catalog", help="Approved read-only resource and template catalog")
+    cli.add_argument("--references-only", action="store_true")
     args = cli.parse_args()
-    create_server(args.workspace).run(transport="stdio")
+    create_server(args.workspace, catalog=args.catalog, allow_path_tool=not args.references_only).run(transport="stdio")
 
 
 if __name__ == "__main__":

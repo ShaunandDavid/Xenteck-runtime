@@ -10,4 +10,39 @@ uv run --locked --extra mcp --extra api python -m xenteck.mcp_http --workspace /
 
 It binds to `127.0.0.1:8877` and accepts only a bearer-authenticated connection. The included HTTP client accepts only an explicit literal loopback URL ending in `/mcp`, does not follow redirects or use environment proxies, and only calls `read_text`. Do not expose or proxy this endpoint publicly. The bearer token is intentionally not forwarded into any tool, workspace file, browser or default logs.
 
-This verifies local connectivity and scope, not remote OAuth, arbitrary manifests, resource/prompt handling, marketplace connectors or a model-owned external tool registry.
+This verifies local connectivity and scope, not remote OAuth, arbitrary manifests, marketplace connectors or a model-owned external tool registry.
+
+## Enrolled resources and reusable text templates
+
+The local server can publish a curated workspace catalog in addition to its original read tool. For a catalog-only server, select `--references-only`; that removes arbitrary-path `read_text` while preserving the enrolled resources and templates. Use trusted config files outside the agent workspace. A catalog example:
+
+```json
+{
+  "resources": {"manual": "manual.md"},
+  "prompts": {"compare": {"path": "comparison.md", "parameters": ["part"]}}
+}
+```
+
+For example, `comparison.md` can contain `Compare the ${part} fixture with the approved drawing.` The renderer does plain string substitution only. It does not evaluate expressions, read other files, run tools, or treat the result as a system instruction. The same `--catalog /path/to/catalog.json --references-only` launch options work with stdio and the authenticated loopback HTTP server.
+
+A separate local, operator-written peer registry can enroll exactly the resource and template names a consumer may request. Example `peers.json`:
+
+```json
+{
+  "shop": {
+    "executable": "/absolute/path/to/venv/bin/python",
+    "argv": ["-m", "xenteck.mcp_local", "--workspace", "/path/to/references",
+             "--catalog", "/path/to/private/catalog.json", "--references-only"],
+    "resources": ["manual"],
+    "prompts": ["compare"]
+  }
+}
+```
+
+```bash
+uv run --locked --extra mcp python -m xenteck.mcp_reference --registry /path/to/private/peers.json --peer shop discover
+uv run --locked --extra mcp python -m xenteck.mcp_reference --registry /path/to/private/peers.json --peer shop read manual
+uv run --locked --extra mcp python -m xenteck.mcp_reference --registry /path/to/private/peers.json --peer shop prompt compare '{"part":"housing"}'
+```
+
+A consumer can only request enrolled names, even if a server advertises more. References are bounded UTF-8 and return provenance plus an `untrusted` marker; the client never interprets them as execution or approval. Programmatic `HttpReadPeer.reference()` performs the same bounded requests over explicitly configured authenticated loopback HTTP. This is a trusted local registry, not a marketplace, executable discovery service, OAuth provider or integration with an existing private brain.

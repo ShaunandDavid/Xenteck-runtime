@@ -30,3 +30,6 @@ Human review uses a short-lived random challenge and a public-key verification s
 
 ## Add the terminal cockpit over existing runtime contracts
 Use an optional locked Textual frontend for direct local operator control. Tasks, queue state and approvals reuse the ledger and engine rather than adding another policy store or a remote command channel. Keep exact review details separate from the bounded status/audit display. A protected task still requires its already configured human-proof boundary.
+
+## Curated MCP references, not delegated authority
+Publish only named workspace references and plain substitution templates from an operator catalog. A consuming local registry independently enrolls the names it can request. Treat results as data even when called prompts. Allow a references-only server to omit the existing arbitrary-path text reader; add no approvals or mutations behind either transport.
