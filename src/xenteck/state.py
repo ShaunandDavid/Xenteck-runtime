@@ -15,6 +15,8 @@ MAX_MEMORY = 16_384
 class State:
     def __init__(self, ledger, clock=time):
         self.ledger, self.clock = ledger, clock
+        if getattr(ledger, "dialect", "") == "postgres":
+            return  # PostgreSQL schema is installed by versioned migrations.
         with closing(ledger.connect()) as db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS memory(
@@ -91,6 +93,8 @@ class State:
                 raise Conflict("job lease no longer belongs to worker")
 
     def backup(self, destination):
+        if getattr(self.ledger, "dialect", "") == "postgres":
+            raise ValueError("use your PostgreSQL-native backup procedure")
         target = Path(destination)
         if target.exists() or target.is_symlink():
             raise ValueError("backup destination must be new")

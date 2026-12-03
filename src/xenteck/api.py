@@ -39,10 +39,10 @@ async def body(request, schema):
         raise HTTPException(422, "malformed request") from None
 
 
-def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "127.0.0.1")):
+def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "127.0.0.1"), postgres_dsn=None):
     if not token or len(token) < 32:
         raise ValueError("configure a randomly generated operator token of 32 or more characters")
-    ledger, engine = build_runtime(db, Workspace(workspace), model)
+    ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn)
 
     def authorize(request: Request):
         presented = request.headers.get("authorization", "").encode()
@@ -148,11 +148,16 @@ def main():
 
     os.umask(0o077)
     cli = argparse.ArgumentParser()
-    cli.add_argument("--db", required=True)
+    backend = cli.add_mutually_exclusive_group(required=True)
+    backend.add_argument("--db")
+    backend.add_argument("--postgres", action="store_true")
     cli.add_argument("--workspace", required=True)
     cli.add_argument("--port", type=int, default=8765)
     args = cli.parse_args()
-    uvicorn.run(create_app(args.db, args.workspace, os.environ.get("XENTECK_OPERATOR_TOKEN")),
+    dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
+    if args.postgres and not dsn:
+        cli.error("XENTECK_POSTGRES_DSN is required")
+    uvicorn.run(create_app(args.db, args.workspace, os.environ.get("XENTECK_OPERATOR_TOKEN"), postgres_dsn=dsn),
                 host="127.0.0.1", port=args.port, access_log=False)
 
 

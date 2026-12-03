@@ -9,6 +9,8 @@ dependencies = []
 api = ["fastapi==0.141.1", "uvicorn==0.52.1"]
 test-api = ["httpx==0.28.1"]
 mcp = ["mcp==1.29.0"]
+postgres = ["psycopg[binary]==3.3.9"]
+test-postgres = ["pgserver==0.1.4"]
 
 [project.scripts]
 xenteck = "xenteck.cli:main"

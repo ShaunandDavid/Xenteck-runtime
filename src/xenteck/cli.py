@@ -33,12 +33,16 @@ async def verify_demo(row, events):
 
 
 
-def build_runtime(db, workspace, model=None):
-    path = Path(db).resolve()
-    if workspace is not None and path.is_relative_to(workspace.root.resolve()):
-        raise ValueError("state database must sit outside the tool workspace")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    ledger = Ledger(path)
+def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False):
+    if postgres_dsn:
+        from .postgres import PostgresLedger
+        ledger = PostgresLedger(postgres_dsn, migrate=migrate)
+    else:
+        path = Path(db).resolve()
+        if workspace is not None and path.is_relative_to(workspace.root.resolve()):
+            raise ValueError("state database must sit outside the tool workspace")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ledger = Ledger(path)
     configured = {"fixture": demo_provider()}
     if model:
         configured["local"] = OllamaProvider(model)
@@ -69,7 +73,9 @@ def status(ledger, task_id):
 def main(argv=None):
     os.umask(0o077)
     parser = argparse.ArgumentParser(prog="xenteck")
-    parser.add_argument("--db", required=True)
+    backend = parser.add_mutually_exclusive_group(required=True)
+    backend.add_argument("--db")
+    backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")
     parser.add_argument("--workspace")
     parser.add_argument("--local-model", help="Use only an operator-selected, already installed Ollama model")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -84,6 +90,7 @@ def main(argv=None):
     approval.add_argument("task_id")
     approval.add_argument("operation")
     approval.add_argument("decision", choices=("allow", "deny"))
+    sub.add_parser("migrate")
     sub.add_parser("list")
     add = sub.add_parser("remember")
     add.add_argument("scope")
@@ -103,8 +110,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace) if args.workspace else None
-        ledger, engine = build_runtime(args.db, workspace, args.local_model)
-        if args.command == "list":
+        dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
+        if args.postgres and not dsn:
+            raise ValueError("XENTECK_POSTGRES_DSN is required")
+        if args.command == "migrate" and not dsn:
+            raise ValueError("migrate requires --postgres")
+        ledger, engine = build_runtime(args.db, workspace, args.local_model,
+                                       postgres_dsn=dsn, migrate=args.command == "migrate")
+        if args.command == "migrate":
+            result = {"schema": "ready"}
+        elif args.command == "list":
             result = ledger.list()
         elif args.command in {"remember", "recall", "forget", "schedule", "worker-once", "backup"}:
             state = State(ledger)

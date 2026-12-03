@@ -40,7 +40,8 @@ class Engine:
     async def run(self, task_id):
         if self.ledger.get(task_id)["workspace"] != self.workspace:
             raise Conflict("task is bound to a different workspace")
-        with exclusively(self.ledger.path, task_id):
+        guard = getattr(self.ledger, "worker_lock", None)
+        with (guard(task_id) if guard else exclusively(self.ledger.path, task_id)):
             try:
                 async with asyncio.timeout(self.wall_seconds):
                     return await self._loop(task_id)
