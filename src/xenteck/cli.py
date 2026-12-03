@@ -128,6 +128,8 @@ def main(argv=None):
     plan.add_argument("task_id")
     plan.add_argument("due", type=float, help="Unix epoch seconds")
     sub.add_parser("worker-once")
+    sub.add_parser("worker-run").add_argument("--poll-seconds", type=float, default=1.0)
+    sub.add_parser("jobs")
     sub.add_parser("backup").add_argument("destination")
     args = parser.parse_args(argv)
     try:
@@ -156,7 +158,7 @@ def main(argv=None):
                 result = vectors.nearest(args.scope, args.profile, json.loads(args.vector), now=time())
         elif args.command == "list":
             result = ledger.list()
-        elif args.command in {"remember", "recall", "forget", "schedule", "worker-once", "backup"}:
+        elif args.command in {"remember", "recall", "forget", "schedule", "worker-once", "worker-run", "jobs", "backup"}:
             state = State(ledger)
             if args.command == "remember":
                 result = {"id": state.remember(args.scope, args.source, args.content)}
@@ -165,20 +167,20 @@ def main(argv=None):
             elif args.command == "forget":
                 result = {"deleted": state.forget(args.scope, args.key)}
             elif args.command == "schedule":
-                result = {"job": state.schedule(args.task_id, args.due)}
+                result = {"job": state.schedule(args.task_id, args.due, workspace=engine.workspace)}
+            elif args.command == "jobs":
+                result = state.jobs(engine.workspace)
             elif args.command == "backup":
                 if workspace and Path(args.destination).resolve().is_relative_to(workspace.root.resolve()):
                     raise ValueError("backup must sit outside the tool workspace")
                 result = {"backup": state.backup(args.destination)}
             else:
-                job = state.claim()
-                result = {"job": None}
-                if job:
-                    row = asyncio.run(engine.run(job["task_id"]))
-                    outcome = {"COMPLETE": "DONE", "CANCELLED": "DONE", "FAILED": "FAILED"}.get(
-                        row["state"], "WAITING_OPERATOR")
-                    state.finish(job["id"], job["lease"], outcome)
-                    result = {"job": job["id"], "outcome": outcome}
+                from .worker import once, serve
+                if args.command == "worker-run":
+                    asyncio.run(serve(state, engine, interval=args.poll_seconds,
+                                      emit=lambda event: print(json.dumps(event), flush=True)))
+                    return 0
+                result = asyncio.run(once(state, engine))
         elif args.command == "start":
             scopes = ["files:read"] if workspace else []
             if args.memory_scope is not None:

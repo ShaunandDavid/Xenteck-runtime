@@ -58,3 +58,6 @@ Local boundary tests reject remote connection settings and non-private/aliased a
 
 ### Scoped task references
 Local fixture tests cover explicit CLI grants, exact-scope retrieval and provenance, no implicit permissions, expired/deleted notes, approval/resume after reopening, no note bodies in recall audit, excerpts centered on matched terms, and compaction that discards whole older tool exchanges. PostgreSQL repeats the scope/expiry, approval-resume/deletion and invalid multi-scope scenarios in CI.
+
+### Durable local queue worker
+Four local tests exercise a real foreground worker subprocess, graceful shutdown/restart, bounded due-time polls, exact approval resume and denial, competing claims, workspace/profile/tool catalogs, and no replay after an uncertain started effect. The same core scenarios run against live PostgreSQL in CI.

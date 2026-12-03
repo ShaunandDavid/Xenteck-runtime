@@ -21,6 +21,10 @@ class Conflict(RuntimeError):
     pass
 
 
+class WorkerBusy(Conflict):
+    """An independent engine invocation still holds this task."""
+
+
 class Ledger:
     def __init__(self, path):
         self.path = str(path)

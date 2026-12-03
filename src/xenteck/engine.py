@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from dataclasses import asdict
 
-from .ledger import Conflict, TERMINAL
+from .ledger import Conflict, TERMINAL, WorkerBusy
 from .models import Settings, ToolCall
 from .policy import operation_hash
 from .reference_context import inject, recall, scope_from, size
@@ -20,7 +20,7 @@ def exclusively(ledger_path, key):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
-            raise Conflict("task has a running worker") from error
+            raise WorkerBusy("task has a running worker") from error
         yield
 
 

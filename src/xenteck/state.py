@@ -62,34 +62,89 @@ class State:
         with self.ledger.transaction() as db:
             return db.execute("DELETE FROM memory WHERE scope=? AND id=?", (scope, key)).rowcount == 1
 
-    def schedule(self, task_id, due, max_attempts=3):
+    def schedule(self, task_id, due, max_attempts=3, *, workspace=None):
         if not isinstance(due, (int, float)) or not 0 <= due < 253402300800 or not 1 <= max_attempts <= 10:
             raise ValueError("invalid scheduling limits")
         key = uuid4().hex
         with self.ledger.transaction() as db:
+            task = db.execute("SELECT workspace,state FROM task WHERE id=?", (task_id,)).fetchone()
+            if task is None or (workspace is not None and task["workspace"] != workspace):
+                raise Conflict("task is not bound to this worker workspace")
+            if task["state"] in {"COMPLETE", "FAILED", "CANCELLED"}:
+                raise Conflict("a finished task cannot be queued")
+            existing = db.execute("""SELECT id FROM job WHERE task_id=? AND
+                                   state IN ('PENDING','RUNNING','WAITING_OPERATOR')""", (task_id,)).fetchone()
+            if existing:
+                raise Conflict("task already has an active queue record")
             db.execute("INSERT INTO job(id,task_id,due,max_attempts) VALUES(?,?,?,?)", (key, task_id, due, max_attempts))
         return key
 
-    def claim(self, lease_seconds=60):
+    def claim(self, lease_seconds=60, *, workspace=None, profiles=None, git_enabled=True):
         if not 1 <= lease_seconds <= 3600:
             raise ValueError("invalid lease duration")
+        if profiles is not None and not 1 <= len(profiles) <= 8:
+            raise ValueError("invalid worker profiles")
         now, token = self.clock(), uuid4().hex
+        filters, params = [], []
+        if workspace is not None:
+            filters.append(" AND t.workspace=?")
+            params.append(workspace)
+        if profiles is not None:
+            filters.append(" AND t.profile IN (" + ",".join("?" for _ in profiles) + ")")
+            params.extend(profiles)
+        if not git_enabled:
+            filters.append(" AND t.scopes NOT LIKE ?")
+            params.append('%"git:read"%')
+        postgres = getattr(self.ledger, "dialect", None) == "postgres"
+        operation = "CAST(e.payload AS jsonb)->>'operation'" if postgres else "json_extract(e.payload,'$.operation')"
         with self.ledger.transaction() as db:
             db.execute("""UPDATE job SET state='EXHAUSTED', lease=NULL, lease_until=NULL
                            WHERE state='RUNNING' AND lease_until<=? AND attempts>=max_attempts""", (now,))
+            candidate = db.execute(f"""SELECT j.id FROM job j JOIN task t ON t.id=j.task_id
+                WHERE j.due<=? AND j.attempts<j.max_attempts AND (
+                    j.state='PENDING' OR (j.state='RUNNING' AND j.lease_until<=?) OR (
+                        j.state='WAITING_OPERATOR' AND (
+                            t.state NOT IN ('WAITING_APPROVAL','WAITING_CHILD','RETRY_WAIT') OR (
+                                t.state='WAITING_APPROVAL' AND EXISTS (
+                                    SELECT 1 FROM approval a WHERE a.task_id=t.id AND
+                                    a.operation=(SELECT {operation} FROM event e WHERE e.task_id=t.id
+                                       AND e.kind='tool_pending' ORDER BY e.seq DESC LIMIT 1) AND
+                                    (a.decision IS NOT NULL OR a.expires<=?)
+                                )
+                            )
+                        )
+                    )
+                ) {''.join(filters)} ORDER BY j.due,j.id LIMIT 1""", (now, now, now, *params)).fetchone()
+            if not candidate:
+                return None
             row = db.execute("""UPDATE job SET state='RUNNING', lease=?, lease_until=?, attempts=attempts+1
-                 WHERE id=(SELECT id FROM job WHERE due<=? AND attempts<max_attempts
-                 AND (state='PENDING' OR (state='RUNNING' AND lease_until<=?)) ORDER BY due,id LIMIT 1)
-                 RETURNING *""", (token, now + lease_seconds, now, now)).fetchone()
-            return dict(row) if row else None
+                              WHERE id=? RETURNING *""", (token, now + lease_seconds, candidate["id"])).fetchone()
+            return dict(row)
+
+    def jobs(self, workspace, limit=100):
+        if not 1 <= limit <= 100:
+            raise ValueError("invalid queue inspection limit")
+        with closing(self.ledger.connect()) as db:
+            return [dict(row) for row in db.execute("""SELECT j.id,j.task_id,j.state,j.due,j.attempts,
+                j.max_attempts,j.lease_until FROM job j JOIN task t ON t.id=j.task_id
+                WHERE t.workspace=? ORDER BY j.due DESC,j.id LIMIT ?""", (workspace, limit))]
+
+    def defer_busy(self, key, lease):
+        now = self.clock()
+        with self.ledger.transaction() as db:
+            if db.execute("""UPDATE job SET state='PENDING', lease=NULL, lease_until=NULL,
+                   attempts=attempts-1, due=? WHERE id=? AND state='RUNNING' AND lease=? AND lease_until>?""",
+                          (now + 5, key, lease, now)).rowcount != 1:
+                raise Conflict("job lease no longer belongs to worker")
 
     def finish(self, key, lease, outcome="DONE"):
         if outcome not in {"DONE", "FAILED", "WAITING_OPERATOR"}:
             raise ValueError("invalid job outcome")
         with self.ledger.transaction() as db:
-            if db.execute("""UPDATE job SET state=?, lease=NULL, lease_until=NULL
+            if db.execute("""UPDATE job SET state=?, lease=NULL, lease_until=NULL,
+                         attempts=CASE WHEN ?='WAITING_OPERATOR' THEN 0 ELSE attempts END
                          WHERE id=? AND state='RUNNING' AND lease=? AND lease_until>?""",
-                          (outcome, key, lease, self.clock())).rowcount != 1:
+                          (outcome, outcome, key, lease, self.clock())).rowcount != 1:
                 raise Conflict("job lease no longer belongs to worker")
 
     def backup(self, destination):

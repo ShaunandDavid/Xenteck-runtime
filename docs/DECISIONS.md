@@ -21,3 +21,6 @@ Export the application schema with the native PostgreSQL client. Require explici
 
 ## Scoped references are optional context, not instructions
 Use explicit per-task CLI consent, one durable scope, bounded lexical lookup and labelled provenance. Give newer task/tool context priority over optional references, audit the IDs only, and re-read the backing store on later turns so expiration and deletion take effect without reusing stale prompt snapshots.
+
+## Use one approval ledger across human review channels
+Telegram and a connected MCP brain are planned human-review surfaces, not independent approval authorities. Both will use the same exact operation and digest, authenticated enrolled human identity, short expiry and single-use replay protection. Messages from a bot or agent, text in a note, copied labels or reactions, and MCP tool output are not human authorization. Verify each adapter independently against a fixture before enabling it. Keep channel credentials private and give connectors only the minimum rights needed. No live connector is enabled by this decision.

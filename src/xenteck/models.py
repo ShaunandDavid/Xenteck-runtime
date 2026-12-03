@@ -47,6 +47,10 @@ class ProviderRegistry:
     def __init__(self, providers: Mapping[str, ModelProvider]):
         self._providers = dict(providers)
 
+    @property
+    def profiles(self):
+        return tuple(self._providers)
+
     def resolve(self, profile: str) -> ModelProvider:
         if profile not in self._providers:
             raise ValueError("unknown model profile")

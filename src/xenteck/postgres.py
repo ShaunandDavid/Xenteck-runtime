@@ -6,7 +6,7 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 
-from .ledger import Conflict, Ledger
+from .ledger import Conflict, Ledger, WorkerBusy
 from .inbox import INBOX_SCHEMA
 from .workflow_schema import WORKFLOW_SCHEMA
 
@@ -113,6 +113,6 @@ class PostgresLedger(Ledger):
         with closing(self.connect()) as db:
             claimed = db.execute("SELECT pg_try_advisory_lock(?) AS held", (lock,)).fetchone()
             if not claimed["held"]:
-                raise Conflict("task has a running worker")
+                raise WorkerBusy("task has a running worker")
             # PostgreSQL releases a session lock on close, including an exceptional exit.
             yield
