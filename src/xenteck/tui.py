@@ -1,0 +1,306 @@
+"""Local terminal cockpit over the existing task ledger and approval broker."""
+import argparse
+from difflib import unified_diff
+import json
+import os
+from time import time
+
+from textual import on, work
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.screen import ModalScreen
+from textual.widgets import Button, Checkbox, Footer, Header, Input, Select, Static, TabbedContent, TabPane
+
+from .cli import build_runtime, status
+from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
+from .state import State
+from .workspace import Workspace
+
+
+def _json(value):
+    return json.dumps(value, indent=2, ensure_ascii=True)
+
+
+class ApprovalScreen(ModalScreen[str | None]):
+    """Keep the exact task and operation visible until the operator decides."""
+    BINDINGS = [Binding("escape", "dismiss_review", "Back")]
+    CSS = """
+    ApprovalScreen { align: center middle; }
+    #review-panel { width: 92%; height: 84%; border: heavy $accent; background: $surface; padding: 1; }
+    #review-body { height: 1fr; }
+    #review-buttons { height: auto; }
+    """
+    def __init__(self, task, pending, diff, live_required):
+        super().__init__()
+        self.review_task, self.pending, self.diff, self.live_required = task, pending, diff, live_required
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="review-panel"):
+            yield Static("Review one exact operation", markup=False)
+            with VerticalScroll(id="review-body"):
+                detail = {"task": self.review_task, "tool": self.pending["name"],
+                          "operation": self.pending["operation"], "arguments": self.pending["arguments"]}
+                yield Static(_json(detail), id="exact-proposal", markup=False)
+                if self.diff:
+                    # JSON escaping prevents repository text from emitting terminal controls.
+                    yield Static("Diff preview (escaped lines):\n" + _json(self.diff), markup=False)
+                if self.live_required:
+                    yield Static("This task requires a signed human review. Local allow is disabled.", markup=False)
+            with Horizontal(id="review-buttons"):
+                yield Button("Allow once", id="allow", variant="success", disabled=self.live_required)
+                yield Button("Deny", id="deny", variant="error")
+                yield Button("Back", id="back")
+
+    @on(Button.Pressed)
+    def decide(self, event):
+        decision = event.button.id
+        if decision in {"allow", "deny"} and not (decision == "allow" and self.live_required):
+            self.dismiss(decision)
+        else:
+            self.dismiss(None)
+
+    def action_dismiss_review(self):
+        self.dismiss(None)
+
+
+class Cockpit(App[None]):
+    TITLE = "XenTeck Coding Cockpit"
+    BINDINGS = [
+        Binding("f5", "reload_view", "Refresh", priority=True),
+        Binding("ctrl+q,ctrl+c", "safe_quit", "Quit", priority=True),
+    ]
+    CSS = """
+    #body { padding: 0 1; height: 1fr; }
+    #prompt, #tasks { margin-bottom: 1; }
+    .actions { height: auto; }
+    .actions Button { margin-right: 1; min-width: 10; }
+    #feedback { height: auto; min-height: 1; color: $accent; }
+    #panels { height: 1fr; border-top: solid $accent; }
+    .details { padding: 0 1; }
+    """
+    def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False):
+        super().__init__()
+        self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
+        self.state = State(ledger)
+        self.require_live_review = require_live_review
+        self.selected = None
+        self.active = None
+        self._task_options = None
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        with Vertical(id="body"):
+            yield Input(placeholder="New task prompt", id="prompt", max_length=4096)
+            with Horizontal(classes="actions"):
+                yield Checkbox("Permit requested file edits", id="writes")
+                yield Button("Run new", id="start", variant="primary")
+                yield Button("Queue new", id="queue")
+            yield Select([], prompt="Select a task in this workspace", id="tasks")
+            with Horizontal(classes="actions"):
+                yield Button("Run / resume", id="run")
+                yield Button("Review", id="review", variant="primary")
+                yield Button("Cancel task", id="cancel", variant="error")
+            yield Static("", id="feedback", markup=False)
+            with TabbedContent(id="panels"):
+                with TabPane("Task", id="task-tab"):
+                    with VerticalScroll():
+                        yield Static("", id="summary", classes="details", markup=False)
+                with TabPane("Audit", id="audit-tab"):
+                    with VerticalScroll():
+                        yield Static("", id="audit", classes="details", markup=False)
+                with TabPane("Queue", id="queue-tab"):
+                    with VerticalScroll():
+                        yield Static("", id="queue-view", classes="details", markup=False)
+        yield Footer()
+
+    def on_mount(self):
+        self.refresh_views()
+        self.set_interval(1.0, self.refresh_views)
+
+    def _notice(self, text):
+        cleaned = "".join(ch if ch.isprintable() else " " for ch in str(text))
+        self.query_one("#feedback", Static).update(cleaned[:300])
+
+    def _bound(self, key):
+        if not key:
+            raise ValueError("Select a task first.")
+        row = self.ledger.get(key)
+        if row["workspace"] != self.engine.workspace:
+            raise Conflict("Task belongs to a different workspace.")
+        return row
+
+    def refresh_views(self):
+        if isinstance(self.screen, ApprovalScreen):
+            return
+        try:
+            tasks = self.ledger.list(workspace=self.engine.workspace)
+            options = [(f'{row["id"][:8]}  {row["state"]}', row["id"]) for row in tasks]
+            selector = self.query_one("#tasks", Select)
+            if options != self._task_options:
+                self._task_options = options
+                selector.set_options(options)
+            if self.selected not in {key for _, key in options}:
+                self.selected = options[0][1] if options else None
+            if self.selected is not None and selector.value != self.selected:
+                selector.value = self.selected
+            self.refresh_selected()
+            queue = self.state.jobs(self.engine.workspace, limit=30)
+            view = _json(queue) if queue else "No queued jobs in this workspace."
+            self.query_one("#queue-view", Static).update(view)
+        except (Conflict, KeyError, OSError, ValueError) as exc:
+            self._notice(f"Could not refresh: {type(exc).__name__}")
+
+    def refresh_selected(self):
+        if not self.selected:
+            self.query_one("#summary", Static).update("Start or select a task.")
+            self.query_one("#audit", Static).update("No task selected.")
+            return
+        row = self._bound(self.selected)
+        task_status = status(self.ledger, self.selected)
+        summary = task_status | {"prompt": row["prompt"]}
+        if pending := task_status.get("approval"):
+            summary["approval"] = {"tool": pending["name"], "operation": pending["operation"],
+                                   "details": "Open Review for the exact arguments."}
+        self.query_one("#summary", Static).update(_json(summary))
+        tail = self.ledger.events(self.selected)[-40:]
+        lines = []
+        for event in tail:
+            item = json.dumps(event["payload"], ensure_ascii=True)
+            preview = item[:1024] + (" …" if len(item) > 1024 else "")
+            lines.append(f'{event["seq"]}  {event["kind"]}\n{preview}')
+        self.query_one("#audit", Static).update("\n\n".join(lines))
+        terminal = row["state"] in TERMINAL
+        self.query_one("#run", Button).disabled = terminal or bool(self.active)
+        self.query_one("#cancel", Button).disabled = terminal
+        self.query_one("#review", Button).disabled = "approval" not in task_status
+
+    @on(Select.Changed, "#tasks")
+    def select_task(self, event):
+        if isinstance(event.value, str):
+            self.selected = event.value
+            self.refresh_selected()
+
+    async def _preview(self, pending):
+        args = pending["arguments"]
+        if pending["name"] == "file.patch":
+            text = "".join(unified_diff(args["old"].splitlines(keepends=True),
+                                         args["new"].splitlines(keepends=True), fromfile="before", tofile="after"))
+            return {"diff": text[:1600], "truncated": len(text) > 1600}
+        if pending["name"] == "file.write":
+            try:
+                return await self.workspace.diff(args["path"], args["text"])
+            except FileNotFoundError:
+                return {"note": "New file. Verify its exact contents above."}
+            except (OSError, ValueError):
+                return {"note": "Existing contents are not available for preview."}
+        return None
+
+    def _commit_review(self, task, operation, decision):
+        if not decision:
+            return
+        try:
+            self._bound(task)
+            self.ledger.approve(task, operation, decision, f"terminal:uid:{os.getuid()}")
+            self._notice("Decision recorded. Resume here, or let the local queue worker pick it up.")
+        except Conflict:
+            self._notice("Decision not recorded. It may be stale or require signed human review.")
+        self.refresh_views()
+
+    @on(Button.Pressed)
+    async def perform(self, event):
+        action = event.button.id
+        try:
+            if action in {"start", "queue"}:
+                prompt = self.query_one("#prompt", Input).value.strip()
+                if not prompt:
+                    raise ValueError("Enter a task prompt.")
+                if action == "start" and self.active:
+                    raise Conflict("A task is running here. Queue the next one instead.")
+                scopes = ["files:read"]
+                if self.require_live_review:
+                    scopes.append(LIVE_REVIEW_SCOPE)
+                if self.query_one("#writes", Checkbox).value:
+                    scopes.append("files:write")
+                self.selected = self.ledger.create(prompt, scopes=scopes, workspace=self.engine.workspace,
+                                                   profile=self.profile)
+                self.query_one("#prompt", Input).value = ""
+                self.query_one("#writes", Checkbox).value = False
+                if action == "queue":
+                    self.state.schedule(self.selected, time(), workspace=self.engine.workspace)
+                    self._notice("Queued. Start the local worker separately to run it.")
+                else:
+                    self._launch(self.selected)
+            else:
+                task = self.selected
+                row = self._bound(task)
+                if action == "run":
+                    self._launch(task)
+                elif action == "cancel":
+                    self.ledger.cancel(task)
+                    self._notice("Cancellation recorded.")
+                elif action == "review":
+                    pending = status(self.ledger, task).get("approval")
+                    if not pending:
+                        raise Conflict("No pending approval for this task.")
+                    diff = await self._preview(pending)
+                    self.push_screen(ApprovalScreen(task, pending, diff, LIVE_REVIEW_SCOPE in json.loads(row["scopes"])),
+                                     lambda choice: self._commit_review(task, pending["operation"], choice))
+                    return
+            self.refresh_views()
+        except (Conflict, KeyError, OSError, ValueError) as exc:
+            self._notice(str(exc))
+
+    def _launch(self, task):
+        if self.active:
+            raise Conflict("A task is already running in this cockpit.")
+        self.active = task
+        self._notice("Running the selected task.")
+        self._execute(task)
+
+    @work(group="task")
+    async def _execute(self, task):
+        try:
+            row = await self.engine.run(task)
+            self._notice(f'Task state: {row["state"]}')
+        except (Conflict, KeyError, OSError, ValueError) as exc:
+            self._notice(f"Task could not run: {exc}")
+        finally:
+            self.active = None
+            self.refresh_views()
+
+    def action_reload_view(self):
+        self.refresh_views()
+
+    def action_safe_quit(self):
+        if self.active:
+            self._notice("A task is running. Wait for it to settle or cancel the task before quitting.")
+        else:
+            self.exit()
+
+
+def main(argv=None):
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    db = parser.add_mutually_exclusive_group(required=True)
+    db.add_argument("--db")
+    db.add_argument("--postgres", action="store_true")
+    parser.add_argument("--workspace", required=True)
+    parser.add_argument("--local-model", help="Use an operator-selected, already installed local model")
+    parser.add_argument("--require-live-review", action="store_true", help="Require signed review for new tasks")
+    args = parser.parse_args(argv)
+    try:
+        workspace = Workspace(args.workspace)
+        dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
+        if args.postgres and not dsn:
+            raise ValueError("XENTECK_POSTGRES_DSN is required")
+        ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn)
+        Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
+                require_live_review=args.require_live_review).run()
+    except (Conflict, KeyError, OSError, ValueError) as exc:
+        parser.exit(2, f"{exc}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

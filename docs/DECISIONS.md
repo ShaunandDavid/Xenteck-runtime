@@ -27,3 +27,6 @@ Telegram and a connected MCP brain are planned human-review surfaces, not indepe
 
 ## Require live proof, not a password in chat
 Human review uses a short-lived random challenge and a public-key verification step inside the runtime. Neither relay may grant a standing approval or hold a human signing key. Unused challenges are intentionally reset at broker restart; durable decisions remain centralized and grants remain bounded. Plan trusted human presence and key enrollment/revocation independently from notification routing.
+
+## Add the terminal cockpit over existing runtime contracts
+Use an optional locked Textual frontend for direct local operator control. Tasks, queue state and approvals reuse the ledger and engine rather than adding another policy store or a remote command channel. Keep exact review details separate from the bounded status/audit display. A protected task still requires its already configured human-proof boundary.

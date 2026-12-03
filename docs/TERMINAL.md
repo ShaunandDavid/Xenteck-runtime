@@ -1,0 +1,17 @@
+# Local coding cockpit
+
+Run the Textual terminal application from Linux or WSL:
+
+```bash
+uv run --locked --extra tui python -m xenteck.tui \
+  --db /path/to/private/state.sqlite --workspace /path/to/workspace
+```
+
+By default, the cockpit uses the deterministic fixture, not an LLM. For the built-in demonstration, put harmless text in `input.txt` in a disposable workspace, check **Permit requested file edits**, and choose **Run new**. No fixture edit runs until you review the tool request. The fixture is scripted and does not interpret your prompt. An operator can explicitly supply an already installed local-model label when ready; the runtime does not download weights. Use `--extra postgres --postgres` with the existing local database configuration instead of `--db` to use PostgreSQL.
+
+- **Run new** starts the task. **Queue new** waits for the separately launched local worker. Existing tasks from this workspace are selectable.
+- **Review** shows the tool name, exact arguments, operation fingerprint and a diff preview where available. **Allow once** or **Deny** records the decision; **Run / resume** continues a nonqueued task. The cockpit cannot grant an approval to a signed-review-only task. `--require-live-review` makes new tasks use that existing restriction.
+- **Task**, **Audit**, and **Queue** display the current task, a bounded recent audit tail, and queue state. They poll the local database; F5 refreshes immediately. The exact protected operation is in Review, not a truncated audit preview.
+- **Cancel task** requests durable cancellation. Escape closes review without deciding. Ctrl+Q exits when no task is running in the cockpit.
+
+No server, remote connector, or new approval authority is enabled. The trusted local terminal presents sensitive project output; use it only for the intended workspace. Verified by simulated keyboard and mouse input through the real Textual application at standard terminal sizes, not on Shaun's actual Windows terminal or a physical mobile device.
