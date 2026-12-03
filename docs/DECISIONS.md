@@ -48,3 +48,6 @@ An operator registry enrolls a named revision by its exact catalog SHA-256. Pers
 
 ## Give coding tasks source discovery without a shell
 Expose bounded directory listing and literal search under the existing read scope. Return structured paths and source locations that fit the current ledger envelope. Keep actual code execution in the existing operator-controlled test runner. A cross-file fixture joins discovery, approval, regression tests and a portable review without modifying the source checkout.
+
+## Make cross-file skill evidence reproducible
+Offer an ordinary operator CLI that uses deterministic fixture responses with real tool effects, and an incomplete control with the same success claim. Preserve each synthetic baseline as a Git bundle so reviewers can validate the exact review after temporary directories are removed. Tests execute only on request in the existing pinned container; no model, shell capability or test-run permission is added.

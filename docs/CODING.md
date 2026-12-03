@@ -13,3 +13,16 @@ The deterministic cross-file fixture starts with two failing pricing cases, exer
 ```bash
 uv run --locked --all-extras python -m unittest discover -s tests -p test_source_discovery.py -v
 ```
+
+## Run a complete rehearsal without a model
+
+```bash
+uv run --locked python -m xenteck.rehearsal
+uv run --locked python -m xenteck.rehearsal --case shipping --output ./shipping-evidence
+```
+
+The rehearsal creates a disposable Git baseline, discovers source and tests, and uses the real runtime to make each exact two-file change. It runs a second control that changes only the first file and makes the same success claim. The byte-level oracle checks both results, including the unchanged files, and independently verifies the review against the baseline. Nothing is applied to your own checkout. Available cases are `pricing` and `shipping`; no credentials, model or network service are needed. The first command runs both. Use `--json` for the full machine-readable report.
+
+Pass `--image IMAGE@sha256:DIGEST` with a preloaded trusted Python image to also run the actual three-test suites in the existing isolated Docker runner. No image is pulled by the rehearsal. This verifies baseline and incomplete repairs fail while complete repairs pass. If you request Docker testing and it cannot run, the command fails rather than falling back. Without the option, the report explicitly records that container tests were not run.
+
+When you give it a new output directory, it saves the JSON report and review for each complete repair, plus a Git bundle of each exact synthetic baseline. Clone a baseline bundle with `git clone -b fixture shipping-evidence/shipping-baseline.bundle shipping-baseline`, then use `verify-bundle` from [repository review](REPOSITORY.md) with the reported checksum. The CI sandbox job publishes the same evidence as the `coding-rehearsal` artifact. This is an operator exercise with predefined responses, not a comparison of models.

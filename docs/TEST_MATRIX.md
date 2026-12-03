@@ -97,3 +97,6 @@ Subprocess workflow tests use a named catalog revision and actual fixture approv
 
 ### Source navigation and two-file repair
 Test literal location results and bounded structured output, link/hidden-file exclusion, permission scope, exact two-file edits across ledger reopens, and a portable review with the original checkout untouched. The Docker sandbox job additionally exercises the three-test Python suite before and after both edits; the local non-Docker case verifies exact bytes and approved tool outcomes.
+
+### Standalone coding rehearsal
+Two CLI fixtures cover pricing defaults/overrides and shipping settings/boundary behavior. Both use source discovery, separately approved edits, original checkout preservation and verified multi-file reviews. Complete scripted repairs are distinguished from partial repairs claiming the same success. Tests re-clone a saved synthetic baseline after temporary cleanup and reverify its review; output cannot overwrite an existing directory. The sandbox CI job runs both real Python suites before edits, after full repair and after incomplete repair, then uploads the fixture report and portable review evidence.
