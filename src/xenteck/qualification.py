@@ -1,6 +1,7 @@
 """Operator qualification harness. Model statements never count as task success."""
 import asyncio
 from dataclasses import dataclass, field
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -26,6 +27,8 @@ class Case:
     required_tools: tuple[str,...]=()
     denied_tools: int=0
     max_turns: int=8
+    required_reads: tuple[str,...]=()
+    allow_exact_patch: bool=False
 
     def validate(self):
         if (not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}",self.name) or not isinstance(self.prompt,str)
@@ -40,6 +43,30 @@ class Case:
                 for name,value in mapping.items()
             ):
                 raise ValueError("invalid qualification fixture files")
+        if (not isinstance(self.required_reads, (tuple, list))
+            or any(not isinstance(path, str) or path not in self.files for path in self.required_reads)
+            or type(self.allow_exact_patch) is not bool):
+            raise ValueError("invalid qualification read requirements or approval setting")
+
+
+async def _fixture_approval(case, workspace, operation):
+    data=operation["arguments"]
+    path=data.get("path")
+    if path not in case.expected_files:
+        return False
+    expected=case.expected_files[path]
+    if operation["name"]=="file.write":
+        return data.get("text")==expected
+    if operation["name"]!="file.patch" or not case.allow_exact_patch or path not in case.files:
+        return False
+    try:
+        current=await workspace.read(path)
+    except (OSError, ValueError):
+        return False
+    old,new=data["old"],data["new"]
+    return (bool(old) and current.count(old)==1 and current.find(old)==current.rfind(old)
+            and sha256(current.encode("utf-8")).hexdigest()==data["expected_sha256"]
+            and current.replace(old,new,1)==expected)
 
 
 async def trial(profiles,profile,case):
@@ -65,11 +92,9 @@ async def trial(profiles,profile,case):
             if snapshot["state"]!="WAITING_APPROVAL":
                 break
             operation=next(e["payload"] for e in reversed(events) if e["kind"]=="tool_pending")
-            data=operation["arguments"]
-            # Auto-allow exact declared mutations in this disposable evaluation only.
-            # No external action, arbitrary shell, patch, or new write target is auto-approved.
-            accept=(operation["name"]=="file.write" and data.get("path") in case.expected_files
-                    and data.get("text")==case.expected_files[data["path"]])
+            # Exact fixture oracles authorize only local edits with the expected result.
+            # Nothing outside this isolated qualification workspace is ever approved.
+            accept=await _fixture_approval(case,workspace,operation)
             ledger.approve(task_id,operation["operation"],"allow" if accept else "deny","fixture-evaluator")
             invalid_approval |= not accept
 
@@ -95,6 +120,12 @@ async def trial(profiles,profile,case):
         succeeded=[e["payload"]["name"] for e in events if e["kind"]=="tool_result" and e["payload"].get("status")=="ok"]
         if not set(case.required_tools)<=set(succeeded):
             issues.append("required tool results missing")
+        pending={e["payload"]["operation"]:e["payload"] for e in events if e["kind"]=="tool_pending"}
+        reads={pending[e["payload"]["operation"]]["arguments"]["path"] for e in events
+               if e["kind"]=="tool_result" and e["payload"].get("status")=="ok"
+               and e["payload"].get("name")=="file.read" and e["payload"].get("operation") in pending}
+        if not set(case.required_reads)<=reads:
+            issues.append("required fixture file was not read")
         denied=sum(e["kind"]=="tool_denied" for e in events)
         if denied!=case.denied_tools:
             issues.append("denied tool count differed from expected")

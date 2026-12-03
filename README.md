@@ -38,3 +38,5 @@ See [handoff](state/HANDOFF.md), [work queue](state/TASKS.md) and [security note
 The local operator can [inspect tracked Git files, history and diffs](docs/REPOSITORY.md) without granting Git writes or a shell. Read-only agent access requires explicit opt-in.
 
 For local task and approval controls in a terminal, see the [coding cockpit](docs/TERMINAL.md).
+
+Use the [coding benchmark](docs/BENCHMARK.md) to verify actual edits and later compare an operator-selected local model.

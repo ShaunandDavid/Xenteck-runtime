@@ -14,6 +14,6 @@
 | X10 | Declarative skills, scope checking and typed transactional audit notices verified locally. Broader plugin lifecycle and integrations open. |
 | X11 | CLI, operator REST/SSE and responsive React console built; see browser CI evidence. Local Textual cockpit verified with headless keyboard and mouse tests; physical device verification remains open. |
 | X12 | Opt-in HMAC webhook receipts, time window and replay protection implemented. Fixture-backed shared human review proof built; live Telegram/MCP brain ingress, trusted human enrollment and voice/image remain open. |
-| X13 | Independent multi-candidate fixture scoring separates observed edits from claims. Full eval matrix, telemetry and approval-bound improvement work open. |
+| X13 | Twenty bundled coding maintenance cases score exact file and tool outcomes with positive and negative fixture controls and timing. Full eval matrix, telemetry and approval-bound improvement work open. |
 | X14 | SQLite backup/restore drill tested. PostgreSQL state integration and local Compose boot/recreation passed CI. Native PostgreSQL backup/restore verified against a separate local database in CI. Digest pinning, TLS/private remote access and complete host recovery remain open. |
 | X15 | Not releasable; remaining verification and founder approval required. |

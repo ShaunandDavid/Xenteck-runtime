@@ -33,3 +33,6 @@ Use an optional locked Textual frontend for direct local operator control. Tasks
 
 ## Curated MCP references, not delegated authority
 Publish only named workspace references and plain substitution templates from an operator catalog. A consuming local registry independently enrolls the names it can request. Treat results as data even when called prompts. Allow a references-only server to omit the existing arbitrary-path text reader; add no approvals or mutations behind either transport.
+
+## Score actions and authored output, not agent claims
+Use a repeatable exact-byte coding workload and an oracle-seeded positive control to verify the fixture harness. Include negative controls that claim success without a change or propose the wrong edit. Publish only the measured trial metrics. Keep behavioral tests, adversarial permission checks, and real local-model qualification separate from deterministic fixture results.

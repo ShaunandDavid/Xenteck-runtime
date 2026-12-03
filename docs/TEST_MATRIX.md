@@ -76,3 +76,6 @@ Four Textual tests exercised startup/help, task start from keyboard input, exact
 Four new checks exercised an actual stdio peer and CLI consumer, SDK-level authenticated HTTP reads/prompts, reconnection, explicit allowlists on both sides, invalid arguments, excluded general file access, denied protected paths and bounded payloads. The live socket smoke test now reads and reconnects to a catalog resource in addition to the original tool call.
 
 [Live loopback CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47197577250/job/144579868209) passed the SDK reference read and reconnect over a real local socket. The ordinary locked suite discovered 112 tests and passed 82 with 30 service-dependent skips; the socket smoke runs separately in that job.
+
+### Coding maintenance benchmark
+Twenty versioned coding cases cover four maintenance categories. The local run scored the oracle-seeded control 20/20; the claim-only and wrong-edit controls scored 0/20 each. Added tests for required source reads, stale-base rejection and separate model opt-in. CI produces a reproducible JSON report with measured wall-clock percentiles and unmeasured metrics left null.
