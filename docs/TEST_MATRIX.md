@@ -24,4 +24,6 @@ Latest local suite: 26 passed, five service-dependent tests skipped. Local patch
 
 ## Workflow and qualification increment
 
-Verified locally: parent waits for both approved child results, artifacts survive separate process invocations, leases reject stale workers, dependency failures block descendants, and the validator rejects cycles and unauthorized scopes. The same code-task fixture scores the actual file edit as success and a success claim without the edit as failure. Live PostgreSQL graph CI is a separate job step.
+Verified locally: parent waits for both approved child results, artifacts survive separate process invocations, leases reject stale workers, dependency failures block descendants, and the validator rejects cycles and unauthorized scopes. The same code-task fixture scores the actual file edit as success and a success claim without the edit as failure. [Live PostgreSQL graph CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47131295094) passed, including upgrades from schema v1.
+
+Additional local suite: 35 passed, nine service-dependent tests skipped; scope-bounded skills and typed lifecycle notices verified without loading executable plugins.

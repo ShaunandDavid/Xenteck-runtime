@@ -10,8 +10,8 @@
 | X06 | Read-only MCP stdio server and restricted client. Streamable HTTP, connector credentials, reconnect policy and broader schema validation open. |
 | X07 | Draft review branch receives tested code via the build connector. Runtime GitHub/browser connectors remain open; main untouched. |
 | X08 | Lexical source-linked scoped reference memory, expiration, delete, and bounded context. Optional synthetic vector lookup verified against live pgvector in CI. Embedding generation, context injection, ANN indexing, export and UI open. |
-| X09 | Durable operator DAG, child workspace isolation/artifacts, leases and cancellation implemented; PostgreSQL CI pending. Model child-spawn roles, Git worktrees/merge and live inbox open. |
-| X10 | Skills, hooks, extension lifecycle and config registry open. |
+| X09 | Durable operator DAG, child workspace isolation/artifacts, leases and cancellation implemented; verified with live PostgreSQL CI and across separate CLI processes. Model child-spawn roles, Git worktrees/merge and live inbox open. |
+| X10 | Declarative skills, scope checking and typed transactional audit notices verified locally. Broader plugin lifecycle and integrations open. |
 | X11 | CLI and operator REST/SSE flow verified. TUI, React web UI and device verification open. |
 | X12 | Voice/image and authenticated webhooks open. |
 | X13 | Independent multi-candidate fixture scoring separates observed edits from claims. Full eval matrix, telemetry and approval-bound improvement work open. |

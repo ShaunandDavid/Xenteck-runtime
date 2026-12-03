@@ -66,8 +66,8 @@ def validate(nodes, max_parallel, due):
 
 
 class Workflow:
-    def __init__(self, ledger, workspace_root, profiles, *, clock=time):
-        self.ledger, self.profiles, self.clock = ledger, profiles, clock
+    def __init__(self, ledger, workspace_root, profiles, *, clock=time, extensions=None):
+        self.ledger, self.profiles, self.clock, self.extensions = ledger, profiles, clock, extensions
         self.root = Path(workspace_root).resolve(strict=True)
         if not self.root.is_dir():
             raise ValueError("workflow workspaces require an operator-owned directory")
@@ -233,7 +233,7 @@ class Workflow:
             if task["workspace"]!=workspace.identity():
                 raise Conflict("node is bound to a different workspace")
             await self._seed(claim,Workspace(path))
-            engine=Engine(self.ledger,self.profiles,Broker(workspace.specs()),workspace=workspace.identity())
+            engine=Engine(self.ledger,self.profiles,Broker(workspace.specs()),workspace=workspace.identity(),extensions=self.extensions)
             task=await engine.run(task["id"])
             state=task["state"]
             outcome = state if state in TERMINAL else "WAITING"

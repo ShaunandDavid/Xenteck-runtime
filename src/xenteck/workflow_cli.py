@@ -5,16 +5,22 @@ import json
 import os
 
 from .cli import status
+from .extensions import ExtensionRegistry, load_extensions
 from .ledger import Conflict, Ledger
 from .profiles import load_profiles, read_json
 from .workflow import Node, Workflow
 
 
-def load_nodes(path):
+def load_nodes(path, extensions):
     items=read_json(path,64*1024)
     if not isinstance(items,list) or not all(isinstance(item,dict) for item in items):
         raise ValueError("workflow plan must be a JSON array of node objects")
-    return tuple(Node(**item) for item in items)
+    result=[]
+    for item in items:
+        fields=dict(item)
+        skills=fields.pop("skills",[])
+        result.append(extensions.activate(Node(**fields),skills))
+    return tuple(result)
 
 
 def main(argv=None):
@@ -25,6 +31,7 @@ def main(argv=None):
     backend.add_argument("--postgres",action="store_true")
     parser.add_argument("--workspaces",required=True)
     parser.add_argument("--profiles",required=True)
+    parser.add_argument("--extensions")
     parser.add_argument("--allow-local-model",action="store_true")
     sub=parser.add_subparsers(dest="command",required=True)
     create=sub.add_parser("create")
@@ -50,9 +57,11 @@ def main(argv=None):
             ledger=PostgresLedger(dsn)
         else:
             ledger=Ledger(args.db)
-        workflow=Workflow(ledger,args.workspaces,load_profiles(args.profiles,allow_local=args.allow_local_model))
+        extensions=load_extensions(args.extensions) if args.extensions else ExtensionRegistry()
+        workflow=Workflow(ledger,args.workspaces,load_profiles(args.profiles,allow_local=args.allow_local_model),
+                          extensions=extensions)
         if args.command=="create":
-            key=workflow.create(load_nodes(args.plan),parallel=args.parallel,due=args.due)
+            key=workflow.create(load_nodes(args.plan,extensions),parallel=args.parallel,due=args.due)
             result=workflow.inspect(key)
         elif args.command=="run-once":
             result={"executed":asyncio.run(workflow.run_once(args.workflow))}
