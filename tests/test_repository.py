@@ -7,6 +7,11 @@ import sys
 import tempfile
 import unittest
 
+from xenteck.cli import build_runtime
+from xenteck.engine import Engine
+from xenteck.ledger import Ledger
+from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
+from xenteck.policy import Broker
 from xenteck.repository import Repository, RepositoryError
 from xenteck.workspace import Workspace
 
@@ -119,3 +124,37 @@ class GitViews(unittest.IsolatedAsyncioTestCase):
         (self.root / ".env").unlink()
         with self.assertRaises(ValueError):
             await self.repo.inspect(".env")
+
+    async def test_fixture_agent_has_no_git_authority_without_explicit_scope(self):
+        workspace = Workspace(self.root)
+        bound = workspace.identity()
+        ledger = Ledger(self.root.parent / "tasks.sqlite")
+        provider = ScriptedProvider({
+            0: (ModelEvent("tool", call=ToolCall("git.inspect", {"path": "src/work.py"})), ModelEvent("done")),
+            1: (ModelEvent("text", "Inspected the file."), ModelEvent("done")),
+        })
+        engine = Engine(ledger, ProviderRegistry({"fixture": provider}), Broker(self.repo.specs()), workspace=bound)
+        denied = ledger.create("read", scopes=("files:read",), workspace=bound)
+        await engine.run(denied)
+        self.assertTrue(any(event["kind"] == "tool_denied" for event in ledger.events(denied)))
+        allowed = ledger.create("read", scopes=("git:read",), workspace=bound)
+        self.assertEqual((await engine.run(allowed))["state"], "COMPLETE")
+        result = next(event["payload"] for event in ledger.events(allowed) if event["kind"] == "tool_result")
+        self.assertEqual(result["status"], "ok")
+        self.assertIn("src/work.py", result["content"])
+        self.assertNotIn("git.write", engine.broker.specs)
+        self.assertEqual(set(self.repo.specs()[i].name for i in range(3)),
+                         {"git.tracked", "git.history", "git.inspect"})
+
+    def test_cli_opt_in_persists_scope_and_no_flag_does_not_load_git_tools(self):
+        db = self.root.parent / "cli.sqlite"
+        base = [sys.executable, "-m", "xenteck.cli", "--db", str(db), "--workspace", str(self.root)]
+        denied = json.loads(subprocess.check_output(base + ["start", "--queue-only", "fixture"], timeout=10))
+        enabled = json.loads(subprocess.check_output(
+            base + ["--git-read", "start", "--queue-only", "fixture"], timeout=10))
+        ledger, off = build_runtime(db, Workspace(self.root))
+        _, on = build_runtime(db, Workspace(self.root), git_executable=GIT)
+        self.assertNotIn("git:read", json.loads(ledger.get(denied["id"])["scopes"]))
+        self.assertIn("git:read", json.loads(ledger.get(enabled["id"])["scopes"]))
+        self.assertNotIn("git.inspect", off.broker.specs)
+        self.assertIn("git.inspect", on.broker.specs)

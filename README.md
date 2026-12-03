@@ -35,4 +35,4 @@ For the private HTTP operator API, use `uv run --locked --extra api python -m xe
 
 See [handoff](state/HANDOFF.md), [work queue](state/TASKS.md) and [security notes](docs/SECURITY.md) before adding execution tools. Real inference is an outstanding acceptance check.
 
-The local operator can [inspect tracked Git files, history and diffs](docs/REPOSITORY.md) without granting models a Git or shell tool.
+The local operator can [inspect tracked Git files, history and diffs](docs/REPOSITORY.md) without granting Git writes or a shell. Read-only agent access requires explicit opt-in.

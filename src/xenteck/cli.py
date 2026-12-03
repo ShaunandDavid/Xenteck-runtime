@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import json
 import os
+import shutil
 from pathlib import Path
 
 from .engine import Engine
@@ -33,7 +34,7 @@ async def verify_demo(row, events):
 
 
 
-def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False):
+def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False, git_executable=None):
     if postgres_dsn:
         from .postgres import PostgresLedger
         ledger = PostgresLedger(postgres_dsn, migrate=migrate)
@@ -51,7 +52,13 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         # General-output acceptance is only nonempty text, not a coding correctness claim.
         return row["profile"] != "fixture" or await verify_demo(row, events)
 
-    return ledger, Engine(ledger, ProviderRegistry(configured), Broker(workspace.specs() if workspace else []),
+    specs = workspace.specs() if workspace else []
+    if git_executable:
+        if workspace is None:
+            raise ValueError("Git read access requires an explicit workspace")
+        from .repository import Repository
+        specs.extend(Repository(workspace, git_executable).specs())
+    return ledger, Engine(ledger, ProviderRegistry(configured), Broker(specs),
                           verifier=verify, workspace=workspace.identity() if workspace else "")
 
 
@@ -81,6 +88,8 @@ def main(argv=None):
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")
     parser.add_argument("--workspace")
+    parser.add_argument("--git-read", action="store_true",
+                        help="Opt into scoped read-only Git for an explicitly trusted checkout")
     parser.add_argument("--local-model", help="Use only an operator-selected, already installed Ollama model")
     sub = parser.add_subparsers(dest="command", required=True)
     start = sub.add_parser("start")
@@ -127,8 +136,11 @@ def main(argv=None):
             raise ValueError("XENTECK_POSTGRES_DSN is required")
         if args.command == "migrate" and not dsn:
             raise ValueError("migrate requires --postgres")
-        ledger, engine = build_runtime(args.db, workspace, args.local_model,
-                                       postgres_dsn=dsn, migrate=args.command == "migrate")
+        trusted_git = shutil.which("git") if args.git_read else None
+        if args.git_read and (not workspace or not trusted_git):
+            raise ValueError("--git-read requires trusted Git and an explicit workspace")
+        ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn,
+                                       migrate=args.command == "migrate", git_executable=trusted_git)
         if args.command == "migrate":
             result = {"schema": "ready"}
         elif args.command.startswith("vector-"):
@@ -168,6 +180,8 @@ def main(argv=None):
                     result = {"job": job["id"], "outcome": outcome}
         elif args.command == "start":
             scopes = ["files:read"] if workspace else []
+            if trusted_git:
+                scopes.append("git:read")
             if args.allow_file_write and workspace:
                 scopes.append("files:write")
             task_id = ledger.create(args.prompt, profile="local" if args.local_model else "fixture",

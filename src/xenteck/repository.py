@@ -10,6 +10,7 @@ import re
 import shutil
 import stat
 
+from .policy import ToolSpec
 from .workspace import MAX_FILE, PRIVATE, Workspace
 
 _OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
@@ -190,6 +191,17 @@ class Repository:
             "working_sha256": None if working is None else sha256(working.encode("utf-8")).hexdigest(),
             "staged_diff": delta(before, staged), "working_diff": delta(staged, working),
         }
+
+
+    def specs(self):
+        return [
+            ToolSpec("git.tracked", "List bounded indexed paths from the approved local repository",
+                     {}, "git:read", "allow", self.tracked, timeout=15),
+            ToolSpec("git.history", "Read recent commit IDs and timestamps from the approved local repository",
+                     {}, "git:read", "allow", self.history, timeout=15),
+            ToolSpec("git.inspect", "Preview staged and unstaged content changes for one tracked file",
+                     {"path": 512}, "git:read", "allow", self.inspect, timeout=25),
+        ]
 
 
 def main(argv=None):
