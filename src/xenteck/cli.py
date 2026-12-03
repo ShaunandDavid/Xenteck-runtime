@@ -61,7 +61,11 @@ def status(ledger, task_id):
     events = ledger.events(task_id)
     if row["state"] == "WAITING_APPROVAL":
         call = next(event["payload"] for event in reversed(events) if event["kind"] == "tool_pending")
-        result["approval"] = call
+        decision = ledger.decision(task_id,call["operation"])
+        if decision == "pending":
+            result["approval"] = call
+        else:
+            result["approval_state"] = decision
     if row["state"] == "FAILED":
         result["failure"] = next((event["payload"]["code"] for event in reversed(events)
                                   if event["kind"] == "failure"), "")

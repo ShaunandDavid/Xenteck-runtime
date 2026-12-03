@@ -117,6 +117,25 @@ class Workflow:
             raise Conflict("workflow is bound to another workspace directory")
         return graph
 
+    def list(self):
+        """List only graphs bound to this exact operator-owned workspace root."""
+        with closing(self.ledger.connect()) as db:
+            records=db.execute("""SELECT w.id,w.root,w.due,w.cancelled,
+                (SELECT COUNT(*) FROM workflow_node n WHERE n.workflow_id=w.id) AS nodes
+                FROM workflow w ORDER BY w.due DESC,w.id LIMIT 200""").fetchall()
+        results=[]
+        for record in records:
+            if not re.fullmatch(r"[a-f0-9]{32}",record["id"]):
+                continue
+            try:
+                if Workspace(self.root / record["id"]).identity() != record["root"]:
+                    continue
+            except (OSError,ValueError):
+                continue
+            results.append({"id":record["id"],"due":record["due"],"cancelled":bool(record["cancelled"]),
+                            "nodes":record["nodes"]})
+        return results
+
     def inspect(self, key):
         with closing(self.ledger.connect()) as db:
             graph = self._graph(db,key)

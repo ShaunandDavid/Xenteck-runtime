@@ -8,3 +8,6 @@ dist/
 *.egg-info/
 build/
 *.locks/
+web/node_modules/
+web/test-results/
+web/playwright-report/

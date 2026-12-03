@@ -3,15 +3,18 @@ import asyncio
 import hmac
 import json
 import os
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from starlette.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .cli import build_runtime, status
 from .ledger import Conflict, TERMINAL
 from .workspace import Workspace
+from .workflow import Node, Workflow
 
 
 class Start(BaseModel):
@@ -27,6 +30,24 @@ class Approval(BaseModel):
     decision: str = Field(pattern=r"^(allow|deny)$")
 
 
+class GraphNode(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    label: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+    prompt: str = Field(min_length=1, max_length=4096)
+    depends_on: list[str] = Field(default_factory=list, max_length=19)
+    profile: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$", default="fixture")
+    scopes: list[str] = Field(default_factory=lambda: ["files:read"], max_length=2)
+    output: str | None = None
+    turns: int = Field(default=8,ge=1,le=16)
+
+
+class GraphPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    nodes: list[GraphNode] = Field(min_length=1,max_length=20)
+    parallel: int = Field(default=2,ge=1,le=4)
+    due: float | None = None
+
+
 async def body(request, schema):
     raw = bytearray()
     async for chunk in request.stream():
@@ -39,10 +60,19 @@ async def body(request, schema):
         raise HTTPException(422, "malformed request") from None
 
 
-def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "127.0.0.1"), postgres_dsn=None):
+def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "127.0.0.1"), postgres_dsn=None, *,
+               workflow_root=None, workflow_profiles=None, console=None):
     if not token or len(token) < 32:
         raise ValueError("configure a randomly generated operator token of 32 or more characters")
     ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn)
+    if (workflow_root is None) != (workflow_profiles is None):
+        raise ValueError("configure both workflow workspaces and profiles")
+    graph = Workflow(ledger, workflow_root, workflow_profiles) if workflow_root is not None else None
+    static = None
+    if console is not None:
+        static=Path(console).resolve(strict=True)
+        if not (static / "index.html").is_file():
+            raise ValueError("build the console before serving it")
 
     def authorize(request: Request):
         presented = request.headers.get("authorization", "").encode()
@@ -61,17 +91,29 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
     app = FastAPI(dependencies=[Depends(authorize)], openapi_url=None, docs_url=None, redoc_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
     worker = asyncio.Lock()
+    if static is not None:
+        app.mount("/console", StaticFiles(directory=static,html=True,follow_symlink=False),name="console")
 
     @app.middleware("http")
     async def private_responses(request, call_next):
         response = await call_next(request)
         response.headers["cache-control"] = "no-store"
         response.headers["x-content-type-options"] = "nosniff"
+        response.headers["x-frame-options"] = "DENY"
+        response.headers["referrer-policy"] = "no-referrer"
+        if request.url.path.startswith("/console"):
+            response.headers["content-security-policy"] = (
+                "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                "img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         return response
 
     @app.get("/health")
     def health():
         return {"status": "ready"}
+
+    @app.get("/tasks")
+    def list_tasks():
+        return ledger.list(workspace=engine.workspace)
 
     @app.post("/tasks", status_code=201)
     async def start(request: Request):
@@ -139,6 +181,78 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
 
         return StreamingResponse(frames(), media_type="text/event-stream")
 
+    def current_graph(key):
+        if graph is None:
+            raise HTTPException(404,"workflows are not configured")
+        try:
+            return graph.inspect(key)
+        except (Conflict, KeyError, OSError, ValueError):
+            raise HTTPException(404,"workflow not found") from None
+
+    def current_node(key,label):
+        current=current_graph(key)
+        node=next((entry for entry in current["nodes"] if entry["label"]==label),None)
+        if node is None:
+            raise HTTPException(404,"node not found")
+        return node
+
+    @app.get("/workflows")
+    def list_workflows():
+        return {"available":graph is not None,"items":graph.list() if graph is not None else []}
+
+    @app.post("/workflows",status_code=201)
+    async def create_workflow(request: Request):
+        if graph is None:
+            raise HTTPException(404,"workflows are not configured")
+        plan=await body(request,GraphPlan)
+        try:
+            return current_graph(graph.create([Node(**node.model_dump()) for node in plan.nodes],
+                                              parallel=plan.parallel,due=plan.due))
+        except (ValueError, TypeError):
+            raise HTTPException(422,"invalid workflow plan") from None
+
+    @app.get("/workflows/{key}")
+    def inspect_workflow(key: str):
+        result=current_graph(key)
+        for node in result["nodes"]:
+            if node["status"] in {"WAITING","COMPLETE","FAILED"}:
+                node["task"]=status(ledger,node["task_id"])
+        return result
+
+    @app.post("/workflows/{key}/run")
+    async def run_workflow(key: str):
+        current_graph(key)
+        if worker.locked():
+            raise HTTPException(409,"another task is running")
+        async with worker:
+            return {"executed":await graph.run_once(key)}
+
+    @app.post("/workflows/{key}/cancel")
+    def cancel_workflow(key: str):
+        current_graph(key)
+        graph.cancel(key)
+        return inspect_workflow(key)
+
+    @app.post("/workflows/{key}/nodes/{label}/approval")
+    async def approve_node(key: str,label: str,request: Request):
+        node=current_node(key,label)
+        value=await body(request,Approval)
+        if node["status"]!="WAITING":
+            raise HTTPException(409,"no waiting node")
+        try:
+            ledger.approve(node["task_id"],value.operation,value.decision,"local-api-operator")
+            graph.resume(key,label)
+        except Conflict:
+            raise HTTPException(409,"no matching pending approval") from None
+        return inspect_workflow(key)
+
+    @app.get("/workflows/{key}/nodes/{label}/events")
+    async def node_events(key: str,label: str,after: int=0):
+        node=current_node(key,label)
+        if not 0<=after<=10**11:
+            raise HTTPException(422,"invalid event offset")
+        return ledger.events(node["task_id"],after)[:200]
+
     return app
 
 
@@ -153,12 +267,19 @@ def main():
     backend.add_argument("--postgres", action="store_true")
     cli.add_argument("--workspace", required=True)
     cli.add_argument("--port", type=int, default=8765)
+    cli.add_argument("--console-dir")
+    cli.add_argument("--workflow-root")
+    cli.add_argument("--workflow-profiles")
+    cli.add_argument("--allow-local-model",action="store_true")
     args = cli.parse_args()
     dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
     if args.postgres and not dsn:
         cli.error("XENTECK_POSTGRES_DSN is required")
-    uvicorn.run(create_app(args.db, args.workspace, os.environ.get("XENTECK_OPERATOR_TOKEN"), postgres_dsn=dsn),
-                host="127.0.0.1", port=args.port, access_log=False)
+    from .profiles import load_profiles
+    profiles=load_profiles(args.workflow_profiles,allow_local=args.allow_local_model) if args.workflow_profiles else None
+    uvicorn.run(create_app(args.db,args.workspace,os.environ.get("XENTECK_OPERATOR_TOKEN"),postgres_dsn=dsn,
+                           console=args.console_dir,workflow_root=args.workflow_root,workflow_profiles=profiles),
+                host="127.0.0.1",port=args.port,access_log=False,proxy_headers=False)
 
 
 if __name__ == "__main__":

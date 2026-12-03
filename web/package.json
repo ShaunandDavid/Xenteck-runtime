@@ -1,0 +1,9 @@
+{
+  "name":"xenteck-console",
+  "version":"0.0.1",
+  "private":true,
+  "type":"module",
+  "scripts":{"build":"vite build","test":"playwright test"},
+  "dependencies":{"react":"19.2.4","react-dom":"19.2.4"},
+  "devDependencies":{"vite":"7.3.1","@playwright/test":"1.59.1"}
+}

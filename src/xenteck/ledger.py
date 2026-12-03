@@ -82,9 +82,14 @@ class Ledger:
             raise KeyError(task_id)
         return dict(row)
 
-    def list(self):
+    def list(self, workspace=None):
         with closing(self.connect()) as db:
-            return [dict(row) for row in db.execute("SELECT id,state,turns,created FROM task ORDER BY created DESC LIMIT 200")]
+            if workspace is None:
+                rows = db.execute("SELECT id,state,turns,created FROM task ORDER BY created DESC LIMIT 200")
+            else:
+                rows = db.execute("""SELECT id,state,turns,created FROM task WHERE workspace=?
+                                  ORDER BY created DESC LIMIT 200""",(workspace,))
+            return [dict(row) for row in rows]
 
     def events(self, task_id, after=0):
         self.get(task_id)
