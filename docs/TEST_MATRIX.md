@@ -55,3 +55,6 @@ Two additional local tests verified exact operator selection and approval, immed
 Local boundary tests reject remote connection settings and non-private/aliased archive directories. The socket-enabled CI drill uses real pg_dump/pg_restore, rejects nonempty targets and a wrong checksum, and checks recovered audit, jobs, vector memory and a waiting approval before resuming an actual fixture edit. The isolated development executor cannot open PostgreSQL's Unix socket; inspect the PostgreSQL job for runtime evidence.
 
 [Live restore drill](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47165894898/job/144465767660) passed: restored audit, stored synthetic vector, queued job and pending approval in a separate database and resumed the approved fixture write. The original database remained paused. A follow-up check covers schema-selective restore without vector installed.
+
+### Scoped task references
+Local fixture tests cover explicit CLI grants, exact-scope retrieval and provenance, no implicit permissions, expired/deleted notes, approval/resume after reopening, no note bodies in recall audit, excerpts centered on matched terms, and compaction that discards whole older tool exchanges. PostgreSQL repeats the scope/expiry, approval-resume/deletion and invalid multi-scope scenarios in CI.

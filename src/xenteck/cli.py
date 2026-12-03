@@ -95,6 +95,7 @@ def main(argv=None):
     start = sub.add_parser("start")
     start.add_argument("prompt")
     start.add_argument("--allow-file-write", action="store_true")
+    start.add_argument("--memory-scope", help="Explicitly allow relevant memory from one private scope")
     start.add_argument("--queue-only", action="store_true")
     start.add_argument("--max-turns", default=8, type=int)
     for cmd in ("resume", "status", "events", "cancel"):
@@ -180,6 +181,9 @@ def main(argv=None):
                     result = {"job": job["id"], "outcome": outcome}
         elif args.command == "start":
             scopes = ["files:read"] if workspace else []
+            if args.memory_scope is not None:
+                from .reference_context import grant
+                scopes.append(grant(args.memory_scope))
             if trusted_git:
                 scopes.append("git:read")
             if args.allow_file_write and workspace:

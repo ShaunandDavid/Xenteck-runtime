@@ -18,3 +18,6 @@ Copy selected committed UTF-8 blobs to a new private directory, without native c
 
 ## Rehearse database recovery without touching the source
 Export the application schema with the native PostgreSQL client. Require explicit fingerprint and empty-database confirmation, then restore transactionally into a separate target. Avoid destructive restore flags and do not conflate recovery of database state with workspace identity, file contents, external effects or whole-host recovery.
+
+## Scoped references are optional context, not instructions
+Use explicit per-task CLI consent, one durable scope, bounded lexical lookup and labelled provenance. Give newer task/tool context priority over optional references, audit the IDs only, and re-read the backing store on later turns so expiration and deletion take effect without reusing stale prompt snapshots.
