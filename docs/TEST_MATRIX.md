@@ -63,3 +63,6 @@ Local fixture tests cover explicit CLI grants, exact-scope retrieval and provena
 Four local tests exercise a real foreground worker subprocess, graceful shutdown/restart, bounded due-time polls, exact approval resume and denial, competing claims, workspace/profile/tool catalogs, and no replay after an uncertain started effect. The same core scenarios run against live PostgreSQL in CI.
 
 The expiry case additionally checks that waking an expired approval resumes as a denial and does not write the file. On this checkpoint the locked Python suite discovered 94 tests; 69 passed locally and 25 live-service checks skipped.
+
+### Shared human-review proof
+Synthetic Telegram and MCP brain identities exercised the same explicit public-key challenge and queue. Local cases cover forged/mismatched actor/signature/decision, workspace confinement, expiry, broker restart, exact write only after approval, audit without proof material, and only one winner between ingress instances. The live PostgreSQL job reruns all cases on the same transactional ledger.

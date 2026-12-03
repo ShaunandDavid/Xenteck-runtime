@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.optional-dependencies]
+approval = ["cryptography==51.0.0"]
 api = ["fastapi==0.141.1", "uvicorn==0.52.1"]
 test-api = ["httpx==0.28.1"]
 mcp = ["mcp==1.29.0"]

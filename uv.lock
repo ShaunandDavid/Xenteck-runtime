@@ -881,6 +881,9 @@ api = [
     { name = "fastapi" },
     { name = "uvicorn" },
 ]
+approval = [
+    { name = "cryptography" },
+]
 mcp = [
     { name = "mcp" },
 ]
@@ -896,6 +899,7 @@ test-postgres = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", marker = "extra == 'approval'", specifier = "==51.0.0" },
     { name = "fastapi", marker = "extra == 'api'", specifier = "==0.141.1" },
     { name = "httpx", marker = "extra == 'test-api'", specifier = "==0.28.1" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = "==1.29.0" },
@@ -903,4 +907,4 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = "==3.3.9" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = "==0.52.1" },
 ]
-provides-extras = ["api", "test-api", "mcp", "postgres", "test-postgres"]
+provides-extras = ["approval", "api", "test-api", "mcp", "postgres", "test-postgres"]

@@ -137,14 +137,20 @@ class Ledger:
             return "expired"
         return row["decision"] or "pending"
 
-    def approve(self, task_id, operation, decision, actor):
+    def approve(self, task_id, operation, decision, actor, *, use_until=None):
+        now = time()
         if decision not in {"allow", "deny"} or not actor:
             raise ValueError("invalid approval")
+        deadline = 253402300799 if use_until is None else use_until
+        if not now < deadline <= 253402300799:
+            raise Conflict("approval proof is no longer live")
         with self.transaction() as db:
-            changed = db.execute("""UPDATE approval SET decision=?, actor=? WHERE task_id=? AND operation=?
-                    AND expires>? AND decision IS NULL AND consumed=0
-                    AND EXISTS(SELECT 1 FROM task WHERE id=? AND state='WAITING_APPROVAL')""",
-                                 (decision, actor, task_id, operation, time(), task_id))
+            changed = db.execute("""UPDATE approval SET decision=?, actor=?,
+                 expires=CASE WHEN ? < expires THEN ? ELSE expires END
+                 WHERE task_id=? AND operation=?
+                 AND expires>? AND decision IS NULL AND consumed=0
+                 AND EXISTS(SELECT 1 FROM task WHERE id=? AND state='WAITING_APPROVAL')""",
+                                 (decision, actor, deadline, deadline, task_id, operation, now, task_id))
             if changed.rowcount != 1:
                 raise Conflict("no matching pending approval")
             self._append(db, task_id, "approval", {"operation": operation, "decision": decision, "actor": actor})

@@ -1,0 +1,190 @@
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+import os
+from pathlib import Path
+import tempfile
+from threading import Barrier
+import time
+import unittest
+
+try:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from xenteck.human_review import Enrollment, HumanReview, ReviewDenied, VerifiedActor
+except ImportError:
+    Ed25519PrivateKey = None
+
+from xenteck.engine import Engine
+from xenteck.ledger import Ledger
+from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
+from xenteck.policy import Broker
+from xenteck.state import State
+from xenteck.worker import once
+from xenteck.workspace import Workspace
+
+
+class FixtureReviewAdapter:
+    """Fixture boundary, not a Telegram API or an MCP production identity verifier."""
+    def __init__(self, channel, subject, keys):
+        self.channel, self.subject, self.keys = channel, subject, keys
+
+    @property
+    def principal(self):
+        return VerifiedActor(self.channel, self.subject, interactive_human=True)
+
+    def sign(self, challenge, decision):
+        return self.keys.sign(challenge.signable(decision))
+
+    def enrollment(self, workspace):
+        return Enrollment(self.channel, self.subject, workspace, self.keys.public_key().public_bytes_raw())
+
+
+class ReviewScenarios:
+    async def pending(self):
+        self.telegram = FixtureReviewAdapter("telegram", "fixture-local-user", Ed25519PrivateKey.generate())
+        self.brain = FixtureReviewAdapter("mcp-brain", "fixture-local-user", Ed25519PrivateKey.generate())
+        self.identity = self.workspace.identity()
+        self.provider = ScriptedProvider({
+            0: (ModelEvent("tool", call=ToolCall("file.write", {"path": "change.txt", "text": "reviewed"})),
+                ModelEvent("done")),
+            1: (ModelEvent("text", "Finished"), ModelEvent("done")),
+        })
+        self.providers = ProviderRegistry({"fixture": self.provider})
+        self.task = self.ledger.create("Apply the approved fixture", scopes=("files:write",), workspace=self.identity)
+        self.queue = State(self.ledger)
+        self.queue.schedule(self.task, 0)
+        self.engine = Engine(self.ledger, self.providers, Broker(self.workspace.specs()), workspace=self.identity)
+        self.assertEqual((await once(self.queue, self.engine))["outcome"], "WAITING_OPERATOR")
+        self.operation = next(e["payload"]["operation"] for e in self.ledger.events(self.task)
+                              if e["kind"] == "tool_pending")
+        self.enrollment = [self.telegram.enrollment(self.identity), self.brain.enrollment(self.identity)]
+        self.review = HumanReview(self.ledger, self.enrollment)
+
+    async def test_exact_live_authorization_releases_queue_and_second_channel_cannot_replay(self):
+        await self.pending()
+        a, proposed = self.review.issue(self.telegram.principal, self.task, self.operation)
+        b, _ = self.review.issue(self.brain.principal, self.task, self.operation)
+        self.assertEqual(proposed, {"name": "file.write", "arguments": {"path": "change.txt", "text": "reviewed"}})
+        self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
+        self.assertEqual(await once(self.queue, self.engine), {"job": None})
+        proof = self.telegram.sign(a, "allow")
+        result = self.review.submit(self.telegram.principal, a.nonce, "allow", proof)
+        self.assertEqual(result["operation"], self.operation)
+        for adapter, challenge, signed in [(self.telegram, a, proof), (self.brain, b, self.brain.sign(b, "deny"))]:
+            with self.assertRaises(ReviewDenied):
+                self.review.submit(adapter.principal, challenge.nonce, "allow", signed)
+
+        reopened = self.reopen()
+        worker = Engine(reopened, self.providers, Broker(self.workspace.specs()), workspace=self.identity)
+        self.assertEqual((await once(State(reopened), worker))["outcome"], "DONE")
+        self.assertEqual((self.workspace.root / "change.txt").read_text(), "reviewed")
+        audit = [e["payload"] for e in reopened.events(self.task) if e["kind"] == "approval"]
+        self.assertEqual(len(audit), 1)
+        self.assertEqual(audit[0]["actor"], "telegram:fixture-local-user")
+        self.assertNotIn(a.nonce, repr(audit))
+        self.assertNotIn(proof.hex(), repr(audit))
+
+    async def test_rejects_bot_unknown_cross_workspace_forged_or_changed_choice(self):
+        await self.pending()
+        for actor in (VerifiedActor("telegram", "fixture-local-user", False),
+                      VerifiedActor("mcp-brain", "stranger", True),
+                      {"channel": "telegram", "subject": "fixture-local-user", "interactive_human": True}):
+            with self.assertRaises(ReviewDenied):
+                self.review.issue(actor, self.task, self.operation)
+        wrong = HumanReview(self.ledger, [self.telegram.enrollment(self.identity + ":other")])
+        with self.assertRaises(ReviewDenied):
+            wrong.issue(self.telegram.principal, self.task, self.operation)
+        with self.assertRaises(ReviewDenied):
+            self.review.issue(self.telegram.principal, self.task, "0" * 64)
+        challenge, _ = self.review.issue(self.telegram.principal, self.task, self.operation)
+        valid = self.telegram.sign(challenge, "deny")
+        attacks = [
+            (self.telegram.principal, "allow", valid),
+            (self.brain.principal, "deny", valid),
+            (self.telegram.principal, "allow", self.brain.sign(challenge, "allow")),
+            (self.telegram.principal, "approve please", valid),
+        ]
+        for actor, decision, sig in attacks:
+            with self.assertRaises(ReviewDenied):
+                self.review.submit(actor, challenge.nonce, decision, sig)
+        self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
+        self.assertFalse((self.workspace.root / "change.txt").exists())
+
+    async def test_expiry_restart_and_grant_deadline_are_fail_closed(self):
+        await self.pending()
+        now = [time.time()]
+        first = HumanReview(self.ledger, self.enrollment, clock=lambda: now[0], ttl=10)
+        challenge, _ = first.issue(self.brain.principal, self.task, self.operation)
+        sig = self.brain.sign(challenge, "allow")
+        restarted = HumanReview(self.reopen(), self.enrollment)
+        with self.assertRaises(ReviewDenied):
+            restarted.submit(self.brain.principal, challenge.nonce, "allow", sig)
+        now[0] += 11
+        with self.assertRaises(ReviewDenied):
+            first.submit(self.brain.principal, challenge.nonce, "allow", sig)
+        self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
+        live, _ = restarted.issue(self.brain.principal, self.task, self.operation)
+        restarted.submit(self.brain.principal, live.nonce, "allow", self.brain.sign(live, "allow"))
+        with closing(self.ledger.connect()) as db:
+            deadline = db.execute("SELECT expires FROM approval WHERE task_id=? AND operation=?",
+                                 (self.task, self.operation)).fetchone()["expires"]
+        self.assertEqual(deadline, live.expires_at)
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE approval SET expires=? WHERE task_id=?", (time.time() - 1, self.task))
+        self.assertEqual((await once(self.queue, self.engine))["outcome"], "DONE")
+        self.assertFalse((self.workspace.root / "change.txt").exists())
+
+    async def test_two_independent_ingress_instances_share_single_durable_decision(self):
+        await self.pending()
+        other = HumanReview(self.reopen(), self.enrollment)
+        barrier = Barrier(2)
+        def submit(pair):
+            bridge, who, choice = pair
+            challenge, _ = bridge.issue(who.principal, self.task, self.operation)
+            barrier.wait(timeout=5)
+            try:
+                bridge.submit(who.principal, challenge.nonce, choice, who.sign(challenge, choice))
+                return True
+            except ReviewDenied:
+                return False
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(submit, [(self.review, self.telegram, "allow"), (other, self.brain, "deny")]))
+        self.assertEqual(results.count(True), 1)
+        self.assertEqual(sum(e["kind"] == "approval" for e in self.ledger.events(self.task)), 1)
+
+
+@unittest.skipIf(Ed25519PrivateKey is None, "requires approval extra")
+class SQLiteReview(ReviewScenarios, unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.ledger = Ledger(root / "status.sqlite")
+        (root / "work").mkdir()
+        self.workspace = Workspace(root / "work")
+
+    def reopen(self):
+        return Ledger(self.ledger.path)
+
+
+@unittest.skipUnless(Ed25519PrivateKey and os.environ.get("XENTECK_RUN_POSTGRES_TESTS") == "1",
+                     "requires live PostgreSQL fixture and approval extra")
+class PostgresReview(ReviewScenarios, unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        import pgserver
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        server = pgserver.get_server(Path(temp.name) / "db", cleanup_mode="stop")
+        cls.addClassCleanup(server.cleanup)
+        cls.dsn = server.get_uri(database="postgres")
+
+    def setUp(self):
+        from xenteck.postgres import PostgresLedger
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.workspace = Workspace(temp.name)
+        self.ledger = PostgresLedger(self.dsn, migrate=True)
+
+    def reopen(self):
+        from xenteck.postgres import PostgresLedger
+        return PostgresLedger(self.dsn)

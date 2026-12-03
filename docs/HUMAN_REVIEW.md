@@ -1,0 +1,12 @@
+# Human review for connected channels
+
+Telegram and the MCP brain are intended review surfaces, not approvers. A bot message, note, reaction, agent decision, or link click cannot authorize a tool. The review broker has no enrollments or live connections by default. It is not callable by the task engine or the model.
+
+The optional `approval` extra supplies the local proof-verification module. In the fixture flow:
+
+1. An operator-controlled adapter authenticates a human and supplies a trusted channel and subject. The enrollment authorizes only one workspace and provides a **public** Ed25519 verification key.
+2. The broker obtains the currently pending operation from the runtime ledger. It returns the exact proposal and a random challenge bound to task, actor, channel, operation and proposal digest. Only the trusted review surface should show exact arguments; notifications should carry no sensitive argument or password.
+3. A separate human-side signer proves an explicit allow or deny. The broker checks the signature, operation, digest, actor and expiry. The proof is short-lived (90 seconds by default), and does not extend the original pending approval's deadline. The runtime holds no private signing key.
+4. The single durable ledger accepts only the first valid decision. An allow must be consumed once for that exact tool operation before expiry. The held queue can then resume; a deny or expiry does not execute the operation. Unused challenges are discarded on broker restart, and humans request a new review if needed.
+
+The Telegram and MCP brain tests use synthetic actor adapters and ephemeral signing keys. **No live Telegram or MCP brain adapter, user-presence attestation, trusted review UI, enrollment ceremony, or account recovery flow is installed by this checkpoint.** A real ingress must independently authenticate the transport and enrolled human rather than accepting identity fields from messages. Prefer hardware-backed user verification through a trusted review surface; do not paste passwords, private keys, or reusable approval secrets into chat. Keep connector credentials out of model reach. Do not enable a live integration until its enrollment, revocation, and delivery checks pass.

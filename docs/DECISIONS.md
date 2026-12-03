@@ -24,3 +24,6 @@ Use explicit per-task CLI consent, one durable scope, bounded lexical lookup and
 
 ## Use one approval ledger across human review channels
 Telegram and a connected MCP brain are planned human-review surfaces, not independent approval authorities. Both will use the same exact operation and digest, authenticated enrolled human identity, short expiry and single-use replay protection. Messages from a bot or agent, text in a note, copied labels or reactions, and MCP tool output are not human authorization. Verify each adapter independently against a fixture before enabling it. Keep channel credentials private and give connectors only the minimum rights needed. No live connector is enabled by this decision.
+
+## Require live proof, not a password in chat
+Human review uses a short-lived random challenge and a public-key verification step inside the runtime. Neither relay may grant a standing approval or hold a human signing key. Unused challenges are intentionally reset at broker restart; durable decisions remain centralized and grants remain bounded. Plan trusted human presence and key enrollment/revocation independently from notification routing.
