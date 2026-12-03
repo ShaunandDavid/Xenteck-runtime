@@ -1,0 +1,6 @@
+version = 1
+
+[profiles.review]
+catalog = "extensions.toml"
+revision = 1
+sha256 = "4a85c177e646037b671b9c803f6ab4f77421509697e071dc769bfb1184d590ed"

@@ -42,3 +42,6 @@ Export one versioned, deterministic review artifact with exact candidate text an
 
 ## Require workspace and scope for reference memory
 Use the task's persisted workspace identity and its explicit single-scope grant for lookup. Retain legacy notes in an isolated unbound namespace rather than guessing their owners. Keep operator inventory/export/deletion local; export an exact, bounded active-note snapshot instead of exposing bodies through a review endpoint.
+
+## Bind data-only extensions to a workflow at creation
+An operator registry enrolls a named revision by its exact catalog SHA-256. Persist only the profile name, revision and digest with the workflow and recheck before leasing a node, including on resume. Changes do not change old workflows. Inspection and cancellation stay available independently of catalog bytes; notices remain local ledger events and skills do not grant scopes.

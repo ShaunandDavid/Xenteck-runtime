@@ -91,3 +91,6 @@ Four cases use actual Git repositories and the operator CLI. They verify a deter
 
 ### Operator reference-memory controls
 Run the installed CLI in separate processes against SQLite and against the disposable PostgreSQL job. Verify inventory without note text, bounded export with provenance and digest, exact-scope deletion, no access across identically named scopes in two workspaces, expiry, restart, and no implicit access to migrated unbound notes. Test paging, byte and count refusal, private destination, symlink and overwrite rejection on SQLite. The vector integration also tests independently bound attach and recall. No remote browser memory surface is implied.
+
+### Pinned extension profiles
+Subprocess workflow tests use a named catalog revision and actual fixture approval. They prove restart with exact metadata, no write before approval, no lease on catalog removal/drift or an updated registry pin, completion only when the original bytes are restored, and exactly one typed completion notice. Additional SQLite cases cover traversal, links, unknown profiles/fields, duplicate TOML keys, size bounds, missing authority and attempted retroactive attachment. The PostgreSQL job runs the restart/approval case against real persisted state.

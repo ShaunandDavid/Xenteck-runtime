@@ -155,6 +155,7 @@ class PostgresOperatorMemory(OperatorMemoryScenarios, unittest.IsolatedAsyncioTe
 
     def test_v3_postgres_notes_migrate_without_automatic_workspace_grant(self):
         with self.ledger.transaction() as db:
+            db.execute("DROP TABLE workflow_extension")
             db.execute("DROP INDEX memory_workspace_scope")
             db.execute("ALTER TABLE memory DROP COLUMN workspace")
             db.execute("CREATE INDEX memory_scope ON memory(scope,created)")

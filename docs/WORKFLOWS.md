@@ -21,3 +21,17 @@ Limits for the current runner: up to 20 planned nodes, up to four simultaneously
 ## Declarative extensions
 
 Pass `--extensions examples/extensions.toml` and select a catalog entry inside a node's `"skills"` array. A skill requirement must already be granted to the node; selecting one cannot add permissions. The hint is stored as optional reference text in the task. Notices for known state transitions are appended to the same durable event transaction. Config does not load executable code, invoke tools, run commands, send external messages or add connector privileges.
+
+### Enroll and pin a named catalog
+Put a reviewed catalog and registry in an operator-controlled directory outside graph workspaces. Inspect the catalog's exact digest and declared names:
+
+```bash
+uv run --locked python -m xenteck.extension_profiles fingerprint examples/extensions.toml
+uv run --locked python -m xenteck.extension_profiles check examples/extension-registry.toml review
+```
+
+The example registry uses schema version 1. Each profile names one neighboring TOML filename, a positive revision, and a SHA-256 fingerprint. After reviewing changes, increment the revision and enter the new digest when you want new workflows to use them. Keep old catalog/registry revisions available in private storage while their workflows are active; there is no automatic migration or repinning.
+
+Pass `--extension-registry examples/extension-registry.toml --extension-profile review` before `create` and each `run-once`. Refer to a skill by name in the plan's `skills` array as before. `inspect` shows the persisted profile, revision and fingerprint without requiring the catalog. An operator can inspect, approve/deny, or cancel without the catalog, but a resumed node cannot run unless the original configuration matches. If you use direct `--extensions`, its bytes are also pinned at creation. Workflows created before catalog pins were introduced have no recorded binding and cannot adopt a catalog retroactively. For PostgreSQL, migrate before using this workflow version.
+
+Only the catalog's skill hints and local typed notices are supported. The registry adds no commands, hooks that execute code, remote delivery, agent capabilities or connectors. A fingerprint detects change; it does not certify the catalog's origin.

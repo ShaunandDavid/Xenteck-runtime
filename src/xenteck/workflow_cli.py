@@ -5,6 +5,7 @@ import json
 import os
 
 from .cli import status
+from .extension_profiles import select as select_extensions
 from .extensions import ExtensionRegistry, load_extensions
 from .ledger import Conflict, Ledger
 from .profiles import load_profiles, read_json
@@ -31,7 +32,10 @@ def main(argv=None):
     backend.add_argument("--postgres",action="store_true")
     parser.add_argument("--workspaces",required=True)
     parser.add_argument("--profiles",required=True)
-    parser.add_argument("--extensions")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--extensions", help="Use a direct local catalog, pinned at workflow creation")
+    source.add_argument("--extension-registry", help="Use an enrolled local extension profile")
+    parser.add_argument("--extension-profile")
     parser.add_argument("--allow-local-model",action="store_true")
     sub=parser.add_subparsers(dest="command",required=True)
     create=sub.add_parser("create")
@@ -57,7 +61,14 @@ def main(argv=None):
             ledger=PostgresLedger(dsn)
         else:
             ledger=Ledger(args.db)
-        extensions=load_extensions(args.extensions) if args.extensions else ExtensionRegistry()
+        if bool(args.extension_registry) != bool(args.extension_profile):
+            raise ValueError("use --extension-registry and --extension-profile together")
+        if args.extension_registry:
+            extensions=select_extensions(args.extension_registry,args.extension_profile,workspace_root=args.workspaces)
+        elif args.extensions:
+            extensions=load_extensions(args.extensions,workspace_root=args.workspaces)
+        else:
+            extensions=ExtensionRegistry()
         workflow=Workflow(ledger,args.workspaces,load_profiles(args.profiles,allow_local=args.allow_local_model),
                           extensions=extensions)
         if args.command=="create":

@@ -16,3 +16,9 @@ CREATE TABLE IF NOT EXISTS workflow_edge(
   FOREIGN KEY(workflow_id,node) REFERENCES workflow_node(workflow_id,label),
   FOREIGN KEY(workflow_id,prerequisite) REFERENCES workflow_node(workflow_id,label));
 """
+
+WORKFLOW_EXTENSION_SCHEMA = """
+CREATE TABLE IF NOT EXISTS workflow_extension(
+  workflow_id TEXT PRIMARY KEY REFERENCES workflow(id),
+  profile TEXT NOT NULL, revision INTEGER NOT NULL, sha256 TEXT NOT NULL);
+"""

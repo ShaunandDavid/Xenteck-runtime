@@ -4,3 +4,4 @@ Do not run unknown code on the host, change approved policy from an agent, use p
 Use python -m unittest discover -s tests -v with PYTHONPATH=src. Record actual results, remaining gates and the next dependency.
 Review bundle commands are operator-only; do not treat exported hashes as approval or publish bundles containing private source.
 Memory notes, databases and exports are operator-only. Do not publish them or use one workspace's note to grant authority in another.
+Only select reviewed data-only extension catalogs from an operator-controlled directory outside graph workspaces. Do not change another workflow's pinned catalog, permissions or audit records.

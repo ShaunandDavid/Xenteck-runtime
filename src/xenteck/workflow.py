@@ -12,7 +12,7 @@ from uuid import uuid4
 from .engine import Engine
 from .ledger import Conflict, TERMINAL
 from .policy import Broker
-from .workflow_schema import WORKFLOW_SCHEMA
+from .workflow_schema import WORKFLOW_EXTENSION_SCHEMA, WORKFLOW_SCHEMA
 from .workspace import Workspace
 
 LABEL = r"[a-z][a-z0-9_-]{0,31}"
@@ -68,6 +68,8 @@ def validate(nodes, max_parallel, due):
 class Workflow:
     def __init__(self, ledger, workspace_root, profiles, *, clock=time, extensions=None):
         self.ledger, self.profiles, self.clock, self.extensions = ledger, profiles, clock, extensions
+        if extensions and (extensions.skills or extensions.notices) and extensions.pin is None:
+            raise ValueError("workflow extensions must have an exact catalog fingerprint")
         self.root = Path(workspace_root).resolve(strict=True)
         if not self.root.is_dir():
             raise ValueError("workflow workspaces require an operator-owned directory")
@@ -75,7 +77,15 @@ class Workflow:
             raise ValueError("keep the operator database outside graph workspaces")
         if getattr(ledger, "dialect", "") != "postgres":
             with closing(ledger.connect()) as db:
-                db.executescript(WORKFLOW_SCHEMA)
+                db.executescript(WORKFLOW_SCHEMA + WORKFLOW_EXTENSION_SCHEMA)
+
+    def _extension_pin(self):
+        return self.extensions.pin.metadata() if self.extensions and self.extensions.pin else None
+
+    @staticmethod
+    def _persisted_extension(db, key):
+        row = db.execute("SELECT profile,revision,sha256 FROM workflow_extension WHERE workflow_id=?", (key,)).fetchone()
+        return dict(row) if row else None
 
     def create(self, nodes, *, parallel=2, due=None):
         nodes = tuple(nodes)
@@ -90,6 +100,10 @@ class Workflow:
             with self.ledger.transaction() as db:
                 db.execute("INSERT INTO workflow(id,root,max_parallel,due) VALUES(?,?,?,?)",
                            (key, Workspace(directory).identity(), parallel, due))
+                pin = self._extension_pin()
+                if pin:
+                    db.execute("INSERT INTO workflow_extension VALUES(?,?,?,?)",
+                               (key, pin["profile"], pin["revision"], pin["sha256"]))
                 for node in nodes:
                     child = directory / node.label
                     child.mkdir(mode=0o700)
@@ -141,8 +155,12 @@ class Workflow:
             graph = self._graph(db,key)
             nodes = db.execute("""SELECT label,task_id,status,attempts,artifact_digest,failure
                                   FROM workflow_node WHERE workflow_id=? ORDER BY label""", (key,))
-            return {"id":key, "due":graph["due"], "cancelled":bool(graph["cancelled"]),
-                    "nodes":[dict(row) for row in nodes]}
+            result = {"id":key, "due":graph["due"], "cancelled":bool(graph["cancelled"]),
+                      "nodes":[dict(row) for row in nodes]}
+            extension = self._persisted_extension(db, key)
+            if extension:
+                result["extension"] = extension
+            return result
 
     def _block_failed_dependencies(self, db, key):
         for _ in range(20):
@@ -166,6 +184,8 @@ class Workflow:
             graph = self._graph(db,key)
             if graph["cancelled"] or graph["due"]>now:
                 return None
+            if self._persisted_extension(db, key) != self._extension_pin():
+                raise Conflict("workflow requires its original extension profile and fingerprint")
             db.execute("""UPDATE workflow_node SET status='FAILED',failure='lease attempts exhausted',lease=NULL
                 WHERE workflow_id=? AND status='RUNNING' AND lease_until<=? AND attempts>=3""",(key,now))
             self._block_failed_dependencies(db,key)
