@@ -14,6 +14,8 @@ from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import Broker
 from xenteck.project_tests import LABEL, ProjectTests
+from xenteck.repository import Repository
+from test_repository import GIT, initialize
 from xenteck.sandbox import SandboxUnavailable
 from xenteck.workspace import Workspace
 
@@ -144,6 +146,7 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                 await self.runner.run_tests(workspace, FILES, approved)
             self.assertEqual(self.containers("--all"), [])
 
+    @unittest.skipUnless(GIT, "requires trusted local Git")
     async def test_approved_runtime_patch_changes_real_test_outcome_and_can_be_undone(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -155,6 +158,10 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
             original = "def add(a, b): return a - b\n"
             corrected = "def add(a, b): return a + b\n"
             await workspace.write(relative, original)
+            initialize(project)
+            repo = Repository(workspace, GIT)
+            clean = await repo.inspect(relative)
+            self.assertFalse(clean["working_content_changed"])
 
             async def run_expected(code):
                 _, digest, _ = await self.runner.snapshot(workspace, FILES)
@@ -185,8 +192,10 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
             await run_expected(1)
             await edit(original, corrected)
             await run_expected(0)
+            self.assertTrue((await repo.inspect(relative))["working_content_changed"])
             await edit(corrected, original)
             await run_expected(1)
+            self.assertEqual(await repo.inspect(relative), clean)
             self.assertEqual(self.containers("--all"), [])
 
     async def test_deadline_removes_container(self):

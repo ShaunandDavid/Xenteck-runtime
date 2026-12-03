@@ -40,3 +40,6 @@ The loopback Compose gateway, non-root application, private bridge, and ready ta
 - Local locked suite: 56 discovered, 42 passed, 14 service-dependent skips. Added snapshot ordering, stale approvals, missing daemon, and denied path/symlink/input fixtures.
 - Docker job exercises the operator CLI against real passing/failing Python tests, selected-file confinement, blocked network, cancellation cleanup and output-limit cleanup. All five project sandbox checks passed in [Docker CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47146371388/job/144395378943).
 - Follow-up Docker checks cover deadline cleanup and an integrated, approved runtime edit: the tests fail before the edit, pass after it, and fail again after the approved reverse patch.
+
+### Read-only local Git views
+Six local tests against real fixture repositories verified CLI path listing, HEAD history, separated staged/unstaged previews, unchanged index bytes, exact undo, deleted and untracked paths, ignored inherited Git configuration, and rejection of unsafe config/metadata, protected paths and oversized output. The Docker integration fixture now also checks that undo returns the selected tracked file to its baseline Git state. See CI for remote verification.

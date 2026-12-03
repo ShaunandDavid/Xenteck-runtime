@@ -34,3 +34,5 @@ The fixed fixture exercises inference, confined file reads, authorization, durab
 For the private HTTP operator API, use `uv run --locked --extra api python -m xenteck.api --db PATH --workspace PATH` with a strong, random `XENTECK_OPERATOR_TOKEN` in the server environment. It listens only on IPv4 loopback. Use a bearer token for every API request. Endpoints: `GET /health`, `POST /tasks`, `GET /tasks/{id}`, `POST /tasks/{id}/resume`, `POST /tasks/{id}/approval`, `POST /tasks/{id}/cancel`, `GET /tasks/{id}/events`. Do not publish this endpoint externally.
 
 See [handoff](state/HANDOFF.md), [work queue](state/TASKS.md) and [security notes](docs/SECURITY.md) before adding execution tools. Real inference is an outstanding acceptance check.
+
+The local operator can [inspect tracked Git files, history and diffs](docs/REPOSITORY.md) without granting models a Git or shell tool.

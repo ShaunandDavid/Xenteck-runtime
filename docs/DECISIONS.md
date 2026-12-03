@@ -9,3 +9,6 @@
 
 ## Project unit tests outside the agent
 Use a local operator CLI with explicit snapshot consent and a fixed Python unittest entry point. Do not expose Docker or arbitrary subprocess execution to the runtime. Fail closed when the snapshot changes or the pinned local daemon/image is unavailable. Treat test code and output as untrusted; review the project and use an independent evaluation oracle for release qualification.
+
+## Separate the repository view from write authority
+Read only Git's index, selected blobs, and limited commit metadata through fixed commands on a trusted checkout. Compute textual differences in the runtime rather than letting Git run worktree filters or external diff drivers. Reject special metadata and unsupported repository config. Keep Git mutation/worktree management, external pushes, and model-exposed repository access out until separately scoped and tested.

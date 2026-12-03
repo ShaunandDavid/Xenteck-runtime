@@ -1,0 +1,219 @@
+"""Operator-only, bounded Git views for an explicitly trusted local checkout."""
+import argparse
+import asyncio
+from difflib import unified_diff
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+
+from .workspace import MAX_FILE, PRIVATE, Workspace
+
+_OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
+_SAFE_CONFIG = {
+    b"core.repositoryformatversion", b"core.filemode", b"core.bare",
+    b"core.logallrefupdates", b"core.ignorecase", b"user.name", b"user.email",
+    b"extensions.objectformat",
+}
+_REMOTE = re.compile(rb"remote\.[a-zA-Z0-9_-]+\.(?:url|fetch)|branch\.[a-zA-Z0-9_./-]+\.(?:remote|merge)")
+_GIT_ENV = {
+    "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_ATTR_NOSYSTEM": "1", "GIT_ALLOW_PROTOCOL": "", "GIT_TERMINAL_PROMPT": "0",
+    "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1", "GIT_OPTIONAL_LOCKS": "0",
+}
+
+
+def _valid_path(path):
+    return (0 < len(path) <= 512 and not any(ord(c) < 32 or ord(c) == 127 for c in path)
+            and "\\" not in path
+            and all(p not in {"", ".", ".."} and p.casefold() not in PRIVATE
+                    and not p.casefold().startswith(".env.") for p in path.split("/")))
+
+
+class RepositoryError(RuntimeError):
+    pass
+
+
+class Repository:
+    def __init__(self, workspace: Workspace, executable: str):
+        self.workspace = workspace
+        self.root = workspace.root
+        self.gitdir = self.root / ".git"
+        if not Path(executable).is_absolute():
+            raise ValueError("configure an absolute path to trusted Git")
+        if self.root.resolve() != self.root:
+            raise ValueError("checkout root must be a real path without symlinks")
+        self.executable = executable
+        self.identity = workspace.identity()
+
+    async def _capture(self, args, limit=MAX_FILE):
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                self.executable, "--no-pager", "--no-optional-locks", *args, cwd="/",
+                env=_GIT_ENV, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL)
+        except OSError:
+            raise RepositoryError("could not start trusted Git") from None
+        try:
+            async with asyncio.timeout(3):
+                data = bytearray()
+                while chunk := await proc.stdout.read(4096):
+                    data.extend(chunk)
+                    if len(data) > limit:
+                        raise RepositoryError("Git result exceeded its byte limit")
+                if await proc.wait():
+                    raise RepositoryError("Git could not read the requested repository data")
+                return bytes(data)
+        except TimeoutError:
+            raise RepositoryError("Git read timed out") from None
+        finally:
+            if proc.returncode is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                await proc.communicate()
+
+    async def _verify_checkout(self):
+        if (self.root.resolve() != self.root or self.workspace.identity() != self.identity
+                or not stat.S_ISDIR(self.gitdir.lstat().st_mode)):
+            raise RepositoryError("expected an unchanged root with a real, local .git directory")
+        agenda = [self.gitdir]
+        entries = 0
+        while agenda:
+            with os.scandir(agenda.pop()) as directory:
+                for entry in directory:
+                    entries += 1
+                    if entries > 20_000:
+                        raise RepositoryError("Git metadata exceeds its entry limit")
+                    if (entry.name in {"alternates", "http-alternates", "commondir", "config.worktree", "grafts"}
+                            or entry.name.endswith(".promisor")):
+                        raise RepositoryError("Git metadata may depend on external objects or history")
+                    kind = entry.stat(follow_symlinks=False)
+                    if stat.S_ISDIR(kind.st_mode):
+                        agenda.append(entry.path)
+                    elif not stat.S_ISREG(kind.st_mode) or kind.st_nlink != 1:
+                        raise RepositoryError("Git metadata must be ordinary local files")
+        config = self.gitdir / "config"
+        if config.stat().st_size > MAX_FILE:
+            raise RepositoryError("Git configuration exceeds its byte limit")
+        # Separate command: inspect only the verified local file; do not read includes.
+        raw = await self._capture(["config", "--file", str(config), "--no-includes",
+                                   "--null", "--list"])
+        for pair in raw.split(b"\0"):
+            if not pair:
+                continue
+            key, _, value = pair.partition(b"\n")
+            if key not in _SAFE_CONFIG and not _REMOTE.fullmatch(key):
+                raise RepositoryError("Git configuration is outside the read-only allowlist")
+            if ((key == b"core.bare" and value != b"false")
+                    or (key == b"extensions.objectformat" and value not in {b"sha1", b"sha256"})
+                    or (key == b"core.repositoryformatversion" and value not in {b"0", b"1"})):
+                raise RepositoryError("unsupported Git repository format")
+
+    async def _git(self, *args, limit=MAX_FILE):
+        return await self._capture([
+            "--literal-pathspecs", "--git-dir", str(self.gitdir), "--work-tree", str(self.root),
+            "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+            "-c", "credential.helper=", "-c", "protocol.allow=never", *args,
+        ], limit=limit)
+
+    async def tracked(self):
+        await self._verify_checkout()
+        raw = await self._git("ls-files", "--cached", "-z")
+        paths = sorted({name for item in raw.split(b"\0") if item
+                        and _valid_path(name := item.decode("utf-8"))})
+        return {"paths": paths[:64], "truncated": len(paths) > 64}
+
+    async def history(self):
+        await self._verify_checkout()
+        raw = await self._git("log", "-8", "--no-notes", "--no-decorate", "--no-show-signature",
+                              "--format=%H %ct", "HEAD", "--", limit=1024)
+        commits = []
+        for line in raw.splitlines():
+            oid, sep, timestamp = line.partition(b" ")
+            if not sep or not _OID.fullmatch(oid) or not timestamp.isdigit():
+                raise RepositoryError("unexpected Git history format")
+            commits.append({"commit": oid.decode("ascii"), "committed_at_unix": int(timestamp)})
+        return {"commits": commits}
+
+    @staticmethod
+    def _blob_id(raw, path, head):
+        entries = raw.split(b"\0")[:-1]
+        if not raw:
+            return None
+        if len(entries) != 1 or not raw.endswith(b"\0"):
+            raise RepositoryError("selected path is unmerged or is not a single file")
+        fields, tab, filename = entries[0].partition(b"\t")
+        parts = fields.split()
+        if not tab or filename != path.encode("utf-8") or len(parts) != 3:
+            raise RepositoryError("unexpected Git file entry")
+        if head:
+            mode, kind, oid = parts
+            valid = kind == b"blob"
+        else:
+            mode, oid, stage = parts
+            valid = stage == b"0"
+        if mode not in {b"100644", b"100755"} or not valid or not _OID.fullmatch(oid):
+            raise RepositoryError("selected path is not a regular tracked file")
+        return mode, oid
+
+    async def inspect(self, path):
+        if not _valid_path(path):
+            raise ValueError("provide one confined repository-relative file path")
+        await self._verify_checkout()
+        head = self._blob_id(await self._git("ls-tree", "-z", "HEAD", "--", path), path, True)
+        index = self._blob_id(await self._git("ls-files", "--stage", "-z", "--", path), path, False)
+        if not (head or index):
+            raise RepositoryError("selected file is not tracked")
+        try:
+            working = await self.workspace.read(path)
+        except FileNotFoundError:
+            working = None
+
+        async def blob(oid):
+            return (await self._git("cat-file", "blob", oid[1].decode())).decode("utf-8") if oid else None
+
+        before = await blob(head)
+        staged = before if head == index else await blob(index)
+        def delta(old, new):
+            patch = "".join(unified_diff((old or "").splitlines(keepends=True),
+                                         (new or "").splitlines(keepends=True),
+                                         fromfile="before", tofile="after", n=2))
+            return {"text": patch[:1600], "truncated": len(patch) > 1600}
+
+        return {
+            "path": path, "staged": head != index, "working_content_changed": staged != working,
+            "working_sha256": None if working is None else sha256(working.encode("utf-8")).hexdigest(),
+            "staged_diff": delta(before, staged), "working_diff": delta(staged, working),
+        }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workspace", required=True, help="Explicitly trusted checkout root")
+    parser.add_argument("--git", default=shutil.which("git"))
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("tracked")
+    commands.add_parser("history")
+    commands.add_parser("inspect").add_argument("path")
+    args = parser.parse_args(argv)
+    if not args.git:
+        parser.error("Git executable is unavailable")
+    try:
+        repo = Repository(Workspace(args.workspace), args.git)
+        operation = repo.inspect(args.path) if args.command == "inspect" else getattr(repo, args.command)()
+        result = asyncio.run(operation)
+    except OSError:
+        parser.exit(2, "Could not open a confined local checkout or file.\n")
+    except (ValueError, RepositoryError) as exc:
+        parser.exit(2, f"{exc}\n")
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
