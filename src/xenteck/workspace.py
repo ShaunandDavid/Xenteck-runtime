@@ -1,5 +1,8 @@
 """Confined UTF-8 file operations with no symlink following (Linux/WSL)."""
 from contextlib import contextmanager
+from difflib import unified_diff
+import fcntl
+from hashlib import sha256
 import os
 from pathlib import Path, PurePosixPath
 import stat
@@ -40,49 +43,100 @@ class Workspace:
         finally:
             os.close(fd)
 
+    @staticmethod
+    def _read(fd, name):
+        file = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        with os.fdopen(file, "rb") as stream:
+            meta = os.fstat(stream.fileno())
+            if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+                raise ValueError("not a regular workspace file")
+            data = stream.read(MAX_FILE + 1)
+            if len(data) > MAX_FILE:
+                raise ValueError("file exceeds output limit")
+            return data.decode("utf-8")
+
     async def read(self, path):
         with self.entry(path) as (fd, name):
-            file = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
-            with os.fdopen(file, "rb") as stream:
-                meta = os.fstat(stream.fileno())
-                if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
-                    raise ValueError("not a regular workspace file")
-                data = stream.read(MAX_FILE + 1)
-                if len(data) > MAX_FILE:
-                    raise ValueError("file exceeds output limit")
-                return data.decode("utf-8")
+            return self._read(fd, name)
+
+    async def search(self, path, term):
+        if not term or "\n" in term:
+            raise ValueError("provide a nonempty single-line search term")
+        original = await self.read(path)
+        matches = []
+        for number, line in enumerate(original.splitlines(), 1):
+            if term in line:
+                matches.append({"line": number, "text": line[:160]})
+                if len(matches) == 10:
+                    break
+        return {"sha256": sha256(original.encode()).hexdigest(), "matches": matches}
+
+    async def diff(self, path, text):
+        original = await self.read(path)
+        delta = "".join(unified_diff(original.splitlines(keepends=True), text.splitlines(keepends=True),
+                                     fromfile="original", tofile="proposed", n=2))
+        return {"sha256": sha256(original.encode()).hexdigest(), "diff": delta[:1400],
+                "truncated": len(delta) > 1400}
+
+    async def patch(self, path, expected_sha256, old, new):
+        if not old or len(expected_sha256) != 64:
+            raise ValueError("expected content digest and unique nonempty match required")
+        with self.entry(path) as (fd, name):
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            previous = self._read(fd, name)
+            if sha256(previous.encode()).hexdigest() != expected_sha256:
+                raise ValueError("workspace changed since preview")
+            if previous.count(old) != 1 or previous.find(old) != previous.rfind(old):
+                raise ValueError("patch requires an unambiguous match")
+            data = previous.replace(old, new, 1).encode()
+            if len(data) > MAX_FILE:
+                raise ValueError("file exceeds size limit")
+            result = self._write(fd, name, path, data)
+            return result | {"before": expected_sha256, "after": sha256(data).hexdigest()}
 
     async def write(self, path, text):
         data = text.encode()
         if len(data) > MAX_FILE:
             raise ValueError("file exceeds size limit")
         with self.entry(path) as (fd, name):
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return self._write(fd, name, path, data)
+
+    @staticmethod
+    def _write(fd, name, path, data):
+        try:
+            meta = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+                raise ValueError("not a regular workspace file")
+            mode = stat.S_IMODE(meta.st_mode) & 0o777
+        except FileNotFoundError:
+            mode = 0o600
+        tmp = f".xenteck-{uuid4().hex}"
+        file = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=fd)
+        try:
+            with os.fdopen(file, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
+            os.fsync(fd)
+        finally:
             try:
-                meta = os.stat(name, dir_fd=fd, follow_symlinks=False)
-                if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
-                    raise ValueError("not a regular workspace file")
-                mode = stat.S_IMODE(meta.st_mode) & 0o777
+                os.unlink(tmp, dir_fd=fd)
             except FileNotFoundError:
-                mode = 0o600
-            tmp = f".xenteck-{uuid4().hex}"
-            file = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=fd)
-            try:
-                with os.fdopen(file, "wb") as stream:
-                    stream.write(data)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                os.replace(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
-                os.fsync(fd)
-            finally:
-                try:
-                    os.unlink(tmp, dir_fd=fd)
-                except FileNotFoundError:
-                    pass
+                pass
         return {"path": path, "bytes": len(data)}
 
     def specs(self):
         return [
             ToolSpec("file.read", "Read a workspace UTF-8 file", {"path": 1024}, "files:read", "allow", self.read),
+            ToolSpec("file.search", "Find literal matches in one workspace file", {"path": 1024, "term": 256},
+                     "files:read", "allow", self.search),
+            ToolSpec("file.diff", "Preview a proposed file replacement", {"path": 1024, "text": MAX_FILE},
+                     "files:read", "allow", self.diff),
+            ToolSpec("file.patch", "Replace one uniquely matching fragment if the file hash matches",
+                     {"path": 1024, "expected_sha256": 64, "old": MAX_FILE, "new": MAX_FILE},
+                     "files:write", "ask", self.patch),
             ToolSpec("file.write", "Replace a workspace UTF-8 file", {"path": 1024, "text": MAX_FILE},
                      "files:write", "ask", self.write),
         ]

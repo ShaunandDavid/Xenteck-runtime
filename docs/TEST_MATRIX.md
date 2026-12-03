@@ -15,3 +15,9 @@ Result: 20 passed, zero skipped, zero failed on Linux/Python 3.12 with the locke
 | Reference storage | Scoped memory and expiry, job lease expiry and reclaim, SQLite backup and restored task/memory/job. |
 
 Open: GitHub CI, approved repository and PR, PostgreSQL and pgvector, container isolation with process-group cancellation and egress, live model inference, production interfaces, Ubuntu deployment, and final matrix thresholds. No OpenAI or Anthropic runtime packages were installed.
+
+## Storage, sandbox and workspace increment
+
+GitHub Actions verified the PostgreSQL job: 4 passed, including live migration/approval/reopen, one claimant per scheduled job, and exclusion of a second worker. The Docker job passed a real isolated syntax-check fixture; it did not run user code. See [PostgreSQL and sandbox CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47125604508).
+
+Latest local suite: 26 passed, five service-dependent tests skipped. Local patch tests verify preview digest, stale rejection, overlapping-match rejection and exact reverse patch. Live pgvector CI pending on the commit that adds its integration test.

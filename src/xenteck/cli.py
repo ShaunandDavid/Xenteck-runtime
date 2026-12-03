@@ -91,6 +91,14 @@ def main(argv=None):
     approval.add_argument("operation")
     approval.add_argument("decision", choices=("allow", "deny"))
     sub.add_parser("migrate")
+    sub.add_parser("vector-init")
+    for vector_cmd in ("vector-attach", "vector-recall"):
+        vector_parser = sub.add_parser(vector_cmd)
+        vector_parser.add_argument("scope")
+        if vector_cmd == "vector-attach":
+            vector_parser.add_argument("memory_id")
+        vector_parser.add_argument("profile")
+        vector_parser.add_argument("vector", help="JSON array of numbers; synthetic or operator supplied")
     sub.add_parser("list")
     add = sub.add_parser("remember")
     add.add_argument("scope")
@@ -119,6 +127,16 @@ def main(argv=None):
                                        postgres_dsn=dsn, migrate=args.command == "migrate")
         if args.command == "migrate":
             result = {"schema": "ready"}
+        elif args.command.startswith("vector-"):
+            from time import time
+            from .vector_memory import VectorMemory
+            vectors = VectorMemory(ledger, install=args.command == "vector-init")
+            if args.command == "vector-init":
+                result = {"vectors": "ready"}
+            elif args.command == "vector-attach":
+                result = {"attached": vectors.attach(args.scope, args.memory_id, args.profile, json.loads(args.vector))}
+            else:
+                result = vectors.nearest(args.scope, args.profile, json.loads(args.vector), now=time())
         elif args.command == "list":
             result = ledger.list()
         elif args.command in {"remember", "recall", "forget", "schedule", "worker-once", "backup"}:
