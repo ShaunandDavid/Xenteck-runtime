@@ -9,8 +9,9 @@ from psycopg.rows import dict_row
 from .ledger import Conflict, Ledger, WorkerBusy
 from .inbox import INBOX_SCHEMA
 from .workflow_schema import WORKFLOW_SCHEMA
+from .state import MEMORY_NAMESPACE_SQL
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 MIGRATIONS = {
     1: """
     CREATE TABLE task(
@@ -37,6 +38,9 @@ MIGRATIONS = {
     """,
     2: WORKFLOW_SCHEMA,
     3: INBOX_SCHEMA,
+    4: "ALTER TABLE memory ADD COLUMN workspace TEXT NOT NULL DEFAULT '';"
+       "DROP INDEX memory_scope;" + MEMORY_NAMESPACE_SQL,
+
 }
 
 

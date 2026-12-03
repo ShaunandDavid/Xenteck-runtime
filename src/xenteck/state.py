@@ -1,6 +1,6 @@
 """Durable scoped memory, a leased queue and an offline SQLite backup."""
 from contextlib import closing
-import json
+from hashlib import sha256
 from pathlib import Path
 import re
 import sqlite3
@@ -10,6 +10,9 @@ from uuid import uuid4
 from .ledger import Conflict
 
 MAX_MEMORY = 16_384
+MAX_EXPORT_NOTES = 100
+MEMORY_NAMESPACE_SQL = '''CREATE INDEX IF NOT EXISTS memory_workspace_scope
+                         ON memory(workspace,scope,created DESC,id)'''
 
 
 class State:
@@ -21,46 +24,82 @@ class State:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS memory(
                 id TEXT PRIMARY KEY, scope TEXT NOT NULL, source TEXT NOT NULL,
-                content TEXT NOT NULL, created REAL NOT NULL, expires REAL);
-            CREATE INDEX IF NOT EXISTS memory_scope ON memory(scope, created);
+                content TEXT NOT NULL, created REAL NOT NULL, expires REAL,
+                workspace TEXT NOT NULL DEFAULT '');
             CREATE TABLE IF NOT EXISTS job(
                 id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES task(id), due REAL NOT NULL,
                 lease TEXT, lease_until REAL, attempts INT NOT NULL DEFAULT 0,
                 max_attempts INT NOT NULL, state TEXT NOT NULL DEFAULT 'PENDING');
             CREATE INDEX IF NOT EXISTS due_job ON job(state, due);
             """)
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='memory_workspace_scope'").fetchone():
+                return
+
+        with ledger.transaction() as db:
+            if "workspace" not in {row["name"] for row in db.execute("PRAGMA table_info(memory)")}:
+                db.execute("ALTER TABLE memory ADD COLUMN workspace TEXT NOT NULL DEFAULT ''")
+            db.execute(MEMORY_NAMESPACE_SQL)
+            db.execute("DROP INDEX IF EXISTS memory_scope")
+
+    @staticmethod
+    def workspace_key(workspace):
+        return sha256(workspace.encode("utf-8")).hexdigest() if workspace else ""
 
     @staticmethod
     def validate_scope(scope):
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", scope):
             raise ValueError("invalid scope")
 
-    def remember(self, scope, source, content, ttl=None):
+    def remember(self, scope, source, content, ttl=None, *, workspace=""):
         self.validate_scope(scope)
-        if not 0 < len(content.encode()) <= MAX_MEMORY or not 0 < len(source) <= 500:
+        if (not 0 < len(content.encode()) <= MAX_MEMORY or not 0 < len(source) <= 500
+                or "\x00" in content or "\x00" in source):
             raise ValueError("invalid memory content or source")
         if ttl is not None and not 0 < ttl <= 365 * 86400:
             raise ValueError("invalid memory TTL")
         now, key = self.clock(), uuid4().hex
         with self.ledger.transaction() as db:
-            db.execute("INSERT INTO memory VALUES(?,?,?,?,?,?)",
-                       (key, scope, source, content, now, now + ttl if ttl else None))
+            db.execute("INSERT INTO memory(id,scope,source,content,created,expires,workspace) VALUES(?,?,?,?,?,?,?)",
+                       (key, scope, source, content, now, now + ttl if ttl else None, self.workspace_key(workspace)))
         return key
 
-    def search(self, scope, term="", limit=50):
+    def search(self, scope, term="", limit=50, *, workspace=""):
         self.validate_scope(scope)
         if len(term) > 256 or not 1 <= limit <= 200:
             raise ValueError("invalid search bounds")
         with closing(self.ledger.connect()) as db:
             return [dict(row) for row in db.execute(
-                """SELECT * FROM memory WHERE scope=? AND (expires IS NULL OR expires>?)
+                """SELECT id,scope,source,content,created,expires FROM memory
+                     WHERE workspace=? AND scope=? AND (expires IS NULL OR expires>?)
                      AND instr(lower(content), lower(?))>0 ORDER BY created DESC, id LIMIT ?""",
-                (scope, self.clock(), term, limit))]
+                (self.workspace_key(workspace), scope, self.clock(), term, limit))]
 
-    def forget(self, scope, key):
+    def inventory(self, scope, *, workspace="", after="", limit=50):
+        self.validate_scope(scope)
+        if not 1 <= limit <= 100 or (after and not re.fullmatch(r"[0-9a-f]{32}", after)):
+            raise ValueError("invalid memory inventory cursor or limit")
+        with closing(self.ledger.connect()) as db:
+            rows = [dict(row) for row in db.execute("""SELECT id,source,created,expires
+                     FROM memory WHERE workspace=? AND scope=? AND (expires IS NULL OR expires>?)
+                     AND id>? ORDER BY id LIMIT ?""",
+                (self.workspace_key(workspace), scope, self.clock(), after, limit + 1))]
+        return {"scope": scope, "notes": rows[:limit], "next": rows[limit - 1]["id"] if len(rows) > limit else None}
+
+    def export_notes(self, scope, *, workspace=""):
+        self.validate_scope(scope)
+        with closing(self.ledger.connect()) as db:
+            rows = [dict(row) for row in db.execute("""SELECT id,source,content,created,expires
+                     FROM memory WHERE workspace=? AND scope=? AND (expires IS NULL OR expires>?)
+                     ORDER BY id LIMIT ?""", (self.workspace_key(workspace), scope, self.clock(), MAX_EXPORT_NOTES + 1))]
+        if len(rows) > MAX_EXPORT_NOTES:
+            raise ValueError(f"export exceeds {MAX_EXPORT_NOTES} active notes; no file was created")
+        return rows
+
+    def forget(self, scope, key, *, workspace=""):
         self.validate_scope(scope)
         with self.ledger.transaction() as db:
-            return db.execute("DELETE FROM memory WHERE scope=? AND id=?", (scope, key)).rowcount == 1
+            return db.execute("DELETE FROM memory WHERE workspace=? AND scope=? AND id=?",
+                              (self.workspace_key(workspace), scope, key)).rowcount == 1
 
     def schedule(self, task_id, due, max_attempts=3, *, workspace=None):
         if not isinstance(due, (int, float)) or not 0 <= due < 253402300800 or not 1 <= max_attempts <= 10:

@@ -36,6 +36,12 @@ class VectorIntegrationTests(unittest.TestCase):
                 for memory_id, scope, profile, vector in candidates:
                     self.assertTrue(vectors.attach(scope, memory_id, profile, vector))
                 self.assertFalse(vectors.attach("b", candidates[0][0], "fixture", [1,0]))
+                bound = state.remember("a", "source", "bound note", workspace="workspace-a")
+                self.assertFalse(vectors.attach("a", bound, "fixture", [1,0], workspace="workspace-b"))
+                self.assertTrue(vectors.attach("a", bound, "fixture", [1,0], workspace="workspace-a"))
+                self.assertEqual([item["id"] for item in vectors.nearest(
+                    "a", "fixture", [1,0], now=104.0, workspace="workspace-a")], [bound])
+                self.assertFalse(vectors.nearest("a", "fixture", [1,0], now=104.0, workspace="workspace-b"))
                 rows = vectors.nearest("a", "fixture", [1,0], now=104.0)
                 self.assertEqual([item["content"] for item in rows], ["closest","next"])
                 self.assertEqual(rows[0]["source"], "source")

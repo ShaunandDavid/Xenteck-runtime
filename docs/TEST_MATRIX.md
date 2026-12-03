@@ -88,3 +88,6 @@ Four cases use actual Git repositories and the operator CLI. They verify a deter
 2. From a physical Android phone, queue a deterministic task that proposes exact edits to two files. Lock and reopen the phone before review.
 3. Recover the precise pending operation and verify nothing changed before approval. Review and approve the exact pending operations; verify both expected host file bytes and one completion after reopening.
 4. Repeat on cellular after authorized private off-network access is ready. Record the setup and measured result; desktop Chromium mobile-width tests are emulation only.
+
+### Operator reference-memory controls
+Run the installed CLI in separate processes against SQLite and against the disposable PostgreSQL job. Verify inventory without note text, bounded export with provenance and digest, exact-scope deletion, no access across identically named scopes in two workspaces, expiry, restart, and no implicit access to migrated unbound notes. Test paging, byte and count refusal, private destination, symlink and overwrite rejection on SQLite. The vector integration also tests independently bound attach and recall. No remote browser memory surface is implied.

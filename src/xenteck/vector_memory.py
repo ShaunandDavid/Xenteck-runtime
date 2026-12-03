@@ -38,19 +38,19 @@ class VectorMemory:
         if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", profile):
             raise ValueError("invalid embedding profile")
 
-    def attach(self, scope, memory_id, profile, vector):
+    def attach(self, scope, memory_id, profile, vector, *, workspace=""):
         State.validate_scope(scope)
         self.validate_profile(profile)
         payload = encode(vector)
         with self.ledger.transaction() as db:
             result = db.execute("""INSERT INTO memory_vector(memory_id,profile,dims,embedding)
                     SELECT id,?,CAST(? AS INTEGER),CAST(? AS xenteck_runtime.vector)
-                       FROM memory WHERE id=? AND scope=?
+                       FROM memory WHERE id=? AND scope=? AND workspace=?
                     ON CONFLICT(memory_id,profile) DO UPDATE SET dims=EXCLUDED.dims, embedding=EXCLUDED.embedding""",
-                    (profile, len(vector), payload, memory_id, scope))
+                    (profile, len(vector), payload, memory_id, scope, State.workspace_key(workspace)))
             return result.rowcount == 1
 
-    def nearest(self, scope, profile, vector, *, now, limit=5):
+    def nearest(self, scope, profile, vector, *, now, limit=5, workspace=""):
         State.validate_scope(scope)
         self.validate_profile(profile)
         if type(limit) is not int or not 1 <= limit <= 50:
@@ -59,7 +59,7 @@ class VectorMemory:
         with closing(self.ledger.connect()) as db:
             return [dict(row) for row in db.execute("""WITH candidates AS MATERIALIZED (
                 SELECT m.id,m.source,m.content,v.embedding FROM memory m JOIN memory_vector v ON v.memory_id=m.id
-                WHERE m.scope=? AND v.profile=? AND v.dims=? AND (m.expires IS NULL OR m.expires>?)
+                WHERE m.workspace=? AND m.scope=? AND v.profile=? AND v.dims=? AND (m.expires IS NULL OR m.expires>?)
               ) SELECT id,source,content, embedding <=> CAST(? AS xenteck_runtime.vector) AS distance
                 FROM candidates ORDER BY distance,id LIMIT ?""",
-                (scope, profile, len(vector), now, payload, limit)).fetchall()]
+                (State.workspace_key(workspace), scope, profile, len(vector), now, payload, limit)).fetchall()]

@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 import shutil
 import stat
-import tempfile
 
+from .private_artifact import publish as _private_publish
 from .repository import Repository, RepositoryError, _OID, _valid_path
 from .workspace import MAX_FILE, Workspace
 
@@ -194,18 +194,6 @@ def _bundle(commit, before, after):
             "baseline": {path: _digest(value) for path, value in before.items()},
             "changes": changes}
 
-
-def _private_publish(target, data):
-    fd, name = tempfile.mkstemp(prefix=".xenteck-review-", dir=target.parent)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        # Publish complete bytes only, without replacing a pre-existing entry.
-        os.link(name, target, follow_symlinks=False)
-    finally:
-        os.unlink(name)
 
 
 async def export_bundle(repo, dest, artifact):

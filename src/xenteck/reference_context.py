@@ -40,14 +40,14 @@ def _excerpt(content, needle):
     return prefix + window + ("…" if start + len(window) < len(content) else "")
 
 
-def recall(ledger, scope, prompt):
+def recall(ledger, scope, prompt, *, workspace=""):
     terms = tuple(dict.fromkeys(_terms(prompt[:4096])))[:6]
     if not terms:
         return []
     state = State(ledger)
     rows = {}
     for term in terms:
-        for item in state.search(scope, term, limit=8):
+        for item in state.search(scope, term, limit=8, workspace=workspace):
             rows[item["id"]] = item
     matches = []
     needle = set(terms)

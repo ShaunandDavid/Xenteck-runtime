@@ -16,7 +16,7 @@ Testing: the PostgreSQL CI job starts a temporary socket-only server, covers mig
 
 ## Optional vector memory
 
-With pgvector available on the disposable local server, use `xenteck --postgres vector-init` under the migration account. The extension must be in the `xenteck_runtime` schema. Use `remember` to create a note, then `vector-attach SCOPE MEMORY_ID PROFILE '[1,0]'` and `vector-recall SCOPE PROFILE '[1,0]'` with the same backend flags. Synthetic vectors test similarity without a model. Retrieval is scoped by memory scope, profile and dimensionality, excludes expired entries, and returns provenance. Deleting the memory deletes its embedding. Embedding generation, semantic context injection and ANN indexing are not enabled.
+With pgvector available on the disposable local server, use `xenteck --postgres vector-init` under the migration account. The extension must be in the `xenteck_runtime` schema. Use `remember` to create a note, then `vector-attach SCOPE MEMORY_ID PROFILE '[1,0]'` and `vector-recall SCOPE PROFILE '[1,0]'` with the same backend flags. Synthetic vectors test similarity without a model. Retrieval is scoped by workspace identity, memory scope, profile and dimensionality, excludes expired entries, and returns provenance. Deleting the memory deletes its embedding. Embedding generation, semantic context injection and ANN indexing are not enabled.
 
 ## Operator backup and recovery drill
 

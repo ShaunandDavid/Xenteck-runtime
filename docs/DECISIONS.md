@@ -39,3 +39,6 @@ Use a repeatable exact-byte coding workload and an oracle-seeded positive contro
 
 ## Separate multi-file review from mutation
 Export one versioned, deterministic review artifact with exact candidate text and full diffs for selected tracked files. Verify the fingerprint supplied by the operator and reconstruct the artifact from a second independently trusted Git checkout at the same commit. This avoids an all-or-nothing apply claim or any new agent Git authority. Leave native worktrees and multi-file reconciliation as distinct gates.
+
+## Require workspace and scope for reference memory
+Use the task's persisted workspace identity and its explicit single-scope grant for lookup. Retain legacy notes in an isolated unbound namespace rather than guessing their owners. Keep operator inventory/export/deletion local; export an exact, bounded active-note snapshot instead of exposing bodies through a review endpoint.

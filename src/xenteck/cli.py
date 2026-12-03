@@ -120,12 +120,21 @@ def main(argv=None):
     add.add_argument("scope")
     add.add_argument("source")
     add.add_argument("content")
+    add.add_argument("--ttl-seconds", type=float)
     find = sub.add_parser("recall")
     find.add_argument("scope")
     find.add_argument("term", default="", nargs="?")
     rm = sub.add_parser("forget")
     rm.add_argument("scope")
     rm.add_argument("key")
+    inventory = sub.add_parser("memory-list", help="List private note metadata, without note content")
+    export = sub.add_parser("memory-export", help="Write an operator-only scope snapshot to a new private file")
+    for admin in (inventory, export):
+        admin.add_argument("scope")
+        admin.add_argument("--unbound", action="store_true", help="Select only notes without a workspace")
+    inventory.add_argument("--after", default="")
+    inventory.add_argument("--limit", type=int, default=50)
+    export.add_argument("destination")
     plan = sub.add_parser("schedule")
     plan.add_argument("task_id")
     plan.add_argument("due", type=float, help="Unix epoch seconds")
@@ -139,6 +148,8 @@ def main(argv=None):
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
         if args.postgres and not dsn:
             raise ValueError("XENTECK_POSTGRES_DSN is required")
+        if args.command in {"memory-list", "memory-export"} and (workspace is None) == (not args.unbound):
+            raise ValueError("choose an explicit --workspace or --unbound, not both")
         if args.command == "migrate" and not dsn:
             raise ValueError("migrate requires --postgres")
         trusted_git = shutil.which("git") if args.git_read else None
@@ -155,19 +166,29 @@ def main(argv=None):
             if args.command == "vector-init":
                 result = {"vectors": "ready"}
             elif args.command == "vector-attach":
-                result = {"attached": vectors.attach(args.scope, args.memory_id, args.profile, json.loads(args.vector))}
+                result = {"attached": vectors.attach(args.scope, args.memory_id, args.profile,
+                                                     json.loads(args.vector), workspace=engine.workspace)}
             else:
-                result = vectors.nearest(args.scope, args.profile, json.loads(args.vector), now=time())
+                result = vectors.nearest(args.scope, args.profile, json.loads(args.vector),
+                                         now=time(), workspace=engine.workspace)
         elif args.command == "list":
             result = ledger.list()
-        elif args.command in {"remember", "recall", "forget", "schedule", "worker-once", "worker-run", "jobs", "backup"}:
+        elif args.command in {"remember", "recall", "forget", "memory-list", "memory-export", "schedule", "worker-once", "worker-run", "jobs", "backup"}:
             state = State(ledger)
             if args.command == "remember":
-                result = {"id": state.remember(args.scope, args.source, args.content)}
+                result = {"id": state.remember(args.scope, args.source, args.content, args.ttl_seconds,
+                                               workspace=engine.workspace)}
             elif args.command == "recall":
-                result = state.search(args.scope, args.term)
+                result = state.search(args.scope, args.term, workspace=engine.workspace)
             elif args.command == "forget":
-                result = {"deleted": state.forget(args.scope, args.key)}
+                result = {"deleted": state.forget(args.scope, args.key, workspace=engine.workspace)}
+            elif args.command == "memory-list":
+                result = state.inventory(args.scope, workspace=engine.workspace, after=args.after, limit=args.limit)
+            elif args.command == "memory-export":
+                from .memory_admin import export_notes
+                result = export_notes(state, args.scope, args.destination,
+                                      workspace_root=workspace.root if workspace else None,
+                                      workspace_id=engine.workspace)
             elif args.command == "schedule":
                 result = {"job": state.schedule(args.task_id, args.due, workspace=engine.workspace)}
             elif args.command == "jobs":

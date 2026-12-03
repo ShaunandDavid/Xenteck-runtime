@@ -185,7 +185,7 @@ class Engine:
                 messages = self.context(row, events, settings.context_units)
                 scope = scope_from(scopes)
                 if scope:
-                    references = recall(ledger, scope, row["prompt"])
+                    references = recall(ledger, scope, row["prompt"], workspace=row["workspace"])
                     messages, memory_ids = inject(messages, references, settings.context_units)
                     if memory_ids:
                         row = self._change(row, records=[("memory_context", {
