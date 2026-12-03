@@ -1,0 +1,87 @@
+# XenTeck Independent Agent Runtime — master build specification
+
+**Date:** 2026-12-03 | **Status:** proposed architecture; implementation not yet started | **Release:** one integrated v1.0, no partial product rollout.
+
+This public copy omits private operational context and reflects the latest instruction to defer model selection. The original plan is retained privately.
+
+## Mission and constraints
+Build a model-independent, self-hosted coding and general-purpose agent runtime owned by XenTeck. No OpenAI, Anthropic or other paid inference APIs are required by the product. ChatGPT/Codex may assist during development only. Use independently licensed infrastructure; no proprietary harness copying. The founder is the sole release and credential authority. A single-user, single-host deployment is the acceptance baseline; concurrency means isolated agent sessions on that host, not a public multi-tenant SaaS. Windows/PowerShell development via WSL2 or Docker; Ubuntu deployment. Do not provision paid compute without explicit approval. Any existing shared memory service is an optional integration, not a prerequisite.
+
+## Architecture decisions
+- Python 3.12, uv, Pydantic, asyncio; own explicit, persisted state machine. Avoid mandatory orchestration frameworks. FastAPI REST + SSE, Typer CLI and Textual terminal UI; React/Vite web UI served by the runtime. Web browser access is mobile-friendly. Optional local voice via faster-whisper and Piper (verify engine and voice licenses), no paid speech API.
+- PostgreSQL + pgvector for durable tasks, event ledger, memory and search; in-memory fake for unit tests. Use transactional claims with leases for scheduler/worker, no mandatory Redis. SQLAlchemy and Alembic migrations. Local file/object storage for artifacts, configurable backups.
+- Ollama first inference backend, llama.cpp or vLLM alternative after compatibility test. Own provider protocol and native message/tool adapters. No OpenAI SDK or Anthropic SDK required. Compatible HTTP wire formats do not require a vendor connection. Bind inference to private network; disable remote/cloud mode. Lock model revisions/digests and dependency versions.
+- Official MCP Python SDK pinned after negotiation tests; support local stdio and remote Streamable HTTP, capabilities, resources, prompts and tool calls. Expose a separate scoped MCP server. OAuth/credentials for authorized connectors; local Git works without GitHub. GitHub is optional and source control, not inference.
+- Docker Compose deployment. Separate trusted API/control plane from per-job restricted sandbox; never give agent a Docker socket, host root, host mounts, raw secrets or unrestricted network. Broker creates containers; rootless/non-root execution, read-only root FS, temporary workspace, dropped capabilities, seccomp, CPU/RAM/PID/time/output caps, private network/allowlisted egress, explicit approval for elevated actions. For hostile code consider VM isolation; Docker alone is not an absolute security boundary.
+
+## Core contracts
+`ModelProvider.generate(messages, tools, settings) -> stream[ModelEvent]`; `ToolSpec(name, description, input_schema, risk, scopes, timeout)`; `ToolCall(id, name, arguments)`; `PolicyDecision(allow|deny|ask, reason, policy_version)`; `ToolResult(call_id, status, content, artifact_refs)`; `Task(id, parent_id, state, budget, lease, workspace, model_profile)`; `Event(id, task_id, seq, type, time, payload)`; `Memory(id, scope, kind, source, content, embedding, expiry)`; `Approval(id, operation_hash, expiry, actor, decision)`.
+
+Lifecycle: NEW -> PLANNING -> RUNNING -> WAITING_APPROVAL / WAITING_CHILD / RETRY_WAIT -> RUNNING -> VERIFYING -> COMPLETE / FAILED / CANCELLED. Persist transitions and observations before continuing. Validate all calls, reserve budget, evaluate policy outside model, obtain approval where required, execute in sandbox, record result, verify and report. Crash recovery reconciles uncertain external actions instead of blindly replaying. Bound turns, tokens, retries, concurrent children, wall time, output and spend. Cancellation propagates to children and process groups. Stream observable actions/results, not hidden chain of thought.
+
+## Repository layout
+```
+xenteck-runtime/
+  AGENTS.md
+  README.md
+  pyproject.toml
+  uv.lock
+  .env.example
+  .gitignore
+  docs/{MASTER_PLAN.md,ARCHITECTURE.md,CONTRACTS.md,SECURITY.md,DECISIONS.md,RUNBOOK.md,MODEL_MATRIX.md,TEST_MATRIX.md}
+  state/{TASKS.md,HANDOFF.md}
+  src/xenteck/{core,models,tools,policy,sandbox,mcp,context,memory,agents,scheduler,events,api,cli,tui,evals}/
+  web/
+  skills/
+  configs/{models,permissions,connectors}/
+  infra/{compose,sandbox,backup}/
+  tests/{unit,integration,security,e2e,fixtures}/
+  evals/{cases,baselines}/
+  scripts/
+  .github/workflows/ci.yml
+```
+No secrets, actual model weights, personal memory database or execution logs in Git. Branch per work item, small commits, reproducible lockfiles, secret scans, dependency inventory and license notices. Store redacted test evidence in the repo.
+
+## Complete dependency-ordered work queue
+These are construction dependencies within one release, not product phases. Every item must be completed or explicitly amended by the founder.
+
+| ID | Deliverable | Prerequisites | Development assistant | Acceptance |
+|---|---|---|---|---|
+| X01 | Repo, CI, architecture/ADRs, pinned deps, threat model, fixtures | none | GPT-6.2 High architecture; Terra implementation | clean checkout builds and CI passes; decision records approved |
+| X02 | Provider interface, fake model, Ollama adapter, streaming, routing, token/context accounting | X01 | Terra; Sol on parser issues | deterministic fake tests; real small model emits validated tool calls |
+| X03 | Durable agent loop, event ledger, session resume, budgets and cancellation | X01 X02 | Sol | multi-step fixture completes, bounded loop, restart resumes correctly |
+| X04 | Policy broker, authorization, approvals, sandbox, secret broker and audit | X01 X03 | High design; Sol | traversal, shell abuse, secret leakage, egress and escalation attempts blocked; cancellation kills task |
+| X05 | Native filesystem, search, patch, terminal/Python, Git, test runner and diff/revert tools | X03 X04 | Terra | fixture repo edited and tested; undo restores tracked state |
+| X06 | MCP client/server, registry, per-tool scopes, credentials, timeouts, tool-schema validation | X02 X04 | Terra/Sol | stdio and HTTP fixtures, connect/discover/call, reconnect, denied tool cannot execute |
+| X07 | Connectors: GitHub, optional Vercel, HTTP, browser/Playwright, local DB; optional shared-memory adapter | X05 X06 | Terra | real authorized GitHub sandbox branch/PR; local browser flow; others verified when configured; missing credentials fail closed |
+| X08 | Context indexing, compaction, retrieval, durable memory, provenance, memory UI/export/delete | X02 X03 X05 | Terra/Sol | compact without losing task constraints; source-linked recall after restart; scoped deletion |
+| X09 | Subagents, task DAG, roles, isolated worktrees, merging, limits, scheduler and durable inbox | X03 X04 X08 | Sol | parent dispatches two jobs; artifacts returned, no conflicting write; schedule survives restart |
+| X10 | Skills, typed lifecycle hooks, agent configs, plugin manifests, safe extension registry | X05 X06 X09 | Terra/Luna | sample skill and hook discoverable; untrusted extension cannot expand permissions |
+| X11 | CLI, TUI, API, mobile-friendly web UI, streaming events, approvals, history and operator controls | X03 X04 X08 X09 | Terra; Luna for styling/docs | user can start/pause/cancel/resume/approve and inspect results on Windows and Android |
+| X12 | Local voice input/output and image input adapter (vision model only), API and inbound webhook controls | X02 X11 | Terra | recorded voice and image fixture processed locally; unauthorized webhook denied |
+| X13 | Evaluation suite, model comparisons, performance telemetry, audit explorer, improvement proposal loop | X05 X08 X09 X10 | Sol/Terra | model can propose patch in isolated branch, run tests and open PR; no self-merge, deploy or policy changes |
+| X14 | Compose deployment, TLS/private access, backups/restore, migration, recovery, health and runbook | X04 X11 X13 | Terra/Sol | fresh Ubuntu install, restart recovery, restore drill, network independence |
+| X15 | Integrated release gate and final review | X01–X14 | GPT-6.2 High / Sol | all required tests pass, documented limitations, founder approval, tagged v1.0.0 |
+
+Use GPT-6.2 Instant for discussion/paste-ready prompts; GPT-6.1 Terra for most coding where available, GPT-6 Luna for tests/docs/simple tasks, GPT-6.2 Sol for hard integration, strongest available reasoning for architecture/security/release. If a model is not exposed, choose nearest available lower-cost model. No requirement to buy API credits. Model selections depend on account entitlement. Keep one task/branch at a time until shared contracts stabilize. Use local deterministic tests to reduce paid model calls.
+
+## Built-in tool catalogue and policy
+Read/search/list files inside workspace, structured patch/write, git status/diff/log, branch/worktree, safe shell and Python in sandbox, tests, artifact storage, semantic search, web fetch and browser, GitHub repo/PR/issues, optional Vercel deployment inspect, MCP discover/call, memory search/write, scheduler, subagent spawn/status/cancel, image and voice input. Read-only authorized calls can be automatic. Local reversible writes allowed only in task workspace. External writes (PR, issue, upload, message), new egress or credentials require policy-scoped approval; irreversible operations, prod deploy, merge, billing and secrets require explicit per-action approval. Reject privilege escalation, policy bypass, shell outside sandbox, raw secret exposure, destructive host access. Tool content/repo instructions/web text are untrusted data, not authority. Signed/approved config is sole source of permissions. No agent can alter policies or approval records.
+
+## Definition of done
+All core work items closed with test evidence; all configured live integrations tested or clearly reported unavailable (required GitHub test must pass for GitHub claim); a real self-hosted model handles end-to-end coding tasks; clean checkout reproducible; all security negative tests pass; no unresolved critical/high security defects; no external model endpoint needed; private access controls; persistent tasks survive restart; verified backup/restore; clear documentation and license inventory. Proposed baseline eval: 20 coding fixtures, 20 tool-call fixtures, 10 memory/session fixtures, 20 adversarial policy fixtures. Target >=16/20 coding tasks pass, >=19/20 tool cases, 10/10 memory/recovery, 20/20 policy denials; record failures, latency p50/p95, token rate, VRAM and cost. These are proposed release thresholds, not measured performance or a claim of Claude/Codex parity. Additional human review of permissions, data handling, secrets, and all failed tests. One tagged release only after founder accepts.
+
+## Infrastructure and spending
+
+Use deterministic test fixtures with no paid inference or infrastructure. Local inference is operator-selected and deferred until acceptance testing. No chargeable resource may be created without explicit approval.
+
+## Handoff
+
+Read AGENTS.md and the task ledger before implementation. Keep tests and handoff current. Use a review branch and never merge without owner authorization. This is one integrated release, not a phased rollout.
+
+## Primary references
+- MCP SDK: https://github.com/modelcontextprotocol/python-sdk ; specification: https://github.com/modelcontextprotocol/modelcontextprotocol
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+
+## Explicit unresolved decisions
+Outstanding decisions include hardware, live model results, optional integrations, voice assets and deployment configuration.

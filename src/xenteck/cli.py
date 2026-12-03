@@ -1,0 +1,158 @@
+"""Local operator interface; the operating-system account is the trust boundary."""
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+
+from .engine import Engine
+from .ledger import Conflict, Ledger
+from .models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
+from .ollama import OllamaProvider
+from .policy import Broker
+from .workspace import Workspace
+from .state import State
+
+
+def demo_provider():
+    return ScriptedProvider({
+        0: (ModelEvent("tool", call=ToolCall("file.read", {"path": "input.txt"})), ModelEvent("done")),
+        1: (ModelEvent("tool", call=ToolCall("file.write", {"path": "result.txt", "text": "fixture complete\n"})), ModelEvent("done")),
+        2: (ModelEvent("tool", call=ToolCall("file.read", {"path": "result.txt"})), ModelEvent("done")),
+        3: (ModelEvent("text", "Fixture requested a scoped write and checked the result."), ModelEvent("done")),
+    })
+
+
+async def verify_demo(row, events):
+    results = [event["payload"] for event in events if event["kind"] == "tool_result"]
+    return (len(results) == 3
+            and [r.get("name") for r in results] == ["file.read", "file.write", "file.read"]
+            and all(r.get("status") == "ok" for r in results)
+            and json.loads(results[1]["content"]).get("path") == "result.txt"
+            and results[2]["content"] == json.dumps("fixture complete\n"))
+
+
+
+def build_runtime(db, workspace, model=None):
+    path = Path(db).resolve()
+    if workspace is not None and path.is_relative_to(workspace.root.resolve()):
+        raise ValueError("state database must sit outside the tool workspace")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ledger = Ledger(path)
+    configured = {"fixture": demo_provider()}
+    if model:
+        configured["local"] = OllamaProvider(model)
+
+    async def verify(row, events):
+        # General-output acceptance is only nonempty text, not a coding correctness claim.
+        return row["profile"] != "fixture" or await verify_demo(row, events)
+
+    return ledger, Engine(ledger, ProviderRegistry(configured), Broker(workspace.specs() if workspace else []),
+                          verifier=verify, workspace=workspace.identity() if workspace else "")
+
+
+def status(ledger, task_id):
+    row = ledger.get(task_id)
+    result = {key: row[key] for key in ("id", "state", "turns", "profile")}
+    events = ledger.events(task_id)
+    if row["state"] == "WAITING_APPROVAL":
+        call = next(event["payload"] for event in reversed(events) if event["kind"] == "tool_pending")
+        result["approval"] = call
+    if row["state"] == "FAILED":
+        result["failure"] = next((event["payload"]["code"] for event in reversed(events)
+                                  if event["kind"] == "failure"), "")
+    if row["state"] == "COMPLETE":
+        result["answer"] = next(event["payload"]["content"] for event in reversed(events) if event["kind"] == "assistant")
+    return result
+
+
+def main(argv=None):
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(prog="xenteck")
+    parser.add_argument("--db", required=True)
+    parser.add_argument("--workspace")
+    parser.add_argument("--local-model", help="Use only an operator-selected, already installed Ollama model")
+    sub = parser.add_subparsers(dest="command", required=True)
+    start = sub.add_parser("start")
+    start.add_argument("prompt")
+    start.add_argument("--allow-file-write", action="store_true")
+    start.add_argument("--queue-only", action="store_true")
+    start.add_argument("--max-turns", default=8, type=int)
+    for cmd in ("resume", "status", "events", "cancel"):
+        sub.add_parser(cmd).add_argument("task_id")
+    approval = sub.add_parser("approve")
+    approval.add_argument("task_id")
+    approval.add_argument("operation")
+    approval.add_argument("decision", choices=("allow", "deny"))
+    sub.add_parser("list")
+    add = sub.add_parser("remember")
+    add.add_argument("scope")
+    add.add_argument("source")
+    add.add_argument("content")
+    find = sub.add_parser("recall")
+    find.add_argument("scope")
+    find.add_argument("term", default="", nargs="?")
+    rm = sub.add_parser("forget")
+    rm.add_argument("scope")
+    rm.add_argument("key")
+    plan = sub.add_parser("schedule")
+    plan.add_argument("task_id")
+    plan.add_argument("due", type=float, help="Unix epoch seconds")
+    sub.add_parser("worker-once")
+    sub.add_parser("backup").add_argument("destination")
+    args = parser.parse_args(argv)
+    try:
+        workspace = Workspace(args.workspace) if args.workspace else None
+        ledger, engine = build_runtime(args.db, workspace, args.local_model)
+        if args.command == "list":
+            result = ledger.list()
+        elif args.command in {"remember", "recall", "forget", "schedule", "worker-once", "backup"}:
+            state = State(ledger)
+            if args.command == "remember":
+                result = {"id": state.remember(args.scope, args.source, args.content)}
+            elif args.command == "recall":
+                result = state.search(args.scope, args.term)
+            elif args.command == "forget":
+                result = {"deleted": state.forget(args.scope, args.key)}
+            elif args.command == "schedule":
+                result = {"job": state.schedule(args.task_id, args.due)}
+            elif args.command == "backup":
+                if workspace and Path(args.destination).resolve().is_relative_to(workspace.root.resolve()):
+                    raise ValueError("backup must sit outside the tool workspace")
+                result = {"backup": state.backup(args.destination)}
+            else:
+                job = state.claim()
+                result = {"job": None}
+                if job:
+                    row = asyncio.run(engine.run(job["task_id"]))
+                    outcome = {"COMPLETE": "DONE", "CANCELLED": "DONE", "FAILED": "FAILED"}.get(
+                        row["state"], "WAITING_OPERATOR")
+                    state.finish(job["id"], job["lease"], outcome)
+                    result = {"job": job["id"], "outcome": outcome}
+        elif args.command == "start":
+            scopes = ["files:read"] if workspace else []
+            if args.allow_file_write and workspace:
+                scopes.append("files:write")
+            task_id = ledger.create(args.prompt, profile="local" if args.local_model else "fixture",
+                                    max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace)
+            if not args.queue_only:
+                asyncio.run(engine.run(task_id))
+            result = status(ledger, task_id)
+        elif args.command == "events":
+            result = ledger.events(args.task_id)
+        else:
+            if args.command == "resume":
+                asyncio.run(engine.run(args.task_id))
+            elif args.command == "approve":
+                ledger.approve(args.task_id, args.operation, args.decision, f"uid:{os.getuid()}")
+            elif args.command == "cancel":
+                ledger.cancel(args.task_id)
+            result = status(ledger, args.task_id)
+        print(json.dumps(result, ensure_ascii=True))
+        return 1 if isinstance(result, dict) and result.get("state") == "FAILED" else 0
+    except (Conflict, KeyError, OSError, ValueError) as exc:
+        parser.exit(2, f"{exc}\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

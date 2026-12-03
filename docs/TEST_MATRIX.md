@@ -1,0 +1,17 @@
+# Test evidence (December 3, 2026)
+
+Command: `uv run --locked --all-extras python -m unittest discover -s tests -v`.
+Result: 20 passed, zero skipped, zero failed on Linux/Python 3.12 with the locked extras. Fixture tests do not count as the live model evaluation suite.
+
+| Gate tested | Evidence |
+| -- | -- |
+| Operator workflow | CLI approval and resume across processes; fixture read/write/readback. |
+| API | Bearer authentication; denied host and oversized body; approval, run and audit SSE. |
+| Model boundary | Scripted prompts and Ollama protocol fixture; incomplete response rejected and hidden thinking not surfaced. |
+| Recovery | Approval survives restart; stale workers and approval replay denied; uncertain tool effect not blindly replayed. |
+| Cancellation | Task cancellation resumes no further work; in-flight async provider and tool are cancelled. Subprocess isolation is not covered. |
+| Tool authorization | Unknown tools, ungranted scopes, invalid types, path traversal, symlink/hardlink escape and credential paths denied. |
+| MCP | Real SDK stdio subprocess and call, schema rejection, and path restriction. No HTTP or external peer checked. |
+| Reference storage | Scoped memory and expiry, job lease expiry and reclaim, SQLite backup and restored task/memory/job. |
+
+Open: GitHub CI, approved repository and PR, PostgreSQL and pgvector, container isolation with process-group cancellation and egress, live model inference, production interfaces, Ubuntu deployment, and final matrix thresholds. No OpenAI or Anthropic runtime packages were installed.

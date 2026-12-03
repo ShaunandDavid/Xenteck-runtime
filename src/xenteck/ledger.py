@@ -1,0 +1,144 @@
+"""Single-host reference ledger. PostgreSQL is a separate release gate."""
+from contextlib import closing, contextmanager
+import json
+import sqlite3
+from time import time
+from uuid import uuid4
+
+TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
+TRANSITIONS = {
+    "NEW": {"PLANNING", "CANCELLED"},
+    "PLANNING": {"RUNNING", "FAILED", "CANCELLED"},
+    "RUNNING": {"WAITING_APPROVAL", "WAITING_CHILD", "RETRY_WAIT", "VERIFYING", "FAILED", "CANCELLED"},
+    "WAITING_APPROVAL": {"RUNNING", "FAILED", "CANCELLED"},
+    "WAITING_CHILD": {"RUNNING", "FAILED", "CANCELLED"},
+    "RETRY_WAIT": {"RUNNING", "FAILED", "CANCELLED"},
+    "VERIFYING": {"COMPLETE", "FAILED", "CANCELLED"},
+}
+
+
+class Conflict(RuntimeError):
+    pass
+
+
+class Ledger:
+    def __init__(self, path):
+        self.path = str(path)
+        with closing(self.connect()) as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS task(
+              id TEXT PRIMARY KEY, state TEXT NOT NULL, profile TEXT NOT NULL,
+              max_turns INT NOT NULL, turns INT NOT NULL DEFAULT 0, revision INT NOT NULL DEFAULT 0,
+              prompt TEXT NOT NULL, workspace TEXT NOT NULL, scopes TEXT NOT NULL, created REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS event(
+              id INTEGER PRIMARY KEY, task_id TEXT NOT NULL REFERENCES task(id),
+              seq INT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, created REAL NOT NULL,
+              UNIQUE(task_id, seq));
+            CREATE TABLE IF NOT EXISTS approval(
+              task_id TEXT NOT NULL REFERENCES task(id), operation TEXT NOT NULL, expires REAL NOT NULL,
+              actor TEXT, decision TEXT, consumed INT NOT NULL DEFAULT 0, PRIMARY KEY(task_id, operation));
+            """)
+
+    def connect(self):
+        db = sqlite3.connect(self.path, isolation_level=None, timeout=5)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+
+    @contextmanager
+    def transaction(self):
+        with closing(self.connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                yield db
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
+
+    def _append(self, db, task_id, kind, payload):
+        db.execute("""INSERT INTO event(task_id, seq, kind, payload, created)
+        SELECT ?, COALESCE(MAX(seq), 0)+1, ?, ?, ? FROM event WHERE task_id=?""",
+                   (task_id, kind, json.dumps(payload, ensure_ascii=False, allow_nan=False), time(), task_id))
+
+    def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace=""):
+        if not 1 <= max_turns <= 100 or not isinstance(prompt, str) or not 0 < len(prompt) <= 32768:
+            raise ValueError("invalid task limits or prompt")
+        key = uuid4().hex
+        with self.transaction() as db:
+            db.execute("INSERT INTO task(id,state,profile,max_turns,prompt,workspace,scopes,created) VALUES(?,?,?,?,?,?,?,?)",
+                       (key, "NEW", profile, max_turns, prompt, workspace, json.dumps(sorted(set(scopes))), time()))
+            self._append(db, key, "state", {"from": None, "to": "NEW"})
+        return key
+
+    def get(self, task_id):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT * FROM task WHERE id=?", (task_id,)).fetchone()
+        if row is None:
+            raise KeyError(task_id)
+        return dict(row)
+
+    def list(self):
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute("SELECT id,state,turns,created FROM task ORDER BY created DESC LIMIT 200")]
+
+    def events(self, task_id, after=0):
+        self.get(task_id)
+        with closing(self.connect()) as db:
+            return [dict(row) | {"payload": json.loads(row["payload"])} for row in db.execute(
+                "SELECT seq,kind,payload,created FROM event WHERE task_id=? AND seq>? ORDER BY seq", (task_id, after)
+            )]
+
+    def change(self, row, *, target=None, records=(), turn=False, prepare_approval=None, consume=None):
+        old = row["state"]
+        if old in TERMINAL or (target is not None and target not in TRANSITIONS.get(old, set())):
+            raise Conflict(f"invalid transition {old} -> {target}")
+        if turn and row["turns"] >= row["max_turns"]:
+            raise Conflict("turn budget exhausted")
+        with self.transaction() as db:
+            updated = db.execute("""UPDATE task SET state=?, revision=revision+1, turns=turns+?
+               WHERE id=? AND revision=?""", (target or old, int(turn), row["id"], row["revision"]))
+            if updated.rowcount != 1:
+                raise Conflict("task changed concurrently")
+            if prepare_approval is not None:
+                db.execute("INSERT INTO approval(task_id,operation,expires) VALUES(?,?,?)",
+                           (row["id"], prepare_approval, time() + 900))
+            if consume is not None:
+                used = db.execute("""UPDATE approval SET consumed=1 WHERE task_id=? AND operation=?
+                     AND expires>? AND consumed=0 AND decision='allow'""", (row["id"], consume, time()))
+                if used.rowcount != 1:
+                    raise Conflict("approval not valid")
+            for kind, payload in records:
+                self._append(db, row["id"], kind, payload)
+            if target:
+                self._append(db, row["id"], "state", {"from": old, "to": target})
+        return self.get(row["id"])
+
+    def decision(self, task_id, operation):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT decision,expires,consumed FROM approval WHERE task_id=? AND operation=?",
+                             (task_id, operation)).fetchone()
+        if row is None:
+            return "missing"
+        if row["expires"] <= time() or row["consumed"]:
+            return "expired"
+        return row["decision"] or "pending"
+
+    def approve(self, task_id, operation, decision, actor):
+        if decision not in {"allow", "deny"} or not actor:
+            raise ValueError("invalid approval")
+        with self.transaction() as db:
+            changed = db.execute("""UPDATE approval SET decision=?, actor=? WHERE task_id=? AND operation=?
+                    AND expires>? AND decision IS NULL AND consumed=0
+                    AND EXISTS(SELECT 1 FROM task WHERE id=? AND state='WAITING_APPROVAL')""",
+                                 (decision, actor, task_id, operation, time(), task_id))
+            if changed.rowcount != 1:
+                raise Conflict("no matching pending approval")
+            self._append(db, task_id, "approval", {"operation": operation, "decision": decision, "actor": actor})
+
+    def cancel(self, task_id):
+        row = self.get(task_id)
+        if row["state"] not in TERMINAL:
+            return self.change(row, target="CANCELLED")
+        return row
