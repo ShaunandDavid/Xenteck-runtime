@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .cli import build_runtime, status
 from .ledger import Conflict, TERMINAL
+from .inbox import Inbox, MAX_BODY
 from .workspace import Workspace
 from .workflow import Node, Workflow
 
@@ -61,13 +62,14 @@ async def body(request, schema):
 
 
 def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "127.0.0.1"), postgres_dsn=None, *,
-               workflow_root=None, workflow_profiles=None, console=None):
+               workflow_root=None, workflow_profiles=None, console=None, webhook_secret=None):
     if not token or len(token) < 32:
         raise ValueError("configure a randomly generated operator token of 32 or more characters")
     ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn)
     if (workflow_root is None) != (workflow_profiles is None):
         raise ValueError("configure both workflow workspaces and profiles")
     graph = Workflow(ledger, workflow_root, workflow_profiles) if workflow_root is not None else None
+    inbox=Inbox(ledger,webhook_secret) if webhook_secret is not None else None
     static = None
     if console is not None:
         static=Path(console).resolve(strict=True)
@@ -253,6 +255,40 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
             raise HTTPException(422,"invalid event offset")
         return ledger.events(node["task_id"],after)[:200]
 
+    @app.get("/hook-events")
+    def webhook_events():
+        return {"available":inbox is not None,"items":inbox.latest() if inbox is not None else []}
+
+    if inbox is not None:
+        signals=FastAPI(openapi_url=None,docs_url=None,redoc_url=None)
+
+        @signals.post("/",status_code=202)
+        async def receive_signal(request: Request):
+            guarded=("x-xenteck-delivery","x-xenteck-timestamp","x-xenteck-signature")
+            values=[request.headers.getlist(name) for name in guarded]
+            if any(len(items)!=1 for items in values):
+                raise HTTPException(401,"unauthorized delivery")
+            delivery,timestamp,claimed=(items[0] for items in values)
+            raw=bytearray()
+            async for chunk in request.stream():
+                if len(raw)+len(chunk)>MAX_BODY:
+                    raise HTTPException(413,"delivery exceeds limit")
+                raw.extend(chunk)
+            if not inbox.authenticate(delivery,timestamp,claimed,bytes(raw)):
+                raise HTTPException(401,"unauthorized delivery")
+            try:
+                value=json.loads(raw)
+                if not isinstance(value,dict) or set(value)!={"event"} or not isinstance(value["event"],str):
+                    raise ValueError("invalid event")
+                inbox.accept(delivery,value["event"])
+            except Conflict:
+                raise HTTPException(409,"delivery already received") from None
+            except (UnicodeError,ValueError):
+                raise HTTPException(422,"unrecognized payload") from None
+            return {"accepted":True}
+
+        app.mount("/webhooks/inbox",signals,name="webhook-inbox")
+
     return app
 
 
@@ -278,7 +314,8 @@ def main():
     from .profiles import load_profiles
     profiles=load_profiles(args.workflow_profiles,allow_local=args.allow_local_model) if args.workflow_profiles else None
     uvicorn.run(create_app(args.db,args.workspace,os.environ.get("XENTECK_OPERATOR_TOKEN"),postgres_dsn=dsn,
-                           console=args.console_dir,workflow_root=args.workflow_root,workflow_profiles=profiles),
+                           console=args.console_dir,workflow_root=args.workflow_root,workflow_profiles=profiles,
+                           webhook_secret=os.environ.get("XENTECK_WEBHOOK_SECRET")),
                 host="127.0.0.1",port=args.port,access_log=False,proxy_headers=False)
 
 

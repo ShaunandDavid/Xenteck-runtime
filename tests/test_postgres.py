@@ -88,3 +88,21 @@ class PostgresTests(unittest.TestCase):
         self.assertEqual([claim["id"] for claim in winners], [job])
         state.finish(job, winners[0]["lease"])
         self.assertIsNone(state.claim())
+
+    def test_inbox_deduplicates_concurrent_delivery(self):
+        from xenteck.inbox import Inbox
+        secret="synthetic-postgres-webhook-secret"
+        delivery="postgres_duplicate_fixture"
+
+        def deliver(_):
+            inbox=Inbox(PostgresLedger(self.dsn),secret)
+            try:
+                inbox.accept(delivery,"operator.signal")
+                return True
+            except Conflict:
+                return False
+
+        with ThreadPoolExecutor(4) as workers:
+            winners=list(workers.map(deliver,range(4)))
+        self.assertEqual(winners.count(True),1)
+        self.assertEqual(sum(r["delivery"]==delivery for r in Inbox(self.ledger,secret).latest()),1)

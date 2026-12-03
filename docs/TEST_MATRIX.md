@@ -27,3 +27,9 @@ Latest local suite: 26 passed, five service-dependent tests skipped. Local patch
 Verified locally: parent waits for both approved child results, artifacts survive separate process invocations, leases reject stale workers, dependency failures block descendants, and the validator rejects cycles and unauthorized scopes. The same code-task fixture scores the actual file edit as success and a success claim without the edit as failure. [Live PostgreSQL graph CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47131295094) passed, including upgrades from schema v1.
 
 Additional local suite: 35 passed, nine service-dependent tests skipped; scope-bounded skills and typed lifecycle notices verified without loading executable plugins.
+
+## Operator console and local transport increment
+
+[GitHub CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47137448333): two Playwright tests passed against a real local-browser/server session (desktop task approval and audit; mobile-width workflow approval and cancellation). The loopback Streamable HTTP MCP tests passed handshake, read-only tool call, reconnect, bad input, absent token and foreign origin checks, including an actual local socket. The console build and locked dependency audit passed.
+
+Latest local Python suite: 40 passed, 11 external-service tests skipped. Signed webhook tests passed tamper, timestamp, replay, authorization and non-execution checks; concurrent duplicate-receipt testing is also part of the PostgreSQL CI suite.
