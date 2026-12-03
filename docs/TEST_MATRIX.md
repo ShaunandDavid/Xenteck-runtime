@@ -35,3 +35,7 @@ Additional local suite: 35 passed, nine service-dependent tests skipped; scope-b
 Latest local Python suite: 40 passed, 11 external-service tests skipped. Signed webhook tests passed tamper, timestamp, replay, authorization and non-execution checks; concurrent duplicate-receipt testing is also part of the PostgreSQL CI suite.
 
 The loopback Compose gateway, non-root application, private bridge, and ready task persisted across container recreation in [deployment CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47138667100). The fixture was extended to check paused approval recovery on the next run.
+
+### Operator project-test sandbox
+- Local locked suite: 56 discovered, 42 passed, 14 service-dependent skips. Added snapshot ordering, stale approvals, missing daemon, and denied path/symlink/input fixtures.
+- Docker job exercises the operator CLI against real passing/failing Python tests, selected-file confinement, blocked network, cancellation cleanup and output-limit cleanup. Awaiting CI evidence on this checkpoint.

@@ -54,19 +54,22 @@ class PythonSyntaxSandbox:
     def base(self):
         return [self.executable, "--host=unix://" + self.socket]
 
-    def command(self, name, staged):
+    def _container_options(self, name, staged):
         if not re.fullmatch(r"xenteck-[0-9a-f]{32}", name):
             raise ValueError("invalid container name")
         if not Path(staged).is_absolute() or any(mark in str(staged) for mark in (",", "\n", "\r")):
             raise ValueError("invalid staging directory")
-        return self.base() + [
-            "run", "--rm", "--name", name, "--pull=never", "--init",
+        return [
+            "--name", name, "--pull=never", "--init",
             "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "--pids-limit=32", "--memory=128m", "--cpus=0.5", "--user=65534:65534",
             "--log-driver=none", "--entrypoint=/usr/local/bin/python",
             "--mount", f"type=bind,src={staged},dst=/fixture,readonly,bind-propagation=rprivate",
-            self.image, "-I", "-B", "-c", _CHECK,
         ]
+
+    def command(self, name, staged):
+        return self.base() + ["run", "--rm", *self._container_options(name, staged),
+                              self.image, "-I", "-B", "-c", _CHECK]
 
     async def _remove(self, name):
         try:

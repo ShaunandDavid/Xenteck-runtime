@@ -10,3 +10,18 @@ uv run --locked python -m xenteck.sandbox --workspace /path/to/test/workspace \
 ```
 
 This is not a security claim for arbitrary execution or a substitute for a container/VM and daemon review. Cancellation/cleanup, hostile workloads and backup/deployment still require separate release verification.
+
+## Run actual Python unit tests
+
+Use this operator-only WSL/Linux command with an approved, locally preloaded image and a dedicated local Docker daemon. First preview the exact input hashes and image:
+
+```bash
+uv run --locked python -m xenteck.project_tests --workspace ./example-project \
+  --image 'python@sha256:YOUR_APPROVED_DIGEST' src/calc.py tests/test_calc.py
+```
+
+Repeat the same command with `--approve SNAPSHOT_SHA256` before the file arguments, substituting the preview's `snapshot` value. A changed workspace, image, timeout or selected file invalidates that fingerprint. This is local consent, not a remote authorization token or the agent approval ledger. Do not give another principal OS access to the Docker daemon. Only the explicitly named Python files are copied. Use stdlib tests with at least one `tests/test_*.py` entry. No dependency installation, whole-tree mount, host shell fallback, or model-provided command is supported.
+
+The checkout is not mounted or modified; the staging copy and container root are read-only. The container starts as a non-root user with no network, no added privileges, CPU/memory/process/output/time limits and no access to the broker socket. Exit 0/1 indicates the test process passed/failed; exit 2 indicates a setup error or no tests. Output is bounded and JSON escaped, but still untrusted: project code can print arbitrary assertions or exit deliberately. Do not use that output as proof of adversarial model qualification.
+
+On timeout, excessive output or cancellation, the CLI removes the named container and checks that it is gone. A lost daemon or abrupt host termination can prevent cleanup. Before more runs, the operator can inspect dedicated-daemon leftovers with `docker ps -a --filter label=org.xenteck.purpose=project-tests` and remove only confirmed orphaned test containers. No socket is made available to the agent or the Compose service. This is for reviewed projects only, not hostile code or a replacement for VM isolation.

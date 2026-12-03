@@ -5,4 +5,7 @@
 - Use a SQLite reference backend to exercise durability with no external services. Do not count that as meeting PostgreSQL/pgvector requirements.
 - Keep arbitrary terminal execution disabled until isolation is tested. Do not let the agent author its own approvals or tool policy.
 - Expose a loopback bearer-authenticated reference API and a local stdio MCP fixture. Neither implies deployment hardening or external connector approval.
-- The owner approved publication in the public repository on a review branch. Keep private operational details out and leave main unchanged.
+- No GitHub publish or merge took place in this checkpoint. Supply source archive and use a review branch once private repository creation and write access are verified.
+
+## Project unit tests outside the agent
+Use a local operator CLI with explicit snapshot consent and a fixed Python unittest entry point. Do not expose Docker or arbitrary subprocess execution to the runtime. Fail closed when the snapshot changes or the pinned local daemon/image is unavailable. Treat test code and output as untrusted; review the project and use an independent evaluation oracle for release qualification.
