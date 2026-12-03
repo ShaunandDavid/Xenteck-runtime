@@ -151,6 +151,29 @@ async def propose(repo, dest):
             "proposal_sha256": _digest(_encoded({"manifest": manifest, "changes": changes}))}
 
 
+async def apply(repo, dest, path, approval):
+    """Apply one exact reviewed replacement; never modify the Git index or HEAD."""
+    review = await propose(repo, dest)
+    if review["proposal_sha256"] != approval:
+        raise RepositoryError("approval does not match the current proposal")
+    if len(review["changes"]) != 1 or review["changes"][0]["path"] != path:
+        raise RepositoryError("apply requires exactly one changed, explicitly selected file")
+    selected = review["changes"][0]
+    workspace = Workspace(_destination(repo, dest) / "workspace")
+    content = await workspace.read(path)
+    if _digest(content) != selected["after"]:
+        raise RepositoryError("candidate changed since the approved preview")
+    await repo._verify_checkout()
+    if await _head(repo) != review["commit"]:
+        raise RepositoryError("source HEAD changed since the approved preview")
+    original = repo._blob_id(await repo._git("ls-tree", "-z", review["commit"], "--", path), path, True)
+    indexed = repo._blob_id(await repo._git("ls-files", "--stage", "-z", "--", path), path, False)
+    if original != indexed:
+        raise RepositoryError("source index changed since the approved preview")
+    written = await repo.workspace.replace_if_digest(path, selected["before"], content)
+    return written | {"commit": review["commit"], "proposal_sha256": approval, "after": selected["after"]}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, help="Trusted local Git source checkout")
@@ -161,13 +184,20 @@ def main(argv=None):
     init.add_argument("--commit", required=True)
     init.add_argument("paths", nargs="+")
     commands.add_parser("propose")
+    apply_parser = commands.add_parser("apply")
+    apply_parser.add_argument("--approve", required=True, metavar="PROPOSAL_SHA256")
+    apply_parser.add_argument("path")
     args = parser.parse_args(argv)
     if not args.git:
         parser.error("Git executable is unavailable")
     try:
         repo = Repository(Workspace(args.source), args.git)
-        action = (prepare(repo, args.destination, args.commit, args.paths) if args.command == "prepare"
-                  else propose(repo, args.destination))
+        if args.command == "prepare":
+            action = prepare(repo, args.destination, args.commit, args.paths)
+        elif args.command == "apply":
+            action = apply(repo, args.destination, args.path, args.approve)
+        else:
+            action = propose(repo, args.destination)
         result = asyncio.run(action)
     except OSError:
         parser.exit(2, "Could not open a confined source or task bundle.\n")

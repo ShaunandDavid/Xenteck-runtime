@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from test_repository import GIT, git, initialize
-from xenteck.checkout import prepare, propose
+from xenteck.checkout import apply, prepare, propose
 from xenteck.engine import Engine
 from xenteck.ledger import Conflict, Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
@@ -124,3 +124,35 @@ class CheckoutFixtures(unittest.IsolatedAsyncioTestCase):
         git(self.source, "commit", "--quiet", "--allow-empty", "-m", "advance source")
         with self.assertRaisesRegex(RepositoryError, "HEAD changed"):
             await propose(self.repo, self.target)
+
+    async def test_operator_applies_only_exact_preview_once_and_leaves_head_and_index(self):
+        self.cli("prepare", "--commit", self.commit, "src/calc.py")
+        candidate = self.target / "workspace/src/calc.py"
+        candidate.write_text("value = 4\n")
+        preview = self.cli("propose")
+        candidate.write_text("value = 5\n")
+        with self.assertRaisesRegex(RepositoryError, "approval does not match"):
+            await apply(self.repo, self.target, "src/calc.py", preview["proposal_sha256"])
+        self.assertEqual(self.original.read_text(), "value = 3\n")
+        candidate.write_text("value = 4\n")
+        with self.assertRaisesRegex(RepositoryError, "explicitly selected"):
+            await apply(self.repo, self.target, "src/other.py", preview["proposal_sha256"])
+        index = self.source / ".git/index"
+        prior_index = index.read_bytes()
+        result = self.cli("apply", "--approve", preview["proposal_sha256"], "src/calc.py")
+        self.assertEqual(result["after"], preview["changes"][0]["after"])
+        self.assertEqual(self.original.read_text(), "value = 4\n")
+        self.assertEqual(index.read_bytes(), prior_index)
+        self.assertEqual(git(self.source, "rev-parse", "HEAD").strip().decode(), self.commit)
+        with self.assertRaisesRegex(RepositoryError, "stale"):
+            await apply(self.repo, self.target, "src/calc.py", preview["proposal_sha256"])
+
+    async def test_late_source_change_compare_and_swap_rejects_without_overwriting(self):
+        await prepare(self.repo, self.target, self.commit, ["src/calc.py"])
+        (self.target / "workspace/src/calc.py").write_text("value = 4\n")
+        review = await propose(self.repo, self.target)
+        self.original.write_text("local change\n")
+        with self.assertRaisesRegex(ValueError, "changed since"):
+            await self.repo.workspace.replace_if_digest(
+                "src/calc.py", review["changes"][0]["before"], "value = 4\n")
+        self.assertEqual(self.original.read_text(), "local change\n")

@@ -36,4 +36,13 @@ uv run --locked python -m xenteck.checkout --source /path/to/checkout \
   --destination /path/to/private-tasks/example propose
 ```
 
-The proposal reports the base commit, before/after hashes, bounded diffs, and a reproducible proposal hash. It refuses changed source HEAD, staged or unstaged content changes to selected source files, altered manifest identities, new or missing task files, and symlinks. Do not run simultaneous external writers during prepare or review. The proposal is review evidence, not an apply token. This is a content snapshot, not a registered Git worktree; applying or committing the changes to Git remains a separate gate.
+The proposal reports the base commit, before/after hashes, bounded diffs, and a reproducible proposal hash. It refuses changed source HEAD, staged or unstaged content changes to selected source files, altered manifest identities, new or missing task files, and symlinks. Do not run simultaneous external writers during prepare or review. The fingerprint is review evidence, not a credential or permission to act without the operator. This is a content snapshot, not a registered Git worktree.
+
+For a proposal that changes exactly one file, the operator can inspect the complete candidate (the printed preview may be truncated) and explicitly approve its fingerprint:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/checkout \
+  --destination /path/to/private-tasks/example apply --approve PROPOSAL_SHA256 src/example.py
+```
+
+This writes only the source working copy, with an atomic old-content check. It does not stage, commit, merge, or push. Multiple-file apply, native Git worktrees, and Git mutation remain unavailable through this path. Do not run parallel Git or OS writers during reconciliation.

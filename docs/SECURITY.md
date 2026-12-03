@@ -16,3 +16,5 @@ The local Git view accepts an explicitly trusted, ordinary local checkout. It do
 Local CLI tasks may explicitly opt into the separate `git:read` scope. The worker also has to load that catalog. The API does not load Git tools and there are no Git write handlers. Check indexed or historical source for sensitive content before granting Git read access.
 
 The commit-bound task copy writes only to a new private destination. Git metadata and provenance stay outside model reach, and the task ledger binds the worker to the copy's workspace identity. Proposal generation independently verifies the source Git entries, base hashes and destination identity and does not write the original. This assumes the operator controls both directories, and is not containment for concurrent operating-system processes.
+
+Optional operator apply recomputes the approved proposal, checks the selected candidate and Git baseline again, and atomically replaces one original file only if its expected bytes still match. The approval fingerprint is not a credential and this command is not an agent tool. Applying never writes Git metadata.

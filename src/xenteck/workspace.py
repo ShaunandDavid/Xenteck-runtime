@@ -103,6 +103,19 @@ class Workspace:
             result = self._write(fd, name, path, data)
             return result | {"before": expected_sha256, "after": sha256(data).hexdigest()}
 
+    async def replace_if_digest(self, path, expected_sha256, text):
+        """Operator-side whole-file replacement for separately approved proposals."""
+        self.writable(path)
+        data = text.encode("utf-8")
+        if len(data) > MAX_FILE:
+            raise ValueError("file exceeds size limit")
+        with self.entry(path) as (fd, name):
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            current = self._read(fd, name)
+            if sha256(current.encode("utf-8")).hexdigest() != expected_sha256:
+                raise ValueError("source file changed since the approved preview")
+            return self._write(fd, name, path, data)
+
     async def write(self, path, text):
         self.writable(path)
         data = text.encode()

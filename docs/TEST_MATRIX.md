@@ -48,3 +48,5 @@ Two additional tests verified a fixture agent is denied without `git:read` and c
 
 ### Commit-bound task copies
 Four real-repository tests verify the operator CLI creates a separate copy, an approved fixture edits only that copy after reopening state, the same task cannot resume against the source, and the proposal is reproducible. Negative checks cover wrong commit, changed source HEAD or selected files, modified manifest, new/missing paths, protected names and links. Tests use simulated inference.
+
+Two additional local tests verified exact operator selection and approval, immediate replay denial, stale compare-and-swap rejection, and unchanged Git index and HEAD after an approved apply. Latest locked suite: 72 discovered, 56 passed, 16 service-dependent skips.
