@@ -20,7 +20,10 @@ ENV PATH=/opt/xenteck/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1
 WORKDIR /opt/xenteck
 RUN groupadd --gid 10001 xenteck && useradd --uid 10001 --gid 10001 --no-create-home xenteck \
-    && install -d -o 10001 -g 10001 -m 0700 /var/lib/xenteck/state /var/lib/xenteck/workspace /var/lib/xenteck/workflows
+    && install -d -o 10001 -g 10001 -m 0700 /var/lib/xenteck/state /var/lib/xenteck/workspace /var/lib/xenteck/workflows \
+    && printf 'XenTeck simulated task input\n' > /var/lib/xenteck/workspace/input.txt \
+    && chown 10001:10001 /var/lib/xenteck/workspace/input.txt \
+    && chmod 0600 /var/lib/xenteck/workspace/input.txt
 COPY --from=builder /opt/xenteck/.venv/ ./.venv/
 COPY --from=console /build/web/dist/ ./console/
 COPY examples/workflow-profiles.json ./fixtures/profiles.json

@@ -52,10 +52,15 @@ for route in ("/console/","/health"):
             if attempt==19:
                 raise
             time.sleep(.5)
-req=urllib.request.Request(url+"/tasks",data=b'{"prompt":"persist across container replacement"}',
+req=urllib.request.Request(url+"/tasks",data=b'{"prompt":"persist across container replacement","allow_file_write":true}',
      headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"},method="POST")
 with opener.open(req,timeout=5) as reply:
-    print(json.load(reply)["id"])
+    task=json.load(reply)["id"]
+resume=urllib.request.Request(url+"/tasks/"+task+"/resume",headers={"Authorization":"Bearer "+token},method="POST")
+with opener.open(resume,timeout=5) as reply:
+    row=json.load(reply)
+assert row["state"]=="WAITING_APPROVAL" and row["approval"]["arguments"]["path"]=="result.txt"
+print(task)
 PY
 )"
 export XENTECK_WORKFLOW_TEST_ID="$existing"
@@ -76,6 +81,17 @@ for attempt in range(20):
         if attempt==19:
             raise
         time.sleep(.5)
-assert row["id"]==task and row["state"]=="NEW"
-print("Container recreated and persisted task reopened.")
+assert row["id"]==task and row["state"]=="WAITING_APPROVAL"
+base=os.environ["XENTECK_SMOKE_URL"]+"/tasks/"+task
+auth={"Authorization":"Bearer "+token}
+data=json.dumps({"operation":row["approval"]["operation"],"decision":"allow"}).encode()
+approve=urllib.request.Request(base+"/approval",data=data,
+                               headers=auth|{"Content-Type":"application/json"},method="POST")
+with opener.open(approve,timeout=5) as reply:
+    assert json.load(reply)["approval_state"]=="allow"
+resume=urllib.request.Request(base+"/resume",headers=auth,method="POST")
+with opener.open(resume,timeout=5) as reply:
+    result=json.load(reply)
+assert result["state"]=="COMPLETE" and "checked the result" in result["answer"]
+print("Container recreated, the paused task reopened, and the approved edit completed.")
 PY

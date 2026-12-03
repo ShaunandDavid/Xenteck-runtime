@@ -33,3 +33,5 @@ Additional local suite: 35 passed, nine service-dependent tests skipped; scope-b
 [GitHub CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47137448333): two Playwright tests passed against a real local-browser/server session (desktop task approval and audit; mobile-width workflow approval and cancellation). The loopback Streamable HTTP MCP tests passed handshake, read-only tool call, reconnect, bad input, absent token and foreign origin checks, including an actual local socket. The console build and locked dependency audit passed.
 
 Latest local Python suite: 40 passed, 11 external-service tests skipped. Signed webhook tests passed tamper, timestamp, replay, authorization and non-execution checks; concurrent duplicate-receipt testing is also part of the PostgreSQL CI suite.
+
+The loopback Compose gateway, non-root application, private bridge, and ready task persisted across container recreation in [deployment CI](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47138667100). The fixture was extended to check paused approval recovery on the next run.
