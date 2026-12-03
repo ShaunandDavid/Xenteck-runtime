@@ -1,0 +1,181 @@
+"""Prepare isolated, commit-bound task files and review proposed edits."""
+import argparse
+import asyncio
+from difflib import unified_diff
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+
+from .repository import Repository, RepositoryError, _OID, _valid_path
+from .workspace import Workspace
+
+_MAX_TOTAL = 1_048_576
+_MANIFEST = "manifest.json"
+
+
+def _digest(text):
+    return sha256(text.encode("utf-8")).hexdigest()
+
+
+def _encoded(data):
+    return json.dumps(data, sort_keys=True, separators=(",", ":"))
+
+
+async def _head(repo):
+    value = (await repo._git("rev-parse", "--verify", "HEAD", limit=128)).strip()
+    if not _OID.fullmatch(value):
+        raise RepositoryError("could not verify the checkout's HEAD")
+    return value.decode("ascii")
+
+
+async def _committed(repo, commit, paths, *, check_clean=False):
+    if not isinstance(commit, str) or not _OID.fullmatch(commit.encode()):
+        raise ValueError("select a complete Git commit ID")
+    if (not 1 <= len(paths) <= 64 or len(set(paths)) != len(paths)
+            or any(not _valid_path(path) for path in paths)):
+        raise ValueError("select 1–64 distinct, confined paths")
+    try:
+        async with asyncio.timeout(30):
+            await repo._verify_checkout()
+            if await _head(repo) != commit:
+                raise RepositoryError("source HEAD changed; prepare from the current commit")
+            files = {}
+            size = 0
+            for path in sorted(paths):
+                oid = repo._blob_id(
+                    await repo._git("ls-tree", "-z", commit, "--", path), path, True)
+                if not oid:
+                    raise RepositoryError("each selected path must be a regular committed file")
+                data = await repo._git("cat-file", "blob", oid[1].decode("ascii"))
+                size += len(data)
+                if size > _MAX_TOTAL:
+                    raise RepositoryError("selected files exceed the total size limit")
+                content = data.decode("utf-8")
+                if check_clean:
+                    indexed = repo._blob_id(
+                        await repo._git("ls-files", "--stage", "-z", "--", path), path, False)
+                    try:
+                        working = await repo.workspace.read(path)
+                    except FileNotFoundError:
+                        working = None
+                    if indexed != oid or working != content:
+                        raise RepositoryError("a selected source file changed; proposal is stale")
+                files[path] = content
+            if await _head(repo) != commit:
+                raise RepositoryError("source HEAD changed during inspection")
+            return files
+    except TimeoutError:
+        raise RepositoryError("repository snapshot exceeded its time limit") from None
+
+
+def _manifest(repo, workspace, commit, files):
+    return {"version": 1, "source": repo.identity, "workspace": workspace.identity(),
+            "commit": commit, "baseline": {path: _digest(text) for path, text in files.items()}}
+
+
+def _destination(repo, path):
+    target = Path(path).absolute()
+    if (target.resolve() != target or target.is_relative_to(repo.root)
+            or repo.root.is_relative_to(target) or not target.parent.is_dir()):
+        raise ValueError("destination must be a real, separate path with an existing parent")
+    return target
+
+
+async def prepare(repo, dest, commit, paths):
+    target = _destination(repo, dest)
+    files = await _committed(repo, commit, paths)
+    target.mkdir(mode=0o700)  # Never replace existing tasks.
+    try:
+        taskdir = target / "workspace"
+        taskdir.mkdir(mode=0o700)
+        workspace = Workspace(taskdir)
+        for path, content in files.items():
+            (taskdir / path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            await workspace.write(path, content)
+        manifest = _manifest(repo, workspace, commit, files)
+        await Workspace(target).write(_MANIFEST, _encoded(manifest))
+        return {"commit": commit, "workspace": str(taskdir), "files": sorted(files)}
+    except BaseException:
+        shutil.rmtree(target)
+        raise
+
+
+def _verify_paths(workspace, expected):
+    dirs = {p.as_posix() for file in expected for p in Path(file).parents if p != Path(".")}
+    observed = set()
+    def fail(error):
+        raise error
+    for root, dirnames, files in os.walk(workspace.root, onerror=fail, followlinks=False):
+        relative = Path(root).relative_to(workspace.root)
+        for directory in dirnames:
+            if ((relative / directory).as_posix() not in dirs
+                    or (Path(root) / directory).is_symlink()):
+                raise RepositoryError("proposal contains an unapproved directory")
+        for name in files:
+            path = (relative / name).as_posix()
+            if path not in expected:
+                raise RepositoryError("proposal contains an unapproved file")
+            observed.add(path)
+    if observed != set(expected):
+        raise RepositoryError("proposal is missing a selected file")
+
+
+async def propose(repo, dest):
+    target = _destination(repo, dest)
+    workspace = Workspace(target / "workspace")
+    manifest = json.loads(await Workspace(target).read(_MANIFEST))
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("baseline"), dict):
+        raise RepositoryError("invalid workspace manifest")
+    commit = manifest.get("commit")
+    paths = tuple(manifest["baseline"])
+    before = await _committed(repo, commit, paths, check_clean=True)
+    if manifest != _manifest(repo, workspace, commit, before):
+        raise RepositoryError("workspace manifest no longer matches its source and baseline")
+    _verify_paths(workspace, paths)
+    changes = []
+    size = 0
+    for path, baseline in before.items():
+        updated = await workspace.read(path)
+        size += len(updated.encode("utf-8"))
+        if size > _MAX_TOTAL:
+            raise RepositoryError("proposal exceeds the total size limit")
+        if updated != baseline:
+            change = "".join(unified_diff(baseline.splitlines(keepends=True),
+                                          updated.splitlines(keepends=True),
+                                          fromfile="base", tofile="candidate"))
+            changes.append({"path": path, "before": _digest(baseline), "after": _digest(updated),
+                            "diff": change[:1600], "truncated": len(change) > 1600})
+    return {"commit": commit, "changes": changes,
+            "proposal_sha256": _digest(_encoded({"manifest": manifest, "changes": changes}))}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", required=True, help="Trusted local Git source checkout")
+    parser.add_argument("--destination", required=True, help="Separate task bundle path")
+    parser.add_argument("--git", default=shutil.which("git"))
+    commands = parser.add_subparsers(dest="command", required=True)
+    init = commands.add_parser("prepare")
+    init.add_argument("--commit", required=True)
+    init.add_argument("paths", nargs="+")
+    commands.add_parser("propose")
+    args = parser.parse_args(argv)
+    if not args.git:
+        parser.error("Git executable is unavailable")
+    try:
+        repo = Repository(Workspace(args.source), args.git)
+        action = (prepare(repo, args.destination, args.commit, args.paths) if args.command == "prepare"
+                  else propose(repo, args.destination))
+        result = asyncio.run(action)
+    except OSError:
+        parser.exit(2, "Could not open a confined source or task bundle.\n")
+    except (ValueError, RepositoryError) as exc:
+        parser.exit(2, f"{exc}\n")
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

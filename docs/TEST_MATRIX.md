@@ -45,3 +45,6 @@ The loopback Compose gateway, non-root application, private bridge, and ready ta
 Six local tests against real fixture repositories verified CLI path listing, HEAD history, separated staged/unstaged previews, unchanged index bytes, exact undo, deleted and untracked paths, ignored inherited Git configuration, and rejection of unsafe config/metadata, protected paths and oversized output. The Docker integration fixture now also checks that undo returns the selected tracked file to its baseline Git state. See CI for remote verification.
 
 Two additional tests verified a fixture agent is denied without `git:read` and can use a bound read-only view when scoped; CLI opt-in is stored on the task and a default worker loads no Git handlers. Locked local suite: 66 discovered, 50 passed, 16 service-dependent skips.
+
+### Commit-bound task copies
+Four real-repository tests verify the operator CLI creates a separate copy, an approved fixture edits only that copy after reopening state, the same task cannot resume against the source, and the proposal is reproducible. Negative checks cover wrong commit, changed source HEAD or selected files, modified manifest, new/missing paths, protected names and links. Tests use simulated inference.

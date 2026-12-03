@@ -12,3 +12,6 @@ Use a local operator CLI with explicit snapshot consent and a fixed Python unitt
 
 ## Separate the repository view from write authority
 Read only Git's index, selected blobs, and limited commit metadata through fixed commands on a trusted checkout. Compute textual differences in the runtime rather than letting Git run worktree filters or external diff drivers. Reject special metadata and unsupported repository config. Read-only model access requires both a CLI launch opt-in and a durable task scope. Keep Git mutation/worktree management and external pushes out until separately scoped and tested.
+
+## Commit-bound task copies
+Copy selected committed UTF-8 blobs to a new private directory, without native checkout, filters or shared Git metadata. Keep a verified baseline manifest outside the task-visible workspace. The proposal path only emits review data and rejects stale source and unexpected paths; applying, local commits and native worktree lifecycle are separate gates.
