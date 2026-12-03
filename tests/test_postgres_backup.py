@@ -126,3 +126,27 @@ class RestoreDrill(unittest.TestCase):
                 self.assertEqual(source.get(task)["state"], "WAITING_APPROVAL")
                 with self.assertRaisesRegex(BackupError, "fresh empty"):
                     restore(target_dsn, artifact, "xt_recovery", created["sha256"], str(bin_dir / "pg_restore"))
+
+    def test_database_without_vector_restores_only_the_xenteck_schema(self):
+        import pgserver
+        from xenteck.postgres import PostgresLedger
+        bin_dir = Path(pgserver.__file__).parent / "pginstall/bin"
+        with tempfile.TemporaryDirectory() as tmp, pgserver.get_server(
+                Path(tmp) / "cluster", cleanup_mode="stop") as server:
+            source_dsn = server.get_uri(database="postgres")
+            with psycopg.connect(source_dsn, autocommit=True) as conn:
+                conn.execute("CREATE DATABASE xt_plain")
+                conn.execute("CREATE TABLE public.not_xenteck(payload text)")
+                conn.execute("INSERT INTO public.not_xenteck VALUES ('separate fixture')")
+            source = PostgresLedger(source_dsn, migrate=True)
+            task = source.create("Plain backup fixture")
+            archive = Path(tmp) / "plain.dump"
+            document = backup(source_dsn, archive, str(bin_dir / "pg_dump"))
+            self.assertIsNone(document["pgvector"])
+            target_dsn = server.get_uri(database="xt_plain")
+            restore(target_dsn, archive, "xt_plain", document["sha256"], str(bin_dir / "pg_restore"))
+            opened = PostgresLedger(target_dsn)
+            self.assertEqual(opened.get(task)["prompt"], "Plain backup fixture")
+            with psycopg.connect(target_dsn) as conn:
+                accidental = conn.execute("SELECT to_regclass('public.not_xenteck')").fetchone()[0]
+                self.assertIsNone(accidental)
