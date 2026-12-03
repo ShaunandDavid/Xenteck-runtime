@@ -7,12 +7,15 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
+import tempfile
 
 from .repository import Repository, RepositoryError, _OID, _valid_path
-from .workspace import Workspace
+from .workspace import MAX_FILE, Workspace
 
 _MAX_TOTAL = 1_048_576
 _MANIFEST = "manifest.json"
+_MAX_BUNDLE = 16 * _MAX_TOTAL
 
 
 def _digest(text):
@@ -122,7 +125,7 @@ def _verify_paths(workspace, expected):
         raise RepositoryError("proposal is missing a selected file")
 
 
-async def propose(repo, dest):
+async def _candidate(repo, dest):
     target = _destination(repo, dest)
     workspace = Workspace(target / "workspace")
     manifest = json.loads(await Workspace(target).read(_MANIFEST))
@@ -134,21 +137,133 @@ async def propose(repo, dest):
     if manifest != _manifest(repo, workspace, commit, before):
         raise RepositoryError("workspace manifest no longer matches its source and baseline")
     _verify_paths(workspace, paths)
+    after = {path: await workspace.read(path) for path in before}
+    if sum(len(text.encode("utf-8")) for text in after.values()) > _MAX_TOTAL:
+        raise RepositoryError("proposal exceeds the total size limit")
+    return manifest, before, after
+
+
+async def propose(repo, dest):
+    manifest, before, after = await _candidate(repo, dest)
     changes = []
-    size = 0
     for path, baseline in before.items():
-        updated = await workspace.read(path)
-        size += len(updated.encode("utf-8"))
-        if size > _MAX_TOTAL:
-            raise RepositoryError("proposal exceeds the total size limit")
+        updated = after[path]
         if updated != baseline:
             change = "".join(unified_diff(baseline.splitlines(keepends=True),
                                           updated.splitlines(keepends=True),
                                           fromfile="base", tofile="candidate"))
             changes.append({"path": path, "before": _digest(baseline), "after": _digest(updated),
                             "diff": change[:1600], "truncated": len(change) > 1600})
-    return {"commit": commit, "changes": changes,
+    return {"commit": manifest["commit"], "changes": changes,
             "proposal_sha256": _digest(_encoded({"manifest": manifest, "changes": changes}))}
+
+
+def _full_diff(before, after):
+    # Only LF separates Git text lines. Preserve CR and missing final LF.
+    def lines(value):
+        *complete, last = value.split("\n")
+        return [line + "\n" for line in complete] + ([last] if last else [])
+
+    old, new = lines(before), lines(after)
+    if len(old) + len(new) <= 4096:
+        diff = unified_diff(old, new, fromfile="base", tofile="candidate")
+    else:
+        # A full replacement hunk bounds work for line-heavy files rather than clipping.
+        def span(length):
+            return "0,0" if not length else "1" if length == 1 else f"1,{length}"
+
+        diff = ["--- base\n", "+++ candidate\n", f"@@ -{span(len(old))} +{span(len(new))} @@\n"]
+        diff.extend("-" + line for line in old)
+        diff.extend("+" + line for line in new)
+    return "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
+                   for line in diff)
+
+
+def _bundle(commit, before, after):
+    if any("\x00" in value for value in (*before.values(), *after.values())):
+        raise RepositoryError("review bundles require text without NUL bytes")
+    changes = []
+    for path, baseline in before.items():
+        updated = after[path]
+        if updated != baseline:
+            changes.append({"path": path, "before": _digest(baseline), "after": _digest(updated),
+                            "diff": _full_diff(baseline, updated), "candidate": updated})
+    if not changes:
+        raise RepositoryError("no changed files to bundle")
+    return {"version": 1, "commit": commit,
+            "baseline": {path: _digest(value) for path, value in before.items()},
+            "changes": changes}
+
+
+def _private_publish(target, data):
+    fd, name = tempfile.mkstemp(prefix=".xenteck-review-", dir=target.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Publish complete bytes only, without replacing a pre-existing entry.
+        os.link(name, target, follow_symlinks=False)
+    finally:
+        os.unlink(name)
+
+
+async def export_bundle(repo, dest, artifact):
+    """Write a fingerprinted private report, not an instruction to mutate Git."""
+    target = _destination(repo, artifact)
+    if target.is_relative_to(_destination(repo, dest)):
+        raise ValueError("keep review bundles outside the task copy")
+    manifest, before, after = await _candidate(repo, dest)
+    bundle = _bundle(manifest["commit"], before, after)
+    raw = _encoded(bundle).encode("ascii")
+    if len(raw) > _MAX_BUNDLE:
+        raise RepositoryError("review bundle exceeds the byte limit")
+    _private_publish(target, raw)
+    return {"commit": bundle["commit"], "bundle_sha256": sha256(raw).hexdigest(),
+            "changed_paths": [change["path"] for change in bundle["changes"]]}
+
+
+async def verify_bundle(repo, artifact, expected_sha256):
+    """Reconstruct and compare a report using the trusted checkout, without applying it."""
+    target = _destination(repo, artifact)
+    fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        meta = os.fstat(stream.fileno())
+        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+            raise RepositoryError("review bundle must be a standalone regular file")
+        raw = stream.read(_MAX_BUNDLE + 1)
+    if len(raw) > _MAX_BUNDLE:
+        raise RepositoryError("review bundle exceeds the byte limit")
+    if sha256(raw).hexdigest() != expected_sha256:
+        raise RepositoryError("review bundle fingerprint does not match")
+    try:
+        bundle = json.loads(raw.decode("ascii"))
+        if not isinstance(bundle, dict) or not isinstance(bundle.get("baseline"), dict):
+            raise ValueError
+        changes = bundle["changes"]
+        paths = tuple(sorted(bundle["baseline"]))
+        if (not 1 <= len(paths) <= 64 or not isinstance(changes, list)
+                or not 1 <= len(changes) <= len(paths)):
+            raise ValueError
+        candidates = {}
+        for change in changes:
+            path, value = change["path"], change["candidate"]
+            if (path not in paths or path in candidates or not isinstance(value, str)
+                    or len(value.encode("utf-8")) > MAX_FILE):
+                raise ValueError
+            candidates[path] = value
+    except (KeyError, TypeError, ValueError, RecursionError):
+        raise RepositoryError("invalid review bundle") from None
+    before = await _committed(repo, bundle.get("commit"), paths, check_clean=True)
+    after = before | candidates
+    if sum(len(value.encode("utf-8")) for value in after.values()) > _MAX_TOTAL:
+        raise RepositoryError("review exceeds the total size limit")
+    verified = _bundle(bundle["commit"], before, after)
+    # Comparing canonical bytes rejects altered metadata, duplicate JSON keys,
+    # unknown fields, false digests, missing/altered diff lines and noncanonical order.
+    if _encoded(verified).encode("ascii") != raw:
+        raise RepositoryError("review bundle does not match its reconstructed contents")
+    return {"bundle_sha256": expected_sha256, "review": verified}
 
 
 async def apply(repo, dest, path, approval):
@@ -177,30 +292,41 @@ async def apply(repo, dest, path, approval):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, help="Trusted local Git source checkout")
-    parser.add_argument("--destination", required=True, help="Separate task bundle path")
+    parser.add_argument("--destination", help="Separate task copy (not needed for verify-bundle)")
     parser.add_argument("--git", default=shutil.which("git"))
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser("prepare")
     init.add_argument("--commit", required=True)
     init.add_argument("paths", nargs="+")
     commands.add_parser("propose")
+    export = commands.add_parser("bundle")
+    export.add_argument("artifact")
+    verify = commands.add_parser("verify-bundle")
+    verify.add_argument("artifact")
+    verify.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
     apply_parser = commands.add_parser("apply")
     apply_parser.add_argument("--approve", required=True, metavar="PROPOSAL_SHA256")
     apply_parser.add_argument("path")
     args = parser.parse_args(argv)
+    if args.command != "verify-bundle" and not args.destination:
+        parser.error("--destination is required for this command")
     if not args.git:
         parser.error("Git executable is unavailable")
     try:
         repo = Repository(Workspace(args.source), args.git)
         if args.command == "prepare":
             action = prepare(repo, args.destination, args.commit, args.paths)
+        elif args.command == "bundle":
+            action = export_bundle(repo, args.destination, args.artifact)
+        elif args.command == "verify-bundle":
+            action = verify_bundle(repo, args.artifact, args.expect)
         elif args.command == "apply":
             action = apply(repo, args.destination, args.path, args.approve)
         else:
             action = propose(repo, args.destination)
         result = asyncio.run(action)
     except OSError:
-        parser.exit(2, "Could not open a confined source or task bundle.\n")
+        parser.exit(2, "Could not access the source, task copy, or review artifact. Check the path and use a new output file.\n")
     except (ValueError, RepositoryError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result))

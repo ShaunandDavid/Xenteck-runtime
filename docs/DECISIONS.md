@@ -36,3 +36,6 @@ Publish only named workspace references and plain substitution templates from an
 
 ## Score actions and authored output, not agent claims
 Use a repeatable exact-byte coding workload and an oracle-seeded positive control to verify the fixture harness. Include negative controls that claim success without a change or propose the wrong edit. Publish only the measured trial metrics. Keep behavioral tests, adversarial permission checks, and real local-model qualification separate from deterministic fixture results.
+
+## Separate multi-file review from mutation
+Export one versioned, deterministic review artifact with exact candidate text and full diffs for selected tracked files. Verify the fingerprint supplied by the operator and reconstruct the artifact from a second independently trusted Git checkout at the same commit. This avoids an all-or-nothing apply claim or any new agent Git authority. Leave native worktrees and multi-file reconciliation as distinct gates.

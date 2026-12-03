@@ -1,0 +1,150 @@
+"""Portable multi-file reviews against real, independently prepared Git fixtures."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from test_repository import GIT, git, initialize
+from xenteck.checkout import export_bundle, prepare, verify_bundle
+from xenteck.repository import Repository, RepositoryError
+from xenteck.workspace import Workspace
+
+
+@unittest.skipUnless(GIT, "requires trusted local Git")
+class ReviewBundles(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.source = self.root / "source"
+        self.source.mkdir()
+        self.baselines = {
+            "a.py": b"value = 3\r\nname = 'baseline'",
+            "b.txt": b"before\n" * 3000,
+            "other.txt": b"untouched\n",
+        }
+        for path, content in self.baselines.items():
+            (self.source / path).write_bytes(content)
+        initialize(self.source)
+        self.head = git(self.source, "rev-parse", "HEAD").strip().decode()
+        self.repo = Repository(Workspace(self.source), GIT)
+        self.copy = self.root / "task"
+        self.artifact = self.root / "review.json"
+        self.receiver = self.root / "receiver"
+        git(self.source, "clone", "--quiet", "--no-local", "--", str(self.source), str(self.receiver))
+        self.peer = Repository(Workspace(self.receiver), GIT)
+
+    async def edit(self):
+        await prepare(self.repo, self.copy, self.head, list(reversed(self.baselines)))
+        (self.copy / "workspace/a.py").write_bytes(b"value = 4\r\nname = 'candidate'")
+        (self.copy / "workspace/b.txt").write_bytes(b"after\n" * 3000)
+
+    def cli(self, checkout, *args):
+        result = subprocess.run([sys.executable, "-m", "xenteck.checkout",
+                                 "--source", str(checkout), *args],
+                                check=True, capture_output=True, timeout=15)
+        return json.loads(result.stdout)
+
+    async def test_cli_roundtrip_full_diffs_and_no_git_changes_after_removing_task_copy(self):
+        await self.edit()
+        indices = [(checkout / ".git/index").read_bytes() for checkout in (self.source, self.receiver)]
+        exported = self.cli(self.source, "--destination", str(self.copy), "bundle", str(self.artifact))
+        self.assertEqual(stat.S_IMODE(self.artifact.stat().st_mode), 0o600)
+        self.assertEqual(exported["changed_paths"], ["a.py", "b.txt"])
+        raw = self.artifact.read_bytes()
+        second = await export_bundle(self.repo, self.copy, self.root / "second.json")
+        self.assertEqual(exported, second)
+        relocated = self.root / "transferred.json"
+        relocated.write_bytes(raw)
+        shutil.rmtree(self.copy)
+        self.artifact.unlink()
+        report = self.cli(self.receiver, "verify-bundle", str(relocated), "--expect", exported["bundle_sha256"])
+        self.assertEqual(report["review"]["commit"], self.head)
+        self.assertEqual(report["review"]["baseline"], {
+            path: sha256(base).hexdigest() for path, base in self.baselines.items()})
+        a, b = report["review"]["changes"]
+        self.assertIn("-value = 3\r\n", a["diff"])
+        self.assertIn("+name = 'candidate'\n\\ No newline at end of file\n", a["diff"])
+        self.assertEqual(b["candidate"], "after\n" * 3000)
+        self.assertEqual((b["diff"].count("-before\n"), b["diff"].count("+after\n")), (3000, 3000))
+        for checkout, index in zip((self.source, self.receiver), indices, strict=True):
+            self.assertEqual((checkout / ".git/index").read_bytes(), index)
+            self.assertEqual(git(checkout, "rev-parse", "HEAD").strip().decode(), self.head)
+            for path, content in self.baselines.items():
+                self.assertEqual((checkout / path).read_bytes(), content)
+
+    async def test_stale_working_copy_index_or_head_refuses_verification(self):
+        await self.edit()
+        info = await export_bundle(self.repo, self.copy, self.artifact)
+        expect = info["bundle_sha256"]
+        untouched = self.receiver / "other.txt"
+        untouched.write_text("unsaved work\n")
+        with self.assertRaisesRegex(RepositoryError, "stale"):
+            await verify_bundle(self.peer, self.artifact, expect)
+        git(self.receiver, "add", "--", untouched.name)
+        untouched.write_bytes(self.baselines[untouched.name])
+        with self.assertRaisesRegex(RepositoryError, "stale"):
+            await verify_bundle(self.peer, self.artifact, expect)
+        git(self.receiver, "reset", "--quiet", "HEAD", "--", untouched.name)
+        git(self.receiver, "commit", "--quiet", "--allow-empty", "-m", "new commit")
+        with self.assertRaisesRegex(RepositoryError, "HEAD changed"):
+            await verify_bundle(self.peer, self.artifact, expect)
+
+    async def test_tampered_and_malformed_records_fail_even_with_recomputed_file_hash(self):
+        await self.edit()
+        info = await export_bundle(self.repo, self.copy, self.artifact)
+        raw = self.artifact.read_bytes()
+        for mutate in (
+            lambda obj: obj["changes"][0].update(diff="prettier but false"),
+            lambda obj: obj["changes"][0].update(after="0" * 64),
+            lambda obj: obj["changes"][0].update(path="../a.py"),
+            lambda obj: obj["changes"][1].update(path="a.py"),
+            lambda obj: obj["changes"][0].update(candidate="\ud800"),
+            lambda obj: obj["baseline"].update({".env": "0" * 64}),
+            lambda obj: obj["baseline"].update({"other.txt": "0" * 64}),
+            lambda obj: obj.update(version=True),
+        ):
+            obj = json.loads(raw)
+            mutate(obj)
+            bad = json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
+            self.artifact.write_bytes(bad)
+            with self.assertRaises((RepositoryError, ValueError)):
+                await verify_bundle(self.peer, self.artifact, sha256(bad).hexdigest())
+        for bad in (b"not json", b"[" * 1200, b'{"version":1,' + raw[1:]):
+            self.artifact.write_bytes(bad)
+            with self.assertRaises(RepositoryError):
+                await verify_bundle(self.peer, self.artifact, sha256(bad).hexdigest())
+        with self.assertRaisesRegex(RepositoryError, "fingerprint"):
+            await verify_bundle(self.peer, self.artifact, info["bundle_sha256"])
+
+    async def test_denies_protected_locations_no_changes_overwrite_links_and_oversize(self):
+        await prepare(self.repo, self.copy, self.head, ["a.py"])
+        with self.assertRaisesRegex(RepositoryError, "no changed files"):
+            await export_bundle(self.repo, self.copy, self.artifact)
+        (self.copy / "workspace/a.py").write_text("value = 10\n")
+        for target in (self.copy / "workspace/review.json", self.source / "review.json"):
+            with self.assertRaises(ValueError):
+                await export_bundle(self.repo, self.copy, target)
+        info = await export_bundle(self.repo, self.copy, self.artifact)
+        raw = self.artifact.read_bytes()
+        with self.assertRaises(FileExistsError):
+            await export_bundle(self.repo, self.copy, self.artifact)
+        self.assertEqual(self.artifact.read_bytes(), raw)
+        link = self.root / "alias.json"
+        link.symlink_to(self.artifact)
+        with self.assertRaises(ValueError):
+            await verify_bundle(self.peer, link, info["bundle_sha256"])
+        link.unlink()
+        link.hardlink_to(self.artifact)
+        with self.assertRaisesRegex(RepositoryError, "standalone"):
+            await verify_bundle(self.peer, link, info["bundle_sha256"])
+        link.unlink()
+        with self.artifact.open("wb") as stream:
+            stream.truncate(16 * 1_048_576 + 1)
+        with self.assertRaisesRegex(RepositoryError, "byte limit"):
+            await verify_bundle(self.peer, self.artifact, info["bundle_sha256"])

@@ -46,3 +46,23 @@ uv run --locked python -m xenteck.checkout --source /path/to/checkout \
 ```
 
 This writes only the source working copy, with an atomic old-content check. It does not stage, commit, merge, or push. Multiple-file apply, native Git worktrees, and Git mutation remain unavailable through this path. Do not run parallel Git or OS writers during reconciliation.
+
+## Share a multi-file review without touching the source
+
+Export the selected changes as a single content-addressed review artifact:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/checkout \
+  --destination /path/to/private-tasks/example bundle /path/to/private-reviews/candidate.json
+```
+
+Use a new filename in an existing operator-controlled directory outside both the source and task copy. Export returns a SHA-256 fingerprint and changed paths. The private JSON includes the source commit, hashes for **all** selected base files, and exact candidate text, before/after hashes, and full diffs for changed files. It accepts up to 64 already tracked, regular UTF-8 paths, 64 KiB per file, and 1 MiB each across baseline and candidate files. It does not include file creations, deletions, renames or mode changes. Large line counts produce a full replacement hunk instead of a clipped diff.
+
+Transfer the artifact privately and communicate its expected fingerprint through an independently trusted channel. A reviewer can verify it in their own clean checkout at the same commit without the original task copy:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
+  verify-bundle /path/to/private-reviews/candidate.json --expect BUNDLE_SHA256
+```
+
+Verification reconstructs the full report against that checkout's HEAD, index and selected working files. It returns JSON for review and refuses a stale checkout, altered fingerprint, or inconsistent report. The artifact can contain private source. A fingerprint is not a signature, author identity, or permission to apply. These are review diffs, not executable Git patches. Export and verification do not write the source or index. The existing explicitly approved single-file apply is unchanged; there is no multi-file import/apply operation. Do not run concurrent checkout or task writers during verification.

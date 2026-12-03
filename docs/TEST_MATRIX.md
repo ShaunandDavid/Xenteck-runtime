@@ -79,3 +79,12 @@ Four new checks exercised an actual stdio peer and CLI consumer, SDK-level authe
 
 ### Coding maintenance benchmark
 Twenty versioned coding cases cover four maintenance categories. The local run scored the oracle-seeded control 20/20; the claim-only and wrong-edit controls scored 0/20 each. Added tests for required source reads, stale-base rejection and separate model opt-in. CI produces a reproducible JSON report with measured wall-clock percentiles and unmeasured metrics left null.
+
+### Multi-file change review
+Four cases use actual Git repositories and the operator CLI. They verify a deterministic two-file export on a second checkout after removing the task copy, exact bytes including CRLF and missing final newline, full diff after 3,000 changed lines, and untouched HEAD, index and files. Selected clean baselines, including unchanged files, are rechecked for stale work, staging and advanced HEAD. Malformed/tampered reports, copied digests, unapproved paths, link aliases, oversize and overwrites are denied. No multi-file apply is implemented or claimed.
+
+### Physical Windows and Android acceptance (pending)
+1. Use a disposable Windows host workspace via the supported environment and an authorized private route. Start on the same network; do not use a public tunnel.
+2. From a physical Android phone, queue a deterministic task that proposes exact edits to two files. Lock and reopen the phone before review.
+3. Recover the precise pending operation and verify nothing changed before approval. Review and approve the exact pending operations; verify both expected host file bytes and one completion after reopening.
+4. Repeat on cellular after authorized private off-network access is ready. Record the setup and measured result; desktop Chromium mobile-width tests are emulation only.
