@@ -31,6 +31,7 @@ jobs:
       - run: uv sync --locked --all-extras
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_vector_memory.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres_backup.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_workflow.py -v
   sandbox:
     runs-on: ubuntu-latest

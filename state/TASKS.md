@@ -15,5 +15,5 @@
 | X11 | CLI, operator REST/SSE and responsive React console built; see browser CI evidence. TUI and physical device verification open. |
 | X12 | Opt-in HMAC webhook receipts, time window and replay protection implemented. Voice/image and remote sender enrollment open. |
 | X13 | Independent multi-candidate fixture scoring separates observed edits from claims. Full eval matrix, telemetry and approval-bound improvement work open. |
-| X14 | SQLite backup/restore drill tested. PostgreSQL state integration and local Compose boot/recreation passed CI. Digest pinning, TLS/private remote access and PostgreSQL-native backup drill remain open. |
+| X14 | SQLite backup/restore drill tested. PostgreSQL state integration and local Compose boot/recreation passed CI. Native backup/restore command and real-restore fixture added, CI pending. Digest pinning, TLS/private remote access and complete host recovery remain open. |
 | X15 | Not releasable; remaining verification and founder approval required. |

@@ -50,3 +50,6 @@ Two additional tests verified a fixture agent is denied without `git:read` and c
 Four real-repository tests verify the operator CLI creates a separate copy, an approved fixture edits only that copy after reopening state, the same task cannot resume against the source, and the proposal is reproducible. Negative checks cover wrong commit, changed source HEAD or selected files, modified manifest, new/missing paths, protected names and links. Tests use simulated inference.
 
 Two additional local tests verified exact operator selection and approval, immediate replay denial, stale compare-and-swap rejection, and unchanged Git index and HEAD after an approved apply. Latest locked suite: 72 discovered, 56 passed, 16 service-dependent skips.
+
+### Native PostgreSQL recovery
+Local boundary tests reject remote connection settings and non-private/aliased archive directories. The socket-enabled CI drill uses real pg_dump/pg_restore, rejects nonempty targets and a wrong checksum, and checks recovered audit, jobs, vector memory and a waiting approval before resuming an actual fixture edit. The isolated development executor cannot open PostgreSQL's Unix socket; inspect the PostgreSQL job for runtime evidence.

@@ -15,3 +15,6 @@ Read only Git's index, selected blobs, and limited commit metadata through fixed
 
 ## Commit-bound task copies
 Copy selected committed UTF-8 blobs to a new private directory, without native checkout, filters or shared Git metadata. Keep a verified baseline manifest outside the task-visible workspace. The proposal path only emits review data and rejects stale source and unexpected paths; the operator may separately apply an exact single-file proposal with a stale-safe check. Multi-file apply, local commits and native worktree lifecycle are separate gates.
+
+## Rehearse database recovery without touching the source
+Export the application schema with the native PostgreSQL client. Require explicit fingerprint and empty-database confirmation, then restore transactionally into a separate target. Avoid destructive restore flags and do not conflate recovery of database state with workspace identity, file contents, external effects or whole-host recovery.
