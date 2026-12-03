@@ -40,3 +40,5 @@ The local operator can [inspect tracked Git files, history and diffs](docs/REPOS
 For local task and approval controls in a terminal, see the [coding cockpit](docs/TERMINAL.md).
 
 Use the [coding benchmark](docs/BENCHMARK.md) to verify actual edits and later compare an operator-selected local model.
+
+For source navigation, cross-file repair, and isolated regression testing, see the [coding workflow](docs/CODING.md).

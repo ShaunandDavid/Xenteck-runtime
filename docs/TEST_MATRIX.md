@@ -94,3 +94,6 @@ Run the installed CLI in separate processes against SQLite and against the dispo
 
 ### Pinned extension profiles
 Subprocess workflow tests use a named catalog revision and actual fixture approval. They prove restart with exact metadata, no write before approval, no lease on catalog removal/drift or an updated registry pin, completion only when the original bytes are restored, and exactly one typed completion notice. Additional SQLite cases cover traversal, links, unknown profiles/fields, duplicate TOML keys, size bounds, missing authority and attempted retroactive attachment. The PostgreSQL job runs the restart/approval case against real persisted state.
+
+### Source navigation and two-file repair
+Test literal location results and bounded structured output, link/hidden-file exclusion, permission scope, exact two-file edits across ledger reopens, and a portable review with the original checkout untouched. The Docker sandbox job additionally exercises the three-test Python suite before and after both edits; the local non-Docker case verifies exact bytes and approved tool outcomes.

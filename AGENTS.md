@@ -5,3 +5,4 @@ Use python -m unittest discover -s tests -v with PYTHONPATH=src. Record actual r
 Review bundle commands are operator-only; do not treat exported hashes as approval or publish bundles containing private source.
 Memory notes, databases and exports are operator-only. Do not publish them or use one workspace's note to grant authority in another.
 Only select reviewed data-only extension catalogs from an operator-controlled directory outside graph workspaces. Do not change another workflow's pinned catalog, permissions or audit records.
+Exercise coding capabilities on deterministic multi-file fixtures and check actual file/test outcomes rather than model claims.

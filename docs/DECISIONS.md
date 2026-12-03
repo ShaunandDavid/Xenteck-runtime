@@ -45,3 +45,6 @@ Use the task's persisted workspace identity and its explicit single-scope grant 
 
 ## Bind data-only extensions to a workflow at creation
 An operator registry enrolls a named revision by its exact catalog SHA-256. Persist only the profile name, revision and digest with the workflow and recheck before leasing a node, including on resume. Changes do not change old workflows. Inspection and cancellation stay available independently of catalog bytes; notices remain local ledger events and skills do not grant scopes.
+
+## Give coding tasks source discovery without a shell
+Expose bounded directory listing and literal search under the existing read scope. Return structured paths and source locations that fit the current ledger envelope. Keep actual code execution in the existing operator-controlled test runner. A cross-file fixture joins discovery, approval, regression tests and a portable review without modifying the source checkout.

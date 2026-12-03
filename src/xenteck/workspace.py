@@ -9,6 +9,7 @@ import stat
 from uuid import uuid4
 
 from .policy import ToolSpec
+from .source_discovery import grep_directory, list_directory
 
 MAX_FILE = 65_536
 PRIVATE = {".git", ".env", ".aws", ".ssh", ".codex"}
@@ -150,6 +151,12 @@ class Workspace:
                 pass
         return {"path": path, "bytes": len(data)}
 
+    async def list_directory(self, directory):
+        return await list_directory(self, directory)
+
+    async def grep_directory(self, directory, term):
+        return await grep_directory(self, directory, term)
+
     def specs(self):
         return [
             ToolSpec("file.read", "Read a workspace UTF-8 file", {"path": 1024}, "files:read", "allow", self.read),
@@ -162,4 +169,8 @@ class Workspace:
                      "files:write", "ask", self.patch),
             ToolSpec("file.write", "Replace a workspace UTF-8 file", {"path": 1024, "text": MAX_FILE},
                      "files:write", "ask", self.write),
+            ToolSpec("file.list", "List a workspace directory; use '.' for root", {"directory": 512},
+                     "files:read", "allow", self.list_directory),
+            ToolSpec("file.grep", "Search bounded readable text files for one literal; narrow directory if truncated",
+                     {"directory": 512, "term": 128}, "files:read", "allow", self.grep_directory),
         ]
