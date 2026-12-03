@@ -11,7 +11,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-from .checkout import export_bundle, prepare, verify_bundle
+from .checkout import export_bundle, materialize, prepare, verify_bundle
 from .engine import Engine
 from .ledger import Conflict, Ledger
 from .models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
@@ -186,7 +186,12 @@ async def run_case(name, *, git, runner=None, destination=None):
             rendered = {edit["path"]: edit["candidate"] for edit in checked["review"]["changes"]}
             if rendered != {path: actual[path] for path in case.changed[:edits]}:
                 raise ValueError("review artifact does not match the actual edits")
-            after = await _test(runner, workspace, base)
+            candidate = await materialize(repo, scratch_review, root / f"{label}-candidate",
+                                          checked["bundle_sha256"])
+            rebuilt = Workspace(candidate["workspace"])
+            if {path: await rebuilt.read(path) for path in base} != actual:
+                raise ValueError("independently materialized candidate did not match the reviewed bytes")
+            after = await _test(runner, rebuilt, base)
             if runner and (baseline != 1 or after != (0 if label == "complete" else 1)):
                 raise ValueError("container regression tests did not distinguish the repair controls")
             result.update({"exact_result": not mismatches, "mismatched_files": mismatches,

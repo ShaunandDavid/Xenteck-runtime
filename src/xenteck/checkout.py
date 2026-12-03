@@ -211,8 +211,8 @@ async def export_bundle(repo, dest, artifact):
             "changed_paths": [change["path"] for change in bundle["changes"]]}
 
 
-async def verify_bundle(repo, artifact, expected_sha256):
-    """Reconstruct and compare a report using the trusted checkout, without applying it."""
+async def _verified_content(repo, artifact, expected_sha256):
+    """Reconstruct the exact canonical review and the selected resulting bytes."""
     target = _destination(repo, artifact)
     fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
@@ -251,7 +251,51 @@ async def verify_bundle(repo, artifact, expected_sha256):
     # unknown fields, false digests, missing/altered diff lines and noncanonical order.
     if _encoded(verified).encode("ascii") != raw:
         raise RepositoryError("review bundle does not match its reconstructed contents")
+    return verified, after
+
+
+async def verify_bundle(repo, artifact, expected_sha256):
+    """Verify against a trusted checkout, without writing any files."""
+    verified, _ = await _verified_content(repo, artifact, expected_sha256)
     return {"bundle_sha256": expected_sha256, "review": verified}
+
+
+async def materialize(repo, artifact, dest, approval):
+    """Publish an explicitly approved review in a new isolated candidate workspace."""
+    target = _destination(repo, dest)
+    if target.exists():
+        raise ValueError("candidate destination must be new")
+    review, after = await _verified_content(repo, artifact, approval)
+    # The successful mkdir reserves an operator-private directory. Never overlay
+    # an existing workspace or make a partially staged tree available as workspace.
+    target.mkdir(mode=0o700)
+    try:
+        staging = target / ".building"
+        staging.mkdir(mode=0o700)
+        staged = Workspace(staging)
+        for path, text in after.items():
+            (staging / path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            await staged.write(path, text)
+        _verify_paths(staged, after)
+        digests = {}
+        for path, expected in after.items():
+            actual = await staged.read(path)
+            if actual != expected:
+                raise RepositoryError("candidate bytes changed during staging")
+            digests[path] = _digest(actual)
+        changed = [item["path"] for item in review["changes"]]
+        manifest = {"version": 1, "commit": review["commit"], "review_sha256": approval,
+                    "changed_paths": changed, "unchanged_paths": sorted(set(after) - set(changed)),
+                    "file_sha256": digests}
+        await Workspace(target).write("candidate.json", _encoded(manifest))
+        # Both names are within our newly reserved directory. Publishing the tree
+        # is one rename. This is not a durability or source-checkout apply claim.
+        staging.rename(target / "workspace")
+        return manifest | {"workspace": str(target / "workspace")}
+    except BaseException:
+        shutil.rmtree(target)
+        raise
+
 
 
 async def apply(repo, dest, path, approval):
@@ -280,7 +324,7 @@ async def apply(repo, dest, path, approval):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, help="Trusted local Git source checkout")
-    parser.add_argument("--destination", help="Separate task copy (not needed for verify-bundle)")
+    parser.add_argument("--destination", help="Separate task or candidate path (not needed for verify-bundle)")
     parser.add_argument("--git", default=shutil.which("git"))
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser("prepare")
@@ -292,6 +336,9 @@ def main(argv=None):
     verify = commands.add_parser("verify-bundle")
     verify.add_argument("artifact")
     verify.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
+    material = commands.add_parser("materialize", help="Publish an approved review in a new candidate folder")
+    material.add_argument("artifact")
+    material.add_argument("--approve", required=True, metavar="BUNDLE_SHA256")
     apply_parser = commands.add_parser("apply")
     apply_parser.add_argument("--approve", required=True, metavar="PROPOSAL_SHA256")
     apply_parser.add_argument("path")
@@ -308,13 +355,15 @@ def main(argv=None):
             action = export_bundle(repo, args.destination, args.artifact)
         elif args.command == "verify-bundle":
             action = verify_bundle(repo, args.artifact, args.expect)
+        elif args.command == "materialize":
+            action = materialize(repo, args.artifact, args.destination, args.approve)
         elif args.command == "apply":
             action = apply(repo, args.destination, args.path, args.approve)
         else:
             action = propose(repo, args.destination)
         result = asyncio.run(action)
     except OSError:
-        parser.exit(2, "Could not access the source, task copy, or review artifact. Check the path and use a new output file.\n")
+        parser.exit(2, "Could not access the source, task copy, or review artifact. Check the paths and use a new output destination.\n")
     except (ValueError, RepositoryError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result))

@@ -65,4 +65,20 @@ uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
   verify-bundle /path/to/private-reviews/candidate.json --expect BUNDLE_SHA256
 ```
 
-Verification reconstructs the full report against that checkout's HEAD, index and selected working files. It returns JSON for review and refuses a stale checkout, altered fingerprint, or inconsistent report. The artifact can contain private source. A fingerprint is not a signature, author identity, or permission to apply. These are review diffs, not executable Git patches. Export and verification do not write the source or index. The existing explicitly approved single-file apply is unchanged; there is no multi-file import/apply operation. Do not run concurrent checkout or task writers during verification.
+Verification reconstructs the full report against that checkout's HEAD, index and selected working files. It returns JSON for review and refuses a stale checkout, altered fingerprint, or inconsistent report. The artifact can contain private source. A fingerprint is not a signature, author identity, or permission to apply. These are review diffs, not executable Git patches. Export and verification do not write the source or index. The existing explicitly approved single-file apply is unchanged; there is no multi-file apply to the original checkout. Do not run concurrent checkout or task writers during verification.
+
+## Rebuild the approved candidate in a separate folder
+
+After reviewing the bundle and verifying it against a trusted checkout, use the same exact fingerprint as the operator approval:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
+  --destination /path/to/private-candidates/approved materialize \
+  /path/to/private-reviews/candidate.json --approve BUNDLE_SHA256
+```
+
+The command is read-only toward Git and the original working copy. It publishes a new `workspace/` containing only the selected files: exact candidate bytes for changed files and exact baseline bytes for unchanged files. `candidate.json` sits outside that workspace and records the commit, review fingerprint, changed and unchanged paths, and every resulting file hash. It does not copy Git metadata, credentials, unselected content, or executable bits. It's a testable snapshot, not a new Git branch or worktree.
+
+Use its `workspace` with the [isolated Python test runner](SANDBOX.md). Include its selected test files and source files in the runner's snapshot; approve that fresh snapshot separately. The materialization itself does not run code.
+
+Choose a new destination in an existing private operator directory. A running command stages the files privately, then publishes the `workspace/` in one rename; no existing destination is reused. A handled failure removes the incomplete directory. If the process or host stops uncleanly before publication, discard the unused directory manually or retry with another new path. Do not use an output without a completed `workspace/` and `candidate.json`, or claim crash-durable writes from the rename alone.

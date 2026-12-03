@@ -100,3 +100,6 @@ Test literal location results and bounded structured output, link/hidden-file ex
 
 ### Standalone coding rehearsal
 Two CLI fixtures cover pricing defaults/overrides and shipping settings/boundary behavior. Both use source discovery, separately approved edits, original checkout preservation and verified multi-file reviews. Complete scripted repairs are distinguished from partial repairs claiming the same success. Tests re-clone a saved synthetic baseline after temporary cleanup and reverify its review; output cannot overwrite an existing directory. The sandbox CI job runs both real Python suites before edits, after full repair and after incomplete repair, then uploads the fixture report and portable review evidence.
+
+### Materialized review candidates
+CLI fixtures build an exact candidate on a second clean checkout after removing the task copy. Checks include two changed files, selected unchanged files, no unselected protected content, no source/index/HEAD changes, and matching provenance hashes. Wrong approval, stale index/working bytes, a tampered canonical report and an existing destination do not publish a workspace. A simulated mid-write failure leaves no published partial result. The coding rehearsal's Docker path also runs tests on independently materialized full/partial candidates.

@@ -8,9 +8,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from test_repository import GIT, git, initialize
-from xenteck.checkout import export_bundle, prepare, verify_bundle
+from xenteck.checkout import export_bundle, materialize, prepare, verify_bundle
 from xenteck.repository import Repository, RepositoryError
 from xenteck.workspace import Workspace
 
@@ -30,6 +31,7 @@ class ReviewBundles(unittest.IsolatedAsyncioTestCase):
         }
         for path, content in self.baselines.items():
             (self.source / path).write_bytes(content)
+        (self.source / ".env").write_text("synthetic protected file")
         initialize(self.source)
         self.head = git(self.source, "rev-parse", "HEAD").strip().decode()
         self.repo = Repository(Workspace(self.source), GIT)
@@ -148,3 +150,67 @@ class ReviewBundles(unittest.IsolatedAsyncioTestCase):
             stream.truncate(16 * 1_048_576 + 1)
         with self.assertRaisesRegex(RepositoryError, "byte limit"):
             await verify_bundle(self.peer, self.artifact, info["bundle_sha256"])
+
+
+    async def test_cli_materializes_exact_files_from_separate_checkout(self):
+        await self.edit()
+        info = await export_bundle(self.repo, self.copy, self.artifact)
+        shutil.rmtree(self.copy)
+        target = self.root / "new-review"
+        index = (self.receiver / ".git/index").read_bytes()
+        result = self.cli(self.receiver, "--destination", str(target), "materialize", str(self.artifact),
+                          "--approve", info["bundle_sha256"])
+        candidate = Path(result["workspace"])
+        expected = self.baselines | {"a.py": b"value = 4\r\nname = 'candidate'", "b.txt": b"after\n" * 3000}
+        self.assertEqual(result["changed_paths"], ["a.py", "b.txt"])
+        self.assertEqual(result["unchanged_paths"], ["other.txt"])
+        self.assertEqual(result["file_sha256"], {path: sha256(data).hexdigest() for path, data in expected.items()})
+        self.assertEqual({p.name: p.read_bytes() for p in candidate.iterdir()}, expected)
+        self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o700)
+        self.assertEqual(result, json.loads((target / "candidate.json").read_text()) | {"workspace": str(candidate)})
+        self.assertFalse((target / ".building").exists())
+        self.assertEqual((self.receiver / ".git/index").read_bytes(), index)
+        self.assertEqual(git(self.receiver, "rev-parse", "HEAD").strip().decode(), self.head)
+        self.assertEqual({p: (self.receiver / p).read_bytes() for p in self.baselines}, self.baselines)
+        with self.assertRaisesRegex(ValueError, "must be new"):
+            await materialize(self.peer, self.artifact, target, info["bundle_sha256"])
+
+    async def test_materialize_denies_stale_unapproved_and_invalid_review_without_creating_output(self):
+        await self.edit()
+        info = await export_bundle(self.repo, self.copy, self.artifact)
+        target = self.root / "never-created"
+        with self.assertRaisesRegex(RepositoryError, "fingerprint"):
+            await materialize(self.peer, self.artifact, target, "0" * 64)
+        self.assertFalse(target.exists())
+        (self.receiver / "a.py").write_text("changed")
+        with self.assertRaisesRegex(RepositoryError, "stale"):
+            await materialize(self.peer, self.artifact, target, info["bundle_sha256"])
+        self.assertFalse(target.exists())
+        (self.receiver / "a.py").write_bytes(self.baselines["a.py"])
+        malformed = json.loads(self.artifact.read_bytes())
+        malformed["changes"][0]["diff"] = "not the validated diff"
+        raw = json.dumps(malformed, sort_keys=True, separators=(",", ":")).encode()
+        self.artifact.write_bytes(raw)
+        with self.assertRaisesRegex(RepositoryError, "reconstructed"):
+            await materialize(self.peer, self.artifact, target, sha256(raw).hexdigest())
+        self.assertFalse(target.exists())
+
+    async def test_failed_staging_never_publishes_partial_candidate(self):
+        await self.edit()
+        info = await export_bundle(self.repo, self.copy, self.artifact)
+        target = self.root / "candidate"
+        write = Workspace.write
+
+        async def fail_later(workspace, path, text):
+            if path == "b.txt":
+                self.assertTrue((target / ".building/a.py").exists())
+                self.assertFalse((target / "workspace").exists())
+                raise OSError("synthetic write failure")
+            return await write(workspace, path, text)
+
+        with patch.object(Workspace, "write", fail_later):
+            with self.assertRaisesRegex(OSError, "synthetic write"):
+                await materialize(self.peer, self.artifact, target, info["bundle_sha256"])
+        self.assertFalse(target.exists())
+        result = await materialize(self.peer, self.artifact, target, info["bundle_sha256"])
+        self.assertTrue(Path(result["workspace"]).is_dir())

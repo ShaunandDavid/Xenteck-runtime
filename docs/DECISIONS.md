@@ -51,3 +51,6 @@ Expose bounded directory listing and literal search under the existing read scop
 
 ## Make cross-file skill evidence reproducible
 Offer an ordinary operator CLI that uses deterministic fixture responses with real tool effects, and an incomplete control with the same success claim. Preserve each synthetic baseline as a Git bundle so reviewers can validate the exact review after temporary directories are removed. Tests execute only on request in the existing pinned container; no model, shell capability or test-run permission is added.
+
+## Turn a review into a separate candidate, not an in-place update
+Use the verified bundle's exact bytes and independent clean Git baseline to reconstruct only selected files in a newly reserved directory. Publish the ready workspace in one rename and keep provenance outside model reach. The explicit review fingerprint authorizes this local reconstruction only; no Git operation or test run is implied.
