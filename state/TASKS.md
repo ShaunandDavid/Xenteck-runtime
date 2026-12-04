@@ -87,3 +87,5 @@ X05/X10: Verified one synthetic receipt in Docker CI (run 47423686946), without 
 X05/X10: Required CI run 47426394138 verified the exact signed staged Node fixture (3/3, one observed start after approval, none on replay). Added offline comparison of captured Python JSONL with a private receipt, plus a required real pass/regression rehearsal. Verify the Python CI outcome before promoting it to integration-tested.
 
 X05: CI 47429747738 passed the real matched Python pass/failure streams and stale/crossed refusal. Added a bounded unresolved Python use query with per-match source pins, as an operator-only code navigation step. Follow with precise import-aware navigation or another coding/day-to-day operator gap, without weakening workspace controls.
+
+X05/X10: CI 47432193401 passed the new Python use query. Added a same-user, fixture-only cooperative cancellation mailbox and a required real later-client workflow. Verify Docker lifecycle evidence before promoting it to integration-tested; general cross-process cancellation and persistent execution remain open.

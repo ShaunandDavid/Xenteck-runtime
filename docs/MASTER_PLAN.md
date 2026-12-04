@@ -141,3 +141,5 @@ The fixed synthetic signed staged Node rehearsal connects exact fixture, Docker 
 Operators can verify a private captured Python test stream against a completed local receipt without replay or daemon access. This checks exact output bytes and terminal snapshot/outcome; origin and production authorization remain independent concerns.
 
 The operator can locate bounded Python AST read/call candidates and open a line against its observed file digest. These are explicitly unresolved hints; import resolution and broader language-server support remain separate.
+
+The disposable test lifecycle now has a fixed cooperative later-client cancellation rehearsal. The caller cannot control Docker or processes; the owning runner checks the exact request and verifies cleanup. This is not general background execution or production authority.

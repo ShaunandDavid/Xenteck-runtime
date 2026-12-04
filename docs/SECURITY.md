@@ -120,3 +120,5 @@ Signed staged execution is fixture-only. Its isolated worker rechecks the genera
 Keep captured JSONL private and separate from shared results. Offline test stream verification requires an operator-owned private regular file, bounds input and record sizes, rejects links and incomplete streams, and returns metadata only. It checks agreement with a local receipt, not origin, invocation identity, authorization, or live container state. Do not confuse an authentic-looking transcript with an independently trusted receipt.
 
 Python use navigation scans only the existing confined visible-source scope, returns no excerpts, and inherits the file, depth and result caps. It does not import modules, resolve project configuration, execute source, expose an agent tool, or confer authority to act on a matching digest.
+
+The separate-client cancellation mailbox is a trusted same-user Linux fixture only. It matches the generated receipt's run ID and snapshot and cannot launch, attach, or signal a process. Only the owner cancels its in-memory task; external lifecycle authority and crash recovery remain unimplemented. No live receipt, API, cockpit or agent permissions change.

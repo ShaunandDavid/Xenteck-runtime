@@ -75,3 +75,5 @@ The [fixed Node backend enrollment](docs/SANDBOX.md#qualify-the-fixed-node-backe
 For Python tests, [verify a private captured stream against its saved receipt](docs/SANDBOX.md#verify-a-captured-test-stream) without Docker or replaying a run.
 
 Find [unresolved Python symbol uses](docs/CODING.md#find-python-symbol-uses) across a workspace and open an exact matching source line. This is parse-only navigation, not symbol resolution.
+
+The [isolated session rehearsal](docs/SANDBOX.md#qualify-cancellation-from-a-later-client) tests a later client requesting cancellation without giving that client Docker control.

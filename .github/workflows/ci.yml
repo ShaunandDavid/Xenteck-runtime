@@ -128,6 +128,7 @@ jobs:
           PYTHONPATH=src python -m unittest discover -s tests -p test_sandbox.py -v
           PYTHONPATH=src python -m unittest discover -s tests -p test_project_tests.py -v | tee python-test-qualification.log
           grep -Fqx 'Real Python streams matched durable passed/failed receipts; stale approval and crossed stream refused' python-test-qualification.log
+          grep -Fqx 'Independent client observed and cancelled one exact Docker session; replay refused and cleanup verified' python-test-qualification.log
           rm python-test-qualification.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_source_discovery.py -v
           PYTHONPATH=src python -m xenteck.rehearsal --image "$XENTECK_TEST_SANDBOX_IMAGE" --output rehearsal-evidence

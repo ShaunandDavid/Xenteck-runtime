@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 
+from scripts import fixture_session
 from xenteck.engine import Engine
 from xenteck.execution_receipt import read_receipt
 from xenteck.ledger import Ledger
@@ -283,6 +284,72 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                 capture_output=True, timeout=8)
             self.assertEqual((mismatch.returncode, mismatch.stdout), (2, b""))
             print("Real Python streams matched durable passed/failed receipts; stale approval and crossed stream refused")
+
+    async def test_later_client_cancels_its_exact_active_fixture_once(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            project, private = root / "project", root / "private"
+            project.mkdir()
+            private.mkdir(mode=0o700)
+            workspace = fixture(project)
+            (project / FILES[1]).write_text(
+                "import time, unittest\nclass SlowFixture(unittest.TestCase):\n"
+                "    def test_wait(self):\n"
+                "        print('fixed cancellation fixture is live', flush=True)\n"
+                "        time.sleep(60)\n")
+            _, pin, _ = await self.runner.snapshot(workspace, FILES)
+            receipt = private / "session"
+            ready = asyncio.Event()
+            output = []
+
+            async def collect(text):
+                output.append(text)
+                if "fixed cancellation fixture is live" in "".join(output):
+                    ready.set()
+
+            task = asyncio.create_task(self.runner.run_tests(workspace, FILES, pin,
+                                                             on_output=collect, receipt_dir=receipt))
+            watcher = asyncio.create_task(fixture_session.supervise(task, receipt, pin))
+            status_cli = [sys.executable, "-m", "xenteck.cli", "project-tests", "status", str(receipt)]
+            client = [sys.executable, "-c",
+                      "import sys; from scripts.fixture_session import request; print(request(*sys.argv[1:]))",
+                      str(receipt)]
+            try:
+                await asyncio.wait_for(ready.wait(), 15)
+                self.assertFalse(task.done())
+                live = json.loads(await asyncio.to_thread(subprocess.check_output,
+                    [*status_cli, "--observe-docker"], timeout=6))
+                self.assertEqual(live["state"], "incomplete")
+                self.assertEqual(live["backend_observation"], {"state": "observed", "container_state": "running"})
+                wrong = await asyncio.to_thread(subprocess.run, [*client, live["run_id"], "0" * 64],
+                                                capture_output=True, timeout=6)
+                self.assertNotEqual(wrong.returncode, 0)
+                self.assertIn(b"cancellation identity does not match", wrong.stderr)
+                self.assertFalse((receipt / fixture_session._NAME).exists())
+                self.assertFalse(task.done())
+                requested = await asyncio.to_thread(subprocess.check_output,
+                    [*client, live["run_id"], pin], timeout=6)
+                self.assertEqual(requested.strip(), b"requested")
+                self.assertTrue(await asyncio.wait_for(watcher, 6))
+                with self.assertRaises(asyncio.CancelledError):
+                    await asyncio.wait_for(task, 10)
+                saved = json.loads(await asyncio.to_thread(subprocess.check_output, status_cli, timeout=6))
+                self.assertEqual((saved["run_id"], saved["snapshot"], saved["state"], saved["exit_code"]),
+                                 (live["run_id"], pin, "cancelled", 130))
+                self.assertGreater(saved["observed_utf8_bytes"], 0)
+                marker = receipt / fixture_session._NAME
+                before = marker.read_bytes()
+                replay = await asyncio.to_thread(subprocess.check_output, [*client, live["run_id"], pin], timeout=6)
+                self.assertEqual(replay.strip(), b"finished")
+                self.assertEqual(marker.read_bytes(), before)
+                self.assertEqual(self.containers("--all"), [])
+                print("Independent client observed and cancelled one exact Docker session; replay refused and cleanup verified")
+            finally:
+                if not watcher.done():
+                    watcher.cancel()
+                if not task.done():
+                    task.cancel()
+                await asyncio.gather(watcher, task, return_exceptions=True)
 
     async def test_saved_recipe_runs_only_the_approved_snapshot(self):
         with tempfile.TemporaryDirectory() as temp:

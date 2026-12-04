@@ -174,3 +174,5 @@ For a real synthetic approval-to-execution rehearsal, bind the staged ESM image 
 Compare a private captured test stream to a completed receipt without contacting Docker. Check the ordered decoded output digest and byte count alongside the terminal snapshot and exit code. Leave existing JSONL and receipt formats unchanged: their content agreement is useful for detecting corruption or mispairing, but neither stream nor receipt attests invocation identity.
 
 Provide a bounded Python AST use-candidate query before introducing language servers or project resolution. Report the location of syntactic reads and calls, with per-file source pins so the operator can open a stale-checked line. Keep ambiguous bindings visible as unresolved candidates and leave the broker and runtime API unchanged.
+
+Qualify the cross-process stop flow using a cooperative private mailbox rather than granting the second client Docker mutation or PID signal authority. Bind it to the exact generated session and snapshot, use a no-overwrite request, let the owning task cancel within the existing isolation and cleanup path, and verify the terminal record separately.

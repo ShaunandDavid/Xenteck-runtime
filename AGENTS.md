@@ -68,3 +68,5 @@ Keep signed staged Node execution restricted to the committed synthetic workload
 Treat captured test streams and receipts as private. Verification checks exact observed output and the terminal result offline; it cannot prove which invocation produced identical contents or grant permission to run.
 
 Python use candidates are parse-only navigation hints. Preserve confined reads, label unresolved matches, and recheck a location's source digest before showing its line.
+
+Keep the cooperative cancellation mailbox fixture-only. A later client may publish one exact local request; only the owning fixture task may act on it. Do not add process or Docker mutation rights to receipt inspection.

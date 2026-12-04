@@ -63,3 +63,7 @@ Signed staged Node CI 47426394138 passed all five jobs on d3b5665c25f85d9fc1f379
 ## Python use navigation
 
 Python stream reconciliation CI 47429747738 passed all five jobs, including real pass/regression match, stale approval and crossed transcript rejection. The operator source CLI now lists unresolved Python name and attribute uses and can reopen exact lines using the reported SHA-256. Restricted reads and model/API scope are unchanged.
+
+## Cooperative fixture-session cancellation
+
+Python navigation passed CI 47432193401. A Linux-only fixture exercises independent observation of a running test, an exact cancellation request from a separate client, and a verified cancelled receipt and cleanup. Required Docker qualification must prove the real workflow. No project CLI cancellation, detached owner recovery or live access.

@@ -290,3 +290,9 @@ synthetic assertions and digests: `fixture-node-signed-receipt`.
 ### Rehearse an exact signed staged Node run
 
 From the trusted checkout on a disposable Linux Docker runner, use `uv run --locked --extra approval python -m scripts.node_signed_staged`. No arguments or caller archives are accepted. The script builds the exact fixed ESM image before asking for a synthetic signature, rechecks its private run inputs in a separately reopened ledger worker, and attempts the bounded networkless test once. It requires three passing TAP tests and one [Docker start event](https://docs.docker.com/reference/cli/docker/system/events/) inside the approved execution window, with no observed early or replayed start. A distinct immutable staged image is used, not the separately enrolled receipt fixture. The short disposable-daemon event window is corroboration, not an attestation or production log. Operator project execution and live authority remain disabled.
+
+## Qualify cancellation from a later client
+
+Required sandbox CI runs a long-lived generated Python test in the existing networkless container. A separate process observes that exact bound container. A second client process writes a private request tied to the test run and snapshot, not a PID, container name, or arbitrary command. The owner handles cancellation, verifies removal through the existing runner, and records the result. A wrong snapshot causes no change, and a replay against the terminal receipt does nothing.
+
+This is a Linux fixture, not a cancellation command for operator projects. The later client cannot signal or stop a container. A recorded request is not a completed cancellation; the terminal receipt and removal checks are separate. There is no detached or restarted owner, remote operator, or general shell access.

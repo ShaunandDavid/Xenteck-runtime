@@ -296,3 +296,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Bounded Python use candidates
 
 `test_python_uses.py` runs the real operator source CLI and confined workspace query against generated source and stubs: call/read and name/attribute distinctions, ambiguity, UTF-8 expression columns, digest-pinned line opening and stale refusal, hidden and linked paths, invalid queries and input/output caps. A source module raises if executed and never runs. No interpreter import resolution, network, or Docker is needed.
+
+## Independent fixture-session cancellation
+
+`test_fixture_session.py` checks a one-shot, exact mailbox request, mismatch, corrupt/linked marker refusal, retained marker and completed-run replay refusal. The required Docker scenario in `test_project_tests.py` uses a later status process and a separate request client on a live generated Python test; it must independently observe the existing container, refuse a wrong digest, reopen the cancelled receipt, and verify removal. The CI job requires the actual fixture success line.
