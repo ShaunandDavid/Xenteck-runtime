@@ -83,6 +83,41 @@ def status(ledger, task_id):
     return result
 
 
+def run_recurrence(args, workspace):
+    from .recurring import Recurrence, open_postgres_state, open_private_state, work_once
+    if workspace is None or args.local_model or args.git_read:
+        raise ValueError("recurring needs an explicit workspace without model or Git options")
+    action = args.recurring_action
+    if action == "create" and not args.approve_fixture:
+        raise ValueError("explicit approval of this fixed fixture is required")
+
+    def execute(state):
+        repeat = Recurrence(state, workspace.identity())
+        if action == "create":
+            return repeat.add(args.starts, args.stops, args.interval, approve_fixture=args.approve_fixture)
+        if action == "inspect":
+            return repeat.inspect(args.schedule_id)
+        if action == "tick":
+            return repeat.tick(args.schedule_id)
+        if action == "work-once":
+            return asyncio.run(work_once(repeat.state, repeat.workspace))
+        return repeat.change(args.schedule_id, action)
+
+    if args.postgres:
+        dsn = os.environ.get("XENTECK_POSTGRES_DSN")
+        if not dsn:
+            raise ValueError("XENTECK_POSTGRES_DSN is required")
+        try:
+            import psycopg
+        except ImportError:
+            raise ValueError("install the PostgreSQL extra for recurring schedules") from None
+        try:
+            return execute(open_postgres_state(dsn))
+        except psycopg.Error:
+            raise ValueError("local PostgreSQL state is unavailable or invalid") from None
+    return execute(open_private_state(args.db, workspace.root))
+
+
 def main(argv=None):
     os.umask(0o077)
     argv = sys.argv[1:] if argv is None else argv
@@ -168,7 +203,7 @@ def main(argv=None):
     plan = sub.add_parser("schedule")
     plan.add_argument("task_id")
     plan.add_argument("due", type=float, help="Unix epoch seconds")
-    repeat = sub.add_parser("recurring", help="Manage an explicitly approved SQLite fixture schedule")
+    repeat = sub.add_parser("recurring", help="Manage an explicitly approved local fixture schedule")
     recurring = repeat.add_subparsers(dest="recurring_action", required=True)
     create = recurring.add_parser("create")
     create.add_argument("starts", type=int, help="First slot in Unix epoch seconds")
@@ -186,24 +221,7 @@ def main(argv=None):
     try:
         workspace = Workspace(args.workspace) if args.workspace else None
         if args.command == "recurring":
-            from .recurring import Recurrence, open_private_state, work_once
-            if args.postgres or workspace is None or args.local_model or args.git_read:
-                raise ValueError("recurring requires private SQLite and an explicit workspace, without model or Git options")
-            action = args.recurring_action
-            if action == "create" and not args.approve_fixture:
-                raise ValueError("explicit approval of this fixed fixture is required")
-            repeat = Recurrence(open_private_state(args.db, workspace.root), workspace.identity())
-            if action == "create":
-                result = repeat.add(args.starts, args.stops, args.interval, approve_fixture=args.approve_fixture)
-            elif action == "inspect":
-                result = repeat.inspect(args.schedule_id)
-            elif action == "tick":
-                result = repeat.tick(args.schedule_id)
-            elif action == "work-once":
-                result = asyncio.run(work_once(repeat.state, repeat.workspace))
-            else:
-                result = repeat.change(args.schedule_id, action)
-            print(json.dumps(result, ensure_ascii=True))
+            print(json.dumps(run_recurrence(args, workspace), ensure_ascii=True))
             return 0
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
         if args.postgres and not dsn:

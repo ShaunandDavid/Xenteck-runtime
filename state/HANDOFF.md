@@ -89,3 +89,12 @@ cancellation. A dedicated worker can reopen and process only the fixed no-tool
 heartbeat. No timer service or PostgreSQL recurrence is enabled.
 Locked local suite: 308 discovered, 261 passed, 47 opt-in skips. All six
 recurrence cases passed, including independent concurrent clients and worker reopen.
+
+## PostgreSQL fixture recurrence
+
+SQLite recurrence passed six focused cases and all five jobs in CI 47446285798.
+The v6 PostgreSQL migration and the fixed scheduled heartbeat share the existing
+lease and transaction rules. Required branch CI tests the actual v5 upgrade, two
+independent tick clients and a separately reopened worker, while preserving an
+ordinary queue record. The cloud executor cannot open the local fixture Unix
+socket; do not mark the new PostgreSQL path verified until that CI evidence exists.

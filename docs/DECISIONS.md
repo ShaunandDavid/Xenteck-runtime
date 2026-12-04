@@ -191,3 +191,11 @@ slot, task, job and audit link in the same SQLite write transaction. The dedicat
 fixture worker verifies one simulated response and receives no tools. Lease reconciliation
 respects the worker's workspace and profile filters. Do not promote this proof to a
 production scheduler, PostgreSQL recurrence, or standing authorization.
+
+## PostgreSQL recurrence shares the existing transaction
+
+Migration v6 adds the same schedule record as SQLite. A PostgreSQL tick uses the
+existing transaction-scoped ledger lock across connections, including the read of
+the prior slot and the task, job, audit and cursor writes. No separate timer table
+worker, daemon, provider or permission system is introduced. The dedicated worker
+continues to reject every other profile, even in the same workspace.

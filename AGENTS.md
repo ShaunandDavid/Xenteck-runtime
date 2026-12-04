@@ -77,4 +77,4 @@ An operator move preview is read-only and nonauthorizing. Keep it confined to on
 
 Keep move candidates private and separate. Capture only the selected verified bytes and never treat the candidate as a project checkout or authorization to apply a move.
 
-Recurring fixture tasks are operator-ticked, SQLite-only, fixed simulated text and scope-free. Keep their dedicated worker separate from ordinary and privileged jobs; do not schedule arbitrary prompts, tools or live credentials through this path.
+Recurring fixture tasks are operator-ticked, local SQLite or migrated local PostgreSQL, fixed simulated text and scope-free. Keep their dedicated worker separate from ordinary and privileged jobs; do not schedule arbitrary prompts, tools or live credentials through this path.

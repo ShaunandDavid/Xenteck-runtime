@@ -97,3 +97,5 @@ X05: Exact Git move/reversal passed all five jobs (CI 47438966352). The operator
 X05: Move preview CI 47442090148 passed all five jobs. Private staging now saves only the exact reviewed destination bytes, without changing the source workspace; local tests cover stale/linked/occupied inputs and no overwrite. Real application still requires a separately authorized mutation and rollback contract.
 
 X09: Move candidate CI 47443966489 passed all five jobs, including four focused staging cases. Added finite, operator-ticked SQLite recurrence for a scope-free worker heartbeat. Verify exact branch CI; remaining scheduling gates include PostgreSQL parity, a separately authorized runner lifecycle, missed-run observability, and general workflows without ambient authority.
+
+X09: SQLite recurrence CI 47446285798 passed all five jobs and six focused cases; four live PostgreSQL ordinary queue checks still passed. Implemented additive v6 parity for the same fixture, with a required live v5 migration, two-client tick race, and independent worker check in branch CI. Still open: timer service lifecycle, general authorized scheduled workflows, and off-host acceptance.

@@ -323,3 +323,14 @@ processes race one exact tick, reopen through the dedicated fixture worker and
 verify the terminal record, event link, empty scopes, no tool calls, unchanged
 workspace, and isolated lease reconciliation. PostgreSQL recurrence and a general
 scheduler service are not implemented or tested here.
+
+### PostgreSQL recurrence parity
+
+`test_postgres_recurrence.py` requires the disposable local PostgreSQL fixture.
+It constructs v5 with an existing expired ordinary lease, applies v6 twice,
+races two CLI clients, uses another process to complete the exact job, and verifies
+the unchanged ordinary lease, fixed response, audit data, empty scopes, and bytes.
+These tests refuse a foreign workspace, nonlocal settings and ambient service
+and host-address overrides. The latter do not create a schedule. Branch CI requires a real
+migration and race success line. The local cloud executor refused pgserver's Unix
+socket during startup; the live tests depend on CI.

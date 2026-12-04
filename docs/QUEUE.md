@@ -17,7 +17,7 @@ A parked job does not repeatedly call the provider while approval is pending. Th
 
 After an abrupt crash, the lease may need to expire before another worker claims the job. If the audit shows a tool started but never recorded a result, the engine fails and requests manual reconciliation. Inspect `events TASK_ID` and the original workspace or authorized system to determine the actual effect. Do not edit the ledger to mark it complete or replay an uncertain effect. If independent inspection establishes a safe next action, create a new task with fresh authorization. Exhausted jobs are visible, not silently requeued.
 
-## Operator-ticked recurrence (SQLite fixture)
+## Operator-ticked recurrence (fixture only)
 
 To check that the local worker still processes a schedule across separate invocations, use a private SQLite directory (mode 0700), outside a disposable workspace. These are Unix epoch seconds; the stop is exclusive. For example, on Linux or WSL:
 
@@ -30,6 +30,11 @@ uv run --locked xenteck --db "$db" --workspace "$work" recurring tick "$schedule
 uv run --locked xenteck --db "$db" --workspace "$work" recurring work-once
 uv run --locked xenteck --db "$db" --workspace "$work" recurring inspect "$schedule_id"
 ```
+
+For an explicitly configured local PostgreSQL ledger, first apply the additive v6
+migration with `xenteck --postgres migrate` and use `--postgres` instead of the `--db` option in each command. The standard local `XENTECK_POSTGRES_DSN` is read from the
+operator environment, never a CLI argument. PostgreSQL uses the existing short
+transaction lock; ordinary workers still cannot claim the fixture.
 
 Only the fixed synthetic heartbeat can be scheduled. It has a one-turn simulated provider,
 no tools, and no task scopes. The dedicated worker only claims that profile for the same
@@ -46,5 +51,5 @@ on the next tick. Cancelling a schedule stops future enqueues without retroactiv
 revoking an already queued task; use the returned task ID and the existing task
 cancellation command if needed. Expiry also prevents new enqueues. Keep the database
 and sidecars private; do not place them on an agent mount. A schedule never follows a
-relocated workspace. This is not a daemon, a general timer service, a PostgreSQL feature,
+relocated workspace. This is not a daemon, a general timer service,
 or an approval for a recurring tool, model or privileged operation.

@@ -1,4 +1,4 @@
-"""Operator-ticked SQLite recurrence for one deterministic, scope-free task."""
+"""Operator-ticked local recurrence for one deterministic, scope-free task."""
 from contextlib import closing
 import math
 import os
@@ -11,6 +11,7 @@ from .engine import Engine
 from .ledger import Conflict, Ledger
 from .models import ModelEvent, ProviderRegistry, ScriptedProvider
 from .policy import Broker
+from .recurrence_schema import RECURRENCE_SCHEMA
 from .state import State
 from .worker import once
 
@@ -58,24 +59,24 @@ def open_private_state(path, workspace_root):
     return State(Ledger(db))
 
 
+def open_postgres_state(dsn):
+    from .postgres import PostgresLedger
+    if os.environ.get("PGSERVICE") or os.environ.get("PGHOSTADDR"):
+        raise ValueError("unset inherited PostgreSQL service and host address settings")
+    return State(PostgresLedger(dsn))
+
+
 class Recurrence:
     def __init__(self, state, workspace):
-        if not isinstance(state.ledger, Ledger) or getattr(state.ledger, "dialect", "") == "postgres":
-            raise ValueError("recurrence is supported by the local SQLite ledger only")
+        if not isinstance(state.ledger, Ledger) or getattr(state.ledger, "dialect", "") not in {"", "postgres"}:
+            raise ValueError("recurrence requires a local SQLite or PostgreSQL ledger")
         if not workspace:
             raise ValueError("recurrence requires an explicit workspace")
         self.state, self.workspace = state, workspace
         self.scope = state.workspace_key(workspace)
-        with state.ledger.transaction() as db:
-            db.execute("""
-            CREATE TABLE IF NOT EXISTS recurring_fixture_v1(
-                id TEXT PRIMARY KEY, scope TEXT NOT NULL,
-                starts INTEGER NOT NULL, stops INTEGER NOT NULL, interval INTEGER NOT NULL,
-                next_due INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active',
-                task_id TEXT REFERENCES task(id), job_id TEXT REFERENCES job(id),
-                slot INTEGER
-            )
-            """)
+        if getattr(state.ledger, "dialect", "") != "postgres":
+            with state.ledger.transaction() as db:
+                db.execute(RECURRENCE_SCHEMA)
 
     def _now(self):
         now = self.state.clock()
@@ -113,7 +114,7 @@ class Recurrence:
                     and stops - starts <= MAX_DURATION and MIN_INTERVAL <= interval <= MAX_INTERVAL):
                 raise ValueError("invalid recurrence window or interval")
             key = uuid4().hex
-            db.execute("""INSERT INTO recurring_fixture_v1(id,scope,starts,stops,interval,next_due)
+            db.execute("""INSERT INTO recurring_fixture_v1(id,scope,starts,stops,"interval",next_due)
                        VALUES(?,?,?,?,?,?)""", (key, self.scope, starts, stops, interval, starts))
             return self._view(self._row(db, key), now)
 

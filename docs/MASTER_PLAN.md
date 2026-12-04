@@ -156,3 +156,8 @@ The SQLite queue now supports explicitly approved, finite synthetic fixture sche
 with manual ticks, durable coalescing and a separate no-tool worker. Continuous
 scheduling, general authorized work, and PostgreSQL parity remain release
 dependencies. This adds no live privileges or runtime model dependency.
+
+The fixed operator-ticked schedule now also targets local PostgreSQL through a
+versioned additive migration and the existing ledger transaction lock. A continuous
+service and general authorized recurring work remain open; no inference or privileged
+actions are enrolled by the schedule.

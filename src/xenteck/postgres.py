@@ -10,8 +10,9 @@ from .ledger import Conflict, Ledger, WorkerBusy
 from .inbox import INBOX_SCHEMA
 from .workflow_schema import WORKFLOW_EXTENSION_SCHEMA, WORKFLOW_SCHEMA
 from .state import MEMORY_NAMESPACE_SQL
+from .recurrence_schema import RECURRENCE_SCHEMA
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 MIGRATIONS = {
     1: """
     CREATE TABLE task(
@@ -41,7 +42,7 @@ MIGRATIONS = {
     4: "ALTER TABLE memory ADD COLUMN workspace TEXT NOT NULL DEFAULT '';"
        "DROP INDEX memory_scope;" + MEMORY_NAMESPACE_SQL,
     5: WORKFLOW_EXTENSION_SCHEMA,
-
+    6: RECURRENCE_SCHEMA,
 }
 
 

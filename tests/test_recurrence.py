@@ -34,8 +34,8 @@ class RecurringFixture(unittest.TestCase):
         self.state = State(self.ledger, clock=lambda: self.now)
         self.repeat = Recurrence(self.state, self.identity)
 
-    def run_cli(self, *args, workspace=None, database=None, postgres=False, extra=()):
-        backend = ["--postgres"] if postgres else ["--db", str(database or self.path)]
+    def run_cli(self, *args, workspace=None, database=None, extra=()):
+        backend = ["--db", str(database or self.path)]
         return subprocess.run(
             [sys.executable, "-m", "xenteck.cli", *backend, "--workspace",
              str(workspace or self.workspace), *extra, *map(str, args)],
@@ -162,7 +162,6 @@ class RecurringFixture(unittest.TestCase):
         args = ("recurring", "create", int(time()), int(time()) + 180, 60)
         self.assertEqual(self.run_cli(*args).returncode, 2)
         args += ("--approve-fixture",)
-        self.assertEqual(self.run_cli(*args, postgres=True).returncode, 2)
         self.assertEqual(self.run_cli(*args, extra=("--local-model", "unused")).returncode, 2)
         self.assertEqual(self.run_cli(*args, database=self.workspace / "unsafe.sqlite").returncode, 2)
         alias = self.private / "linked.sqlite"
