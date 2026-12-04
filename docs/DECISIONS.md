@@ -148,3 +148,5 @@ Qualify REST transport separately using a disposable process-local fixture and t
 Correlate simulated workflow evidence with the exact full commit of an independently observed local reviewed edit. Do not infer same branch implies same commit, or transfer success across histories. Published fixture summaries preserve the distinction between actual Git observations and generated checks.
 
 Git conflict qualification uses an independently inspected unmerged index and synthetic linked worktree. Refuse dirty starts and stale content, prove exact restoration before retry, and preserve both heads as merge parents. Do not offer operator-repository merge or model-triggered mutation on the strength of this rehearsal.
+
+The read-only conflict view reuses the ordinary-checkout trust boundary and reads only unmerged index metadata. It omits protected names, fails on partial evidence and does not infer clean state or style of in-progress operation. Native linked worktrees remain unsupported for the operator CLI rather than expanding Git metadata trust as a side effect.

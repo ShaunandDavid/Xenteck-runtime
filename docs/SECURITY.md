@@ -94,3 +94,5 @@ Synthetic GitHub transport rehearsal has no caller-selected destination. It uses
 The Git metadata correlation rehearsal has no repository or remote arguments. It links fixture-only bare-remote observations to generated metadata and rejects mixed, stale and unpublished heads. A matched simulated result does not grant merge or production authority.
 
 The Git conflict rehearsal uses only fresh generated repositories and known file-only Git commands. It accepts no caller paths or refs. Stage and preview digests are evidence, not authorization. No agent, hosted GitHub, or operator repository mutation is exposed.
+
+The operator conflict view bounds the unmerged index stream and validates mode, stage, and object-ID shape. It neither opens blob contents nor follows working paths. It refuses linked worktrees under the existing ordinary-checkout policy, suppresses protected path names, and is not registered as an agent tool. A successful read is metadata, not permission or proof of a clean checkout.

@@ -14,6 +14,8 @@ from .policy import ToolSpec
 from .workspace import MAX_FILE, PRIVATE, Workspace
 
 _OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
+_CONFLICT_MODES = {b"100644", b"100755", b"120000", b"160000"}
+_CONFLICT_PATH_LIMIT = 64
 _SAFE_CONFIG = {
     b"core.repositoryformatversion", b"core.filemode", b"core.bare",
     b"core.logallrefupdates", b"core.ignorecase", b"user.name", b"user.email",
@@ -104,6 +106,7 @@ class Repository:
         # Separate command: inspect only the verified local file; do not read includes.
         raw = await self._capture(["config", "--file", str(config), "--no-includes",
                                    "--null", "--list"])
+        oid_length = 40
         for pair in raw.split(b"\0"):
             if not pair:
                 continue
@@ -114,6 +117,9 @@ class Repository:
                     or (key == b"extensions.objectformat" and value not in {b"sha1", b"sha256"})
                     or (key == b"core.repositoryformatversion" and value not in {b"0", b"1"})):
                 raise RepositoryError("unsupported Git repository format")
+            if key == b"extensions.objectformat":
+                oid_length = 64 if value == b"sha256" else 40
+        return oid_length
 
     async def _git(self, *args, limit=MAX_FILE):
         return await self._capture([
@@ -140,6 +146,45 @@ class Repository:
                 raise RepositoryError("unexpected Git history format")
             commits.append({"commit": oid.decode("ascii"), "committed_at_unix": int(timestamp)})
         return {"commits": commits}
+
+    @staticmethod
+    def _conflict_index(raw, oid_length):
+        if raw and not raw.endswith(b"\0"):
+            raise RepositoryError("unexpected Git conflict index format")
+        paths = {}
+        for record in raw.split(b"\0")[:-1]:
+            fields, tab, name = record.partition(b"\t")
+            parts = fields.split(b" ")
+            if not tab or not name or len(parts) != 3:
+                raise RepositoryError("unexpected Git conflict index format")
+            mode, oid, stage = parts
+            if (mode not in _CONFLICT_MODES or len(oid) != oid_length
+                    or not _OID.fullmatch(oid) or not oid.strip(b"0")
+                    or stage not in {b"1", b"2", b"3"}):
+                raise RepositoryError("unexpected Git conflict index entry")
+            stages = paths.setdefault(name, {})
+            if stage in stages:
+                raise RepositoryError("duplicate Git conflict stage")
+            if len(paths) > _CONFLICT_PATH_LIMIT:
+                raise RepositoryError("Git conflict path count limit exceeded")
+            stages[stage] = {"stage": int(stage), "mode": mode.decode("ascii"),
+                             "object_id": oid.decode("ascii")}
+        visible = []
+        for name, stages in paths.items():
+            try:
+                path = name.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            if _valid_path(path):
+                visible.append({"path": path, "stages": [stages[key] for key in sorted(stages)]})
+        return {"index_state": "unmerged_entries" if paths else "no_unmerged_entries",
+                "paths": visible, "omitted_path_count": len(paths) - len(visible)}
+
+    async def conflicts(self):
+        """Operator-only unmerged index inventory; no blobs or worktree bytes."""
+        oid_length = await self._verify_checkout()
+        raw = await self._git("ls-files", "--unmerged", "-z", "--")
+        return self._conflict_index(raw, oid_length)
 
     @staticmethod
     def _blob_id(raw, path, head):
@@ -211,6 +256,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("tracked")
     commands.add_parser("history")
+    commands.add_parser("conflicts", help="List unmerged index paths and stages without reading file contents")
     commands.add_parser("inspect").add_argument("path")
     args = parser.parse_args(argv)
     if not args.git:

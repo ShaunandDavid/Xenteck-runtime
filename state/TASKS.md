@@ -61,3 +61,5 @@ X07: Synthetic GitHub PR/runs transport now tested over an ephemeral loopback se
 X07: Integrated real disposable local Git review evidence with exact-head synthetic GitHub workflow summaries. Next: expand local Git operator controls or continue hosted adapter groundwork only within reviewed fixture scope. Signed external authority and branch policy remain independent.
 
 X07: Generated linked-worktree conflict recovery now verifies indexed stage bytes, exact abort and retry, and a digest-bound two-parent resolution. Operator project Git remains open; a useful next dependency is an explicit read-only conflict inspection surface for a trusted checkout.
+
+X07: Operator-only conflict inspection now reports exact unmerged stages and omissions for trusted ordinary checkouts. Manage actual worktrees and any operator conflict recovery separately. Next capability work can proceed on a practical isolated execution workflow; no raw host shell or implicit access.

@@ -44,3 +44,5 @@ Keep the synthetic GitHub HTTP rehearsal limited to its fixed in-process loopbac
 Correlate GitHub fixture results only to the exact observed reviewed commit; never reuse older/newer apparent success across commit IDs or enable runtime writes.
 
 Run conflict recovery only in its generated synthetic worktree. Never abort or resolve an operator's in-progress merge; a conflict digest binds content, not authority.
+
+Keep conflict index inspection operator-only on ordinary trusted checkouts. Do not show protected paths or treat an empty index result as a clean worktree.

@@ -115,3 +115,5 @@ The synthetic GitHub metadata reader now also has an independently bounded loopb
 The disposable local Git review now correlates real reviewed commit identities to synthetic GitHub-style checks. Mixed, stale and unpublished heads are refused; no real GitHub or merge authority follows.
 
 Real Git conflict recovery is qualified on generated worktrees with exact stage inspection, abort and retry, and a digest-bound resolution. Operator repository mutation is still out of scope for this rehearsal.
+
+An operator can inspect unresolved index stages in an explicitly selected ordinary trusted checkout without reading file contents or modifying the checkout. This does not resolve conflicts, support shared Git directories, or grant an agent new authority.
