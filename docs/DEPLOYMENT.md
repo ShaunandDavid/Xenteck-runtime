@@ -29,3 +29,15 @@ rmdir "$scratch"
 Use an already synced locked Python environment. The report checks Python/API availability, Node and uv, fixture files, a private scratch location, installed Playwright versions, built console assets, the exact Chromium shell for this checkout, and availability of the two loopback fixture ports. It exits nonzero and names each blocker. It invokes Playwright's [read-only install dry run](https://playwright.dev/docs/test-cli#install-browsers) to identify the exact shell, not to install or start it. Temporary port binds are released immediately; it does not listen, connect, start services, look for credential values, or print local paths.
 
 If the report is clear, follow the [two-file browser commands](OPERATOR_CONSOLE.md#rehearse-the-two-file-approval-path). If using a custom scratch location for the actual browser run, set `TMPDIR` to that private directory for the test processes. A clear report means ready to attempt the local rehearsal, not that browser libraries, private TLS/routing, or physical devices have been validated. Keep Android/Windows and off-network checks separate; do not expose the test fixture beyond loopback.
+
+## Rehearse local database restore at a pending review
+
+From the repository root with the locked API/test extras already synced:
+
+```sh
+uv run --offline --locked --no-sync --all-extras python -m scripts.restart_rehearsal
+```
+
+This creates an isolated pricing fixture and starts three independent, authenticated operator API processes on ephemeral loopback ports. First pause at an exact review and stop the service. Restore the SQLite backup into a new database using the same unchanged workspace. Confirm and apply the first patch, stop again at the second review, then recover and approve that exact review in the third process. The independent witness checks that the runtime did not write before approvals, did not replay the first write, kept unrelated files unchanged and recorded exactly one completion. The original database remains untouched by the resumed runs. CI uploads the JSON under `fixture-review-restart`.
+
+The drill does not move or recreate the workspace directory; its identity is part of authorization. A copied workspace is verified to receive no access to the original pending task. A complete host/volume restore, migration across machines, reopening on actual Android/Windows, and private remote access are separate gates. This script never accepts user project files or a production database.

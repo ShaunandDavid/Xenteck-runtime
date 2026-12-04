@@ -80,3 +80,7 @@ Use the system's installed FFmpeg/libflite with a fixed built-in voice where ava
 ## Rehearsal readiness is distinct from real-device evidence
 
 Require a prerequisite report from the intended disposable local host and independently run the two-file rehearsal. Never infer physical phone, WSL2, or private network behavior from Chromium viewport emulation; do not retain any credentials or local paths in the report.
+
+## Keep workspace identity stable across SQLite recovery
+
+Demonstrate restoring a stopped synthetic SQLite review into another database and reopening with the exact same workspace boundary. Do not rewrite task workspace identities to recover onto another machine. Complete host/volume migration needs an independently reviewed identity and reconciliation design.

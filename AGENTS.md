@@ -16,3 +16,4 @@ Keep defensive qualification on inert local text and independent audit/file obse
 Use synthetic media in tests and keep operator media, paths and payloads out of audits and the review branch.
 Use the disposable browser fixture for two-file review rehearsal; mobile-width Chromium is not physical device acceptance.
 Run host-preflight only on a trusted checkout; preserve the separation between local prerequisites and physical acceptance.
+Use only the synthetic restart rehearsal to test cross-process approval recovery; never move or rebind a real workspace.

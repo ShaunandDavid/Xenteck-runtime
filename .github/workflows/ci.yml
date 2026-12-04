@@ -25,6 +25,13 @@ jobs:
       - run: XENTECK_MCP_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_mcp_http.py -v
       - run: XENTECK_SEARCH_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_search.py -v
       - run: XENTECK_CONNECTOR_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_connectors.py -v
+      - run: XENTECK_RESTART_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_restart_rehearsal.py -v
+      - run: uv run --locked --all-extras python -m scripts.restart_rehearsal > review-restart.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-review-restart
+          path: review-restart.json
+          if-no-files-found: error
       - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
       - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
       - uses: actions/upload-artifact@v4

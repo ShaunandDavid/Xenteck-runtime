@@ -16,17 +16,27 @@ PORT = 8878
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def fixture_app(root, *, console=None):
+def seed_fixture(root):
     """Caller supplies a new disposable directory, never a checkout."""
     work = root / "pricing"
     work.mkdir(mode=0o700)
     baseline = CASE.project()
-    after = dict(zip(CASE.changed, CASE.fixed, strict=True))
     for name, text in baseline.items():
         path = work / name
         path.parent.mkdir(exist_ok=True)
         path.write_bytes(text.encode())
-    database = root / "state.sqlite"
+    return work
+
+
+def fixture_app(root, *, console=None):
+    work = seed_fixture(root)
+    return reopen_fixture(work, root / "state.sqlite", TOKEN, console=console)
+
+
+def reopen_fixture(work, database, token, *, console=None):
+    """Reopen a known synthetic workspace and this rehearsal's database."""
+    baseline = CASE.project()
+    after = dict(zip(CASE.changed, CASE.fixed, strict=True))
 
     def build(*args, **kwargs):
         ledger, engine = build_runtime(*args, **kwargs)
@@ -39,7 +49,7 @@ def fixture_app(root, *, console=None):
         return ledger, engine
 
     with patch("xenteck.api.build_runtime", side_effect=build):
-        app = create_app(database, work, TOKEN, console=console)
+        app = create_app(database, work, token, console=console)
 
     @app.get("/_fixture/observations")
     def observations():

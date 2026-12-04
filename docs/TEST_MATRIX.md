@@ -155,3 +155,9 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 - Mobile-width Chromium CI 47266264637 passed all three console scenarios and uploaded the browser outcome as artifact 15808258003. This is not a physical-device run.
 - `test_host_preflight.py` verifies that malformed/missing built assets, version drift, unsafe scratch, the wrong Chromium revision, and busy fixed loopback ports cannot appear ready. Run the socket case with `XENTECK_PREFLIGHT_SOCKET_TEST=1`.
 - Actual preflight in the locally built checkout found ten checks clear and one blocker: the exact Chromium binary is absent here. CI runs the same preflight after installing its pinned Chromium against a clean build. Host readiness does not assert private routing, device or browser-launch results.
+
+## X14 independent service and SQLite restore rehearsal
+
+- Preflight CI 47269734184 passed all five jobs. Its console job printed `ready_to_attempt: true`, ran the real occupied-port check and passed all three browser cases.
+- `python -m scripts.restart_rehearsal`: actual loopback API in three independent subprocesses, with a stopped service backing up the original SQLite database and another service reopening the backup file. Both exact operation cards survived restore/restart independently. The observed file set had two exact edits, untouched remaining files, one completion and no write to the source database.
+- `test_restart_rehearsal.py` rejects a changed proposal and verifies that a relocated synthetic workspace cannot see or resume the otherwise identical pending task. Set `XENTECK_RESTART_SOCKET_TEST=1` to exercise the actual service processes. This is same-workspace database recovery, not full host restore.
