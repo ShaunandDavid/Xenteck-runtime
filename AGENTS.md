@@ -19,3 +19,4 @@ Run host-preflight only on a trusted checkout; preserve the separation between l
 Use only the synthetic restart rehearsal to test cross-process approval recovery; never move or rebind a real workspace.
 Track expanded coding capabilities in docs/CAPABILITY_MATRIX.md using observed evidence. Keep capability development disposable, do not grant implicit authority beyond the chosen workspace, and keep independent Vault acceptance in the single-release gate.
 Keep the Git rehearsal on generated repositories and file-only transport; never use it with a real remote or operator checkout.
+Treat ranked language filters as filename selection, not syntax analysis. Do not load project modules, compiler config, or workspace plugins for source discovery.

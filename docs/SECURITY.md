@@ -68,3 +68,5 @@ A project test recipe is private data in operator-owned storage, not an instruct
 Project guidance is opt-in on CLI task creation. The operator previews exact workspace-bound bytes, and task creation atomically records the accepted snapshot. It remains untrusted repository text in the user context, never a system prompt or permission grant. Raw reviewed text is present in the private ledger, backups, and authorized task events. Do not include sensitive text in these files or select them for an inappropriate inference endpoint.
 
 Ranked source search uses the existing workspace scanner and read scope. It does not create an index or run project files. Matching excerpts remain untrusted, and can be copied into private tool events just like literal grep.
+
+Language filtering for ranked discovery only excludes files from the existing bounded workspace reader. It never loads project modules or settings, starts a parser process, or grants additional tool permissions. As with unfiltered discovery, matching source excerpts can appear in private task audit.

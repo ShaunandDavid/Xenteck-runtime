@@ -60,8 +60,11 @@ Review the text before supplying the fingerprint. New tasks reject a stale finge
 
 ```bash
 uv run --locked xenteck source --workspace ./scratch-project rank 'HTTP2 timeout' --directory src
+uv run --locked xenteck source --workspace ./scratch-project rank 'load invoice' --directory src --language typescript
 ```
 
 Use `file.rank` with `directory` and `query` in a task that has `files:read`. Unlike literal grep, lexical rank matches distinct words regardless of their order. It splits snake case, common camel-case or acronym transitions, and letters next to numbers. It prefers locations matching more requested terms across the line and path, then locations matching more terms on the line. It returns at most one match per supported source/text file; path-only hits show no line. Line and column are one-based and each excerpt is short.
 
 This search uses only local workspace bytes, not synonyms, semantic embeddings, execution or a persistent index. It skips hidden/generated directories and linked files. A truncated result means narrow the directory or query; unsupported, unreadable or unscanned files are not proof of no match.
+
+In mixed repositories, add `--language` to the CLI or use `file.rank_language` with `directory`, `query` and `language`. Accepted names are `javascript`, `typescript`, `python`, `go`, `rust`, `shell` and `powershell`. Filename suffixes are case-insensitive; for example TypeScript includes TS, TSX, MTS and CTS. Filtering happens before the file-read limit, but not the directory traversal limit. Files without a matching suffix are not searched. This does not parse declarations or resolve imports in those languages, detect language from contents, or run code.

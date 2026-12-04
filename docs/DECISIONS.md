@@ -118,3 +118,7 @@ Collect only the explicitly selected directory's ancestor `AGENTS.md` files unde
 ## Rank lexical locations before adding embeddings
 
 Use bounded per-query parsing over the existing source reader. Favor coverage of distinct terms with line/path provenance over a new persistent service or hidden model dependency. Exact grep remains available; keep embedding and language-server reference resolution explicit future work.
+
+## Filter mixed-language source by suffix, not compiler execution
+
+Preserve the original ranked search contract and add `file.rank_language` with the same read-only scope. Use a narrow suffix map with no new dependencies, packages, config loading, or executable analyzers. The [TypeScript Compiler API](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API) is a candidate for future single-file syntax analysis; its whole-program host can access the filesystem. Before integrating a parser, prove bounded parse-only execution on an isolated backend with no project config, module resolution, plugin loading or dependency install. No compiler code is used or redistributed.

@@ -12,6 +12,16 @@ _BOUNDARY = re.compile(
 _SUFFIXES = frozenset(
     ".py .pyi .js .jsx .ts .tsx .mjs .cjs .rs .go .java .kt .cs .c .h .cc .cpp .hpp "
     ".rb .php .swift .sql .sh .ps1 .md .rst .txt .toml .yaml .yml .vue .svelte .html .css".split())
+LANGUAGE_SUFFIXES = {
+    "javascript": frozenset({".js", ".jsx", ".mjs", ".cjs"}),
+    "typescript": frozenset({".ts", ".tsx", ".mts", ".cts"}),
+    "python": frozenset({".py", ".pyi"}),
+    "go": frozenset({".go"}),
+    "rust": frozenset({".rs"}),
+    "shell": frozenset({".sh"}),
+    "powershell": frozenset({".ps1", ".psm1", ".psd1"}),
+}
+_SUFFIXES |= frozenset().union(*LANGUAGE_SUFFIXES.values())
 _MAX_RESULTS = 8
 _STOP = frozenset("a an and for how in of on or the to where which with".split())
 
@@ -62,14 +72,20 @@ def _best_line(path, content, terms):
     return best
 
 
-async def rank_source(workspace, directory, query):
+async def rank_source(workspace, directory, query, language=None):
     terms = _terms(query)
     scan = _Scan("matches", terms=sorted(terms), unreadable_files=0)
+    suffixes = _SUFFIXES
+    if language is not None:
+        if language not in LANGUAGE_SUFFIXES:
+            raise ValueError("select a source language: " + ", ".join(sorted(LANGUAGE_SUFFIXES)))
+        suffixes = LANGUAGE_SUFFIXES[language]
+        scan.extra["language"] = language
     candidates = []
     left = _MAX_FILES
     with _directory(workspace, directory) as (fd, base), closing(_walk_files(scan, fd, base)) as paths:
         for parent, name, path in paths:
-            if PurePosixPath(name).suffix.casefold() not in _SUFFIXES:
+            if PurePosixPath(name).suffix.casefold() not in suffixes:
                 continue
             if not left:
                 scan.truncated = True

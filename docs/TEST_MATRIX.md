@@ -193,3 +193,7 @@ The CLI fixture selects a root and one child `AGENTS.md` with separate provenanc
 ## Ranked lexical code search
 
 The scoped `file.rank` fixture exercises the real CLI and broker, verifies acronym/digit and camel/snake identifier splitting, stable ranking under reordered queries, exact one-based file/line/column provenance, and no invented line for path-only results. Negative controls cover wrong grants, traversal, linked files/directories, unsupported files, binary content and the response cap. This is not evidence of semantic or embedding-based retrieval.
+
+The mixed-source CLI fixture verifies four exact path/line/column results across Python, JavaScript, TypeScript and PowerShell without importing or running source. A broker fixture verifies identical results with `files:read` and denial with only `files:write`. It also checks invalid language names, generated/hidden path exclusion, TS module suffixes, and that 68 Python files do not consume the TypeScript file-read budget.
+
+Locked local verification of the language-filter change: 204 tests discovered, 160 passed, 44 opt-in fixture skips and no failures. The isolated service jobs must be verified separately.

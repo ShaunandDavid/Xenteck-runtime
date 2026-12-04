@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import json
 
+from .source_rank import LANGUAGE_SUFFIXES
 from .workspace import Workspace
 
 
@@ -21,6 +22,8 @@ def main(argv=None):
     ranked = commands.add_parser("rank", help="Rank files and source lines by lexical matches")
     ranked.add_argument("query")
     ranked.add_argument("--directory", default=".")
+    ranked.add_argument("--language", choices=sorted(LANGUAGE_SUFFIXES),
+                        help="Search only files with extensions in this language family")
     guidance = commands.add_parser("guidance", help="Preview the bounded AGENTS.md context for one directory")
     guidance.add_argument("--directory", default=".")
     args = parser.parse_args(argv)
@@ -33,7 +36,7 @@ def main(argv=None):
         elif args.command == "page":
             result = asyncio.run(workspace.text_page(args.path, args.cursor))
         elif args.command == "rank":
-            result = asyncio.run(workspace.rank_source(args.directory, args.query))
+            result = asyncio.run(workspace.rank_source(args.directory, args.query, args.language))
         else:
             from .project_guidance import resolve
             result = resolve(workspace, args.directory)

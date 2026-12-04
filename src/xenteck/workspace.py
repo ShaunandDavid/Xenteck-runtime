@@ -166,8 +166,8 @@ class Workspace:
     async def python_imports(self, path):
         return await python_imports(self, path)
 
-    async def rank_source(self, directory, query):
-        return await rank_source(self, directory, query)
+    async def rank_source(self, directory, query, language=None):
+        return await rank_source(self, directory, query, language)
 
     async def text_page(self, path, cursor):
         return await text_page(self, path, cursor)
@@ -190,6 +190,8 @@ class Workspace:
                      {"directory": 512, "term": 128}, "files:read", "allow", self.grep_directory),
             ToolSpec("file.rank", "Rank visible source locations by distinct identifier and text matches",
                      {"directory": 512, "query": 180}, "files:read", "allow", self.rank_source),
+            ToolSpec("file.rank_language", "Rank source by lexical matches, filtered by file extension family",
+                     {"directory": 512, "query": 180, "language": 20}, "files:read", "allow", self.rank_source),
             ToolSpec("file.page", "Read a bounded UTF-8 page; use an empty cursor to start",
                      {"path": 1024, "cursor": 100}, "files:read", "allow", self.text_page),
             ToolSpec("python.symbols", "Find exact class and function declarations in visible Python source",
