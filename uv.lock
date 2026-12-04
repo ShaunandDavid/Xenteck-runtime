@@ -976,6 +976,9 @@ mcp = [
 postgres = [
     { name = "psycopg", extra = ["binary"] },
 ]
+search = [
+    { name = "httpx" },
+]
 test-api = [
     { name = "httpx" },
 ]
@@ -990,6 +993,7 @@ tui = [
 requires-dist = [
     { name = "cryptography", marker = "extra == 'approval'", specifier = "==51.0.0" },
     { name = "fastapi", marker = "extra == 'api'", specifier = "==0.141.1" },
+    { name = "httpx", marker = "extra == 'search'", specifier = "==0.28.1" },
     { name = "httpx", marker = "extra == 'test-api'", specifier = "==0.28.1" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = "==1.29.0" },
     { name = "pgserver", marker = "extra == 'test-postgres'", specifier = "==0.1.4" },
@@ -997,4 +1001,4 @@ requires-dist = [
     { name = "textual", marker = "extra == 'tui'", specifier = "==8.2.8" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = "==0.52.1" },
 ]
-provides-extras = ["approval", "api", "test-api", "mcp", "postgres", "test-postgres", "tui"]
+provides-extras = ["approval", "api", "test-api", "search", "mcp", "postgres", "test-postgres", "tui"]

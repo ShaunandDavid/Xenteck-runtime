@@ -103,3 +103,6 @@ Two CLI fixtures cover pricing defaults/overrides and shipping settings/boundary
 
 ### Materialized review candidates
 CLI fixtures build an exact candidate on a second clean checkout after removing the task copy. Checks include two changed files, selected unchanged files, no unselected protected content, no source/index/HEAD changes, and matching provenance hashes. Wrong approval, stale index/working bytes, a tampered canonical report and an existing destination do not publish a workspace. A simulated mid-write failure leaves no published partial result. The coding rehearsal's Docker path also runs tests on independently materialized full/partial candidates.
+
+### Cited search capability
+Offline and adapter fixtures verify source IDs, URL/title validation, deduplication, encoded literals, limits, malformed/oversize and wrong content-type responses, timeout, and refusal to follow redirects or accept unconfigured targets. The socket CI test runs the actual command against a local SearXNG-compatible fixture and checks proxy environment is ignored. No public search service, model, credentials or browser are involved.

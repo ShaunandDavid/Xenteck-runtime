@@ -54,3 +54,6 @@ Offer an ordinary operator CLI that uses deterministic fixture responses with re
 
 ## Turn a review into a separate candidate, not an in-place update
 Use the verified bundle's exact bytes and independent clean Git baseline to reconstruct only selected files in a newly reserved directory. Publish the ready workspace in one rename and keep provenance outside model reach. The explicit review fingerprint authorizes this local reconstruction only; no Git operation or test run is implied.
+
+## Start cited search at a replaceable operator provider
+Normalize provider results to numbered source links and bounded excerpts. Ship an offline fixture and an optional SearXNG client for an explicitly enrolled loopback service, with no automatic discovery, redirects, account provisioning or fallback. Leave task/browser integration separate from this operator command.
