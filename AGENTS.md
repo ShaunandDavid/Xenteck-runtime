@@ -48,3 +48,5 @@ Run conflict recovery only in its generated synthetic worktree. Never abort or r
 Keep conflict index inspection operator-only on ordinary trusted checkouts. Do not show protected paths or treat an empty index result as a clean worktree.
 
 Keep Node test qualification limited to the hash-pinned committed suite and fixed baseline/regression scenarios; no project code, host fallback, agent tool, or credential scope.
+
+Keep operator Node snapshot preview separate from any execution authorization. Recheck exact confined bytes and workspace identity; a matching preview must neither launch Node nor make dynamic imports trusted.

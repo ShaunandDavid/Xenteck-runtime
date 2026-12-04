@@ -252,3 +252,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Fixed JavaScript test qualification
 
 `test_node_test_fixture.py` validates pinned inputs, exact TAP and exit matching, container inspection rejection, and no CLI workspace or host fallback. Docker CI runs the real pinned suite twice and requires three pass/zero failures followed by two pass/one named regression, with successful isolation checks both times. Artifact: `fixture-node-test`. Fixture output and local config tests are not evidence of operator project execution.
+
+## Operator JavaScript test selection
+
+`test_node_test_snapshot.py` uses the real operator CLI to verify exact CRLF bytes, stable selection order, stale bytes/selection/workspace rejection, omission of unselected files, symlink/hardlink/hidden/traversal rejection, UTF-8 and size limits, and absence of any run command. This is not Docker project test evidence.

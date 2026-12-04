@@ -112,3 +112,23 @@ PYTHONPATH=src python -m scripts.qualify_node_tests
 ```
 
 The command accepts no workspace, executable, scenario or image arguments. It builds from the same digest-pinned Node base as the syntax parser using only three SHA-256-pinned fixture files. No package dependencies or project data are passed to the worker. Docker CI verifies the immutable image and exact container policy, then uses `node:test` to require two distinct outcomes: three baseline passes with exit 0; two passes and the named synthetic regression with exit 1. Both require the real worker's nonroot, loopback-only, capability and filesystem-permission checks. The JSON report contains counts and hashes, not TAP or file content. Compare it against the exact CI commit and `fixture-node-test` artifact. Local qualification needs Docker and has no host fallback. It is not a general JavaScript test runner or an agent tool.
+
+## Preview a project's JavaScript test selection
+
+```sh
+xenteck node-tests --workspace ./project preview --test test/order.test.mjs --source src/order.mjs
+xenteck node-tests --workspace ./project verify --expect SNAPSHOT_SHA256 --test test/order.test.mjs --source src/order.mjs
+```
+
+Install from the checkout or prefix the examples with `uv run --locked`. Select
+explicit `.cjs` or `.mjs` files; tests must end in `.test.cjs` or `.test.mjs`.
+Choose at least one test, up to 24 distinct UTF-8 files, 64 KiB per file and 256 KiB
+total. There is no discovery, globbing, package or config evaluation, JavaScript
+parsing, import resolution, Docker connection, or project execution. The manifest
+shows relative paths, roles, sizes and SHA-256 hashes; the workspace identity is
+hashed. Running `verify` with the original digest returns `matches_preview` only
+for the same workspace, file selection and exact observed bytes. Exit 3 asks
+for a fresh preview. Exit 2 means the arguments or the confined reads were
+invalid. Keep workspace paths private; the manifest reveals names. Do not
+modify selected files concurrently. This is a content check, not an approval,
+frozen copy, complete dependency inventory, or execution feature.

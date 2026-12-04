@@ -40,4 +40,4 @@ Evidence baseline: 2026-12-04. Competitor columns describe documented capabiliti
 
 Public docs and source inform these design choices. No competitor code was copied, linked into the runtime, or added as a dependency.
 
-- **Fixed Node.js test qualification:** isolated Docker CI is wired for a committed built-in `node:test` suite, including a required intentional regression and isolation preflight. Local host checks only validate fixture pins and evidence handling; no arbitrary JS project execution is exposed. [Sandbox](SANDBOX.md#qualify-fixed-javascript-tests)
+- **Integration-tested Node.js fixture:** real networkless Docker runs the committed `node:test` suite and distinguishes a passing baseline from one intentional failure. **Implemented operator preview:** re-check an exact project file selection without executing it. **Missing:** approved Node project execution. [Sandbox](SANDBOX.md#qualify-fixed-javascript-tests)

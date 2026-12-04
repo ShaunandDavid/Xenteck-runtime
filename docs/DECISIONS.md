@@ -152,3 +152,5 @@ Git conflict qualification uses an independently inspected unmerged index and sy
 The read-only conflict view reuses the ordinary-checkout trust boundary and reads only unmerged index metadata. It omits protected names, fails on partial evidence and does not infer clean state or style of in-progress operation. Native linked worktrees remain unsupported for the operator CLI rather than expanding Git metadata trust as a side effect.
 
 Node-test qualification gets its own fixed fixture image built from the existing pinned Node base, with no package install or expansion of the syntax worker. Require the named baseline and regression outcomes from actual Node TAP plus observed container exits. User-project Node execution, approval and recovery remain separate implementation work.
+
+Use a separate purpose-tagged Node test selection manifest and existing confined Workspace reads. Limit preview to explicitly typed CommonJS/ESM extensions, identified test entrypoints, exact byte digests, and no config discovery or execution. An eventual runner needs a separately approved workload schema and immutable staging, not this preview hash as authority.

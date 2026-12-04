@@ -65,3 +65,5 @@ X07: Generated linked-worktree conflict recovery now verifies indexed stage byte
 X07: Operator-only conflict inspection now reports exact unmerged stages and omissions for trusted ordinary checkouts. Manage actual worktrees and any operator conflict recovery separately. Next capability work can proceed on a practical isolated execution workflow; no raw host shell or implicit access.
 
 X05: Pinned fixed Node `node:test` qualification now exercises designed pass and failure cases in CI. Verify the actual Docker job and artifact before building a reviewed source-snapshot contract for an operator JavaScript suite. No npm install, user project execution or host fallback.
+
+X05: Confirmed real Docker Node fixture passes its baseline and catches the intentional regression. Operators can now preview and verify exact project CJS/ESM inputs without a backend. Next: validate fixed immutable staging on approved synthetic snapshots before any operator project execution path.

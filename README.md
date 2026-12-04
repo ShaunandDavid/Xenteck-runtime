@@ -66,4 +66,4 @@ The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documen
 
 See the [public master plan](docs/MASTER_PLAN.md), [security boundaries](docs/SECURITY.md), and [work queue](state/TASKS.md) for the single integrated release.
 
-The [fixed JavaScript test qualification](docs/SANDBOX.md#qualify-fixed-javascript-tests) exercises a passing `node:test` suite and an intentional regression in disposable Docker. It does not run JavaScript from your project.
+The [fixed JavaScript test qualification](docs/SANDBOX.md#qualify-fixed-javascript-tests) exercises a passing `node:test` suite and an intentional regression in disposable Docker. It does not run JavaScript from your project. You can [preview and verify an exact project selection](docs/SANDBOX.md#preview-a-projects-javascript-test-selection) without running it.
