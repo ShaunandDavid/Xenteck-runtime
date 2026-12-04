@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "test": "playwright test"
+    "test": "playwright test",
+    "preview:inspect": "node scripts/inspect-preview.mjs"
   },
   "dependencies": {
     "react": "19.2.4",

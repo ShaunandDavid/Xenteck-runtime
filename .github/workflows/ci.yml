@@ -91,6 +91,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - working-directory: web
         run: npm test
+      - working-directory: web
+        run: node --test scripts/inspect-preview.test.mjs
   deploy-fixture:
     runs-on: ubuntu-latest
     steps:

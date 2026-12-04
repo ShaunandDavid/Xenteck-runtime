@@ -106,3 +106,6 @@ CLI fixtures build an exact candidate on a second clean checkout after removing 
 
 ### Cited search capability
 Offline and adapter fixtures verify source IDs, URL/title validation, deduplication, encoded literals, limits, malformed/oversize and wrong content-type responses, timeout, and refusal to follow redirects or accept unconfigured targets. The socket CI test runs the actual command against a local SearXNG-compatible fixture and checks proxy environment is ignored. No public search service, model, credentials or browser are involved.
+
+### Headless local preview
+The Playwright CI job runs the actual operator CLI against a dynamic local fixture and verifies title, rendered headings and text, a console error plus a missing asset's HTTP status, and no requests to a separate listener. It checks that cookies aren't forwarded, POSTs and WebSockets aren't relayed, redirects aren't followed, and missing readiness text fails rather than reporting a successful render.

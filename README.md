@@ -44,3 +44,5 @@ Use the [coding benchmark](docs/BENCHMARK.md) to verify actual edits and later c
 For source navigation, cross-file repair, and isolated regression testing, see the [coding workflow](docs/CODING.md).
 
 The [operator search CLI](docs/SEARCH.md) returns numbered source links from offline examples or an explicitly configured local search provider.
+
+Use the [headless preview inspector](docs/PREVIEW.md) to read a trusted local app from the terminal.

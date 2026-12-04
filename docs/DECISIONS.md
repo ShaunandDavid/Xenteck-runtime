@@ -57,3 +57,6 @@ Use the verified bundle's exact bytes and independent clean Git baseline to reco
 
 ## Start cited search at a replaceable operator provider
 Normalize provider results to numbered source links and bounded excerpts. Ship an offline fixture and an optional SearXNG client for an explicitly enrolled loopback service, with no automatic discovery, redirects, account provisioning or fallback. Leave task/browser integration separate from this operator command.
+
+## Inspect local dynamic previews without an account or interactive browser
+Reuse pinned Playwright for an operator command that runs a fresh Chromium session and captures rendered page signals. Relay only bounded GETs to the chosen literal loopback origin and do not carry over a browser profile. Keep public browsing, writable browser actions and model-facing browser tools separate.
