@@ -92,3 +92,5 @@ The offline GitHub fixture reader accepts only two private fixed filenames. It r
 Synthetic GitHub transport rehearsal has no caller-selected destination. It uses a self-created literal loopback socket, fixed GET endpoints, finite deadlines and body caps, and no ambient proxies or credentials. Redirect, compressed, and non-200 responses are rejected without use. The offline production-facing fixture command remains data-only.
 
 The Git metadata correlation rehearsal has no repository or remote arguments. It links fixture-only bare-remote observations to generated metadata and rejects mixed, stale and unpublished heads. A matched simulated result does not grant merge or production authority.
+
+The Git conflict rehearsal uses only fresh generated repositories and known file-only Git commands. It accepts no caller paths or refs. Stage and preview digests are evidence, not authorization. No agent, hosted GitHub, or operator repository mutation is exposed.

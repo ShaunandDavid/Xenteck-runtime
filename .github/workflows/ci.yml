@@ -57,6 +57,12 @@ jobs:
           name: fixture-git-metadata-correlation
           path: git-metadata-correlation.json
           if-no-files-found: error
+      - run: uv run --locked --all-extras python -m scripts.git_conflict_rehearsal > git-conflict-rehearsal.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-git-conflict-rehearsal
+          path: git-conflict-rehearsal.json
+          if-no-files-found: error
       - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
       - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
       - uses: actions/upload-artifact@v4

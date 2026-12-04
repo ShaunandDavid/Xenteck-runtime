@@ -113,3 +113,5 @@ The runtime now has an offline synthetic GitHub PR/workflow metadata review comm
 The synthetic GitHub metadata reader now also has an independently bounded loopback transport rehearsal. Runtime-side hosted access, authorization, and mutation remain disabled.
 
 The disposable local Git review now correlates real reviewed commit identities to synthetic GitHub-style checks. Mixed, stale and unpublished heads are refused; no real GitHub or merge authority follows.
+
+Real Git conflict recovery is qualified on generated worktrees with exact stage inspection, abort and retry, and a digest-bound resolution. Operator repository mutation is still out of scope for this rehearsal.

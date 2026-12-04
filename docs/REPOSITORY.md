@@ -93,3 +93,20 @@ uv run --locked xenteck git-rehearsal --json
 The command builds the existing two-file pricing fixture and independently verifies its exact approved review bundle against a fresh clone. It initializes a local bare remote, clones two independent checkouts, creates a linked worktree, commits and pushes only the reviewed files, and verifies the remote tree and a peer's fetched checkout. The peer pushes an additional change and the reviewer pulls it with `--ff-only`. Both a divergent push and a divergent pull must then fail while the baseline, accepted remote tip, and unshared peer edit remain unchanged.
 
 All repositories, working copies and fixture state are newly generated under a temporary directory. The tool takes no workspace or remote argument. It does not invoke project code, use credentials, access GitHub, or grant Git mutation to agents. The JSON output contains only synthetic evidence. The CI test job exports it as `fixture-git-rehearsal`.
+
+## Rehearse a Git conflict
+
+From this trusted runtime checkout, run:
+
+```sh
+uv run --locked --all-extras python -m scripts.git_conflict_rehearsal
+```
+
+The command accepts no repo, ref, or remote arguments. It creates a single synthetic
+text conflict in a linked worktree. It inspects the base, ours, and theirs directly
+from the unmerged index, aborts to the exact prior bytes and tip, then replays the
+same conflict and resolves only the digest-bound file. Git independently checks the
+resolved tree, both parents, all fixture refs, and unchanged baseline checkout. A
+dirty start and a stale preview are refused without modifying the witness state. The
+JSON report contains only fixture hashes and observations. It is not an operator
+merge tool and cannot authorize or verify a live PR.

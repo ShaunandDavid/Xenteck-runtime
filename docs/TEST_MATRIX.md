@@ -241,3 +241,9 @@ Locked local verification with the real GitHub loopback check enabled: 231 disco
 The correlation rehearsal uses actual Git via reviewed worktree/clone/bare remote, then runs the operator GitHub fixture CLI on entirely generated workflow data. It verifies earlier and later successes stay on their exact commit, rejects mixed PR/workflow heads, and refuses applying checks to a divergent unpublished commit. Previous loopback CI 47384418841 passed all five jobs and published artifact 15866571503.
 
 Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 187 passed, 45 other opt-in skipped, no failures. The independent correlation command also passed all four exact-head controls.
+
+## Git conflict recovery evidence
+
+| Work | Coverage | Check | Expected evidence |
+|---|---|---|---|
+| X07 | Git conflict recovery | `python -m scripts.git_conflict_rehearsal`; `test_git_conflict_rehearsal.py` | Real generated Git verifies all three index stages, dirty-start refusal, exact abort, duplicate conflict, stale-preview refusal, one-file commit, two exact parents, and preserved baseline and peer refs. CLI rejects caller repository/ref arguments. CI artifact: `fixture-git-conflict-rehearsal`. |

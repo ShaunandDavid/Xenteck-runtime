@@ -42,3 +42,5 @@ Keep the GitHub metadata review fixture offline. Status, body hashes and apparen
 Keep the synthetic GitHub HTTP rehearsal limited to its fixed in-process loopback service. Do not accept caller network targets or ambient credentials.
 
 Correlate GitHub fixture results only to the exact observed reviewed commit; never reuse older/newer apparent success across commit IDs or enable runtime writes.
+
+Run conflict recovery only in its generated synthetic worktree. Never abort or resolve an operator's in-progress merge; a conflict digest binds content, not authority.

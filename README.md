@@ -51,6 +51,8 @@ cat "$tmp/work/result.txt"
 
 Keep the database outside the tool workspace and use synthetic data in demos. For the browser or API, follow the [operator console setup](docs/OPERATOR_CONSOLE.md). The supported listener is local loopback; do not expose the test console or API publicly.
 
+The [Git conflict rehearsal](docs/REPOSITORY.md#rehearse-a-git-conflict) verifies abort, retry, and exact resolution using real Git in disposable worktrees. It never opens an operator repository or contacts GitHub.
+
 ## Capability comparison
 
 The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.
