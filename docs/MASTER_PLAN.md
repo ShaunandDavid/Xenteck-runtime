@@ -111,3 +111,5 @@ The operator can bind a JS/TS syntax request to the exact source found by ranked
 The runtime now has an offline synthetic GitHub PR/workflow metadata review command. It proves exact repository/head validation and recorded outcome handling only; no live transport, credentials, mutations, or merge authority.
 
 The synthetic GitHub metadata reader now also has an independently bounded loopback transport rehearsal. Runtime-side hosted access, authorization, and mutation remain disabled.
+
+The disposable local Git review now correlates real reviewed commit identities to synthetic GitHub-style checks. Mixed, stale and unpublished heads are refused; no real GitHub or merge authority follows.

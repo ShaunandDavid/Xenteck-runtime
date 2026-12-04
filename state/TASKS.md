@@ -57,3 +57,5 @@ X05: Added a disposable mixed-language navigation rehearsal and optional digest 
 X07: Offline GitHub REST-shaped PR and workflow results are projected and checked against exact repository, ref and commit. Next prerequisite for a connector is a deliberately scoped disposable loopback fixture with no public routing/credentials, then independently authorized production transport. Do not call offline fixtures live access.
 
 X07: Synthetic GitHub PR/runs transport now tested over an ephemeral loopback server. Next prerequisite for an operator replay using hosted CI is an exact reviewed request/transport contract and private capability policy; live accounts, mutation, and shared brain authority remain disabled.
+
+X07: Integrated real disposable local Git review evidence with exact-head synthetic GitHub workflow summaries. Next: expand local Git operator controls or continue hosted adapter groundwork only within reviewed fixture scope. Signed external authority and branch policy remain independent.

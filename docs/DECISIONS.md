@@ -144,3 +144,5 @@ Allow operators to pin the optional JS/TS parse request using the exact ranked s
 Start GitHub metadata projection with explicit local REST-style fixtures. Compare the caller's repository/PR/ref/full commit against both PR and workflow data and reject mismatches instead of filtering them away. Separate an observed terminal run, page completeness and merge requirements; never turn recorded status into authorization.
 
 Qualify REST transport separately using a disposable process-local fixture and the same projected GitHub metadata contract. Do not overload the offline operator command with URL fetching or join capture completeness to merge authorization. Live transport, required-check policy and production approvals remain separate.
+
+Correlate simulated workflow evidence with the exact full commit of an independently observed local reviewed edit. Do not infer same branch implies same commit, or transfer success across histories. Published fixture summaries preserve the distinction between actual Git observations and generated checks.

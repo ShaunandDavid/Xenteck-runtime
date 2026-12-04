@@ -40,3 +40,5 @@ Keep the mixed-language navigation rehearsal synthetic. Treat a syntax digest as
 Keep the GitHub metadata review fixture offline. Status, body hashes and apparent captured completeness never authorize a merge or establish current GitHub state.
 
 Keep the synthetic GitHub HTTP rehearsal limited to its fixed in-process loopback service. Do not accept caller network targets or ambient credentials.
+
+Correlate GitHub fixture results only to the exact observed reviewed commit; never reuse older/newer apparent success across commit IDs or enable runtime writes.

@@ -25,3 +25,11 @@ uv run --locked python -m scripts.github_http_rehearsal
 ```
 
 This separate rehearsal opens a disposable server on `127.0.0.1` with an automatically selected port. No endpoint, repository, path, or credential can be supplied. The runner uses two fixed GET routes for the synthetic PR and head, applies the same validation as the offline command, and checks error status, redirects, invalid encoding, oversized responses and wrong-repository/ref controls. It passes no auth headers, uses no proxies, and publishes only synthetic results. It still does not contact GitHub or configure any live connector.
+
+## Tie synthetic checks to a real local reviewed commit
+
+```bash
+uv run --locked python -m scripts.git_metadata_correlation
+```
+
+This generates a disposable bare remote, a reviewed linked-worktree commit and a later local Git commit. It ties simulated checks to those actual commit IDs: an older success does not apply to a newer pending snapshot and a newer success does not apply to an older review. It also rejects mixed PR/workflow heads and a divergent commit that never reached the disposable remote. No live GitHub call, project repository, merge decision or branch-policy evaluation is involved.

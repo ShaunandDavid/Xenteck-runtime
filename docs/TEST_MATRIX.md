@@ -237,3 +237,7 @@ Locked local verification: 228 discovered, 183 passed, 45 opt-in skipped, no fai
 Simulated GitHub loopback tests qualify two fixed GETs and exact-head validation over an actual disposable local socket, plus wrong repository/ref, plain error, redirect, encoding and oversize controls. The real socket fixture also verifies ambient proxy and mock GitHub token values are ignored. Offline fixture CI 47380480495 passed every job and published artifact 15863392353.
 
 Locked local verification with the real GitHub loopback check enabled: 231 discovered, 186 passed, 45 other opt-in skipped, no failures. The standalone loopback rehearsal passed all seven controls.
+
+The correlation rehearsal uses actual Git via reviewed worktree/clone/bare remote, then runs the operator GitHub fixture CLI on entirely generated workflow data. It verifies earlier and later successes stay on their exact commit, rejects mixed PR/workflow heads, and refuses applying checks to a divergent unpublished commit. Previous loopback CI 47384418841 passed all five jobs and published artifact 15866571503.
+
+Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 187 passed, 45 other opt-in skipped, no failures. The independent correlation command also passed all four exact-head controls.

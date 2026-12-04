@@ -10,16 +10,16 @@ BRANCH = "review/billing"
 COMMIT = "a" * 40
 
 
-def seed(root, convention=(("completed", "success"), ("queued", None)), total=None):
+def seed(root, convention=(("completed", "success"), ("queued", None)), total=None, *, commit=COMMIT, branch=BRANCH):
     """Generate minimal synthetic bodies using GitHub REST field names."""
     repo = {"full_name": REPOSITORY}
     bodies = {
-        "pull": {"number": 1, "draft": True, "state": "open", "head": {"ref": BRANCH, "sha": COMMIT, "repo": repo},
+        "pull": {"number": 1, "draft": True, "state": "open", "head": {"ref": branch, "sha": commit, "repo": repo},
                  "base": {"repo": repo, "ref": "main"}, "body": "ignored narrative text"},
         "runs": {"total_count": len(convention) if total is None else total,
                  "workflow_runs": [
                      {"id": 100 + i, "workflow_id": 80 + i, "run_attempt": 1,
-                      "head_branch": BRANCH, "head_sha": COMMIT, "repository": repo, "head_repository": repo,
+                      "head_branch": branch, "head_sha": commit, "repository": repo, "head_repository": repo,
                       "name": "ignored workflow title", "status": status, "conclusion": conclusion}
                      for i, (status, conclusion) in enumerate(convention)
                  ]},

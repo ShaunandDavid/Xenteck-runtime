@@ -51,6 +51,12 @@ jobs:
           name: fixture-github-loopback
           path: github-loopback-fixture.json
           if-no-files-found: error
+      - run: uv run --locked --all-extras python -m scripts.git_metadata_correlation > git-metadata-correlation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-git-metadata-correlation
+          path: git-metadata-correlation.json
+          if-no-files-found: error
       - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
       - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
       - uses: actions/upload-artifact@v4
