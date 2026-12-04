@@ -84,3 +84,5 @@ The JS/TS syntax qualification uses only committed synthetic stdin. The fixed pa
 The parser preparer accepts a new private output path, not a caller-supplied image or command. Enrollment verifies known build inputs, image metadata and local Docker socket identity; no workspace bytes or runtime credentials are sent. Do not share an enrollment or treat it as authentication. The trusted operator, build code and daemon are still required.
 
 Operator syntax inspection passes only a confined single-file UTF-8 snapshot to the enrolled parser via stdin. It rechecks the Docker endpoint before attach and validates container identity and policy. The container has no workspace mounts, network, privilege, or retained Docker log driver; its response is byte- and schema-limited. There is no fallback parser on the host and no agent/API syntax scope.
+
+When provided, the syntax command's expected SHA-256 must match the selected UTF-8 snapshot before any parser launch. The digest is a content binding, not authorization. The mixed-language rehearsal creates only disposable synthetic files and never takes a target repository.

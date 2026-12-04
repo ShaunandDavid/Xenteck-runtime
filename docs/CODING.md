@@ -88,3 +88,15 @@ uv run --locked xenteck source --workspace ./project syntax src/Panel.tsx --enro
 ```
 
 The command reads at most 48 KiB of source and sends only the selected file's bytes, as JSON stdin, to the fixed parser in local isolated Docker. Supported suffixes include JS, JSX, MJS, CJS, TS, TSX, MTS and CTS. JSON results include the actual source SHA-256, top-level declarations and literal static module specifiers with one-based line and UTF-16 column positions. Invalid syntax returns `syntax_error` without a file excerpt. There is no host fallback, type checking, project config or module resolution, sibling-file read, code execution, agent tool or API endpoint.
+
+## Rehearse mixed-language navigation
+
+Use only the built-in disposable Python and TypeScript billing fixture:
+
+```bash
+PYTHONPATH=src uv run --offline --locked --no-sync python -m scripts.polyglot_rehearsal
+```
+
+The fixture ranks file matches in both languages, opens lines by exact digest, and verifies a Python declaration and import. A prepared parser enrollment, passed via `--enrollment /private/parser/parser.json`, also checks the TSX declaration and import in isolation. Without that option, the JSON explicitly marks the TS parser as not run. The rehearsal verifies stale drafts, linked files and hidden neighbors are denied without opening anything outside its own workspace.
+
+For a real operator search, add `--sha256` to `source syntax` with the digest from the ranked hit. The CLI refuses a mismatch before starting the parser so a source edit cannot silently change which bytes a citation refers to.

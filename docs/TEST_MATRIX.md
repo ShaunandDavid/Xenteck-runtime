@@ -225,3 +225,7 @@ Locked local regression: 218 discovered, 174 passed, 44 opt-in skipped and no fa
 Operator JS/TS fixtures verify the real CLI rejects traversal, unsupported paths, links, private directories, invalid UTF-8, binary/oversize input, absent enrollment and enrollment under the workspace. Additional controls verify host-computed SHA-256, language selection, bounded process output, invalid responses and no stdin to altered enrollment/container. The enrolled Docker CI fixture exercises real TSX and invalid syntax against a disposable workspace without consulting its neighbor file. Previous enrollment CI 47370506584 passed all five jobs and published syntax artifact 15857024835.
 
 Locked Python regression: 223 discovered, 178 passed, 45 opt-in skipped and no failures. The focused operator syntax suite passed four local checks; the real Docker end-to-end case is pending CI.
+
+Mixed-language CLI rehearsal checks ranked file identity, exact digest-pinned lines, Python AST symbols/imports, and refusal of stale line and parser requests, links and private paths. CI adds opt-in real TS syntax evidence and publishes only a synthetic artifact. Previous operator TSX CI 47374474273 passed all five jobs and produced syntax artifact 15859753471.
+
+Locked local regression: 224 discovered, 179 passed, 45 opt-in skipped, no failures. The standalone mixed-language test passed with its isolated TS parser branch explicitly unrun locally; that branch is scheduled in sandbox CI.

@@ -164,7 +164,9 @@ def _validate_result(value):
     return value
 
 
-async def inspect_source(workspace, path, private_enrollment):
+async def inspect_source(workspace, path, private_enrollment, expected_sha256=None):
+    if expected_sha256 is not None and not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+        raise ValueError("provide the lowercase SHA-256 of the source snapshot")
     kind = _KINDS.get(PurePosixPath(path).suffix.lower().removeprefix("."))
     if not kind or not all(_visible(part) for part in path.split("/")):
         raise ValueError("select a visible relative JS, JSX, TS or TSX source file")
@@ -176,9 +178,12 @@ async def inspect_source(workspace, path, private_enrollment):
     data = source.encode()
     if b"\0" in data or len(data) > _SOURCE_LIMIT:
         raise ValueError("select a UTF-8 source file of at most 48 KiB, without binary content")
+    digest = sha256(data).hexdigest()
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise ValueError("source changed since discovery; search again")
     payload = json.dumps({"kind": kind, "source": source}, ensure_ascii=False).encode()
     if len(payload) > _WIRE_LIMIT:
         raise ValueError("encoded source exceeds the parser request limit")
     selected = verify_enrollment(target)
     result = _validate_result(await isolated_request(target, selected, payload))
-    return {"path": path, "sha256": sha256(data).hexdigest(), "kind": kind, **result}
+    return {"path": path, "sha256": digest, "kind": kind, **result}
