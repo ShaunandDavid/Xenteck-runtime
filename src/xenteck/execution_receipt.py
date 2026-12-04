@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from hashlib import sha256
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -113,6 +114,59 @@ def read_receipt(path):
             or not _HEX.fullmatch(str(result["observed_utf8_sha256"]))):
         raise ValueError("invalid result receipt")
     return start | result
+
+
+_INDEX_SCAN_LIMIT = 128
+_INDEX_ROW_LIMIT = 24
+_RECEIPT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
+_UTC_TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{6})?\+00:00")
+
+
+def _review_time(value):
+    if not isinstance(value, str) or not _UTC_TIME.fullmatch(value):
+        raise ValueError("invalid receipt timestamp")
+    return datetime.fromisoformat(value)
+
+
+def review_receipts(path, limit=12):
+    """Inventory a dedicated private receipt directory without asking Docker."""
+    if type(limit) is not int or not 1 <= limit <= _INDEX_ROW_LIMIT:
+        raise ValueError(f"receipt list limit must be from 1 through {_INDEX_ROW_LIMIT}")
+    root = Path(path).absolute()
+    _private_dir(root)
+    with os.scandir(root) as entries:
+        candidates = list(islice(entries, _INDEX_SCAN_LIMIT + 1))
+    if len(candidates) > _INDEX_SCAN_LIMIT:
+        raise ValueError("receipt store has more than 128 entries; select a smaller private store")
+    known, unknown = [], []
+    counts = dict.fromkeys((*_CODES, "incomplete", "unknown"), 0)
+    for item in candidates:
+        if not _RECEIPT_NAME.fullmatch(item.name):
+            continue
+        try:
+            if not item.is_dir(follow_symlinks=False):
+                continue
+            receipt = read_receipt(root / item.name)
+            if not isinstance(receipt["run_id"], str):
+                raise ValueError("invalid receipt run ID")
+            started = _review_time(receipt["started_at"])
+            state = receipt["state"]
+            row = {"receipt": item.name, "run_id": receipt["run_id"],
+                   "started_at": receipt["started_at"], "state": state}
+            if state != "incomplete":
+                _review_time(receipt["ended_at"])
+                row.update(ended_at=receipt["ended_at"], exit_code=receipt["exit_code"])
+            known.append((started, item.name, row))
+            counts[state] += 1
+        except (OSError, ValueError, RecursionError):
+            unknown.append({"receipt": item.name, "state": "unknown"})
+            counts["unknown"] += 1
+    known.sort(key=lambda item: item[1])
+    known.sort(key=lambda item: item[0], reverse=True)
+    rows = [row for _, _, row in known]
+    rows.extend(sorted(unknown, key=lambda row: row["receipt"]))
+    return {"source": "local_receipts_only", "counts": counts, "receipts": rows[:limit],
+            "truncated": len(rows) > limit}
 
 
 def socket_identity(path):

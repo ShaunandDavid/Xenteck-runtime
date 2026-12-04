@@ -72,3 +72,5 @@ Ranked source search uses the existing workspace scanner and read scope. It does
 Language filtering for ranked discovery only excludes files from the existing bounded workspace reader. It never loads project modules or settings, starts a parser process, or grants additional tool permissions. As with unfiltered discovery, matching source excerpts can appear in private task audit.
 
 Digest-pinned line reads stay inside the existing read scope. A mismatch reveals no line content. A matching digest attests to the read snapshot's content, not an unchanged filesystem after reading, a trusted source, or permission to edit it.
+
+The operator-only receipt list reads a selected private directory's immediate real children. It does not follow linked receipt directories, inspect container bindings, contact Docker or move files. Unknown receipts reveal no payload. A recorded receipt is local metadata, not proof of current process state or permission to resume.

@@ -15,7 +15,7 @@ import sys
 import tempfile
 from uuid import uuid4
 
-from .execution_receipt import ExecutionReceipt, backend_binding, read_receipt, socket_identity
+from .execution_receipt import ExecutionReceipt, backend_binding, read_receipt, review_receipts, socket_identity
 from .sandbox import PythonSyntaxSandbox, SandboxUnavailable
 from .workspace import Workspace
 
@@ -286,6 +286,17 @@ def main(argv=None):
     if argv and argv[0] == "recipe":
         from .test_recipe import main as recipe_main
         return recipe_main(argv[1:], runner_type=ProjectTests, launch=main)
+    if argv and argv[0] == "receipts":
+        parser = argparse.ArgumentParser(prog="xenteck project-tests receipts",
+                                         description="List metadata from a private local test receipt store")
+        parser.add_argument("store")
+        parser.add_argument("--limit", type=int, default=12)
+        args = parser.parse_args(argv[1:])
+        try:
+            print(json.dumps(review_receipts(args.store, args.limit), sort_keys=True))
+            return 0
+        except (ValueError, OSError) as exc:
+            parser.exit(2, f"{exc}\n")
     if argv and argv[0] == "status":
         parser = argparse.ArgumentParser(prog="xenteck project-tests status")
         parser.add_argument("receipt_dir")

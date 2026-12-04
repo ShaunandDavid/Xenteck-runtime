@@ -126,3 +126,5 @@ Preserve the original ranked search contract and add `file.rank_language` with t
 ## Anchor ranked citations to the bytes searched
 
 Use the digest of the already-read UTF-8 bytes for each ranked hit. The exact-line command reads via existing workspace confinement, verifies the digest of its own read, then renders a complete line or fails. Do not silently clip a line, normalize its whitespace, rebind changed content, or treat the digest as an approval. The byte/output caps can limit the number of returned hits.
+
+For receipt review use a bounded offline inventory of a dedicated operator-owned parent, not Docker-wide discovery or scheduler reconstruction. Report incomplete and unknown separately from recorded terminal states; do not turn local receipt contents into authority. Refuse oversize stores without claiming they were inventoried, and keep recovery actions explicit.

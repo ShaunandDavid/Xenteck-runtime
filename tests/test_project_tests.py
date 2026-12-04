@@ -164,6 +164,8 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
             project.mkdir()
             fixture(project)
             target = project / "tests/test_calc.py"
+            receipt_store = root / "receipts"
+            receipt_store.mkdir(mode=0o700)
             cmd = [sys.executable, "-m", "xenteck.cli", "project-tests", "--workspace", str(project),
                    "--image", self.runner.image]
             for cancel, delay in ((False, 0), (True, 60)):
@@ -175,7 +177,7 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                         f"        time.sleep({delay})\n")
                     approved = json.loads(await asyncio.to_thread(
                         subprocess.check_output, cmd + FILES, timeout=8))["snapshot"]
-                    receipt = root / f"receipt-{cancel}"
+                    receipt = receipt_store / f"receipt-{cancel}"
                     proc = await asyncio.create_subprocess_exec(
                         *cmd, "--stream", "--approve", approved, "--receipt-dir", str(receipt), *FILES,
                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
@@ -191,6 +193,9 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                                 parts.append(record["text"])
                         if cancel:
                             self.assertEqual(read_receipt(receipt)["state"], "incomplete")
+                            inventory = json.loads(await asyncio.to_thread(subprocess.check_output,
+                                [*cmd[:4], "receipts", str(receipt_store)], timeout=6))
+                            self.assertEqual(inventory["counts"]["incomplete"], 1)
                             status = json.loads(await asyncio.to_thread(subprocess.check_output,
                                 [sys.executable, "-m", "xenteck.cli", "project-tests", "status",
                                  str(receipt), "--observe-docker"], timeout=6))
@@ -208,6 +213,10 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(saved["state"], "cancelled" if cancel else "passed")
                         self.assertEqual(saved["exit_code"], expected["exit_code"])
                         self.assertGreater(saved["observed_utf8_bytes"], 0)
+                        inventory = json.loads(await asyncio.to_thread(subprocess.check_output,
+                            [*cmd[:4], "receipts", str(receipt_store)], timeout=6))
+                        indexed = next(r for r in inventory["receipts"] if r["receipt"] == receipt.name)
+                        self.assertEqual((indexed["state"], indexed["run_id"]), (saved["state"], saved["run_id"]))
                         self.assertEqual(self.containers("--all"), [])
                     finally:
                         if proc.returncode is None:

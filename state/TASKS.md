@@ -39,3 +39,5 @@ X05/X08: Ranked lexical source discovery now handles multi-term identifier and p
 X05: Suffix-filtered ranked source discovery now works through CLI and the read-only broker, with mixed-language path/line evidence. Dependency: validate a separately pinned JS/TS parse-only worker inside real isolation before offering declarations or import analysis.
 
 X05: Ranked citations carry a content digest and the CLI/read-only broker can read a complete pinned source line. JS/TS syntax and imports still need an isolated, pinned parser fixture; Docker is available on CI but no validated parser image is enrolled.
+
+X05/X11: Operators can now list a private approved-test receipt store offline. Next execution dependency: connect reviewed receipt summaries to the local operator workflow without treating a receipt as live process state, authority to retry, or a general terminal session.

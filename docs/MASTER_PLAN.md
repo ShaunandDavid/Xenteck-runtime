@@ -93,3 +93,5 @@ The [capability matrix](CAPABILITY_MATRIX.md) tracks the expanded scope across t
 The mixed-language navigation checkpoint adds read-only suffix filters to ranked search. Actual JavaScript and TypeScript declarations and imports require a separately validated, isolated parse-only backend; lexical filtering does not satisfy that capability.
 
 Exact-line source lookup now binds ranked search citations to a UTF-8 content digest. It does not grant authority or establish semantic or syntax-aware lookup.
+
+The operator terminal checkpoint includes an offline receipt inventory for approved isolated tests. It records terminal, incomplete and unknown receipt states without contacting Docker or granting execution authority. General isolated execution sessions and their operator integration remain open.

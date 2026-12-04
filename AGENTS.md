@@ -22,3 +22,5 @@ Keep the Git rehearsal on generated repositories and file-only transport; never 
 Treat ranked language filters as filename selection, not syntax analysis. Do not load project modules, compiler config, or workspace plugins for source discovery.
 
 Treat source digests as content anchors only; do not reuse them as authorization or quote a failed or clipped line as exact.
+
+Receipt inventories are operator-only local metadata. Keep incomplete or unknown distinct from observed live state and never infer replay authority from a receipt.

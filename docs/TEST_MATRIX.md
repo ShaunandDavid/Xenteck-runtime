@@ -201,3 +201,7 @@ Locked local verification of the language-filter change: 204 tests discovered, 1
 Exact source line fixtures verify the real rank-to-line CLI flow, CRLF and Unicode without clipping, same-length content changes, grants, non-UTF-8/binary and oversized lines, and linked/protected paths. Both earlier language-filter fixtures passed in all-green CI run 47353526573.
 
 Locked local verification: 207 discovered, 163 passed, 44 opt-in skipped and no failures. All three exact-line fixtures passed, including the targeted rerun with the invalid UTF-8 negative.
+
+Receipt inventory fixtures exercise the real CLI without Docker. They verify terminal/incomplete ordering, total counts under a row limit, safe unknowns for missing/damaged/private-mode records, no transcript or backend fields, no file changes, rejection of missing/symlink/nonprivate stores and refusal of an over-limit inventory. The previous line-reader change passed all five CI jobs in 47354955214.
+
+Locked local verification: 210 discovered, 166 passed, 44 opt-in skipped, no failures. The Docker streaming fixture additionally checks offline inventory while a real container is running and after completion/cancellation; verify that opt-in path in CI.

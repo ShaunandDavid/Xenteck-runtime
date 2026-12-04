@@ -79,3 +79,16 @@ uv run --locked xenteck project-tests recipe run ~/xenteck-test-recipes/unit.jso
 ```
 
 Create and preview do not start Docker. An edited source file needs a new preview and approval; a changed workspace identity needs a new recipe. Creation does not overwrite an existing recipe. Docker executable, socket, streaming, and receipts are explicit run options, not stored settings. No shell command, credentials, test code, or snapshot approval is stored in the recipe.
+
+## Review receipts offline
+
+Keep individual receipt directories under a dedicated operator-owned directory with mode 700, outside the workspace. List them without contacting Docker:
+
+```bash
+uv run --locked xenteck project-tests receipts /private/test-receipts --limit 12
+uv run --locked xenteck project-tests status /private/test-receipts/ONE_RECEIPT_NAME
+```
+
+Known receipts appear newest first by recorded start, then by name for ties, followed by unknown receipts. The summary counts cover the entire scanned store even when rows are truncated. A valid start without a result is `incomplete`; a visible child directory with a missing or invalid start, damaged result or invalid privacy settings is `unknown`. Neither means the process is still running. Failed tests and cancellation are recorded terminal outcomes, not missing evidence. Pass `--observe-docker` only to the existing single-receipt status command if you really want a separate read-only backend check.
+
+The offline list accepts 1–24 rows, refuses stores with more than 128 direct entries instead of returning a misleading partial inventory, and reads only immediate, real directories with names matching letters/digits plus dots, underscores or hyphens (up to 64 characters, starting with a letter or digit). It skips symlink directories and unrelated files. The list never reads container bindings, prints output/transcripts, touches receipt bytes or exposes a model/API tool. Private receipt metadata is not independently authenticated and should not be published.
