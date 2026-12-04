@@ -230,6 +230,60 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                             proc.send_signal(signal.SIGINT)
                             await asyncio.wait_for(proc.wait(), 12)
 
+    async def test_reconciles_actual_streamed_pass_and_regression_with_durable_receipts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            project, private = root / "project", root / "private"
+            project.mkdir()
+            private.mkdir(mode=0o700)
+            fixture(project)
+            cli = [sys.executable, "-m", "xenteck.cli", "project-tests"]
+            run = [*cli, "--workspace", str(project), "--image", self.runner.image]
+            approvals = []
+            for scenario, expected in (("baseline", 0), ("regression", 1)):
+                if expected:
+                    (project / FILES[0]).write_text("def add(a, b): return a * b\n")
+                    refused = await asyncio.to_thread(subprocess.run,
+                        [*run, "--stream", "--approve", approvals[0],
+                         "--receipt-dir", str(private / "stale"), *FILES], capture_output=True, timeout=10)
+                    self.assertEqual(refused.returncode, 2, refused.stderr)
+                    self.assertEqual(json.loads(refused.stdout)["type"], "error")
+                    self.assertIn("approval does not match", json.loads(refused.stdout)["message"])
+                    self.assertFalse((private / "stale").exists())
+                    self.assertEqual(self.containers("--all"), [])
+                preview = await asyncio.to_thread(subprocess.check_output, [*run, *FILES], timeout=8)
+                pin = json.loads(preview)["snapshot"]
+                approvals.append(pin)
+                receipt, transcript = private / scenario, private / f"{scenario}.jsonl"
+                transcript.touch(mode=0o600)
+                with transcript.open("wb") as capture:
+                    result = await asyncio.to_thread(subprocess.run,
+                        [*run, "--stream", "--approve", pin, "--receipt-dir", str(receipt), *FILES],
+                        stdout=capture, stderr=subprocess.PIPE, timeout=35)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                events = [json.loads(line) for line in transcript.read_bytes().splitlines()]
+                self.assertEqual(events[-1], {"type": "result", "snapshot": pin, "exit_code": expected})
+                output = "".join(event["text"] for event in events[:-1])
+                self.assertIn("Ran 2 tests", output)
+                if expected:
+                    self.assertIn("FAIL: test_edited_file", output)
+                self.assertEqual("FAILED (failures=1)" in output, bool(expected))
+                reopened = json.loads(await asyncio.to_thread(subprocess.check_output,
+                    [*cli, "verify-stream", str(receipt), str(transcript)], timeout=8))
+                self.assertEqual(reopened, {"status": "stream_matches_receipt",
+                    "receipt_state": "failed" if expected else "passed", "exit_code": expected,
+                    "observed_utf8_bytes": len(output.encode()), "independent_run_identity_verified": False})
+                self.assertEqual(self.containers("--all"), [])
+            compared = json.loads(await asyncio.to_thread(subprocess.check_output,
+                [*cli, "compare-receipts", str(private), "baseline", "regression"], timeout=8))
+            self.assertEqual((compared["run_relation"], compared["snapshot_relation"], compared["outcome_comparison"]),
+                             ("different_run_ids", "different_snapshot", "passed_to_failed"))
+            mismatch = await asyncio.to_thread(subprocess.run,
+                [*cli, "verify-stream", str(private / "baseline"), str(private / "regression.jsonl")],
+                capture_output=True, timeout=8)
+            self.assertEqual((mismatch.returncode, mismatch.stdout), (2, b""))
+            print("Real Python streams matched durable passed/failed receipts; stale approval and crossed stream refused")
+
     async def test_saved_recipe_runs_only_the_approved_snapshot(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

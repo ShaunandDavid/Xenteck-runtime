@@ -55,3 +55,7 @@ Joint Node review/backend evidence passed all five CI jobs in 47420826829 and up
 ## Signed staged Node run
 
 Previous synthetic receipt passed all five CI jobs (run 47423686946) without running a candidate. A separate fixed ESM workflow now builds and verifies the staged image before signing and rechecks the pins at consumption. Sandbox CI must observe exactly one container start after approval, none before or on replay, and 3/3 tests with exit 0. Operator launch and production identity remain disabled.
+
+## Verify captured Python test streams
+
+Signed staged Node CI 47426394138 passed all five jobs on d3b5665c25f85d9fc1f379a204175b4223bc50ae, with one observed Docker start after approval and worker reopen, none on replay, and 3/3 tests. The Python CLI now checks captured JSONL against a saved private receipt. Required sandbox CI must exercise real approved pass and deliberate-failure streams and stale/crossed refusal. Never publish captures or treat identical streams as proof of origin.

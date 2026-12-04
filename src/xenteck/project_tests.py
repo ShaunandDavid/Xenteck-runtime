@@ -288,6 +288,20 @@ def main(argv=None):
     if argv and argv[0] == "recipe":
         from .test_recipe import main as recipe_main
         return recipe_main(argv[1:], runner_type=ProjectTests, launch=main)
+    if argv and argv[0] == "verify-stream":
+        from .stream_receipt import verify_stream
+
+        parser = argparse.ArgumentParser(prog="xenteck project-tests verify-stream",
+                                         description="Match a private JSONL transcript to a saved test receipt")
+        parser.add_argument("receipt_dir")
+        parser.add_argument("transcript")
+        args = parser.parse_args(argv[1:])
+        try:
+            print(json.dumps(verify_stream(args.receipt_dir, args.transcript, max_output=MAX_OUTPUT),
+                             sort_keys=True))
+            return 0
+        except (ValueError, OSError, RecursionError):
+            parser.exit(2, "Could not verify the private stream against the completed receipt.\n")
     if argv and argv[0] == "compare-receipts":
         parser = argparse.ArgumentParser(prog="xenteck project-tests compare-receipts",
                                          description="Compare two recorded test runs offline")

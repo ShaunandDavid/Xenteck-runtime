@@ -137,3 +137,5 @@ The generated Node qualification can now reconcile a fixed candidate and its exa
 A disposable signed receipt rehearsal tests independent synthetic authorization after exact Node binding. It verifies one durable receipt after a ledger reopen without executing the candidate, adding a general launcher, or authenticating a live human.
 
 The fixed synthetic signed staged Node rehearsal connects exact fixture, Docker context and immutable executed image to an independently signed proposal and a reopened durable queue. It requires matching TAP and independently observed Docker start evidence; production Vault and operator launch remain distinct.
+
+Operators can verify a private captured Python test stream against a completed local receipt without replay or daemon access. This checks exact output bytes and terminal snapshot/outcome; origin and production authorization remain independent concerns.

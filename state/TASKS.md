@@ -83,3 +83,5 @@ X05: Required Docker CI independently verified fixed Node enrollment. Implemente
 X05/X10: Real Docker joint binding passed CI. A separate synthetic signature and reopened SQLite worker now gate a fixed receipt; wrong, stale or replayed evidence does not produce one. Next: verify signed receipt CI, then select the next practical isolated execution or operator workflow. No live authority or operator Node execution is exposed.
 
 X05/X10: Verified one synthetic receipt in Docker CI (run 47423686946), without candidate execution. Added a separate signed staged ESM execution rehearsal with exact staged image binding, reopened SQLite, and Docker event correlation. Require real CI evidence before calling this path integration-tested. No operator launcher, live authorization, or Vault acceptance.
+
+X05/X10: Required CI run 47426394138 verified the exact signed staged Node fixture (3/3, one observed start after approval, none on replay). Added offline comparison of captured Python JSONL with a private receipt, plus a required real pass/regression rehearsal. Verify the Python CI outcome before promoting it to integration-tested.

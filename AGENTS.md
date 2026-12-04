@@ -64,3 +64,5 @@ Keep joint Node binding limited to fixed generated candidates. A matching review
 Keep signed Node rehearsal principals, keys, receipts and state synthetic and temporary. The approved follow-up is a fixed receipt only; never route this handler into runtime or live ingress.
 
 Keep signed staged Node execution restricted to the committed synthetic workload and its actual immutable image. Recheck exact context, review, workspace and Docker identity on consumption; treat daemon events as local CI evidence only.
+
+Treat captured test streams and receipts as private. Verification checks exact observed output and the terminal result offline; it cannot prove which invocation produced identical contents or grant permission to run.

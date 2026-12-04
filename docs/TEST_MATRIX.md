@@ -288,3 +288,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Signed staged Node execution
 
 `test_node_signed_staged.py` checks the real Ed25519 and SQLite handoff with doubled Docker operations, rejects changed staged bytes before launch and rejects missing, early, duplicate, replay or wrong-image start evidence. Required sandbox CI must publish `fixture-node-signed-staged`: one Docker start inside the approved worker's execution window, no observed start before approval or on replay, and 3/3 TAP tests with exit 0. The receipt-only artifact remains a separate check.
+
+## Captured Python stream and receipt reconciliation
+
+`test_stream_receipt.py` checks exact output agreement across chunk boundaries and Unicode; rejects changed output, snapshots, exits, trailing records, duplicate keys, links, public files, oversized input and incomplete receipts. Required sandbox CI runs two real streamed Python snapshots (pass then one deliberate failure), refuses the old approval with no receipt, reopens and compares both records, and refuses a crossed transcript. The CI check requires the generated fixture's success line and does not upload transcripts.

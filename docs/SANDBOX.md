@@ -80,6 +80,16 @@ uv run --locked xenteck project-tests recipe run ~/xenteck-test-recipes/unit.jso
 
 Create and preview do not start Docker. An edited source file needs a new preview and approval; a changed workspace identity needs a new recipe. Creation does not overwrite an existing recipe. Docker executable, socket, streaming, and receipts are explicit run options, not stored settings. No shell command, credentials, test code, or snapshot approval is stored in the recipe.
 
+## Verify a captured test stream
+
+Capture stdout from your existing `--stream --receipt-dir` invocation in a new private file in a dedicated directory outside the workspace. Set `umask 077` before redirecting stdout. After it exits, check the capture against its receipt:
+
+```bash
+uv run --locked xenteck project-tests verify-stream ~/xenteck-runs/run-001 ~/xenteck-runs/run-001.jsonl
+```
+
+The verifier reads, but does not modify, either record. It checks the exact ordered decoded text, its byte count, the approved snapshot and terminal exit code. A failing test run can still have a matching stream; the command distinguishes those two results. Cancellation, errors, truncated streams, changed contents and missing terminal results are not verifiable. It never prints the captured output, asks Docker, or asserts that two identical streams came from the same invocation. Don't publish either record.
+
 ## Review receipts offline
 
 Keep individual receipt directories under a dedicated operator-owned directory with mode 700, outside the workspace. List them without contacting Docker:
