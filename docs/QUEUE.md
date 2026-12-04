@@ -31,8 +31,8 @@ uv run --locked xenteck --db "$db" --workspace "$work" recurring work-once
 uv run --locked xenteck --db "$db" --workspace "$work" recurring inspect "$schedule_id"
 ```
 
-For an explicitly configured local PostgreSQL ledger, first apply the additive v6
-migration with `xenteck --postgres migrate` and use `--postgres` instead of the `--db` option in each command. The standard local `XENTECK_POSTGRES_DSN` is read from the
+For an explicitly configured local PostgreSQL ledger, first apply the current schema
+migrations with `xenteck --postgres migrate` and use `--postgres` instead of the `--db` option in each command. The standard local `XENTECK_POSTGRES_DSN` is read from the
 operator environment, never a CLI argument. PostgreSQL uses the existing short
 transaction lock; ordinary workers still cannot claim the fixture.
 

@@ -11,6 +11,8 @@ from .ledger import Conflict
 
 MAX_MEMORY = 16_384
 MAX_EXPORT_NOTES = 100
+JOB_HISTORY_INDEX = """CREATE INDEX IF NOT EXISTS job_task_history
+                       ON job(task_id, due DESC, id DESC)"""
 MEMORY_NAMESPACE_SQL = '''CREATE INDEX IF NOT EXISTS memory_workspace_scope
                          ON memory(workspace,scope,created DESC,id)'''
 
@@ -32,6 +34,7 @@ class State:
                 max_attempts INT NOT NULL, state TEXT NOT NULL DEFAULT 'PENDING');
             CREATE INDEX IF NOT EXISTS due_job ON job(state, due);
             """)
+            db.execute(JOB_HISTORY_INDEX)
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='memory_workspace_scope'").fetchone():
                 return
 

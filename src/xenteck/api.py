@@ -14,6 +14,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .cli import build_runtime, status
 from .ledger import Conflict, TERMINAL
 from .inbox import Inbox, MAX_BODY
+from .state import State
+from .task_history import page as task_history_page
 from .workspace import Workspace
 from .workflow import Node, Workflow
 
@@ -66,6 +68,7 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
     if not token or len(token) < 32:
         raise ValueError("configure a randomly generated operator token of 32 or more characters")
     ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn)
+    State(ledger)  # History includes redacted queue metadata.
     if (workflow_root is None) != (workflow_profiles is None):
         raise ValueError("configure both workflow workspaces and profiles")
     graph = Workflow(ledger, workflow_root, workflow_profiles) if workflow_root is not None else None
@@ -116,6 +119,19 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
     @app.get("/tasks")
     def list_tasks():
         return ledger.list(workspace=engine.workspace)
+
+    @app.get("/task-history")
+    def task_history(request: Request):
+        permitted = {"task_prefix", "profile", "state", "created_since", "cursor", "limit"}
+        pairs = request.query_params.multi_items()
+        keys = {key for key, _ in pairs}
+        if not keys <= permitted or len(keys) != len(pairs):
+            raise HTTPException(422, "invalid or repeated history filter")
+        try:
+            return task_history_page(ledger, workspace=engine.workspace, secret=token.encode(),
+                                     **dict(pairs))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @app.post("/tasks", status_code=201)
     async def start(request: Request):

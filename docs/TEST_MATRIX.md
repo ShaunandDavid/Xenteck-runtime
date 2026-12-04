@@ -334,3 +334,13 @@ These tests refuse a foreign workspace, nonlocal settings and ambient service
 and host-address overrides. The latter do not create a schedule. Branch CI requires a real
 migration and race success line. The local cloud executor refused pgserver's Unix
 socket during startup; the live tests depend on CI.
+
+## Searchable task and queue history
+
+`test_task_history.py` opens an authenticated ASGI app against SQLite and,
+when enabled in the PostgreSQL CI job, a separate disposable PostgreSQL ledger.
+It checks scoped filters, sensitive-field omission, stable tied timestamps and
+keyset paging after reopening. Cursor reuse across workspace, token or filters,
+unknown/repeated parameters and excess page size are denied. The mobile-width
+Chromium console case drives 13 generated tasks through paging, lock/reopen, exact
+ID search and existing task detail without displaying prompt text in search.

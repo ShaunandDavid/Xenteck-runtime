@@ -199,3 +199,12 @@ existing transaction-scoped ledger lock across connections, including the read o
 the prior slot and the task, job, audit and cursor writes. No separate timer table
 worker, daemon, provider or permission system is introduced. The dedicated worker
 continues to reject every other profile, even in the same workspace.
+
+## Read-only operator task history
+
+Keep the existing task inspector and audit separate from search. Query the newest
+tasks in the authenticated server's exact workspace with a keyset of creation time
+and task ID. A cursor bound to token, workspace and filters preserves the ordering
+and time cutoff across restarts; it does not grant access or freeze changing task
+states. The additive v7 migration indexes the task scope and the latest queue
+record lookup without copying prompts or audit bodies.

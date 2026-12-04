@@ -7,6 +7,8 @@ from uuid import uuid4
 
 TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
 LIVE_REVIEW_SCOPE = "review:live"
+HISTORY_INDEX = """CREATE INDEX IF NOT EXISTS task_workspace_history
+                   ON task(workspace, created DESC, id DESC)"""
 TRANSITIONS = {
     "NEW": {"PLANNING", "CANCELLED"},
     "PLANNING": {"RUNNING", "FAILED", "CANCELLED"},
@@ -44,6 +46,7 @@ class Ledger:
               task_id TEXT NOT NULL REFERENCES task(id), operation TEXT NOT NULL, expires REAL NOT NULL,
               actor TEXT, decision TEXT, consumed INT NOT NULL DEFAULT 0, PRIMARY KEY(task_id, operation));
             """)
+            db.execute(HISTORY_INDEX)
 
     def connect(self):
         db = sqlite3.connect(self.path, isolation_level=None, timeout=5)

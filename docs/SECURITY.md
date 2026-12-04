@@ -136,3 +136,9 @@ and host-address overrides are refused. Both use the exact workspace identity. T
 tools, no user prompt, no configurable model and no connector. Approval of its finite
 window is not a Vault grant. Scope and expiry checks assume a trusted local clock and
 operator account; pause and cancellation stop later enqueues, not already created jobs.
+
+Operator task history uses the existing local bearer and host checks. Workspace
+identity is never accepted from the request, including on later pages. An opaque,
+filter-bound cursor is a pagination guard, not standalone authorization. The
+projection omits raw task text, audit payloads, approval details, workspace paths,
+worker leases and credentials. It is not a public activity endpoint.

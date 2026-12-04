@@ -8,6 +8,8 @@ const STARTER=JSON.stringify([
   {label:'summary',prompt:'Read both child artifacts.',profile:'summarizer',depends_on:['part-a','part-b']},
 ],null,2);
 const FINAL=new Set(['COMPLETE','FAILED','CANCELLED','BLOCKED']);
+const HISTORY_STATES=['NEW','PLANNING','RUNNING','WAITING_APPROVAL','WAITING_CHILD','RETRY_WAIT','VERIFYING','COMPLETE','FAILED','CANCELLED'];
+const emptyFilters={task_prefix:'',profile:'',state:''};
 const short=id=>id?.slice(0,8);
 const url=(category,id)=>'/' + category + '/' + encodeURIComponent(id);
 const taskName=state=>state?.toLowerCase().replaceAll('_',' ')||'unknown';
@@ -23,6 +25,8 @@ function App(){
   const [error,setError]=useState('');
   const [tab,setTab]=useState('tasks');
   const [items,setItems]=useState([]);
+  const [filters,setFilters]=useState(emptyFilters);
+  const [history,setHistory]=useState(null);
   const [workflows,setWorkflows]=useState({available:false,items:[]});
   const [selection,setSelection]=useState(null);
   const [view,setView]=useState(null);
@@ -57,9 +61,19 @@ function App(){
   function switchTab(next){
     setTab(next);setSelection(null);setView(null);setAudit([]);setAuditTitle('');setConfirm('');
   }
+  function historyPage(selected,cursor=''){
+    void execute(async()=>{
+      const query=new URLSearchParams({limit:'12'});
+      for(const [name,value] of Object.entries(selected))if(value.trim())query.set(name,value.trim());
+      if(cursor)query.set('cursor',cursor);
+      const result=await json('/task-history?'+query.toString());
+      setHistory({...result,filters:selected,older:Boolean(cursor)});
+      setSelection(null);setView(null);setAudit([]);setAuditTitle('');setConfirm('');
+    });
+  }
   function logout(){
     setSecret('');setToken('');setItems([]);setWorkflows({available:false,items:[]});setError('');
-    setPrompt('');setPlan('');setWrite(false);switchTab('tasks');
+    setPrompt('');setPlan('');setWrite(false);setFilters(emptyFilters);setHistory(null);switchTab('tasks');
   }
   function enter(e){
     e.preventDefault();
@@ -188,13 +202,42 @@ function App(){
           </section>}
           <section className="panel queue">
             <p className="eyebrow">{tab==='tasks'?'TASK HISTORY':'WORKFLOW HISTORY'}</p>
-            {(tab==='tasks'?items:workflows.items).map(item=><button key={item.id}
+            {tab==='tasks'&&<form aria-label="Search task history" onSubmit={e=>{e.preventDefault();historyPage(filters)}}>
+              <label htmlFor="history-id">Task ID prefix</label>
+              <input id="history-id" value={filters.task_prefix} maxLength={32} autoComplete="off"
+                onChange={e=>setFilters({...filters,task_prefix:e.target.value.toLowerCase()})} placeholder="At least 4 hexadecimal characters" />
+              <label htmlFor="history-profile">Profile</label>
+              <input id="history-profile" value={filters.profile} maxLength={64} autoComplete="off"
+                onChange={e=>setFilters({...filters,profile:e.target.value})} placeholder="Any profile" />
+              <label htmlFor="history-state">Task state</label>
+              <select id="history-state" value={filters.state} onChange={e=>setFilters({...filters,state:e.target.value})}>
+                <option value="">Any state</option>
+                {HISTORY_STATES.map(state=><option value={state} key={state}>{taskName(state)}</option>)}
+              </select>
+              <div className="actions">
+                <button disabled={busy}>Search history</button>
+                {history&&<button type="button" disabled={busy} onClick={()=>{setHistory(null);setFilters(emptyFilters)}}>Clear search</button>}
+              </div>
+            </form>}
+            {(tab==='tasks'?(history?.items??items):workflows.items).map(item=><button key={item.id}
               className={'row '+(selection?.key===item.id?'current':'')} disabled={busy}
+              aria-label={tab==='tasks'?'Open task '+item.id:undefined}
               onClick={()=>execute(()=>show(tab,item.id))}>
-              <code>{short(item.id)}</code>
+              <span className="history-label"><code>{short(item.id)}</code>
+                {tab==='tasks'&&history&&<>
+                  <small>{item.profile} · {item.turns} turns
+                    {item.queue_state&&' · queue '+taskName(item.queue_state)+' ('+item.queue_attempts+' attempts)'}</small>
+                  <small>{new Date(item.created*1000).toLocaleString()}</small>
+                </>}
+              </span>
               {tab==='tasks'?<Badge state={item.state}/>:<span>{item.nodes} nodes{item.cancelled?' · cancelled':''}</span>}
             </button>)}
-            {!(tab==='tasks'?items:workflows.items).length&&<p className="muted">Nothing in this workspace yet.</p>}
+            {!(tab==='tasks'?(history?.items??items):workflows.items).length&&
+              <p className="muted">{tab==='tasks'&&history?'No matching tasks in this workspace.':'Nothing in this workspace yet.'}</p>}
+            {tab==='tasks'&&history&&<div className="actions">
+              {history.older&&<button disabled={busy} onClick={()=>historyPage(history.filters)}>Newest results</button>}
+              {history.next&&<button disabled={busy} onClick={()=>historyPage(history.filters,history.next)}>Older results</button>}
+            </div>}
           </section>
         </aside>
         <div>

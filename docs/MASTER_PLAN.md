@@ -161,3 +161,10 @@ The fixed operator-ticked schedule now also targets local PostgreSQL through a
 versioned additive migration and the existing ledger transaction lock. A continuous
 service and general authorized recurring work remain open; no inference or privileged
 actions are enrolled by the schedule.
+
+## Searchable operator task history
+
+The authenticated localhost console now provides bounded search and stable
+pagination of task and queue metadata for the selected workspace. Search does
+not expose prompts, tool or audit payloads, approvals, or worker leases. Broader
+activity search and physical-device acceptance remain release dependencies.

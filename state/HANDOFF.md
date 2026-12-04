@@ -98,3 +98,11 @@ lease and transaction rules. Required branch CI tests the actual v5 upgrade, two
 independent tick clients and a separately reopened worker, while preserving an
 ordinary queue record. The cloud executor cannot open the local fixture Unix
 socket; do not mark the new PostgreSQL path verified until that CI evidence exists.
+
+## Workspace-scoped task history
+
+PostgreSQL recurrence passed all five jobs in CI 47449108503, including a real
+migration, independent tick-client race and one separate worker completion.
+Task history adds exact workspace-filtered summaries to the authenticated
+operator API and console. SQLite API scenarios passed locally. Verify actual
+Chromium interaction and PostgreSQL history queries in this branch's CI.

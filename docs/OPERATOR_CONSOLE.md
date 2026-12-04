@@ -34,3 +34,20 @@ npx playwright test tests/review.spec.js
 This starts a disposable loopback-only test service, not a provider profile in your live runtime. It starts a known pricing task, confirms the exact pending patch, locks the console, closes that browser context, and unlocks in a fresh phone-sized Chromium context. The operator approves each exact patch separately and resumes. An independent test witness reads both actual fixture files and the persisted audit: neither edit happened before approval, both final files match, unrelated files stayed unchanged, and exactly one completion was recorded. CI publishes that witness under `fixture-browser-review`.
 
 The browser is emulated. A desktop Chromium run does not establish physical Android-to-Windows, private routing, or cellular access. This fixture does not open a remote listener or simulate an API/server restart.
+
+## Find a past task
+
+Under **Task history**, search by the first four or more characters of its ID,
+profile, or state. A blank search pages through the current workspace. Results
+show when the task was created, its current state and turn count, and the latest
+queue record if one exists. Select a task to open its existing inspector. Use
+**Older results** to continue with the same filters.
+
+The authenticated `GET /task-history` route additionally accepts `created_since`
+(whole Unix seconds), `limit` (1–50), and its own `cursor`. Results are ordered by
+creation time and task ID. For a given search, newer tasks are excluded from later
+pages, but state and queue metadata are current and can change between requests.
+Only the configured server workspace is searched. This route never returns task
+instructions, audit payloads, answers, approval details or worker leases. No search
+state is stored in the browser. On PostgreSQL, apply the current schema migrations
+before opening the console.
