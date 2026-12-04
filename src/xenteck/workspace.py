@@ -9,7 +9,7 @@ import stat
 from uuid import uuid4
 
 from .policy import ToolSpec
-from .python_navigation import python_imports, python_symbols
+from .python_navigation import python_imports, python_symbols, python_uses
 from .source_discovery import grep_directory, list_directory
 from .source_line import source_line
 from .source_page import text_page
@@ -166,6 +166,9 @@ class Workspace:
 
     async def python_imports(self, path):
         return await python_imports(self, path)
+
+    async def python_uses(self, directory, name):
+        return await python_uses(self, directory, name)
 
     async def rank_source(self, directory, query, language=None):
         return await rank_source(self, directory, query, language)

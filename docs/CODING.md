@@ -100,3 +100,13 @@ PYTHONPATH=src uv run --offline --locked --no-sync python -m scripts.polyglot_re
 The fixture ranks file matches in both languages, opens lines by exact digest, and verifies a Python declaration and import. A prepared parser enrollment, passed via `--enrollment /private/parser/parser.json`, also checks the TSX declaration and import in isolation. Without that option, the JSON explicitly marks the TS parser as not run. The rehearsal verifies stale drafts, linked files and hidden neighbors are denied without opening anything outside its own workspace.
 
 For a real operator search, add `--sha256` to `source syntax` with the digest from the ranked hit. The CLI refuses a mismatch before starting the parser so a source edit cannot silently change which bytes a citation refers to.
+
+## Find Python symbol uses
+
+```bash
+uv run --locked xenteck source --workspace ./project uses calculate --directory src
+```
+
+Search one Python identifier across visible Python files and stubs. Results list direct calls and other reads, separating bare names from attributes, with a relative path, one-based line, one-based UTF-8 byte column at the **start of the expression**, and the file SHA-256. The existing `source line` command can open that line using the digest; it refuses after the file changes.
+
+These are unresolved candidates. Shadowed names and unrelated receiver objects can match the same identifier. The query does not follow aliases, evaluate strings or comments, resolve dynamic calls, inspect project settings, or execute source. Scanning is bounded; check `truncated` and `skipped_unparseable` before treating an empty result as meaningful. Narrow the directory if needed. This command is local and operator-only.

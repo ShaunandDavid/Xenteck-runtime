@@ -139,3 +139,5 @@ A disposable signed receipt rehearsal tests independent synthetic authorization 
 The fixed synthetic signed staged Node rehearsal connects exact fixture, Docker context and immutable executed image to an independently signed proposal and a reopened durable queue. It requires matching TAP and independently observed Docker start evidence; production Vault and operator launch remain distinct.
 
 Operators can verify a private captured Python test stream against a completed local receipt without replay or daemon access. This checks exact output bytes and terminal snapshot/outcome; origin and production authorization remain independent concerns.
+
+The operator can locate bounded Python AST read/call candidates and open a line against its observed file digest. These are explicitly unresolved hints; import resolution and broader language-server support remain separate.

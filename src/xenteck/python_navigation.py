@@ -1,6 +1,9 @@
 """Read-only Python declaration and import navigation; source is never executed."""
 import ast
 from contextlib import closing
+from hashlib import sha256
+from keyword import iskeyword
+from unicodedata import normalize
 
 from .source_discovery import _MAX_DEPTH, _MAX_FILES, _Scan, _directory, _walk_files
 
@@ -75,4 +78,59 @@ async def python_imports(workspace, path):
                 entry["as"] = item.asname
             if not scan.push(entry):
                 return scan.report()
+    return scan.report()
+
+
+def _use_sites(tree, name):
+    """Yield visible AST read candidates, without resolving imports or bindings."""
+    pending = [(tree, None)]
+    sites = []
+    while pending:
+        node, parent = pending.pop()
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id == name:
+            kind = "name"
+        elif isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load) and node.attr == name:
+            kind = "attribute"
+        else:
+            kind = None
+        if kind:
+            role = "call" if isinstance(parent, ast.Call) and parent.func is node else "read"
+            sites.append((node.lineno, node.col_offset + 1, kind, role))
+        pending.extend((child, node) for child in ast.iter_child_nodes(node))
+    return sorted(sites)
+
+
+async def python_uses(workspace, directory, name):
+    if not isinstance(name, str) or len(name) > 100 or not name.isidentifier():
+        raise ValueError("supply one Python identifier")
+    name = normalize("NFKC", name)
+    if len(name) > 100 or iskeyword(name):
+        raise ValueError("supply one non-keyword Python identifier")
+    scan = _Scan("candidates", analysis="unresolved_ast_uses", skipped_unparseable=False)
+    remaining = _MAX_FILES
+    with _directory(workspace, directory) as (fd, base), closing(_walk_files(scan, fd, base)) as paths:
+        for parent, filename, path in paths:
+            if not filename.endswith((".py", ".pyi")):
+                continue
+            if not remaining:
+                scan.truncated = True
+                break
+            remaining -= 1
+            try:
+                text = workspace._read(parent, filename)
+            except (OSError, ValueError):
+                scan.extra["skipped_unparseable"] = True
+                continue
+            tree = _parse(text)
+            if tree is None:
+                scan.extra["skipped_unparseable"] = True
+                continue
+            uses = _use_sites(tree, name)
+            if not uses:
+                continue
+            pin = sha256(text.encode("utf-8")).hexdigest()
+            for line, column, kind, role in uses:
+                if not scan.push({"path": path, "line": line, "expression_byte_column": column,
+                                  "kind": kind, "role": role, "sha256": pin}):
+                    return scan.report()
     return scan.report()

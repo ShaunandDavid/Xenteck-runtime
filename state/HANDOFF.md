@@ -59,3 +59,7 @@ Previous synthetic receipt passed all five CI jobs (run 47423686946) without run
 ## Verify captured Python test streams
 
 Signed staged Node CI 47426394138 passed all five jobs on d3b5665c25f85d9fc1f379a204175b4223bc50ae, with one observed Docker start after approval and worker reopen, none on replay, and 3/3 tests. The Python CLI now checks captured JSONL against a saved private receipt. Required sandbox CI must exercise real approved pass and deliberate-failure streams and stale/crossed refusal. Never publish captures or treat identical streams as proof of origin.
+
+## Python use navigation
+
+Python stream reconciliation CI 47429747738 passed all five jobs, including real pass/regression match, stale approval and crossed transcript rejection. The operator source CLI now lists unresolved Python name and attribute uses and can reopen exact lines using the reported SHA-256. Restricted reads and model/API scope are unchanged.

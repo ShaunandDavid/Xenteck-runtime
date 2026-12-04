@@ -292,3 +292,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Captured Python stream and receipt reconciliation
 
 `test_stream_receipt.py` checks exact output agreement across chunk boundaries and Unicode; rejects changed output, snapshots, exits, trailing records, duplicate keys, links, public files, oversized input and incomplete receipts. Required sandbox CI runs two real streamed Python snapshots (pass then one deliberate failure), refuses the old approval with no receipt, reopens and compares both records, and refuses a crossed transcript. The CI check requires the generated fixture's success line and does not upload transcripts.
+
+## Bounded Python use candidates
+
+`test_python_uses.py` runs the real operator source CLI and confined workspace query against generated source and stubs: call/read and name/attribute distinctions, ambiguity, UTF-8 expression columns, digest-pinned line opening and stale refusal, hidden and linked paths, invalid queries and input/output caps. A source module raises if executed and never runs. No interpreter import resolution, network, or Docker is needed.

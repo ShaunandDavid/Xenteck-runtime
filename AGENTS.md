@@ -66,3 +66,5 @@ Keep signed Node rehearsal principals, keys, receipts and state synthetic and te
 Keep signed staged Node execution restricted to the committed synthetic workload and its actual immutable image. Recheck exact context, review, workspace and Docker identity on consumption; treat daemon events as local CI evidence only.
 
 Treat captured test streams and receipts as private. Verification checks exact observed output and the terminal result offline; it cannot prove which invocation produced identical contents or grant permission to run.
+
+Python use candidates are parse-only navigation hints. Preserve confined reads, label unresolved matches, and recheck a location's source digest before showing its line.

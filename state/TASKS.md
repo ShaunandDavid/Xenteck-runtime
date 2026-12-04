@@ -85,3 +85,5 @@ X05/X10: Real Docker joint binding passed CI. A separate synthetic signature and
 X05/X10: Verified one synthetic receipt in Docker CI (run 47423686946), without candidate execution. Added a separate signed staged ESM execution rehearsal with exact staged image binding, reopened SQLite, and Docker event correlation. Require real CI evidence before calling this path integration-tested. No operator launcher, live authorization, or Vault acceptance.
 
 X05/X10: Required CI run 47426394138 verified the exact signed staged Node fixture (3/3, one observed start after approval, none on replay). Added offline comparison of captured Python JSONL with a private receipt, plus a required real pass/regression rehearsal. Verify the Python CI outcome before promoting it to integration-tested.
+
+X05: CI 47429747738 passed the real matched Python pass/failure streams and stale/crossed refusal. Added a bounded unresolved Python use query with per-match source pins, as an operator-only code navigation step. Follow with precise import-aware navigation or another coding/day-to-day operator gap, without weakening workspace controls.

@@ -14,6 +14,9 @@ def main(argv=None):
     symbols = commands.add_parser("symbols", help="Find Python class/function declarations")
     symbols.add_argument("name")
     symbols.add_argument("--directory", default=".")
+    uses = commands.add_parser("uses", help="Find unresolved Python name and attribute reads")
+    uses.add_argument("name")
+    uses.add_argument("--directory", default=".")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
     line = commands.add_parser("line", help="Read one complete line pinned to a source SHA-256")
@@ -39,6 +42,8 @@ def main(argv=None):
         workspace = Workspace(args.workspace)
         if args.command == "symbols":
             result = asyncio.run(workspace.python_symbols(args.directory, args.name))
+        elif args.command == "uses":
+            result = asyncio.run(workspace.python_uses(args.directory, args.name))
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
         elif args.command == "line":
