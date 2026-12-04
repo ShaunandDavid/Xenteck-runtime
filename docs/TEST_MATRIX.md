@@ -209,3 +209,7 @@ Locked local verification: 210 discovered, 166 passed, 44 opt-in skipped, no fai
 Textual Pilot tests verify the optional Test runs tab, recorded pass/incomplete/unknown/cancelled presentation, updates on F5 but not normal dashboard refresh, omission of transcript/digest fields, and refusal of public, linked or workspace-overlapping stores. Prior CI 47357451225 verified the CLI inventory against real Docker run receipts while running, after normal completion, and after cancellation.
 
 Locked local verification: 213 discovered, 169 passed, 44 opt-in skipped, no failures. All eight targeted terminal cockpit tests passed.
+
+Receipt comparison CLI fixtures verify equivalence and change using independently recomputed snapshot inputs, pass/fail direction, copied/contradictory IDs, incomplete and unreadable records, denied traversal, no content disclosure and byte-invariant receipt files. Docker CI additionally exercises comparing a real pass to a real regression after a fixture edit. Prior CI 47359954374 verified all three new cockpit receipt tests.
+
+Locked local verification: 215 discovered, 171 passed, 44 opt-in skipped, no failures. All five targeted receipt review tests passed. Real Docker comparison awaits the sandbox CI job.

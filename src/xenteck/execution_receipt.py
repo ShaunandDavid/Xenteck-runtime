@@ -128,6 +128,53 @@ def _review_time(value):
     return datetime.fromisoformat(value)
 
 
+def _review_row(root, name):
+    receipt = read_receipt(root / name)
+    if not isinstance(receipt["run_id"], str) or not isinstance(receipt["snapshot"], str):
+        raise ValueError("invalid receipt identity")
+    started = _review_time(receipt["started_at"])
+    state = receipt["state"]
+    row = {"receipt": name, "run_id": receipt["run_id"], "started_at": receipt["started_at"], "state": state}
+    if state != "incomplete":
+        _review_time(receipt["ended_at"])
+        row.update(ended_at=receipt["ended_at"], exit_code=receipt["exit_code"])
+    return started, row, receipt["snapshot"]
+
+
+def compare_receipts(path, before, after):
+    """Compare two local records, not backend state or isolated test causation."""
+    if before == after or not all(_RECEIPT_NAME.fullmatch(name) for name in (before, after)):
+        raise ValueError("choose two distinct immediate receipt names")
+    root = Path(path).absolute()
+    _private_dir(root)
+
+    def select(name):
+        try:
+            _, row, snapshot = _review_row(root, name)
+            return row, snapshot
+        except (OSError, ValueError, RecursionError):
+            return {"receipt": name, "state": "unknown"}, None
+
+    left, left_snapshot = select(before)
+    right, right_snapshot = select(after)
+    relation = "unknown"
+    records = "unknown"
+    outcome = "not_comparable"
+    if left_snapshot is not None and right_snapshot is not None:
+        relation = "same_snapshot" if left_snapshot == right_snapshot else "different_snapshot"
+        if left["run_id"] == right["run_id"]:
+            records = "same_run_id"
+            if relation != "same_snapshot":
+                relation = "conflicting_records"
+        else:
+            records = "different_run_ids"
+            states = (left["state"], right["state"])
+            if all(state in {"passed", "failed"} for state in states):
+                outcome = "same_test_result" if states[0] == states[1] else "_to_".join(states)
+    return {"source": "local_receipts_only", "before": left, "after": right, "run_relation": records,
+            "snapshot_relation": relation, "outcome_comparison": outcome}
+
+
 def review_receipts(path, limit=12):
     """Inventory a dedicated private receipt directory without asking Docker."""
     if type(limit) is not int or not 1 <= limit <= _INDEX_ROW_LIMIT:
@@ -146,18 +193,9 @@ def review_receipts(path, limit=12):
         try:
             if not item.is_dir(follow_symlinks=False):
                 continue
-            receipt = read_receipt(root / item.name)
-            if not isinstance(receipt["run_id"], str):
-                raise ValueError("invalid receipt run ID")
-            started = _review_time(receipt["started_at"])
-            state = receipt["state"]
-            row = {"receipt": item.name, "run_id": receipt["run_id"],
-                   "started_at": receipt["started_at"], "state": state}
-            if state != "incomplete":
-                _review_time(receipt["ended_at"])
-                row.update(ended_at=receipt["ended_at"], exit_code=receipt["exit_code"])
+            started, row, _ = _review_row(root, item.name)
             known.append((started, item.name, row))
-            counts[state] += 1
+            counts[row["state"]] += 1
         except (OSError, ValueError, RecursionError):
             unknown.append({"receipt": item.name, "state": "unknown"})
             counts["unknown"] += 1

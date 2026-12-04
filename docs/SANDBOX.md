@@ -92,3 +92,13 @@ uv run --locked xenteck project-tests status /private/test-receipts/ONE_RECEIPT_
 Known receipts appear newest first by recorded start, then by name for ties, followed by unknown receipts. The summary counts cover the entire scanned store even when rows are truncated. A valid start without a result is `incomplete`; a visible child directory with a missing or invalid start, damaged result or invalid privacy settings is `unknown`. Neither means the process is still running. Failed tests and cancellation are recorded terminal outcomes, not missing evidence. Pass `--observe-docker` only to the existing single-receipt status command if you really want a separate read-only backend check.
 
 The offline list accepts 1–24 rows, refuses stores with more than 128 direct entries instead of returning a misleading partial inventory, and reads only immediate, real directories with names matching letters/digits plus dots, underscores or hyphens (up to 64 characters, starting with a letter or digit). It skips symlink directories and unrelated files. The list never reads container bindings, prints output/transcripts, touches receipt bytes or exposes a model/API tool. Private receipt metadata is not independently authenticated and should not be published.
+
+## Compare two recorded test runs
+
+```bash
+uv run --locked xenteck project-tests compare-receipts /private/test-receipts baseline-run candidate-run
+```
+
+Supply two distinct immediate receipt names from a single private store. The results show each receipt's recorded outcome and whether the recorded snapshot is the same or different. Snapshot identity covers the selected file digests, workspace identity, fixed runner, pinned image and timeout. A different snapshot does not identify which input changed. The command reports pass/fail transitions only for two distinct recorded run IDs with actual pass/fail outcomes. Missing, invalid or linked receipts are unknown, incomplete runs have no saved result, and copied receipts with the same run ID are not a repeat. A conflicting snapshot for the same run ID is flagged separately. The order comes from your arguments, not inferred chronology.
+
+A pass/fail change alone does not tell you what caused it. This is local receipt metadata, not reproducibility certification, backend state, approval or a retry. It reads only two selected receipt directories, displays no transcript or backend identifiers, and does not scan or modify the store.

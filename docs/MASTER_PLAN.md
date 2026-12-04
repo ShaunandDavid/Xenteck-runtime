@@ -97,3 +97,5 @@ Exact-line source lookup now binds ranked search citations to a UTF-8 content di
 The operator terminal checkpoint includes an offline receipt inventory for approved isolated tests. It records terminal, incomplete and unknown receipt states without contacting Docker or granting execution authority. General isolated execution sessions and their operator integration remain open.
 
 The local cockpit can show recorded isolated-test outcomes from an explicit private receipt store, independently of the model and Docker. General isolated terminal sessions and live operator streaming remain open.
+
+Operators can compare recorded isolated test results against opaque snapshot identity without querying a backend. Comparison alone is not controlled reproducibility evidence and says nothing about the cause of an outcome change.

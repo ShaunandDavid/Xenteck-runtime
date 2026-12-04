@@ -130,3 +130,5 @@ Use the digest of the already-read UTF-8 bytes for each ranked hit. The exact-li
 For receipt review use a bounded offline inventory of a dedicated operator-owned parent, not Docker-wide discovery or scheduler reconstruction. Report incomplete and unknown separately from recorded terminal states; do not turn local receipt contents into authority. Refuse oversize stores without claiming they were inventoried, and keep recovery actions explicit.
 
 The local cockpit uses the existing bounded receipt inventory on explicit tab open or F5 rather than a background watcher. It rejects paths inside, above, or linked into the selected workspace. Keep process observation in the separate single-receipt CLI path; these summaries are neither task audit entries nor backend state.
+
+Compare recorded runs using the full approved snapshot digest as opaque identity. Separate snapshot equality, distinct recorded run IDs and observed test outcomes. Do not label differing snapshots as code changes, attribute pass/fail transitions to any particular file, or interpret receipt history as backend state or authority.

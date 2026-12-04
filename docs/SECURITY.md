@@ -76,3 +76,5 @@ Digest-pinned line reads stay inside the existing read scope. A mismatch reveals
 The operator-only receipt list reads a selected private directory's immediate real children. It does not follow linked receipt directories, inspect container bindings, contact Docker or move files. Unknown receipts reveal no payload. A recorded receipt is local metadata, not proof of current process state or permission to resume.
 
 The terminal cockpit's receipt tab is opt-in through an explicit startup flag. It reads a private real store separately from the chosen workspace only when opened or refreshed by the operator. It exposes no filesystem selector to tasks, no transcript, no container IDs and no process control.
+
+Receipt comparison reuses the private reader on two explicitly named immediate children. It omits snapshot digests, raw outputs and backend bindings, and reports unreadable records as unknown without exposing their payload. It does not contact a daemon or accept authority from a record.

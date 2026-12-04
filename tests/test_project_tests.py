@@ -142,20 +142,27 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_approved_cli_runs_real_tests_and_detects_regression(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp) / "project"
+            root.mkdir()
+            receipts = Path(temp) / "receipts"
+            receipts.mkdir(mode=0o700)
             fixture(root)
-            cmd = [sys.executable, "-m", "xenteck.project_tests", "--workspace", temp,
-                   "--image", self.runner.image]
+            cli = [sys.executable, "-m", "xenteck.cli", "project-tests"]
+            cmd = [*cli, "--workspace", str(root), "--image", self.runner.image]
             env = os.environ | {"XT_TEST_LOCAL_SECRET": "local dummy not mounted"}
             for expected in (0, 1):
                 with self.subTest(exit_code=expected):
                     approved = json.loads(subprocess.check_output(cmd + FILES, env=env, timeout=8))["snapshot"]
-                    call = subprocess.run(cmd + ["--approve", approved, *FILES], env=env,
-                                          capture_output=True, timeout=35)
+                    call = subprocess.run(cmd + ["--approve", approved, "--receipt-dir", str(receipts / str(expected)),
+                                                 *FILES], env=env, capture_output=True, timeout=35)
                     self.assertEqual(call.returncode, expected, call.stdout + call.stderr)
                     self.assertIn("Ran 2 tests", json.loads(call.stdout)["output"])
                     self.assertEqual(self.containers("--all"), [])
                     (root / "src/calc.py").write_text("def add(a, b): return a * b\n")
+            compared = json.loads(subprocess.check_output(
+                [*cli, "compare-receipts", str(receipts), "0", "1"], env=env, timeout=8))
+            self.assertEqual(compared["snapshot_relation"], "different_snapshot")
+            self.assertEqual(compared["outcome_comparison"], "passed_to_failed")
 
     async def test_streamed_cli_reports_result_and_ctrl_c_after_live_output(self):
         with tempfile.TemporaryDirectory() as temp:

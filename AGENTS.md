@@ -26,3 +26,5 @@ Treat source digests as content anchors only; do not reuse them as authorization
 Receipt inventories are operator-only local metadata. Keep incomplete or unknown distinct from observed live state and never infer replay authority from a receipt.
 
 A receipt store shown in the cockpit must be explicitly configured by the operator and separate from the workspace. Keep summaries read-only and leave backend observation outside this tab.
+
+Never infer the cause of an outcome change from comparing two receipt snapshots, or count copies of a recorded run as independent evidence.

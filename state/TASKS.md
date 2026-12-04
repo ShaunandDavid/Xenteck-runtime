@@ -43,3 +43,5 @@ X05: Ranked citations carry a content digest and the CLI/read-only broker can re
 X05/X11: Operators can now list a private approved-test receipt store offline. Next execution dependency: connect reviewed receipt summaries to the local operator workflow without treating a receipt as live process state, authority to retry, or a general terminal session.
 
 X05/X11: The local terminal cockpit can review a private receipt store through an explicit startup option. Next adjacent work is a tested operator coding workflow that surfaces live isolated test output separately from receipt history; an independent execution-session contract and no-host-fallback requirement still apply.
+
+X05/X11: Operators can compare two recorded runs offline, keeping snapshot identity separate from observed outcomes. Pin and validate a new isolated workload before expanding beyond fixed Python tests. Snapshot manifests, live output and the independent Vault remain distinct release dependencies.
