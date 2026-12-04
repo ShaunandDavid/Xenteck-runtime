@@ -181,3 +181,7 @@ Local stream tests drive a trusted synthetic subprocess and a full operating-sys
 Local status tests reopen incomplete and finalized metadata through separate CLI processes, verify an exact UTF-8 fingerprint without transcript persistence, and reject overwrites, links, public parents, and project-local paths. The actual execution entry point yields a durable error receipt when Docker is unavailable and no receipt for a stale approval. The pinned Docker streaming fixture checks receipts after successful completion and Ctrl+C, as well as incomplete state while a run is active.
 
 Read-only backend observation tests use a synthetic Docker response to verify that the exact recorded full container ID is the only lookup, a conflicting name is refused, and changed endpoint, older receipt, or terminal receipt results never query Docker. The real Docker CI test observes the exact operator-bound container ID in `running` state before cancelling, then checks final receipt and cleanup as before.
+
+## Saved private test recipes
+
+The operator CLI tests check preview equivalence with direct flags, old approval rejection after a source edit, a fresh receipt on a missing-daemon error, and rejection of private-path violations, links, traversal, overrides, or a replaced workspace. The pinned Docker CI test creates, previews, and runs a recipe, verifies real regression tests pass, rejects a stale approval without running it, then verifies a newly approved changed snapshot actually fails.

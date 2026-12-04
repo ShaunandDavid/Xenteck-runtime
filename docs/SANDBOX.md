@@ -63,3 +63,19 @@ uv run --locked xenteck project-tests status ~/xenteck-runs/run-001 --observe-do
 ```
 
 This queries only the recorded full container ID after matching the original local socket identity. It confirms the returned container ID, run name, and test-purpose label before reporting a Docker state. Existing receipts from before binding, an interruption before Docker returned the ID, a replaced socket, an unavailable daemon, or a missing container cannot prove completion. The local receipt remains `incomplete`; the observation does not attach, retry, stop, or remove a container. A terminal receipt does not contact Docker.
+
+### Save a project test recipe
+
+A private recipe saves the workspace, pinned image, timeout, and explicitly selected Python files so you can preview and run the same test selection without repeating flags. It is not an approval. Create it once in a private directory outside the workspace:
+
+```bash
+mkdir -m 700 ~/xenteck-test-recipes
+uv run --locked xenteck project-tests recipe create ~/xenteck-test-recipes/unit.json \
+  --workspace ./example-project --image 'python@sha256:YOUR_APPROVED_DIGEST' \
+  src/calc.py tests/test_calc.py
+uv run --locked xenteck project-tests recipe preview ~/xenteck-test-recipes/unit.json
+uv run --locked xenteck project-tests recipe run ~/xenteck-test-recipes/unit.json \
+  --approve SNAPSHOT_SHA256 --stream
+```
+
+Create and preview do not start Docker. An edited source file needs a new preview and approval; a changed workspace identity needs a new recipe. Creation does not overwrite an existing recipe. Docker executable, socket, streaming, and receipts are explicit run options, not stored settings. No shell command, credentials, test code, or snapshot approval is stored in the recipe.

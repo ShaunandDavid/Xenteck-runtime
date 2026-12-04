@@ -106,3 +106,7 @@ Record an approved run's start and observed terminal result as separate non-repl
 ## Observe incomplete execution without attempting recovery
 
 Persist the full Docker ID after creation, along with a local socket identity fingerprint and the receipt run ID. Use a read-only projection and treat a missing binding, replaced endpoint, or unmatched container as unknown. Do not use name-only lookup or conflate observing a container with authorizing a new execution. Exact interruption reconciliation and operator-controlled resume remain subsequent engineering work.
+
+## Reuse test inputs without reusing authority
+
+Save private workspace-bound recipes for commonly used test selections. The recipe layer invokes the existing CLI path and does not act as an execution broker; the pinned fixed runner and fresh exact snapshot review remain unchanged. Create and preview work offline, without Docker.

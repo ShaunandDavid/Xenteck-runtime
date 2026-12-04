@@ -29,3 +29,5 @@ X05/X11: Approved test snapshots now support live bounded JSONL output from the 
 X05/X11: Added private start/result metadata for optional approved test receipts, inspectable across CLI invocations without retaining raw output. Next terminal prerequisite: reconcile incomplete runs with the exact execution backend and container identity before offering reattach, remote cancellation, or automatic retries. Do not add an implicit host fallback.
 
 X05/X11: A private receipt can now look up the exact bound container read-only. Unbound, missing, or changed backends do not prove completion. The next dependency is an operator-owned execution review surface for terminal/unknown states with no implicit retry or cancellation.
+
+X05/X11: Private saved test recipes now replay input selection, not authority. Create/preview offline, then run using the exact current snapshot approval. Next useful developer-experience step: avoid retyping test configuration during code review by linking safe preview/status flows, without broadening isolated execution permissions.

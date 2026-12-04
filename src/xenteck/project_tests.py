@@ -283,6 +283,9 @@ async def observe_incomplete(receipt_dir, status, executable, socket):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "recipe":
+        from .test_recipe import main as recipe_main
+        return recipe_main(argv[1:], runner_type=ProjectTests, launch=main)
     if argv and argv[0] == "status":
         parser = argparse.ArgumentParser(prog="xenteck project-tests status")
         parser.add_argument("receipt_dir")
@@ -314,11 +317,12 @@ def main(argv=None):
     if (args.stream or args.receipt_dir is not None) and args.approve is None:
         parser.error("--stream and --receipt-dir require an approved snapshot")
 
-    if not args.docker:
+    if args.approve is not None and not args.docker:
         parser.error("Docker executable is unavailable")
     try:
         workspace = Workspace(args.workspace)
-        runner = ProjectTests(args.docker, args.socket, args.image, args.timeout)
+        runner = ProjectTests(args.docker or "/nonexistent/xenteck-preview-does-not-run-docker",
+                              args.socket, args.image, args.timeout)
         if args.approve is None:
             manifest, digest, _ = asyncio.run(runner.snapshot(workspace, args.paths))
             print(json.dumps({"manifest": manifest, "snapshot": digest}, indent=2))

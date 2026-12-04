@@ -214,6 +214,38 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                             proc.send_signal(signal.SIGINT)
                             await asyncio.wait_for(proc.wait(), 12)
 
+    async def test_saved_recipe_runs_only_the_approved_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            project = root / "work"
+            project.mkdir()
+            fixture(project)
+            recipe = root / "tests.json"
+            cmd = [sys.executable, "-m", "xenteck.cli", "project-tests", "recipe"]
+
+            async def cli(*args):
+                return await asyncio.to_thread(subprocess.run, cmd + list(map(str, args)),
+                                               capture_output=True, text=True, timeout=35)
+
+            saved = await cli("create", recipe, "--workspace", project, "--image", self.runner.image, *FILES)
+            self.assertEqual(saved.returncode, 0, saved.stderr)
+            preview = await cli("preview", recipe)
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            digest = json.loads(preview.stdout)["snapshot"]
+            initial = await cli("run", recipe, "--approve", digest)
+            self.assertEqual(initial.returncode, 0, initial.stderr)
+            self.assertIn("Ran 2 tests", json.loads(initial.stdout)["output"])
+            (project / "src/calc.py").write_text("def add(a, b): return a * b\n")
+            stale = await cli("run", recipe, "--approve", digest)
+            self.assertEqual(stale.returncode, 2)
+            self.assertIn("approval does not match", stale.stderr)
+            preview = await cli("preview", recipe)
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            fresh = await cli("run", recipe, "--approve", json.loads(preview.stdout)["snapshot"])
+            self.assertEqual(fresh.returncode, 1, fresh.stderr)
+            self.assertIn("Ran 2 tests", json.loads(fresh.stdout)["output"])
+            self.assertEqual(self.containers("--all"), [])
+
     async def test_cancellation_removes_running_container(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
