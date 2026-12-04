@@ -109,3 +109,8 @@ Offline and adapter fixtures verify source IDs, URL/title validation, deduplicat
 
 ### Headless local preview
 The Playwright CI job runs the actual operator CLI against a dynamic local fixture and verifies title, rendered headings and text, a console error plus a missing asset's HTTP status, and no requests to a separate listener. It checks that cookies aren't forwarded, POSTs and WebSockets aren't relayed, redirects aren't followed, and missing readiness text fails rather than reporting a successful render.
+
+## Operator preview and named connector setup
+
+- GitHub Actions run 47240894628: all five jobs green. Real Chromium console job 144731896799 passed both console tests and all three preview checks, including rendering a dynamic preview and refusing cross-origin relay, non-GETs, redirects and a missing cue.
+- `test_connectors.py`: CLI subprocesses enroll once and reuse profiles; enforce private, bounded files; do not replace a name; report missing credentials offline without printing them. Enable `XENTECK_CONNECTOR_SOCKET_TEST=1` to also run the real local search and authenticated MCP checks, named reference retrieval, template rendering and bad-credential controls.

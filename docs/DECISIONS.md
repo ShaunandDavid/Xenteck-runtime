@@ -60,3 +60,7 @@ Normalize provider results to numbered source links and bounded excerpts. Ship a
 
 ## Inspect local dynamic previews without an account or interactive browser
 Reuse pinned Playwright for an operator command that runs a fresh Chromium session and captures rendered page signals. Relay only bounded GETs to the chosen literal loopback origin and do not carry over a browser profile. Keep public browsing, writable browser actions and model-facing browser tools separate.
+
+## Named optional connectors
+
+Reuse the existing bounded provider and MCP contracts under a single operator CLI instead of adding generic commands, auto-discovery or runtime account access. Persist one versioned non-overwriting profile per name and separate offline status from deliberate provider checks. Keep secrets in the operator environment, never in connector profiles. Native Railway/Vercel adapters still need separately verified scope and integration tests.

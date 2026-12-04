@@ -46,3 +46,4 @@ For source navigation, cross-file repair, and isolated regression testing, see t
 The [operator search CLI](docs/SEARCH.md) returns numbered source links from offline examples or an explicitly configured local search provider.
 
 Use the [headless preview inspector](docs/PREVIEW.md) to read a trusted local app from the terminal.
+Save and verify reusable operator profiles with the [connector CLI](docs/CONNECTORS.md).

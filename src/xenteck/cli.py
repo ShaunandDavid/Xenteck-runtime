@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 
 from .engine import Engine
@@ -83,7 +84,11 @@ def status(ledger, task_id):
 
 def main(argv=None):
     os.umask(0o077)
-    parser = argparse.ArgumentParser(prog="xenteck")
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "connectors":
+        from .connectors import main as connectors_main
+        return connectors_main(argv[1:])
+    parser = argparse.ArgumentParser(prog="xenteck", epilog="See also: xenteck connectors --help")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")
