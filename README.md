@@ -79,3 +79,5 @@ Find [unresolved Python symbol uses](docs/CODING.md#find-python-symbol-uses) acr
 The [isolated session rehearsal](docs/SANDBOX.md#qualify-cancellation-from-a-later-client) tests a later client requesting cancellation without giving that client Docker control.
 
 The [reversible file move rehearsal](docs/REPOSITORY.md#rehearse-an-exact-move-and-reversal) verifies an exact rename and restoration in a generated Git worktree.
+
+[Preview and recheck a proposed file move](docs/CODING.md#preview-one-file-move) without changing the workspace.

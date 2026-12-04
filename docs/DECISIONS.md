@@ -178,3 +178,5 @@ Provide a bounded Python AST use-candidate query before introducing language ser
 Qualify the cross-process stop flow using a cooperative private mailbox rather than granting the second client Docker mutation or PID signal authority. Bind it to the exact generated session and snapshot, use a no-overwrite request, let the owning task cancel within the existing isolation and cleanup path, and verify the terminal record separately.
 
 Qualify file movement using Git's checked index patch in a generated linked worktree. Separate exact review, staged evidence, committed rename and explicit reversal. Require a clean exact state before rollback and compare restored tree identity instead of using a destructive reset.
+
+Follow the generated Git move with an operator-facing read-only one-file preview. Bind exact bytes, file metadata and the source and destination parent identities to an observed absent destination without exposing contents. A proposed move can be rechecked after a restart, but matching observations reserve nothing and provide no permission to apply.

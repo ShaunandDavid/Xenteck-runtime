@@ -91,3 +91,5 @@ X05: CI 47429747738 passed the real matched Python pass/failure streams and stal
 X05/X10: CI 47432193401 passed the new Python use query. Added a same-user, fixture-only cooperative cancellation mailbox and a required real later-client workflow. Verify Docker lifecycle evidence before promoting it to integration-tested; general cross-process cancellation and persistent execution remain open.
 
 X05/X10: CI 47435581837 verified later-client cancellation on a live isolated fixture, denied replay, and proved removal. Added an exact reviewed move and reversal in a generated Git worktree; local real Git observed both renames and exact tree restoration. Operator moves and broader multi-file editing remain open.
+
+X05: Exact Git move/reversal passed all five jobs (CI 47438966352). The operator can now preview or recheck one confined move without modifying files or acquiring move permission. An isolated candidate with a separately reviewed mutation and rollback contract remains the next file lifecycle dependency.

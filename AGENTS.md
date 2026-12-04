@@ -72,3 +72,5 @@ Python use candidates are parse-only navigation hints. Preserve confined reads, 
 Keep the cooperative cancellation mailbox fixture-only. A later client may publish one exact local request; only the owning fixture task may act on it. Do not add process or Docker mutation rights to receipt inspection.
 
 Keep the Git move rehearsal in newly generated worktrees. Verify the exact reviewed patch and absent destination; only reverse it on the clean moved fixture. Never move or delete real project files from this rehearsal.
+
+An operator move preview is read-only and nonauthorizing. Keep it confined to one bounded regular file and an absent destination, with no overwrite, no source excerpts and no broker registration.

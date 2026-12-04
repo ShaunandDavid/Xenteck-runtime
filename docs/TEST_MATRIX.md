@@ -304,3 +304,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Exact generated Git file move and reversal
 
 `test_git_move_rehearsal.py` executes real local Git and rejects caller repositories and paths. The rehearsal checks staged 100% rename in both directions, moved data validity, baseline ref and witness preservation, exact restored tree, and failure on stale bytes, wrong review, altered patch, occupied destination, links, protected paths and a dirty rollback. Required CI publishes `fixture-git-move-rehearsal` with generated metadata only.
+
+## Operator file move preview
+
+`test_move_preview.py` checks the standalone CLI on generated binary bytes, stable second-process rechecks, stale contents, permissions, workspace and parent directory changes, an occupied or dangling-link destination, source links/nonregular files, protected paths, cap and no output disclosure or mutation. The Git move itself remains a separate fixed rehearsal.

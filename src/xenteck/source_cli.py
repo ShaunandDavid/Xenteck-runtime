@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import json
 
+from .move_preview import preview_move
 from .source_rank import LANGUAGE_SUFFIXES
 from .workspace import Workspace
 
@@ -17,6 +18,10 @@ def main(argv=None):
     uses = commands.add_parser("uses", help="Find unresolved Python name and attribute reads")
     uses.add_argument("name")
     uses.add_argument("--directory", default=".")
+    move = commands.add_parser("move-preview", help="Preview or recheck a move without changing files")
+    move.add_argument("source")
+    move.add_argument("destination")
+    move.add_argument("--expect", help="Recheck the exact earlier preview SHA-256")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
     line = commands.add_parser("line", help="Read one complete line pinned to a source SHA-256")
@@ -44,6 +49,8 @@ def main(argv=None):
             result = asyncio.run(workspace.python_symbols(args.directory, args.name))
         elif args.command == "uses":
             result = asyncio.run(workspace.python_uses(args.directory, args.name))
+        elif args.command == "move-preview":
+            result = preview_move(workspace, args.source, args.destination, args.expect)
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
         elif args.command == "line":

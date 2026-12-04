@@ -110,3 +110,12 @@ uv run --locked xenteck source --workspace ./project uses calculate --directory 
 Search one Python identifier across visible Python files and stubs. Results list direct calls and other reads, separating bare names from attributes, with a relative path, one-based line, one-based UTF-8 byte column at the **start of the expression**, and the file SHA-256. The existing `source line` command can open that line using the digest; it refuses after the file changes.
 
 These are unresolved candidates. Shadowed names and unrelated receiver objects can match the same identifier. The query does not follow aliases, evaluate strings or comments, resolve dynamic calls, inspect project settings, or execute source. Scanning is bounded; check `truncated` and `skipped_unparseable` before treating an empty result as meaningful. Narrow the directory if needed. This command is local and operator-only.
+
+## Preview one file move
+
+```bash
+uv run --locked xenteck source --workspace ./project move-preview src/old.py src/new.py
+uv run --locked xenteck source --workspace ./project move-preview src/old.py src/new.py --expect PREVIEW_SHA256
+```
+
+The first command returns only relative names, source length and hashes, and whether the destination was absent. Use the reported `preview_sha256` for the recheck, not the file content hash. The pin covers workspace and directory identity, metadata, exact source bytes and destination absence as observed; it does not reserve the destination or grant permission. Recheck after changes. Existing destination files, linked/protected paths, case-only changes, missing destination parents, cross-device moves and sources above 64 KiB are refused. Neither form moves, deletes, creates or executes a project file. Keep preview metadata private.

@@ -71,3 +71,7 @@ Python navigation passed CI 47432193401. A Linux-only fixture exercises independ
 ## Reviewed synthetic file move
 
 CI 47435581837 passed all five jobs and observed the exact Docker session cancellation from a later client with replay refusal and removal. The next published code rehearses an exact file rename with real local Git and a reverse commit restoring the baseline tree. Required CI should publish synthetic evidence. No project paths or remote mutation are enabled.
+
+## Operator move preview
+
+All five jobs passed for exact Git move/reversal CI 47438966352; artifact 15897040376. The source CLI now previews and rechecks a one-file move with exact content and directory pins and absent-destination checks. No bytes are moved and a matching preview grants no authority.
