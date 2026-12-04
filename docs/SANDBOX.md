@@ -276,3 +276,7 @@ binding and publishes exactly one fixed local receipt. This is not authenticatio
 of a live person, Telegram integration, Vault integration, or permission to run
 a project. Node is never launched by this rehearsal. The CI report includes only
 synthetic assertions and digests: `fixture-node-signed-receipt`.
+
+### Rehearse an exact signed staged Node run
+
+From the trusted checkout on a disposable Linux Docker runner, use `uv run --locked --extra approval python -m scripts.node_signed_staged`. No arguments or caller archives are accepted. The script builds the exact fixed ESM image before asking for a synthetic signature, rechecks its private run inputs in a separately reopened ledger worker, and attempts the bounded networkless test once. It requires three passing TAP tests and one [Docker start event](https://docs.docker.com/reference/cli/docker/system/events/) inside the approved execution window, with no observed early or replayed start. A distinct immutable staged image is used, not the separately enrolled receipt fixture. The short disposable-daemon event window is corroboration, not an attestation or production log. Operator project execution and live authority remain disabled.

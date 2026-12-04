@@ -168,6 +168,17 @@ jobs:
           python -m pip install 'uv==0.13.9'
           uv run --locked --extra approval python -m scripts.node_signed_rehearsal --enrollment "$scratch/backend.json" --expect "$expected" > node-signed-receipt.json
           python -c 'import json; d=json.load(open("node-signed-receipt.json")); assert d["receipt_count"]==1 and len(d["checks"])==8 and all(d["checks"].values()) and d["candidate_executed"] is False and d["live_authentication_tested"] is False; print("One synthetic signed Node receipt consumed; no candidate execution")'
+      - name: Run the signed staged ESM fixture after reopening the worker
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          uv run --locked --extra approval python -m scripts.node_signed_staged > node-signed-staged.json
+          python -c 'import json; d=json.load(open("node-signed-staged.json")); assert d["observed_container_starts"]==1 and d["unauthorized_or_replayed_starts"]==0 and d["worker_reopened"] is True and d["result"]=={"tests":3,"passed":3,"failed":0,"exit_code":0} and d["operator_execution_enabled"] is False and d["live_authentication_tested"] is False; print("Signed staged Node: one observed Docker start after approval, zero on replay, 3/3 passed")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-signed-staged
+          path: node-signed-staged.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-node-signed-receipt

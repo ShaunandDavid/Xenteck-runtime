@@ -135,3 +135,5 @@ The fixed Node launcher can now record short-lived private qualification for its
 The generated Node qualification can now reconcile a fixed candidate and its exact review against independently verified backend enrollment. The joint record is explicitly nonauthorizing and is not evidence of execution.
 
 A disposable signed receipt rehearsal tests independent synthetic authorization after exact Node binding. It verifies one durable receipt after a ledger reopen without executing the candidate, adding a general launcher, or authenticating a live human.
+
+The fixed synthetic signed staged Node rehearsal connects exact fixture, Docker context and immutable executed image to an independently signed proposal and a reopened durable queue. It requires matching TAP and independently observed Docker start evidence; production Vault and operator launch remain distinct.

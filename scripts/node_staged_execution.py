@@ -126,7 +126,7 @@ def _verify_context(context, hashes):
         raise ValueError("closed Node build context is missing expected files")
 
 
-def _build_and_run(root, context, hashes, endpoint, scenario):
+def _build_image(root, context, hashes, endpoint, scenario):
     _verify_context(context, hashes)
     config = root / "docker"
     iid = root / f"image-{scenario}"
@@ -140,6 +140,11 @@ def _build_and_run(root, context, hashes, endpoint, scenario):
             or not worker._config_matches(observed.get("Config", {}), worker._ENV)):
         raise ValueError("unexpected staged Node image configuration")
     worker._unchanged(endpoint)
+    return image
+
+
+def _build_and_run(root, context, hashes, endpoint, scenario):
+    image = _build_image(root, context, hashes, endpoint, scenario)
     return {"image_id": image, **asyncio.run(worker._run(image, endpoint, scenario))}
 
 

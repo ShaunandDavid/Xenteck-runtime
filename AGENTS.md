@@ -62,3 +62,5 @@ Treat the fixed Node enrollment as a short-lived local qualification record, nev
 Keep joint Node binding limited to fixed generated candidates. A matching review and enrolled synthetic image must never imply authorization or that the candidate ran.
 
 Keep signed Node rehearsal principals, keys, receipts and state synthetic and temporary. The approved follow-up is a fixed receipt only; never route this handler into runtime or live ingress.
+
+Keep signed staged Node execution restricted to the committed synthetic workload and its actual immutable image. Recheck exact context, review, workspace and Docker identity on consumption; treat daemon events as local CI evidence only.

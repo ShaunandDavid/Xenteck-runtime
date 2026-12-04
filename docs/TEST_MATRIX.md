@@ -284,3 +284,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Synthetic signed Node receipt
 
 `test_node_signed_rehearsal.py` exercises real Ed25519/SQLite, unsigned and mismatched refusal, expiry/replay, at-most-one durable receipt after reopen, and rejection when evidence changes after signing. The local Docker image observation is doubled. Required sandbox CI uses actual fixed backend enrollment and uploads `fixture-node-signed-receipt` without executing a candidate.
+
+## Signed staged Node execution
+
+`test_node_signed_staged.py` checks the real Ed25519 and SQLite handoff with doubled Docker operations, rejects changed staged bytes before launch and rejects missing, early, duplicate, replay or wrong-image start evidence. Required sandbox CI must publish `fixture-node-signed-staged`: one Docker start inside the approved worker's execution window, no observed start before approval or on replay, and 3/3 TAP tests with exit 0. The receipt-only artifact remains a separate check.
