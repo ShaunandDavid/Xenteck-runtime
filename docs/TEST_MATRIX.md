@@ -171,3 +171,7 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 ## Disposable Git remote rehearsal
 
 `uv run --locked xenteck git-rehearsal --json` uses actual Git and a generated local bare remote. A verified pricing review yields exactly two changed files; the remote and a separate clone must match the candidate. A linked worktree advances by a fast-forward pull. Git rejects divergent push and pull, leaving both the accepted remote tip and the peer's unshared edit unchanged. Tests also verify that ambient user Git configuration is ignored, temporary workspaces are cleaned up, and the CLI refuses caller-supplied repositories and remotes. CI publishes `fixture-git-rehearsal`; no external GitHub or production authorization is under test.
+
+## Streamed test execution
+
+Local stream tests drive a trusted synthetic subprocess and a full operating-system pipe to check pre-exit delivery, UTF-8 across chunk boundaries, and cancellation when the consumer stops reading. The pinned Docker CI fixture also drives the actual CLI: it observes live output before the test is done, verifies JSON escaping and the success record, sends Ctrl+C after a second live marker, and checks the container was removed. The oversized-output fixture checks that streamed output remains within the cap. Deadline and isolation controls continue to use the same existing runner.

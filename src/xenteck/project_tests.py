@@ -4,12 +4,15 @@ This is an operator CLI, not a tool available to models or to the web service.
 """
 import argparse
 import asyncio
+import codecs
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import stat
+import sys
 import tempfile
 from uuid import uuid4
 
@@ -72,16 +75,21 @@ class ProjectTests(PythonSyntaxSandbox):
             "--workdir=/fixture", self.image, "-I", "-B", "-u", "-c", _BOOTSTRAP,
         ]
 
-    async def docker(self, args, limit):
+    async def docker(self, args, limit, *, on_output=None):
         proc = await asyncio.create_subprocess_exec(
             *args, env={}, stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         try:
             output = bytearray()
+            decoder = codecs.getincrementaldecoder("utf-8")(errors="replace") if on_output else None
             while chunk := await proc.stdout.read(2048):
-                output.extend(chunk)
-                if len(output) > limit:
+                if len(output) + len(chunk) > limit:
                     raise SandboxUnavailable("container output exceeded its limit")
+                output.extend(chunk)
+                if decoder and (text := decoder.decode(chunk)):
+                    await on_output(text)
+            if decoder and (text := decoder.decode(b"", final=True)):
+                await on_output(text)
             return await proc.wait(), bytes(output)
         finally:
             if proc.returncode is None:
@@ -99,7 +107,8 @@ class ProjectTests(PythonSyntaxSandbox):
             if code or result.strip():
                 raise SandboxUnavailable(f"could not verify container removal: {name}")
 
-    async def run_tests(self, workspace, paths, approved_digest):
+    async def run_tests(self, workspace, paths, approved_digest, *, on_output=None):
+        """Run an approved snapshot; a trusted async observer may receive bounded text."""
         _, digest, files = await self.snapshot(workspace, paths)
         if digest != approved_digest:
             raise ValueError("approval does not match this input snapshot; preview again")
@@ -127,7 +136,8 @@ class ProjectTests(PythonSyntaxSandbox):
                     code, _ = await self.docker(self.create_command(name, stage), 4096)
                     if code:
                         raise SandboxUnavailable("Docker refused the pinned test container")
-                    _, output = await self.docker(self.base() + ["start", "--attach", name], MAX_OUTPUT)
+                    _, output = await self.docker(self.base() + ["start", "--attach", name], MAX_OUTPUT,
+                                                  on_output=on_output)
                     code, status = await self.docker(self.base() + [
                         "inspect", "--type=container", "--format={{.State.Status}} {{.State.ExitCode}}", name], 4096)
                     if code or status.strip() not in {b"exited 0", b"exited 1", b"exited 2"}:
@@ -136,6 +146,8 @@ class ProjectTests(PythonSyntaxSandbox):
                             "output": output.decode("utf-8", errors="replace")}
             except TimeoutError:
                 raise SandboxUnavailable("project tests exceeded the time limit") from None
+            except BrokenPipeError:
+                raise
             except OSError:
                 raise SandboxUnavailable("could not start the configured Docker executable") from None
             finally:
@@ -145,7 +157,68 @@ class ProjectTests(PythonSyntaxSandbox):
                     raise SandboxUnavailable(f"could not verify container removal: {name}") from exc
 
 
-def main():
+async def _write_event(fd, event):
+    """Use a nonblocking fd so a slow pipe reader cannot hold the container open."""
+    data = memoryview((json.dumps(event, ensure_ascii=True) + "\n").encode("ascii"))
+    loop = asyncio.get_running_loop()
+    while data:
+        try:
+            count = os.write(fd, data)
+        except BlockingIOError:
+            writable = loop.create_future()
+
+            def ready():
+                if not writable.done():
+                    writable.set_result(None)
+
+            loop.add_writer(fd, ready)
+            try:
+                await writable
+            finally:
+                loop.remove_writer(fd)
+        else:
+            if not count:
+                raise BrokenPipeError("stream closed")
+            data = data[count:]
+
+
+def _stream_cli(runner, workspace, paths, digest):
+    fd = sys.stdout.fileno()
+    blocking = os.get_blocking(fd)
+    os.set_blocking(fd, False)
+
+    async def on_output(text):
+        # Each JSON record fits within Linux PIPE_BUF even with escaped Unicode.
+        for offset in range(0, len(text), 240):
+            await _write_event(fd, {"type": "output", "text": text[offset:offset + 240]})
+
+    async def finish(event):
+        async with asyncio.timeout(3):
+            await _write_event(fd, event)
+
+    async def run():
+        result = await runner.run_tests(workspace, paths, digest, on_output=on_output)
+        await finish({"type": "result", "snapshot": result["snapshot"], "exit_code": result["exit_code"]})
+        return result["exit_code"]
+
+    try:
+        try:
+            return asyncio.run(run())
+        except (BrokenPipeError, TimeoutError):
+            return 2
+        except (OSError, ValueError, SandboxUnavailable) as exc:
+            asyncio.run(finish({"type": "error", "message": str(exc), "exit_code": 2}))
+            return 2
+        except KeyboardInterrupt:
+            asyncio.run(finish({"type": "cancelled", "exit_code": 130}))
+            return 130
+    except (BrokenPipeError, TimeoutError):
+        return 2
+    finally:
+        os.set_blocking(fd, blocking)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--image", required=True)
@@ -153,8 +226,12 @@ def main():
     parser.add_argument("--docker", default=shutil.which("docker"))
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--approve", metavar="SNAPSHOT_SHA256")
+    parser.add_argument("--stream", action="store_true", help="Emit JSONL output and final status for an approved run")
     parser.add_argument("paths", nargs="+")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.stream and args.approve is None:
+        parser.error("--stream requires an approved snapshot")
+
     if not args.docker:
         parser.error("Docker executable is unavailable")
     try:
@@ -164,6 +241,8 @@ def main():
             manifest, digest, _ = asyncio.run(runner.snapshot(workspace, args.paths))
             print(json.dumps({"manifest": manifest, "snapshot": digest}, indent=2))
             return 0
+        if args.stream:
+            return _stream_cli(runner, workspace, args.paths, args.approve)
         result = asyncio.run(runner.run_tests(workspace, args.paths, args.approve))
     except (OSError, ValueError, SandboxUnavailable) as exc:
         parser.exit(2, f"{exc}\n")

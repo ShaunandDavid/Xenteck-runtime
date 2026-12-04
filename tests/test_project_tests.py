@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,7 @@ from xenteck.engine import Engine
 from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import Broker
-from xenteck.project_tests import LABEL, ProjectTests
+from xenteck.project_tests import LABEL, MAX_OUTPUT, ProjectTests, _write_event
 from xenteck.repository import Repository
 from test_repository import GIT, initialize
 from xenteck.sandbox import SandboxUnavailable
@@ -84,6 +85,50 @@ class ProjectBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 await runner.snapshot(workspace, FILES + [FILES[0]])
 
 
+class ProjectStreamUnitTests(unittest.IsolatedAsyncioTestCase):
+    async def test_chunks_arrive_before_exit_and_preserve_unicode(self):
+        runner = ProjectTests("/usr/bin/docker", "/var/run/docker.sock", IMAGE)
+        started = asyncio.Event()
+        log = []
+
+        async def received(chunk):
+            log.append(chunk)
+            started.set()
+
+        code = ("import os,time; os.write(1, bytes.fromhex('6c697665203ac3')); time.sleep(.3); "
+                "os.write(1, bytes.fromhex('a91b5b324a'))")
+        task = asyncio.create_task(runner.docker([sys.executable, "-I", "-c", code], 128, on_output=received))
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+            self.assertFalse(task.done())
+            self.assertEqual("".join(log), "live :")
+            status, output = await task
+            self.assertEqual(status, 0)
+            self.assertEqual("".join(log), output.decode("utf-8"))
+            self.assertEqual("".join(log), "live :é\x1b[2J")
+        finally:
+            if not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+
+    async def test_full_consumer_pipe_can_be_cancelled_without_waiting_for_read(self):
+        reader, writer = os.pipe()
+        try:
+            os.set_blocking(writer, False)
+            while True:
+                try:
+                    os.write(writer, b"x" * 4096)
+                except BlockingIOError:
+                    break
+            with self.assertRaises(TimeoutError):
+                async with asyncio.timeout(.1):
+                    await _write_event(writer, {"type": "output", "text": "blocked"})
+        finally:
+            os.close(reader)
+            os.close(writer)
+
+
 @unittest.skipUnless(os.environ.get("XENTECK_TEST_SANDBOX_IMAGE"), "requires a preloaded fixture image")
 class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
@@ -110,6 +155,50 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("Ran 2 tests", json.loads(call.stdout)["output"])
                     self.assertEqual(self.containers("--all"), [])
                     (root / "src/calc.py").write_text("def add(a, b): return a * b\n")
+
+    async def test_streamed_cli_reports_result_and_ctrl_c_after_live_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fixture(root)
+            target = root / "tests/test_calc.py"
+            cmd = [sys.executable, "-m", "xenteck.cli", "project-tests", "--workspace", temp,
+                   "--image", self.runner.image]
+            for cancel, delay in ((False, 0), (True, 60)):
+                with self.subTest(cancel=cancel):
+                    target.write_text(
+                        "import time, unittest\nclass StreamTest(unittest.TestCase):\n"
+                        "    def test_live(self):\n"
+                        "        print('XT-live é ' + chr(27) + '[2J', flush=True)\n"
+                        f"        time.sleep({delay})\n")
+                    approved = json.loads(await asyncio.to_thread(
+                        subprocess.check_output, cmd + FILES, timeout=8))["snapshot"]
+                    proc = await asyncio.create_subprocess_exec(
+                        *cmd, "--stream", "--approve", approved, *FILES,
+                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+                    parts = []
+                    try:
+                        async with asyncio.timeout(20):
+                            while "XT-live é" not in "".join(parts):
+                                raw = await proc.stdout.readline()
+                                self.assertTrue(raw, "stream ended before fixture output")
+                                self.assertNotIn(b"\x1b", raw)
+                                record = json.loads(raw)
+                                self.assertEqual(record["type"], "output", record)
+                                parts.append(record["text"])
+                        if cancel:
+                            self.assertIsNone(proc.returncode)
+                            proc.send_signal(signal.SIGINT)
+                        remaining, errors = await asyncio.wait_for(proc.communicate(), 12)
+                        terminal = json.loads(remaining.splitlines()[-1])
+                        expected = ({"type": "cancelled", "exit_code": 130} if cancel else
+                                    {"type": "result", "exit_code": 0, "snapshot": approved})
+                        self.assertEqual(terminal, expected, errors)
+                        self.assertEqual(proc.returncode, expected["exit_code"], errors)
+                        self.assertEqual(self.containers("--all"), [])
+                    finally:
+                        if proc.returncode is None:
+                            proc.send_signal(signal.SIGINT)
+                            await asyncio.wait_for(proc.wait(), 12)
 
     async def test_cancellation_removes_running_container(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -142,8 +231,15 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                 "import unittest\nclass TestLoud(unittest.TestCase):\n"
                 "    def test_loud(self): print('a' * 20_000)\n")
             approved = (await self.runner.snapshot(workspace, FILES))[1]
+            chunks = []
+
+            async def receive(text):
+                chunks.append(text)
+
             with self.assertRaisesRegex(SandboxUnavailable, "output exceeded"):
-                await self.runner.run_tests(workspace, FILES, approved)
+                await self.runner.run_tests(workspace, FILES, approved, on_output=receive)
+            self.assertGreater(len("".join(chunks)), 0)
+            self.assertLessEqual(len("".join(chunks).encode()), MAX_OUTPUT)
             self.assertEqual(self.containers("--all"), [])
 
     @unittest.skipUnless(GIT, "requires trusted local Git")

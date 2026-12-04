@@ -56,3 +56,5 @@ Python source navigation uses the existing confined reader; no code is executed 
 The read-scoped text pager does not follow links, open devices, or change files. Cursors bind a byte offset to a file identity and metadata version; they do not expand the existing workspace or credential boundaries and are not approval proofs.
 
 The Git rehearsal is operator-only and accepts no repository path, URL or command input. Its only mutations are in generated repositories using fixed Git commands and file-only transport; the child process does not inherit ambient Git settings or credentials. The ordinary operator Git reader still rejects linked worktree metadata. General agent Git writes and hosted GitHub actions remain disabled.
+
+The operator's streaming test command covers the existing fixed, approved Docker invocation only. Chunked output and exit/error events do not add execution authority, and the broker bounds output before delivery. The JSON lines escape control characters but still carry untrusted and potentially private test output. A closed or stalled consumer does not relax the container deadline or cleanup checks.

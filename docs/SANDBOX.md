@@ -25,3 +25,17 @@ Repeat the same command with `--approve SNAPSHOT_SHA256` before the file argumen
 The checkout is not mounted or modified; the staging copy and container root are read-only. The container starts as a non-root user with no network, no added privileges, CPU/memory/process/output/time limits and no access to the broker socket. Exit 0/1 indicates the test process passed/failed; exit 2 indicates a setup error or no tests. Output is bounded and JSON escaped, but still untrusted: project code can print arbitrary assertions or exit deliberately. Do not use that output as proof of adversarial model qualification.
 
 On timeout, excessive output or cancellation, the CLI removes the named container and checks that it is gone. A lost daemon or abrupt host termination can prevent cleanup. Before more runs, the operator can inspect dedicated-daemon leftovers with `docker ps -a --filter label=org.xenteck.purpose=project-tests` and remove only confirmed orphaned test containers. No socket is made available to the agent or the Compose service. This is for reviewed projects only, not hostile code or a replacement for VM isolation.
+
+### Stream an approved run
+
+Use the same snapshot review with the top-level `xenteck project-tests` command, then add `--stream` to the approved invocation:
+
+```bash
+uv run --locked xenteck project-tests --workspace ./example-project \
+  --image 'python@sha256:YOUR_APPROVED_DIGEST' --approve SNAPSHOT_SHA256 --stream \
+  src/calc.py tests/test_calc.py
+```
+
+The command flushes newline-delimited JSON as output arrives, then emits a terminal `result`, `error`, or `cancelled` record if the consumer remains connected and responsive. Output records contain escaped text and may split lines. Docker combines stdout and stderr. Keep the transcript private and treat it as untrusted; don't write decoded control characters directly to a terminal. A stalled pipe does not suspend the run deadline. Ctrl+C cancels the attached run; cleanup must succeed before reporting cancellation. Dropping the output pipe is an error, not a success. The original one-JSON result remains the default.
+
+This is one foreground test invocation, not an interactive or persistent shell. It uses the same selected files, digest-pinned image, networkless container, byte cap and cleanup policy. No arbitrary commands or new agent permissions are enabled.

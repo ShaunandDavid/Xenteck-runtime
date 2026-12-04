@@ -31,7 +31,7 @@ uv sync --locked --all-extras
 uv run --locked python -m xenteck.rehearsal
 ```
 
-That runs the two bundled coding exercises and checks their outcomes without needing Docker or a real model. The [coding guide](docs/CODING.md) also shows how to run real project tests from a reconstructed candidate in the optional isolated Docker runner. To do the approvals yourself, start in a fresh fixture workspace:
+That runs the two bundled coding exercises and checks their outcomes without needing Docker or a real model. The [coding guide](docs/CODING.md) also shows how to run real project tests from a reconstructed candidate in the optional isolated Docker runner. [Stream approved test output](docs/SANDBOX.md#stream-an-approved-run) as JSON lines and cancel the run with Ctrl+C. To do the approvals yourself, start in a fresh fixture workspace:
 
 ```bash
 tmp="$(mktemp -d)"

@@ -94,3 +94,7 @@ The first navigation tools use bounded Python AST parsing over the existing work
 ## Exercise Git mutation without hosted credentials
 
 Use actual Git and a generated file-only bare remote for the first end-to-end mutation rehearsal. Verify the approved portable bundle before creating a linked worktree; keep the existing reader's refusal of linked metadata. Verify candidate and stored bytes from different checkouts, reject non-fast-forward history, and leave GitHub mutation and general agent worktree management outside this contract.
+
+## Stream the existing approved execution contract
+
+Add bounded JSONL as an opt-in transport for the existing Docker test invocation instead of a second runner. Keep approvals and selected file snapshots unchanged. Use a cancellable nonblocking stdout pipe to preserve the execution deadline if the consumer stalls, and keep the original JSON output for callers. This proves useful process feedback before a persistent terminal or general command surface exists.

@@ -23,3 +23,5 @@
 The [capability matrix](../docs/CAPABILITY_MATRIX.md) maps the expanded directive to evidence and missing workflows under the same X01–X15 release. X05 now includes tested Python declaration and static import navigation in both the operator CLI and read-scoped broker. Next high-value gaps are isolated execution session lifecycle, a disposable local Git remote workflow, and larger-file navigation. External privilege and final Vault acceptance remain release dependencies.
 
 X05/X07: The operator Git rehearsal now uses a real generated bare remote, linked worktree, review commit, pushes, peer fetch, fast-forward pull and divergence refusal. Operator-managed worktrees for actual projects, live GitHub issue/PR/CI methods and a privileged connector are still open.
+
+X05/X11: Approved test snapshots now support live bounded JSONL output from the operator CLI, with cancellation and unchanged networkless execution. The next terminal work is a reusable isolated execution-session contract, not a host shell or a live credential grant.
