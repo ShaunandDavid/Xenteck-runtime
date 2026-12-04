@@ -71,3 +71,5 @@ X05: Confirmed real Docker Node fixture passes its baseline and catches the inte
 X05: Generated Node test staging packages exact captured bytes and independently checks a private ZIP, rejecting stale or moved scope and redirected/altered candidates. Next: qualify a separately fixed, hash-bound synthetic relative-import execution from an independently verified candidate in Docker; no operator project execution yet.
 
 X05: Connected a fixed reviewed ESM relative-import candidate to the pinned isolation worker. CI must confirm only the baseline/staged sibling regression difference and successful isolation in both. Operator execution, immutable run authorization and launcher contracts remain open.
+
+X05: Staged synthetic ESM passed real isolated Docker. Operators can stage an exact private Node candidate and independently inspect it with both digests and no workspace or executor. Next dependency: bind any future operator test run to a separately reviewed execution contract and a verified isolated backend.

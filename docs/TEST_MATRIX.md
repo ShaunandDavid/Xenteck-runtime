@@ -264,3 +264,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Staged ESM execution
 
 `test_node_staged_execution.py` verifies one exact sibling byte difference, wrong archive and context refusal before Docker, no host fallback, and no operator workspace argument. The required sandbox CI step runs both contexts in the real pinned Node worker and publishes `fixture-node-staged-execution`. Local context assertions are not real Docker evidence.
+
+## Operator Node candidate handoff
+
+`test_node_candidate_cli.py` uses the actual CLI to stage a private two-file candidate and verify it offline after the workspace moves. It rejects stale, existing, redirected and public paths, either wrong digest, forged metadata, changed bytes, extra entries and noncanonical trailing data. No source is emitted or executed.

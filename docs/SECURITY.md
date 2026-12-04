@@ -104,3 +104,5 @@ Node test selection preview is operator-only and reports metadata, not source. E
 The Node staging rehearsal creates private data, not an executable workflow. It refuses mismatched scope, read-time redirection, existing outputs and unexpected archive contents. A same-user writer can still replace private data; its digest is integrity evidence only. No extraction or Node process is exposed.
 
 Fixed staged Node qualification uses a closed, verified build context containing only hash-pinned worker glue and the exact synthetic test plus sibling. It never extracts archives into the host, evaluates project config, mounts a workspace, or accepts supplied candidates. Stale, altered, linked and wrong-case bytes are denied before Docker. Production authority remains unchanged.
+
+Operator Node archives contain selected source. Keep them in private owner-controlled directories separate from projects. Inspect only against independently obtained exact snapshots and archive digests. The inspector caps input, requires canonical stored entries, and never extracts or runs the archive. Matching digests do not authenticate an approver.

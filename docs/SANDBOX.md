@@ -170,3 +170,24 @@ checksums and counts, not TAP or source. The CI artifact is
 `fixture-node-staged-execution`. Until the sandbox job is verified, local
 preparation checks are not proof of actual Node execution. No host fallback,
 operator project runner, or approval capability is added.
+
+## Hand off an exact JavaScript selection
+
+After previewing and reviewing the selected source, use a new filename in an
+existing private directory you own, separate from the workspace:
+
+```sh
+xenteck node-tests --workspace ./project stage --expect SNAPSHOT_SHA256 \
+  --test test/order.test.mjs --source src/order.mjs --destination /private/reviews/order.zip
+
+xenteck node-tests inspect-candidate --archive /private/reviews/order.zip \
+  --expect-archive ARCHIVE_SHA256 --expect-snapshot SNAPSHOT_SHA256
+```
+
+The stage command captures the same selected bytes once, refuses a stale digest,
+and never overwrites a path. Inspection needs no source workspace and checks both
+digests, the manifest, exact entry list, and every member's bytes without
+extracting. It returns metadata only. The ZIP contains private project source;
+do not commit or share it with unintended recipients. The checks confirm integrity
+against independently reviewed digests, not identity, signed approval, or permission
+to run. General project JavaScript execution is not enabled.

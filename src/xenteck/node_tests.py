@@ -49,8 +49,12 @@ async def _capture(workspace, sources, tests):
     manifest = {"schema_version": 1, "purpose": "node_test_selection_preview",
                 "workspace_sha256": sha256(identity.encode("utf-8")).hexdigest(),
                 "files": files, "total_bytes": total}
+    return {"manifest": manifest, "snapshot_sha256": _fingerprint(manifest), "execution_enabled": False}, contents
+
+
+def _fingerprint(manifest):
     wire = json.dumps(manifest, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode("ascii")
-    return {"manifest": manifest, "snapshot_sha256": sha256(wire).hexdigest(), "execution_enabled": False}, contents
+    return sha256(wire).hexdigest()
 
 
 async def snapshot(workspace, sources, tests):
@@ -74,22 +78,43 @@ async def observe(workspace, sources, tests, expected=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="xenteck node-tests", description=__doc__)
-    parser.add_argument("--workspace", required=True)
+    parser.add_argument("--workspace", help="Explicit workspace (preview, verify and stage only)")
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("preview", "verify"):
+    for command in ("preview", "verify", "stage"):
         sub = commands.add_parser(command)
         sub.add_argument("--source", action="append", default=[], metavar="FILE")
         sub.add_argument("--test", action="append", required=True, metavar="FILE")
-        if command == "verify":
+        if command != "preview":
             sub.add_argument("--expect", required=True, metavar="SHA256")
+        if command == "stage":
+            sub.add_argument("--destination", required=True, metavar="NEW_PRIVATE_ZIP")
+    inspect_parser = commands.add_parser("inspect-candidate")
+    inspect_parser.add_argument("--archive", required=True, metavar="PRIVATE_ZIP")
+    inspect_parser.add_argument("--expect-archive", required=True, metavar="SHA256")
+    inspect_parser.add_argument("--expect-snapshot", required=True, metavar="SHA256")
     args = parser.parse_args(argv)
     try:
-        report = asyncio.run(observe(Workspace(args.workspace), args.source, args.test,
-                                     getattr(args, "expect", None)))
+        if args.command == "inspect-candidate":
+            if args.workspace is not None:
+                parser.error("inspect-candidate does not open a workspace")
+            from .node_candidate import inspect_candidate
+            report = inspect_candidate(args.archive, args.expect_archive, args.expect_snapshot)
+        else:
+            if args.workspace is None:
+                parser.error("--workspace is required for preview, verify and stage")
+            workspace = Workspace(args.workspace)
+            if args.command == "stage":
+                from .node_candidate import _stage
+                report = {"status": "candidate_staged",
+                          **asyncio.run(_stage(workspace, args.source, args.test, args.expect, args.destination))}
+            else:
+                report = asyncio.run(observe(workspace, args.source, args.test, getattr(args, "expect", None)))
     except SnapshotMismatch as exc:
         parser.exit(3, f"{exc}\n")
+    except FileExistsError:
+        parser.exit(2, "candidate destination already exists; choose a new private file\n")
     except (OSError, UnicodeError):
-        parser.exit(2, "could not read the selected regular UTF-8 files in the workspace\n")
+        parser.exit(2, "could not access the selected confined files or private candidate\n")
     except ValueError as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(report, sort_keys=True))

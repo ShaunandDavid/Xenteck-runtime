@@ -158,3 +158,5 @@ Use a separate purpose-tagged Node test selection manifest and existing confined
 Node staging uses one bounded observed byte set after the generated preview and an independently read private, no-overwrite ZIP. Keep archive staging separate from verification-only CLI and all executors; a future execution design must bind the concrete artifact and an independent authorization.
 
 The staged ESM rehearsal reuses the exact existing Node fixture entrypoint and container checks. Only two fixed module names flow out of the independently verified archive; the isolated test script stays identical when the approved sibling value changes. A stale pin may not yield a build context.
+
+Operator Node handoff adds an explicit private no-overwrite stage action and a separate offline inspection requiring both archive and reviewed selection digests. Canonical packaging and checked scope are integrity controls, not authorization. Existing Node qualification remains fixed synthetic execution only.
