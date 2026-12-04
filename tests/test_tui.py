@@ -5,8 +5,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from xenteck.cli import build_runtime, status
+from xenteck.execution_receipt import ExecutionReceipt
 from xenteck.ledger import LIVE_REVIEW_SCOPE
 from xenteck.workspace import Workspace
 
@@ -121,8 +123,65 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             await self.app.query_one("#tasks", Select).remove()
             self.app.refresh_views()
 
+    async def test_receipt_tab_is_opt_in_and_never_polled_automatically(self):
+        with patch("xenteck.tui.review_receipts", side_effect=AssertionError("unexpected store read")):
+            async with self.app.run_test(size=(92, 28)) as pilot:
+                await pilot.press("f5")
+                self.assertFalse(self.app.query("#receipt-tab"))
+                self.assertFalse(self.app.query("#receipt-view"))
+
+    async def test_receipt_tab_displays_local_outcomes_and_refreshes_only_on_request(self):
+        store = self.db.parent / "test-receipts"
+        store.mkdir(mode=0o700)
+        passing = ExecutionReceipt(store / "pricing-pass", self.workspace, "a" * 64)
+        passing.observe("PRIVATE fixture transcript")
+        passing.finish("passed")
+        pending = ExecutionReceipt(store / "billing-pending", self.workspace, "b" * 64)
+        (store / "damaged").mkdir(mode=0o700)
+        app = Cockpit(self.ledger, self.engine, self.workspace, receipt_store=store)
+        async with app.run_test(size=(110, 32)) as pilot:
+            await pilot.click("#--content-tab-receipt-tab")
+            await pilot.pause()
+            view = app.query_one("#receipt-view", Static)
+            before = str(view.render())
+            for text in ("passed", "pricing-pass", "exit 0", "billing-pending", "incomplete", "unknown",
+                         "damaged", "Neither state proves"):
+                self.assertIn(text, before)
+            self.assertNotIn("PRIVATE", before)
+            self.assertNotIn("a" * 64, before)
+            self.assertFalse(app.query("#receipt-view Button"))
+            pending.finish("cancelled")
+            app.refresh_views()  # Same method used by the ordinary one-second refresh.
+            self.assertEqual(str(view.render()), before)
+            await pilot.press("f5")
+            after = str(view.render())
+            self.assertIn("cancelled", after)
+            self.assertIn("exit 130", after)
+            self.assertNotEqual(before, after)
+
+    async def test_receipt_tab_rejects_public_and_in_workspace_stores(self):
+        public = self.db.parent / "public"
+        public.mkdir()
+        public.chmod(0o755)
+        internal = self.root / "receipts"
+        internal.mkdir(mode=0o700)
+        outside = self.db.parent / "outside"
+        outside.mkdir(mode=0o700)
+        alias = self.db.parent / "alias"
+        alias.symlink_to(outside, target_is_directory=True)
+        for store in (public, internal, alias, self.db.parent):
+            with self.subTest(store=store.name):
+                app = Cockpit(self.ledger, self.engine, self.workspace, receipt_store=store)
+                async with app.run_test(size=(100, 30)) as pilot:
+                    await pilot.click("#--content-tab-receipt-tab")
+                    await pilot.pause()
+                    message = str(app.query_one("#receipt-view", Static).render())
+                    self.assertIn("Receipt store unavailable", message)
+                    self.assertNotIn(str(store), message)
+
     def test_entrypoint_exposes_local_workspace_and_database(self):
         help_text = subprocess.check_output([sys.executable, "-m", "xenteck.tui", "--help"],
                                             env=os.environ, encoding="utf-8", timeout=12)
         self.assertIn("--workspace", help_text)
         self.assertIn("--postgres", help_text)
+        self.assertIn("--receipt-store", help_text)

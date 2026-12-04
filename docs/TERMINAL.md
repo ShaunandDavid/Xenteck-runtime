@@ -15,3 +15,15 @@ By default, the cockpit uses the deterministic fixture, not an LLM. For the buil
 - **Cancel task** requests durable cancellation. Escape closes review without deciding. Ctrl+Q exits when no task is running in the cockpit.
 
 No server, remote connector, or new approval authority is enabled. The trusted local terminal presents sensitive project output; use it only for the intended workspace. Verified by simulated keyboard and mouse input through the real Textual application at standard terminal sizes, not on Shaun's actual Windows terminal or a physical mobile device.
+
+## Review isolated test runs
+
+For a dedicated private receipt directory separate from the workspaces:
+
+```bash
+uv run --locked --extra tui python -m xenteck.tui \
+  --db /private/runtime.sqlite --workspace ./project \
+  --receipt-store /private/test-receipts
+```
+
+Open **Test runs** to read up to 12 [local test receipt summaries](SANDBOX.md#review-receipts-offline); press **F5** on the tab to refresh. It is absent without `--receipt-store`. The path must be absolute, real, operator-owned, private, and neither inside nor above the selected workspace. The view shows receipt names, saved start times, recorded states and exit codes for completed receipts. Incomplete means no result was saved. Unknown means the receipt was unreadable or invalid. Neither state proves a process is running. The tab never polls a backend, starts or resumes a test, edits receipts, or displays raw output or container identifiers.

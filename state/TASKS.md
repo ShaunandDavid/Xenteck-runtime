@@ -41,3 +41,5 @@ X05: Suffix-filtered ranked source discovery now works through CLI and the read-
 X05: Ranked citations carry a content digest and the CLI/read-only broker can read a complete pinned source line. JS/TS syntax and imports still need an isolated, pinned parser fixture; Docker is available on CI but no validated parser image is enrolled.
 
 X05/X11: Operators can now list a private approved-test receipt store offline. Next execution dependency: connect reviewed receipt summaries to the local operator workflow without treating a receipt as live process state, authority to retry, or a general terminal session.
+
+X05/X11: The local terminal cockpit can review a private receipt store through an explicit startup option. Next adjacent work is a tested operator coding workflow that surfaces live isolated test output separately from receipt history; an independent execution-session contract and no-host-fallback requirement still apply.

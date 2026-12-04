@@ -24,3 +24,5 @@ Treat ranked language filters as filename selection, not syntax analysis. Do not
 Treat source digests as content anchors only; do not reuse them as authorization or quote a failed or clipped line as exact.
 
 Receipt inventories are operator-only local metadata. Keep incomplete or unknown distinct from observed live state and never infer replay authority from a receipt.
+
+A receipt store shown in the cockpit must be explicitly configured by the operator and separate from the workspace. Keep summaries read-only and leave backend observation outside this tab.

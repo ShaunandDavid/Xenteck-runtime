@@ -95,3 +95,5 @@ The mixed-language navigation checkpoint adds read-only suffix filters to ranked
 Exact-line source lookup now binds ranked search citations to a UTF-8 content digest. It does not grant authority or establish semantic or syntax-aware lookup.
 
 The operator terminal checkpoint includes an offline receipt inventory for approved isolated tests. It records terminal, incomplete and unknown receipt states without contacting Docker or granting execution authority. General isolated execution sessions and their operator integration remain open.
+
+The local cockpit can show recorded isolated-test outcomes from an explicit private receipt store, independently of the model and Docker. General isolated terminal sessions and live operator streaming remain open.

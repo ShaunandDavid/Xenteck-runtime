@@ -205,3 +205,7 @@ Locked local verification: 207 discovered, 163 passed, 44 opt-in skipped and no 
 Receipt inventory fixtures exercise the real CLI without Docker. They verify terminal/incomplete ordering, total counts under a row limit, safe unknowns for missing/damaged/private-mode records, no transcript or backend fields, no file changes, rejection of missing/symlink/nonprivate stores and refusal of an over-limit inventory. The previous line-reader change passed all five CI jobs in 47354955214.
 
 Locked local verification: 210 discovered, 166 passed, 44 opt-in skipped, no failures. The Docker streaming fixture additionally checks offline inventory while a real container is running and after completion/cancellation; verify that opt-in path in CI.
+
+Textual Pilot tests verify the optional Test runs tab, recorded pass/incomplete/unknown/cancelled presentation, updates on F5 but not normal dashboard refresh, omission of transcript/digest fields, and refusal of public, linked or workspace-overlapping stores. Prior CI 47357451225 verified the CLI inventory against real Docker run receipts while running, after normal completion, and after cancellation.
+
+Locked local verification: 213 discovered, 169 passed, 44 opt-in skipped, no failures. All eight targeted terminal cockpit tests passed.

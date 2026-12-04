@@ -3,6 +3,7 @@ import argparse
 from difflib import unified_diff
 import json
 import os
+from pathlib import Path
 from time import time
 
 from textual import on, work
@@ -13,6 +14,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Checkbox, Footer, Header, Input, Select, Static, TabbedContent, TabPane
 
 from .cli import build_runtime, status
+from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
 from .state import State
 from .workspace import Workspace
@@ -79,11 +81,13 @@ class Cockpit(App[None]):
     #panels { height: 1fr; border-top: solid $accent; }
     .details { padding: 0 1; }
     """
-    def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False):
+    def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
+                 receipt_store=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
         self.require_live_review = require_live_review
+        self.receipt_store = Path(receipt_store) if receipt_store is not None else None
         self.selected = None
         self.active = None
         self._task_options = None
@@ -112,6 +116,10 @@ class Cockpit(App[None]):
                 with TabPane("Queue", id="queue-tab"):
                     with VerticalScroll():
                         yield Static("", id="queue-view", classes="details", markup=False)
+                if self.receipt_store is not None:
+                    with TabPane("Test runs", id="receipt-tab"):
+                        with VerticalScroll():
+                            yield Static("", id="receipt-view", classes="details", markup=False)
         yield Footer()
 
     def on_mount(self):
@@ -273,8 +281,56 @@ class Cockpit(App[None]):
             self.active = None
             self.refresh_views()
 
+    def _refresh_receipts(self):
+        views = self.query("#receipt-view")
+        if self.receipt_store is None or len(views) != 1:
+            return
+        view = views.first(Static)
+        store = self.receipt_store
+        try:
+            if not store.is_absolute():
+                raise ValueError
+            resolved = store.resolve(strict=True)
+            workspace = self.workspace.root.resolve(strict=True)
+            if resolved != store or resolved.is_relative_to(workspace) or workspace.is_relative_to(resolved):
+                raise ValueError
+        except (OSError, ValueError, RuntimeError):
+            view.update("Receipt store unavailable. Use an existing absolute private directory separate from the workspace.")
+            return
+        try:
+            report = review_receipts(store)
+        except (OSError, ValueError, RuntimeError):
+            view.update("Receipt store unavailable. Check ownership, private permissions and the 128-entry limit.")
+            return
+        lines = ["Offline test receipts • F5 to refresh",
+                 "Incomplete: no saved result. Unknown: unreadable or invalid receipt.",
+                 "Neither state proves that a process is still running.", ""]
+        if report["receipts"]:
+            counts = report["counts"]
+            lines.append("  ".join(f"{state}: {count}" for state, count in counts.items() if count))
+            lines.append("")
+            for row in report["receipts"]:
+                when = row.get("started_at", "").replace("T", " ").removesuffix("+00:00")
+                outcome = f"  exit {row['exit_code']}" if "exit_code" in row else ""
+                timing = f"  {when} UTC" if when else ""
+                lines.append(f"{row['state']:10} {row['receipt']}{outcome}{timing}")
+            if report["truncated"]:
+                lines.extend(("", "Showing the first 12. Use project-tests receipts for up to 24."))
+        else:
+            lines.append("No receipts found in this store.")
+        view.update("\n".join(lines))
+
+    @on(TabbedContent.TabActivated, "#panels")
+    def show_receipt_tab(self, event):
+        if event.pane.id == "receipt-tab":
+            self._refresh_receipts()
+
     def action_reload_view(self):
         self.refresh_views()
+        if not isinstance(self.screen, ApprovalScreen):
+            panels = self.query("#panels")
+            if len(panels) == 1 and panels.first(TabbedContent).active == "receipt-tab":
+                self._refresh_receipts()
 
     def action_safe_quit(self):
         if self.active:
@@ -292,6 +348,7 @@ def main(argv=None):
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--local-model", help="Use an operator-selected, already installed local model")
     parser.add_argument("--require-live-review", action="store_true", help="Require signed review for new tasks")
+    parser.add_argument("--receipt-store", help="Opt into offline test receipts from an absolute private directory")
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace)
@@ -300,7 +357,7 @@ def main(argv=None):
             raise ValueError("XENTECK_POSTGRES_DSN is required")
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn)
         Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
-                require_live_review=args.require_live_review).run()
+                require_live_review=args.require_live_review, receipt_store=args.receipt_store).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0
