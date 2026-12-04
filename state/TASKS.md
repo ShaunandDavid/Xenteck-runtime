@@ -31,3 +31,5 @@ X05/X11: Added private start/result metadata for optional approved test receipts
 X05/X11: A private receipt can now look up the exact bound container read-only. Unbound, missing, or changed backends do not prove completion. The next dependency is an operator-owned execution review surface for terminal/unknown states with no implicit retry or cancellation.
 
 X05/X11: Private saved test recipes now replay input selection, not authority. Create/preview offline, then run using the exact current snapshot approval. Next useful developer-experience step: avoid retyping test configuration during code review by linking safe preview/status flows, without broadening isolated execution permissions.
+
+X05/X08: CLI coding tasks can now opt into reviewed bounded `AGENTS.md` context with provenance and an immutable task snapshot. Next: improve task-scoped source retrieval or operator review without auto-loading unreviewed project material. API/TUI guidance selection and dynamic directory rules are not implied.

@@ -67,17 +67,25 @@ class Ledger:
         SELECT ?, COALESCE(MAX(seq), 0)+1, ?, ?, ? FROM event WHERE task_id=?""",
                    (task_id, kind, json.dumps(payload, ensure_ascii=False, allow_nan=False), time(), task_id))
 
-    def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace=""):
+    def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None):
         with self.transaction() as db:
-            return self.create_in(db, prompt, profile=profile, max_turns=max_turns, scopes=scopes, workspace=workspace)
+            return self.create_in(db, prompt, profile=profile, max_turns=max_turns, scopes=scopes,
+                                  workspace=workspace, guidance=guidance)
 
-    def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace=""):
+    def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None):
         if not 1 <= max_turns <= 100 or not isinstance(prompt, str) or not 0 < len(prompt) <= 32768:
             raise ValueError("invalid task limits or prompt")
+        if guidance is not None:
+            if not workspace:
+                raise ValueError("project guidance requires a bound workspace")
+            from .project_guidance import payload_for
+            payload_for(workspace, guidance)
         key = uuid4().hex
         db.execute("INSERT INTO task(id,state,profile,max_turns,prompt,workspace,scopes,created) VALUES(?,?,?,?,?,?,?,?)",
                    (key, "NEW", profile, max_turns, prompt, workspace, json.dumps(sorted(set(scopes))), time()))
         self._append(db, key, "state", {"from": None, "to": "NEW"})
+        if guidance is not None:
+            self._append(db, key, "project_guidance", guidance)
         return key
 
     def get(self, task_id):

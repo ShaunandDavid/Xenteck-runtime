@@ -110,3 +110,7 @@ Persist the full Docker ID after creation, along with a local socket identity fi
 ## Reuse test inputs without reusing authority
 
 Save private workspace-bound recipes for commonly used test selections. The recipe layer invokes the existing CLI path and does not act as an execution broker; the pinned fixed runner and fresh exact snapshot review remain unchanged. Create and preview work offline, without Docker.
+
+## Pin project guidance as context, not policy
+
+Collect only the explicitly selected directory's ancestor `AGENTS.md` files under the existing workspace reader. Require exact review and store one bounded, validated context event when the task is created, without a new state migration. Use the same pinned context after reopening, retain the operator's original task, and leave the broker entirely responsible for tool grants.

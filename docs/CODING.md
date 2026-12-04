@@ -42,3 +42,16 @@ The CLI needs no database. Agents with `files:read` get the same operations as `
 Both results are bounded. Narrow the directory if results are truncated. `unparsed_files` counts inspected files that could not be parsed; hidden files, hardlinks, symlinks, and directories skipped by the scanner are outside the search. Declarations nested beyond the reported lexical depth limit are not indexed; even an empty result is not proof of absence.
 
 For files above the normal whole-file read limit, use `uv run --locked xenteck source --workspace ./scratch-project page logs/output.txt`, then supply the returned `next_cursor` with `--cursor` until it is null. Agents use `file.page` with `path` and `cursor` (empty string for the first page). Offsets count UTF-8 bytes. This supports regular UTF-8 files up to 16 MiB, preserves line endings and Unicode when recombining pages, and rejects a continuation after the file changes. Pages can split a line. A cursor is neither authorization nor a content digest; it helps detect stale reads.
+
+## Review project guidance for one task
+
+Preview `AGENTS.md` from the workspace root through one explicitly selected existing directory. Only that ancestry is read, in root-to-directory order; sibling guidance does not apply. The preview returns relative paths, exact content hashes, the text, and a fingerprint for the whole selection.
+
+```bash
+uv run --locked xenteck source --workspace ./scratch-project guidance --directory src/billing
+uv run --locked xenteck --db /private/state.sqlite --workspace ./scratch-project \
+  start 'Review the billing calculation' --project-guidance src/billing \
+  --guidance-sha256 REVIEWED_SHA256 --queue-only
+```
+
+Review the text before supplying the fingerprint. New tasks reject a stale fingerprint and tasks without both options do not load project guidance. An accepted snapshot is stored in the private task ledger, so restarting or resuming uses the same text even if files change. Start a new task to review new guidance. Do not opt in to files containing secrets: reviewed text appears in the task audit and is sent to the task's configured inference provider. The guide is context, not a system instruction, an authorization, or an approval. This version supports bounded UTF-8 `AGENTS.md` documents only; it does not interpret override files or switch dynamically when a task explores a sibling directory.

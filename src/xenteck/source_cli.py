@@ -18,6 +18,8 @@ def main(argv=None):
     page = commands.add_parser("page", help="Read a bounded page from a large UTF-8 file")
     page.add_argument("path")
     page.add_argument("--cursor", default="")
+    guidance = commands.add_parser("guidance", help="Preview the bounded AGENTS.md context for one directory")
+    guidance.add_argument("--directory", default=".")
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace)
@@ -25,8 +27,11 @@ def main(argv=None):
             result = asyncio.run(workspace.python_symbols(args.directory, args.name))
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
-        else:
+        elif args.command == "page":
             result = asyncio.run(workspace.text_page(args.path, args.cursor))
+        else:
+            from .project_guidance import resolve
+            result = resolve(workspace, args.directory)
         print(json.dumps(result, ensure_ascii=True))
         return 0
     except (ValueError, OSError) as exc:

@@ -119,6 +119,8 @@ def main(argv=None):
     start.add_argument("--require-live-review", action="store_true",
                        help="Require signed human proof for approval-gated actions")
     start.add_argument("--memory-scope", help="Explicitly allow relevant memory from one private scope")
+    start.add_argument("--project-guidance", metavar="DIRECTORY", help="Select reviewed AGENTS.md context")
+    start.add_argument("--guidance-sha256", help="Exact fingerprint from 'xenteck source guidance'")
     start.add_argument("--queue-only", action="store_true")
     start.add_argument("--max-turns", default=8, type=int)
     for cmd in ("resume", "status", "events", "cancel"):
@@ -236,8 +238,17 @@ def main(argv=None):
                 scopes.append("files:write")
             if args.require_live_review:
                 scopes.append(LIVE_REVIEW_SCOPE)
+            guidance = None
+            if args.project_guidance is not None or args.guidance_sha256 is not None:
+                if workspace is None or args.project_guidance is None or args.guidance_sha256 is None:
+                    raise ValueError("project guidance requires a workspace, directory and reviewed fingerprint")
+                from .project_guidance import resolve
+                guidance = resolve(workspace, args.project_guidance)
+                if args.guidance_sha256 != guidance["sha256"]:
+                    raise ValueError("project guidance changed; preview and review it again")
             task_id = ledger.create(args.prompt, profile="local" if args.local_model else "fixture",
-                                    max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace)
+                                    max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace,
+                                    guidance=guidance)
             if not args.queue_only:
                 asyncio.run(engine.run(task_id))
             result = status(ledger, task_id)
