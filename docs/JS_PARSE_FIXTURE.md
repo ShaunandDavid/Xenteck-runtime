@@ -8,10 +8,8 @@ On a trusted computer with a local Docker runner on the default Linux Unix socke
 
 ```bash
 scratch="$(mktemp -d)"
-bash scripts/js-parse/prepare.sh "$scratch/build"
-docker build --network=none --tag xenteck-syntax-fixture:local "$scratch/build"
-image="$(docker image inspect --format '{{.Id}}' xenteck-syntax-fixture:local)"
-python -m scripts.qualify_js_parse --image-id "$image"
+PYTHONPATH=src python -m scripts.prepare_js_parser --output "$scratch/parser.json"
+PYTHONPATH=src python -m scripts.qualify_js_parse --enrollment "$scratch/parser.json"
 ```
 
-Use the exact image ID built with this repository's fixture. Preparation needs registry access; the fixture run itself is networkless. The harness creates one non-root, read-only, no-mount container per case, drops capabilities and checks memory, CPU and process limits. The runner also verifies that no non-loopback network interface is available and Node filesystem writes are disabled. Requests and responses are capped. Timeout or result errors never fall back to host execution. Only synthetic evidence is uploaded by CI. This is not evidence for running arbitrary code or enabling project-wide analysis.
+The preparer pins the checked-out build inputs, verifies the staged bytes and builds with no caller-supplied image or executable. It records the exact local image ID, known build inputs and Docker socket identity in a new mode-600 file in a private directory outside this checkout. It refuses overwrites. The verifier checks the immutable ID, fixed entrypoint, non-root user, expected environment, and same socket before running. Keep the enrollment private; it is not cryptographic provenance or user authorization. The trusted operator account, checkout and local daemon remain trust roots. Preparation needs registry access; the fixture run itself is networkless. The harness creates one non-root, read-only, no-mount container per case, drops capabilities and checks memory, CPU and process limits. The runner also verifies that no non-loopback network interface is available and Node filesystem writes are disabled. Requests and responses are capped. Timeout or result errors never fall back to host execution. Only synthetic evidence is uploaded by CI. This is not evidence for running arbitrary code or enabling project-wide analysis.

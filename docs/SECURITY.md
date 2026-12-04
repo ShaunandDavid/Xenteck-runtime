@@ -80,3 +80,5 @@ The terminal cockpit's receipt tab is opt-in through an explicit startup flag. I
 Receipt comparison reuses the private reader on two explicitly named immediate children. It omits snapshot digests, raw outputs and backend bindings, and reports unreadable records as unknown without exposing their payload. It does not contact a daemon or accept authority from a record.
 
 The JS/TS syntax qualification uses only committed synthetic stdin. The fixed parser does not evaluate source text, use a TypeScript compiler-program host, or load project modules. CI launches the known entry point in a networkless, read-only container without mounts, with a non-root UID, Node filesystem permissions and resource limits. No model/API ability or host fallback is introduced.
+
+The parser preparer accepts a new private output path, not a caller-supplied image or command. Enrollment verifies known build inputs, image metadata and local Docker socket identity; no workspace bytes or runtime credentials are sent. Do not share an enrollment or treat it as authentication. The trusted operator, build code and daemon are still required.

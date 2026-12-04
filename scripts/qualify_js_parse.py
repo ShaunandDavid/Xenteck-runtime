@@ -2,7 +2,8 @@
 import argparse
 import json
 import re
-import subprocess
+
+from xenteck.js_parser_image import local_docker, verify_enrollment
 
 
 def _request(kind, source):
@@ -49,8 +50,7 @@ export const icon = <span>🌱</span>, label = 'invoice';
 
 
 def _run(*args, **kwargs):
-    return subprocess.run(["docker", "--host=unix:///var/run/docker.sock", *args], check=True, timeout=15,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs).stdout
+    return local_docker(*args, **kwargs)
 
 
 def _invoke_isolated(image, payload):
@@ -79,12 +79,14 @@ def _invoke_isolated(image, payload):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--image-id", required=True)
+    parser.add_argument("--enrollment", required=True)
     args = parser.parse_args()
-    if not re.fullmatch(r"sha256:[0-9a-f]{64}", args.image_id):
-        parser.error("supply the exact local ID of the prepared fixture image")
-    report = cases(lambda payload: _invoke_isolated(args.image_id, payload))
-    print(json.dumps({"mode": "networkless_docker_fixture", "image_id": args.image_id, **report}, sort_keys=True))
+    selected = verify_enrollment(args.enrollment)
+    report = cases(lambda payload: _invoke_isolated(selected["image_id"], payload))
+    if verify_enrollment(args.enrollment) != selected:
+        raise ValueError("parser enrollment changed during qualification")
+    print(json.dumps({"mode": "networkless_docker_fixture", "image_id": selected["image_id"], **report},
+                     sort_keys=True))
 
 
 if __name__ == "__main__":

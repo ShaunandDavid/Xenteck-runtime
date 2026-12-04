@@ -104,10 +104,8 @@ jobs:
           set -euo pipefail
           scratch="$(mktemp -d)"
           trap 'rm -rf -- "$scratch"' EXIT
-          bash scripts/js-parse/prepare.sh "$scratch/build"
-          docker build --network=none --tag xenteck-syntax-fixture:ci "$scratch/build"
-          image="$(docker image inspect --format '{{.Id}}' xenteck-syntax-fixture:ci)"
-          python -m scripts.qualify_js_parse --image-id "$image" > js-parse-evidence.json
+          PYTHONPATH=src python -m scripts.prepare_js_parser --output "$scratch/parser.json"
+          PYTHONPATH=src python -m scripts.qualify_js_parse --enrollment "$scratch/parser.json" > js-parse-evidence.json
           python -c 'import json; d=json.load(open("js-parse-evidence.json")); print("JS/TS fixture cases passed:", d["synthetic_cases_passed"])'
       - uses: actions/upload-artifact@v4
         with:

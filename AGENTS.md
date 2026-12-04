@@ -30,3 +30,5 @@ A receipt store shown in the cockpit must be explicitly configured by the operat
 Never infer the cause of an outcome change from comparing two receipt snapshots, or count copies of a recorded run as independent evidence.
 
 The JS/TS qualification accepts only committed synthetic cases. Do not pass user or workspace text to the host parser, create a TypeScript Program, resolve modules, or enroll the image as a general tool.
+
+Build and enroll the syntax parser only from the trusted checkout. Never substitute a mutable tag or accept unreviewed image metadata as proof of provenance.

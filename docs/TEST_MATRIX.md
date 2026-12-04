@@ -217,3 +217,7 @@ Locked local verification: 215 discovered, 171 passed, 44 opt-in skipped, no fai
 The JS/TS parser qualification validates exact JS and TSX locations, static import/re-export text, no resolution or execution, malformed syntax and UTF-8, unsupported kind, input cap and result truncation. All eight synthetic cases passed locally using only the integrity-checked trusted parser and synthetic fixtures; the same suite checks actual Docker policy and loopback-only interfaces in CI. Docker is not present locally. Prior receipt comparison CI 47363737203 passed all five jobs, including the real pass-to-regression Docker test.
 
 Locked local Python regression suite: 215 discovered, 171 passed, 44 opt-in skipped, no failures. The eight JS/TS cases run via the separate syntax qualification harness, not the Python unittest total.
+
+JS/TS baseline integration verified all eight cases in Docker CI 47367146018, artifact 15856879179. New enrollment tests reject altered image entrypoint/user/env, mutable tags, linked or stale enrollment, endpoint changes, overwrite and offline preparation. CI is configured to mint and verify a private enrollment before running the same real eight-case suite.
+
+Locked local regression: 218 discovered, 174 passed, 44 opt-in skipped and no failures. Three focused enrollment tests passed after tightening the exact environment check. Docker-backed preparation and enrolled qualification are CI-only in this environment.

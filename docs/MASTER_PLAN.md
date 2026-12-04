@@ -101,3 +101,5 @@ The local cockpit can show recorded isolated-test outcomes from an explicit priv
 Operators can compare recorded isolated test results against opaque snapshot identity without querying a backend. Comparison alone is not controlled reproducibility evidence and says nothing about the cause of an outcome change.
 
 The JS/TS qualification fixture now uses a pinned compiler and bounded single-file syntax parsing. No workspace CLI or agent integration is enabled. Real isolation must be verified before integrating the parser.
+
+The pinned JS/TS fixture passed networkless Docker qualification. Private local enrollment now binds trusted build inputs, the immutable image configuration and the active Docker socket before it can be used. No operator workspace parse command is exposed yet.

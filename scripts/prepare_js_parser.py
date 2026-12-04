@@ -1,0 +1,51 @@
+"""Build the pinned syntax parser and record its exact local image privately."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+from xenteck.execution_receipt import socket_identity
+from xenteck.js_parser_image import INPUT_SHA256, SOCKET, enrollment_path, local_docker, write_enrollment
+
+
+def prepare(output):
+    target = enrollment_path(output)
+    repository = Path(__file__).resolve().parent.parent
+    if target.is_relative_to(repository) or target.exists():
+        raise ValueError("choose a new private enrollment file outside the trusted checkout")
+    sources = repository / "scripts/js-parse"
+    for name, expected in INPUT_SHA256.items():
+        if sha256((sources / name).read_bytes()).hexdigest() != expected:
+            raise ValueError("parser preparation inputs changed; review and update the pinned hashes")
+    endpoint = socket_identity(SOCKET)
+    with tempfile.TemporaryDirectory(prefix="xenteck-js-parse-") as temp:
+        root = Path(temp)
+        config = root / "docker-config"
+        config.mkdir(mode=0o700)
+        build = root / "build"
+        subprocess.run(["/bin/bash", str(sources / "prepare.sh"), str(build)], check=True, timeout=90,
+                       env={"PATH": "/usr/local/bin:/usr/bin:/bin"})
+        for name in ("Dockerfile", "analyze.cjs"):
+            if sha256((build / name).read_bytes()).hexdigest() != INPUT_SHA256[name]:
+                raise ValueError("staged parser input does not match pinned preparation")
+        iid = root / "image-id"
+        local_docker("build", "--network=none", "--iidfile", str(iid), str(build), timeout=180, config=config)
+        image_id = iid.read_text(encoding="ascii").strip()
+        write_enrollment(target, image_id, endpoint)
+    return {"status": "enrolled", "image_id": image_id}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True, help="New absolute .json file in a private directory")
+    args = parser.parse_args()
+    try:
+        print(json.dumps(prepare(args.output), sort_keys=True))
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        parser.exit(2, f"{exc}\n")
+
+
+if __name__ == "__main__":
+    main()
