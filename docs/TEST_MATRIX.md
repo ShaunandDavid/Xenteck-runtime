@@ -149,3 +149,9 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 - `test_review_fixture.py` exercises production API routes with a disposable script and independent file/audit witness. It checks authentication, exact proposed bytes and SHA-256 for both reviews, no write until approved and resumed, distinct operations, and one completion across two resume requests. Passed locally.
 - `web/tests/review.spec.js` verifies a pinned mobile-width Chromium run from two independent contexts, lock and re-authentication, unchanged exact pending approval, byte outcomes, and downloadable evidence. Actual Chromium evidence is a separate CI gate, not a physical phone or independent API-restart result.
 - Local web build and Playwright discovery passed. Both authorized loopback test services started, but this container lacks the pinned Chromium binary; its download was previously blocked. The actual mobile-width browser run is tracked in branch CI.
+
+## X14 host preflight
+
+- Mobile-width Chromium CI 47266264637 passed all three console scenarios and uploaded the browser outcome as artifact 15808258003. This is not a physical-device run.
+- `test_host_preflight.py` verifies that malformed/missing built assets, version drift, unsafe scratch, the wrong Chromium revision, and busy fixed loopback ports cannot appear ready. Run the socket case with `XENTECK_PREFLIGHT_SOCKET_TEST=1`.
+- Actual preflight in the locally built checkout found ten checks clear and one blocker: the exact Chromium binary is absent here. CI runs the same preflight after installing its pinned Chromium against a clean build. Host readiness does not assert private routing, device or browser-launch results.

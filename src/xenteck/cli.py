@@ -91,7 +91,10 @@ def main(argv=None):
     if argv and argv[0] == "media":
         from .media import main as media_main
         return media_main(argv[1:])
-    parser = argparse.ArgumentParser(prog="xenteck", epilog="See also: xenteck connectors --help, xenteck media --help")
+    if argv and argv[0] == "host-preflight":
+        from .host_preflight import main as host_main
+        return host_main(argv[1:])
+    parser = argparse.ArgumentParser(prog="xenteck", epilog="See also: connectors, media, host-preflight.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

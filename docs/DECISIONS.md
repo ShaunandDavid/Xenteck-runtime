@@ -76,3 +76,7 @@ Use bounded PNG and PCM WAV parsing with the standard library, content identific
 ## Optional actual offline voice output
 
 Use the system's installed FFmpeg/libflite with a fixed built-in voice where available. The optional operator command synthesizes bounded text to validated private WAV and does not distribute external binaries or voice assets or grant agent execution authority. Do not select an LLM or infer speech recognition or image reasoning from successful synthesis.
+
+## Rehearsal readiness is distinct from real-device evidence
+
+Require a prerequisite report from the intended disposable local host and independently run the two-file rehearsal. Never infer physical phone, WSL2, or private network behavior from Chromium viewport emulation; do not retain any credentials or local paths in the report.

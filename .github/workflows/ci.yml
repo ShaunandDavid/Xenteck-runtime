@@ -111,6 +111,12 @@ jobs:
         run: npm run build
       - working-directory: web
         run: npx playwright install --with-deps chromium
+      - name: Check the clean local fixture is ready before launching a browser
+        run: |
+          scratch="$(mktemp -d)"
+          trap 'rmdir "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras xenteck host-preflight --scratch "$scratch"
+          XENTECK_PREFLIGHT_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_host_preflight.py -v
       - working-directory: web
         run: npm test
       - working-directory: web

@@ -15,3 +15,17 @@ docker compose -f infra/compose/compose.yaml up -d --build --wait
 The console is local at `http://127.0.0.1:8765/console/`. Supply the token in the console; do not put it in the URL, environment committed to Git, or a chat. The runtime container runs as UID 10001 with a read-only root, no added capabilities and only an internal network. A separate non-root, fixed-upstream Nginx gateway publishes the host loopback-only port and never receives the token file mount. Three named volumes preserve the task database, standalone workspaces and isolated workflow workspaces across recreation. Keep the volumes together for backup and restore. Do not run `docker compose down -v` against data you want to keep.
 
 The CI smoke fixture uses a disposable project and tests boot, auth, console serving and an approval-paused simulated task completing after a container is recreated. A fresh workspace volume is seeded with a harmless fixture input; existing volumes are not reset. Pin base image digests and test off-host backups, optional PostgreSQL deployment, private remote access/TLS and disaster recovery separately before a release.
+
+## Check a disposable rehearsal host before running the browser
+
+From a trusted XenTeck checkout, in Linux or inside WSL2, run:
+
+```sh
+scratch="$(mktemp -d)"
+uv run --offline --locked --no-sync --all-extras xenteck host-preflight --scratch "$scratch"
+rmdir "$scratch"
+```
+
+Use an already synced locked Python environment. The report checks Python/API availability, Node and uv, fixture files, a private scratch location, installed Playwright versions, built console assets, the exact Chromium shell for this checkout, and availability of the two loopback fixture ports. It exits nonzero and names each blocker. It invokes Playwright's [read-only install dry run](https://playwright.dev/docs/test-cli#install-browsers) to identify the exact shell, not to install or start it. Temporary port binds are released immediately; it does not listen, connect, start services, look for credential values, or print local paths.
+
+If the report is clear, follow the [two-file browser commands](OPERATOR_CONSOLE.md#rehearse-the-two-file-approval-path). If using a custom scratch location for the actual browser run, set `TMPDIR` to that private directory for the test processes. A clear report means ready to attempt the local rehearsal, not that browser libraries, private TLS/routing, or physical devices have been validated. Keep Android/Windows and off-network checks separate; do not expose the test fixture beyond loopback.

@@ -15,3 +15,4 @@ Keep runtime qualification on synthetic fixtures; report observed tool and recov
 Keep defensive qualification on inert local text and independent audit/file observations; it is not production security certification.
 Use synthetic media in tests and keep operator media, paths and payloads out of audits and the review branch.
 Use the disposable browser fixture for two-file review rehearsal; mobile-width Chromium is not physical device acceptance.
+Run host-preflight only on a trusted checkout; preserve the separation between local prerequisites and physical acceptance.
