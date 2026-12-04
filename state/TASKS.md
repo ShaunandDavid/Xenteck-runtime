@@ -63,3 +63,5 @@ X07: Integrated real disposable local Git review evidence with exact-head synthe
 X07: Generated linked-worktree conflict recovery now verifies indexed stage bytes, exact abort and retry, and a digest-bound two-parent resolution. Operator project Git remains open; a useful next dependency is an explicit read-only conflict inspection surface for a trusted checkout.
 
 X07: Operator-only conflict inspection now reports exact unmerged stages and omissions for trusted ordinary checkouts. Manage actual worktrees and any operator conflict recovery separately. Next capability work can proceed on a practical isolated execution workflow; no raw host shell or implicit access.
+
+X05: Pinned fixed Node `node:test` qualification now exercises designed pass and failure cases in CI. Verify the actual Docker job and artifact before building a reviewed source-snapshot contract for an operator JavaScript suite. No npm install, user project execution or host fallback.

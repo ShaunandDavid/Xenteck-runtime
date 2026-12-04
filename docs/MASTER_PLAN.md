@@ -117,3 +117,5 @@ The disposable local Git review now correlates real reviewed commit identities t
 Real Git conflict recovery is qualified on generated worktrees with exact stage inspection, abort and retry, and a digest-bound resolution. Operator repository mutation is still out of scope for this rehearsal.
 
 An operator can inspect unresolved index stages in an explicitly selected ordinary trusted checkout without reading file contents or modifying the checkout. This does not resolve conflicts, support shared Git directories, or grant an agent new authority.
+
+The execution architecture now includes a fixed networkless Node test qualification with distinct baseline and regression proofs. CI must verify runtime isolation before the fixture is cited as Docker evidence. It is not a JavaScript project runner, a shell, or a new permission.

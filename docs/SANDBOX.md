@@ -102,3 +102,13 @@ uv run --locked xenteck project-tests compare-receipts /private/test-receipts ba
 Supply two distinct immediate receipt names from a single private store. The results show each receipt's recorded outcome and whether the recorded snapshot is the same or different. Snapshot identity covers the selected file digests, workspace identity, fixed runner, pinned image and timeout. A different snapshot does not identify which input changed. The command reports pass/fail transitions only for two distinct recorded run IDs with actual pass/fail outcomes. Missing, invalid or linked receipts are unknown, incomplete runs have no saved result, and copied receipts with the same run ID are not a repeat. A conflicting snapshot for the same run ID is flagged separately. The order comes from your arguments, not inferred chronology.
 
 A pass/fail change alone does not tell you what caused it. This is local receipt metadata, not reproducibility certification, backend state, approval or a retry. It reads only two selected receipt directories, displays no transcript or backend identifiers, and does not scan or modify the store.
+
+## Qualify fixed JavaScript tests
+
+From the trusted XenTeck checkout on a host with a trusted local Docker daemon:
+
+```sh
+PYTHONPATH=src python -m scripts.qualify_node_tests
+```
+
+The command accepts no workspace, executable, scenario or image arguments. It builds from the same digest-pinned Node base as the syntax parser using only three SHA-256-pinned fixture files. No package dependencies or project data are passed to the worker. Docker CI verifies the immutable image and exact container policy, then uses `node:test` to require two distinct outcomes: three baseline passes with exit 0; two passes and the named synthetic regression with exit 1. Both require the real worker's nonroot, loopback-only, capability and filesystem-permission checks. The JSON report contains counts and hashes, not TAP or file content. Compare it against the exact CI commit and `fixture-node-test` artifact. Local qualification needs Docker and has no host fallback. It is not a general JavaScript test runner or an agent tool.

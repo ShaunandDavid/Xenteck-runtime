@@ -135,6 +135,17 @@ jobs:
           XENTECK_JS_PARSE_ENROLLMENT="$scratch/parser.json" PYTHONPATH=src python -m unittest discover -s tests -p test_js_syntax.py -v
           PYTHONPATH=src python -m scripts.polyglot_rehearsal --enrollment "$scratch/parser.json" > polyglot-navigation.json
           python -c 'import json; d=json.load(open("polyglot-navigation.json")); assert d["sources"]["typescript"]["parser"] == "enrolled_isolated_docker"; print("Mixed-language navigation rehearsal passed")'
+      - name: Run fixed Node tests in real disposable containers
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          PYTHONPATH=src python -m scripts.qualify_node_tests > node-test-evidence.json
+          python -c 'import json; d=json.load(open("node-test-evidence.json")); print("Node test baseline:", d["scenarios"]["baseline"], "intentional regression:", d["scenarios"]["regression"])'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-test
+          path: node-test-evidence.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-polyglot-navigation

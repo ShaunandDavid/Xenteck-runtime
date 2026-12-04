@@ -46,3 +46,5 @@ Correlate GitHub fixture results only to the exact observed reviewed commit; nev
 Run conflict recovery only in its generated synthetic worktree. Never abort or resolve an operator's in-progress merge; a conflict digest binds content, not authority.
 
 Keep conflict index inspection operator-only on ordinary trusted checkouts. Do not show protected paths or treat an empty index result as a clean worktree.
+
+Keep Node test qualification limited to the hash-pinned committed suite and fixed baseline/regression scenarios; no project code, host fallback, agent tool, or credential scope.

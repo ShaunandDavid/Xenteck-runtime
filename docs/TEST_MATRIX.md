@@ -248,3 +248,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 |---|---|---|---|
 | X07 | Git conflict recovery | `python -m scripts.git_conflict_rehearsal`; `test_git_conflict_rehearsal.py` | Real generated Git verifies all three index stages, dirty-start refusal, exact abort, duplicate conflict, stale-preview refusal, one-file commit, two exact parents, and preserved baseline and peer refs. CLI rejects caller repository/ref arguments. CI artifact: `fixture-git-conflict-rehearsal`. |
 | X07 | Read-only operator conflict index | `python -m xenteck.repository --workspace CHECKOUT conflicts`; `test_git_conflict_view.py` | Real generated Git content and modify/delete conflicts return exact stages without exposing private paths. Independent index/merge/worktree/ref snapshots match; linked worktree and 65 paths fail without partial output, malformed stage rows are rejected. |
+
+## Fixed JavaScript test qualification
+
+`test_node_test_fixture.py` validates pinned inputs, exact TAP and exit matching, container inspection rejection, and no CLI workspace or host fallback. Docker CI runs the real pinned suite twice and requires three pass/zero failures followed by two pass/one named regression, with successful isolation checks both times. Artifact: `fixture-node-test`. Fixture output and local config tests are not evidence of operator project execution.

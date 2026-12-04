@@ -39,3 +39,5 @@ Evidence baseline: 2026-12-04. Competitor columns describe documented capabiliti
 - OpenCode: [repository and MIT license](https://github.com/anomalyco/opencode), [tools](https://opencode.ai/docs/tools/), [permissions](https://opencode.ai/docs/permissions/), [agents](https://opencode.ai/docs/agents/), [LSP](https://opencode.ai/docs/lsp/), [GitHub](https://opencode.ai/docs/github/).
 
 Public docs and source inform these design choices. No competitor code was copied, linked into the runtime, or added as a dependency.
+
+- **Fixed Node.js test qualification:** isolated Docker CI is wired for a committed built-in `node:test` suite, including a required intentional regression and isolation preflight. Local host checks only validate fixture pins and evidence handling; no arbitrary JS project execution is exposed. [Sandbox](SANDBOX.md#qualify-fixed-javascript-tests)
