@@ -132,3 +132,20 @@ for a fresh preview. Exit 2 means the arguments or the confined reads were
 invalid. Keep workspace paths private; the manifest reveals names. Do not
 modify selected files concurrently. This is a content check, not an approval,
 frozen copy, complete dependency inventory, or execution feature.
+
+## Rehearse Node candidate staging
+
+```sh
+uv run --locked python -m scripts.node_staging_rehearsal
+```
+
+The command accepts no operator paths or arguments. It generates two disposable
+ESM modules with a relative import and one unselected file. After binding the
+generated selection to a preview, it captures the bytes once for staging and
+publishes a fresh private ZIP containing just the exact selected files and the
+review manifest. It independently reopens the stored bytes and confirms the file
+set, entry metadata and hashes. A source edit is refused on retry and does not
+change the earlier archive. No extraction, import resolution or JavaScript runs.
+The temporary candidate is removed; the JSON evidence contains no source or
+workspace path. CI publishes it as `fixture-node-staging`. The archive is not an
+execution grant and is not tamper-proof storage.

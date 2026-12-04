@@ -154,3 +154,5 @@ The read-only conflict view reuses the ordinary-checkout trust boundary and read
 Node-test qualification gets its own fixed fixture image built from the existing pinned Node base, with no package install or expansion of the syntax worker. Require the named baseline and regression outcomes from actual Node TAP plus observed container exits. User-project Node execution, approval and recovery remain separate implementation work.
 
 Use a separate purpose-tagged Node test selection manifest and existing confined Workspace reads. Limit preview to explicitly typed CommonJS/ESM extensions, identified test entrypoints, exact byte digests, and no config discovery or execution. An eventual runner needs a separately approved workload schema and immutable staging, not this preview hash as authority.
+
+Node staging uses one bounded observed byte set after the generated preview and an independently read private, no-overwrite ZIP. Keep archive staging separate from verification-only CLI and all executors; a future execution design must bind the concrete artifact and an independent authorization.

@@ -63,6 +63,12 @@ jobs:
           name: fixture-git-conflict-rehearsal
           path: git-conflict-rehearsal.json
           if-no-files-found: error
+      - run: uv run --locked --all-extras python -m scripts.node_staging_rehearsal > node-staging-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-staging
+          path: node-staging-evidence.json
+          if-no-files-found: error
       - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
       - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
       - uses: actions/upload-artifact@v4

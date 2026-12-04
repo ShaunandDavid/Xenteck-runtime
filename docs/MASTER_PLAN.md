@@ -121,3 +121,5 @@ An operator can inspect unresolved index stages in an explicitly selected ordina
 The execution architecture now includes a fixed networkless Node test qualification with distinct baseline and regression proofs. CI must verify runtime isolation before the fixture is cited as Docker evidence. It is not a JavaScript project runner, a shell, or a new permission.
 
 The Node fixture passed real isolated Docker qualification. Operators can now preview and verify the exact file set and bytes selected for a future JavaScript test without starting Node or Docker; a matching preview is not approval.
+
+The fixed JavaScript staging rehearsal makes a private candidate from the same byte set that matches its generated preview and independently rechecks the archive. This adds staging evidence only, not permission, operator execution, or dependency resolution.

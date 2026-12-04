@@ -28,13 +28,13 @@ def _paths(sources, tests):
     return sorted(chosen)
 
 
-async def snapshot(workspace, sources, tests):
-    """Capture metadata and byte hashes, not a runnable or authorized snapshot."""
+async def _capture(workspace, sources, tests):
+    """Capture one bounded byte set and describe it without granting authority."""
     selected = _paths(sources, tests)
     if workspace.root.resolve(strict=True) != workspace.root:
         raise ValueError("select an ordinary workspace root without symlink components")
     identity = workspace.identity()
-    files, total = [], 0
+    files, contents, total = [], {}, 0
     for path, role in selected:
         data = (await workspace.read(path)).encode("utf-8")
         if b"\0" in data:
@@ -43,13 +43,20 @@ async def snapshot(workspace, sources, tests):
         if total > _MAX_TOTAL:
             raise ValueError("test snapshot exceeds 256 KiB")
         files.append({"path": path, "role": role, "bytes": len(data), "sha256": sha256(data).hexdigest()})
+        contents[path] = data
     if workspace.root.resolve(strict=True) != workspace.root or workspace.identity() != identity:
         raise ValueError("selected workspace changed during the preview")
     manifest = {"schema_version": 1, "purpose": "node_test_selection_preview",
                 "workspace_sha256": sha256(identity.encode("utf-8")).hexdigest(),
                 "files": files, "total_bytes": total}
     wire = json.dumps(manifest, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode("ascii")
-    return {"manifest": manifest, "snapshot_sha256": sha256(wire).hexdigest(), "execution_enabled": False}
+    return {"manifest": manifest, "snapshot_sha256": sha256(wire).hexdigest(), "execution_enabled": False}, contents
+
+
+async def snapshot(workspace, sources, tests):
+    """Return only review metadata, never source bytes or authorization."""
+    report, _ = await _capture(workspace, sources, tests)
+    return report
 
 
 class SnapshotMismatch(ValueError):

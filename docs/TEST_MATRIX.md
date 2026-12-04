@@ -256,3 +256,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Operator JavaScript test selection
 
 `test_node_test_snapshot.py` uses the real operator CLI to verify exact CRLF bytes, stable selection order, stale bytes/selection/workspace rejection, omission of unselected files, symlink/hardlink/hidden/traversal rejection, UTF-8 and size limits, and absence of any run command. This is not Docker project test evidence.
+
+## Synthetic Node candidate staging
+
+`test_node_staging.py` verifies one captured byte set despite later source change, moved/stale refusal, separate private no-overwrite paths, hostile archive entry rejection and a real fixture-only CLI. The standalone command proves exact relative-import fixture bytes without reading an unselected package file or running Node. CI uploads `fixture-node-staging`.
