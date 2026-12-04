@@ -116,6 +116,11 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             self.assertFalse((self.root / "result.txt").exists())
             self.assertIn("not recorded", str(self.app.query_one("#feedback", Static).render()))
 
+    async def test_refresh_ignores_unmounting_dashboard(self):
+        async with self.app.run_test(size=(80, 24)):
+            await self.app.query_one("#tasks", Select).remove()
+            self.app.refresh_views()
+
     def test_entrypoint_exposes_local_workspace_and_database(self):
         help_text = subprocess.check_output([sys.executable, "-m", "xenteck.tui", "--help"],
                                             env=os.environ, encoding="utf-8", timeout=12)

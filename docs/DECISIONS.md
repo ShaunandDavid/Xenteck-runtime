@@ -72,3 +72,7 @@ Use the same real runtime interfaces but score exact observed outcomes independe
 ## Local media intake before model integration
 
 Use bounded PNG and PCM WAV parsing with the standard library, content identification and normalized in-memory adapter bytes. Keep operator-selected local intake separate from task authority, webhooks and persistence. Verify dimensions, framing and byte delivery with synthetic files and label the adapter receipt as fixture-only. Expand formats and enable actual speech or vision only through explicitly chosen and verified local adapters.
+
+## Optional actual offline voice output
+
+Use the system's installed FFmpeg/libflite with a fixed built-in voice where available. The optional operator command synthesizes bounded text to validated private WAV and does not distribute external binaries or voice assets or grant agent execution authority. Do not select an LLM or infer speech recognition or image reasoning from successful synthesis.

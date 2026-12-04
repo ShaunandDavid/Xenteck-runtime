@@ -14,3 +14,16 @@ Supported inputs:
 - Up to 4 MiB and 30 seconds of signed 16-bit PCM WAV, mono or stereo, 8–48 kHz. RIFF lengths, frame alignment and capture duration are verified. MP3, compressed WAV, and float PCM are not supported. See the [RIFF structure](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-) and the [WAVE format fields](https://learn.microsoft.com/en-us/windows/win32/api/mmreg/ns-mmreg-waveformatex).
 
 The adapter copy omits optional metadata chunks, so its fingerprint usually differs from the source. Source files stay unchanged. This is not anonymization: the image and audio still contain the original media, and the report includes identifying fingerprints. Nothing is uploaded, persisted, added to an agent context, included in task audit, or sent to a webhook. Use only a trusted local file. Keep reports private if they describe private files. Actual transcription, voice output and vision require separately verified adapters.
+
+## Generate a spoken WAV offline
+
+Use an already installed, trusted FFmpeg build that lists the `flite` filter:
+
+```sh
+/usr/bin/ffmpeg -hide_banner -filters
+uv run --locked xenteck media speak --ffmpeg /usr/bin/ffmpeg ./new-voice.wav < ./phrase.txt
+```
+
+The input is a short plain ASCII English phrase, up to 240 characters after whitespace normalization. Text is read from stdin, not passed in process arguments, and is staged only in a private temporary file. The adapter uses the built-in `kal` voice, produces a validated 16 kHz mono WAV, and never overwrites an existing file. Choose a private output directory outside task workspaces. The WAV contains your phrase, even though the JSON report does not. A crash can leave temporary data on the operator's host; normal completion and handled errors remove it.
+
+This is a fixed operator action, not a model tool, streaming playback, microphone capture, or speech-to-text. No fallback calls a service. The feature invokes a separately installed executable; it does not package FFmpeg, Flite, or a voice asset. Refer to the [FFmpeg Flite filter manual](https://ffmpeg.org/ffmpeg-filters.html#flite), [FFmpeg license notes](https://ffmpeg.org/legal.html) and [Flite licensing notices](https://github.com/festvox/flite/blob/master/COPYING) before choosing a distribution bundle. The license for the installed FFmpeg binary depends on its build.

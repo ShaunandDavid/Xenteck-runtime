@@ -7,6 +7,7 @@ import os
 import re
 import stat
 import struct
+import sys
 from typing import Protocol
 import zlib
 
@@ -215,7 +216,21 @@ def main(argv=None):
     commands = cli.add_subparsers(dest="operation", required=True)
     commands.add_parser("inspect", help="Report media type, dimensions or duration, and fingerprints").add_argument("path")
     commands.add_parser("fixture", help="Pass sanitized bytes to a simulated adapter").add_argument("path")
+    speak = commands.add_parser("speak", help="Synthesize stdin text to a new private WAV using a local FFmpeg")
+    speak.add_argument("--ffmpeg", required=True, help="Absolute path to a trusted installed FFmpeg with libflite")
+    speak.add_argument("destination")
     args = cli.parse_args(argv)
+    if args.operation == "speak":
+        from .speech import FliteAdapter, MAX_INPUT_BYTES, SpeechUnavailable, synthesize
+        try:
+            text = sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)
+            result = synthesize(FliteAdapter(args.ffmpeg), text, args.destination)
+        except OSError:
+            cli.exit(2, "Could not read the input or publish the selected WAV.\n")
+        except (ValueError, SpeechUnavailable) as exc:
+            cli.exit(2, f"{exc}\n")
+        print(json.dumps(result, ensure_ascii=True))
+        return 0
     try:
         sample = read_media(args.path)
         result = sample.describe()

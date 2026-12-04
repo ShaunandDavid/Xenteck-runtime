@@ -133,6 +133,10 @@ class Cockpit(App[None]):
     def refresh_views(self):
         if isinstance(self.screen, ApprovalScreen):
             return
+        # An interval may fire while Textual unmounts or remounts the default
+        # screen. Do not touch the ledger or partially rendered view then.
+        if len(self.query("#tasks, #summary, #audit, #run, #cancel, #review, #queue-view")) != 7:
+            return
         try:
             tasks = self.ledger.list(workspace=self.engine.workspace)
             options = [(f'{row["id"][:8]}  {row["state"]}', row["id"]) for row in tasks]

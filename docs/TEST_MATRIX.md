@@ -135,3 +135,10 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 - `test_media.py`: six tests run real PNG and WAV bytes across the CLI and adapter; verify dimensions, WAV duration and peak, exact normalized transport fingerprints, and stripping optional metadata without rewriting inputs. Reject malformed chunks, PNG scanline mismatches, animation, audio beyond bounds, symlinks and FIFO files.
 - No model, real speech capture, audio output, perception, web upload or device tests were performed.
 - Independent local smoke: a preinstalled FFmpeg generated an 80×64 RGB test image and a 250 ms 16 kHz mono tone. The separate CLI adapter measured both correctly, reproduced each normalized fingerprint, and accepted no real user media. FFmpeg is not a runtime dependency.
+
+## X12 offline voice output
+
+- Prior media CI 47257517186: all five jobs passed; job 144788459360 ran all six PNG/WAV tests.
+- `XENTECK_FLITE_EXECUTABLE=/usr/bin/ffmpeg uv run --locked python -m unittest discover -s tests -p test_speech.py -v`: all six passed locally, including a real CLI process that synthesized two distinct English test phrases into valid, non-silent 16 kHz mono PCM WAVs. Independently reopened using Python's WAV reader. No audio hardware or listener test was performed.
+- Test the exact process arguments, private phrase and output permissions, duration and format checks, non-overwrite behavior, absence of phrase text in output, and bounded timeout cancellation. CI runs the real synth check if the runner already has libflite; no automatic package download.
+- The full local rerun exposed an intermittent Textual refresh during dashboard teardown. Added a mounted-widget guard and a regression that unmounts the task selector, then fires the refresh callback.
