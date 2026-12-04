@@ -1,17 +1,36 @@
 # XenTeck Independent Agent Runtime
 
-Engineering checkpoint for the same integrated v1.0 specified in [the master plan](docs/MASTER_PLAN.md). This archive is not a release. Inference defaults to a scripted fixture; no inference key, model download, GPU or paid service is needed to reproduce the demonstrated path.
+XenTeck is a self-hosted workspace for running and reviewing AI-assisted coding tasks. It separates the model from the runtime: the model proposes work, the runtime checks which tools it can use, and the operator decides whether each requested write is allowed. The runtime keeps task state and an audit trail so a pending review can survive closing the console or restarting the service.
 
-## Run it (Linux or Windows WSL2)
+**Status: working development build, not a v1.0 release.** Review [draft PR #1](https://github.com/ShaunandDavid/Xenteck-runtime/pull/1). The default uses a deterministic simulated model. You can run the demos without an inference key, model download, GPU, or paid service. There are no OpenAI or Anthropic runtime dependencies. The model interface can accept a different provider, including an operator-selected local Ollama model, but real-model performance is not yet qualified.
 
-From the project directory:
+## What works today
+
+| Area | What you can do |
+| --- | --- |
+| [Coding](docs/CODING.md) | Find source files and exact text matches, read files, preview diffs, review scoped patches, and independently test a reconstructed candidate. The cross-file demo uses a disposable project and leaves the original checkout alone. [Local Git inspection](docs/REPOSITORY.md) is read-only. |
+| [Operator controls](docs/OPERATOR_CONSOLE.md) and [terminal](docs/TERMINAL.md) | Create, run, inspect, cancel, and review tasks through the CLI, terminal UI, or local web console. An approval is tied to the exact operation; the audit shows what actually ran. |
+| [Queue](docs/QUEUE.md), [workflows](docs/WORKFLOWS.md), and [memory](docs/MEMORY.md) | Keep durable task state, resume after interruption, run dependent jobs in separate workspaces, and retrieve source-linked notes within an explicitly selected workspace and scope. SQLite is available locally; PostgreSQL and synthetic pgvector retrieval have separate integration tests. |
+| [Search](docs/SEARCH.md), [headless preview](docs/PREVIEW.md), and [connectors](docs/CONNECTORS.md) | Use an offline search fixture or a configured local SearXNG instance, inspect a trusted local app in headless Chromium, and save named local search or curated MCP profiles. These are operator features, not a blanket grant of internet, shell, or cloud access to the model. |
+| [Local media](docs/MEDIA.md) | Inspect local PNG and PCM WAV files and check delivery to a simulated adapter. A trusted FFmpeg build with Flite can actually synthesize a short phrase into a WAV offline. Transcription and image understanding have not been demonstrated. |
+| [Host preflight and recovery](docs/DEPLOYMENT.md) | Check local rehearsal prerequisites without starting services and run a disposable same-workspace SQLite restore drill. This is not full host disaster recovery. |
+
+## What has been verified
+
+- **Two-file review in a phone-sized browser:** locked the console, closed the browser context, unlocked in a fresh session, and recovered the exact pending review. Two separate approvals produced the expected file bytes and one completion. [Chromium CI evidence](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47266264637).
+- **Restore across three operator processes:** stopped the API with a pending review, reopened a SQLite backup against the same fixture workspace, and independently verified both reviews, both patches, and one completion. [Restore CI evidence](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47273964726).
+- **Fixture qualification:** 20 coding cases, 20 tool cases, 10 memory/recovery cases, and 20 defensive permission/approval cases have independent outcome checks and deliberately wrong controls. These are runtime tests under simulated inference, not scores for a real model. See the [qualification commands](docs/QUALIFICATION.md), [coding benchmark](docs/BENCHMARK.md), and [test matrix](docs/TEST_MATRIX.md).
+
+## Try it locally (Linux or Windows WSL2)
+
+In a trusted checkout of the review branch, with Python 3.12 and uv available:
 
 ```bash
 uv sync --locked --all-extras
-uv run --locked --all-extras python -m unittest discover -s tests -v
+uv run --locked python -m xenteck.rehearsal
 ```
 
-Try the local CLI in a fresh temporary workspace:
+That runs the two bundled coding exercises and checks their outcomes without needing Docker or a real model. The [coding guide](docs/CODING.md) also shows how to run real project tests from a reconstructed candidate in the optional isolated Docker runner. To do the approvals yourself, start in a fresh fixture workspace:
 
 ```bash
 tmp="$(mktemp -d)"
@@ -21,7 +40,7 @@ uv run --locked xenteck --db "$tmp/state.sqlite" --workspace "$tmp/work" \
   start 'Read input.txt and write the fixture result' --allow-file-write
 ```
 
-This prints a task ID and a scoped approval request, but does not write the file. Inspect the path and text, then substitute the returned IDs below. Each command is a separate process.
+Review the returned path and text. If they match what you want, substitute the returned task ID and operation fingerprint:
 
 ```bash
 uv run --locked xenteck --db "$tmp/state.sqlite" --workspace "$tmp/work" approve TASK_ID OPERATION_HASH allow
@@ -29,23 +48,13 @@ uv run --locked xenteck --db "$tmp/state.sqlite" --workspace "$tmp/work" resume 
 cat "$tmp/work/result.txt"
 ```
 
-The fixed fixture exercises inference, confined file reads, authorization, durable stop/resume, writing and readback. It is not a general natural-language model. The SQLite database must remain outside the tool workspace. Do not put secrets or production data in the fixture directory.
+Keep the database outside the tool workspace and use synthetic data in demos. For the browser or API, follow the [operator console setup](docs/OPERATOR_CONSOLE.md). The supported listener is local loopback; do not expose the test console or API publicly.
 
-For the private HTTP operator API, use `uv run --locked --extra api python -m xenteck.api --db PATH --workspace PATH` with a strong, random `XENTECK_OPERATOR_TOKEN` in the server environment. It listens only on IPv4 loopback. Use a bearer token for every API request. Endpoints: `GET /health`, `POST /tasks`, `GET /tasks/{id}`, `POST /tasks/{id}/resume`, `POST /tasks/{id}/approval`, `POST /tasks/{id}/cancel`, `GET /tasks/{id}/events`. Do not publish this endpoint externally.
+## Before v1.0
 
-See [handoff](state/HANDOFF.md), [work queue](state/TASKS.md) and [security notes](docs/SECURITY.md) before adding execution tools. Real inference is an outstanding acceptance check.
+- Run end-to-end tasks with an operator-selected local model and measure actual coding quality, speed, and resource use. Model choice is deferred.
+- Verify the physical Android-to-Windows approval flow over an authorized private route, including off-network access. Chromium emulation is not that test.
+- Complete independent security review, privileged access and credential handling, and full host recovery. Live Telegram and shared MCP-brain approval are not connected.
+- Finish and verify broader integrations and remaining runtime features listed in the [work queue](state/TASKS.md). No general shell, production deployment, or vendor cloud access is implied by the demos.
 
-The local operator can [inspect tracked Git files, history and diffs](docs/REPOSITORY.md) without granting Git writes or a shell. Read-only agent access requires explicit opt-in.
-
-For local task and approval controls in a terminal, see the [coding cockpit](docs/TERMINAL.md).
-
-Use the [coding benchmark](docs/BENCHMARK.md) to verify actual edits and later compare an operator-selected local model.
-
-For source navigation, cross-file repair, and isolated regression testing, see the [coding workflow](docs/CODING.md).
-
-The [operator search CLI](docs/SEARCH.md) returns numbered source links from offline examples or an explicitly configured local search provider.
-
-Use the [headless preview inspector](docs/PREVIEW.md) to read a trusted local app from the terminal.
-Save and verify reusable operator profiles with the [connector CLI](docs/CONNECTORS.md).
-Run the [bundled tool and recovery qualification](docs/QUALIFICATION.md) without a real model or an account.
-Inspect a local PNG or WAV without a model using [media intake](docs/MEDIA.md).
+See the [public master plan](docs/MASTER_PLAN.md), [security boundaries](docs/SECURITY.md), and [work queue](state/TASKS.md) for the single integrated release.
