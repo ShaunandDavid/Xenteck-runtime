@@ -18,7 +18,7 @@ _BYTES = {
     _TEST: b"import { cents } from '../src/order.mjs';\n"
            b"import assert from 'node:assert/strict';\n"
            b"import { test } from 'node:test';\n"
-           b"test('order amount', () => assert.equal(cents, 170));\n",
+           b"test('mixed order', () => assert.equal(cents, 170, 'fixture subtotal regression'));\n",
 }
 
 

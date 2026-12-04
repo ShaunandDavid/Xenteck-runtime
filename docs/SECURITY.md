@@ -102,3 +102,5 @@ The Node test fixture accepts no external input or credentials. The temporary bu
 Node test selection preview is operator-only and reports metadata, not source. Explicit CJS/ESM paths go through the same no-symlink, single-link, confined reader; file count and byte totals are capped. Verification compares observed selected bytes, roles and workspace binding only. It does not resolve dependencies or convey execution permission.
 
 The Node staging rehearsal creates private data, not an executable workflow. It refuses mismatched scope, read-time redirection, existing outputs and unexpected archive contents. A same-user writer can still replace private data; its digest is integrity evidence only. No extraction or Node process is exposed.
+
+Fixed staged Node qualification uses a closed, verified build context containing only hash-pinned worker glue and the exact synthetic test plus sibling. It never extracts archives into the host, evaluates project config, mounts a workspace, or accepts supplied candidates. Stale, altered, linked and wrong-case bytes are denied before Docker. Production authority remains unchanged.

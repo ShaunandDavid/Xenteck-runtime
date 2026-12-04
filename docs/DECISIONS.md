@@ -156,3 +156,5 @@ Node-test qualification gets its own fixed fixture image built from the existing
 Use a separate purpose-tagged Node test selection manifest and existing confined Workspace reads. Limit preview to explicitly typed CommonJS/ESM extensions, identified test entrypoints, exact byte digests, and no config discovery or execution. An eventual runner needs a separately approved workload schema and immutable staging, not this preview hash as authority.
 
 Node staging uses one bounded observed byte set after the generated preview and an independently read private, no-overwrite ZIP. Keep archive staging separate from verification-only CLI and all executors; a future execution design must bind the concrete artifact and an independent authorization.
+
+The staged ESM rehearsal reuses the exact existing Node fixture entrypoint and container checks. Only two fixed module names flow out of the independently verified archive; the isolated test script stays identical when the approved sibling value changes. A stale pin may not yield a build context.

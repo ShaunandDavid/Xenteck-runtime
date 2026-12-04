@@ -149,3 +149,24 @@ change the earlier archive. No extraction, import resolution or JavaScript runs.
 The temporary candidate is removed; the JSON evidence contains no source or
 workspace path. CI publishes it as `fixture-node-staging`. The archive is not an
 execution grant and is not tamper-proof storage.
+
+## Test the fixed staged ESM candidate
+
+```sh
+PYTHONPATH=src python -m scripts.node_staged_execution
+```
+
+This qualification command uses the same local pinned Node worker as the earlier
+fixed `node:test` suite. It accepts no project or external artifact arguments.
+It stages a synthetic ESM test and sibling module, independently verifies the
+private archive, and copies only those exact files by fixed names into a closed
+build context. No workspace is mounted and no package configuration is passed.
+
+Before any build it refuses a stale preview. The two approved fixture contexts
+then differ only in the value in the imported sibling, not the entrypoint, Node
+test, or isolation harness. Docker CI requires a 3/3 baseline and a 2/3 intentional
+regression, each with a successful in-container isolation assertion. Reports contain
+checksums and counts, not TAP or source. The CI artifact is
+`fixture-node-staged-execution`. Until the sandbox job is verified, local
+preparation checks are not proof of actual Node execution. No host fallback,
+operator project runner, or approval capability is added.

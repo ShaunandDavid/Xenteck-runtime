@@ -147,6 +147,17 @@ jobs:
           set -euo pipefail
           PYTHONPATH=src python -m scripts.qualify_node_tests > node-test-evidence.json
           python -c 'import json; d=json.load(open("node-test-evidence.json")); print("Node test baseline:", d["scenarios"]["baseline"], "intentional regression:", d["scenarios"]["regression"])'
+      - name: Run the exact staged ESM fixture through the pinned Node worker
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          PYTHONPATH=src python -m scripts.node_staged_execution > node-staged-execution.json
+          python -c 'import json; d=json.load(open("node-staged-execution.json")); print("Staged ESM baseline:", d["cases"]["baseline"]["passed"], "regression failures:", d["cases"]["regression"]["failed"], "stale refused:", d["stale_preview_refused_before_build"])'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-staged-execution
+          path: node-staged-execution.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-node-test

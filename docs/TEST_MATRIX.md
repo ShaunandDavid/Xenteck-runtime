@@ -260,3 +260,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Synthetic Node candidate staging
 
 `test_node_staging.py` verifies one captured byte set despite later source change, moved/stale refusal, separate private no-overwrite paths, hostile archive entry rejection and a real fixture-only CLI. The standalone command proves exact relative-import fixture bytes without reading an unselected package file or running Node. CI uploads `fixture-node-staging`.
+
+## Staged ESM execution
+
+`test_node_staged_execution.py` verifies one exact sibling byte difference, wrong archive and context refusal before Docker, no host fallback, and no operator workspace argument. The required sandbox CI step runs both contexts in the real pinned Node worker and publishes `fixture-node-staged-execution`. Local context assertions are not real Docker evidence.

@@ -69,3 +69,5 @@ See the [public master plan](docs/MASTER_PLAN.md), [security boundaries](docs/SE
 The [fixed JavaScript test qualification](docs/SANDBOX.md#qualify-fixed-javascript-tests) exercises a passing `node:test` suite and an intentional regression in disposable Docker. It does not run JavaScript from your project. You can [preview and verify an exact project selection](docs/SANDBOX.md#preview-a-projects-javascript-test-selection) without running it.
 
 The [Node staging rehearsal](docs/SANDBOX.md#rehearse-node-candidate-staging) verifies a private candidate from fixed generated files without running JavaScript.
+
+The [isolated staged Node rehearsal](docs/SANDBOX.md#test-the-fixed-staged-esm-candidate) connects exact fixture bytes to a pinned Docker worker. It does not accept a project workspace.

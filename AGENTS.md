@@ -52,3 +52,5 @@ Keep Node test qualification limited to the hash-pinned committed suite and fixe
 Keep operator Node snapshot preview separate from any execution authorization. Recheck exact confined bytes and workspace identity; a matching preview must neither launch Node nor make dynamic imports trusted.
 
 Keep Node candidate staging on generated inputs only. Never extract, execute or send its archive from a preview digest alone.
+
+Only the hard-coded staged ESM fixture may reach the pinned Node qualification worker. Recheck the closed build context before Docker and reject stale selection without a build.

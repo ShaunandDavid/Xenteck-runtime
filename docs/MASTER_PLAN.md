@@ -123,3 +123,5 @@ The execution architecture now includes a fixed networkless Node test qualificat
 The Node fixture passed real isolated Docker qualification. Operators can now preview and verify the exact file set and bytes selected for a future JavaScript test without starting Node or Docker; a matching preview is not approval.
 
 The fixed JavaScript staging rehearsal makes a private candidate from the same byte set that matches its generated preview and independently rechecks the archive. This adds staging evidence only, not permission, operator execution, or dependency resolution.
+
+The staged ESM qualification connects a fixed independently verified fixture archive to the same isolated Node worker. The positive and regression builds differ only in the selected sibling module; live project execution and its authorization remain separate.

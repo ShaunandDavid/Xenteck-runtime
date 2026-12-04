@@ -69,3 +69,5 @@ X05: Pinned fixed Node `node:test` qualification now exercises designed pass and
 X05: Confirmed real Docker Node fixture passes its baseline and catches the intentional regression. Operators can now preview and verify exact project CJS/ESM inputs without a backend. Next: validate fixed immutable staging on approved synthetic snapshots before any operator project execution path.
 
 X05: Generated Node test staging packages exact captured bytes and independently checks a private ZIP, rejecting stale or moved scope and redirected/altered candidates. Next: qualify a separately fixed, hash-bound synthetic relative-import execution from an independently verified candidate in Docker; no operator project execution yet.
+
+X05: Connected a fixed reviewed ESM relative-import candidate to the pinned isolation worker. CI must confirm only the baseline/staged sibling regression difference and successful isolation in both. Operator execution, immutable run authorization and launcher contracts remain open.
