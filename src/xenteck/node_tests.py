@@ -52,9 +52,12 @@ async def _capture(workspace, sources, tests):
     return {"manifest": manifest, "snapshot_sha256": _fingerprint(manifest), "execution_enabled": False}, contents
 
 
+def _canonical(value):
+    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode("ascii")
+
+
 def _fingerprint(manifest):
-    wire = json.dumps(manifest, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode("ascii")
-    return sha256(wire).hexdigest()
+    return sha256(_canonical(manifest)).hexdigest()
 
 
 async def snapshot(workspace, sources, tests):
@@ -92,9 +95,26 @@ def main(argv=None):
     inspect_parser.add_argument("--archive", required=True, metavar="PRIVATE_ZIP")
     inspect_parser.add_argument("--expect-archive", required=True, metavar="SHA256")
     inspect_parser.add_argument("--expect-snapshot", required=True, metavar="SHA256")
+    prepare = commands.add_parser("review-run", help="Prepare a private, nonauthorizing Node run review")
+    prepare.add_argument("--archive", required=True, metavar="PRIVATE_ZIP")
+    prepare.add_argument("--expect-archive", required=True, metavar="SHA256")
+    prepare.add_argument("--expect-snapshot", required=True, metavar="SHA256")
+    prepare.add_argument("--destination", required=True, metavar="NEW_PRIVATE_JSON")
+    check = commands.add_parser("inspect-run-review", help="Verify a run review without authorizing it")
+    check.add_argument("--archive", required=True, metavar="PRIVATE_ZIP")
+    check.add_argument("--review", required=True, metavar="PRIVATE_JSON")
+    check.add_argument("--expect-review", required=True, metavar="SHA256")
     args = parser.parse_args(argv)
     try:
-        if args.command == "inspect-candidate":
+        if args.command in {"review-run", "inspect-run-review"}:
+            if args.workspace is not None:
+                parser.error("run review uses a private candidate, not a workspace")
+            from .node_run_review import inspect_review, prepare_review
+            if args.command == "review-run":
+                report = prepare_review(args.archive, args.expect_archive, args.expect_snapshot, args.destination)
+            else:
+                report = inspect_review(args.archive, args.review, args.expect_review)
+        elif args.command == "inspect-candidate":
             if args.workspace is not None:
                 parser.error("inspect-candidate does not open a workspace")
             from .node_candidate import inspect_candidate
@@ -112,7 +132,7 @@ def main(argv=None):
     except SnapshotMismatch as exc:
         parser.exit(3, f"{exc}\n")
     except FileExistsError:
-        parser.exit(2, "candidate destination already exists; choose a new private file\n")
+        parser.exit(2, "destination already exists; choose a new private file\n")
     except (OSError, UnicodeError):
         parser.exit(2, "could not access the selected confined files or private candidate\n")
     except ValueError as exc:

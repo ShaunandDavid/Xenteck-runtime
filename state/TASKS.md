@@ -73,3 +73,5 @@ X05: Generated Node test staging packages exact captured bytes and independently
 X05: Connected a fixed reviewed ESM relative-import candidate to the pinned isolation worker. CI must confirm only the baseline/staged sibling regression difference and successful isolation in both. Operator execution, immutable run authorization and launcher contracts remain open.
 
 X05: Staged synthetic ESM passed real isolated Docker. Operators can stage an exact private Node candidate and independently inspect it with both digests and no workspace or executor. Next dependency: bind any future operator test run to a separately reviewed execution contract and a verified isolated backend.
+
+X05: Added an expiring exact operator Node run review that independently binds candidate and proposed isolation without granting authority. Next: qualify a concrete pinned project-test launcher identity on fixed synthetic inputs, separately from review checks and any eventual authenticated approval.

@@ -127,3 +127,5 @@ The fixed JavaScript staging rehearsal makes a private candidate from the same b
 The staged ESM qualification connects a fixed independently verified fixture archive to the same isolated Node worker. The positive and regression builds differ only in the selected sibling module; live project execution and its authorization remain separate.
 
 The fixed staged ESM path passed real scoped Docker qualification. The operator can separately materialize a reviewed JavaScript selection as a private no-overwrite archive and verify both content digests offline; it cannot run or authorize project code.
+
+An operator can prepare and independently verify a short-lived Node run review against the exact staged archive, snapshot, workspace and proposed fixed isolation policy. This is nonauthorizing review data; concrete backend enrollment and authenticated approval remain separate.

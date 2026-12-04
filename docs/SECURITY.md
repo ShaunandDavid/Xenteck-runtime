@@ -106,3 +106,5 @@ The Node staging rehearsal creates private data, not an executable workflow. It 
 Fixed staged Node qualification uses a closed, verified build context containing only hash-pinned worker glue and the exact synthetic test plus sibling. It never extracts archives into the host, evaluates project config, mounts a workspace, or accepts supplied candidates. Stale, altered, linked and wrong-case bytes are denied before Docker. Production authority remains unchanged.
 
 Operator Node archives contain selected source. Keep them in private owner-controlled directories separate from projects. Inspect only against independently obtained exact snapshots and archive digests. The inspector caps input, requires canonical stored entries, and never extracts or runs the archive. Matching digests do not authenticate an approver.
+
+Node run reviews are private nonauthorizing records with an independent digest and ten-minute local-clock lifetime. Verification rejects changed backend policy, future/expired review and candidate substitution, but provides no identity, replay protection for actions, daemon attestation, credential or approval. No executor consumes the record.

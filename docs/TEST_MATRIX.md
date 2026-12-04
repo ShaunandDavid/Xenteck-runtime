@@ -268,3 +268,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Operator Node candidate handoff
 
 `test_node_candidate_cli.py` uses the actual CLI to stage a private two-file candidate and verify it offline after the workspace moves. It rejects stale, existing, redirected and public paths, either wrong digest, forged metadata, changed bytes, extra entries and noncanonical trailing data. No source is emitted or executed.
+
+## JavaScript run review request
+
+`test_node_run_review.py` drives the real review/inspect commands with optional packages disabled and a private two-file archive. It rejects expiry, future issuance, distinct same-input requests, changed prospective network/backend policy, forged authority, moved workspace evidence, and unsafe review paths. No JavaScript or daemon is invoked.

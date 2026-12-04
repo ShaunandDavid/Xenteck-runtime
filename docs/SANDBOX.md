@@ -191,3 +191,26 @@ extracting. It returns metadata only. The ZIP contains private project source;
 do not commit or share it with unintended recipients. The checks confirm integrity
 against independently reviewed digests, not identity, signed approval, or permission
 to run. General project JavaScript execution is not enabled.
+
+## Review a proposed JavaScript test run
+
+```sh
+xenteck node-tests review-run --archive /private/reviews/order.zip \
+  --expect-archive ARCHIVE_SHA256 --expect-snapshot SNAPSHOT_SHA256 \
+  --destination /private/reviews/order-run.json
+
+xenteck node-tests inspect-run-review --archive /private/reviews/order.zip \
+  --review /private/reviews/order-run.json --expect-review REVIEW_SHA256
+```
+
+The first command independently verifies the candidate and writes a new mode-600
+review request. It binds the exact archive, snapshot and recorded workspace to a
+unique request ID and fixed proposed workload. The second command takes the
+independently recorded review digest and checks the private request, candidate and
+current policy again. It refuses changed, expired or future-dated records. The
+local review window is ten minutes; a changed or expired review returns exit 3.
+The output lists selected paths and safeguards without printing source.
+
+This is a proposed policy and a pinned Node base digest, not an enrolled launcher
+or live daemon check. A successful inspection remains explicitly unauthorized.
+There is no accept, sign, run, dependency install, or network operation here.

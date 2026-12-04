@@ -54,3 +54,5 @@ Keep operator Node snapshot preview separate from any execution authorization. R
 Keep operator Node candidates data-only. Never extract, execute or send a candidate from a preview digest or archive checksum alone.
 
 Only the hard-coded staged ESM fixture may reach the pinned Node qualification worker. Recheck the closed build context before Docker and reject stale selection without a build.
+
+A Node run review is private data only. Bind it to separately reconciled candidate digests, workspace and fixed policy; keep it visibly nonauthorizing and never use it to launch a process.
