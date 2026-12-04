@@ -102,20 +102,24 @@ class State:
                               (self.workspace_key(workspace), scope, key)).rowcount == 1
 
     def schedule(self, task_id, due, max_attempts=3, *, workspace=None):
+        with self.ledger.transaction() as db:
+            return self.schedule_in(db, task_id, due, max_attempts, workspace=workspace)
+
+    def schedule_in(self, db, task_id, due, max_attempts=3, *, workspace=None):
         if not isinstance(due, (int, float)) or not 0 <= due < 253402300800 or not 1 <= max_attempts <= 10:
             raise ValueError("invalid scheduling limits")
         key = uuid4().hex
-        with self.ledger.transaction() as db:
-            task = db.execute("SELECT workspace,state FROM task WHERE id=?", (task_id,)).fetchone()
-            if task is None or (workspace is not None and task["workspace"] != workspace):
-                raise Conflict("task is not bound to this worker workspace")
-            if task["state"] in {"COMPLETE", "FAILED", "CANCELLED"}:
-                raise Conflict("a finished task cannot be queued")
-            existing = db.execute("""SELECT id FROM job WHERE task_id=? AND
-                                   state IN ('PENDING','RUNNING','WAITING_OPERATOR')""", (task_id,)).fetchone()
-            if existing:
-                raise Conflict("task already has an active queue record")
-            db.execute("INSERT INTO job(id,task_id,due,max_attempts) VALUES(?,?,?,?)", (key, task_id, due, max_attempts))
+        task = db.execute("SELECT workspace,state FROM task WHERE id=?", (task_id,)).fetchone()
+        if task is None or (workspace is not None and task["workspace"] != workspace):
+            raise Conflict("task is not bound to this worker workspace")
+        if task["state"] in {"COMPLETE", "FAILED", "CANCELLED"}:
+            raise Conflict("a finished task cannot be queued")
+        existing = db.execute("""SELECT id FROM job WHERE task_id=? AND
+                               state IN ('PENDING','RUNNING','WAITING_OPERATOR')""", (task_id,)).fetchone()
+        if existing:
+            raise Conflict("task already has an active queue record")
+        db.execute("INSERT INTO job(id,task_id,due,max_attempts) VALUES(?,?,?,?)", (key, task_id, due, max_attempts))
+
         return key
 
     def claim(self, lease_seconds=60, *, workspace=None, profiles=None, git_enabled=True):
@@ -137,8 +141,10 @@ class State:
         postgres = getattr(self.ledger, "dialect", None) == "postgres"
         operation = "CAST(e.payload AS jsonb)->>'operation'" if postgres else "json_extract(e.payload,'$.operation')"
         with self.ledger.transaction() as db:
-            db.execute("""UPDATE job SET state='EXHAUSTED', lease=NULL, lease_until=NULL
-                           WHERE state='RUNNING' AND lease_until<=? AND attempts>=max_attempts""", (now,))
+            db.execute(f"""UPDATE job SET state='EXHAUSTED', lease=NULL, lease_until=NULL
+                           WHERE state='RUNNING' AND lease_until<=? AND attempts>=max_attempts
+                           AND EXISTS (SELECT 1 FROM task t WHERE t.id=job.task_id {''.join(filters)})""",
+                       (now, *params))
             candidate = db.execute(f"""SELECT j.id FROM job j JOIN task t ON t.id=j.task_id
                 WHERE j.due<=? AND j.attempts<j.max_attempts AND (
                     j.state='PENDING' OR (j.state='RUNNING' AND j.lease_until<=?) OR (

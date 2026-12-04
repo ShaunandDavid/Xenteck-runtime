@@ -79,3 +79,13 @@ All five jobs passed for exact Git move/reversal CI 47438966352; artifact 158970
 ## Private move staging
 
 Move preview CI 47442090148 passed all five jobs and four new tests. The new operator staging command copies only reviewed bytes into a fresh private candidate, verifies the staged content and rechecks the original paths. It does not perform the move or authorize any apply.
+
+## SQLite recurrence
+
+Private move staging passed all five jobs in CI 47443966489, including all four
+focused cases. A separate operator SQLite schedule now persists one exact due slot
+and task/job in a transaction, coalesces missed slots, and supports pause and
+cancellation. A dedicated worker can reopen and process only the fixed no-tool
+heartbeat. No timer service or PostgreSQL recurrence is enabled.
+Locked local suite: 308 discovered, 261 passed, 47 opt-in skips. All six
+recurrence cases passed, including independent concurrent clients and worker reopen.

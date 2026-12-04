@@ -16,3 +16,35 @@ Use the same database, workspace, and any explicit model or Git configuration yo
 A parked job does not repeatedly call the provider while approval is pending. The exact stored decision (or expiry) makes the job eligible on a later poll. The engine still checks the operation identity and consumes a grant only once. Stop the loop with SIGINT or SIGTERM; it stops taking new jobs and lets the current bounded run settle. Multiple local operators or workers still share the same lease and task lock.
 
 After an abrupt crash, the lease may need to expire before another worker claims the job. If the audit shows a tool started but never recorded a result, the engine fails and requests manual reconciliation. Inspect `events TASK_ID` and the original workspace or authorized system to determine the actual effect. Do not edit the ledger to mark it complete or replay an uncertain effect. If independent inspection establishes a safe next action, create a new task with fresh authorization. Exhausted jobs are visible, not silently requeued.
+
+## Operator-ticked recurrence (SQLite fixture)
+
+To check that the local worker still processes a schedule across separate invocations, use a private SQLite directory (mode 0700), outside a disposable workspace. These are Unix epoch seconds; the stop is exclusive. For example, on Linux or WSL:
+
+```bash
+now=$(date +%s)
+uv run --locked xenteck --db "$db" --workspace "$work" \
+  recurring create "$now" "$((now + 900))" 60 --approve-fixture
+# Copy the returned id into schedule_id.
+uv run --locked xenteck --db "$db" --workspace "$work" recurring tick "$schedule_id"
+uv run --locked xenteck --db "$db" --workspace "$work" recurring work-once
+uv run --locked xenteck --db "$db" --workspace "$work" recurring inspect "$schedule_id"
+```
+
+Only the fixed synthetic heartbeat can be scheduled. It has a one-turn simulated provider,
+no tools, and no task scopes. The dedicated worker only claims that profile for the same
+workspace. Task, queue job, slot and audit event commit together. If several slots pass,
+one explicit tick enqueues only the latest due slot. Simultaneous ticks cannot enqueue
+the same slot twice. An outstanding job blocks another for that schedule. A lost claim
+has one attempt: after its lease expires the dedicated worker marks it exhausted rather
+than replaying it; a later tick may enqueue a new slot. Time is based on the local clock.
+The schedule does not rewind. Intervals are 60 seconds to one day; a window is at most
+30 days.
+
+`pause`, `resume`, and `cancel` take the same schedule ID. Resuming coalesces missed slots
+on the next tick. Cancelling a schedule stops future enqueues without retroactively
+revoking an already queued task; use the returned task ID and the existing task
+cancellation command if needed. Expiry also prevents new enqueues. Keep the database
+and sidecars private; do not place them on an agent mount. A schedule never follows a
+relocated workspace. This is not a daemon, a general timer service, a PostgreSQL feature,
+or an approval for a recurring tool, model or privileged operation.

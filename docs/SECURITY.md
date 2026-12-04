@@ -128,3 +128,10 @@ The fixed Git movement rehearsal writes only inside newly generated trusted repo
 Move preview rejects protected paths, AGENTS.md, redirected ancestry, multi-link or nonregular source files, existing destinations and different devices. Observation uses confined no-follow directory descriptors and a bounded byte read with rechecks. It is neither an atomic reservation nor authorization; the destination can change after success. No files, ledgers, permissions or repository state are written.
 
 A move candidate is sensitive staged data. Its owner-private root must be outside and separate from the workspace. Staging refuses existing or redirected output, consumes only the exact reviewed source bytes and copies no unrelated files or execute bits. Publication does not grant authority or reserve the actual workspace destination. Keep the entire candidate off shared drives and out of public evidence.
+
+Local recurrence is an explicit trusted-operator SQLite command, not an agent/API or
+third-party ingress. It requires an owner-private database outside the workspace and
+uses the exact workspace identity. The one permissible fixture has empty scopes, no
+tools, no user prompt, no configurable model and no connector. Approval of its finite
+window is not a Vault grant. Scope and expiry checks assume a trusted local clock and
+operator account; pause and cancellation stop later enqueues, not already created jobs.

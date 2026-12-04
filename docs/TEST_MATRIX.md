@@ -312,3 +312,14 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Private move candidate staging
 
 `test_move_candidate.py` exercises the actual operator CLI, exact binary bytes and permissions in a fresh out-of-workspace candidate, preservation of the original paths and unrelated bytes, no-overwrite replay, stale pin and linked/public output refusals, checkout drift during staging, and no cleanup of a replacement directory. No agent integration or apply operation is tested or exposed.
+
+## Bounded local recurrence
+
+`test_recurrence.py` exercises SQLite atomic task/job/slot/audit persistence,
+rollback after enqueue, deterministic clock coalescing and backward-clock refusal,
+backpressure, single-attempt expiry without replay, pause/resume/cancel/expiry,
+workspace replacement, and unsafe configuration/storage refusal. Separate CLI
+processes race one exact tick, reopen through the dedicated fixture worker and
+verify the terminal record, event link, empty scopes, no tool calls, unchanged
+workspace, and isolated lease reconciliation. PostgreSQL recurrence and a general
+scheduler service are not implemented or tested here.

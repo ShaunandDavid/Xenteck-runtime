@@ -182,3 +182,12 @@ Qualify file movement using Git's checked index patch in a generated linked work
 Follow the generated Git move with an operator-facing read-only one-file preview. Bind exact bytes, file metadata and the source and destination parent identities to an observed absent destination without exposing contents. A proposed move can be rechecked after a restart, but matching observations reserve nothing and provide no permission to apply.
 
 Capture one bounded source buffer from the exact move preview and publish only those bytes at the proposed relative destination inside a fresh private candidate. Keep the report separate from the copied file, verify the saved payload, and recheck the original paths before exposing the staged workspace. No repo copy, history operation, or mutation consumer is introduced.
+
+## Operator-ticked recurrence reuses the leased queue
+
+Use integer wall-clock slots and a finite operator-approved window, with one outstanding
+job at most. Coalesce missed slots rather than creating catch-up jobs. Persist the exact
+slot, task, job and audit link in the same SQLite write transaction. The dedicated fixed
+fixture worker verifies one simulated response and receives no tools. Lease reconciliation
+respects the worker's workspace and profile filters. Do not promote this proof to a
+production scheduler, PostgreSQL recurrence, or standing authorization.

@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import shutil
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -167,6 +168,16 @@ def main(argv=None):
     plan = sub.add_parser("schedule")
     plan.add_argument("task_id")
     plan.add_argument("due", type=float, help="Unix epoch seconds")
+    repeat = sub.add_parser("recurring", help="Manage an explicitly approved SQLite fixture schedule")
+    recurring = repeat.add_subparsers(dest="recurring_action", required=True)
+    create = recurring.add_parser("create")
+    create.add_argument("starts", type=int, help="First slot in Unix epoch seconds")
+    create.add_argument("stops", type=int, help="Exclusive expiry in Unix epoch seconds")
+    create.add_argument("interval", type=int, help="Interval in seconds")
+    create.add_argument("--approve-fixture", action="store_true")
+    for action in ("inspect", "tick", "pause", "resume", "cancel"):
+        recurring.add_parser(action).add_argument("schedule_id")
+    recurring.add_parser("work-once", help="Process one due fixed fixture for this workspace")
     sub.add_parser("worker-once")
     sub.add_parser("worker-run").add_argument("--poll-seconds", type=float, default=1.0)
     sub.add_parser("jobs")
@@ -174,6 +185,26 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace) if args.workspace else None
+        if args.command == "recurring":
+            from .recurring import Recurrence, open_private_state, work_once
+            if args.postgres or workspace is None or args.local_model or args.git_read:
+                raise ValueError("recurring requires private SQLite and an explicit workspace, without model or Git options")
+            action = args.recurring_action
+            if action == "create" and not args.approve_fixture:
+                raise ValueError("explicit approval of this fixed fixture is required")
+            repeat = Recurrence(open_private_state(args.db, workspace.root), workspace.identity())
+            if action == "create":
+                result = repeat.add(args.starts, args.stops, args.interval, approve_fixture=args.approve_fixture)
+            elif action == "inspect":
+                result = repeat.inspect(args.schedule_id)
+            elif action == "tick":
+                result = repeat.tick(args.schedule_id)
+            elif action == "work-once":
+                result = asyncio.run(work_once(repeat.state, repeat.workspace))
+            else:
+                result = repeat.change(args.schedule_id, action)
+            print(json.dumps(result, ensure_ascii=True))
+            return 0
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
         if args.postgres and not dsn:
             raise ValueError("XENTECK_POSTGRES_DSN is required")
@@ -270,6 +301,8 @@ def main(argv=None):
             result = status(ledger, args.task_id)
         print(json.dumps(result, ensure_ascii=True))
         return 1 if isinstance(result, dict) and result.get("state") == "FAILED" else 0
+    except sqlite3.Error:
+        parser.exit(2, "local SQLite state is unavailable or invalid\n")
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
 

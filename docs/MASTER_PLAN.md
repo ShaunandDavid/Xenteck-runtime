@@ -149,3 +149,10 @@ Exact file movement and reversal now have a generated Git worktree rehearsal: pi
 Operator file lifecycle now supports a confined preview and exact recheck of one proposed move. It exposes no contents or mutation authority; applying changes in isolation remains a separate operation.
 
 The exact move review can stage one observed file at the proposed relative destination in an owner-private candidate. Staging remains separate from original workspace mutation, authorization and rollback.
+
+## Bounded local recurrence
+
+The SQLite queue now supports explicitly approved, finite synthetic fixture schedules
+with manual ticks, durable coalescing and a separate no-tool worker. Continuous
+scheduling, general authorized work, and PostgreSQL parity remain release
+dependencies. This adds no live privileges or runtime model dependency.

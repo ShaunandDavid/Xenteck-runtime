@@ -76,3 +76,5 @@ Keep the Git move rehearsal in newly generated worktrees. Verify the exact revie
 An operator move preview is read-only and nonauthorizing. Keep it confined to one bounded regular file and an absent destination, with no overwrite, no source excerpts and no broker registration.
 
 Keep move candidates private and separate. Capture only the selected verified bytes and never treat the candidate as a project checkout or authorization to apply a move.
+
+Recurring fixture tasks are operator-ticked, SQLite-only, fixed simulated text and scope-free. Keep their dedicated worker separate from ordinary and privileged jobs; do not schedule arbitrary prompts, tools or live credentials through this path.
