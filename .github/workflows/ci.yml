@@ -165,6 +165,14 @@ jobs:
           python -c 'import json; d=json.load(open("node-backend-evidence.json")); assert d["status"]=="fixture_backend_verified" and d["operator_execution_enabled"] is False; print("Fixed synthetic Node backend independently verified")'
           PYTHONPATH=src python -m scripts.node_joint_binding --enrollment "$scratch/backend.json" --expect "$expected" > node-joint-binding.json
           python -c 'import json; d=json.load(open("node-joint-binding.json")); assert len(d["checks"]) == 7 and all(d["checks"].values()) and d["candidate_executed"] is False and d["authorization"]=="not_granted"; print("Exact Node review/backend binding independently checked; no candidate execution")'
+          python -m pip install 'uv==0.13.9'
+          uv run --locked --extra approval python -m scripts.node_signed_rehearsal --enrollment "$scratch/backend.json" --expect "$expected" > node-signed-receipt.json
+          python -c 'import json; d=json.load(open("node-signed-receipt.json")); assert d["receipt_count"]==1 and len(d["checks"])==8 and all(d["checks"].values()) and d["candidate_executed"] is False and d["live_authentication_tested"] is False; print("One synthetic signed Node receipt consumed; no candidate execution")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-signed-receipt
+          path: node-signed-receipt.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-node-joint-binding

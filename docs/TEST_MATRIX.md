@@ -280,3 +280,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Joint Node review and backend evidence
 
 `test_node_joint_binding.py` exercises seven actual private-record mismatch controls and refuses selected bytes outside the fixed fixture before a Docker check. Local tests double only the Docker image observation. Required sandbox CI uses actual fixed backend enrollment and reports `fixture-node-joint-binding` without launching the candidate.
+
+## Synthetic signed Node receipt
+
+`test_node_signed_rehearsal.py` exercises real Ed25519/SQLite, unsigned and mismatched refusal, expiry/replay, at-most-one durable receipt after reopen, and rejection when evidence changes after signing. The local Docker image observation is doubled. Required sandbox CI uses actual fixed backend enrollment and uploads `fixture-node-signed-receipt` without executing a candidate.

@@ -79,3 +79,5 @@ X05: Added an expiring exact operator Node run review that independently binds c
 X05: Added purpose-specific qualification and independent verification for the immutable fixed Node backend. Verify actual Docker enrollment CI before binding a generated review to concrete backend evidence. Operator archive execution and live approval remain off.
 
 X05: Required Docker CI independently verified fixed Node enrollment. Implemented a generated joint candidate/review/backend binding with negative controls and no authority. Next: verify exact joint CI, then qualify a distinct authorization or execution handoff only with generated test state.
+
+X05/X10: Real Docker joint binding passed CI. A separate synthetic signature and reopened SQLite worker now gate a fixed receipt; wrong, stale or replayed evidence does not produce one. Next: verify signed receipt CI, then select the next practical isolated execution or operator workflow. No live authority or operator Node execution is exposed.

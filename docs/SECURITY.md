@@ -112,3 +112,5 @@ Node run reviews are private nonauthorizing records with an independent digest a
 Fixed Node backend enrollment is tied to short-lived exact host inputs, fixture-only observations, immutable local image and socket identity. Verification is read-only and rejects a wrong-purpose, stale or changed record. The local root and daemon remain trusted. Neither the record nor its fingerprint enables an operator or agent to execute code.
 
 The fixed Node joint record is generated data and depends on separately pinned private inputs. A verified binding still has authorization not_granted and candidate_executed false. Mismatched reviews, candidate scope, backend purpose and policy cannot be promoted through checksum-only evidence.
+
+Signed Node fixture approvals are intentionally independent from candidate and enrollment checksums. The fixed handler rechecks those inputs before creating a receipt. No candidate code, external transport, credentials or live identity is used. Synthetic signature tests are not acceptance of the production Vault or an operator launcher.

@@ -258,3 +258,21 @@ checksum. No caller candidate is accepted. It never launches Node, extracts
 the archive, authorizes an operation, or claims candidate execution. CI uses
 real Docker enrollment and publishes only the synthetic summary
 `fixture-node-joint-binding`.
+
+## Rehearse a single signed fixture receipt
+
+```sh
+uv run --locked --extra approval python -m scripts.node_signed_rehearsal \
+  --enrollment /private/node/backend.json --expect ENROLLMENT_SHA256
+```
+
+The command accepts an existing fixed synthetic backend enrollment, not an archive
+or workspace. It generates the candidate and review, creates a disposable SQLite
+queue, and uses the existing local Ed25519 review protocol with a newly generated
+in-memory key and synthetic actor. A checksum without that separate decision
+cannot release the queue. Wrong scope, changed binding or backend, expiry and
+replay are refused. After reopening the ledger, the worker rechecks the private
+binding and publishes exactly one fixed local receipt. This is not authentication
+of a live person, Telegram integration, Vault integration, or permission to run
+a project. Node is never launched by this rehearsal. The CI report includes only
+synthetic assertions and digests: `fixture-node-signed-receipt`.

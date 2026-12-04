@@ -166,3 +166,5 @@ Node run review binds exact archive, workspace and snapshot evidence to a unique
 Qualify the existing immutable fixed Node worker before recording a private purpose-specific enrollment. Recheck exact reviewed host/container pins, image configuration and local socket identity independently. Keep operator-run review, backend enrollment and authenticated execution authority disjoint.
 
 The fixed joint Node rehearsal binds the verified candidate and review to independently observed fixed-fixture backend identity. The joint file has no authority and is reconciled again against its separate inputs. A fixed-fixture image is not proof that it ran staged candidate bytes.
+
+Exercise signed Node review against a generated receipt capability on a disposable SQLite ledger. Reuse the actual exact HumanReview protocol, but keep all principals and keys synthetic and the only follow-up a rechecked no-overwrite receipt. No new application broker scope or live identity is introduced.
