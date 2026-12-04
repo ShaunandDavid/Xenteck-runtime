@@ -98,3 +98,7 @@ Use actual Git and a generated file-only bare remote for the first end-to-end mu
 ## Stream the existing approved execution contract
 
 Add bounded JSONL as an opt-in transport for the existing Docker test invocation instead of a second runner. Keep approvals and selected file snapshots unchanged. Use a cancellable nonblocking stdout pipe to preserve the execution deadline if the consumer stalls, and keep the original JSON output for callers. This proves useful process feedback before a persistent terminal or general command surface exists.
+
+## Keep an opt-in receipt rather than persisting a terminal transcript
+
+Record an approved run's start and observed terminal result as separate non-replacing files, without storing its output text. Preserve a distinct incomplete state for hard interruption and keep the status command independent of a Docker connection. This is a reusable local result contract, not a scheduler, live cancellation endpoint or container reconciliation protocol.

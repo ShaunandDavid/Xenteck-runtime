@@ -25,3 +25,5 @@ The [capability matrix](../docs/CAPABILITY_MATRIX.md) maps the expanded directiv
 X05/X07: The operator Git rehearsal now uses a real generated bare remote, linked worktree, review commit, pushes, peer fetch, fast-forward pull and divergence refusal. Operator-managed worktrees for actual projects, live GitHub issue/PR/CI methods and a privileged connector are still open.
 
 X05/X11: Approved test snapshots now support live bounded JSONL output from the operator CLI, with cancellation and unchanged networkless execution. The next terminal work is a reusable isolated execution-session contract, not a host shell or a live credential grant.
+
+X05/X11: Added private start/result metadata for optional approved test receipts, inspectable across CLI invocations without retaining raw output. Next terminal prerequisite: reconcile incomplete runs with the exact execution backend and container identity before offering reattach, remote cancellation, or automatic retries. Do not add an implicit host fallback.

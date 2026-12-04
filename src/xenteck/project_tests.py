@@ -16,6 +16,7 @@ import sys
 import tempfile
 from uuid import uuid4
 
+from .execution_receipt import ExecutionReceipt, read_receipt
 from .sandbox import PythonSyntaxSandbox, SandboxUnavailable
 from .workspace import Workspace
 
@@ -107,11 +108,32 @@ class ProjectTests(PythonSyntaxSandbox):
             if code or result.strip():
                 raise SandboxUnavailable(f"could not verify container removal: {name}")
 
-    async def run_tests(self, workspace, paths, approved_digest, *, on_output=None):
+    async def run_tests(self, workspace, paths, approved_digest, *, on_output=None, receipt_dir=None):
         """Run an approved snapshot; a trusted async observer may receive bounded text."""
         _, digest, files = await self.snapshot(workspace, paths)
         if digest != approved_digest:
             raise ValueError("approval does not match this input snapshot; preview again")
+        if receipt_dir is None:
+            return await self._run_approved(files, digest, on_output)
+        receipt = ExecutionReceipt(receipt_dir, workspace, digest)
+
+        async def observe(text):
+            receipt.observe(text)
+            if on_output is not None:
+                await on_output(text)
+
+        try:
+            result = await self._run_approved(files, digest, observe)
+        except asyncio.CancelledError:
+            receipt.finish("cancelled")
+            raise
+        except Exception:
+            receipt.finish("error")
+            raise
+        receipt.finish({0: "passed", 1: "failed", 2: "no_tests"}[result["exit_code"]])
+        return result
+
+    async def _run_approved(self, files, digest, on_output):
         try:
             if not stat.S_ISSOCK(Path(self.socket).stat().st_mode):
                 raise OSError()
@@ -182,7 +204,7 @@ async def _write_event(fd, event):
             data = data[count:]
 
 
-def _stream_cli(runner, workspace, paths, digest):
+def _stream_cli(runner, workspace, paths, digest, receipt_dir):
     fd = sys.stdout.fileno()
     blocking = os.get_blocking(fd)
     os.set_blocking(fd, False)
@@ -197,7 +219,7 @@ def _stream_cli(runner, workspace, paths, digest):
             await _write_event(fd, event)
 
     async def run():
-        result = await runner.run_tests(workspace, paths, digest, on_output=on_output)
+        result = await runner.run_tests(workspace, paths, digest, on_output=on_output, receipt_dir=receipt_dir)
         await finish({"type": "result", "snapshot": result["snapshot"], "exit_code": result["exit_code"]})
         return result["exit_code"]
 
@@ -219,6 +241,16 @@ def _stream_cli(runner, workspace, paths, digest):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "status":
+        parser = argparse.ArgumentParser(prog="xenteck project-tests status")
+        parser.add_argument("receipt_dir")
+        args = parser.parse_args(argv[1:])
+        try:
+            print(json.dumps(read_receipt(args.receipt_dir), sort_keys=True))
+            return 0
+        except (ValueError, OSError) as exc:
+            parser.exit(2, f"{exc}\n")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--image", required=True)
@@ -226,11 +258,12 @@ def main(argv=None):
     parser.add_argument("--docker", default=shutil.which("docker"))
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--approve", metavar="SNAPSHOT_SHA256")
+    parser.add_argument("--receipt-dir", help="Create a new private run receipt directory outside the workspace")
     parser.add_argument("--stream", action="store_true", help="Emit JSONL output and final status for an approved run")
     parser.add_argument("paths", nargs="+")
     args = parser.parse_args(argv)
-    if args.stream and args.approve is None:
-        parser.error("--stream requires an approved snapshot")
+    if (args.stream or args.receipt_dir is not None) and args.approve is None:
+        parser.error("--stream and --receipt-dir require an approved snapshot")
 
     if not args.docker:
         parser.error("Docker executable is unavailable")
@@ -242,8 +275,8 @@ def main(argv=None):
             print(json.dumps({"manifest": manifest, "snapshot": digest}, indent=2))
             return 0
         if args.stream:
-            return _stream_cli(runner, workspace, args.paths, args.approve)
-        result = asyncio.run(runner.run_tests(workspace, args.paths, args.approve))
+            return _stream_cli(runner, workspace, args.paths, args.approve, args.receipt_dir)
+        result = asyncio.run(runner.run_tests(workspace, args.paths, args.approve, receipt_dir=args.receipt_dir))
     except (OSError, ValueError, SandboxUnavailable) as exc:
         parser.exit(2, f"{exc}\n")
     except KeyboardInterrupt:

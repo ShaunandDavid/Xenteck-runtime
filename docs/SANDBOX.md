@@ -39,3 +39,19 @@ uv run --locked xenteck project-tests --workspace ./example-project \
 The command flushes newline-delimited JSON as output arrives, then emits a terminal `result`, `error`, or `cancelled` record if the consumer remains connected and responsive. Output records contain escaped text and may split lines. Docker combines stdout and stderr. Keep the transcript private and treat it as untrusted; don't write decoded control characters directly to a terminal. A stalled pipe does not suspend the run deadline. Ctrl+C cancels the attached run; cleanup must succeed before reporting cancellation. Dropping the output pipe is an error, not a success. The original one-JSON result remains the default.
 
 This is one foreground test invocation, not an interactive or persistent shell. It uses the same selected files, digest-pinned image, networkless container, byte cap and cleanup policy. No arbitrary commands or new agent permissions are enabled.
+
+### Inspect an approved run after the CLI exits
+
+Create a private operator directory outside the project with `mkdir -m 700 ~/xenteck-runs`. Add the following flag to a normal approved test command (it also works with `--stream`):
+
+```bash
+--receipt-dir ~/xenteck-runs/run-001
+```
+
+The run directory must be new. Inspect its status from another invocation:
+
+```bash
+uv run --locked xenteck project-tests status ~/xenteck-runs/run-001
+```
+
+The receipt records a run ID, approved snapshot hash, timestamps, result, and a byte count and SHA-256 of the decoded UTF-8 output observed by the runner. It does not store the transcript, arguments, credentials, or project paths. Status `incomplete` means there is a start record but no terminal record; it does not indicate whether a runner or container is still active. There is no automatic replay, cross-process cancellation, or external attestation. A stale approval does not create a receipt.

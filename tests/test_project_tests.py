@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 from xenteck.engine import Engine
+from xenteck.execution_receipt import read_receipt
 from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import Broker
@@ -159,9 +160,11 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
     async def test_streamed_cli_reports_result_and_ctrl_c_after_live_output(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            fixture(root)
-            target = root / "tests/test_calc.py"
-            cmd = [sys.executable, "-m", "xenteck.cli", "project-tests", "--workspace", temp,
+            project = root / "project"
+            project.mkdir()
+            fixture(project)
+            target = project / "tests/test_calc.py"
+            cmd = [sys.executable, "-m", "xenteck.cli", "project-tests", "--workspace", str(project),
                    "--image", self.runner.image]
             for cancel, delay in ((False, 0), (True, 60)):
                 with self.subTest(cancel=cancel):
@@ -172,8 +175,9 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                         f"        time.sleep({delay})\n")
                     approved = json.loads(await asyncio.to_thread(
                         subprocess.check_output, cmd + FILES, timeout=8))["snapshot"]
+                    receipt = root / f"receipt-{cancel}"
                     proc = await asyncio.create_subprocess_exec(
-                        *cmd, "--stream", "--approve", approved, *FILES,
+                        *cmd, "--stream", "--approve", approved, "--receipt-dir", str(receipt), *FILES,
                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
                     parts = []
                     try:
@@ -186,6 +190,7 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                                 self.assertEqual(record["type"], "output", record)
                                 parts.append(record["text"])
                         if cancel:
+                            self.assertEqual(read_receipt(receipt)["state"], "incomplete")
                             self.assertIsNone(proc.returncode)
                             proc.send_signal(signal.SIGINT)
                         remaining, errors = await asyncio.wait_for(proc.communicate(), 12)
@@ -194,6 +199,10 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                                     {"type": "result", "exit_code": 0, "snapshot": approved})
                         self.assertEqual(terminal, expected, errors)
                         self.assertEqual(proc.returncode, expected["exit_code"], errors)
+                        saved = read_receipt(receipt)
+                        self.assertEqual(saved["state"], "cancelled" if cancel else "passed")
+                        self.assertEqual(saved["exit_code"], expected["exit_code"])
+                        self.assertGreater(saved["observed_utf8_bytes"], 0)
                         self.assertEqual(self.containers("--all"), [])
                     finally:
                         if proc.returncode is None:

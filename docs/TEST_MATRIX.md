@@ -175,3 +175,7 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 ## Streamed test execution
 
 Local stream tests drive a trusted synthetic subprocess and a full operating-system pipe to check pre-exit delivery, UTF-8 across chunk boundaries, and cancellation when the consumer stops reading. The pinned Docker CI fixture also drives the actual CLI: it observes live output before the test is done, verifies JSON escaping and the success record, sends Ctrl+C after a second live marker, and checks the container was removed. The oversized-output fixture checks that streamed output remains within the cap. Deadline and isolation controls continue to use the same existing runner.
+
+## Private execution receipts
+
+Local status tests reopen incomplete and finalized metadata through separate CLI processes, verify an exact UTF-8 fingerprint without transcript persistence, and reject overwrites, links, public parents, and project-local paths. The actual execution entry point yields a durable error receipt when Docker is unavailable and no receipt for a stale approval. The pinned Docker streaming fixture checks receipts after successful completion and Ctrl+C, as well as incomplete state while a run is active.
