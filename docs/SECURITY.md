@@ -86,3 +86,5 @@ The parser preparer accepts a new private output path, not a caller-supplied ima
 Operator syntax inspection passes only a confined single-file UTF-8 snapshot to the enrolled parser via stdin. It rechecks the Docker endpoint before attach and validates container identity and policy. The container has no workspace mounts, network, privilege, or retained Docker log driver; its response is byte- and schema-limited. There is no fallback parser on the host and no agent/API syntax scope.
 
 When provided, the syntax command's expected SHA-256 must match the selected UTF-8 snapshot before any parser launch. The digest is a content binding, not authorization. The mixed-language rehearsal creates only disposable synthetic files and never takes a target repository.
+
+The offline GitHub fixture reader accepts only two private fixed filenames. It rejects links, oversized bodies and repository/ref/commit inconsistencies. It uses no HTTP or credentials and never exposes rich PR content, logs, or a model tool. Fixture digests and statuses are not live provenance or merge authority.

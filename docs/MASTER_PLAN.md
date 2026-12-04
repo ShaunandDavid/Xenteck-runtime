@@ -107,3 +107,5 @@ The pinned JS/TS fixture passed networkless Docker qualification. Private local 
 The optional source syntax CLI now supports one confined JS/TS file using an explicitly enrolled local parser. It remains operator-only, not general code execution or workspace-wide reference resolution.
 
 The operator can bind a JS/TS syntax request to the exact source found by ranked search. The mixed-language rehearsal demonstrates static navigation and stale-input refusal without opening project-wide resolution or execution.
+
+The runtime now has an offline synthetic GitHub PR/workflow metadata review command. It proves exact repository/head validation and recorded outcome handling only; no live transport, credentials, mutations, or merge authority.

@@ -36,3 +36,5 @@ Build and enroll the syntax parser only from the trusted checkout. Never substit
 Use the explicit `source syntax` CLI only with an operator-selected private enrollment and one confined source file. Verify the enrolled local backend before passing bytes; do not broaden broker or API authority.
 
 Keep the mixed-language navigation rehearsal synthetic. Treat a syntax digest as a stale-input guard, never as an approval or evidence of resolved dependencies.
+
+Keep the GitHub metadata review fixture offline. Status, body hashes and apparent captured completeness never authorize a merge or establish current GitHub state.

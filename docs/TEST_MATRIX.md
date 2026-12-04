@@ -229,3 +229,7 @@ Locked Python regression: 223 discovered, 178 passed, 45 opt-in skipped and no f
 Mixed-language CLI rehearsal checks ranked file identity, exact digest-pinned lines, Python AST symbols/imports, and refusal of stale line and parser requests, links and private paths. CI adds opt-in real TS syntax evidence and publishes only a synthetic artifact. Previous operator TSX CI 47374474273 passed all five jobs and produced syntax artifact 15859753471.
 
 Locked local regression: 224 discovered, 179 passed, 45 opt-in skipped, no failures. The standalone mixed-language test passed with its isolated TS parser branch explicitly unrun locally; that branch is scheduled in sandbox CI.
+
+GitHub metadata CLI fixtures check exact PR/repo/head routing, private byte-limited bodies, untrusted prose omission, no modifications, and distinct empty/partial/pending/neutral/failure/success observations. Wrong branch/repo/SHA and duplicate workflow IDs fail closed. CI also packages a synthetic offline review rehearsal. Previous mixed-language CI 47377275777 passed and uploaded artifact 15861347865.
+
+Locked local verification: 228 discovered, 183 passed, 45 opt-in skipped, no failures. All four targeted GitHub fixture tests passed; the standalone CLI rehearsal also passed all four recorded outcome cases and the wrong-head control.

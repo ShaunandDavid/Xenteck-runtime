@@ -53,3 +53,5 @@ X05: Parser qualification succeeded in real networkless Docker; local preparatio
 X05: Operator-only one-file JS/TS syntax command implemented using the verified local enrollment and shared isolated parser. Verify exact CI and preserve operator-only access; cross-file reference resolution, semantic navigation and wider language support remain independent gaps.
 
 X05: Added a disposable mixed-language navigation rehearsal and optional digest guard for exact JS/TS source lookup. Next: verify the CI artifact, then progress a separate practical capability such as read-only GitHub fixture operations or integrated developer workflows instead of claiming project-wide syntax coverage.
+
+X07: Offline GitHub REST-shaped PR and workflow results are projected and checked against exact repository, ref and commit. Next prerequisite for a connector is a deliberately scoped disposable loopback fixture with no public routing/credentials, then independently authorized production transport. Do not call offline fixtures live access.

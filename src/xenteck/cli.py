@@ -97,6 +97,9 @@ def main(argv=None):
     if argv and argv[0] == "source":
         from .source_cli import main as source_main
         return source_main(argv[1:])
+    if argv and argv[0] == "github-fixture":
+        from .github_fixture import main as fixture_main
+        return fixture_main(argv[1:])
     if argv and argv[0] == "git-rehearsal":
         from .git_rehearsal import main as rehearsal_main
         return rehearsal_main(argv[1:])
@@ -104,7 +107,7 @@ def main(argv=None):
         from .project_tests import main as project_tests_main
         return project_tests_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: connectors, git-rehearsal, host-preflight, media, project-tests, source.")
+        prog="xenteck", epilog="See also: connectors, git-rehearsal, github-fixture, host-preflight, media, project-tests, source.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

@@ -38,6 +38,12 @@ jobs:
           name: fixture-git-rehearsal
           path: git-rehearsal.json
           if-no-files-found: error
+      - run: uv run --locked --all-extras python -m scripts.github_metadata_rehearsal > github-metadata-fixture.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-github-metadata
+          path: github-metadata-fixture.json
+          if-no-files-found: error
       - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
       - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
       - uses: actions/upload-artifact@v4

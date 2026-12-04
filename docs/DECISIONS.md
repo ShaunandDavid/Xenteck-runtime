@@ -140,3 +140,5 @@ Parser preparation records a locally built immutable image and the observed Unix
 The operator source syntax command and synthetic qualification share one tightly scoped Docker backend, not a general process tool. An exact operator enrollment and independently host-computed source digest bind the result. Validate limits and schema at the receiving boundary; program options, config discovery and cross-file resolution remain unimplemented.
 
 Allow operators to pin the optional JS/TS parse request using the exact ranked source digest. The host compares it before contacting Docker or sending bytes. Demonstrate the workflow across synthetic Python and TypeScript, not by blending syntax extraction with project module resolution.
+
+Start GitHub metadata projection with explicit local REST-style fixtures. Compare the caller's repository/PR/ref/full commit against both PR and workflow data and reject mismatches instead of filtering them away. Separate an observed terminal run, page completeness and merge requirements; never turn recorded status into authorization.
