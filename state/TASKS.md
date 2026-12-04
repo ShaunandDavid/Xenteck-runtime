@@ -33,3 +33,5 @@ X05/X11: A private receipt can now look up the exact bound container read-only. 
 X05/X11: Private saved test recipes now replay input selection, not authority. Create/preview offline, then run using the exact current snapshot approval. Next useful developer-experience step: avoid retyping test configuration during code review by linking safe preview/status flows, without broadening isolated execution permissions.
 
 X05/X08: CLI coding tasks can now opt into reviewed bounded `AGENTS.md` context with provenance and an immutable task snapshot. Next: improve task-scoped source retrieval or operator review without auto-loading unreviewed project material. API/TUI guidance selection and dynamic directory rules are not implied.
+
+X05/X08: Ranked lexical source discovery now handles multi-term identifier and path queries with citations under the existing read scope. Next source-work dependency: use the result inside a real multi-language coding workflow or add separately configured language-aware analysis; do not label lexical matches as semantic retrieval.

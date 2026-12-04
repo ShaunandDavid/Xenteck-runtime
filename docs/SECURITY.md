@@ -66,3 +66,5 @@ Opt-in observation of an incomplete project-test receipt queries only its full r
 A project test recipe is private data in operator-owned storage, not an instruction or grant. It binds a fixed workspace identity and stores only known input fields. It cannot change commands, credentials, daemon configuration, or approval policy. Do not share recipe files: they include local workspace and selected file names.
 
 Project guidance is opt-in on CLI task creation. The operator previews exact workspace-bound bytes, and task creation atomically records the accepted snapshot. It remains untrusted repository text in the user context, never a system prompt or permission grant. Raw reviewed text is present in the private ledger, backups, and authorized task events. Do not include sensitive text in these files or select them for an inappropriate inference endpoint.
+
+Ranked source search uses the existing workspace scanner and read scope. It does not create an index or run project files. Matching excerpts remain untrusted, and can be copied into private tool events just like literal grep.

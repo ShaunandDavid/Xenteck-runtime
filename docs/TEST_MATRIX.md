@@ -189,3 +189,7 @@ The operator CLI tests check preview equivalence with direct flags, old approval
 ## Pinned project guidance
 
 The CLI fixture selects a root and one child `AGENTS.md` with separate provenance, ignores sibling guidance, rejects unreviewed or stale fingerprints, and rejects symlinks, hardlinks, traversal, absent directories and excessive text. Deterministic engine fixtures reopen the ledger after an on-disk edit, inspect the original pinned context, and verify an attempted write remains denied and a task without opt-in never receives the guidance. SQLite is checked locally and the PostgreSQL variant is included in CI.
+
+## Ranked lexical code search
+
+The scoped `file.rank` fixture exercises the real CLI and broker, verifies acronym/digit and camel/snake identifier splitting, stable ranking under reordered queries, exact one-based file/line/column provenance, and no invented line for path-only results. Negative controls cover wrong grants, traversal, linked files/directories, unsupported files, binary content and the response cap. This is not evidence of semantic or embedding-based retrieval.

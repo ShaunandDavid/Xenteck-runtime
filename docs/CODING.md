@@ -55,3 +55,13 @@ uv run --locked xenteck --db /private/state.sqlite --workspace ./scratch-project
 ```
 
 Review the text before supplying the fingerprint. New tasks reject a stale fingerprint and tasks without both options do not load project guidance. An accepted snapshot is stored in the private task ledger, so restarting or resuming uses the same text even if files change. Start a new task to review new guidance. Do not opt in to files containing secrets: reviewed text appears in the task audit and is sent to the task's configured inference provider. The guide is context, not a system instruction, an authorization, or an approval. This version supports bounded UTF-8 `AGENTS.md` documents only; it does not interpret override files or switch dynamically when a task explores a sibling directory.
+
+## Find related source by several terms
+
+```bash
+uv run --locked xenteck source --workspace ./scratch-project rank 'HTTP2 timeout' --directory src
+```
+
+Use `file.rank` with `directory` and `query` in a task that has `files:read`. Unlike literal grep, lexical rank matches distinct words regardless of their order. It splits snake case, common camel-case or acronym transitions, and letters next to numbers. It prefers locations matching more requested terms across the line and path, then locations matching more terms on the line. It returns at most one match per supported source/text file; path-only hits show no line. Line and column are one-based and each excerpt is short.
+
+This search uses only local workspace bytes, not synonyms, semantic embeddings, execution or a persistent index. It skips hidden/generated directories and linked files. A truncated result means narrow the directory or query; unsupported, unreadable or unscanned files are not proof of no match.

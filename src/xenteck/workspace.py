@@ -12,6 +12,7 @@ from .policy import ToolSpec
 from .python_navigation import python_imports, python_symbols
 from .source_discovery import grep_directory, list_directory
 from .source_page import text_page
+from .source_rank import rank_source
 
 MAX_FILE = 65_536
 PRIVATE = {".git", ".env", ".aws", ".ssh", ".codex"}
@@ -165,6 +166,9 @@ class Workspace:
     async def python_imports(self, path):
         return await python_imports(self, path)
 
+    async def rank_source(self, directory, query):
+        return await rank_source(self, directory, query)
+
     async def text_page(self, path, cursor):
         return await text_page(self, path, cursor)
 
@@ -184,6 +188,8 @@ class Workspace:
                      "files:read", "allow", self.list_directory),
             ToolSpec("file.grep", "Search bounded readable text files for one literal; narrow directory if truncated",
                      {"directory": 512, "term": 128}, "files:read", "allow", self.grep_directory),
+            ToolSpec("file.rank", "Rank visible source locations by distinct identifier and text matches",
+                     {"directory": 512, "query": 180}, "files:read", "allow", self.rank_source),
             ToolSpec("file.page", "Read a bounded UTF-8 page; use an empty cursor to start",
                      {"path": 1024, "cursor": 100}, "files:read", "allow", self.text_page),
             ToolSpec("python.symbols", "Find exact class and function declarations in visible Python source",

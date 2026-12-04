@@ -114,3 +114,7 @@ Save private workspace-bound recipes for commonly used test selections. The reci
 ## Pin project guidance as context, not policy
 
 Collect only the explicitly selected directory's ancestor `AGENTS.md` files under the existing workspace reader. Require exact review and store one bounded, validated context event when the task is created, without a new state migration. Use the same pinned context after reopening, retain the operator's original task, and leave the broker entirely responsible for tool grants.
+
+## Rank lexical locations before adding embeddings
+
+Use bounded per-query parsing over the existing source reader. Favor coverage of distinct terms with line/path provenance over a new persistent service or hidden model dependency. Exact grep remains available; keep embedding and language-server reference resolution explicit future work.

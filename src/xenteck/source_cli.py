@@ -18,6 +18,9 @@ def main(argv=None):
     page = commands.add_parser("page", help="Read a bounded page from a large UTF-8 file")
     page.add_argument("path")
     page.add_argument("--cursor", default="")
+    ranked = commands.add_parser("rank", help="Rank files and source lines by lexical matches")
+    ranked.add_argument("query")
+    ranked.add_argument("--directory", default=".")
     guidance = commands.add_parser("guidance", help="Preview the bounded AGENTS.md context for one directory")
     guidance.add_argument("--directory", default=".")
     args = parser.parse_args(argv)
@@ -29,6 +32,8 @@ def main(argv=None):
             result = asyncio.run(workspace.python_imports(args.path))
         elif args.command == "page":
             result = asyncio.run(workspace.text_page(args.path, args.cursor))
+        elif args.command == "rank":
+            result = asyncio.run(workspace.rank_source(args.directory, args.query))
         else:
             from .project_guidance import resolve
             result = resolve(workspace, args.directory)
