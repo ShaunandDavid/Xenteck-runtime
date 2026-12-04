@@ -142,3 +142,10 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 - `XENTECK_FLITE_EXECUTABLE=/usr/bin/ffmpeg uv run --locked python -m unittest discover -s tests -p test_speech.py -v`: all six passed locally, including a real CLI process that synthesized two distinct English test phrases into valid, non-silent 16 kHz mono PCM WAVs. Independently reopened using Python's WAV reader. No audio hardware or listener test was performed.
 - Test the exact process arguments, private phrase and output permissions, duration and format checks, non-overwrite behavior, absence of phrase text in output, and bounded timeout cancellation. CI runs the real synth check if the runner already has libflite; no automatic package download.
 - The full local rerun exposed an intermittent Textual refresh during dashboard teardown. Added a mounted-widget guard and a regression that unmounts the task selector, then fires the refresh callback.
+
+## X11/X14 two-file browser approval rehearsal
+
+- Voice and terminal correction CI 47261573434 passed all five jobs. The real Flite path was exercised on the local build; the CI step uses the installed runner binary when it supports Flite.
+- `test_review_fixture.py` exercises production API routes with a disposable script and independent file/audit witness. It checks authentication, exact proposed bytes and SHA-256 for both reviews, no write until approved and resumed, distinct operations, and one completion across two resume requests. Passed locally.
+- `web/tests/review.spec.js` verifies a pinned mobile-width Chromium run from two independent contexts, lock and re-authentication, unchanged exact pending approval, byte outcomes, and downloadable evidence. Actual Chromium evidence is a separate CI gate, not a physical phone or independent API-restart result.
+- Local web build and Playwright discovery passed. Both authorized loopback test services started, but this container lacks the pinned Chromium binary; its download was previously blocked. The actual mobile-width browser run is tracked in branch CI.

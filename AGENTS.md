@@ -14,3 +14,4 @@ Use named connector profiles from private operator storage; never auto-probe a p
 Keep runtime qualification on synthetic fixtures; report observed tool and recovery outcomes, not model capability.
 Keep defensive qualification on inert local text and independent audit/file observations; it is not production security certification.
 Use synthetic media in tests and keep operator media, paths and payloads out of audits and the review branch.
+Use the disposable browser fixture for two-file review rehearsal; mobile-width Chromium is not physical device acceptance.
