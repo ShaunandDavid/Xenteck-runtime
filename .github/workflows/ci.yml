@@ -163,6 +163,13 @@ jobs:
           expected="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["enrollment_sha256"])' "$scratch/prepared.json")"
           PYTHONPATH=src python -m scripts.node_backend_enrollment verify --enrollment "$scratch/backend.json" --expect "$expected" > node-backend-evidence.json
           python -c 'import json; d=json.load(open("node-backend-evidence.json")); assert d["status"]=="fixture_backend_verified" and d["operator_execution_enabled"] is False; print("Fixed synthetic Node backend independently verified")'
+          PYTHONPATH=src python -m scripts.node_joint_binding --enrollment "$scratch/backend.json" --expect "$expected" > node-joint-binding.json
+          python -c 'import json; d=json.load(open("node-joint-binding.json")); assert len(d["checks"]) == 7 and all(d["checks"].values()) and d["candidate_executed"] is False and d["authorization"]=="not_granted"; print("Exact Node review/backend binding independently checked; no candidate execution")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-joint-binding
+          path: node-joint-binding.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-node-backend

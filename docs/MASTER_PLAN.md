@@ -131,3 +131,5 @@ The fixed staged ESM path passed real scoped Docker qualification. The operator 
 An operator can prepare and independently verify a short-lived Node run review against the exact staged archive, snapshot, workspace and proposed fixed isolation policy. This is nonauthorizing review data; concrete backend enrollment and authenticated approval remain separate.
 
 The fixed Node launcher can now record short-lived private qualification for its immutable local image, reviewed implementation and socket. A separate process verifies the record without starting a container. Qualification is fixed-synthetic only and conveys no project execution authority.
+
+The generated Node qualification can now reconcile a fixed candidate and its exact review against independently verified backend enrollment. The joint record is explicitly nonauthorizing and is not evidence of execution.

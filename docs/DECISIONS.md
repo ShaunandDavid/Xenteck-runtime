@@ -164,3 +164,5 @@ Operator Node handoff adds an explicit private no-overwrite stage action and a s
 Node run review binds exact archive, workspace and snapshot evidence to a unique expiring request and current fixed workload policy. Reuse canonical review encoding, not human approval privileges. Keep the proposal data-only; live backend enrollment and authenticated execution authorization are separate dependencies.
 
 Qualify the existing immutable fixed Node worker before recording a private purpose-specific enrollment. Recheck exact reviewed host/container pins, image configuration and local socket identity independently. Keep operator-run review, backend enrollment and authenticated execution authority disjoint.
+
+The fixed joint Node rehearsal binds the verified candidate and review to independently observed fixed-fixture backend identity. The joint file has no authority and is reconciled again against its separate inputs. A fixed-fixture image is not proof that it ran staged candidate bytes.

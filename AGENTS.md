@@ -58,3 +58,5 @@ Only the hard-coded staged ESM fixture may reach the pinned Node qualification w
 A Node run review is private data only. Bind it to separately reconciled candidate digests, workspace and fixed policy; keep it visibly nonauthorizing and never use it to launch a process.
 
 Treat the fixed Node enrollment as a short-lived local qualification record, never a general launcher, project approval, production attestation, or daemon authentication.
+
+Keep joint Node binding limited to fixed generated candidates. A matching review and enrolled synthetic image must never imply authorization or that the candidate ran.

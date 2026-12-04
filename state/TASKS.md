@@ -77,3 +77,5 @@ X05: Staged synthetic ESM passed real isolated Docker. Operators can stage an ex
 X05: Added an expiring exact operator Node run review that independently binds candidate and proposed isolation without granting authority. Next: qualify a concrete pinned project-test launcher identity on fixed synthetic inputs, separately from review checks and any eventual authenticated approval.
 
 X05: Added purpose-specific qualification and independent verification for the immutable fixed Node backend. Verify actual Docker enrollment CI before binding a generated review to concrete backend evidence. Operator archive execution and live approval remain off.
+
+X05: Required Docker CI independently verified fixed Node enrollment. Implemented a generated joint candidate/review/backend binding with negative controls and no authority. Next: verify exact joint CI, then qualify a distinct authorization or execution handoff only with generated test state.

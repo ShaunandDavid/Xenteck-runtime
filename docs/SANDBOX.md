@@ -238,3 +238,23 @@ is a change detector, not daemon authentication; the private record is not signe
 attestation or authorization. No project or operator archive can be supplied.
 The real CI job publishes only a sanitized report as `fixture-node-backend`,
 not the private record. There is no host fallback.
+
+## Rehearse the review and backend binding
+
+With an existing current fixed-fixture enrollment and its independently recorded
+checksum from the previous command:
+
+```sh
+PYTHONPATH=src python -m scripts.node_joint_binding \
+  --enrollment /private/node/backend.json --expect ENROLLMENT_SHA256
+```
+
+This creates and independently stages a fixed two-file ESM selection, writes and
+reopens its short-lived review, checks the enrolled image without starting a
+container, and verifies a private joint record against all of those exact
+observations. It refuses a moved candidate, stale review, changed pins, wrong
+backend purpose or policy, and a forged authority flag even with a fresh
+checksum. No caller candidate is accepted. It never launches Node, extracts
+the archive, authorizes an operation, or claims candidate execution. CI uses
+real Docker enrollment and publishes only the synthetic summary
+`fixture-node-joint-binding`.

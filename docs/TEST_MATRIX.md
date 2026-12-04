@@ -276,3 +276,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Fixed Node backend enrollment
 
 `test_node_backend_enrollment.py` checks purpose, expiry, wrong digest, backend identity and policy refusal, pass/fail evidence requirements, private publication, and no caller image argument. These are local contract checks; required sandbox CI enrolls after both real Docker fixture runs and independently verifies in a fresh CLI process. Artifact: `fixture-node-backend`.
+
+## Joint Node review and backend evidence
+
+`test_node_joint_binding.py` exercises seven actual private-record mismatch controls and refuses selected bytes outside the fixed fixture before a Docker check. Local tests double only the Docker image observation. Required sandbox CI uses actual fixed backend enrollment and reports `fixture-node-joint-binding` without launching the candidate.
