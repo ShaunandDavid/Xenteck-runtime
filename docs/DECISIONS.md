@@ -68,3 +68,7 @@ Reuse the existing bounded provider and MCP contracts under a single operator CL
 ## Separate fixture qualification from model fitness
 
 Use the same real runtime interfaces but score exact observed outcomes independently of scripted claims. Keep deterministic local qualification evidence separate from selected-model performance and release approval. Produce portable JSON with checks, timing and controls, not fixture workspace paths or persisted notes.
+
+## Local media intake before model integration
+
+Use bounded PNG and PCM WAV parsing with the standard library, content identification and normalized in-memory adapter bytes. Keep operator-selected local intake separate from task authority, webhooks and persistence. Verify dimensions, framing and byte delivery with synthetic files and label the adapter receipt as fixture-only. Expand formats and enable actual speech or vision only through explicitly chosen and verified local adapters.

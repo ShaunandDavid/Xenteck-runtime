@@ -48,3 +48,4 @@ The [operator search CLI](docs/SEARCH.md) returns numbered source links from off
 Use the [headless preview inspector](docs/PREVIEW.md) to read a trusted local app from the terminal.
 Save and verify reusable operator profiles with the [connector CLI](docs/CONNECTORS.md).
 Run the [bundled tool and recovery qualification](docs/QUALIFICATION.md) without a real model or an account.
+Inspect a local PNG or WAV without a model using [media intake](docs/MEDIA.md).

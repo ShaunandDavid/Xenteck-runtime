@@ -88,7 +88,10 @@ def main(argv=None):
     if argv and argv[0] == "connectors":
         from .connectors import main as connectors_main
         return connectors_main(argv[1:])
-    parser = argparse.ArgumentParser(prog="xenteck", epilog="See also: xenteck connectors --help")
+    if argv and argv[0] == "media":
+        from .media import main as media_main
+        return media_main(argv[1:])
+    parser = argparse.ArgumentParser(prog="xenteck", epilog="See also: xenteck connectors --help, xenteck media --help")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

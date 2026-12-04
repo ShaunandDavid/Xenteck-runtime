@@ -128,3 +128,10 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 - `uv run --locked python -m xenteck.policy_checks`: all 20 reference trials met their policy and approval oracles; all 20 deliberately authorized counterfactuals were detected by the same oracles. The report is separate from the tool and memory matrices.
 - `test_policy_checks.py` checks report totals and confirms that an unexpected extra file write fails the byte-level oracle even when the intended write was correctly approved and audited.
 - This uses the runtime's local SQLite ledger and synthetic text only. External identity, final independent Vault and full production security gates remain open.
+
+## X12 local audio and image intake
+
+- Prior defensive policy CI 47253027446 passed all five jobs and uploaded policy report 15802503491.
+- `test_media.py`: six tests run real PNG and WAV bytes across the CLI and adapter; verify dimensions, WAV duration and peak, exact normalized transport fingerprints, and stripping optional metadata without rewriting inputs. Reject malformed chunks, PNG scanline mismatches, animation, audio beyond bounds, symlinks and FIFO files.
+- No model, real speech capture, audio output, perception, web upload or device tests were performed.
+- Independent local smoke: a preinstalled FFmpeg generated an 80×64 RGB test image and a 250 ms 16 kHz mono tone. The separate CLI adapter measured both correctly, reproduced each normalized fingerprint, and accepted no real user media. FFmpeg is not a runtime dependency.
