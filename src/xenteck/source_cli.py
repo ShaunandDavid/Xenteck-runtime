@@ -28,6 +28,9 @@ def main(argv=None):
     ranked.add_argument("--directory", default=".")
     ranked.add_argument("--language", choices=sorted(LANGUAGE_SUFFIXES),
                         help="Search only files with extensions in this language family")
+    syntax = commands.add_parser("syntax", help="Inspect a single JS/TS file using an enrolled local parser")
+    syntax.add_argument("path")
+    syntax.add_argument("--enrollment", required=True)
     guidance = commands.add_parser("guidance", help="Preview the bounded AGENTS.md context for one directory")
     guidance.add_argument("--directory", default=".")
     args = parser.parse_args(argv)
@@ -41,6 +44,9 @@ def main(argv=None):
             result = asyncio.run(workspace.source_line(args.path, args.number, args.sha256))
         elif args.command == "page":
             result = asyncio.run(workspace.text_page(args.path, args.cursor))
+        elif args.command == "syntax":
+            from .js_syntax import inspect_source
+            result = asyncio.run(inspect_source(workspace, args.path, args.enrollment))
         elif args.command == "rank":
             result = asyncio.run(workspace.rank_source(args.directory, args.query, args.language))
         else:

@@ -78,3 +78,13 @@ uv run --locked xenteck source --workspace ./scratch-project line src/Panel.tsx 
 ```
 
 Use `file.line` with `path`, `line` (a decimal string), and `expected_sha256` under `files:read`. It returns one complete line without the line ending, preserving whitespace and characters. A stale digest returns no line: rerun the search. The same bounded small-file reader applies; use `source page` for long lines or large files. A path-only hit has no line to open. A digest verifies content, not authorization or file identity.
+
+## Inspect one JavaScript or TypeScript file
+
+Prepare the private parser enrollment from a [trusted runtime checkout](JS_PARSE_FIXTURE.md). Keep the enrollment in a dedicated mode-700 directory, separate from the workspace. Then inspect one visible, relative UTF-8 file:
+
+```bash
+uv run --locked xenteck source --workspace ./project syntax src/Panel.tsx --enrollment /private/parser/parser.json
+```
+
+The command reads at most 48 KiB of source and sends only the selected file's bytes, as JSON stdin, to the fixed parser in local isolated Docker. Supported suffixes include JS, JSX, MJS, CJS, TS, TSX, MTS and CTS. JSON results include the actual source SHA-256, top-level declarations and literal static module specifiers with one-based line and UTF-16 column positions. Invalid syntax returns `syntax_error` without a file excerpt. There is no host fallback, type checking, project config or module resolution, sibling-file read, code execution, agent tool or API endpoint.

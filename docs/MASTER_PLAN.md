@@ -103,3 +103,5 @@ Operators can compare recorded isolated test results against opaque snapshot ide
 The JS/TS qualification fixture now uses a pinned compiler and bounded single-file syntax parsing. No workspace CLI or agent integration is enabled. Real isolation must be verified before integrating the parser.
 
 The pinned JS/TS fixture passed networkless Docker qualification. Private local enrollment now binds trusted build inputs, the immutable image configuration and the active Docker socket before it can be used. No operator workspace parse command is exposed yet.
+
+The optional source syntax CLI now supports one confined JS/TS file using an explicitly enrolled local parser. It remains operator-only, not general code execution or workspace-wide reference resolution.

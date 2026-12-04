@@ -1,9 +1,10 @@
 """Exercise the pinned JS/TS syntax-only image with committed synthetic text."""
 import argparse
+import asyncio
 import json
-import re
 
-from xenteck.js_parser_image import local_docker, verify_enrollment
+from xenteck.js_parser_image import verify_enrollment
+from xenteck.js_syntax import isolated_request
 
 
 def _request(kind, source):
@@ -49,40 +50,12 @@ export const icon = <span>🌱</span>, label = 'invoice';
             "truncation_count": len(bounded["declarations"])}
 
 
-def _run(*args, **kwargs):
-    return local_docker(*args, **kwargs)
-
-
-def _invoke_isolated(image, payload):
-    identity = _run("create", "--pull", "never", "--interactive", "--network", "none", "--read-only",
-                    "--user", "65534:65534", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                    "--pids-limit", "64", "--cpus", "1", "--memory", "256m", "--memory-swap", "256m",
-                    "--ipc", "none", "--ulimit", "core=0:0", image).decode("ascii").strip()
-    if re.fullmatch(r"[0-9a-f]{64}", identity) is None:
-        raise RuntimeError("unexpected fixture container ID")
-    try:
-        observed = json.loads(_run("container", "inspect", identity))[0]
-        policy, config = observed["HostConfig"], observed["Config"]
-        assert policy["NetworkMode"] == "none" and policy["ReadonlyRootfs"]
-        assert not policy["Privileged"] and not observed["Mounts"] and not policy["Binds"]
-        assert policy["CapDrop"] == ["ALL"] and any(
-            value in ("no-new-privileges", "no-new-privileges:true") for value in policy["SecurityOpt"])
-        assert policy["PidsLimit"] == 64 and policy["NanoCpus"] == 1_000_000_000
-        assert policy["Memory"] == policy["MemorySwap"] == 256 * 1024 * 1024
-        assert config["User"] == "65534:65534" and observed["Image"] == image
-        raw = _run("start", "--attach", "--interactive", identity, input=payload)
-        assert 0 < len(raw) <= 4096, "fixture parser output exceeds cap"
-        return json.loads(raw)
-    finally:
-        _run("rm", "--force", identity)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--enrollment", required=True)
     args = parser.parse_args()
     selected = verify_enrollment(args.enrollment)
-    report = cases(lambda payload: _invoke_isolated(selected["image_id"], payload))
+    report = cases(lambda payload: asyncio.run(isolated_request(args.enrollment, selected, payload)))
     if verify_enrollment(args.enrollment) != selected:
         raise ValueError("parser enrollment changed during qualification")
     print(json.dumps({"mode": "networkless_docker_fixture", "image_id": selected["image_id"], **report},
