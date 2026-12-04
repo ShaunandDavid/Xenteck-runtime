@@ -64,3 +64,7 @@ Reuse pinned Playwright for an operator command that runs a fresh Chromium sessi
 ## Named optional connectors
 
 Reuse the existing bounded provider and MCP contracts under a single operator CLI instead of adding generic commands, auto-discovery or runtime account access. Persist one versioned non-overwriting profile per name and separate offline status from deliberate provider checks. Keep secrets in the operator environment, never in connector profiles. Native Railway/Vercel adapters still need separately verified scope and integration tests.
+
+## Separate fixture qualification from model fitness
+
+Use the same real runtime interfaces but score exact observed outcomes independently of scripted claims. Keep deterministic local qualification evidence separate from selected-model performance and release approval. Produce portable JSON with checks, timing and controls, not fixture workspace paths or persisted notes.

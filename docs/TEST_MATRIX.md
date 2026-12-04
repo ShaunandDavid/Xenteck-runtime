@@ -114,3 +114,10 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 
 - GitHub Actions run 47240894628: all five jobs green. Real Chromium console job 144731896799 passed both console tests and all three preview checks, including rendering a dynamic preview and refusing cross-origin relay, non-GETs, redirects and a missing cue.
 - `test_connectors.py`: CLI subprocesses enroll once and reuse profiles; enforce private, bounded files; do not replace a name; report missing credentials offline without printing them. Enable `XENTECK_CONNECTOR_SOCKET_TEST=1` to also run the real local search and authenticated MCP checks, named reference retrieval, template rendering and bad-credential controls.
+
+## X13 runtime qualification
+
+- Connector CI 47243672669 passed all five jobs, including the explicitly enabled live named search and authenticated MCP tests in job 144740851040.
+- `uv run --locked python -m xenteck.runtime_checks`: 20/20 workspace tool trials and 10/10 SQLite memory/recovery trials met their independent oracles; all 30 known-wrong controls were rejected. Report contains 60 scored trials.
+- `test_runtime_checks.py` verifies the CLI report and independently forces a successful tool response with wrong payload; the oracle rejects it.
+- Coding maintenance remains a separate 20-case suite. PostgreSQL, pgvector and browser/device acceptance remain separate. The formal defensive policy matrix and real inference/model metrics are still open.

@@ -19,6 +19,13 @@ jobs:
       - run: XENTECK_SEARCH_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_search.py -v
       - run: XENTECK_CONNECTOR_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_connectors.py -v
       - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
+      - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: fixture-runtime-qualification
+          path: runtime-qualification.json
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-coding-benchmark
