@@ -165,3 +165,5 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 ## Scoped Python source navigation
 
 `python -m unittest discover -s tests -p test_python_navigation.py -v` checks three fixture scenarios: real CLI JSON output for exact class/function locations and relative imports; malformed, linked, outside and oversized-output handling; and deterministic inference calling the actual broker with and without the read scope. The module contains an unconditional exception if executed, and the CLI completes with source bytes unchanged. These tests do not imply dynamic import resolution or language-server support.
+
+`python -m unittest discover -s tests -p test_source_page.py -v` verifies byte-exact reconstruction of a file beyond the normal read cap, UTF-8/escaped output and empty files, invalid text and changed-source cursors, confinement and size limits, plus operator CLI and tool scope.

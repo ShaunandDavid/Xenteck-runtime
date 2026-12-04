@@ -11,6 +11,7 @@ from uuid import uuid4
 from .policy import ToolSpec
 from .python_navigation import python_imports, python_symbols
 from .source_discovery import grep_directory, list_directory
+from .source_page import text_page
 
 MAX_FILE = 65_536
 PRIVATE = {".git", ".env", ".aws", ".ssh", ".codex"}
@@ -164,6 +165,9 @@ class Workspace:
     async def python_imports(self, path):
         return await python_imports(self, path)
 
+    async def text_page(self, path, cursor):
+        return await text_page(self, path, cursor)
+
     def specs(self):
         return [
             ToolSpec("file.read", "Read a workspace UTF-8 file", {"path": 1024}, "files:read", "allow", self.read),
@@ -180,6 +184,8 @@ class Workspace:
                      "files:read", "allow", self.list_directory),
             ToolSpec("file.grep", "Search bounded readable text files for one literal; narrow directory if truncated",
                      {"directory": 512, "term": 128}, "files:read", "allow", self.grep_directory),
+            ToolSpec("file.page", "Read a bounded UTF-8 page; use an empty cursor to start",
+                     {"path": 1024, "cursor": 100}, "files:read", "allow", self.text_page),
             ToolSpec("python.symbols", "Find exact class and function declarations in visible Python source",
                      {"directory": 512, "name": 100}, "files:read", "allow", self.python_symbols),
             ToolSpec("python.imports", "List lexical Python import statements without resolving or running them",

@@ -15,13 +15,18 @@ def main(argv=None):
     symbols.add_argument("--directory", default=".")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
+    page = commands.add_parser("page", help="Read a bounded page from a large UTF-8 file")
+    page.add_argument("path")
+    page.add_argument("--cursor", default="")
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace)
         if args.command == "symbols":
             result = asyncio.run(workspace.python_symbols(args.directory, args.name))
-        else:
+        elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
+        else:
+            result = asyncio.run(workspace.text_page(args.path, args.cursor))
         print(json.dumps(result, ensure_ascii=True))
         return 0
     except (ValueError, OSError) as exc:
