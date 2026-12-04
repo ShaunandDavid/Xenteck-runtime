@@ -16,6 +16,10 @@ def main(argv=None):
     symbols.add_argument("--directory", default=".")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
+    line = commands.add_parser("line", help="Read one complete line pinned to a source SHA-256")
+    line.add_argument("path")
+    line.add_argument("number")
+    line.add_argument("--sha256", required=True)
     page = commands.add_parser("page", help="Read a bounded page from a large UTF-8 file")
     page.add_argument("path")
     page.add_argument("--cursor", default="")
@@ -33,6 +37,8 @@ def main(argv=None):
             result = asyncio.run(workspace.python_symbols(args.directory, args.name))
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
+        elif args.command == "line":
+            result = asyncio.run(workspace.source_line(args.path, args.number, args.sha256))
         elif args.command == "page":
             result = asyncio.run(workspace.text_page(args.path, args.cursor))
         elif args.command == "rank":

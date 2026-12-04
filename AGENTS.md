@@ -20,3 +20,5 @@ Use only the synthetic restart rehearsal to test cross-process approval recovery
 Track expanded coding capabilities in docs/CAPABILITY_MATRIX.md using observed evidence. Keep capability development disposable, do not grant implicit authority beyond the chosen workspace, and keep independent Vault acceptance in the single-release gate.
 Keep the Git rehearsal on generated repositories and file-only transport; never use it with a real remote or operator checkout.
 Treat ranked language filters as filename selection, not syntax analysis. Do not load project modules, compiler config, or workspace plugins for source discovery.
+
+Treat source digests as content anchors only; do not reuse them as authorization or quote a failed or clipped line as exact.

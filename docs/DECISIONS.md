@@ -122,3 +122,7 @@ Use bounded per-query parsing over the existing source reader. Favor coverage of
 ## Filter mixed-language source by suffix, not compiler execution
 
 Preserve the original ranked search contract and add `file.rank_language` with the same read-only scope. Use a narrow suffix map with no new dependencies, packages, config loading, or executable analyzers. The [TypeScript Compiler API](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API) is a candidate for future single-file syntax analysis; its whole-program host can access the filesystem. Before integrating a parser, prove bounded parse-only execution on an isolated backend with no project config, module resolution, plugin loading or dependency install. No compiler code is used or redistributed.
+
+## Anchor ranked citations to the bytes searched
+
+Use the digest of the already-read UTF-8 bytes for each ranked hit. The exact-line command reads via existing workspace confinement, verifies the digest of its own read, then renders a complete line or fails. Do not silently clip a line, normalize its whitespace, rebind changed content, or treat the digest as an approval. The byte/output caps can limit the number of returned hits.

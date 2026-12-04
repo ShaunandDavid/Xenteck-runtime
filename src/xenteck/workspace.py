@@ -11,6 +11,7 @@ from uuid import uuid4
 from .policy import ToolSpec
 from .python_navigation import python_imports, python_symbols
 from .source_discovery import grep_directory, list_directory
+from .source_line import source_line
 from .source_page import text_page
 from .source_rank import rank_source
 
@@ -169,6 +170,9 @@ class Workspace:
     async def rank_source(self, directory, query, language=None):
         return await rank_source(self, directory, query, language)
 
+    async def source_line(self, path, line, expected_sha256):
+        return await source_line(self, path, line, expected_sha256)
+
     async def text_page(self, path, cursor):
         return await text_page(self, path, cursor)
 
@@ -192,6 +196,8 @@ class Workspace:
                      {"directory": 512, "query": 180}, "files:read", "allow", self.rank_source),
             ToolSpec("file.rank_language", "Rank source by lexical matches, filtered by file extension family",
                      {"directory": 512, "query": 180, "language": 20}, "files:read", "allow", self.rank_source),
+            ToolSpec("file.line", "Read one complete line of a source snapshot pinned by its SHA-256",
+                     {"path": 1024, "line": 5, "expected_sha256": 64}, "files:read", "allow", self.source_line),
             ToolSpec("file.page", "Read a bounded UTF-8 page; use an empty cursor to start",
                      {"path": 1024, "cursor": 100}, "files:read", "allow", self.text_page),
             ToolSpec("python.symbols", "Find exact class and function declarations in visible Python source",

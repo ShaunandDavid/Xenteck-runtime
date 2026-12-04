@@ -37,3 +37,5 @@ X05/X08: CLI coding tasks can now opt into reviewed bounded `AGENTS.md` context 
 X05/X08: Ranked lexical source discovery now handles multi-term identifier and path queries with citations under the existing read scope. Next source-work dependency: use the result inside a real multi-language coding workflow or add separately configured language-aware analysis; do not label lexical matches as semantic retrieval.
 
 X05: Suffix-filtered ranked source discovery now works through CLI and the read-only broker, with mixed-language path/line evidence. Dependency: validate a separately pinned JS/TS parse-only worker inside real isolation before offering declarations or import analysis.
+
+X05: Ranked citations carry a content digest and the CLI/read-only broker can read a complete pinned source line. JS/TS syntax and imports still need an isolated, pinned parser fixture; Docker is available on CI but no validated parser image is enrolled.

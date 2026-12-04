@@ -70,3 +70,5 @@ Project guidance is opt-in on CLI task creation. The operator previews exact wor
 Ranked source search uses the existing workspace scanner and read scope. It does not create an index or run project files. Matching excerpts remain untrusted, and can be copied into private tool events just like literal grep.
 
 Language filtering for ranked discovery only excludes files from the existing bounded workspace reader. It never loads project modules or settings, starts a parser process, or grants additional tool permissions. As with unfiltered discovery, matching source excerpts can appear in private task audit.
+
+Digest-pinned line reads stay inside the existing read scope. A mismatch reveals no line content. A matching digest attests to the read snapshot's content, not an unchanged filesystem after reading, a trusted source, or permission to edit it.

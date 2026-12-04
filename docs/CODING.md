@@ -68,3 +68,13 @@ Use `file.rank` with `directory` and `query` in a task that has `files:read`. Un
 This search uses only local workspace bytes, not synonyms, semantic embeddings, execution or a persistent index. It skips hidden/generated directories and linked files. A truncated result means narrow the directory or query; unsupported, unreadable or unscanned files are not proof of no match.
 
 In mixed repositories, add `--language` to the CLI or use `file.rank_language` with `directory`, `query` and `language`. Accepted names are `javascript`, `typescript`, `python`, `go`, `rust`, `shell` and `powershell`. Filename suffixes are case-insensitive; for example TypeScript includes TS, TSX, MTS and CTS. Filtering happens before the file-read limit, but not the directory traversal limit. Files without a matching suffix are not searched. This does not parse declarations or resolve imports in those languages, detect language from contents, or run code.
+
+## Open an exact search hit
+
+Ranked hits include the SHA-256 of the bounded UTF-8 file that was searched. For a result with a line number, copy its path, line and digest:
+
+```bash
+uv run --locked xenteck source --workspace ./scratch-project line src/Panel.tsx 42 --sha256 FULL_DIGEST
+```
+
+Use `file.line` with `path`, `line` (a decimal string), and `expected_sha256` under `files:read`. It returns one complete line without the line ending, preserving whitespace and characters. A stale digest returns no line: rerun the search. The same bounded small-file reader applies; use `source page` for long lines or large files. A path-only hit has no line to open. A digest verifies content, not authorization or file identity.

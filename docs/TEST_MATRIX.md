@@ -197,3 +197,7 @@ The scoped `file.rank` fixture exercises the real CLI and broker, verifies acron
 The mixed-source CLI fixture verifies four exact path/line/column results across Python, JavaScript, TypeScript and PowerShell without importing or running source. A broker fixture verifies identical results with `files:read` and denial with only `files:write`. It also checks invalid language names, generated/hidden path exclusion, TS module suffixes, and that 68 Python files do not consume the TypeScript file-read budget.
 
 Locked local verification of the language-filter change: 204 tests discovered, 160 passed, 44 opt-in fixture skips and no failures. The isolated service jobs must be verified separately.
+
+Exact source line fixtures verify the real rank-to-line CLI flow, CRLF and Unicode without clipping, same-length content changes, grants, non-UTF-8/binary and oversized lines, and linked/protected paths. Both earlier language-filter fixtures passed in all-green CI run 47353526573.
+
+Locked local verification: 207 discovered, 163 passed, 44 opt-in skipped and no failures. All three exact-line fixtures passed, including the targeted rerun with the invalid UTF-8 negative.

@@ -1,6 +1,7 @@
 """Rank lexical source matches without an index, network or embedding model."""
 
 from contextlib import closing
+from hashlib import sha256
 from pathlib import PurePosixPath
 import re
 
@@ -100,7 +101,9 @@ async def rank_source(workspace, directory, query, language=None):
                 scan.extra["unreadable_files"] += 1
                 continue
             if match := _best_line(path, text, terms):
-                candidates.append(match)
+                rank, item = match
+                item["sha256"] = sha256(text.encode("utf-8")).hexdigest()
+                candidates.append((rank, item))
     if len(candidates) > _MAX_RESULTS:
         scan.truncated = True
     for _, item in sorted(candidates, key=lambda candidate: candidate[0])[:_MAX_RESULTS]:
