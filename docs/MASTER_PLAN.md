@@ -99,3 +99,5 @@ The operator terminal checkpoint includes an offline receipt inventory for appro
 The local cockpit can show recorded isolated-test outcomes from an explicit private receipt store, independently of the model and Docker. General isolated terminal sessions and live operator streaming remain open.
 
 Operators can compare recorded isolated test results against opaque snapshot identity without querying a backend. Comparison alone is not controlled reproducibility evidence and says nothing about the cause of an outcome change.
+
+The JS/TS qualification fixture now uses a pinned compiler and bounded single-file syntax parsing. No workspace CLI or agent integration is enabled. Real isolation must be verified before integrating the parser.

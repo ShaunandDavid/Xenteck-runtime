@@ -132,3 +132,5 @@ For receipt review use a bounded offline inventory of a dedicated operator-owned
 The local cockpit uses the existing bounded receipt inventory on explicit tab open or F5 rather than a background watcher. It rejects paths inside, above, or linked into the selected workspace. Keep process observation in the separate single-receipt CLI path; these summaries are neither task audit entries nor backend state.
 
 Compare recorded runs using the full approved snapshot digest as opaque identity. Separate snapshot equality, distinct recorded run IDs and observed test outcomes. Do not label differing snapshots as code changes, attribute pass/fail transitions to any particular file, or interpret receipt history as backend state or authority.
+
+Qualify JS/TS with a trusted, frozen compiler package and a separate digest-pinned Node image. Download and verify the dependency at preparation time, not inside any run. Use TypeScript's single-file parser and inert synthetic fixtures; no program host, resolution, workspace code execution, or new runtime dependency. Exposing this as an operator workspace tool requires separately reviewed limits and fixture evidence from real CI.

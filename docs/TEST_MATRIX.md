@@ -213,3 +213,7 @@ Locked local verification: 213 discovered, 169 passed, 44 opt-in skipped, no fai
 Receipt comparison CLI fixtures verify equivalence and change using independently recomputed snapshot inputs, pass/fail direction, copied/contradictory IDs, incomplete and unreadable records, denied traversal, no content disclosure and byte-invariant receipt files. Docker CI additionally exercises comparing a real pass to a real regression after a fixture edit. Prior CI 47359954374 verified all three new cockpit receipt tests.
 
 Locked local verification: 215 discovered, 171 passed, 44 opt-in skipped, no failures. All five targeted receipt review tests passed. Real Docker comparison awaits the sandbox CI job.
+
+The JS/TS parser qualification validates exact JS and TSX locations, static import/re-export text, no resolution or execution, malformed syntax and UTF-8, unsupported kind, input cap and result truncation. All eight synthetic cases passed locally using only the integrity-checked trusted parser and synthetic fixtures; the same suite checks actual Docker policy and loopback-only interfaces in CI. Docker is not present locally. Prior receipt comparison CI 47363737203 passed all five jobs, including the real pass-to-regression Docker test.
+
+Locked local Python regression suite: 215 discovered, 171 passed, 44 opt-in skipped, no failures. The eight JS/TS cases run via the separate syntax qualification harness, not the Python unittest total.

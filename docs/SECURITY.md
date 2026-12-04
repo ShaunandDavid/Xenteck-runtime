@@ -78,3 +78,5 @@ The operator-only receipt list reads a selected private directory's immediate re
 The terminal cockpit's receipt tab is opt-in through an explicit startup flag. It reads a private real store separately from the chosen workspace only when opened or refreshed by the operator. It exposes no filesystem selector to tasks, no transcript, no container IDs and no process control.
 
 Receipt comparison reuses the private reader on two explicitly named immediate children. It omits snapshot digests, raw outputs and backend bindings, and reports unreadable records as unknown without exposing their payload. It does not contact a daemon or accept authority from a record.
+
+The JS/TS syntax qualification uses only committed synthetic stdin. The fixed parser does not evaluate source text, use a TypeScript compiler-program host, or load project modules. CI launches the known entry point in a networkless, read-only container without mounts, with a non-root UID, Node filesystem permissions and resource limits. No model/API ability or host fallback is introduced.

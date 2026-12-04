@@ -45,3 +45,5 @@ X05/X11: Operators can now list a private approved-test receipt store offline. N
 X05/X11: The local terminal cockpit can review a private receipt store through an explicit startup option. Next adjacent work is a tested operator coding workflow that surfaces live isolated test output separately from receipt history; an independent execution-session contract and no-host-fallback requirement still apply.
 
 X05/X11: Operators can compare two recorded runs offline, keeping snapshot identity separate from observed outcomes. Pin and validate a new isolated workload before expanding beyond fixed Python tests. Snapshot manifests, live output and the independent Vault remain distinct release dependencies.
+
+X05: Trusted pinned JS/TS syntax fixture now returns structured declaration and import results on synthetic source. Await real isolation CI evidence, then integrate an explicitly opted-in operator read surface using confined workspace bytes without configuration resolution. No model-facing syntax authority yet.

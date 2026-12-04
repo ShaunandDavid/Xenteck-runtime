@@ -1,0 +1,17 @@
+# JS/TS syntax qualification fixture
+
+This is a qualification fixture, not a user-facing lexer, broker tool or runtime dependency. It runs eight committed synthetic cases through a separately built, digest-pinned Node image. The build downloads the official [TypeScript 5.9.3 release](https://github.com/microsoft/TypeScript/releases/tag/v5.9.3) package and verifies its pinned SHA-512 before extraction. No npm lifecycle, project configuration or project dependency is loaded. The package's [Apache-2.0 license](https://github.com/microsoft/TypeScript/blob/v5.9.3/LICENSE.txt) and notices remain in the isolated build context and image. No compiler files are vendored in this repository.
+
+The fixed worker uses the [Compiler API](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API) to create a syntax tree from stdin, not a compiler program, filesystem host, plugin or language service. It inventories top-level named variables, functions, classes, interfaces, aliases and enums, plus literal static imports and re-exports, including TypeScript's import-equals form. Locations are one-based with UTF-16 columns. It never resolves those paths, imports anything from the input, checks types, or evaluates the source. Dynamic imports, references and nested symbols are not inventoried.
+
+On a trusted computer with a local Docker runner on the default Linux Unix socket, from this repository:
+
+```bash
+scratch="$(mktemp -d)"
+bash scripts/js-parse/prepare.sh "$scratch/build"
+docker build --network=none --tag xenteck-syntax-fixture:local "$scratch/build"
+image="$(docker image inspect --format '{{.Id}}' xenteck-syntax-fixture:local)"
+python -m scripts.qualify_js_parse --image-id "$image"
+```
+
+Use the exact image ID built with this repository's fixture. Preparation needs registry access; the fixture run itself is networkless. The harness creates one non-root, read-only, no-mount container per case, drops capabilities and checks memory, CPU and process limits. The runner also verifies that no non-loopback network interface is available and Node filesystem writes are disabled. Requests and responses are capped. Timeout or result errors never fall back to host execution. Only synthetic evidence is uploaded by CI. This is not evidence for running arbitrary code or enabling project-wide analysis.

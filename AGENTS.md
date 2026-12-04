@@ -28,3 +28,5 @@ Receipt inventories are operator-only local metadata. Keep incomplete or unknown
 A receipt store shown in the cockpit must be explicitly configured by the operator and separate from the workspace. Keep summaries read-only and leave backend observation outside this tab.
 
 Never infer the cause of an outcome change from comparing two receipt snapshots, or count copies of a recorded run as independent evidence.
+
+The JS/TS qualification accepts only committed synthetic cases. Do not pass user or workspace text to the host parser, create a TypeScript Program, resolve modules, or enroll the image as a general tool.
