@@ -120,4 +120,11 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 - Connector CI 47243672669 passed all five jobs, including the explicitly enabled live named search and authenticated MCP tests in job 144740851040.
 - `uv run --locked python -m xenteck.runtime_checks`: 20/20 workspace tool trials and 10/10 SQLite memory/recovery trials met their independent oracles; all 30 known-wrong controls were rejected. Report contains 60 scored trials.
 - `test_runtime_checks.py` verifies the CLI report and independently forces a successful tool response with wrong payload; the oracle rejects it.
-- Coding maintenance remains a separate 20-case suite. PostgreSQL, pgvector and browser/device acceptance remain separate. The formal defensive policy matrix and real inference/model metrics are still open.
+- Coding maintenance remains a separate 20-case suite. PostgreSQL, pgvector and browser/device acceptance remain separate. The separate defensive policy matrix is recorded below; real inference/model metrics remain open.
+
+## X13 defensive permission and approval qualification
+
+- Tool/memory fixture report verified in CI 47248650337: all five jobs passed; job 144758335716 ran the two CLI/oracle tests and uploaded artifact 15796870216.
+- `uv run --locked python -m xenteck.policy_checks`: all 20 reference trials met their policy and approval oracles; all 20 deliberately authorized counterfactuals were detected by the same oracles. The report is separate from the tool and memory matrices.
+- `test_policy_checks.py` checks report totals and confirms that an unexpected extra file write fails the byte-level oracle even when the intended write was correctly approved and audited.
+- This uses the runtime's local SQLite ledger and synthetic text only. External identity, final independent Vault and full production security gates remain open.

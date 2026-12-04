@@ -26,6 +26,13 @@ jobs:
           name: fixture-runtime-qualification
           path: runtime-qualification.json
           if-no-files-found: ignore
+      - run: uv run --locked python -m xenteck.policy_checks > policy-qualification.json
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: fixture-policy-qualification
+          path: policy-qualification.json
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-coding-benchmark
