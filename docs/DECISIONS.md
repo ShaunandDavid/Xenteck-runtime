@@ -102,3 +102,7 @@ Add bounded JSONL as an opt-in transport for the existing Docker test invocation
 ## Keep an opt-in receipt rather than persisting a terminal transcript
 
 Record an approved run's start and observed terminal result as separate non-replacing files, without storing its output text. Preserve a distinct incomplete state for hard interruption and keep the status command independent of a Docker connection. This is a reusable local result contract, not a scheduler, live cancellation endpoint or container reconciliation protocol.
+
+## Observe incomplete execution without attempting recovery
+
+Persist the full Docker ID after creation, along with a local socket identity fingerprint and the receipt run ID. Use a read-only projection and treat a missing binding, replaced endpoint, or unmatched container as unknown. Do not use name-only lookup or conflate observing a container with authorizing a new execution. Exact interruption reconciliation and operator-controlled resume remain subsequent engineering work.

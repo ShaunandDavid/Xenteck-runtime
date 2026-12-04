@@ -27,3 +27,5 @@ X05/X07: The operator Git rehearsal now uses a real generated bare remote, linke
 X05/X11: Approved test snapshots now support live bounded JSONL output from the operator CLI, with cancellation and unchanged networkless execution. The next terminal work is a reusable isolated execution-session contract, not a host shell or a live credential grant.
 
 X05/X11: Added private start/result metadata for optional approved test receipts, inspectable across CLI invocations without retaining raw output. Next terminal prerequisite: reconcile incomplete runs with the exact execution backend and container identity before offering reattach, remote cancellation, or automatic retries. Do not add an implicit host fallback.
+
+X05/X11: A private receipt can now look up the exact bound container read-only. Unbound, missing, or changed backends do not prove completion. The next dependency is an operator-owned execution review surface for terminal/unknown states with no implicit retry or cancellation.

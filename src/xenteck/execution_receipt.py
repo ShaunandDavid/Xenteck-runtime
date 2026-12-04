@@ -69,6 +69,13 @@ class ExecutionReceipt:
         finally:
             os.close(with_fd)
 
+    def bind(self, container_id, endpoint):
+        if not _HEX.fullmatch(container_id) or not _HEX.fullmatch(endpoint):
+            raise ValueError("invalid container binding")
+        _write(self.directory, "container.json", {"run_id": self.run_id, "container_id": container_id,
+                                                  "endpoint_sha256": endpoint})
+        self._sync_directory(self.directory)
+
     def observe(self, text):
         data = text.encode("utf-8")
         self.output.update(data)
@@ -106,3 +113,25 @@ def read_receipt(path):
             or not _HEX.fullmatch(str(result["observed_utf8_sha256"]))):
         raise ValueError("invalid result receipt")
     return start | result
+
+
+def socket_identity(path):
+    """Bind observation to the same local socket inode, not merely a reusable name."""
+    resolved = Path(path).resolve(strict=True)
+    info = resolved.stat()
+    if not stat.S_ISSOCK(info.st_mode):
+        raise OSError("not a local Docker socket")
+    return sha256(os.fsencode(resolved) + f"\0{info.st_dev}:{info.st_ino}:{info.st_ctime_ns}".encode()).hexdigest()
+
+
+def backend_binding(path, run_id):
+    directory = Path(path).absolute()
+    _private_dir(directory)
+    try:
+        value = _read(directory, "container.json")
+    except FileNotFoundError:
+        return None
+    if (set(value) != {"run_id", "container_id", "endpoint_sha256"} or value["run_id"] != run_id
+            or not _HEX.fullmatch(str(value["container_id"])) or not _HEX.fullmatch(str(value["endpoint_sha256"]))):
+        raise ValueError("invalid container binding")
+    return value

@@ -6,9 +6,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from xenteck.execution_receipt import ExecutionReceipt, read_receipt
-from xenteck.project_tests import ProjectTests
+from xenteck.project_tests import ProjectTests, observe_incomplete
 from xenteck.workspace import Workspace
 
 IMAGE = "python@sha256:" + "a" * 64
@@ -63,6 +64,44 @@ class ReceiptTests(unittest.IsolatedAsyncioTestCase):
         status = json.loads(self.cli("status", folder).stdout)
         self.assertEqual((status["snapshot"], status["state"], status["observed_utf8_bytes"]),
                          (snapshot, "error", 0))
+
+    async def test_observation_uses_exact_container_and_never_replays(self):
+        endpoint = self.root / "fixture.sock"
+        folder = self.root / "receipt"
+        receipt = ExecutionReceipt(folder, self.workspace, "b" * 64)
+        command, capture = self.root / "docker-fixture", self.root / "invoked.json"
+        identity = "f" * 64
+        projected = self.root / "projection.json"
+        projected.write_text(json.dumps([identity, "/xenteck-" + receipt.run_id, "running", "project-tests"]))
+        command.write_text(
+            f"#!{sys.executable}\nfrom pathlib import Path\nimport sys, json\n"
+            f"Path({str(capture)!r}).write_text(json.dumps(sys.argv[1:]))\n"
+            f"print(Path({str(projected)!r}).read_text())\n")
+        command.chmod(0o700)
+        args = ("status", folder, "--observe-docker", "--socket", endpoint, "--docker", command)
+
+        before = json.loads(self.cli(*args).stdout)
+        self.assertEqual(before["backend_observation"], {"state": "unbound"})
+        self.assertFalse(capture.exists())
+
+        async def observe():
+            return await observe_incomplete(folder, read_receipt(folder), str(command), str(endpoint))
+
+        receipt.bind(identity, "a" * 64)
+        with patch("xenteck.project_tests.socket_identity", return_value="a" * 64):
+            self.assertEqual(await observe(), {"state": "observed", "container_state": "running"})
+            arguments = json.loads(capture.read_text())
+            self.assertEqual(arguments[:4], [f"--host=unix://{endpoint}", "container", "inspect", "--format"])
+            self.assertEqual(arguments[-1], identity)
+            projected.write_text(json.dumps([identity, "/different-name", "running", "project-tests"]))
+            self.assertEqual(await observe(), {"state": "unknown", "reason": "identity_mismatch"})
+        capture.unlink()
+        with patch("xenteck.project_tests.socket_identity", return_value="b" * 64):
+            self.assertEqual(await observe(), {"state": "unknown", "reason": "endpoint_changed"})
+        self.assertFalse(capture.exists())
+        receipt.finish("error")
+        self.assertEqual(await observe(), {"state": "not_required"})
+        self.assertFalse(capture.exists())
 
     def test_refuses_untrusted_receipt_directory(self):
         public = self.root / "public"

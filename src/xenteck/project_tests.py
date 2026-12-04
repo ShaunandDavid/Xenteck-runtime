@@ -11,12 +11,11 @@ import os
 from pathlib import Path
 import re
 import shutil
-import stat
 import sys
 import tempfile
 from uuid import uuid4
 
-from .execution_receipt import ExecutionReceipt, read_receipt
+from .execution_receipt import ExecutionReceipt, backend_binding, read_receipt, socket_identity
 from .sandbox import PythonSyntaxSandbox, SandboxUnavailable
 from .workspace import Workspace
 
@@ -76,7 +75,8 @@ class ProjectTests(PythonSyntaxSandbox):
             "--workdir=/fixture", self.image, "-I", "-B", "-u", "-c", _BOOTSTRAP,
         ]
 
-    async def docker(self, args, limit, *, on_output=None):
+    @staticmethod
+    async def docker(args, limit, *, on_output=None):
         proc = await asyncio.create_subprocess_exec(
             *args, env={}, stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
@@ -123,7 +123,7 @@ class ProjectTests(PythonSyntaxSandbox):
                 await on_output(text)
 
         try:
-            result = await self._run_approved(files, digest, observe)
+            result = await self._run_approved(files, digest, observe, receipt)
         except asyncio.CancelledError:
             receipt.finish("cancelled")
             raise
@@ -133,13 +133,12 @@ class ProjectTests(PythonSyntaxSandbox):
         receipt.finish({0: "passed", 1: "failed", 2: "no_tests"}[result["exit_code"]])
         return result
 
-    async def _run_approved(self, files, digest, on_output):
+    async def _run_approved(self, files, digest, on_output, receipt=None):
         try:
-            if not stat.S_ISSOCK(Path(self.socket).stat().st_mode):
-                raise OSError()
+            endpoint = socket_identity(self.socket)
         except OSError:
             raise SandboxUnavailable("configured Docker socket is not available") from None
-        name = "xenteck-" + uuid4().hex
+        name = "xenteck-" + (receipt.run_id if receipt else uuid4().hex)
         with tempfile.TemporaryDirectory(prefix="xt-tests-") as directory:
             stage = Path(directory)
             stage.chmod(0o755)
@@ -155,9 +154,16 @@ class ProjectTests(PythonSyntaxSandbox):
 
             try:
                 async with asyncio.timeout(self.timeout):
-                    code, _ = await self.docker(self.create_command(name, stage), 4096)
+                    code, created = await self.docker(self.create_command(name, stage), 4096)
                     if code:
                         raise SandboxUnavailable("Docker refused the pinned test container")
+                    if receipt:
+                        identity = created.splitlines()[-1:]  # Docker prints the full ID on the last line.
+                        if not identity or not re.fullmatch(rb"[0-9a-f]{64}", identity[0]):
+                            raise SandboxUnavailable("Docker did not return a full container identifier")
+                        if socket_identity(self.socket) != endpoint:
+                            raise SandboxUnavailable("Docker socket changed before the run could be bound")
+                        receipt.bind(identity[0].decode("ascii"), endpoint)
                     _, output = await self.docker(self.base() + ["start", "--attach", name], MAX_OUTPUT,
                                                   on_output=on_output)
                     code, status = await self.docker(self.base() + [
@@ -240,14 +246,57 @@ def _stream_cli(runner, workspace, paths, digest, receipt_dir):
         os.set_blocking(fd, blocking)
 
 
+async def observe_incomplete(receipt_dir, status, executable, socket):
+    if status["state"] != "incomplete":
+        return {"state": "not_required"}
+    binding = backend_binding(receipt_dir, status["run_id"])
+    if binding is None:
+        return {"state": "unbound"}
+    if not executable or not Path(executable).is_absolute() or not Path(socket).is_absolute():
+        raise ValueError("configure an absolute Docker executable and socket")
+    try:
+        if socket_identity(socket) != binding["endpoint_sha256"]:
+            return {"state": "unknown", "reason": "endpoint_changed"}
+        identity = binding["container_id"]
+        template = ('[{{json .Id}},{{json .Name}},{{json .State.Status}},'
+                    '{{json (index .Config.Labels "org.xenteck.purpose")}}]')
+        async with asyncio.timeout(3):
+            code, output = await ProjectTests.docker(
+                [executable, "--host=unix://" + socket, "container", "inspect",
+                 "--format", template, identity], 4096)
+        if socket_identity(socket) != binding["endpoint_sha256"]:
+            return {"state": "unknown", "reason": "endpoint_changed"}
+        if code:
+            return {"state": "unknown", "reason": "container_not_observed"}
+        projected = json.loads(output)
+        if not isinstance(projected, list) or len(projected) != 4:
+            return {"state": "unknown", "reason": "invalid_backend_response"}
+        observed_id, name, state, purpose = projected
+        if (observed_id != identity or name != "/xenteck-" + status["run_id"]
+                or purpose != "project-tests"
+                or state not in ("created", "running", "paused", "restarting", "exited", "dead", "removing")):
+            return {"state": "unknown", "reason": "identity_mismatch"}
+        return {"state": "observed", "container_state": state}
+    except (OSError, ValueError, TypeError, SandboxUnavailable, TimeoutError):
+        return {"state": "unknown", "reason": "observation_unavailable"}
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "status":
         parser = argparse.ArgumentParser(prog="xenteck project-tests status")
         parser.add_argument("receipt_dir")
+        parser.add_argument("--observe-docker", action="store_true",
+                            help="Read the exact bound container for an incomplete receipt")
+        parser.add_argument("--docker", default=shutil.which("docker"))
+        parser.add_argument("--socket", default="/var/run/docker.sock")
         args = parser.parse_args(argv[1:])
         try:
-            print(json.dumps(read_receipt(args.receipt_dir), sort_keys=True))
+            status = read_receipt(args.receipt_dir)
+            if args.observe_docker:
+                status["backend_observation"] = asyncio.run(observe_incomplete(
+                    args.receipt_dir, status, args.docker, args.socket))
+            print(json.dumps(status, sort_keys=True))
             return 0
         except (ValueError, OSError) as exc:
             parser.exit(2, f"{exc}\n")

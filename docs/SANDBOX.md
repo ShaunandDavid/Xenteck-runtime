@@ -55,3 +55,11 @@ uv run --locked xenteck project-tests status ~/xenteck-runs/run-001
 ```
 
 The receipt records a run ID, approved snapshot hash, timestamps, result, and a byte count and SHA-256 of the decoded UTF-8 output observed by the runner. It does not store the transcript, arguments, credentials, or project paths. Status `incomplete` means there is a start record but no terminal record; it does not indicate whether a runner or container is still active. There is no automatic replay, cross-process cancellation, or external attestation. A stale approval does not create a receipt.
+
+To check whether an incomplete receipt's exact container can still be seen, explicitly pass `--observe-docker` and, when needed, the same local `--socket` and trusted `--docker` executable used for the run:
+
+```bash
+uv run --locked xenteck project-tests status ~/xenteck-runs/run-001 --observe-docker
+```
+
+This queries only the recorded full container ID after matching the original local socket identity. It confirms the returned container ID, run name, and test-purpose label before reporting a Docker state. Existing receipts from before binding, an interruption before Docker returned the ID, a replaced socket, an unavailable daemon, or a missing container cannot prove completion. The local receipt remains `incomplete`; the observation does not attach, retry, stop, or remove a container. A terminal receipt does not contact Docker.

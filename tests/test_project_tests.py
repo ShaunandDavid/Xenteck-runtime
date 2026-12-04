@@ -191,6 +191,11 @@ class ProjectContainerTests(unittest.IsolatedAsyncioTestCase):
                                 parts.append(record["text"])
                         if cancel:
                             self.assertEqual(read_receipt(receipt)["state"], "incomplete")
+                            status = json.loads(await asyncio.to_thread(subprocess.check_output,
+                                [sys.executable, "-m", "xenteck.cli", "project-tests", "status",
+                                 str(receipt), "--observe-docker"], timeout=6))
+                            self.assertEqual(status["backend_observation"],
+                                             {"state": "observed", "container_state": "running"})
                             self.assertIsNone(proc.returncode)
                             proc.send_signal(signal.SIGINT)
                         remaining, errors = await asyncio.wait_for(proc.communicate(), 12)
