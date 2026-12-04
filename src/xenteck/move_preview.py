@@ -50,7 +50,7 @@ def _observe_source(parent, name):
             if (len(data) != before.st_size or len(data) > MAX_FILE
                     or observed != _file_observation(after) or observed != _file_observation(current)):
                 raise ValueError("move source changed during observation")
-            return observed, _digest(data), len(data)
+            return observed, _digest(data), data
     except OSError:
         raise ValueError("move source is missing, linked, or inaccessible") from None
 
@@ -67,8 +67,7 @@ def _absent(parent, name):
     raise ValueError("move destination already exists; overwrite is not allowed")
 
 
-def preview_move(workspace, source, destination, expected=None):
-    """Return private review metadata; a matching pin is not move authorization."""
+def _capture_move(workspace, source, destination, expected=None):
     _selection(workspace, source)
     _selection(workspace, destination)
     if source.casefold() == destination.casefold():
@@ -85,7 +84,7 @@ def preview_move(workspace, source, destination, expected=None):
         if source_parent[0] != root_dev or dest_parent[0] != root_dev:
             raise ValueError("move preview does not cross filesystem boundaries")
         _absent(dest_fd, dest_name)
-        observation, content_pin, size = _observe_source(source_fd, source_name)
+        observation, content_pin, data = _observe_source(source_fd, source_name)
         if observation[0] != root_dev:
             raise ValueError("move preview does not cross filesystem boundaries")
         # Re-open the path entries so an old directory descriptor alone cannot
@@ -102,7 +101,7 @@ def preview_move(workspace, source, destination, expected=None):
                 raise ValueError("move source changed during observation") from None
             if current != observation:
                 raise ValueError("move source changed during observation")
-    selection = {"source": source, "destination": destination, "source_bytes": size,
+    selection = {"source": source, "destination": destination, "source_bytes": len(data),
                  "source_sha256": content_pin, "destination_absent": True}
     binding = {"schema_version": 1, "purpose": "single_file_move_preview_only",
                "workspace": root, "source_parent": source_parent, "destination_parent": dest_parent,
@@ -110,6 +109,12 @@ def preview_move(workspace, source, destination, expected=None):
     pin = _digest(json.dumps(binding, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode("ascii"))
     if expected is not None and not compare_digest(expected, pin):
         raise ValueError("move preview changed; review the current paths and bytes again")
-    return selection | {"preview_sha256": pin, "schema_version": 1,
-                        "status": "move_preview" if expected is None else "move_preview_verified",
-                        "authorization": "not_granted", "workspace_mutated": False}
+    report = selection | {"preview_sha256": pin, "schema_version": 1,
+                          "status": "move_preview" if expected is None else "move_preview_verified",
+                          "authorization": "not_granted", "workspace_mutated": False}
+    return report, data
+
+
+def preview_move(workspace, source, destination, expected=None):
+    """Return private review metadata; a matching pin is not move authorization."""
+    return _capture_move(workspace, source, destination, expected)[0]

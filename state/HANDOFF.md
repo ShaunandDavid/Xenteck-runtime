@@ -75,3 +75,7 @@ CI 47435581837 passed all five jobs and observed the exact Docker session cancel
 ## Operator move preview
 
 All five jobs passed for exact Git move/reversal CI 47438966352; artifact 15897040376. The source CLI now previews and rechecks a one-file move with exact content and directory pins and absent-destination checks. No bytes are moved and a matching preview grants no authority.
+
+## Private move staging
+
+Move preview CI 47442090148 passed all five jobs and four new tests. The new operator staging command copies only reviewed bytes into a fresh private candidate, verifies the staged content and rechecks the original paths. It does not perform the move or authorize any apply.

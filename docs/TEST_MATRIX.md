@@ -308,3 +308,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Operator file move preview
 
 `test_move_preview.py` checks the standalone CLI on generated binary bytes, stable second-process rechecks, stale contents, permissions, workspace and parent directory changes, an occupied or dangling-link destination, source links/nonregular files, protected paths, cap and no output disclosure or mutation. The Git move itself remains a separate fixed rehearsal.
+
+## Private move candidate staging
+
+`test_move_candidate.py` exercises the actual operator CLI, exact binary bytes and permissions in a fresh out-of-workspace candidate, preservation of the original paths and unrelated bytes, no-overwrite replay, stale pin and linked/public output refusals, checkout drift during staging, and no cleanup of a replacement directory. No agent integration or apply operation is tested or exposed.

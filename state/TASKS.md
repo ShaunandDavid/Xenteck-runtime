@@ -93,3 +93,5 @@ X05/X10: CI 47432193401 passed the new Python use query. Added a same-user, fixt
 X05/X10: CI 47435581837 verified later-client cancellation on a live isolated fixture, denied replay, and proved removal. Added an exact reviewed move and reversal in a generated Git worktree; local real Git observed both renames and exact tree restoration. Operator moves and broader multi-file editing remain open.
 
 X05: Exact Git move/reversal passed all five jobs (CI 47438966352). The operator can now preview or recheck one confined move without modifying files or acquiring move permission. An isolated candidate with a separately reviewed mutation and rollback contract remains the next file lifecycle dependency.
+
+X05: Move preview CI 47442090148 passed all five jobs. Private staging now saves only the exact reviewed destination bytes, without changing the source workspace; local tests cover stale/linked/occupied inputs and no overwrite. Real application still requires a separately authorized mutation and rollback contract.

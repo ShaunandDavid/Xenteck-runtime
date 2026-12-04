@@ -147,3 +147,5 @@ The disposable test lifecycle now has a fixed cooperative later-client cancellat
 Exact file movement and reversal now have a generated Git worktree rehearsal: pin the review, disallow overwrite and links, verify both staged renames, preserve unrelated bytes and restore the baseline tree. Operator project moves are not enabled.
 
 Operator file lifecycle now supports a confined preview and exact recheck of one proposed move. It exposes no contents or mutation authority; applying changes in isolation remains a separate operation.
+
+The exact move review can stage one observed file at the proposed relative destination in an owner-private candidate. Staging remains separate from original workspace mutation, authorization and rollback.

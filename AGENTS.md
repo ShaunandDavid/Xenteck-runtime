@@ -74,3 +74,5 @@ Keep the cooperative cancellation mailbox fixture-only. A later client may publi
 Keep the Git move rehearsal in newly generated worktrees. Verify the exact reviewed patch and absent destination; only reverse it on the clean moved fixture. Never move or delete real project files from this rehearsal.
 
 An operator move preview is read-only and nonauthorizing. Keep it confined to one bounded regular file and an absent destination, with no overwrite, no source excerpts and no broker registration.
+
+Keep move candidates private and separate. Capture only the selected verified bytes and never treat the candidate as a project checkout or authorization to apply a move.

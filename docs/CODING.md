@@ -119,3 +119,13 @@ uv run --locked xenteck source --workspace ./project move-preview src/old.py src
 ```
 
 The first command returns only relative names, source length and hashes, and whether the destination was absent. Use the reported `preview_sha256` for the recheck, not the file content hash. The pin covers workspace and directory identity, metadata, exact source bytes and destination absence as observed; it does not reserve the destination or grant permission. Recheck after changes. Existing destination files, linked/protected paths, case-only changes, missing destination parents, cross-device moves and sources above 64 KiB are refused. Neither form moves, deletes, creates or executes a project file. Keep preview metadata private.
+
+### Stage the reviewed destination in private
+
+```bash
+mkdir -m 700 ~/xenteck-candidates
+uv run --locked xenteck source --workspace ./project move-stage src/old.py src/new.py \
+  --expect PREVIEW_SHA256 --output "$HOME/xenteck-candidates/move-001"
+```
+
+The output directory must be new, inside a private directory separate from the project. The candidate holds only `workspace/src/new.py` and a sibling metadata file, `candidate.json`. The copied bytes are checked against the exact preview and saved without execute permissions. Neither original path changes. This is not a complete checkout, a file move, or an authorization to apply one. Keep the candidate private; it contains the selected file's contents.

@@ -22,6 +22,11 @@ def main(argv=None):
     move.add_argument("source")
     move.add_argument("destination")
     move.add_argument("--expect", help="Recheck the exact earlier preview SHA-256")
+    move_stage = commands.add_parser("move-stage", help="Stage reviewed move bytes in a new private candidate")
+    move_stage.add_argument("source")
+    move_stage.add_argument("destination")
+    move_stage.add_argument("--expect", required=True, help="Exact earlier move preview SHA-256")
+    move_stage.add_argument("--output", required=True, help="Absolute fresh private candidate directory")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
     line = commands.add_parser("line", help="Read one complete line pinned to a source SHA-256")
@@ -51,6 +56,9 @@ def main(argv=None):
             result = asyncio.run(workspace.python_uses(args.directory, args.name))
         elif args.command == "move-preview":
             result = preview_move(workspace, args.source, args.destination, args.expect)
+        elif args.command == "move-stage":
+            from .move_candidate import stage_move
+            result = stage_move(workspace, args.source, args.destination, args.expect, args.output)
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
         elif args.command == "line":
