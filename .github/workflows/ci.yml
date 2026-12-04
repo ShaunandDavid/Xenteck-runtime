@@ -63,6 +63,16 @@ jobs:
           name: fixture-git-conflict-rehearsal
           path: git-conflict-rehearsal.json
           if-no-files-found: error
+      - name: Verify exact Git move and reversal on generated files
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m scripts.git_move_rehearsal > git-move-rehearsal.json
+          python -c 'import json; d=json.load(open("git-move-rehearsal.json")); assert d["forward"]==d["reverse"]=="R100" and len(d["checks"])==8 and all(d["checks"].values()); print("Reviewed Git move and reverse verified; exact baseline tree restored")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-git-move-rehearsal
+          path: git-move-rehearsal.json
+          if-no-files-found: error
       - run: uv run --locked --all-extras python -m scripts.node_staging_rehearsal > node-staging-evidence.json
       - uses: actions/upload-artifact@v4
         with:

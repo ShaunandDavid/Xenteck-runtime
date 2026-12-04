@@ -300,3 +300,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## Independent fixture-session cancellation
 
 `test_fixture_session.py` checks a one-shot, exact mailbox request, mismatch, corrupt/linked marker refusal, retained marker and completed-run replay refusal. The required Docker scenario in `test_project_tests.py` uses a later status process and a separate request client on a live generated Python test; it must independently observe the existing container, refuse a wrong digest, reopen the cancelled receipt, and verify removal. The CI job requires the actual fixture success line.
+
+## Exact generated Git file move and reversal
+
+`test_git_move_rehearsal.py` executes real local Git and rejects caller repositories and paths. The rehearsal checks staged 100% rename in both directions, moved data validity, baseline ref and witness preservation, exact restored tree, and failure on stale bytes, wrong review, altered patch, occupied destination, links, protected paths and a dirty rollback. Required CI publishes `fixture-git-move-rehearsal` with generated metadata only.

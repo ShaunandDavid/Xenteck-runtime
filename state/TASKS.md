@@ -89,3 +89,5 @@ X05/X10: Required CI run 47426394138 verified the exact signed staged Node fixtu
 X05: CI 47429747738 passed the real matched Python pass/failure streams and stale/crossed refusal. Added a bounded unresolved Python use query with per-match source pins, as an operator-only code navigation step. Follow with precise import-aware navigation or another coding/day-to-day operator gap, without weakening workspace controls.
 
 X05/X10: CI 47432193401 passed the new Python use query. Added a same-user, fixture-only cooperative cancellation mailbox and a required real later-client workflow. Verify Docker lifecycle evidence before promoting it to integration-tested; general cross-process cancellation and persistent execution remain open.
+
+X05/X10: CI 47435581837 verified later-client cancellation on a live isolated fixture, denied replay, and proved removal. Added an exact reviewed move and reversal in a generated Git worktree; local real Git observed both renames and exact tree restoration. Operator moves and broader multi-file editing remain open.

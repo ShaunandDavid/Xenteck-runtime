@@ -122,3 +122,5 @@ Keep captured JSONL private and separate from shared results. Offline test strea
 Python use navigation scans only the existing confined visible-source scope, returns no excerpts, and inherits the file, depth and result caps. It does not import modules, resolve project configuration, execute source, expose an agent tool, or confer authority to act on a matching digest.
 
 The separate-client cancellation mailbox is a trusted same-user Linux fixture only. It matches the generated receipt's run ID and snapshot and cannot launch, attach, or signal a process. Only the owner cancels its in-memory task; external lifecycle authority and crash recovery remain unimplemented. No live receipt, API, cockpit or agent permissions change.
+
+The fixed Git movement rehearsal writes only inside newly generated trusted repositories and accepts no caller paths. The SHA-256 review and patch are fixture integrity checks, not authority to modify a real worktree. Existing content, links, dirty state and wrong pins fail before mutation; no production broker scope or delete operation is added.

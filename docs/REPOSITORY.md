@@ -112,3 +112,11 @@ resolved tree, both parents, all fixture refs, and unchanged baseline checkout. 
 dirty start and a stale preview are refused without modifying the witness state. The
 JSON report contains only fixture hashes and observations. It is not an operator
 merge tool and cannot authorize or verify a live PR.
+
+## Rehearse an exact move and reversal
+
+```bash
+uv run --locked --all-extras python -m scripts.git_move_rehearsal
+```
+
+This creates a disposable repository and linked worktree. It reviews a fixed move against the baseline commit, source bytes, worktree identity, absent destination and exact Git patch. It checks and applies the patch to the index and worktree, verifies Git's 100% rename and the moved data, then records a reverse commit with the original tree. It refuses stale source, mismatched review or patch, occupied and linked paths, and rollback over unrelated edits. The original checkout and witness file remain unchanged. No operator repository, filename, external remote or model authority is accepted.

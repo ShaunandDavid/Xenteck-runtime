@@ -176,3 +176,5 @@ Compare a private captured test stream to a completed receipt without contacting
 Provide a bounded Python AST use-candidate query before introducing language servers or project resolution. Report the location of syntactic reads and calls, with per-file source pins so the operator can open a stale-checked line. Keep ambiguous bindings visible as unresolved candidates and leave the broker and runtime API unchanged.
 
 Qualify the cross-process stop flow using a cooperative private mailbox rather than granting the second client Docker mutation or PID signal authority. Bind it to the exact generated session and snapshot, use a no-overwrite request, let the owning task cancel within the existing isolation and cleanup path, and verify the terminal record separately.
+
+Qualify file movement using Git's checked index patch in a generated linked worktree. Separate exact review, staged evidence, committed rename and explicit reversal. Require a clean exact state before rollback and compare restored tree identity instead of using a destructive reset.

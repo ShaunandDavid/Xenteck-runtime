@@ -77,3 +77,5 @@ For Python tests, [verify a private captured stream against its saved receipt](d
 Find [unresolved Python symbol uses](docs/CODING.md#find-python-symbol-uses) across a workspace and open an exact matching source line. This is parse-only navigation, not symbol resolution.
 
 The [isolated session rehearsal](docs/SANDBOX.md#qualify-cancellation-from-a-later-client) tests a later client requesting cancellation without giving that client Docker control.
+
+The [reversible file move rehearsal](docs/REPOSITORY.md#rehearse-an-exact-move-and-reversal) verifies an exact rename and restoration in a generated Git worktree.

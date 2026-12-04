@@ -67,3 +67,7 @@ Python stream reconciliation CI 47429747738 passed all five jobs, including real
 ## Cooperative fixture-session cancellation
 
 Python navigation passed CI 47432193401. A Linux-only fixture exercises independent observation of a running test, an exact cancellation request from a separate client, and a verified cancelled receipt and cleanup. Required Docker qualification must prove the real workflow. No project CLI cancellation, detached owner recovery or live access.
+
+## Reviewed synthetic file move
+
+CI 47435581837 passed all five jobs and observed the exact Docker session cancellation from a later client with replay refusal and removal. The next published code rehearses an exact file rename with real local Git and a reverse commit restoring the baseline tree. Required CI should publish synthetic evidence. No project paths or remote mutation are enabled.
