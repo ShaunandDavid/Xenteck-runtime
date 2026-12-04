@@ -161,3 +161,7 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 - Preflight CI 47269734184 passed all five jobs. Its console job printed `ready_to_attempt: true`, ran the real occupied-port check and passed all three browser cases.
 - `python -m scripts.restart_rehearsal`: actual loopback API in three independent subprocesses, with a stopped service backing up the original SQLite database and another service reopening the backup file. Both exact operation cards survived restore/restart independently. The observed file set had two exact edits, untouched remaining files, one completion and no write to the source database.
 - `test_restart_rehearsal.py` rejects a changed proposal and verifies that a relocated synthetic workspace cannot see or resume the otherwise identical pending task. Set `XENTECK_RESTART_SOCKET_TEST=1` to exercise the actual service processes. This is same-workspace database recovery, not full host restore.
+
+## Scoped Python source navigation
+
+`python -m unittest discover -s tests -p test_python_navigation.py -v` checks three fixture scenarios: real CLI JSON output for exact class/function locations and relative imports; malformed, linked, outside and oversized-output handling; and deterministic inference calling the actual broker with and without the read scope. The module contains an unconditional exception if executed, and the CLI completes with source bytes unchanged. These tests do not imply dynamic import resolution or language-server support.

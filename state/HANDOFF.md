@@ -1,9 +1,7 @@
-# XenTeck implementation handoff
+# XenTeck review branch handoff
 
-Code commit: `db60ff3` on local branch `dot/runtime-build`. No remote branch, repository, PR, tag or deployment was created.
+This is the public engineering handoff for draft PR #1. Read [AGENTS](../AGENTS.md), the [plan](../docs/MASTER_PLAN.md), [capability matrix](../docs/CAPABILITY_MATRIX.md), [work queue](TASKS.md), [decisions](../docs/DECISIONS.md), [tests](../docs/TEST_MATRIX.md) and [security boundaries](../docs/SECURITY.md).
 
-Read AGENTS.md, docs/MASTER_PLAN.md, state/TASKS.md, docs/DECISIONS.md and docs/TEST_MATRIX.md. Changed code is in src/xenteck; tests are in tests; package/CI are locked in uv.lock and .github/workflows/ci.yml. Tested with `uv sync --locked --all-extras` and `uv run --locked --all-extras python -m unittest discover -s tests -v`: 20 passes, no failures or skips.
+The working checkpoint includes scoped Python declaration lookup and static import inspection in the CLI and agent broker. The navigation tests verify returned locations, grants and failure cases without importing a project module. Existing two-file review and same-workspace SQLite restart rehearsals remain intact. Local tests are not physical-device or production authorization acceptance.
 
-Next dependency: replace SQLite-only assumptions behind a durable storage interface and verify migrations/transactions against real local PostgreSQL. Then enforce a sandbox boundary for execution and verify network, privilege, workspace and cancellation constraints before enabling shell/Git tools. Continue all the remaining work packages in the canonical plan, not a phased rollout. Do not spend on APIs, GPU, hosting or infrastructure, and do not select or download an LLM. Real-model verification stays an explicit release gate, separate from fixture success.
-
-GitHub: the owner authorized publishing in the public repository on a review branch. Do not merge into main. The private working archive remains the fallback.
+Continue first with isolated execution lifecycle and a real disposable local Git remote. Keep general command execution off until isolation is validated, use synthetic data for service connectors, and keep live external privileges disabled. No protected branch merge, model selection or spending. The independent Vault and final operator acceptance remain required for the same release.

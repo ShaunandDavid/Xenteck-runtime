@@ -28,3 +28,15 @@ Pass `--image IMAGE@sha256:DIGEST` with a preloaded trusted Python image to also
 When you give it a new output directory, it saves the JSON report and review for each complete repair, plus a Git bundle of each exact synthetic baseline. Clone a baseline bundle with `git clone -b fixture shipping-evidence/shipping-baseline.bundle shipping-baseline`, then use `verify-bundle` from [repository review](REPOSITORY.md) with the reported checksum. The CI sandbox job publishes the same evidence as the `coding-rehearsal` artifact. This is an operator exercise with predefined responses, not a comparison of models.
 
 To use a verified review without the original task directory, [rebuild a separate candidate](REPOSITORY.md#rebuild-the-approved-candidate-in-a-separate-folder) and run the operator test runner on its selected files. The rehearsal now verifies the rebuilt bytes and runs its optional container checks on the reconstructed candidates.
+
+## Navigate Python declarations and imports without a model
+
+```bash
+uv run --locked xenteck source --workspace ./scratch-project symbols Calculator.price
+uv run --locked xenteck source --workspace ./scratch-project symbols price --directory src
+uv run --locked xenteck source --workspace ./scratch-project imports src/calc.py
+```
+
+The CLI needs no database. Agents with `files:read` get the same operations as `python.symbols` (`directory`, `name`) and `python.imports` (`path`). Symbol search locates exact function, async function and class declarations (including qualified names) in visible `.py`/`.pyi` files. Imports show static statements, relative module prefixes and aliases. These commands parse but never execute the source, load its dependencies, infer control flow, or resolve import targets. Columns and references are not part of this contract.
+
+Both results are bounded. Narrow the directory if results are truncated. `unparsed_files` counts inspected files that could not be parsed; hidden files, hardlinks, symlinks, and directories skipped by the scanner are outside the search. Declarations nested beyond the reported lexical depth limit are not indexed; even an empty result is not proof of absence.

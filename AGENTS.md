@@ -17,3 +17,4 @@ Use synthetic media in tests and keep operator media, paths and payloads out of 
 Use the disposable browser fixture for two-file review rehearsal; mobile-width Chromium is not physical device acceptance.
 Run host-preflight only on a trusted checkout; preserve the separation between local prerequisites and physical acceptance.
 Use only the synthetic restart rehearsal to test cross-process approval recovery; never move or rebind a real workspace.
+Track expanded coding capabilities in docs/CAPABILITY_MATRIX.md using observed evidence. Keep capability development disposable, do not grant implicit authority beyond the chosen workspace, and keep independent Vault acceptance in the single-release gate.

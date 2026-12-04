@@ -1,5 +1,5 @@
 """Bounded workspace navigation used by the local coding tools."""
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from itertools import islice
 import json
 import os
@@ -37,14 +37,15 @@ def _directory(workspace, directory):
 
 
 class _Scan:
-    def __init__(self, field):
+    def __init__(self, field, **extra):
         self.field = field
+        self.extra = extra
         self.items = []
         self.remaining = _MAX_ENTRIES
         self.truncated = False
 
     def report(self):
-        return {self.field: self.items, "truncated": self.truncated}
+        return {self.field: self.items, "truncated": self.truncated, **self.extra}
 
     def push(self, item):
         self.items.append(item)
@@ -90,50 +91,47 @@ async def list_directory(workspace, directory):
     return scan.report()
 
 
+def _walk_files(scan, fd, base, depth=1):
+    for name, kind in scan.entries(fd):
+        path = base + name
+        if kind == "file":
+            yield fd, name, path
+            continue
+        if depth >= _MAX_DEPTH:
+            scan.truncated = True
+            continue
+        try:
+            child = os.open(name, _DIR_FLAGS, dir_fd=fd)
+        except OSError:
+            continue
+        try:
+            yield from _walk_files(scan, child, path + "/", depth + 1)
+        finally:
+            os.close(child)
+
+
 async def grep_directory(workspace, directory, term):
     if not term or len(term) > 128 or any(not char.isprintable() for char in term):
         raise ValueError("supply a nonempty printable literal of at most 128 characters")
     scan = _Scan("matches")
     files = _MAX_FILES
-
-    def visit(fd, base, depth):
-        nonlocal files
-        entries = list(scan.entries(fd))
-        for name, kind in entries:
-            path = base + name
-            if kind == "file":
-                if not files:
-                    scan.truncated = True
-                    return False
-                files -= 1
-                try:
-                    content = workspace._read(fd, name)
-                except (OSError, ValueError):
-                    continue  # Only readable, bounded UTF-8 files are searched.
-                if "\x00" in content:
-                    continue
-                for number, line in enumerate(content.splitlines(), 1):
-                    position = line.find(term)
-                    if position >= 0:
-                        start = max(0, position - 24)
-                        if not scan.push({"path": path, "line": number, "column": position + 1,
-                                          "text": line[start:position + len(term) + 24]}):
-                            return False
-            else:
-                if depth >= _MAX_DEPTH:
-                    scan.truncated = True
-                    continue
-                try:
-                    child = os.open(name, _DIR_FLAGS, dir_fd=fd)
-                except OSError:
-                    continue
-                try:
-                    if not visit(child, path + "/", depth + 1):
-                        return False
-                finally:
-                    os.close(child)
-        return True
-
-    with _directory(workspace, directory) as (fd, base):
-        visit(fd, base, 1)
+    with _directory(workspace, directory) as (fd, base), closing(_walk_files(scan, fd, base)) as paths:
+        for parent, name, path in paths:
+            if not files:
+                scan.truncated = True
+                break
+            files -= 1
+            try:
+                content = workspace._read(parent, name)
+            except (OSError, ValueError):
+                continue
+            if "\x00" in content:
+                continue
+            for number, line in enumerate(content.splitlines(), 1):
+                position = line.find(term)
+                if position >= 0:
+                    start = max(0, position - 24)
+                    if not scan.push({"path": path, "line": number, "column": position + 1,
+                                      "text": line[start:position + len(term) + 24]}):
+                        return scan.report()
     return scan.report()

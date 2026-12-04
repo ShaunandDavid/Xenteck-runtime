@@ -1,6 +1,6 @@
 # XenTeck Independent Agent Runtime — master build specification
 
-**Date:** 2026-12-03 | **Status:** proposed architecture; implementation not yet started | **Release:** one integrated v1.0, no partial product rollout.
+**Date:** 2026-12-03 | **Status:** working development checkpoint; acceptance incomplete | **Release:** one integrated v1.0, no partial product rollout.
 
 This public copy omits private operational context and reflects the latest instruction to defer model selection. The original plan is retained privately.
 
@@ -85,3 +85,7 @@ Read AGENTS.md and the task ledger before implementation. Keep tests and handoff
 
 ## Explicit unresolved decisions
 Outstanding decisions include hardware, live model results, optional integrations, voice assets and deployment configuration.
+ 
+## Capability expansion (2026-12-04)
+
+The [capability matrix](CAPABILITY_MATRIX.md) tracks the expanded scope across the same release: disposable terminal execution and process lifecycle; code intelligence and project operations; real local Git workflows and simulated hosted mutations; sourced browsing and extensible connectors; durable agents, skills, workflows and review surfaces; and self-hosted deployment. Use test evidence to determine completion, not a feature name or a fixture model's answer. Develop local capabilities while production human authentication and credential brokering are deferred. Keep live privileged access disabled and the independent Vault mandatory for release. No model selection, download or paid infrastructure.

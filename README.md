@@ -8,7 +8,7 @@ XenTeck is a self-hosted workspace for running and reviewing AI-assisted coding 
 
 | Area | What you can do |
 | --- | --- |
-| [Coding](docs/CODING.md) | Find source files and exact text matches, read files, preview diffs, review scoped patches, and independently test a reconstructed candidate. The cross-file demo uses a disposable project and leaves the original checkout alone. [Local Git inspection](docs/REPOSITORY.md) is read-only. |
+| [Coding](docs/CODING.md) | Find source files, exact text matches, Python declarations and static imports, read files, preview diffs, review scoped patches, and independently test a reconstructed candidate. The cross-file demo uses a disposable project and leaves the original checkout alone. [Local Git inspection](docs/REPOSITORY.md) is read-only. |
 | [Operator controls](docs/OPERATOR_CONSOLE.md) and [terminal](docs/TERMINAL.md) | Create, run, inspect, cancel, and review tasks through the CLI, terminal UI, or local web console. An approval is tied to the exact operation; the audit shows what actually ran. |
 | [Queue](docs/QUEUE.md), [workflows](docs/WORKFLOWS.md), and [memory](docs/MEMORY.md) | Keep durable task state, resume after interruption, run dependent jobs in separate workspaces, and retrieve source-linked notes within an explicitly selected workspace and scope. SQLite is available locally; PostgreSQL and synthetic pgvector retrieval have separate integration tests. |
 | [Search](docs/SEARCH.md), [headless preview](docs/PREVIEW.md), and [connectors](docs/CONNECTORS.md) | Use an offline search fixture or a configured local SearXNG instance, inspect a trusted local app in headless Chromium, and save named local search or curated MCP profiles. These are operator features, not a blanket grant of internet, shell, or cloud access to the model. |
@@ -49,6 +49,10 @@ cat "$tmp/work/result.txt"
 ```
 
 Keep the database outside the tool workspace and use synthetic data in demos. For the browser or API, follow the [operator console setup](docs/OPERATOR_CONSOLE.md). The supported listener is local loopback; do not expose the test console or API publicly.
+
+## Capability comparison
+
+The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.
 
 ## Before v1.0
 

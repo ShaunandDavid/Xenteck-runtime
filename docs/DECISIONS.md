@@ -84,3 +84,9 @@ Require a prerequisite report from the intended disposable local host and indepe
 ## Keep workspace identity stable across SQLite recovery
 
 Demonstrate restoring a stopped synthetic SQLite review into another database and reopening with the exact same workspace boundary. Do not rewrite task workspace identities to recover onto another machine. Complete host/volume migration needs an independently reviewed identity and reconciliation design.
+
+## Capability expansion without new authority (2026-12-04)
+
+Use [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) to compare documented patterns against concrete XenTeck test evidence. This is still one release; model selection and production identity/brokering remain deferred work, not waived gates. Prefer capabilities that remove work from the operator while keeping remote mutations off.
+
+The first navigation tools use bounded Python AST parsing over the existing workspace reader, with no new permission or dependency. This gives actual declaration and import locations without executing source or acquiring an LSP installation; it is not semantic retrieval, import resolution, or a substitute for a future polyglot code intelligence service.
