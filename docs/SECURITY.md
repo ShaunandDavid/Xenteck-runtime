@@ -54,3 +54,5 @@ Offline voice output is an explicitly selected operator feature. It uses a fixed
 Python source navigation uses the existing confined reader; no code is executed or imported from the workspace and no new scope or network authority is granted. AST results describe untrusted source, including inactive import statements, and can be present in private audit records. The parser and workspace reader are not an isolation boundary for running project code.
 
 The read-scoped text pager does not follow links, open devices, or change files. Cursors bind a byte offset to a file identity and metadata version; they do not expand the existing workspace or credential boundaries and are not approval proofs.
+
+The Git rehearsal is operator-only and accepts no repository path, URL or command input. Its only mutations are in generated repositories using fixed Git commands and file-only transport; the child process does not inherit ambient Git settings or credentials. The ordinary operator Git reader still rejects linked worktree metadata. General agent Git writes and hosted GitHub actions remain disabled.

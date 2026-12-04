@@ -82,3 +82,14 @@ The command is read-only toward Git and the original working copy. It publishes 
 Use its `workspace` with the [isolated Python test runner](SANDBOX.md). Include its selected test files and source files in the runner's snapshot; approve that fresh snapshot separately. The materialization itself does not run code.
 
 Choose a new destination in an existing private operator directory. A running command stages the files privately, then publishes the `workspace/` in one rename; no existing destination is reused. A handled failure removes the incomplete directory. If the process or host stops uncleanly before publication, discard the unused directory manually or retry with another new path. Do not use an output without a completed `workspace/` and `candidate.json`, or claim crash-durable writes from the rename alone.
+
+## Rehearse a real Git review against a disposable remote
+
+```bash
+uv run --locked xenteck git-rehearsal
+uv run --locked xenteck git-rehearsal --json
+```
+
+The command builds the existing two-file pricing fixture and independently verifies its exact approved review bundle against a fresh clone. It initializes a local bare remote, clones two independent checkouts, creates a linked worktree, commits and pushes only the reviewed files, and verifies the remote tree and a peer's fetched checkout. The peer pushes an additional change and the reviewer pulls it with `--ff-only`. Both a divergent push and a divergent pull must then fail while the baseline, accepted remote tip, and unshared peer edit remain unchanged.
+
+All repositories, working copies and fixture state are newly generated under a temporary directory. The tool takes no workspace or remote argument. It does not invoke project code, use credentials, access GitHub, or grant Git mutation to agents. The JSON output contains only synthetic evidence. The CI test job exports it as `fixture-git-rehearsal`.

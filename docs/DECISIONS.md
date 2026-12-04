@@ -90,3 +90,7 @@ Demonstrate restoring a stopped synthetic SQLite review into another database an
 Use [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) to compare documented patterns against concrete XenTeck test evidence. This is still one release; model selection and production identity/brokering remain deferred work, not waived gates. Prefer capabilities that remove work from the operator while keeping remote mutations off.
 
 The first navigation tools use bounded Python AST parsing over the existing workspace reader, with no new permission or dependency. This gives actual declaration and import locations without executing source or acquiring an LSP installation; it is not semantic retrieval, import resolution, or a substitute for a future polyglot code intelligence service.
+
+## Exercise Git mutation without hosted credentials
+
+Use actual Git and a generated file-only bare remote for the first end-to-end mutation rehearsal. Verify the approved portable bundle before creating a linked worktree; keep the existing reader's refusal of linked metadata. Verify candidate and stored bytes from different checkouts, reject non-fast-forward history, and leave GitHub mutation and general agent worktree management outside this contract.

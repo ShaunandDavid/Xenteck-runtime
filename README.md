@@ -18,6 +18,7 @@ XenTeck is a self-hosted workspace for running and reviewing AI-assisted coding 
 ## What has been verified
 
 - **Two-file review in a phone-sized browser:** locked the console, closed the browser context, unlocked in a fresh session, and recovered the exact pending review. Two separate approvals produced the expected file bytes and one completion. [Chromium CI evidence](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47266264637).
+- **Disposable Git review workflow:** commit an approved two-file candidate from a linked worktree, push to a generated local remote, fetch and pull from independent clones, and verify Git refuses divergent updates. [Run the Git rehearsal](docs/REPOSITORY.md#rehearse-a-real-git-review-against-a-disposable-remote).
 - **Restore across three operator processes:** stopped the API with a pending review, reopened a SQLite backup against the same fixture workspace, and independently verified both reviews, both patches, and one completion. [Restore CI evidence](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47273964726).
 - **Fixture qualification:** 20 coding cases, 20 tool cases, 10 memory/recovery cases, and 20 defensive permission/approval cases have independent outcome checks and deliberately wrong controls. These are runtime tests under simulated inference, not scores for a real model. See the [qualification commands](docs/QUALIFICATION.md), [coding benchmark](docs/BENCHMARK.md), and [test matrix](docs/TEST_MATRIX.md).
 

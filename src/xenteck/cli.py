@@ -97,7 +97,11 @@ def main(argv=None):
     if argv and argv[0] == "source":
         from .source_cli import main as source_main
         return source_main(argv[1:])
-    parser = argparse.ArgumentParser(prog="xenteck", epilog="See also: connectors, media, host-preflight, source.")
+    if argv and argv[0] == "git-rehearsal":
+        from .git_rehearsal import main as rehearsal_main
+        return rehearsal_main(argv[1:])
+    parser = argparse.ArgumentParser(
+        prog="xenteck", epilog="See also: connectors, git-rehearsal, host-preflight, media, source.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

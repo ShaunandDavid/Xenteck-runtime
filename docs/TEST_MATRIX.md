@@ -167,3 +167,7 @@ The Playwright CI job runs the actual operator CLI against a dynamic local fixtu
 `python -m unittest discover -s tests -p test_python_navigation.py -v` checks three fixture scenarios: real CLI JSON output for exact class/function locations and relative imports; malformed, linked, outside and oversized-output handling; and deterministic inference calling the actual broker with and without the read scope. The module contains an unconditional exception if executed, and the CLI completes with source bytes unchanged. These tests do not imply dynamic import resolution or language-server support.
 
 `python -m unittest discover -s tests -p test_source_page.py -v` verifies byte-exact reconstruction of a file beyond the normal read cap, UTF-8/escaped output and empty files, invalid text and changed-source cursors, confinement and size limits, plus operator CLI and tool scope.
+
+## Disposable Git remote rehearsal
+
+`uv run --locked xenteck git-rehearsal --json` uses actual Git and a generated local bare remote. A verified pricing review yields exactly two changed files; the remote and a separate clone must match the candidate. A linked worktree advances by a fast-forward pull. Git rejects divergent push and pull, leaving both the accepted remote tip and the peer's unshared edit unchanged. Tests also verify that ambient user Git configuration is ignored, temporary workspaces are cleaned up, and the CLI refuses caller-supplied repositories and remotes. CI publishes `fixture-git-rehearsal`; no external GitHub or production authorization is under test.

@@ -32,6 +32,12 @@ jobs:
           name: fixture-review-restart
           path: review-restart.json
           if-no-files-found: error
+      - run: uv run --locked --all-extras xenteck git-rehearsal --json > git-rehearsal.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-git-rehearsal
+          path: git-rehearsal.json
+          if-no-files-found: error
       - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
       - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
       - uses: actions/upload-artifact@v4
