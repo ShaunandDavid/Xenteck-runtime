@@ -272,3 +272,7 @@ Locked local suite with real synthetic GitHub loopback enabled: 232 discovered, 
 ## JavaScript run review request
 
 `test_node_run_review.py` drives the real review/inspect commands with optional packages disabled and a private two-file archive. It rejects expiry, future issuance, distinct same-input requests, changed prospective network/backend policy, forged authority, moved workspace evidence, and unsafe review paths. No JavaScript or daemon is invoked.
+
+## Fixed Node backend enrollment
+
+`test_node_backend_enrollment.py` checks purpose, expiry, wrong digest, backend identity and policy refusal, pass/fail evidence requirements, private publication, and no caller image argument. These are local contract checks; required sandbox CI enrolls after both real Docker fixture runs and independently verifies in a fresh CLI process. Artifact: `fixture-node-backend`.

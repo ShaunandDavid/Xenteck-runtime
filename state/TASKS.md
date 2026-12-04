@@ -75,3 +75,5 @@ X05: Connected a fixed reviewed ESM relative-import candidate to the pinned isol
 X05: Staged synthetic ESM passed real isolated Docker. Operators can stage an exact private Node candidate and independently inspect it with both digests and no workspace or executor. Next dependency: bind any future operator test run to a separately reviewed execution contract and a verified isolated backend.
 
 X05: Added an expiring exact operator Node run review that independently binds candidate and proposed isolation without granting authority. Next: qualify a concrete pinned project-test launcher identity on fixed synthetic inputs, separately from review checks and any eventual authenticated approval.
+
+X05: Added purpose-specific qualification and independent verification for the immutable fixed Node backend. Verify actual Docker enrollment CI before binding a generated review to concrete backend evidence. Operator archive execution and live approval remain off.

@@ -108,3 +108,5 @@ Fixed staged Node qualification uses a closed, verified build context containing
 Operator Node archives contain selected source. Keep them in private owner-controlled directories separate from projects. Inspect only against independently obtained exact snapshots and archive digests. The inspector caps input, requires canonical stored entries, and never extracts or runs the archive. Matching digests do not authenticate an approver.
 
 Node run reviews are private nonauthorizing records with an independent digest and ten-minute local-clock lifetime. Verification rejects changed backend policy, future/expired review and candidate substitution, but provides no identity, replay protection for actions, daemon attestation, credential or approval. No executor consumes the record.
+
+Fixed Node backend enrollment is tied to short-lived exact host inputs, fixture-only observations, immutable local image and socket identity. Verification is read-only and rejects a wrong-purpose, stale or changed record. The local root and daemon remain trusted. Neither the record nor its fingerprint enables an operator or agent to execute code.

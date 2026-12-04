@@ -214,3 +214,27 @@ The output lists selected paths and safeguards without printing source.
 This is a proposed policy and a pinned Node base digest, not an enrolled launcher
 or live daemon check. A successful inspection remains explicitly unauthorized.
 There is no accept, sign, run, dependency install, or network operation here.
+
+## Qualify the fixed Node backend identity
+
+Use the trusted XenTeck checkout and local Docker. Choose a new file in an
+existing private owner-controlled directory outside the checkout:
+
+```sh
+PYTHONPATH=src python -m scripts.node_backend_enrollment enroll --output /private/node/backend.json
+PYTHONPATH=src python -m scripts.node_backend_enrollment verify \
+  --enrollment /private/node/backend.json --expect ENROLLMENT_SHA256
+```
+
+Enrollment checks the pinned host runner, Docker bridge, image base and fixture
+inputs. It runs the two fixed built-in Node scenarios using the proven
+networkless, nonroot, mount-free worker, and records the immutable local image,
+policy digest, local socket fingerprint and exact observations. Verification uses
+an independently recorded enrollment digest, rechecks the image configuration
+and socket, and starts no container. The record expires after 15 minutes.
+
+This requires a trusted local daemon and trusted build. A socket inode fingerprint
+is a change detector, not daemon authentication; the private record is not signed
+attestation or authorization. No project or operator archive can be supplied.
+The real CI job publishes only a sanitized report as `fixture-node-backend`,
+not the private record. There is no host fallback.

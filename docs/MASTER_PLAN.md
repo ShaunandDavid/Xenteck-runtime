@@ -129,3 +129,5 @@ The staged ESM qualification connects a fixed independently verified fixture arc
 The fixed staged ESM path passed real scoped Docker qualification. The operator can separately materialize a reviewed JavaScript selection as a private no-overwrite archive and verify both content digests offline; it cannot run or authorize project code.
 
 An operator can prepare and independently verify a short-lived Node run review against the exact staged archive, snapshot, workspace and proposed fixed isolation policy. This is nonauthorizing review data; concrete backend enrollment and authenticated approval remain separate.
+
+The fixed Node launcher can now record short-lived private qualification for its immutable local image, reviewed implementation and socket. A separate process verifies the record without starting a container. Qualification is fixed-synthetic only and conveys no project execution authority.

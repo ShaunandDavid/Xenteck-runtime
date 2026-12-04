@@ -162,3 +162,5 @@ The staged ESM rehearsal reuses the exact existing Node fixture entrypoint and c
 Operator Node handoff adds an explicit private no-overwrite stage action and a separate offline inspection requiring both archive and reviewed selection digests. Canonical packaging and checked scope are integrity controls, not authorization. Existing Node qualification remains fixed synthetic execution only.
 
 Node run review binds exact archive, workspace and snapshot evidence to a unique expiring request and current fixed workload policy. Reuse canonical review encoding, not human approval privileges. Keep the proposal data-only; live backend enrollment and authenticated execution authorization are separate dependencies.
+
+Qualify the existing immutable fixed Node worker before recording a private purpose-specific enrollment. Recheck exact reviewed host/container pins, image configuration and local socket identity independently. Keep operator-run review, backend enrollment and authenticated execution authority disjoint.

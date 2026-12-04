@@ -56,3 +56,5 @@ Keep operator Node candidates data-only. Never extract, execute or send a candid
 Only the hard-coded staged ESM fixture may reach the pinned Node qualification worker. Recheck the closed build context before Docker and reject stale selection without a build.
 
 A Node run review is private data only. Bind it to separately reconciled candidate digests, workspace and fixed policy; keep it visibly nonauthorizing and never use it to launch a process.
+
+Treat the fixed Node enrollment as a short-lived local qualification record, never a general launcher, project approval, production attestation, or daemon authentication.

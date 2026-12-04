@@ -70,4 +70,4 @@ The [fixed JavaScript test qualification](docs/SANDBOX.md#qualify-fixed-javascri
 
 An operator can [stage and verify a private JavaScript candidate](docs/SANDBOX.md#hand-off-an-exact-javascript-selection) without executing it, then [prepare a run review](docs/SANDBOX.md#review-a-proposed-javascript-test-run). The [Node staging rehearsal](docs/SANDBOX.md#rehearse-node-candidate-staging) verifies a private candidate from fixed generated files without running JavaScript.
 
-The [isolated staged Node rehearsal](docs/SANDBOX.md#test-the-fixed-staged-esm-candidate) connects exact fixture bytes to a pinned Docker worker. It does not accept a project workspace.
+The [fixed Node backend enrollment](docs/SANDBOX.md#qualify-the-fixed-node-backend-identity) binds a synthetic-only image to a local Docker endpoint. The [isolated staged Node rehearsal](docs/SANDBOX.md#test-the-fixed-staged-esm-candidate) connects exact fixture bytes to a pinned Docker worker. It does not accept a project workspace.

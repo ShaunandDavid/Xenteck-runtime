@@ -153,6 +153,21 @@ jobs:
           set -euo pipefail
           PYTHONPATH=src python -m scripts.node_staged_execution > node-staged-execution.json
           python -c 'import json; d=json.load(open("node-staged-execution.json")); print("Staged ESM baseline:", d["cases"]["baseline"]["passed"], "regression failures:", d["cases"]["regression"]["failed"], "stale refused:", d["stale_preview_refused_before_build"])'
+      - name: Qualify and independently verify the fixed Node backend identity
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          PYTHONPATH=src python -m scripts.node_backend_enrollment enroll --output "$scratch/backend.json" > "$scratch/prepared.json"
+          expected="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["enrollment_sha256"])' "$scratch/prepared.json")"
+          PYTHONPATH=src python -m scripts.node_backend_enrollment verify --enrollment "$scratch/backend.json" --expect "$expected" > node-backend-evidence.json
+          python -c 'import json; d=json.load(open("node-backend-evidence.json")); assert d["status"]=="fixture_backend_verified" and d["operator_execution_enabled"] is False; print("Fixed synthetic Node backend independently verified")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-backend
+          path: node-backend-evidence.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-node-staged-execution
