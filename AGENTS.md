@@ -38,3 +38,5 @@ Use the explicit `source syntax` CLI only with an operator-selected private enro
 Keep the mixed-language navigation rehearsal synthetic. Treat a syntax digest as a stale-input guard, never as an approval or evidence of resolved dependencies.
 
 Keep the GitHub metadata review fixture offline. Status, body hashes and apparent captured completeness never authorize a merge or establish current GitHub state.
+
+Keep the synthetic GitHub HTTP rehearsal limited to its fixed in-process loopback service. Do not accept caller network targets or ambient credentials.

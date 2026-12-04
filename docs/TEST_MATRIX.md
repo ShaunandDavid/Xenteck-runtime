@@ -233,3 +233,7 @@ Locked local regression: 224 discovered, 179 passed, 45 opt-in skipped, no failu
 GitHub metadata CLI fixtures check exact PR/repo/head routing, private byte-limited bodies, untrusted prose omission, no modifications, and distinct empty/partial/pending/neutral/failure/success observations. Wrong branch/repo/SHA and duplicate workflow IDs fail closed. CI also packages a synthetic offline review rehearsal. Previous mixed-language CI 47377275777 passed and uploaded artifact 15861347865.
 
 Locked local verification: 228 discovered, 183 passed, 45 opt-in skipped, no failures. All four targeted GitHub fixture tests passed; the standalone CLI rehearsal also passed all four recorded outcome cases and the wrong-head control.
+
+Simulated GitHub loopback tests qualify two fixed GETs and exact-head validation over an actual disposable local socket, plus wrong repository/ref, plain error, redirect, encoding and oversize controls. The real socket fixture also verifies ambient proxy and mock GitHub token values are ignored. Offline fixture CI 47380480495 passed every job and published artifact 15863392353.
+
+Locked local verification with the real GitHub loopback check enabled: 231 discovered, 186 passed, 45 other opt-in skipped, no failures. The standalone loopback rehearsal passed all seven controls.

@@ -109,3 +109,5 @@ The optional source syntax CLI now supports one confined JS/TS file using an exp
 The operator can bind a JS/TS syntax request to the exact source found by ranked search. The mixed-language rehearsal demonstrates static navigation and stale-input refusal without opening project-wide resolution or execution.
 
 The runtime now has an offline synthetic GitHub PR/workflow metadata review command. It proves exact repository/head validation and recorded outcome handling only; no live transport, credentials, mutations, or merge authority.
+
+The synthetic GitHub metadata reader now also has an independently bounded loopback transport rehearsal. Runtime-side hosted access, authorization, and mutation remain disabled.

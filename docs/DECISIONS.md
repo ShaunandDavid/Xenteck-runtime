@@ -142,3 +142,5 @@ The operator source syntax command and synthetic qualification share one tightly
 Allow operators to pin the optional JS/TS parse request using the exact ranked source digest. The host compares it before contacting Docker or sending bytes. Demonstrate the workflow across synthetic Python and TypeScript, not by blending syntax extraction with project module resolution.
 
 Start GitHub metadata projection with explicit local REST-style fixtures. Compare the caller's repository/PR/ref/full commit against both PR and workflow data and reject mismatches instead of filtering them away. Separate an observed terminal run, page completeness and merge requirements; never turn recorded status into authorization.
+
+Qualify REST transport separately using a disposable process-local fixture and the same projected GitHub metadata contract. Do not overload the offline operator command with URL fetching or join capture completeness to merge authorization. Live transport, required-check policy and production approvals remain separate.

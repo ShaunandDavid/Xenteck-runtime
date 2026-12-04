@@ -17,3 +17,11 @@ uv run --locked xenteck github-fixture /private/github-fixture --repository fixt
 The PR must match the selected number and head exactly, with both head and base repositories the selected repository. Each captured workflow run must match the same repository, head repository, branch and full commit SHA. Forks and unmatched rows are not accepted by this fixture. Up to 20 workflow runs and 64 KiB per body are accepted. Only basic PR state, numeric run identifiers and status/conclusion are projected; narrative, URLs and logs are not read into the report. The report includes both local body digests.
 
 A complete *recorded response* with only successful observed runs reports `observed_runs_succeeded`. This does not prove all required checks were present, that those results remain current, or that a PR is safe to merge. Empty, partial, pending and non-success captures have distinct statuses. There are no HTTP requests, auth adapters, mutations, or model/API access.
+
+## Rehearse the transport on localhost
+
+```bash
+uv run --locked python -m scripts.github_http_rehearsal
+```
+
+This separate rehearsal opens a disposable server on `127.0.0.1` with an automatically selected port. No endpoint, repository, path, or credential can be supplied. The runner uses two fixed GET routes for the synthetic PR and head, applies the same validation as the offline command, and checks error status, redirects, invalid encoding, oversized responses and wrong-repository/ref controls. It passes no auth headers, uses no proxies, and publishes only synthetic results. It still does not contact GitHub or configure any live connector.

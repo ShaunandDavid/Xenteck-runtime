@@ -88,3 +88,5 @@ Operator syntax inspection passes only a confined single-file UTF-8 snapshot to 
 When provided, the syntax command's expected SHA-256 must match the selected UTF-8 snapshot before any parser launch. The digest is a content binding, not authorization. The mixed-language rehearsal creates only disposable synthetic files and never takes a target repository.
 
 The offline GitHub fixture reader accepts only two private fixed filenames. It rejects links, oversized bodies and repository/ref/commit inconsistencies. It uses no HTTP or credentials and never exposes rich PR content, logs, or a model tool. Fixture digests and statuses are not live provenance or merge authority.
+
+Synthetic GitHub transport rehearsal has no caller-selected destination. It uses a self-created literal loopback socket, fixed GET endpoints, finite deadlines and body caps, and no ambient proxies or credentials. Redirect, compressed, and non-200 responses are rejected without use. The offline production-facing fixture command remains data-only.

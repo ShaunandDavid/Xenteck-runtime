@@ -44,6 +44,13 @@ jobs:
           name: fixture-github-metadata
           path: github-metadata-fixture.json
           if-no-files-found: error
+      - run: XENTECK_GITHUB_LOOPBACK_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_github_http_rehearsal.py -v
+      - run: uv run --locked --all-extras python -m scripts.github_http_rehearsal > github-loopback-fixture.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-github-loopback
+          path: github-loopback-fixture.json
+          if-no-files-found: error
       - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
       - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
       - uses: actions/upload-artifact@v4

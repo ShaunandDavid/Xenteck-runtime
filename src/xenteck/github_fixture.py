@@ -43,7 +43,10 @@ def _read(parent, name):
         if (not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1 or meta.st_uid != os.geteuid()
                 or meta.st_mode & 0o077):
             raise ValueError("fixture bodies must be private regular files")
-        data = stream.read(_MAX_BODY + 1)
+        return stream.read(_MAX_BODY + 1)
+
+
+def _decode(data):
     if len(data) > _MAX_BODY:
         raise ValueError("GitHub fixture exceeds its byte limit")
     try:
@@ -63,18 +66,29 @@ def _positive(value):
     return type(value) is int and 0 < value < 2**63
 
 
-def inspect_fixture(path, repo, number, branch, commit):
+def _validate_selection(repo, number, branch, commit):
     if (not _REPO.fullmatch(repo) or not _positive(number) or not _REF.fullmatch(branch)
             or any(p in {"", ".", ".."} or p.endswith(".lock") for p in branch.split("/"))
             or not _SHA.fullmatch(commit)):
         raise ValueError("provide an exact fixture repository, PR number, branch and lowercase full commit SHA")
+
+
+def inspect_fixture(path, repo, number, branch, commit):
+    _validate_selection(repo, number, branch, commit)
     fd = _private_root(path)
     try:
-        pr, pr_digest = _read(fd, "pull.json")
-        body, ci_digest = _read(fd, "runs.json")
+        pull = _read(fd, "pull.json")
+        runs = _read(fd, "runs.json")
     finally:
         os.close(fd)
+    return inspect_bodies(pull, runs, repo, number, branch, commit)
 
+
+def inspect_bodies(pull, runs, repo, number, branch, commit):
+    """Use the same exact-head and projection checks for synthetic transports."""
+    _validate_selection(repo, number, branch, commit)
+    pr, pr_digest = _decode(pull)
+    body, ci_digest = _decode(runs)
     head, base = pr.get("head"), pr.get("base")
     if (type(pr.get("number")) is not int or pr["number"] != number
             or not isinstance(head, dict) or not isinstance(base, dict)
