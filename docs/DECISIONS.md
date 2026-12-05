@@ -500,3 +500,11 @@ the existing custody verifier. Split on LF, distinguish CRLF without
 conflating it with EOF, and hash the original full line including
 any terminator. Bound selected complete lines and the escaped output;
 never clip a line, render links, or treat a quote as authority.
+
+### Treat forward Python dependencies as rooted filesystem candidates
+
+Bind one reviewed source and one explicit import-root layout. Locate
+only specifically named regular modules or packages, recheck identities
+and exact bytes, and separate a package's possible submodule from its
+runtime attribute. Ambiguity and dynamic Python stay unresolved rather
+than falling back to execution or ambient resolution.

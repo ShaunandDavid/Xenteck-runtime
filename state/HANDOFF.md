@@ -302,3 +302,7 @@ Exact push 47518458641 confirmed both real PowerShell witnesses and all six term
 ## Explicit offline document citation
 
 Exact 47520591869 passed all five jobs and the actual local anonymous document capture witness. This draft adds a separate deliberate offline line citation mode with exact source/snapshot and per-line raw-byte hashes. Four local tests and an actual guarded CLI passed; confirm the exact draft result. No public fetch or agent authority.
+
+## Forward static Python dependency navigation
+
+Exact 47522582688 passed all five jobs including guarded private citation and local capture. Added one-source rooted static Python dependency candidates with relative boundaries and exact hashes. Verify six local cases and actual guarded CLI on the exact draft. No interpreter or agent authority is added.

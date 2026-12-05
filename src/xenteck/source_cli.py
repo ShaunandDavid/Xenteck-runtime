@@ -35,6 +35,10 @@ def main(argv=None):
     move_candidate.add_argument("--expect", help="Enact only the exact candidate transition review SHA-256")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
+    forward = commands.add_parser("dependencies", help="Trace static local Python candidates from one pinned file")
+    forward.add_argument("path")
+    forward.add_argument("--import-root", required=True, help="Visible directory relative to workspace, or .")
+    forward.add_argument("--sha256", required=True, help="Exact source digest")
     importers = commands.add_parser("importers", help="Find unresolved absolute imports of a Python module")
     importers.add_argument("module")
     importers.add_argument("--directory", default=".")
@@ -77,6 +81,9 @@ def main(argv=None):
             result = transition(workspace, args.candidate, args.direction, args.expect)
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
+        elif args.command == "dependencies":
+            from .python_dependencies import dependencies
+            result = dependencies(workspace, args.path, args.import_root, args.sha256)
         elif args.command == "importers":
             from .python_navigation import python_importers
             result = asyncio.run(python_importers(workspace, args.directory, args.module))

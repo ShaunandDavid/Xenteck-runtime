@@ -244,3 +244,25 @@ an escaped line of source. A filename-only hit has no line to open. Changes
 to the mode, query, directory or filter clear the old selection. This is a
 bounded lexical search, not language parsing, semantic retrieval or a
 background project index.
+
+### Trace a pinned Python file's forward dependencies
+
+```sh
+xenteck source --workspace /absolute/project dependencies src/pkg/job.py \
+  --import-root src --sha256 SOURCE_DIGEST
+```
+
+Pick one visible import root explicitly, using `.` when modules are
+located directly under the workspace root. The command parses the selected
+UTF-8 source without importing it. It reports import spellings and aliases
+with one-based lines and UTF-8 byte columns, and, for supported regular-file
+layouts, local candidate paths with independent exact-byte digests.
+Relative imports are bounded by the declaring package. For
+`from package import member`, a possible submodule does not establish
+whether Python would get a runtime package attribute instead.
+
+Missing, external-or-unresolved, namespace layout, ambiguous, and directly
+spelled dynamic calls are separate observations. This is not an executed
+import graph: no sys.path, import hooks, generated modules, extension
+modules or third-party environments are consulted. No repo-wide crawl
+runs, nor are source snippets or dynamic argument values output.

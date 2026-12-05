@@ -156,3 +156,12 @@ installation.
   six complete local lines against independent snapshot and source
   digests. No public fetch, link resolution or agent tool; exact CI
   is pending.
+
+- **Integration-tested bounded offline document citation:** exact push
+  47522582688 passed all five jobs and the explicit guarded citation CLI,
+  alongside the existing actual local capture witness.
+- **Fixture-tested forward Python dependency navigation:** one source
+  digest, an explicit import root, literal and relative import anchors,
+  and exact local candidate hashes. Ambiguity, namespaces, missing files
+  and direct dynamic spellings remain unresolved. Not a runtime or
+  transitive graph; exact draft CI pending.

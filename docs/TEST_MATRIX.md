@@ -722,3 +722,14 @@ EOF and UTF-8 bytes, strict one-based limits, refusal of incomplete
 ranges and overlong lines, stale/tampered/linked files, and actual
 separate CLI operation under an audit hook forbidding sockets, writes
 and subprocesses. Verify the exact draft results and guard marker next.
+
+**Offline document citation:** exact push 47522582688 passed all five
+jobs. Job 145682008091 printed the actual guarded citation marker and
+retained the real anonymous document capture marker.
+
+**Forward Python dependency navigation:** six local cases cover exact
+alias/line/digest anchors, relative boundaries, external or missing
+targets, duplicate package/module forms, unsupported namespaces,
+dynamic calls, blocked paths and hard links, syntax, late drift and
+row bounds. The actual CLI ran with project imports, sockets,
+subprocesses and writes denied. Confirm the real guard marker on exact CI.

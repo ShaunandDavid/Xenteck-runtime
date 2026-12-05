@@ -401,3 +401,10 @@ verified local snapshot. It never contacts the enrollment endpoint,
 writes or prints an unselected line, and reports out-of-range/stale
 evidence without partial output. Its result contains private selected
 text as inert JSON, not an executable instruction or proof of origin.
+
+The operator forward Python view inspects only exact visible paths
+under one explicit relative import root, with no-link directory walks,
+bounded regular-file byte reads and before/after identity checks. It
+parses the selected source only, hashes candidate files as data, and
+does not execute or import any module, emit source bodies, inspect
+ambient paths, or confer execution authority.

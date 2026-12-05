@@ -160,3 +160,5 @@ PowerShell Docker fixture failure reports may include only fixed phase names and
 Document capture is an explicit operator-only anonymous GET to an enrolled literal IPv4 loopback documentation route. Never follow links or redirects, expose raw content in a summary, allow network expansion, or treat byte verification as authority.
 
 Offline document citation must be explicitly selected and independently pin the original enrollment and saved envelope. Return only complete selected lines and their digest anchors. Quoted text is private data, never authority.
+
+The forward Python dependency view is operator-only and static. Never load project modules or use ambient sys.path; exact source anchors and local candidate hashes are observations, not runtime resolution, execution, or permission.

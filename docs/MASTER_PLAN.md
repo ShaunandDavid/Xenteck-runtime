@@ -308,3 +308,5 @@ Maintain bounded PowerShell backend diagnostics separately from the fixture exec
 X07 adds a deliberate operator-only, independently pinned local text retrieval and private no-overwrite capture. Offline verification proves byte equality, not source identity or execution authority. Public provider fetch remains separate.
 
 X07 adds explicit private offline citation of complete selected lines from a verified local snapshot, with exact range limits and original line-byte digest. Keep capture and verify metadata-only and do not route the quote or its references as instructions or authority.
+
+X05 includes an operator-only forward static Python dependency view over one exact source and one explicit local import-root layout. Keep interpreter resolution, dynamic lookup, language breadth and a transitive graph separately tracked.

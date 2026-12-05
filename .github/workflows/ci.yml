@@ -50,6 +50,12 @@ jobs:
           uv run --locked --all-extras python -m unittest discover -s tests -p test_document_cite.py -v | tee document-cite.log
           grep -Fqx 'Real offline document cite CLI emitted only exact selected lines under the no-network write guard' document-cite.log
           rm document-cite.log
+      - name: Verify forward Python navigation under the offline guard
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m unittest discover -s tests -p test_python_dependencies.py -v | tee python-dependency-view.log
+          grep -Fqx 'Real static Python dependency CLI traced exact local candidates without importing, networking or writing' python-dependency-view.log
+          rm python-dependency-view.log
       - run: XENTECK_RESTART_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_restart_rehearsal.py -v
       - run: uv run --locked --all-extras python -m scripts.restart_rehearsal > review-restart.json
       - uses: actions/upload-artifact@v4
