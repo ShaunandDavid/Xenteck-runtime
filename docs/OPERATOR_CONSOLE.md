@@ -55,3 +55,15 @@ before opening the console.
 The [terminal cockpit History tab](TERMINAL.md#search-task-history) also supports
 explicit task ID, profile and state filters over the same workspace-scoped query.
 Its cursor is local to that cockpit; it does not select or resume tasks.
+
+## Jump to a section
+
+While unlocked, open **Jump to section** beneath the tabs. With a keyboard,
+focus it and press Enter, Tab to a destination, then press Enter. In Tasks,
+you can jump to the instructions, history search field, or inspector heading.
+In Workflows, you can jump to the plan when enabled, workflow history, or
+inspector heading. Escape closes the chooser and returns focus to its summary.
+
+A jump only moves focus. Searching, listing a task's details, and making
+approval decisions still require their own actions. Draft input, history
+filters and the review checkbox stay as they were.

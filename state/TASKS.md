@@ -201,3 +201,5 @@ Exact 47537104502 passed five jobs and the real MCP no-call tool review. Added o
 Exact 47539254897 passed five jobs and confirmed pinned MCP reads. Added F2 slash navigation in the local Textual cockpit. Three local keyboard cases passed, including no task actions, proposal opening or approval from a shortcut. Verify exact draft CI; no physical terminal acceptance yet.
 
 Exact 47541176806 passed all five jobs, including the real Textual shortcut checks. Added read-only terminal history filtering and keyset paging. Verify the real Textual controls over both SQLite and PostgreSQL on exact draft CI; physical device and independent Vault gates remain open.
+
+Exact 47544255884 passed five jobs and exercised terminal history on SQLite and PostgreSQL. Added deliberate web focus navigation. Verify Playwright's separate desktop and phone-width keyboard cases and preserve the two-file review witness; viewport emulation is not physical device acceptance.

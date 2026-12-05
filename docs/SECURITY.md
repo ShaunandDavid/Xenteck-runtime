@@ -460,3 +460,7 @@ original workspace on explicit Search or Next page. It does not read task
 payloads or lease data through the history query; results and cursors are
 discarded when filters change. Navigation and refresh do not invoke history.
 The local cursor is not a credential or permission to act on a task.
+
+The unlocked web console's Jump to section control only moves DOM focus. It
+cannot request data, open a new inspector, acknowledge an operation, or apply
+a decision. Locking removes the control with the rest of the console.

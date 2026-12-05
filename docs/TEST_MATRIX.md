@@ -794,3 +794,9 @@ Regression checks also caught a transient keyboard focus loss when advancing a
 page and an intermittent focus transfer to a sibling control during slash
 navigation. Preserve the enabled Next button between pages and move focus
 directly after switching tabs, without invoking the target.
+
+Web console navigation: Playwright drives Enter, Tab and Escape in real Chromium
+at desktop and phone-width viewports. It checks the pending operation and task
+audit independently, compares exact before/after snapshots, and observes zero
+requests from jumps. The workflow tab stays selected and keeps the plan draft.
+The separate two-file close/reopen review stays in CI.

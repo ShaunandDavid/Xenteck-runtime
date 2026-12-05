@@ -573,3 +573,10 @@ cursor key and fixed ten-row pages. Only Search or Next page reads history; the
 panel checks the original workspace identity around each query. A new Search
 restarts pagination. Keep the quick selector and task actions separate rather
 than making summaries actionable or expanding periodically loaded history.
+
+## Web console focus navigation
+
+Use a native disclosure with fixed focus targets rather than global shortcuts
+or commands. Keep it within the unlocked shell and out of forms. Keyboard and
+pointer navigation use the same closed set of DOM references; no jump submits
+data, selects another task, or changes the approval state.

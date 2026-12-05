@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 
@@ -16,6 +16,37 @@ const taskName=state=>state?.toLowerCase().replaceAll('_',' ')||'unknown';
 function Badge({state}) {
   const tone=state==='COMPLETE'?'green':state==='WAITING_APPROVAL'||state==='WAITING'?'amber':state==='FAILED'||state==='BLOCKED'?'red':'quiet';
   return <span className={'badge '+tone}><i aria-hidden="true" />{taskName(state)}</span>;
+}
+
+function ConsoleJump({taskMode,prompt,plan,historyInput,historyHeading,inspector}){
+  const disclosure=useRef(null), summary=useRef(null);
+  function close(){
+    disclosure.current.open=false;
+    summary.current.focus();
+  }
+  function jump(target){
+    if(!target.current)return;
+    disclosure.current.open=false;
+    target.current.focus();
+  }
+  return <details className="console-jump" ref={disclosure} onKeyDown={event=>{
+    if(event.key==='Escape'&&disclosure.current.open){
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+  }}>
+    <summary ref={summary}>Jump to section</summary>
+    <div className="actions">
+      {taskMode
+        ? <button type="button" onClick={()=>jump(prompt)}>Task instructions</button>
+        : plan&&<button type="button" onClick={()=>jump(plan)}>Workflow plan</button>}
+      <button type="button" onClick={()=>jump(taskMode?historyInput:historyHeading)}>
+        {taskMode?'Task history search':'Workflow history'}
+      </button>
+      <button type="button" onClick={()=>jump(inspector)}>Workspace inspector</button>
+    </div>
+  </details>;
 }
 
 function App(){
@@ -36,6 +67,8 @@ function App(){
   const [audit,setAudit]=useState([]);
   const [auditTitle,setAuditTitle]=useState('');
   const [confirm,setConfirm]=useState('');
+  const promptField=useRef(null), planField=useRef(null), historyInput=useRef(null);
+  const historyHeading=useRef(null), inspectorHeading=useRef(null);
 
   async function ask(path,{method='GET',body,auth=token,signal}={}){
     const headers={'Authorization':'Bearer '+auth};
@@ -179,6 +212,9 @@ function App(){
         <button className={tab==='workflows'?'selected':''} aria-pressed={tab==='workflows'} onClick={()=>switchTab('workflows')} disabled={busy}>Workflows <span>{workflows.items.length}</span></button>
         <button className="refresh" onClick={()=>execute(updateCurrent)} disabled={busy}>Refresh</button>
       </nav>
+      <ConsoleJump key={tab} taskMode={tab==='tasks'} prompt={promptField}
+        plan={workflows.available?planField:null} historyInput={historyInput}
+        historyHeading={historyHeading} inspector={inspectorHeading} />
       {error&&<p className="error" role="alert">{error}</p>}
       {busy&&<span className="workstatus" role="status">Working on your request…</span>}
       <div className="grid">
@@ -187,7 +223,7 @@ function App(){
             <p className="eyebrow">NEW TASK</p><h2>What needs doing?</h2>
             <form onSubmit={createTask}>
               <label htmlFor="prompt">Task instructions</label>
-              <textarea id="prompt" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Describe the task…" required maxLength={4096} />
+              <textarea ref={promptField} id="prompt" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Describe the task…" required maxLength={4096} />
               <label className="check"><input type="checkbox" checked={write} onChange={e=>setWrite(e.target.checked)} /> Request workspace writes</label>
               <button className="primary" disabled={busy}>Create task</button>
             </form>
@@ -195,16 +231,16 @@ function App(){
             <p className="eyebrow">NEW WORKFLOW</p><h2>Plan dependent work</h2>
             {!workflows.available?<p className="muted">Workflow profiles and workspaces are not configured on this server.</p>:<form onSubmit={createWorkflow}>
               <label htmlFor="plan">Workflow plan (JSON)</label>
-              <textarea id="plan" value={plan} onChange={e=>setPlan(e.target.value)} required rows={6} />
+              <textarea ref={planField} id="plan" value={plan} onChange={e=>setPlan(e.target.value)} required rows={6} />
               <div className="actions"><button className="primary" disabled={busy}>Create workflow</button>
               <button type="button" onClick={()=>setPlan(STARTER)} disabled={busy}>Load fixture plan</button></div>
             </form>}
           </section>}
           <section className="panel queue">
-            <p className="eyebrow">{tab==='tasks'?'TASK HISTORY':'WORKFLOW HISTORY'}</p>
+            <h2 className="eyebrow" tabIndex={-1} ref={historyHeading}>{tab==='tasks'?'Task history':'Workflow history'}</h2>
             {tab==='tasks'&&<form aria-label="Search task history" onSubmit={e=>{e.preventDefault();historyPage(filters)}}>
               <label htmlFor="history-id">Task ID prefix</label>
-              <input id="history-id" value={filters.task_prefix} maxLength={32} autoComplete="off"
+              <input ref={historyInput} id="history-id" value={filters.task_prefix} maxLength={32} autoComplete="off"
                 onChange={e=>setFilters({...filters,task_prefix:e.target.value.toLowerCase()})} placeholder="At least 4 hexadecimal characters" />
               <label htmlFor="history-profile">Profile</label>
               <input id="history-profile" value={filters.profile} maxLength={64} autoComplete="off"
@@ -243,8 +279,8 @@ function App(){
         <div>
           <section className="panel detail">
             <p className="eyebrow">WORKSPACE INSPECTOR</p>
-            {!view?<><h2>Choose a {tab==='tasks'?'task':'workflow'}</h2><p className="muted">Review its state and exact operations before letting work proceed.</p></>:<>
-              <div className="headline"><h2>{tab==='tasks'?'Task':'Workflow'} <code>{short(view.id)}</code></h2>
+            {!view?<><h2 tabIndex={-1} ref={inspectorHeading}>Choose a {tab==='tasks'?'task':'workflow'}</h2><p className="muted">Review its state and exact operations before letting work proceed.</p></>:<>
+              <div className="headline"><h2 tabIndex={-1} ref={inspectorHeading}>{tab==='tasks'?'Task':'Workflow'} <code>{short(view.id)}</code></h2>
                 {tab==='tasks'?<Badge state={view.state}/>:<span>{view.nodes.length} nodes</span>}</div>
               {tab==='tasks'?<>
                 <p className="muted">Profile <code>{view.profile}</code> · {view.turns} turns</p>
