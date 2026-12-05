@@ -36,3 +36,13 @@ state as observed immediately before insertion in memory, not an atomic
 commit with the ledger or a durable external delivery promise. Live
 delivery would need a separately authorized adapter and durable intent,
 privacy, enrollment, and retry rules.
+
+### Find pending tasks without opening their proposal
+
+The local `pending-review` command checks one workspace and an existing
+private SQLite or Unix-socket PostgreSQL store. It reports at most 50
+oldest-first recorded waiting tasks, and marks truncation. The exact
+task filter does not reveal whether a missing task exists elsewhere.
+The result exposes only task ID, row-count categories and an observed
+worker lease flag. A live row is not a fresh proposal or signed grant:
+select and review the exact operation again through the trusted path.

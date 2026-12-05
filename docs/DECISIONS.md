@@ -455,3 +455,11 @@ than exporting an approval object. The broker remains the only proof
 verifier. Revision/expiry are rechecked before the bounded in-memory
 insertion; local duplicate suppression does not establish durable
 delivery or exactly-once external messaging.
+
+### Keep pending approval discovery separate from proposal review
+
+Look up bounded operator metadata from a single workspace-bound SQL
+snapshot. Report ambiguity and expired/consumed/decided states explicitly.
+Do not read events simply to discover waiting tasks, and never turn one
+observed live row into permission or a claim that it is the exact latest
+proposal. Keep the existing signed proof and trusted review unchanged.

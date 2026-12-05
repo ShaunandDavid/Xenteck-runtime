@@ -298,3 +298,5 @@ X01 PowerShell validation recognizes the exact enrolled manifest descriptor and 
 X01 advances terminal process management with a separate opt-in Bash background job fixture. Verify owner response during an active child, cooperative stop, exact reaping and cleanup before crediting integration. No general detached process API or native Windows acceptance is implied.
 
 Operator review adds a deliberately invoked, workspace-bound reminder for synthetic enrolled surfaces. Notice delivery is separate from proposal data, authentication, signatures, approval, and execution. Live Telegram/MCP delivery and production Vault remain release requirements.
+
+Add an operator-only local pending approval discovery surface: bounded exact workspace, live/expired/ambiguous approval-row evidence and active worker metadata. Keep proposal review, signed decisions, and production notification delivery separate.

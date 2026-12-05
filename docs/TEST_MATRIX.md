@@ -665,3 +665,15 @@ surface/workspace and stale snapshots are refused, and a transient
 unavailable mock plus two concurrent attempts yield at most one message
 in that inbox. SQLite passed locally; real PostgreSQL is an opt-in CI
 check. No production transport or durable delivery is exercised.
+
+**Private review reminders:** all five exact jobs passed in push
+47513609844. Four SQLite and four native PostgreSQL cases verified the
+same redaction, fresh-signature gate, stale and crossed refusals and
+local inbox duplicate behavior.
+
+**Local pending review lookup:** `test_pending_review.py` exercises
+an actual protected waiting worker, fixed output and redaction, expiry
+edge, old/consumed/ambiguous/malformed approvals, active lease, stable cap,
+workspace separation and missing stores. SQLite bounds and no ledger-byte
+changes passed locally; four native PostgreSQL cases await exact draft CI.
+No approval or notice transport is used by the lookup.

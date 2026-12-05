@@ -125,3 +125,11 @@ installation.
   verify revision/expiry, refusal, duplicate suppression and independent
   signed approval. Native PostgreSQL verification awaits the exact draft
   CI. No external Telegram/MCP delivery or live approval surface is added.
+
+- **Integration-tested private review reminders:** exact push 47513609844
+  passed all five jobs. Four fixture notices ran on each of SQLite and
+  real PostgreSQL; the separately signed allow remained necessary.
+- **Fixture-tested local pending approval lookup:** an explicit CLI sees
+  one workspace and reports observed approval-row/worker state without
+  opening any proposal or challenge. SQLite controls passed locally;
+  native PostgreSQL awaits exact CI.

@@ -368,3 +368,11 @@ The recipient must match existing synthetic enrollment; using that
 binding does not construct an authenticated actor. An inbox message or
 receipt grants nothing. No network, key release, durable outbox, live
 credentials, or workflow writes are enabled by this path.
+
+Pending approval discovery is read-only at the ledger boundary. It does
+not query prompts, proposal/event bodies, approval actors, operation IDs,
+lease tokens or proofs. SQLite uses an existing private file outside the
+workspace with read-only database access and ordinary SQLite WAL
+coordination. PostgreSQL uses an explicitly selected local Unix socket
+and a read-only transaction. Neither result changes runtime state or
+grants authority.

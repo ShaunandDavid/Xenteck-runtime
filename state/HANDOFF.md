@@ -282,3 +282,7 @@ Exact CI 47510601545 confirmed containerd manifest identity and actual Linux Pow
 ## Private review reminder fixture
 
 Exact 47511950087 verified real Bash background owner flow and kept the prior four cases. Added a bounded in-memory synthetic review inbox, exact pending recheck, and an independent existing signed-approval witness. Verify the four SQLite cases and four native PostgreSQL cases on exact draft CI. No live external transport, real human enrollment or production approval behavior is added.
+
+## Pending approval discovery
+
+Exact push 47513609844 verified four private mock notices on SQLite and real PostgreSQL and retained the signed review requirement. New operator CLI reads only one workspace and reports bounded row and worker categories without proposal data. Verify exact SQLite and native PostgreSQL tests. No live external transport or production approval authority is enabled.

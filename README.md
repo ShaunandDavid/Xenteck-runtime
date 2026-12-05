@@ -180,3 +180,20 @@ separate disposable sessions check normal completion, cooperative
 cancellation and refusal of an unsupported request. The same owner
 reaps the child and Docker cleanup is checked before returning evidence.
 This does not expose a general shell, child PID controls, or reattach.
+
+### Find a pending approval locally
+
+When a reminder says work is waiting, open the trusted local terminal
+independently. Select the original workspace and its existing private
+store:
+
+```sh
+xenteck pending-review --workspace /absolute/workspace --db /private/state.db
+```
+
+Use `--task TASK_ID` for one exact task, `--limit` for a bounded list,
+or `--postgres` for an existing local Unix-socket store. The command
+reports observed live, expired, decided, consumed and ambiguous approval
+rows, plus whether a worker had an active claim. It does not open the
+proposal, sign, approve or resume a task. A listed task still needs
+fresh review in the trusted operator interface.

@@ -150,3 +150,5 @@ For the pinned PowerShell image, verify the Docker identity model explicitly: cl
 Run background PTY qualification only with the fixed generated child and private pipe controls inside the inspected fixture. Never accept commands, PIDs, arbitrary terminal bytes or signals from an operator session through this path.
 
 Keep review notice fixtures data-only and private. Use the exact enrolled workspace and fixed synthetic inbox. Never expose identifiers, proposal data or challenge material in a notification, and never promote a notice or its delivery into approval authority.
+
+Pending review lookup is a private operator observation for one explicit workspace. Never read or export event, proposal or challenge bodies through it. A matching row is not proof that the corresponding operation can run or a substitute for fresh review.
