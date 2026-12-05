@@ -64,9 +64,12 @@ class Workspace:
                 raise ValueError("file exceeds output limit")
             return data.decode("utf-8")
 
-    async def read(self, path):
+    def read_text(self, path):
         with self.entry(path) as (fd, name):
             return self._read(fd, name)
+
+    async def read(self, path):
+        return self.read_text(path)
 
     async def search(self, path, term):
         if not term or "\n" in term:

@@ -114,3 +114,5 @@ The [curated MCP client](docs/MCP.md#enrolled-reference-discovery-on-paginated-p
 The [terminal Workflows tab](docs/TERMINAL.md#inspect-saved-workflow-progress) offers the same read-only view when explicitly enabled.
 
 [Qualify one offline Python dependency](docs/SANDBOX.md#qualify-a-fixed-offline-python-wheel) in disposable Docker, without installing it on the host.
+
+[Inspect Python dependency declarations](docs/SANDBOX.md#preview-python-dependency-declarations) and exact pins without resolving or installing packages.

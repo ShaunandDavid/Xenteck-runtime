@@ -132,3 +132,5 @@ Workflow progress observes one exact operator-bound existing graph. Keep it read
 The terminal Workflows tab is opt-in and reads only on Inspect. Keep selection changes stale-safe and never load graph state from tab activation, F5, or task polling.
 
 Offline wheel qualification accepts only the committed inert package and exact reproducible SHA. Never accept a project dependency, external package source or host fallback through this fixture.
+
+Python dependency inventory is read-only. Parse only the chosen workspace's bounded pyproject.toml; never resolve declaration text, print private source references, or treat a pin preview as an install plan.

@@ -311,3 +311,8 @@ trusted local Docker daemon. Its only write area is a container-local tmpfs.
 It has no host filesystem mounts, registry path, external package selection,
 credentials or operator-supplied requirement input. No new agent security
 scope or execution permission is implied.
+
+Dependency inventory returns bounded, normalized declaration metadata from
+one confined manifest. It omits raw URLs, source paths, marker expressions and
+arbitrary version labels. It has no resolver, package install, network, build
+backend invocation or new broker scope. The digest is a byte anchor only.

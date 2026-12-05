@@ -153,3 +153,5 @@ X08: Workflow preview CI 47494065053 passed all five jobs and five specific CLI 
 X08/X11: Exact workflow progress CI 47495627540 passed all five jobs and native SQLite/PostgreSQL observation cases. Added the opt-in terminal Workflows tab with deliberate exact-ID inspection and stale-result suppression. Verify the three Textual pilot tests in exact draft CI. Physical devices and final independent Vault acceptance remain open.
 
 X01/X11: Exact terminal Workflows CI 47497419301 passed all five jobs and three UI cases. Added a fixed offline Python wheel qualification with no host or project install path. Verify sandbox CI's real install, two refusals and cleanup before marking it integrated.
+
+X01/X05: Real offline wheel CI 47498731576 passed all five jobs and recorded actual install/import, both refusal modes and cleanup. Added a confined Python dependency declaration inventory and non-installable exact-pin preview. Verify exact draft CI; generalized project lock and isolated install are still open.

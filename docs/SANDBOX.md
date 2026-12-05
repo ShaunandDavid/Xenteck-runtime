@@ -373,3 +373,27 @@ distribution metadata. Separate cases submit the wrong hash or omit the wheel;
 both must leave the install target empty. The Docker run checks removal and
 reports only the three fixed outcomes. Host installation, arbitrary wheel
 installation, and package indexes remain outside this command.
+
+## Preview Python dependency declarations
+
+```bash
+uv run --locked xenteck dependency-inventory --workspace ./project
+# Recheck the same manifest bytes using the prior manifest_sha256.
+uv run --locked xenteck dependency-inventory --workspace ./project --expect "$sha"
+```
+
+This reads only the selected workspace's regular root `pyproject.toml`. The
+report separates runtime declarations, optional groups, dependency groups and
+build prerequisites. It distinguishes exact pins, constraints, floating
+requirements and unsupported inputs. It does not evaluate markers, expand
+group includes, invoke a build backend or follow direct references. Dynamic
+declarations and recognized but unexamined resolver settings are flagged. The
+parser intentionally covers a bounded subset of the [Python dependency
+specifier standard](https://packaging.python.org/en/latest/specifications/dependency-specifiers/);
+paths, arbitrary/local version labels, raw URLs and marker text aren't printed.
+
+The lock preview lists declared exact pins, not resolved versions. A name with
+multiple declared versions may come from separate optional groups and isn't
+necessarily a conflict. The preview reads no lockfile, verifies no artifact
+hashes, and confers no install authority. The reported SHA anchors exact
+manifest bytes. `--expect` refuses changed bytes without rendering a report.

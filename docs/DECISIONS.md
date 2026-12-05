@@ -385,3 +385,7 @@ Qualify offline Python dependency setup without granting a package-install tool.
 A fixed reproducible synthetic wheel reaches only a networkless, nonroot,
 read-only worker's bounded tmpfs. Require a genuine install/import plus
 wrong-hash and absent-wheel refusals before calling that fixture integrated.
+
+Keep dependency review separate from the isolated synthetic install proof.
+Inventory static declarations by group and compare exact manifest bytes, but
+do not evaluate markers or treat declared versions as a resolved lock.

@@ -280,3 +280,5 @@ Workflow progress adds a read-only operator view of one existing bound graph. It
 The local terminal cockpit can explicitly inspect one saved workflow using the existing read-only projection. It does not list or poll workflows, authorize execution or change the integrated release gate.
 
 Offline Python dependency qualification is restricted to one reproducible inert wheel and a disposable networkless worker. Its evidence does not authorize project dependencies, package registry access or host installs. No changes to the single-release gate.
+
+Review static Python dependency declarations from one confined manifest and separate exact declaration pins from lock resolution and package authority. The complete release and Vault gate remain unchanged.

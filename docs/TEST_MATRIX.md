@@ -571,3 +571,10 @@ five offline controls cover stable byte and member pins, hash drift before
 Docker, exact policy verification, refusal before start and CLI input scope.
 The opt-in sandbox job runs the actual fixed install/import, wrong-hash and
 missing-wheel cases and verifies container removal.
+
+Offline Python wheel CI 47498731576 passed all five jobs. Sandbox job
+145607674437 showed the actual install/import, wrong-hash refusal, missing-wheel
+refusal and verified removal marker plus all five local controls. Dependency
+inventory adds five actual CLI cases for group and pin classification, redaction,
+exact recheck, audit-guarded offline reads, linked path and alias refusal,
+dynamic declarations and malformed or oversized dependency tables.
