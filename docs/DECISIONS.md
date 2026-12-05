@@ -251,3 +251,12 @@ validator and durable workflow catalog pin, with a distinct plugin profile
 namespace. The operator selects a numbered version and digest explicitly.
 Do not replace versions, infer a default, or promise executable plugins from
 a declarative package.
+
+## Trusted local button activation closes the relay
+
+Reuse the fresh preview context. Pair one explicit exact accessible name with
+one exact success cue that was absent at the baseline. Reject unsafe controls
+and any new request during the observation window, even an otherwise allowed
+GET. A fixed DOM activation witnesses a small UI transition without supplying
+script, choosing controls from page instructions or accepting the page as a
+security boundary.

@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { selectCapture } from './private-preview-capture.mjs';
+import { activateButton, interactionFence, PreviewButtonError, selectButton } from './preview-button.mjs';
 
 const RESOURCE_LIMIT = 1024 * 1024;
 const SESSION_LIMIT = 6 * RESOURCE_LIMIT;
@@ -56,8 +57,12 @@ function localGet(url, signal, consume) {
 
 const clean = (text, limit) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim().slice(0, limit);
 
-export async function inspectPreview(raw, { waitFor, timeout = 7000, screenshot, workspace, width, height } = {}) {
+export async function inspectPreview(raw, {
+  waitFor, timeout = 7000, screenshot, workspace, width, height, clickButton, expectVisible,
+} = {}) {
   const target = localPreview(raw);
+  const selection = selectButton(clickButton, expectVisible);
+  const fence = interactionFence();
   if (!Number.isInteger(timeout) || timeout < 500 || timeout > 12000) {
     throw new Error('Choose a timeout from 500 to 12000 milliseconds.');
   }
@@ -95,13 +100,14 @@ export async function inspectPreview(raw, { waitFor, timeout = 7000, screenshot,
       ...(capture ? {viewport:capture.viewport,deviceScaleFactor:1} : {}) });
     await context.routeWebSocket('**/*', ws => {
       blocked += 1;
+      fence.refuse();
       return ws.close();
     });
     await context.route('**/*', async route => {
       attempted += 1;
       const request = route.request();
       const url = new URL(request.url());
-      if (attempted > MAX_REQUESTS || request.method() !== 'GET' ||
+      if (fence.refuse() || attempted > MAX_REQUESTS || request.method() !== 'GET' ||
           url.origin !== target.origin || url.username || url.password ||
           (request.isNavigationRequest() && url.href !== target.href)) {
         blocked += 1;
@@ -121,7 +127,18 @@ export async function inspectPreview(raw, { waitFor, timeout = 7000, screenshot,
       }
     });
     const page = await context.newPage();
-    context.on('page', other => { if (other !== page) void other.close().catch(() => {}); });
+    context.on('page', other => {
+      if (other !== page) {
+        fence.refuse();
+        void other.close().catch(() => {});
+      }
+    });
+    if (selection) {
+      page.on('framenavigated', () => { fence.refuse(); });
+      page.on('download', download => { fence.refuse(); void download.cancel().catch(() => {}); });
+      page.on('filechooser', () => { fence.refuse(); });
+      page.on('dialog', dialog => { fence.refuse(); void dialog.dismiss().catch(() => {}); });
+    }
     page.on('pageerror', error => rememberError('page', error.message));
     page.on('console', message => {
       if (message.type() === 'error') rememberError('console', message.text());
@@ -130,6 +147,16 @@ export async function inspectPreview(raw, { waitFor, timeout = 7000, screenshot,
     const response = await page.goto(target.href, {waitUntil: 'load', timeout: remaining()});
     if (!response || page.url() !== target.href) throw new Error('The selected preview did not finish loading.');
     if (waitFor) await page.getByText(waitFor, {exact: false}).first().waitFor({timeout: remaining()});
+    let interaction;
+    if (selection) {
+      if (response.status() < 200 || response.status() >= 300 || page.url() !== target.href) {
+        throw new PreviewButtonError('Button activation requires the selected successful preview.');
+      }
+      interaction = await activateButton(page, selection, fence, remaining);
+      if (page.url() !== target.href || controller.signal.aborted) {
+        throw new PreviewButtonError('The selected preview changed during button activation.');
+      }
+    }
     const snapshot = await page.evaluate(() => ({
       title: document.title.slice(0, 160),
       headings: Array.from(document.querySelectorAll('h1,h2,h3')).slice(0, 12)
@@ -147,14 +174,18 @@ export async function inspectPreview(raw, { waitFor, timeout = 7000, screenshot,
       origin: target.origin, path: target.pathname, status: response.status(), untrusted: true,
       title: clean(snapshot.title, 160), headings: snapshot.headings.map(value => clean(value, 160)),
       text: clean(snapshot.text, 1800), errors, requests: {attempted, blocked, failures},
+      ...(interaction ? {interaction} : {}),
     };
-  } catch {
+  } catch (error) {
+    fence.check();
+    if (error instanceof PreviewButtonError) throw error;
     throw new Error('Preview inspection did not complete; check the local URL, response type, or visible text cue.');
   } finally {
     clearTimeout(alarm);
     controller.abort();
     await browser.close();
   }
+  fence.check();
   if (capture) inspected.screenshot = await capture.publish(png);
   return inspected;
 }
@@ -163,14 +194,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const {values, positionals} = parseArgs({
       allowPositionals: true, options: {'wait-for': {type: 'string'}, timeout: {type: 'string'}, help: {type:'boolean'},
+        'click-button': {type:'string'}, 'expect-visible': {type:'string'},
         screenshot: {type:'string'}, workspace: {type:'string'}, width: {type:'string'}, height: {type:'string'}},
     });
     if (values.help) {
-      console.log('Usage: npm run preview:inspect -- http://127.0.0.1:PORT/PATH [--wait-for TEXT] [--timeout MS] [--screenshot ABS.png --workspace ABS_DIR [--width PX --height PX]]');
+      console.log('Usage: npm run preview:inspect -- http://127.0.0.1:PORT/PATH [--wait-for TEXT] [--click-button NAME --expect-visible TEXT] [--timeout MS] [--screenshot ABS.png --workspace ABS_DIR [--width PX --height PX]]');
     } else {
       if (positionals.length !== 1) throw new Error('Specify exactly one trusted local preview URL.');
       const result = await inspectPreview(positionals[0], {
         waitFor: values['wait-for'], timeout: values.timeout === undefined ? undefined : Number(values.timeout),
+        clickButton: values['click-button'], expectVisible: values['expect-visible'],
         screenshot:values.screenshot, workspace:values.workspace,
         width:values.width === undefined ? undefined : Number(values.width),
         height:values.height === undefined ? undefined : Number(values.height),

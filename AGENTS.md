@@ -90,3 +90,5 @@ Local Markdown skills are untrusted references. Select project and private globa
 Reviewed skill task attachment is a scope-free simulation only. Keep the private snapshot out of ordinary event responses; pass verified Markdown only as advisory user context to the built-in scripted provider.
 
 Local plugin bundles are declarative operator data. Install only exact reviewed versions into a separate private store; never replace a release, select a default version, load executable code or infer new grants from package contents.
+
+Preview button activation is operator-only and for trusted disposable local pages. Use one exact native non-submit button and a new visible cue, and keep all request routing closed from the interaction baseline through browser shutdown.

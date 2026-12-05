@@ -153,3 +153,14 @@ and non-overwriting publication even across competing processes. New
 exact-head branch CI remains to verify. The next useful capability is a
 bounded, explicitly reviewed browser interaction in a trusted local preview,
 with no new egress or page-script execution interface.
+
+## Trusted preview button activation
+
+Prior plugin CI 47462288973 passed all five jobs and all five lifecycle cases.
+The preview CLI now activates one exact native non-submit control and verifies
+a new exact visible cue, while closing the request relay from the baseline
+through shutdown. The local guard tests and web build passed. The pinned
+Chromium binary could not be installed locally (the official download was
+denied), so the required live automation and request observations must be
+verified in exact-head branch CI. Next: pursue a real persistent PTY fixture in
+the existing isolated execution backend, without host shell fallback.

@@ -278,6 +278,13 @@ jobs:
         run: npm test -- --reporter=list
       - working-directory: web
         run: node --test scripts/inspect-preview.test.mjs
+      - name: Verify one trusted preview button with real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_BUTTON_TEST=1 node --test scripts/preview-button.test.mjs | tee preview-button.log
+          grep -Fq 'Chromium observed one button activation and one new cue with no interaction network traffic' preview-button.log
+          rm preview-button.log
       - name: Verify private screenshots from real Chromium
         working-directory: web
         run: |

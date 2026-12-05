@@ -396,3 +396,16 @@ scope denials, nonactivation of plain workflows, duplicate refusal, and two
 competing installers publishing exactly one byte-identical file. The new
 workflow lifecycle is exercised on SQLite; existing PostgreSQL catalog-pin
 regressions remain separate.
+
+## Trusted local button activation
+
+- Local tests check paired bounded exact labels, fixed native-control
+  validation, one call, and a request fence that stays closed after activation.
+  Existing pure viewport capture/publication and loopback checks also passed.
+- Required console CI uses pinned Chromium and two synthetic local listeners.
+  It observes the actual newly visible cue after one activation and independently
+  checks the request logs. Negative cases cover ambiguous and stale text, fake,
+  disabled or form controls, same-origin GET/POST, cross-origin requests,
+  navigation, popups and WebSockets; a refused action does not write a PNG.
+  Local download of the pinned browser was denied, so the real browser cases
+  must be established by exact-head CI, not by mocked local tests.

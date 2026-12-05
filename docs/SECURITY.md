@@ -179,3 +179,12 @@ and digest. The installed package may emit data-only workflow notices and
 supply explicitly selected hints, never executable hooks or new scope grants.
 This relies on a trusted operator and local filesystem and does not certify
 publisher identity.
+
+Preview button activation names exactly one native non-submit control on a
+trusted disposable page and checks for a new exact visible cue. No caller code,
+selectors, input payloads, sessions or browser authority are added. The preview
+relay is sealed against all new requests before the interaction baseline and
+stays sealed until browser shutdown. Flagged navigation, popups, file chooser,
+downloads, dialogs or WebSocket attempts prevent reporting success or publishing
+a screenshot. This is not prevention of arbitrary local page script effects or
+OS/process containment.

@@ -197,3 +197,8 @@ X10 adds a real local lifecycle for declarative plugins: review one exact
 bundle, install it outside graph workspaces without replacing a version, and
 explicitly select a compatible version and digest for a workflow. Executable
 extensions, production authentication and deployment acceptance remain open.
+
+X07 adds explicit button activation for one trusted disposable local preview.
+It checks an exact native non-submit control and a newly visible cue without
+authorizing new requests during interaction. General and remote browsing, and
+independently verified containment for untrusted pages, remain open.
