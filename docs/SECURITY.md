@@ -248,3 +248,8 @@ the original review and selected baseline, reconstructs the exact manifest,
 and reopens only bounded regular private candidate files using no-follow
 reads. It exposes only scoped metadata, not content, grants, or any claim that
 the entire source tree is clean. Do not run concurrent writers during checks.
+
+The candidate test preview joins the exact review to the existing test snapshot
+only after independent file hash and workspace checks. It does not grant a
+task scope, open the Docker socket, invoke project code or mark execution as
+authorized. The existing runner must still recapture the pin before any run.

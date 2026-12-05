@@ -138,3 +138,24 @@ Changed, missing, extra, linked or nonprivate candidate files fail closed.
 Unselected checkout files are not inspected. This is a fresh read, not a
 filesystem lock, Git apply, or permission to run tests. Approve the isolated
 runner snapshot separately and keep other writers off both directories.
+
+### Preview isolated Python tests against a verified candidate
+
+Select the exact Python files already in that candidate, including at least
+one `tests/test_*.py` file:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
+  --destination /path/to/private-candidates/approved candidate-test-preview \
+  --expect BUNDLE_SHA256 --image IMAGE@sha256:DIGEST \
+  /path/to/private-reviews/candidate.json src/example.py tests/test_example.py
+```
+
+This rechecks the original review and exact candidate, then asks the existing
+isolated runner to capture a test snapshot without Docker. It refuses the
+preview if the captured bytes or workspace differ. The reported pin also
+binds the selected file list, image and timeout. It does not show source,
+certify the image is available, approve tests or run anything. Review it
+separately before using the existing runner with the same private workspace,
+exact file selection, image and timeout. Leave `--timeout` omitted in both
+commands or specify it in both.

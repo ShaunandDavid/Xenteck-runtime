@@ -102,3 +102,5 @@ The Bash fixture can also [save a private, offline-readable lifecycle history](d
 The terminal cockpit's [Source tab](docs/CODING.md#review-imports-in-the-terminal-cockpit) finds Python imports and opens the exact source line without copying a hash.
 
 [Recheck a materialized Git candidate](docs/REPOSITORY.md#check-a-materialized-candidate-after-reopening-it) against the original review without printing source text or changing Git.
+
+[Preview isolated Python tests for a verified Git candidate](docs/REPOSITORY.md#preview-isolated-python-tests-against-a-verified-candidate) without starting Docker or running code.

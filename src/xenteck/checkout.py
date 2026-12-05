@@ -290,8 +290,7 @@ def _read_candidate_bytes(workspace, path):
     return data
 
 
-async def check_candidate(repo, artifact, dest, fingerprint):
-    """Reverify a materialized copy, without writing, revealing text, or granting execution."""
+async def _checked_candidate(repo, artifact, dest, fingerprint):
     target = _destination(repo, dest)
     review_path = _destination(repo, artifact)
     if review_path.is_relative_to(target):
@@ -323,8 +322,35 @@ async def check_candidate(repo, artifact, dest, fingerprint):
     if (candidate.identity() != binding or workspace.identity() != workspace_identity
             or await _head(repo) != review["commit"]):
         raise RepositoryError("source or candidate identity changed during verification")
-    return {"commit": review["commit"], "bundle_sha256": fingerprint, "selected_files": checked,
-            "unselected_source": "not_inspected", "authorizes_execution": False}
+    report = {"commit": review["commit"], "bundle_sha256": fingerprint, "selected_files": checked,
+              "unselected_source": "not_inspected", "authorizes_execution": False}
+    return report, workspace, workspace_identity
+
+
+async def check_candidate(repo, artifact, dest, fingerprint):
+    """Reverify a materialized copy, without writing, revealing text, or granting execution."""
+    report, _, _ = await _checked_candidate(repo, artifact, dest, fingerprint)
+    return report
+
+
+async def preview_candidate_tests(repo, artifact, dest, fingerprint, paths, image, timeout=20):
+    """Bind an exact candidate to a separate, non-executing Python test preview."""
+    from .project_tests import ProjectTests
+
+    runner = ProjectTests("/nonexistent/xenteck-preview-does-not-run-docker", "/var/run/docker.sock", image, timeout)
+    checked, workspace, identity = await _checked_candidate(repo, artifact, dest, fingerprint)
+    known = {row["path"]: row["sha256"] for row in checked["selected_files"]}
+    if not paths or len(paths) > len(known) or not all(path in known for path in paths):
+        raise RepositoryError("select only exact files from this verified candidate")
+    expected = {path: known[path] for path in paths}
+    manifest, snapshot, captured = await runner.snapshot(workspace, paths)
+    if (manifest["workspace"] != identity or workspace.identity() != identity
+            or manifest["files"] != expected
+            or {path: sha256(data).hexdigest() for path, data in captured.items()} != expected):
+        raise RepositoryError("verified candidate changed before test snapshot capture")
+    return {"commit": checked["commit"], "bundle_sha256": fingerprint, "snapshot": snapshot,
+            "image": manifest["image"], "timeout": manifest["timeout"], "runner": manifest["runner"],
+            "files": manifest["files"], "authorizes_execution": False}
 
 
 async def materialize(repo, artifact, dest, approval):
@@ -401,6 +427,12 @@ def main(argv=None):
     check = commands.add_parser("check-candidate", help="Reverify exact candidate bytes without rendering source")
     check.add_argument("artifact")
     check.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
+    test_preview = commands.add_parser("candidate-test-preview", help="Bind verified candidate files to a test preview")
+    test_preview.add_argument("artifact")
+    test_preview.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
+    test_preview.add_argument("--image", required=True)
+    test_preview.add_argument("--timeout", type=float, default=20)
+    test_preview.add_argument("paths", nargs="+")
     material = commands.add_parser("materialize", help="Publish an approved review in a new candidate folder")
     material.add_argument("artifact")
     material.add_argument("--approve", required=True, metavar="BUNDLE_SHA256")
@@ -422,6 +454,9 @@ def main(argv=None):
             action = verify_bundle(repo, args.artifact, args.expect)
         elif args.command == "check-candidate":
             action = check_candidate(repo, args.artifact, args.destination, args.expect)
+        elif args.command == "candidate-test-preview":
+            action = preview_candidate_tests(repo, args.artifact, args.destination, args.expect,
+                                             args.paths, args.image, args.timeout)
         elif args.command == "materialize":
             action = materialize(repo, args.artifact, args.destination, args.approve)
         elif args.command == "apply":

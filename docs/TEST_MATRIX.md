@@ -473,3 +473,9 @@ Materialized candidate check: separate CLI invocations verify selected
 replacement/baseline metadata after the task copy is gone, preserve candidate
 and Git state, and exclude unselected files. Refuse stale source/review, forged
 manifest, byte/mode drift, missing and extra files, symlinks and staging debris.
+
+Candidate test preview: exact CLI snapshot parity with the existing runner
+and no execution. Controls cover unselected/escaping/non-Python paths,
+duplicate or missing test selections, changed bytes after candidate verification,
+and a replaced workspace with identical bytes. Results omit source and paths
+outside the candidate.

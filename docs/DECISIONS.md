@@ -320,3 +320,8 @@ and independently materialized candidate together. Return metadata without a
 second copy of private source. Keep the explicit isolated test snapshot and
 authority separate; do not reinterpret additions, deletions or renames as
 approved content replacements.
+
+X05 test handoff: reuse the isolated runner's exact preview function and compare
+its capture with the independently reconciled Git candidate. Return the same
+snapshot pin for separate review rather than introducing a second launcher,
+an implicit execution approval, or a new backend contract.

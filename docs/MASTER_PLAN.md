@@ -236,3 +236,6 @@ X11 local terminal Source tab provides explicit bounded Python importer search a
 
 
 X05 candidate reconciliation checks the exact reviewed multi-file copy against its original review and selected baseline, with metadata-only output and no new Git or execution authority.
+
+
+X05 candidate-to-test preview binds the exact verified private candidate and separately captured Python inputs to the existing isolated runner snapshot. No Docker contact or execution approval.

@@ -210,3 +210,6 @@ Exact importer CI 47476412080 passed all five jobs and four navigation cases. Th
 
 
 Exact terminal cockpit CI 47478152391 passed all five jobs. New check-candidate command independently reconciles the original bundle, selected source and materialized candidate. Next: a separately reviewed isolated runner preview keyed to those exact selected bytes.
+
+
+Exact Git candidate reconciliation CI 47479836733 passed all five jobs. The preview now produces an existing runner-compatible test digest without executing anything. Next: an independent real Docker invocation on synthetic candidate tests plus changed-candidate denial, using the explicit exact review path.
