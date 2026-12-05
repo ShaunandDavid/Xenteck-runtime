@@ -242,3 +242,12 @@ persist the workspace-bound advisory snapshot in the same transaction. Reopening
 does not reread the file. Reject non-scripted providers and never expose the raw
 snapshot in ordinary event responses. The stored fingerprint detects drift; it
 is not a signature or another authority channel.
+
+## One-file, non-overwriting local plugin versions
+
+Use one exact TOML artifact for manifest and declarative catalog so the
+operator never observes a partially installed bundle. Reuse the nested catalog
+validator and durable workflow catalog pin, with a distinct plugin profile
+namespace. The operator selects a numbered version and digest explicitly.
+Do not replace versions, infer a default, or promise executable plugins from
+a declarative package.

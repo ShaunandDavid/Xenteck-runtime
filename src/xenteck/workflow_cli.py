@@ -8,6 +8,7 @@ from .cli import status
 from .extension_profiles import select as select_extensions
 from .extensions import ExtensionRegistry, load_extensions
 from .ledger import Conflict, Ledger
+from .plugin_store import PluginStore
 from .profiles import load_profiles, read_json
 from .workflow import Node, Workflow
 
@@ -35,6 +36,9 @@ def main(argv=None):
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--extensions", help="Use a direct local catalog, pinned at workflow creation")
     source.add_argument("--extension-registry", help="Use an enrolled local extension profile")
+    source.add_argument("--plugin-store", help="Use a private local store of reviewed declarative plugins")
+    parser.add_argument("--plugin", metavar="NAME@REVISION")
+    parser.add_argument("--plugin-sha256")
     parser.add_argument("--extension-profile")
     parser.add_argument("--allow-local-model",action="store_true")
     sub=parser.add_subparsers(dest="command",required=True)
@@ -63,7 +67,12 @@ def main(argv=None):
             ledger=Ledger(args.db)
         if bool(args.extension_registry) != bool(args.extension_profile):
             raise ValueError("use --extension-registry and --extension-profile together")
-        if args.extension_registry:
+        plugin_flags = [arg is not None for arg in (args.plugin_store, args.plugin, args.plugin_sha256)]
+        if any(plugin_flags) and not all(plugin_flags):
+            raise ValueError("use --plugin-store, --plugin and --plugin-sha256 together")
+        if args.plugin_store:
+            extensions = PluginStore(args.plugin_store, args.workspaces).select(args.plugin, args.plugin_sha256)
+        elif args.extension_registry:
             extensions=select_extensions(args.extension_registry,args.extension_profile,workspace_root=args.workspaces)
         elif args.extensions:
             extensions=load_extensions(args.extensions,workspace_root=args.workspaces)

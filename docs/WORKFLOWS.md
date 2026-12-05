@@ -35,3 +35,37 @@ The example registry uses schema version 1. Each profile names one neighboring T
 Pass `--extension-registry examples/extension-registry.toml --extension-profile review` before `create` and each `run-once`. Refer to a skill by name in the plan's `skills` array as before. `inspect` shows the persisted profile, revision and fingerprint without requiring the catalog. An operator can inspect, approve/deny, or cancel without the catalog, but a resumed node cannot run unless the original configuration matches. If you use direct `--extensions`, its bytes are also pinned at creation. Workflows created before catalog pins were introduced have no recorded binding and cannot adopt a catalog retroactively. For PostgreSQL, migrate before using this workflow version.
 
 Only the catalog's skill hints and local typed notices are supported. The registry adds no commands, hooks that execute code, remote delivery, agent capabilities or connectors. A fingerprint detects change; it does not certify the catalog's origin.
+
+### Install a reviewed local declarative plugin
+
+The example [plugin bundle](../examples/review-plugin.toml) is one bounded TOML
+file. The `[plugin]` table declares schema 1, catalog API 1, a name, and an
+explicit positive integer revision. The rest uses the same skills and notices
+schema as direct catalogs. Review the TOML itself first; the CLI only summarizes
+the declared names and reports the digest of the exact file.
+
+```bash
+# All three paths must be real, absolute paths. Keep the store outside the graph root.
+mkdir -m 700 "$private_plugins"
+plugins=(uv run --locked xenteck plugins --workspaces "$graph_root" --store "$private_plugins")
+"${plugins[@]}" review "$bundle"
+# Set sha to the exact reviewed SHA-256 from the previous step.
+"${plugins[@]}" install "$bundle" --expect "$sha"
+"${plugins[@]}" list
+"${plugins[@]}" pin patch-review@1 --expect "$sha"
+```
+
+An installation publishes one complete owner-private file and never replaces
+one already present. Different revisions can coexist. `pin` verifies an
+installed version and prints metadata without saving a default or changing any
+workflow. To select the version for an actual workflow, supply
+`--plugin-store "$private_plugins" --plugin patch-review@1 --plugin-sha256 "$sha"`
+before both `create` and `run-once`. Existing workflows still require their
+stored exact catalog binding; a different version is not a migration.
+
+A package cannot name a shell command, entry point, runtime dependency or a
+new permission. A node can only select hints compatible with its existing
+scopes. Installation does not activate anything. Store directories must be
+operator-owned mode 0700, installed files mode 0600. The local filesystem must
+support a private advisory directory lock and atomic same-directory hardlink
+publication. No network package manager or executable plugin backend is used.

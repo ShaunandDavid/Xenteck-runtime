@@ -91,7 +91,11 @@ def load_extensions(path, *, workspace_root=None, pin=None):
         raise ValueError("extension catalog fingerprint changed")
     if pin is None:
         pin = CatalogPin("direct", 1, fingerprint)
-    catalog=tomllib.loads(data.decode())
+    return parse_catalog(tomllib.loads(data.decode()), filename=path.name, pin=pin)
+
+
+def parse_catalog(catalog, *, filename, pin):
+    """Validate nested declarations for both native catalogs and packaged manifests."""
     if not catalog.keys()<={"skills","notices"}:
         raise ValueError("only declarative skill and notice catalogs are supported")
     skills,notices=[],[]
@@ -108,7 +112,7 @@ def load_extensions(path, *, workspace_root=None, pin=None):
                 if (not isinstance(entry["hint"],str) or not 0<len(entry["hint"])<=512
                     or not all(isinstance(scope,str) and scope in TOOL_SCOPES for scope in entry["requires"])):
                     raise ValueError("skill cannot request a new or unsupported authority")
-                out.append(Skill(name,entry["hint"],path.name,frozenset(entry["requires"])))
+                out.append(Skill(name,entry["hint"],filename,frozenset(entry["requires"])))
             else:
                 if (set(entry)!={"state","message"} or not isinstance(entry["state"],str) or entry["state"] not in STATES
                     or not isinstance(entry["message"],str) or not 0<len(entry["message"])<=256):

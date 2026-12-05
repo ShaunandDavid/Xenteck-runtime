@@ -192,3 +192,8 @@ global Markdown skill on creation. The scope-free deterministic fixture consumes
 the original workspace-bound advisory snapshot after reopening, without granting
 tools or exposing it in ordinary events. Executable extensions, production
 authorization and real-model acceptance remain open.
+
+X10 adds a real local lifecycle for declarative plugins: review one exact
+bundle, install it outside graph workspaces without replacing a version, and
+explicitly select a compatible version and digest for a workflow. Executable
+extensions, production authentication and deployment acceptance remain open.

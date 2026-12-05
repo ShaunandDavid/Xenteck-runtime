@@ -386,3 +386,13 @@ context injection, installation, executable plugin or new permissions tested.
   are rejected before inference.
 - Five local scenarios passed. The two native PostgreSQL scenarios are opt-in
   and run in the branch PostgreSQL job; local SQLite evidence does not verify them.
+
+## Reviewed local declarative plugins
+
+Five real CLI cases exercise two installed revisions, inventory, an exact
+cross-process workflow pin surviving source deletion, old-version resumption,
+nested schema and compatibility failures, stale bytes, linked and shared files,
+scope denials, nonactivation of plain workflows, duplicate refusal, and two
+competing installers publishing exactly one byte-identical file. The new
+workflow lifecycle is exercised on SQLite; existing PostgreSQL catalog-pin
+regressions remain separate.

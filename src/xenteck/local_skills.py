@@ -5,14 +5,14 @@ from hashlib import sha256
 from hmac import compare_digest
 import json
 import os
-from pathlib import Path
 import re
 import stat
 import sys
 
+from .local_paths import _file_stamp, _folder_at, _path, _root, _stamp
+
 _ID = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 _PIN = re.compile(r"[a-f0-9]{64}")
-_DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 _FILE = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 _MAX_BYTES = 16_384
 _MAX_SKILLS = 64
@@ -21,44 +21,6 @@ _MAX_ENTRIES = 128
 
 def _name(value):
     return 1 <= len(value) <= 48 and _ID.fullmatch(value) is not None
-
-
-def _path(value):
-    path = Path(value)
-    if not path.is_absolute() or ".." in path.parts or path.anchor != "/":
-        raise ValueError("select an absolute real directory path")
-    return path
-
-
-def _stamp(value):
-    return value.st_dev, value.st_ino
-
-
-def _file_stamp(value):
-    return (*_stamp(value), value.st_mode, value.st_nlink, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
-
-
-@contextmanager
-def _root(path):
-    with _folder_at(None, "/") as first:
-        fd = os.dup(first)
-        try:
-            for name in path.parts[1:]:
-                opened = os.open(name, _DIR, dir_fd=fd)
-                os.close(fd)
-                fd = opened
-            yield fd
-        finally:
-            os.close(fd)
-
-
-@contextmanager
-def _folder_at(parent, name):
-    handle = os.open(name, _DIR, dir_fd=parent)
-    try:
-        yield handle
-    finally:
-        os.close(handle)
 
 
 def _parse(raw, name):

@@ -170,3 +170,12 @@ or other project guidance can be selected with this path. The normal task event
 interface redacts the entire snapshot payload; protect the actual database and
 backups. A digest is not approval, authentication, or a defense against an
 attacker with arbitrary database writes.
+
+The local plugin store is operator-only and separate from workflow workspaces.
+It validates bounded source bytes and a closed manifest, then publishes the
+reviewed exact bytes without overwriting a version. Component traversal and
+file opens refuse links; reopening verifies the private location, package ID
+and digest. The installed package may emit data-only workflow notices and
+supply explicitly selected hints, never executable hooks or new scope grants.
+This relies on a trusted operator and local filesystem and does not certify
+publisher identity.

@@ -142,3 +142,14 @@ witness sees the original Markdown only in user context and observes read/write
 denials. Five focused local cases passed; the native PostgreSQL cases still need
 exact-head branch CI evidence. Next: a reviewed local lifecycle for isolated
 extensions, with no agent permission changes or unchecked executable loading.
+
+## Reviewed local plugin versions
+
+CI 47460228057 passed all five jobs on the prior reviewed-skill checkpoint,
+including both native PostgreSQL scenarios. The local plugin lifecycle now
+installs exact manifest and catalog bytes in one private artifact. Five local
+CLI cases verify workflow restart, denial without the exact version or scopes,
+and non-overwriting publication even across competing processes. New
+exact-head branch CI remains to verify. The next useful capability is a
+bounded, explicitly reviewed browser interaction in a trusted local preview,
+with no new egress or page-script execution interface.

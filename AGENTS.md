@@ -88,3 +88,5 @@ Operator preview PNGs are private snapshots of trusted local pages, not proof of
 Local Markdown skills are untrusted references. Select project and private global roots explicitly, use qualified skill IDs, and recheck exact origin and bytes before showing content. Never execute snippets, install hooks or derive permission from the Markdown.
 
 Reviewed skill task attachment is a scope-free simulation only. Keep the private snapshot out of ordinary event responses; pass verified Markdown only as advisory user context to the built-in scripted provider.
+
+Local plugin bundles are declarative operator data. Install only exact reviewed versions into a separate private store; never replace a release, select a default version, load executable code or infer new grants from package contents.
