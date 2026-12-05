@@ -184,3 +184,5 @@ Cockpit task history is deliberate and workspace-bound. Keep searches and cursor
 Web console jumps are explicit focus navigation only. Keep them unavailable when locked, do not install global hotkeys, and never read, submit, acknowledge or mutate anything from a jump.
 
 The local branch view is operator-only. Show only bounded direct local heads and the exact resolved HEAD state from a trusted ordinary checkout. Reject corrupt, symbolic, mismatched or overflowing records without partial output; never register a branch tool or mutate Git state here.
+
+Compare local branch history only for two explicitly selected names and full local tip IDs. Recheck both pins before and after the bounded walk. No shallow, partial, stale or ambiguous counts; ancestry is not merge authority.

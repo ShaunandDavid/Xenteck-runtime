@@ -332,3 +332,5 @@ The local cockpit adds deliberate task history search and pagination over the ex
 The unlocked web console adds explicit keyboard and pointer focus navigation within the current tab. Jumps do not query history, open tasks, submit drafts or acknowledge reviews. The desktop and phone-width Chromium checks do not replace physical device acceptance.
 
 The explicitly selected trusted local Git checkout now exposes branch tips and attached/detached HEAD as bounded operator metadata. This does not switch branches, read remote-tracking refs into results, or add agent Git authority.
+
+The explicit local Git branch comparison binds two reviewed commit IDs and reports exact bounded symmetric ancestry counts. It provides no merge assessment, working-copy change or runtime Git authority.

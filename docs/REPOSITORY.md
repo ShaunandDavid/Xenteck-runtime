@@ -22,6 +22,27 @@ The CLI has an optional agent read scope. Pass `--git-read` before `start` to lo
 
 The read scope does not expose Git credentials, commit, switch branches, modify the index, push, or apply a patch. Use the separate workspace approval path for reversible edits. Repository data and output may include sensitive source, including staged or previously committed content; grant read scope only in a trusted project and do not publish a diff without review.
 
+## Compare two local branch tips
+
+Run `branches` first and copy the full commit ID for each local branch. Then
+pass the two names and both pins:
+
+```bash
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout \
+  compare-branches main review/pricing --left-tip "$LEFT_OID" --right-tip "$RIGHT_OID"
+```
+
+The result includes the exact pinned tips and the commit count unique to
+each side. The relation is `same_tip`, `left_ancestor`, `right_ancestor`,
+or `neither_is_ancestor`. The last result includes unrelated histories;
+it does not prove that a merge will work. Counts are about commit ancestry,
+not patch equivalence or uncommitted files.
+
+The operator-only comparison uses the same bounded local branch inventory
+and checks both pins before and after the walk. It refuses shallow checkouts,
+stale pins, and results above 512 unique commits combined rather than
+returning partial counts. It never fetches, switches branches, or writes.
+
 ## Work on a separate task copy
 
 Use an exact commit ID from the source checkout's current HEAD and list the selected files:

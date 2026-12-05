@@ -470,3 +470,8 @@ no-transport Git runner. It checks the ordinary HEAD file against that view and
 a commit resolution, refuses corrupt or overflowing results, and never returns
 Git diagnostics, commit messages, remote-tracking refs, or config. It applies
 only to explicit trusted checkouts with no concurrent writers.
+
+Local branch comparison uses two explicit, rechecked local commit pins and
+the existing no-transport Git runner. Truncated, malformed, stale or shallow
+results fail without counts. No branch is selected or changed; no commit
+messages, intermediate commit IDs, or Git diagnostics appear in the result.

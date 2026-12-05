@@ -589,3 +589,11 @@ the listing before exposing it and reconcile the ordinary HEAD file with a
 separate exact commit resolution. Merge diagnostics into the bounded parser
 only for these two reads so skipped corrupt refs fail closed. No preview of
 arbitrary refs, new broker grants, or mutation is part of the view.
+
+## Compare pinned local branch history
+
+Use the [Git symmetric commit difference](https://git-scm.com/docs/git-rev-list)
+with side markers and an overflow sentinel. Only full, verified commit IDs
+enter the revision expression. Count strictly parsed records rather than
+reporting Git's truncated totals. Distinguish ancestor relations from a claim
+about merge safety; never change the working tree or refs to compute them.

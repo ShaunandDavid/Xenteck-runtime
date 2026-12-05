@@ -806,3 +806,8 @@ heads, attached and detached HEAD, SHA-256 with no branches, exact checkout byte
 and mtime preservation, capacity and malformed output, symbolic/corrupt refs,
 and rejected config. The full and focused CI paths retain the existing conflict
 and scoped agent Git checks.
+
+Pinned local branch comparison: five real Git cases and one parser case verify
+equal, directional, divergent and unrelated histories, stale selections and
+post-walk drift, exact cap versus overflow, shallow-refusal and unchanged
+checkout byte/mtime witnesses. The command is not registered for agents.

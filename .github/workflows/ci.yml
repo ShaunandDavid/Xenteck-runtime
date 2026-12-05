@@ -66,6 +66,12 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_branches.py -v | tee git-branches.log
           grep -Fqx 'Real Git branch CLI reported attached and detached HEAD without changing the checkout' git-branches.log
           rm git-branches.log
+      - name: Verify exact read-only local Git branch comparison
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_compare.py -v | tee git-compare.log
+          grep -Fqx 'Real Git compared exact local branch pins without changing checkout state' git-compare.log
+          rm git-compare.log
       - name: Verify offline speech if the runner has Flite
         run: |
           if binary=$(command -v ffmpeg) && "$binary" -hide_banner -filters 2>/dev/null | grep -w flite >/dev/null; then

@@ -17,6 +17,7 @@ _OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 _CONFLICT_MODES = {b"100644", b"100755", b"120000", b"160000"}
 _CONFLICT_PATH_LIMIT = 64
 _BRANCH_LIMIT = 64
+_COMPARE_LIMIT = 512
 _LOCAL_HEADS = b"refs/heads/"
 _REF_NAME_BYTES = 240
 _HEAD_BYTES = len(b"ref: ") + len(_LOCAL_HEADS) + _REF_NAME_BYTES + 1
@@ -192,6 +193,12 @@ class Repository:
                 raise RepositoryError("Git local branch count limit exceeded")
         return rows
 
+    async def _local_branch_tips(self, oid_length):
+        raw = await self._git("for-each-ref", f"--count={_BRANCH_LIMIT + 1}", "--sort=refname",
+                              "--format=%(refname)%00%(objectname)%00%(objecttype)%00%(symref)",
+                              _LOCAL_HEADS.decode("ascii"), include_diagnostics=True)
+        return self._branch_rows(raw, oid_length)
+
     def _read_head(self):
         gitdir = os.open(self.gitdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
@@ -214,10 +221,7 @@ class Repository:
         name = self._branch_name(head[5:]) if head.startswith(b"ref: ") else None
         if name is None:
             self._required_oid(head, oid_length)
-        listing = await self._git("for-each-ref", f"--count={_BRANCH_LIMIT + 1}", "--sort=refname",
-                                  "--format=%(refname)%00%(objectname)%00%(objecttype)%00%(symref)",
-                                  _LOCAL_HEADS.decode("ascii"), include_diagnostics=True)
-        rows = self._branch_rows(listing, oid_length)
+        rows = await self._local_branch_tips(oid_length)
         resolved = await self._git("rev-parse", "--verify", "HEAD^{commit}", limit=256,
                                    include_diagnostics=True)
         if not resolved.endswith(b"\n"):
@@ -229,6 +233,70 @@ class Repository:
         return {"head": {"state": "attached" if name is not None else "detached",
                          "branch": name, "commit": commit},
                 "branches": [{"name": branch, "commit": oid} for branch, oid in sorted(rows.items())]}
+
+    @classmethod
+    def _comparison_rows(cls, raw, oid_length, left_tip, right_tip):
+        if raw and not raw.endswith(b"\n"):
+            raise RepositoryError("unexpected Git branch comparison format")
+        seen = {}
+        counts = {b"<": 0, b">": 0}
+        for line in raw.split(b"\n")[:-1]:
+            side = line[:1]
+            if side not in counts:
+                raise RepositoryError("unexpected Git branch comparison format")
+            oid = cls._required_oid(line[1:], oid_length)
+            if oid in seen:
+                raise RepositoryError("duplicate Git comparison commit")
+            seen[oid] = side
+            counts[side] += 1
+            if len(seen) > _COMPARE_LIMIT:
+                raise RepositoryError("Git branch comparison commit limit exceeded")
+        left_count, right_count = counts[b"<"], counts[b">"]
+        if (bool(seen) != (left_tip != right_tip)
+                or seen.get(left_tip) != (b"<" if left_count else None)
+                or seen.get(right_tip) != (b">" if right_count else None)):
+            raise RepositoryError("Git comparison disagrees with the selected tips")
+        return left_count, right_count
+
+    def _reject_shallow(self):
+        if os.path.lexists(self.gitdir / "shallow"):
+            raise RepositoryError("branch comparison requires a non-shallow local checkout")
+
+    async def compare_branches(self, left, right, left_tip, right_tip):
+        """Operator-only exact symmetric commit counts for two pinned local tips."""
+        try:
+            left_ref, right_ref = (name.encode("utf-8") for name in (left, right))
+            left_oid, right_oid = (pin.encode("ascii") for pin in (left_tip, right_tip))
+        except UnicodeEncodeError:
+            raise RepositoryError("invalid branch comparison selection") from None
+        left, right = (self._branch_name(_LOCAL_HEADS + ref) for ref in (left_ref, right_ref))
+        oid_length = await self._verify_checkout()
+        left_tip, right_tip = (self._required_oid(oid, oid_length) for oid in (left_oid, right_oid))
+
+        async def check_tips():
+            self._reject_shallow()
+            if self.workspace.identity() != self.identity:
+                raise RepositoryError("checkout changed during branch comparison")
+            rows = await self._local_branch_tips(oid_length)
+            if rows.get(left) != left_tip or rows.get(right) != right_tip:
+                raise RepositoryError("selected branch tip is stale or missing; list branches again")
+
+        await check_tips()
+        raw = await self._git("rev-list", "--left-right", f"--max-count={_COMPARE_LIMIT + 1}",
+                              f"{left_tip}...{right_tip}", "--", include_diagnostics=True)
+        left_count, right_count = self._comparison_rows(raw, oid_length, left_tip, right_tip)
+        await check_tips()
+        if left_tip == right_tip:
+            relation = "same_tip"
+        elif not left_count:
+            relation = "left_ancestor"
+        elif not right_count:
+            relation = "right_ancestor"
+        else:
+            relation = "neither_is_ancestor"
+        return {"left": {"name": left, "commit": left_tip, "unique_commits": left_count},
+                "right": {"name": right, "commit": right_tip, "unique_commits": right_count},
+                "relation": relation}
 
     @staticmethod
     def _conflict_index(raw, oid_length):
@@ -340,6 +408,11 @@ def main(argv=None):
     commands.add_parser("tracked")
     commands.add_parser("history")
     commands.add_parser("branches", help="List local branch tips and attached or detached HEAD")
+    compare = commands.add_parser("compare-branches", help="Compare two exact local branch tips")
+    compare.add_argument("left")
+    compare.add_argument("right")
+    compare.add_argument("--left-tip", required=True, metavar="OID")
+    compare.add_argument("--right-tip", required=True, metavar="OID")
     commands.add_parser("conflicts", help="List unmerged index paths and stages without reading file contents")
     commands.add_parser("inspect").add_argument("path")
     args = parser.parse_args(argv)
@@ -347,7 +420,12 @@ def main(argv=None):
         parser.error("Git executable is unavailable")
     try:
         repo = Repository(Workspace(args.workspace), args.git)
-        operation = repo.inspect(args.path) if args.command == "inspect" else getattr(repo, args.command)()
+        if args.command == "inspect":
+            operation = repo.inspect(args.path)
+        elif args.command == "compare-branches":
+            operation = repo.compare_branches(args.left, args.right, args.left_tip, args.right_tip)
+        else:
+            operation = getattr(repo, args.command)()
         result = asyncio.run(operation)
     except OSError:
         parser.exit(2, "Could not open a confined local checkout or file.\n")
