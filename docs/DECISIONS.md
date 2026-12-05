@@ -423,3 +423,17 @@ enrollment; compare the preloaded image identifier to that exact config
 and require its registry reference. Test structured output and a separate
 nonzero exit. This does not choose a production execution image or add
 a Windows host adapter.
+
+### Reconcile Docker's two image identity models without loosening enrollment
+
+In exact push 47509217459 Docker pulled the correct pinned manifest, but
+the preflight refused to start before creating a fixture container. The
+check assumed image inspect always reports a config digest. The
+[containerd image inspection implementation](https://github.com/moby/moby/blob/master/daemon/containerd/image_inspect.go)
+reports the target descriptor digest instead. Admit only the enrolled
+legacy config digest or the enrolled manifest digest with its exact
+descriptor media type and size, plus the same registry reference and
+Linux amd64 platform. Bind the observed identity model to container
+inspection before start and after exit. The known source model is not
+itself proof of which Docker store CI uses; the separate preflight test
+now records that model without exposing full engine metadata.

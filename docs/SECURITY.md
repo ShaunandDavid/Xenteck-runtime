@@ -347,3 +347,9 @@ effective capabilities, no-new-privileges and an active seccomp filter.
 No host mounts, injected environment secrets, network, or host command
 fallback are available. Bound output and verify cleanup before a report
 can claim either case. Do not infer native Windows isolation from Linux.
+
+The PowerShell qualifier treats Moby's classic config identifier and its
+containerd target descriptor as distinct pinned forms of the same image.
+A manifest-based ID must come with the exact descriptor at image inspect
+and at both container observations. No tag, architecture substitution, or
+unrelated ID is accepted, and no runtime privileges were changed.

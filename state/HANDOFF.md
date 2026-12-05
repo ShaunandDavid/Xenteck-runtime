@@ -270,3 +270,7 @@ Exact dependency-bound Docker CI 47505581193 passed all five jobs, including act
 ## Linux PowerShell Core qualification
 
 Exact CI 47507374152 passed all five jobs; six offline CI-log cases and the real Docker dependency witnesses passed. The next draft adds fixed PowerShell success, independent nonzero exit, and cleanup with an exact official image and inspected kernel/container limits. Verify real sandbox output before claiming execution. This is not native Windows acceptance, arbitrary execution, or new permissions.
+
+### PowerShell image-identity checkpoint
+
+Exact push 47509217459 pulled the pinned image but stopped before container creation. Corrected the config-only assumption to require one of two specific pinned Docker identity contracts. Eight local controls cover refusal and before/after identity; verify the separate real Docker image identity and full actual execution markers in the next exact push. Do not credit Windows, arbitrary script execution, or background terminal job support.

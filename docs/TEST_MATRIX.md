@@ -629,3 +629,12 @@ kernel state and removal. No claim of native Windows acceptance.
 
 **X05/X11 CI log diagnosis:** exact push 47507374152 passed all five jobs
 with all six offline cases. No live log-fetch capability was added.
+
+**X01 PowerShell image identity repair:** push 47509217459 returned four
+successful jobs and a sandbox failure before container creation, after
+pulling the correct image. Added two local controls for classic versus
+containerd exact identity, including absent or redirected descriptors
+and drift after start. A separate opt-in real Docker test prints only the
+verified identity model before the execution/cleanup test. Eight local
+controls and two opt-in backend cases total; the new draft still needs
+real backend confirmation.

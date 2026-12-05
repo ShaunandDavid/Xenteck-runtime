@@ -144,3 +144,5 @@ The dependency-bound project rehearsal runs only its fixed source and exact iner
 CI log diagnosis is an explicit private offline review. Never surface raw capture text or translate a text marker into execution authority, cause, or authenticated runner state.
 
 Keep the PowerShell Core qualification fixture-only: use the exact Microsoft Linux manifest and image identity, the two baked scripts, and the inspected networkless Docker policy. Never treat its outcome as permission to run caller scripts or as native Windows acceptance.
+
+For the pinned PowerShell image, verify the Docker identity model explicitly: classic config digest or exact containerd manifest descriptor. In either case the registry digest, platform and container identity must stay pinned.

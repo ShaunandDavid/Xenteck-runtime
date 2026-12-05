@@ -292,3 +292,5 @@ A fixed dependency-bound project test connects the reviewed synthetic wheel and 
 X05/X11 adds a confined offline CI-log diagnosis for selected private captures. Native unittest outcomes and process exit text are reported as distinct evidence. Live CI log integration, end-to-end approval and real host acceptance remain open.
 
 X01 adds an isolated fixture for Microsoft PowerShell Core on Linux amd64: verify a fixed structured pipeline result and a separate stopping error. Observe actual Docker CI before crediting integration. Native Windows and general operator scripts remain separate release requirements.
+
+X01 PowerShell validation recognizes the exact enrolled manifest descriptor and classic image config identifier as separate Docker storage models. Preserve the shared pinned platform and before/after container binding. Actual Docker confirmation remains required.

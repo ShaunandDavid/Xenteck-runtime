@@ -22,7 +22,7 @@ PINS = {
 
 
 def inspect(case, name=NAME):
-    return {"Id": IDENTITY, "Image": fixture.IMAGE_ID, "Name": "/" + name,
+    return {"Id": IDENTITY, "Image": fixture.CONFIG_DIGEST, "Name": "/" + name,
             "State": {"Status": "created", "Running": False}, "Mounts": [],
             "Config": {"Image": fixture.IMAGE, "User": "65534:65534", "WorkingDir": "/tmp",
                        "Entrypoint": ["/usr/bin/pwsh"], "Cmd": fixture._command(case),
@@ -36,7 +36,42 @@ def inspect(case, name=NAME):
                            "Ulimits": [{"Name": k, "Soft": s, "Hard": h} for k, s, h in fixture._LIMITS]}}
 
 
+def manifest():
+    return {"digest": fixture.MANIFEST_DIGEST, "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+            "size": 2636}
+
+
 class PowerShellFixture(unittest.TestCase):
+    def test_documented_docker_stores_require_exact_pinned_identity(self):
+        legacy = {"Id": fixture.CONFIG_DIGEST, "Os": "linux", "Architecture": "amd64",
+                  "RepoDigests": [fixture.IMAGE]}
+        containerd = dict(legacy, Id=fixture.MANIFEST_DIGEST, Descriptor=manifest())
+        self.assertEqual(fixture._local_image_id(legacy), fixture.CONFIG_DIGEST)
+        self.assertEqual(fixture._local_image_id(containerd), fixture.MANIFEST_DIGEST)
+        for doc in [
+            dict(containerd, Descriptor=None), dict(containerd, Id="sha256:" + "a" * 64),
+            dict(containerd, Descriptor=manifest() | {"size": 2635}),
+            dict(containerd, Descriptor=manifest() | {"mediaType": "application/vnd.oci.image.index.v1+json"}),
+            dict(containerd, Descriptor=manifest() | {"digest": fixture.CONFIG_DIGEST}),
+            dict(legacy, Architecture="arm64"), dict(legacy, RepoDigests=[]),
+            dict(legacy, RepoDigests=fixture.IMAGE),
+        ]:
+            with self.subTest(doc=doc), self.assertRaises(fixture.SandboxUnavailable):
+                fixture._local_image_id(doc)
+
+    def test_containerd_manifest_must_stay_exact_before_and_after_start(self):
+        doc = inspect("pipeline")
+        doc["Image"] = fixture.MANIFEST_DIGEST
+        with self.assertRaises(fixture.SandboxUnavailable):
+            fixture._verify(doc, IDENTITY, NAME, fixture.MANIFEST_DIGEST, "pipeline")
+        doc["ImageManifestDescriptor"] = manifest()
+        fixture._verify(doc, IDENTITY, NAME, fixture.MANIFEST_DIGEST, "pipeline")
+        result, calls = self.run_mock(image_id=fixture.MANIFEST_DIGEST)
+        self.assertEqual(result["exit_code"], 17)
+        result, calls = self.run_mock(image_id=fixture.MANIFEST_DIGEST, swap_manifest_after_start=True)
+        self.assertIn("process-result", result)
+        self.assertIn("rm -f", calls)
+
     def test_fixed_programs_are_pinned_and_image_has_no_mutable_selector(self):
         self.assertEqual({k: sha256(v.encode()).hexdigest() for k, v in fixture._SCRIPTS.items()}, PINS)
         for case in PINS:
@@ -57,7 +92,7 @@ class PowerShellFixture(unittest.TestCase):
 
     def test_exact_docker_observation_rejects_policy_and_program_drift(self):
         doc = inspect("pipeline")
-        fixture._verify(doc, IDENTITY, NAME, fixture.IMAGE_ID, "pipeline")
+        fixture._verify(doc, IDENTITY, NAME, fixture.CONFIG_DIGEST, "pipeline")
         for section, key, replacement in [
             ("HostConfig", "ReadonlyRootfs", False), ("HostConfig", "NetworkMode", "host"),
             ("HostConfig", "Devices", [{"PathOnHost": "/dev/null"}]),
@@ -71,7 +106,7 @@ class PowerShellFixture(unittest.TestCase):
                 changed = copy.deepcopy(doc)
                 changed[section][key] = replacement
                 with self.assertRaises(fixture.SandboxUnavailable):
-                    fixture._verify(changed, IDENTITY, NAME, fixture.IMAGE_ID, "pipeline")
+                    fixture._verify(changed, IDENTITY, NAME, fixture.CONFIG_DIGEST, "pipeline")
 
     def test_unenrolled_or_mismatched_image_never_creates(self):
         with patch.object(fixture, "_docker", new_callable=AsyncMock) as docker:
@@ -86,7 +121,8 @@ class PowerShellFixture(unittest.TestCase):
             docker.assert_awaited_once()
             self.assertEqual(docker.await_args.args[1:4], ("image", "inspect", fixture.IMAGE))
 
-    def run_mock(self, *, alter_before=False, spoof_exit=None, leftovers=False, spoof_output=False):
+    def run_mock(self, *, alter_before=False, spoof_exit=None, leftovers=False, spoof_output=False,
+                 image_id=fixture.CONFIG_DIGEST, swap_manifest_after_start=False):
         case = "failure"
         calls = []
         name = None
@@ -101,9 +137,14 @@ class PowerShellFixture(unittest.TestCase):
             if args[0] == "inspect":
                 self.assertEqual(args[-1], IDENTITY)
                 doc = inspect(case, name)
+                if image_id == fixture.MANIFEST_DIGEST:
+                    doc["Image"] = image_id
+                    doc["ImageManifestDescriptor"] = manifest()
                 if alter_before:
                     doc["HostConfig"]["NetworkMode"] = "bridge"
                 if "start --attach" in calls:
+                    if swap_manifest_after_start:
+                        doc["ImageManifestDescriptor"]["digest"] = "sha256:" + "f" * 64
                     doc["State"] = {"ExitCode": 17 if spoof_exit is None else spoof_exit, "OOMKilled": False,
                                     "Status": "exited", "Running": False, "Error": ""}
                 return 0, json.dumps([doc]).encode()
@@ -120,7 +161,7 @@ class PowerShellFixture(unittest.TestCase):
 
         with patch.object(fixture, "_docker", side_effect=docker), patch.object(fixture, "socket_identity", return_value="bound"):
             try:
-                return asyncio.run(fixture._run(DOCKER, "bound", case)), calls
+                return asyncio.run(fixture._run(DOCKER, "bound", image_id, case)), calls
             except fixture.SandboxUnavailable as exc:
                 return str(exc), calls
 
@@ -155,6 +196,21 @@ class PowerShellFixture(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("XENTECK_RUN_POWERSHELL_DOCKER") == "1", "requires real pinned PowerShell Docker fixture")
 class DockerPowerShellFixture(unittest.TestCase):
+    def test_real_backend_binding_reports_exact_identity_model(self):
+        import shutil
+        import tempfile
+        executable = shutil.which("docker")
+        self.assertIsNotNone(executable)
+        with tempfile.TemporaryDirectory() as empty:
+            inspected = subprocess.run([executable, "--config", empty, "--host=unix://" + fixture._SOCKET,
+                                        "image", "inspect", fixture.IMAGE],
+                                       env={}, capture_output=True, timeout=10)
+        self.assertEqual(inspected.returncode, 0, "could not inspect pinned image")
+        data = fixture._object(inspected.returncode, inspected.stdout)
+        identity = fixture._local_image_id(data)
+        model = "config_digest" if identity == fixture.CONFIG_DIGEST else "manifest_digest"
+        print(f"Real Docker preloaded PowerShell identity verified: {model}")
+
     def test_real_closed_powershell_core_success_error_and_cleanup(self):
         command = [sys.executable, "-B", "-m", "xenteck.cli", "powershell-rehearsal", "--image", fixture.IMAGE]
         run = subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT / "src")),
@@ -162,6 +218,8 @@ class DockerPowerShellFixture(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         report = json.loads(run.stdout)
         self.assertEqual(report["image"], fixture.IMAGE)
+        self.assertIn(report["docker_identity"], ("config_digest", "manifest_digest"))
+        print(f"PowerShell fixture observed Docker {report['docker_identity']} identity")
         self.assertFalse(report["operator_script_execution_enabled"])
         self.assertFalse(report["native_windows_tested"])
         self.assertEqual(set(report["cases"]), set(PINS))

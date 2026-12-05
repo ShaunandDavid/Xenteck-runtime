@@ -14,8 +14,11 @@ from .execution_receipt import socket_identity
 from .project_tests import ProjectTests
 from .sandbox import SandboxUnavailable
 
-IMAGE = "mcr.microsoft.com/dotnet/sdk@sha256:ff4cfb62e462e1799984ddf29592e9ace7594fe66e1608367d358827653a5c54"
-IMAGE_ID = "sha256:d46de3aecf3bdddb4075d95f99ab52b024fa354aef74b66a6f7577173603b439"
+MANIFEST_DIGEST = "sha256:ff4cfb62e462e1799984ddf29592e9ace7594fe66e1608367d358827653a5c54"
+IMAGE = "mcr.microsoft.com/dotnet/sdk@" + MANIFEST_DIGEST
+_MANIFEST_TYPE = "application/vnd.docker.distribution.manifest.v2+json"
+_MANIFEST_BYTES = 2636
+CONFIG_DIGEST = "sha256:d46de3aecf3bdddb4075d95f99ab52b024fa354aef74b66a6f7577173603b439"
 VERSION = "7.6.10"
 _SOCKET = "/var/run/docker.sock"
 _ENTRY = "/usr/bin/pwsh"
@@ -102,6 +105,36 @@ def _create(base, name, case):
             *options, IMAGE, *_command(case)]
 
 
+def _exact_manifest(desc):
+    return (isinstance(desc, dict) and desc.get("digest") == MANIFEST_DIGEST
+            and desc.get("mediaType") == _MANIFEST_TYPE and desc.get("size") == _MANIFEST_BYTES)
+
+
+def _local_image_id(installed):
+    if (installed.get("Os"), installed.get("Architecture")) != ("linux", "amd64"):
+        raise SandboxUnavailable("pinned PowerShell image refused: platform")
+    repos = installed.get("RepoDigests")
+    if not isinstance(repos, list) or IMAGE not in repos:
+        raise SandboxUnavailable("pinned PowerShell image refused: registry-reference")
+    identifier = installed.get("Id")
+    desc = installed.get("Descriptor")
+    # Classic graphdriver identifies the config; containerd identifies its target manifest.
+    # Both hashes were enrolled from the same exact registry manifest.
+    if identifier == CONFIG_DIGEST and (desc is None or _exact_manifest(desc)):
+        return CONFIG_DIGEST
+    if identifier == MANIFEST_DIGEST and _exact_manifest(desc):
+        return MANIFEST_DIGEST
+    raise SandboxUnavailable("pinned PowerShell image refused: content-identity")
+
+
+def _container_image(doc, image_id):
+    if doc.get("Image") != image_id:
+        return False
+    desc = doc.get("ImageManifestDescriptor")
+    return ((image_id == CONFIG_DIGEST and desc is None)
+            or (image_id in (CONFIG_DIGEST, MANIFEST_DIGEST) and _exact_manifest(desc)))
+
+
 def _verify(doc, identity, name, image_id, case):
     try:
         cfg, host, state = (doc[k] for k in ("Config", "HostConfig", "State"))
@@ -109,7 +142,7 @@ def _verify(doc, identity, name, image_id, case):
         mounts = doc["Mounts"] or []
         limits = {(row["Name"], row["Soft"], row["Hard"]) for row in host["Ulimits"]}
         valid = (
-            doc["Id"] == identity and doc["Name"] == "/" + name and doc["Image"] == image_id
+            doc["Id"] == identity and doc["Name"] == "/" + name and _container_image(doc, image_id)
             and state["Status"] == "created" and state["Running"] is False
             and cfg["Image"] == IMAGE and cfg["User"] == "65534:65534" and cfg["WorkingDir"] == "/tmp"
             and cfg["Entrypoint"] == [_ENTRY] and cfg["Cmd"] == _command(case) and cfg["Labels"] == _LABELS
@@ -154,7 +187,7 @@ def _check_socket(endpoint):
         raise SandboxUnavailable("local Docker socket changed")
 
 
-async def _run(base, endpoint, case):
+async def _run(base, endpoint, image_id, case):
     name = "xenteck-pwsh-" + uuid4().hex
     _check_socket(endpoint)
     identity = ""
@@ -165,7 +198,7 @@ async def _run(base, endpoint, case):
             raise SandboxUnavailable("could not create the fixed PowerShell fixture")
         identity = candidate
         doc = _object(*await _docker(base, "inspect", "--type=container", identity, limit=32768))
-        _verify(doc, identity, name, IMAGE_ID, case)
+        _verify(doc, identity, name, image_id, case)
         _check_socket(endpoint)
         attached, raw = await _docker(base, "start", "--attach", identity, seconds=25)
         _check_socket(endpoint)
@@ -173,7 +206,7 @@ async def _run(base, endpoint, case):
         state = after.get("State") or {}
         exit_code, wanted = _EXPECT[case]
         # Docker attach may return the process status; inspect is the separate exit witness.
-        if (after.get("Id") != identity or after.get("Image") != IMAGE_ID or state.get("Status") != "exited"
+        if (after.get("Id") != identity or not _container_image(after, image_id) or state.get("Status") != "exited"
                 or state.get("Running") is not False or state.get("OOMKilled") is not False or state.get("Error")
                 or type(state.get("ExitCode")) is not int or state["ExitCode"] != exit_code
                 or attached not in (0, exit_code)):
@@ -207,11 +240,11 @@ async def qualify(image, executable):
     with tempfile.TemporaryDirectory(prefix="xt-pwsh-docker-config-") as empty:
         base = [executable, "--config", empty, "--host=unix://" + _SOCKET]
         installed = _object(*await _docker(base, "image", "inspect", image, limit=32768))
-        if (installed.get("Id") != IMAGE_ID or installed.get("Os") != "linux"
-                or installed.get("Architecture") != "amd64" or IMAGE not in (installed.get("RepoDigests") or [])):
-            raise SandboxUnavailable("the exact Linux PowerShell image is not preloaded by digest")
-        cases = {case: await _run(base, endpoint, case) for case in _EXPECT}
+        image_id = _local_image_id(installed)
+        cases = {case: await _run(base, endpoint, image_id, case) for case in _EXPECT}
+    identity_model = "config_digest" if image_id == CONFIG_DIGEST else "manifest_digest"
     return {"status": "fixed_powershell_linux_fixture", "image": IMAGE, "cases": cases,
+            "docker_identity": identity_model,
             "operator_script_execution_enabled": False, "native_windows_tested": False}
 
 
