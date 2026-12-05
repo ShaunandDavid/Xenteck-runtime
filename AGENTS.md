@@ -112,3 +112,5 @@ Cockpit source navigation is local operator review. Trigger search and exact lin
 Materialized candidate check is read-only, operator-only, and must reconstruct expectations from the original exact review plus selected committed baseline. Trust neither the candidate manifest alone nor an unselected checkout path. Do not turn this check into permission to execute or apply.
 
 Candidate test preview must start from the exact verified private candidate and validate the independently captured runner input hashes and workspace identity. It is not an approval, does not inspect the Docker daemon, and must not execute any file.
+
+The Git-to-test approval witness uses synthetic Git bytes and one fixed unit test. The preview must stay non-executing, and the isolated runner must fail closed on a stale pin before backend access.

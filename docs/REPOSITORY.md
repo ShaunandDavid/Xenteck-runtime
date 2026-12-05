@@ -159,3 +159,10 @@ certify the image is available, approve tests or run anything. Review it
 separately before using the existing runner with the same private workspace,
 exact file selection, image and timeout. Leave `--timeout` omitted in both
 commands or specify it in both.
+
+The Linux Docker CI witness generates a disposable Git repo with one ordinary
+unit test and a reviewed one-line repair. A fresh preview process emits the
+snapshot, and a separate, explicit runner invocation verifies it and runs the
+test in the pinned local image. The witness also checks that unchanged bytes
+reach backend preflight while a changed file is refused before backend access.
+No developer repo or credential is involved.

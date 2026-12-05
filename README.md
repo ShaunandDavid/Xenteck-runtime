@@ -104,3 +104,4 @@ The terminal cockpit's [Source tab](docs/CODING.md#review-imports-in-the-termina
 [Recheck a materialized Git candidate](docs/REPOSITORY.md#check-a-materialized-candidate-after-reopening-it) against the original review without printing source text or changing Git.
 
 [Preview isolated Python tests for a verified Git candidate](docs/REPOSITORY.md#preview-isolated-python-tests-against-a-verified-candidate) without starting Docker or running code.
+The operator reviews that snapshot separately before running the selected files in the existing pinned container.

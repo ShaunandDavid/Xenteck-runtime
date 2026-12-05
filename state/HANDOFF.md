@@ -213,3 +213,8 @@ Exact terminal cockpit CI 47478152391 passed all five jobs. New check-candidate 
 
 
 Exact Git candidate reconciliation CI 47479836733 passed all five jobs. The preview now produces an existing runner-compatible test digest without executing anything. Next: an independent real Docker invocation on synthetic candidate tests plus changed-candidate denial, using the explicit exact review path.
+
+
+## Reviewed Git candidate test execution witness
+
+Candidate preview push CI 47481345928 passed all five jobs and all four preview cases. Added an opt-in real Docker witness for one generated candidate and one ordinary Python test. It uses independent preview and runner CLI processes, confirms unchanged bytes reach preflight and changed bytes stop earlier, and preserves the original Git HEAD, index, files, and review artifact. Do not count the Docker case without the exact sandbox job evidence. Next: improve named connector discovery and review offline without new credentials or connectivity.

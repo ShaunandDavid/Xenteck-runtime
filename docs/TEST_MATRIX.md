@@ -479,3 +479,10 @@ and no execution. Controls cover unselected/escaping/non-Python paths,
 duplicate or missing test selections, changed bytes after candidate verification,
 and a replaced workspace with identical bytes. Results omit source and paths
 outside the candidate.
+
+Candidate test handoff: the previous exact push (47481345928) passed all five
+jobs, and all four candidate preview cases ran in the test job. The Docker
+witness is a separate opt-in check: it must report one passing real test on
+the reviewed candidate, reject drift before backend preflight, and leave the
+source Git HEAD, index, working files, and review artifact unchanged. Local
+discovery skips the Docker witness without a configured pinned image.

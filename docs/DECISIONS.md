@@ -325,3 +325,8 @@ X05 test handoff: reuse the isolated runner's exact preview function and compare
 its capture with the independently reconciled Git candidate. Return the same
 snapshot pin for separate review rather than introducing a second launcher,
 an implicit execution approval, or a new backend contract.
+
+Exercise the existing Git-to-test handoff in the sandbox job without adding
+another launcher. Intentionally unavailable backend paths distinguish the
+stale approval error from backend preflight, with no container mutation
+required for the negative control.

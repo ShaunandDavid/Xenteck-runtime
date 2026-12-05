@@ -1,5 +1,6 @@
 """Connect real disposable Git review bytes to a non-executing test preview."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -111,3 +112,78 @@ class CandidateTestPreview(unittest.IsolatedAsyncioTestCase):
         with patch.object(ProjectTests, "snapshot", crossed):
             with self.assertRaisesRegex(RepositoryError, "changed before test snapshot"):
                 await preview_candidate_tests(self.repo, self.bundle, self.candidate, self.pin, PATHS, IMAGE)
+
+
+@unittest.skipUnless(GIT and os.environ.get("XENTECK_TEST_SANDBOX_IMAGE"),
+                     "requires local Git and opt-in pinned Docker image")
+class CandidateTestDocker(unittest.IsolatedAsyncioTestCase):
+    async def test_exact_review_handoff_runs_and_stale_approval_fails_before_backend(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, task, candidate, bundle = (root / p for p in ("source", "task", "candidate", "review.json"))
+            source.mkdir()
+            source_bytes = {
+                PATHS[0]: b"VALUE = 1\n",
+                PATHS[1]: (
+                    b"import unittest\nfrom src.value import VALUE\n\n"
+                    b"class ValueTest(unittest.TestCase):\n"
+                    b"    def test_reviewed_value(self):\n"
+                    b"        self.assertEqual(VALUE, 2)\n"
+                ),
+            }
+            for name, body in source_bytes.items():
+                path = source / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_bytes(body)
+            initialize(source)
+            head = git(source, "rev-parse", "HEAD")
+            index = (source / ".git/index").read_bytes()
+            repo = Repository(Workspace(source), GIT)
+            await prepare(repo, task, head.strip().decode(), PATHS)
+            (task / "workspace" / PATHS[0]).write_bytes(b"VALUE = 2\n")
+            pin = (await export_bundle(repo, task, bundle))["bundle_sha256"]
+            await materialize(repo, bundle, candidate, pin)
+            bundle_bytes = bundle.read_bytes()
+            image = os.environ["XENTECK_TEST_SANDBOX_IMAGE"]
+
+            def cli(module, *args):
+                return subprocess.run([sys.executable, "-m", module, *args],
+                                      capture_output=True, timeout=55)
+
+            preview = cli("xenteck.checkout", "--source", str(source), "--destination", str(candidate),
+                          "candidate-test-preview", "--expect", pin, "--image", image, "--timeout", "20",
+                          str(bundle), *PATHS)
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            reviewed = json.loads(preview.stdout)
+            self.assertIs(reviewed["authorizes_execution"], False)
+            workspace = candidate / "workspace"
+            runner = ("--workspace", str(workspace), "--image", image, "--timeout", "20",
+                      "--approve", reviewed["snapshot"])
+            actual = cli("xenteck.project_tests", *runner, *PATHS)
+            self.assertEqual(actual.returncode, 0, (actual.stderr, actual.stdout))
+            result = json.loads(actual.stdout)
+            self.assertEqual(result["snapshot"], reviewed["snapshot"])
+            self.assertEqual(result["exit_code"], 0)
+            self.assertIn("test_reviewed_value", result["output"])
+            self.assertRegex(result["output"], r"(?m)^Ran 1 test in ")
+            self.assertRegex(result["output"], r"(?m)^OK$")
+
+            # Both absent paths make backend contact impossible. Matching bytes
+            # must reach the ordinary backend preflight; drift must fail earlier.
+            missing = ("--docker", str(root / "no-docker"), "--socket", str(root / "no-socket"))
+            unavailable = cli("xenteck.project_tests", *runner, *missing, *PATHS)
+            self.assertEqual(unavailable.returncode, 2, unavailable.stderr)
+            self.assertIn(b"configured Docker socket is not available", unavailable.stderr)
+            (workspace / PATHS[0]).write_bytes(b"VALUE = 3\n")
+            denied = cli("xenteck.project_tests", *runner, *missing, *PATHS)
+            self.assertEqual(denied.returncode, 2, denied.stderr)
+            self.assertEqual(denied.stdout, b"")
+            self.assertIn(b"approval does not match this input snapshot; preview again", denied.stderr)
+            self.assertNotIn(b"configured Docker socket", denied.stderr)
+            self.assertEqual(bundle.read_bytes(), bundle_bytes)
+            self.assertEqual((source / ".git/index").read_bytes(), index)
+            self.assertEqual(git(source, "rev-parse", "HEAD"), head)
+            for name, body in source_bytes.items():
+                self.assertEqual((source / name).read_bytes(), body)
+
+        print("Real Docker passed one exact reviewed Git candidate test; stale approval refused before backend")

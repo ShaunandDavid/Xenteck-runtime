@@ -239,3 +239,8 @@ X05 candidate reconciliation checks the exact reviewed multi-file copy against i
 
 
 X05 candidate-to-test preview binds the exact verified private candidate and separately captured Python inputs to the existing isolated runner snapshot. No Docker contact or execution approval.
+
+
+### Candidate test acceptance evidence
+
+The operator candidate test preview passed all five jobs on its exact draft commit. A separate opt-in sandbox case now checks the exact reviewed candidate in the pinned Python runner, with stale-input refusal before backend preflight. No new network, execution, or approval surface; this is one dependency of the integrated release.

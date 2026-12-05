@@ -253,3 +253,8 @@ The candidate test preview joins the exact review to the existing test snapshot
 only after independent file hash and workspace checks. It does not grant a
 task scope, open the Docker socket, invoke project code or mark execution as
 authorized. The existing runner must still recapture the pin before any run.
+
+The opt-in approval witness executes only a generated ordinary test in the
+existing locked-down runner. The negative control uses absent backend paths
+and checks that drift stops before backend preflight. It is not evidence of
+production Vault authorization or permission to run an arbitrary checkout.
