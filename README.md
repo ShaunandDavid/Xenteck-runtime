@@ -105,3 +105,4 @@ The terminal cockpit's [Source tab](docs/CODING.md#review-imports-in-the-termina
 
 [Preview isolated Python tests for a verified Git candidate](docs/REPOSITORY.md#preview-isolated-python-tests-against-a-verified-candidate) without starting Docker or running code.
 The operator reviews that snapshot separately before running the selected files in the existing pinned container.
+The [curated MCP client](docs/MCP.md#enrolled-reference-discovery-on-paginated-peers) can find enrolled references on later catalog pages.

@@ -496,3 +496,13 @@ without credentials or sockets. Controls cover absent and empty storage,
 unsafe store aliases/modes, malformed records, symlinks, hard links, FIFO,
 oversize or nonprivate files, observed directory replacement and the fixed entry
 budget. Invalid entries do not suppress valid neighbors.
+
+Offline connector inventory verified: exact push 47485065497 passed all five
+jobs; the targeted socket-enabled connector suite ran all nine cases.
+
+Curated MCP pagination: five focused cases cover later matches, exact URI
+scope, no request for an unenrolled namespace, malformed/repeated/oversized
+cursors, bounded response and page counts, actual final-page absence, and
+unchanged read permission. The disposable SDK server runs on real child-process
+stdio and authenticated in-process Streamable HTTP. A distinct CI marker
+requires actual stdio execution.

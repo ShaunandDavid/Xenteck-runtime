@@ -223,3 +223,8 @@ Candidate preview push CI 47481345928 passed all five jobs and all four preview 
 ## Offline named connector inventory
 
 All five jobs on 47483100633 passed. The sandbox verified the exact reviewed candidate unit test in Docker and refused changed bytes before backend preflight. The offline inventory lists named profiles in one private store without exposing details or calling providers. Independent CLI tests cover restart, invalid profiles near healthy entries, forbidden entry types, incomplete inventory, and no network. Next: exact CI verification and bounded MCP reference discovery across multiple pages using disposable services only.
+
+
+## Bounded curated MCP reference pagination
+
+Offline connector inventory CI 47485065497 passed all five jobs and the nine targeted checks. The curated MCP client now inspects bounded later pages, filters by exact enrolled names and reports no partial absence on failure. Five focused cases include real subprocess stdio and authenticated in-process SDK HTTP. Check exact draft CI marker, then improve local terminal source navigation by connecting bounded lexical search to the existing exact-line review.

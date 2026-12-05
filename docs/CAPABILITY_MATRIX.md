@@ -62,3 +62,5 @@ Public docs and source inform these design choices. No competitor code was copie
 
 - **Integration-tested exact Git-to-test handoff:** sandbox job 145558398039 ran one candidate test with the pinned image; stale approval was refused before backend access. This evidence is specific to the generated reviewed workload.
 - **Fixture-tested operator connector inventory:** list locally enrolled names, types and profile validity with bounded private directory reads. This is not remote discovery, credential enrollment, or a health check.
+
+- **Integration-tested curated reference paging:** an independent stdio process and authenticated in-process Streamable HTTP return enrolled reference names from later pages; bounded incomplete discovery fails closed. No general dynamic tool or live shared brain access is added.

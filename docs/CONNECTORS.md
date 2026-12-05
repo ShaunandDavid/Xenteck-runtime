@@ -87,3 +87,8 @@ files; exceeding that limit or observing a directory change yields no partial
 rows, `complete: false`, and exit code 2. Choose a smaller private store or
 retry after changes stop. The result is not a filesystem snapshot or a service
 health report.
+
+For curated MCP peers that paginate their catalogs, `check NAME` looks on
+later pages for enrolled names. If the listing cannot finish within the
+supported limits, the check fails rather than reporting names missing from an
+incomplete listing. It still does not read resources or render prompts.

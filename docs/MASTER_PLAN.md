@@ -249,3 +249,8 @@ The operator candidate test preview passed all five jobs on its exact draft comm
 ### Offline connector setup review
 
 Named connector enrollment now has a local inventory of profile names, types and schema validity. Private directory reads are bounded; network health, credential checks, and provider access remain separate. Continue toward interoperable curated MCP discovery without broadening connector permissions.
+
+
+### Curated MCP interoperability
+
+The operator client follows bounded pagination for enrolled resources and prompts over its existing stdio and authenticated loopback transports. It cannot grant new access by discovery. No live connector integration or additional credentials are implied.

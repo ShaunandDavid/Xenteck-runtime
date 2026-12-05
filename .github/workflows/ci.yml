@@ -23,6 +23,12 @@ jobs:
             echo "Real offline speech check unavailable: system FFmpeg with libflite is not installed."
           fi
       - run: XENTECK_MCP_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_mcp_http.py -v
+      - name: Verify curated MCP pagination with a real stdio peer
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m unittest discover -s tests -p test_mcp_pagination.py -v | tee mcp-pagination.log
+          grep -Fqx 'Real MCP stdio followed enrolled resource and prompt pages without gaining read authority' mcp-pagination.log
+          rm mcp-pagination.log
       - run: XENTECK_SEARCH_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_search.py -v
       - run: XENTECK_CONNECTOR_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_connectors.py -v
       - name: Verify the reviewed OpenAPI GET against a real loopback service

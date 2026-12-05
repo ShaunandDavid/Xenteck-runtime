@@ -116,3 +116,5 @@ Candidate test preview must start from the exact verified private candidate and 
 The Git-to-test approval witness uses synthetic Git bytes and one fixed unit test. The preview must stay non-executing, and the isolated runner must fail closed on a stale pin before backend access.
 
 Keep operator connector inventory read-only and offline. Report only saved profile names, types and validity; never resolve credentials, probe providers, or report incomplete results as a complete inventory.
+
+Curated MCP discovery may follow bounded opaque cursors only in the already configured session. Keep partial/failed discovery separate from absence and never confer read, prompt or tool authority from listed metadata.

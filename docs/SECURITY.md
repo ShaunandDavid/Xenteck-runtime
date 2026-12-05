@@ -265,3 +265,8 @@ for its entries before reading eligible private regular files by pinned
 descriptor. It emits no endpoints, credentials, credential variable names,
 catalog details or raw content, and adds no task permission. Detected directory
 changes suppress results; this is not an atomic filesystem snapshot.
+
+Curated reference pagination returns enrolled names only. Opaque continuations
+are bounded, never logged or returned by discovery, and sent only back through
+the existing configured session. Invalid, repeated or excessive pagination
+fails without partial discovery. Listing is not authorization to fetch or run.

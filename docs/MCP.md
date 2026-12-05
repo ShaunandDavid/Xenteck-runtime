@@ -46,3 +46,13 @@ uv run --locked --extra mcp python -m xenteck.mcp_reference --registry /path/to/
 ```
 
 A consumer can only request enrolled names, even if a server advertises more. References are bounded UTF-8 and return provenance plus an `untrusted` marker; the client never interprets them as execution or approval. Programmatic `HttpReadPeer.reference()` performs the same bounded requests over explicitly configured authenticated loopback HTTP. This is a trusted local registry, not a marketplace, executable discovery service, OAuth provider or integration with an existing private brain.
+
+### Enrolled reference discovery on paginated peers
+
+The operator discovery client checks up to eight pages each for enrolled
+resources and prompts over its existing configured stdio or authenticated
+loopback transport. It may stop early once it finds all enrolled names in a
+namespace. An enrolled name is absent only after the corresponding listing
+ends; a malformed or repeated cursor, page limit, or request failure prevents
+partial results. Peer-supplied cursors remain internal. Unenrolled names,
+general tool discovery and access grants are not part of this operation.

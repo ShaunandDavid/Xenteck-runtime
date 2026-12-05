@@ -336,3 +336,8 @@ saved profile schema in one bounded private directory without invoking
 readiness checks or remote adapters. On Linux pin profile entries before
 opening validated regular files for I/O. Return no results on budget overflow
 or an observed directory change rather than listing an arbitrary subset.
+
+Use the locked SDK pagination parameters in the shared curated reference
+client so stdio and authenticated loopback apply the same page, response, and
+cursor limits. A fully exhausted listing can establish absence; an interrupted
+walk does not supply missing names. Keep the existing authority boundary.

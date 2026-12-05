@@ -12,12 +12,14 @@ from mcp.client.stdio import stdio_client
 from mcp.server.fastmcp.prompts.base import Prompt, PromptArgument
 from mcp.server.fastmcp.resources import FunctionResource
 from mcp.shared.exceptions import McpError
-from mcp.types import TextContent, TextResourceContents
+from mcp.types import PaginatedRequestParams, TextContent, TextResourceContents
 from pydantic import AnyUrl
 
 from .profiles import read_json
 
 LIMIT = 8192
+_MAX_DISCOVERY_PAGES = 8
+_MAX_CURSOR_BYTES = 512
 _ID = re.compile(r"[a-z][a-z0-9_-]{0,39}")
 _FIELD = re.compile(r"[a-z][a-z0-9_]{0,31}")
 _URI = "xenteck-reference://workspace/"
@@ -141,20 +143,39 @@ def validate_request(policy, operation, name=None, arguments=None):
         elif arguments is not None:
             raise ValueError("resource reads do not take template arguments")
 
+async def _discover(fetch, enrolled, identifiers):
+    if not enrolled:
+        return []
+    found, seen = set(), set()
+    params = None
+    for _ in range(_MAX_DISCOVERY_PAGES):
+        page = await fetch(params=params) if params is not None else await fetch()
+        _protocol_bound(page)
+        found.update(enrolled.intersection(identifiers(page)))
+        cursor = page.nextCursor
+        if cursor is None:
+            return sorted(found)
+        if (not isinstance(cursor, str) or not cursor or len(cursor.encode("utf-8")) > _MAX_CURSOR_BYTES
+                or any(ord(c) < 32 or ord(c) == 127 for c in cursor) or cursor in seen):
+            raise ValueError("invalid peer reference pagination cursor")
+        if found == enrolled:
+            return sorted(found)
+        seen.add(cursor)
+        params = PaginatedRequestParams(cursor=cursor)
+    raise ValueError("peer reference discovery exceeded its page limit")
+
+
 async def reference_request(session, policy, operation, name=None, arguments=None):
     validate_request(policy, operation, name, arguments)
     await session.initialize()
     if operation == "discover":
-        resources, prompts = [], []
-        if policy.resources:
-            listing = await session.list_resources()
-            _protocol_bound(listing)
-            resources = sorted(key for key in policy.resources
-                               if any(str(row.uri) == _URI + key for row in listing.resources))
-        if policy.prompts:
-            listing = await session.list_prompts()
-            _protocol_bound(listing)
-            prompts = sorted(key for key in policy.prompts if any(row.name == key for row in listing.prompts))
+        resource_uris = {_URI + name: name for name in policy.resources}
+        resources = await _discover(session.list_resources, policy.resources, lambda page: (
+            resource_uris.get(str(row.uri)) for row in page.resources
+        ))
+        prompts = await _discover(session.list_prompts, policy.prompts, lambda page: (
+            row.name for row in page.prompts
+        ))
         return {"resources": resources, "prompts": prompts}
     if operation == "read":
         uri = _URI + name
