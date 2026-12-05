@@ -78,6 +78,12 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_changed_paths.py -v | tee git-changed-paths.log
           grep -Fqx 'Real Git listed exact changed path statuses without exposing file contents or changing the checkout' git-changed-paths.log
           rm git-changed-paths.log
+      - name: Verify one pinned committed Git file preview
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_branch_file.py -v | tee git-branch-file.log
+          grep -Fqx 'Real Git previewed one pinned branch file without reading uncommitted content or changing the checkout' git-branch-file.log
+          rm git-branch-file.log
       - name: Verify explicit terminal repository review over real Git
         run: |
           set -euo pipefail

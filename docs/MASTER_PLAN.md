@@ -344,3 +344,5 @@ The terminal Test runs view now includes deliberate comparison of two saved priv
 An explicit opt-in terminal test recipe preview now shows the selected input paths and exact snapshot fingerprint for the original workspace without executing or authorizing anything.
 
 A private saved test recipe can now be compared offline with one explicitly selected prior receipt in the original workspace. It reveals only snapshot relation and saved state. This adds review capability, not execution, live status or approval.
+
+The read-only Git operator CLI now offers a one-file committed text preview between exact local branch tips. It verifies local blob bytes and never applies a patch or reads working copy content.

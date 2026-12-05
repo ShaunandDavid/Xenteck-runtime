@@ -344,3 +344,5 @@ Exact 47554742336 passed all five jobs including real terminal Git review. The o
 Exact 47556952983 passed all five jobs and four terminal receipt comparisons. Added the terminal's opt-in preview for a single private recipe bound to the original workspace. It preserves exact CLI fingerprint parity, discards replaced/stale results, and does not start a Docker process or execute anything. Seven focused CLI/Textual checks passed; locked regression found 569 tests, with 499 passed and 70 opt-in skips. Verify exact draft CI. This adds no approval authority or release acceptance.
 
 Exact predecessor CI 47559066325 passed all five jobs with five terminal recipe preview cases. The CLI now supports offline recipe-to-receipt comparison. Confirm exact CI and its unchanged-input witness; outstanding release requirements remain open.
+
+Exact predecessor CI 47562938456 passed all five jobs and the offline recipe comparison witness. Confirm the next exact run's dedicated Git branch-file checks; independent release blockers remain open.

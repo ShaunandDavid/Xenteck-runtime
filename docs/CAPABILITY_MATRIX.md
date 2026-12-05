@@ -181,3 +181,5 @@ installation.
   It is deliberately not run attestation or a release decision.
 
 - **Integration-tested terminal recipe preview:** exact push 47559066325 passed all five jobs and five focused Textual cases. **Fixture-tested offline recipe-to-receipt comparison:** select a private receipt explicitly and compare current recipe inputs against its recorded snapshot, without launching tests or observing Docker.
+
+- **Integration-tested offline recipe-to-receipt comparison:** exact push 47562938456 passed all five jobs and all five focused cases. **Integration-tested locally: pinned one-file Git preview** uses disposable real Git, checks committed content only, and keeps operator control separate from agent scope. Exact draft CI pending.

@@ -630,3 +630,7 @@ Keep execution and approval controls separate, and clear stale foreground result
 ## Offline recipe-to-receipt comparison
 
 Use the existing workspace-bound recipe fingerprint and inspect only the selected private start/result receipt. Report a mismatch as informational and distinguish incomplete from missing and corrupt. Do not extend the model or cockpit permissions.
+
+## Preview one pinned Git file
+
+Use literal tree entries, content-verified local blobs and a small in-process text diff. Keep content review separate from name-only inventory and from the model tools. Show mode-only and empty-file transitions explicitly, and never apply the preview.

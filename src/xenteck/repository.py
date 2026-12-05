@@ -2,7 +2,7 @@
 import argparse
 import asyncio
 from difflib import unified_diff
-from hashlib import sha256
+from hashlib import new as new_hash, sha256
 import json
 import os
 from pathlib import Path
@@ -19,6 +19,9 @@ _CONFLICT_PATH_LIMIT = 64
 _BRANCH_LIMIT = 64
 _COMPARE_LIMIT = 512
 _CHANGED_PATH_LIMIT = 128
+_BRANCH_TEXT_BYTES = 32_768
+_BRANCH_TEXT_LINES = 800
+_BRANCH_DIFF_BYTES = 12_288
 _PATH_STATUS = {b"A": "added", b"D": "deleted", b"M": "modified", b"T": "type_changed"}
 _LOCAL_HEADS = b"refs/heads/"
 _REF_NAME_BYTES = 240
@@ -410,6 +413,78 @@ class Repository:
             raise RepositoryError("selected path is not a regular tracked file")
         return mode, oid
 
+    def _gitdir_identity(self):
+        info = self.gitdir.lstat()
+        if not stat.S_ISDIR(info.st_mode):
+            raise RepositoryError("expected a real local Git directory")
+        return info.st_dev, info.st_ino
+
+    async def _branch_text(self, oid, oid_length):
+        algorithm = "sha1" if oid_length == 40 else "sha256"
+        data = await self._git("cat-file", "blob", oid, limit=_BRANCH_TEXT_BYTES, reject_diagnostics=True)
+        blob = b"blob " + str(len(data)).encode("ascii") + b"\0" + data
+        if new_hash(algorithm, blob).hexdigest() != oid:
+            raise RepositoryError("Git blob did not match its recorded identity")
+        try:
+            text = data.decode("utf-8", "strict")
+        except UnicodeDecodeError:
+            raise RepositoryError("selected file is not supported UTF-8 text") from None
+        if any(ch not in "\t\n" and not ch.isprintable() for ch in text):
+            raise RepositoryError("selected file is not supported UTF-8 text")
+        lines = text.splitlines(keepends=True)
+        if len(lines) > _BRANCH_TEXT_LINES:
+            raise RepositoryError("selected file exceeds the line limit")
+        return lines
+
+    @staticmethod
+    def _branch_preview(before, after):
+        # Native unified_diff omits the final LF for an unterminated source
+        # line; keep that distinction explicit and never slice through a row.
+        window, size = [], 0
+        for row in unified_diff(before, after, fromfile="left", tofile="right", n=2):
+            if not row.endswith("\n"):
+                row += "\n\\ No newline at end of file\n"
+            size += len(row.encode("utf-8"))
+            if size > _BRANCH_DIFF_BYTES:
+                return "".join(window), True
+            window.append(row)
+        return "".join(window), False
+
+    async def branch_file(self, left, right, left_tip, right_tip, path):
+        """Operator-only preview of one ordinary text path at two pinned local tips."""
+        if not _valid_path(path) or not path.isprintable():
+            raise RepositoryError("provide one confined printable repository-relative file path")
+        gitdir = self._gitdir_identity()
+        pair = await self._pinned_pair(left, right, left_tip, right_tip)
+        oid_length, _, _, left_tip, right_tip = pair
+        if self._gitdir_identity() != gitdir:
+            raise RepositoryError("Git directory changed during file review")
+        entries = []
+        for tip in (left_tip, right_tip):
+            raw = await self._git("ls-tree", "-z", tip, "--", path, reject_diagnostics=True)
+            entry = self._blob_id(raw, path, True)
+            entries.append(None if entry is None else (entry[0].decode("ascii"),
+                                                         self._required_oid(entry[1], oid_length)))
+        if not any(entries):
+            raise RepositoryError("selected file is absent at both branch tips")
+        old, new = entries
+        texts = {}
+        for entry in entries:
+            if entry is not None and entry[1] not in texts:
+                texts[entry[1]] = await self._branch_text(entry[1], oid_length)
+        before = texts[old[1]] if old else []
+        after = texts[new[1]] if new else []
+        preview, truncated = self._branch_preview(before, after)
+        if self._gitdir_identity() != gitdir or await self._verify_checkout() != oid_length:
+            raise RepositoryError("Git directory changed during file review")
+        await self._check_pinned_pair(*pair)
+        if self._gitdir_identity() != gitdir:
+            raise RepositoryError("Git directory changed during file review")
+        status = ("added" if old is None else "deleted" if new is None else "unchanged" if old == new else
+                  "mode_changed" if old[1] == new[1] else "modified")
+        return {"path": path, "status": status, "left_mode": old[0] if old else None,
+                "right_mode": new[0] if new else None, "preview": preview, "truncated": truncated}
+
     async def inspect(self, path):
         if not _valid_path(path):
             raise ValueError("provide one confined repository-relative file path")
@@ -463,12 +538,15 @@ def main(argv=None):
     for command, summary in (
         ("compare-branches", "Compare the ancestry of two exact local branch tips"),
         ("changed-paths", "List changed path metadata between two exact local branch tips"),
+        ("branch-file", "Preview one committed text file between two exact local branch tips"),
     ):
         compare = commands.add_parser(command, help=summary)
         compare.add_argument("left")
         compare.add_argument("right")
         compare.add_argument("--left-tip", required=True, metavar="OID")
         compare.add_argument("--right-tip", required=True, metavar="OID")
+        if command == "branch-file":
+            compare.add_argument("path")
     commands.add_parser("conflicts", help="List unmerged index paths and stages without reading file contents")
     commands.add_parser("inspect").add_argument("path")
     args = parser.parse_args(argv)
@@ -478,6 +556,8 @@ def main(argv=None):
         repo = Repository(Workspace(args.workspace), args.git)
         if args.command == "inspect":
             operation = repo.inspect(args.path)
+        elif args.command == "branch-file":
+            operation = repo.branch_file(args.left, args.right, args.left_tip, args.right_tip, args.path)
         elif args.command in {"compare-branches", "changed-paths"}:
             read_pair = repo.compare_branches if args.command == "compare-branches" else repo.changed_paths
             operation = read_pair(args.left, args.right, args.left_tip, args.right_tip)

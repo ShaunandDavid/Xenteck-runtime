@@ -63,6 +63,25 @@ records (including omissions), Git diagnostics, or over 64 KiB of output
 without showing a partial list. It does not read out file contents or change
 the checkout. An empty visible list with omissions is not an unchanged tree. The [opt-in terminal Repository tab](TERMINAL.md#review-local-git-paths) uses the same reader.
 
+## Preview one committed text file
+
+Choose one repository-relative path after listing its metadata. Use the same
+two local branch names and their full pins:
+
+```bash
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout \
+  branch-file main review/pricing --left-tip "$LEFT_OID" --right-tip "$RIGHT_OID" -- src/prices.py
+```
+
+The JSON result distinguishes added, deleted, modified, mode-only and unchanged
+files. It previews only committed text on the two selected tips, not staged
+or unstaged bytes. A missing path on just one side can be an addition or
+deletion; directories, links, protected paths and unsupported text are refused.
+Only ordinary UTF-8 text with LF lines, up to 32 KiB and 800 lines per side, is
+accepted. Preview rows are capped at 12 KiB of UTF-8 text before JSON escaping;
+`truncated` marks a partial preview. It is private review output, never an
+applyable patch or an instruction, and does not extend agent Git tools.
+
 ## Work on a separate task copy
 
 Use an exact commit ID from the source checkout's current HEAD and list the selected files:

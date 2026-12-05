@@ -217,3 +217,5 @@ Exact 47554742336 passed five jobs and the real terminal Repository witness. Add
 Exact 47556952983 passed all five jobs including the four offline receipt comparison cases. Added a deliberate terminal preview for one private recipe, with existing snapshot parity and no execution. Verify the exact draft CI witness; independent Vault and physical device gates remain open.
 
 Exact 47559066325 passed five jobs and confirmed the terminal preview witness. Added the explicit CLI recipe-to-receipt comparison for comparing current recipe inputs to a previous run without revealing private metadata or contacting a backend. Verify its dedicated exact draft CI witness.
+
+Exact 47562938456 passed all five jobs and the offline recipe-to-receipt witness. Added an operator-only branch-file preview over exact local pinned commits; verify the real Git case and unchanged-checkout witness on exact CI.

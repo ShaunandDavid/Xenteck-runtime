@@ -196,3 +196,5 @@ Compare terminal receipts only after explicit selection of two distinct names fr
 Terminal recipe preview is operator-only for one configured absolute private recipe and the original cockpit workspace. Do not resolve a recorded foreign workspace, read on navigation/refresh, display source contents or turn a fingerprint into an approval.
 
 Recipe-to-receipt CLI comparison must require an explicit original workspace and one private named receipt. Output only saved state and snapshot relation; never authorize a run or inspect a daemon.
+
+The operator branch-file preview selects exactly one ordinary committed text path at two exact local branch pins. Reject protected paths and unsupported objects; do not read index or worktree content, run diff drivers, apply output or enroll a tool.

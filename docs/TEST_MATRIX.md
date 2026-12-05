@@ -835,3 +835,7 @@ discarded in-flight results and disabled controls by default.
 ## Offline recipe-to-receipt comparison
 
 Five local cases exercise independently reopened CLI output and unchanged artifacts, input drift, incomplete/missing/corrupt records, unsafe workspace and selector refusal, metadata mutation, and receipt-store replacement. The command emits no identities or source and opens no subprocess or network connection. Terminal recipe preview: exact CI 47559066325 passed all five jobs and five focused Textual cases.
+
+## One committed file between pinned local branches
+
+Six disposable real Git tests cover exact namespace and literal path, ignored staged and unstaged bytes, add/delete/mode/empty, source and preview budgets, missing or unsafe objects/text, stale tip and integrity refusal, SHA-256 repositories and unchanged checkout evidence. Exact 47562938456 passed all five jobs including the offline recipe comparison.
