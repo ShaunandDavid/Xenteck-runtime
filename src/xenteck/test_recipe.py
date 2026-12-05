@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import stat
 
+from .execution_receipt import receipt_store_identity, selected_receipt_snapshot, validate_receipt_name
 from .private_artifact import publish
 from .workspace import Workspace
 
@@ -99,6 +100,22 @@ async def preview_bound_recipe(path, workspace, identity):
             "image_digest": manifest["image"].split("@", 1)[1], "snapshot": digest}
 
 
+async def compare_recipe_receipt(path, workspace, store, name):
+    """Compare a current confined preview with metadata from an explicit prior run."""
+    validate_receipt_name(name)
+    store = Path(store)
+    _outside_workspace(store, workspace)
+    identity = workspace.identity()
+    store_identity = receipt_store_identity(store)
+    current = await preview_bound_recipe(path, workspace, identity)
+    state, recorded = selected_receipt_snapshot(store, name, store_identity)
+    if workspace.identity() != identity:
+        raise ValueError("workspace changed during comparison")
+    relation = ("unknown" if recorded is None else
+                "same_snapshot" if recorded == current["snapshot"] else "different_snapshot")
+    return {"receipt_state": state, "snapshot_relation": relation}
+
+
 def main(argv, *, runner_type, launch):
     parser = argparse.ArgumentParser(prog="xenteck project-tests recipe", description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
@@ -110,6 +127,12 @@ def main(argv, *, runner_type, launch):
     create.add_argument("paths", nargs="+")
     preview = commands.add_parser("preview", help="Compute a fresh approval fingerprint")
     preview.add_argument("recipe")
+    compare = commands.add_parser(
+        "compare-receipt", help="Compare current inputs with one earlier private test receipt, offline")
+    compare.add_argument("recipe")
+    compare.add_argument("--workspace", required=True)
+    compare.add_argument("--store", required=True)
+    compare.add_argument("--receipt", required=True)
     run = commands.add_parser("run", help="Run a snapshot that has been separately approved")
     run.add_argument("recipe")
     run.add_argument("--approve", required=True, metavar="SNAPSHOT_SHA256")
@@ -118,6 +141,16 @@ def main(argv, *, runner_type, launch):
     run.add_argument("--docker", help="Explicit trusted Docker executable; never stored")
     run.add_argument("--socket", help="Explicit local Docker socket; never stored")
     args = parser.parse_args(argv)
+    if args.mode == "compare-receipt":
+        try:
+            if not Path(args.workspace).is_absolute():
+                raise ValueError("expected an absolute workspace")
+            result = asyncio.run(compare_recipe_receipt(
+                args.recipe, Workspace(args.workspace), args.store, args.receipt))
+        except (OSError, ValueError, RecursionError):
+            parser.exit(2, "Could not compare. Check the original workspace, private recipe and receipt selection.\n")
+        print(json.dumps(result, sort_keys=True))
+        return 0
     try:
         if args.mode == "create":
             path = _private_path(args.recipe)

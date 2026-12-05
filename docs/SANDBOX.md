@@ -92,6 +92,22 @@ uv run --locked xenteck project-tests verify-stream ~/xenteck-runs/run-001 ~/xen
 
 The verifier reads, but does not modify, either record. It checks the exact ordered decoded text, its byte count, the approved snapshot and terminal exit code. A failing test run can still have a matching stream; the command distinguishes those two results. Cancellation, errors, truncated streams, changed contents and missing terminal results are not verifiable. It never prints the captured output, asks Docker, or asserts that two identical streams came from the same invocation. Don't publish either record.
 
+### Compare a saved recipe with a receipt
+
+```sh
+xenteck project-tests recipe compare-receipt /private/operator/xenteck-python.json \
+  --workspace /path/to/original/workspace --store /private/operator/receipts --receipt run-001
+```
+
+Supply the original workspace and the absolute paths of the private recipe and
+receipt store. Select one immediate receipt name. This offline command returns
+only `receipt_state` and `snapshot_relation`. A different snapshot is
+informational: it does not imply a failed run. An incomplete run, missing
+selection, and corrupt or unreadable record are distinct. A matching snapshot
+describes only the selected test inputs and options, not the rest of the
+workspace or what has changed since the comparison. No approval, replay,
+logs, or live status is available through this command.
+
 ## Review receipts offline
 
 Keep individual receipt directories under a dedicated operator-owned directory with mode 700, outside the workspace. List them without contacting Docker:

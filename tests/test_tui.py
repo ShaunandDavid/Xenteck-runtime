@@ -363,6 +363,11 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             self.assertIn("0 candidates", str(message.render()))
             directory = self.app.query_one("#import-directory", Input)
             directory.value = ".."
+            # Textual suppresses a repeated click during the button's active effect.
+            find = self.app.query_one("#find-importers", Button)
+            async with asyncio.timeout(2):
+                while find.has_class("-active"):
+                    await pilot.pause(0.02)
             await pilot.click("#find-importers")
             await pilot.pause()
             self.assertIn("confined workspace directory", str(message.render()))

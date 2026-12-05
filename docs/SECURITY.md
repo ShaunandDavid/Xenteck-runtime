@@ -496,3 +496,5 @@ original workspace and rechecks both identities during preview. It hashes
 only the existing selected project inputs and displays no source bytes,
 absolute source path, config or raw errors. It does not start a runtime or
 grant approval.
+
+Recipe-to-receipt comparison validates an immediate receipt name, keeps the store outside the workspace, and rechecks private directory and metadata identity around the selected read. It reads only start and result metadata and emits an allowlisted saved state and snapshot relation, not digests, source, logs, or live backend state. This is not attestation or evidence of current liveness.

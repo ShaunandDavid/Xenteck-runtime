@@ -38,8 +38,13 @@ def receipt_store_identity(path):
     return info.st_dev, info.st_ino
 
 
-def _read(directory, name):
-    with os.fdopen(os.open(directory / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+def _marker(info):
+    return info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _read(directory, name, *, dir_fd=None, observed=None):
+    entry = name if dir_fd is not None else directory / name
+    with os.fdopen(os.open(entry, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd), "rb") as stream:
         info = os.fstat(stream.fileno())
         if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
                 or info.st_uid != os.geteuid() or info.st_mode & 0o077):
@@ -47,6 +52,8 @@ def _read(directory, name):
         data = stream.read(4097)
         if len(data) > 4096:
             raise ValueError("receipt exceeds its byte limit")
+        if observed is not None:
+            observed[name] = _marker(info)
     value = json.loads(data)
     if not isinstance(value, dict):
         raise ValueError("invalid receipt record")
@@ -104,14 +111,18 @@ class ExecutionReceipt:
 def read_receipt(path):
     directory = Path(path).absolute()
     _private_dir(directory)
-    start = _read(directory, "start.json")
+    return _decode_receipt(lambda name: _read(directory, name))
+
+
+def _decode_receipt(read):
+    start = read("start.json")
     if (set(start) != {"version", "run_id", "snapshot", "started_at"} or start.get("version") != 1
             or not _ID.fullmatch(str(start.get("run_id", "")))
             or not _HEX.fullmatch(str(start.get("snapshot", "")))
             or not isinstance(start["started_at"], str)):
         raise ValueError("invalid start receipt")
     try:
-        result = _read(directory, "result.json")
+        result = read("result.json")
     except FileNotFoundError:
         return start | {"state": "incomplete"}
     if (set(result) != {"run_id", "state", "exit_code", "ended_at",
@@ -149,6 +160,59 @@ def _review_row(root, name):
         _review_time(receipt["ended_at"])
         row.update(ended_at=receipt["ended_at"], exit_code=receipt["exit_code"])
     return started, row, receipt["snapshot"]
+
+
+def validate_receipt_name(name):
+    if not _RECEIPT_NAME.fullmatch(name):
+        raise ValueError("choose one immediate receipt name")
+
+
+def selected_receipt_snapshot(path, name, identity):
+    """Read only start/result from one named private record, with no backend observation."""
+    validate_receipt_name(name)
+    root = Path(path)
+    if receipt_store_identity(root) != identity:
+        raise ValueError("receipt store changed")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    store_fd = os.open(root, flags)
+    try:
+        info = os.fstat(store_fd)
+        if ((info.st_dev, info.st_ino) != identity or info.st_uid != os.geteuid()
+                or info.st_mode & 0o077):
+            raise ValueError("receipt store changed")
+        try:
+            directory_fd = os.open(name, flags, dir_fd=store_fd)
+        except FileNotFoundError:
+            result = ("missing", None)
+        except NotADirectoryError:
+            result = ("corrupt", None)
+        else:
+            try:
+                info = os.fstat(directory_fd)
+                observed = {}
+                if info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                    raise ValueError("invalid receipt directory")
+                record = _decode_receipt(
+                    lambda entry: _read(None, entry, dir_fd=directory_fd, observed=observed))
+                for entry, marker in observed.items():
+                    if _marker(os.stat(entry, dir_fd=directory_fd, follow_symlinks=False)) != marker:
+                        raise ValueError("receipt metadata changed")
+                if (_marker(os.stat(name, dir_fd=store_fd, follow_symlinks=False)) != _marker(info)
+                        or not isinstance(record["snapshot"], str) or not isinstance(record["run_id"], str)):
+                    raise ValueError("invalid receipt identity")
+                _review_time(record["started_at"])
+                if record["state"] != "incomplete":
+                    _review_time(record["ended_at"])
+                result = (record["state"], record["snapshot"])
+            except (OSError, ValueError, RecursionError):
+                result = ("corrupt", None)
+            finally:
+                os.close(directory_fd)
+        if receipt_store_identity(root) != identity:
+            raise ValueError("receipt store changed")
+        return result
+    finally:
+        os.close(store_fd)
 
 
 def compare_receipts(path, before, after):

@@ -831,3 +831,7 @@ Terminal recipe preview: five Textual cases drive real keyboard interactions
 and check exact CLI fingerprint parity, no subprocess, unchanged recipe/source
 and ledger, foreign workspace refusal, private file replacement mid-read,
 discarded in-flight results and disabled controls by default.
+
+## Offline recipe-to-receipt comparison
+
+Five local cases exercise independently reopened CLI output and unchanged artifacts, input drift, incomplete/missing/corrupt records, unsafe workspace and selector refusal, metadata mutation, and receipt-store replacement. The command emits no identities or source and opens no subprocess or network connection. Terminal recipe preview: exact CI 47559066325 passed all five jobs and five focused Textual cases.

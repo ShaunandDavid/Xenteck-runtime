@@ -215,3 +215,5 @@ Exact 47552665081 passed every job and the real pinned changed-path witness. Add
 Exact 47554742336 passed five jobs and the real terminal Repository witness. Added explicit offline comparison of two displayed test receipts in the existing opt-in tab. Confirm exact draft CI; no execution, logs or live backend observation was added.
 
 Exact 47556952983 passed all five jobs including the four offline receipt comparison cases. Added a deliberate terminal preview for one private recipe, with existing snapshot parity and no execution. Verify the exact draft CI witness; independent Vault and physical device gates remain open.
+
+Exact 47559066325 passed five jobs and confirmed the terminal preview witness. Added the explicit CLI recipe-to-receipt comparison for comparing current recipe inputs to a previous run without revealing private metadata or contacting a backend. Verify its dedicated exact draft CI witness.

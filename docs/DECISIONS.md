@@ -626,3 +626,7 @@ Bind the configured file around the existing read-only snapshot calculation,
 reject a recorded foreign workspace before constructing it, and retain the
 recipe CLI's fingerprint encoding. Return only paths, timeout and fingerprints.
 Keep execution and approval controls separate, and clear stale foreground results.
+
+## Offline recipe-to-receipt comparison
+
+Use the existing workspace-bound recipe fingerprint and inspect only the selected private start/result receipt. Report a mismatch as informational and distinguish incomplete from missing and corrupt. Do not extend the model or cockpit permissions.

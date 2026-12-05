@@ -194,3 +194,5 @@ Keep the Repository terminal tab opt-in and bound to the cockpit workspace. Only
 Compare terminal receipts only after explicit selection of two distinct names from the current private inventory. Bind the store, clear stale selections/results on refresh, and show metadata without logs, backend observations, causal claims or execution rights.
 
 Terminal recipe preview is operator-only for one configured absolute private recipe and the original cockpit workspace. Do not resolve a recorded foreign workspace, read on navigation/refresh, display source contents or turn a fingerprint into an approval.
+
+Recipe-to-receipt CLI comparison must require an explicit original workspace and one private named receipt. Output only saved state and snapshot relation; never authorize a run or inspect a daemon.

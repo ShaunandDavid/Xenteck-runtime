@@ -342,3 +342,5 @@ An opt-in terminal Repository pane exposes the existing local Git branch and pin
 The terminal Test runs view now includes deliberate comparison of two saved private receipt summaries. It neither runs or observes tests nor exposes raw output or grants authority to rerun.
 
 An explicit opt-in terminal test recipe preview now shows the selected input paths and exact snapshot fingerprint for the original workspace without executing or authorizing anything.
+
+A private saved test recipe can now be compared offline with one explicitly selected prior receipt in the original workspace. It reveals only snapshot relation and saved state. This adds review capability, not execution, live status or approval.

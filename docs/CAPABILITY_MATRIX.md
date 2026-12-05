@@ -179,3 +179,5 @@ installation.
 - **Fixture-tested combined evidence review:** three pinned existing
   reports, known fixture cases, recomputed summaries and host blockers.
   It is deliberately not run attestation or a release decision.
+
+- **Integration-tested terminal recipe preview:** exact push 47559066325 passed all five jobs and five focused Textual cases. **Fixture-tested offline recipe-to-receipt comparison:** select a private receipt explicitly and compare current recipe inputs against its recorded snapshot, without launching tests or observing Docker.
