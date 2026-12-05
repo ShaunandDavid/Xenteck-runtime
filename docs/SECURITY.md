@@ -454,3 +454,9 @@ Terminal slash commands are a closed set of UI navigation actions in a
 separate modal field. They do not run tasks, open review payloads, authorize
 anything or enable an optional pane. The Review shortcut focuses the existing
 button; opening the proposal and recording a decision remain separate actions.
+
+Terminal history reads only saved task and latest queue summary fields for the
+original workspace on explicit Search or Next page. It does not read task
+payloads or lease data through the history query; results and cursors are
+discarded when filters change. Navigation and refresh do not invoke history.
+The local cursor is not a credential or permission to act on a task.

@@ -565,3 +565,11 @@ wire preview or verification to invocation.
 Use an F2 command field with exact slash verbs. Return focus to the selected
 view or control. Unknown input is cleared and not echoed, and no command can
 become a prompt, run something, open a protected proposal or decide a review.
+
+## Terminal task history
+
+Reuse the operator's workspace-bound keyset query with a private in-process
+cursor key and fixed ten-row pages. Only Search or Next page reads history; the
+panel checks the original workspace identity around each query. A new Search
+restarts pagination. Keep the quick selector and task actions separate rather
+than making summaries actionable or expanding periodically loaded history.

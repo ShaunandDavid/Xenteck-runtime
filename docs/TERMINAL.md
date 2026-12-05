@@ -25,6 +25,7 @@ stays separate, including any unfinished text.
 - `/help` lists the navigation commands available in this cockpit.
 - `/task`, `/audit` and `/queue` show the corresponding tab and focus
   its scroll area. `/source` focuses the source search field.
+- `/history` focuses the task ID filter without querying the history.
 - `/prompt` and `/select` focus the existing prompt and task selector.
 - `/review` focuses **Review** when it is available. A separate Enter opens
   the proposal; decisions still require their own action in the review screen.
@@ -34,6 +35,21 @@ stays separate, including any unfinished text.
 There are no arguments, shell commands or shortcuts to start, resume, approve,
 deny or cancel a task. Unknown commands show help without repeating the input.
 The command field will not open over an active review.
+
+## Search task history
+
+Open **History** or use `/history`. Filter by at least four lowercase
+hexadecimal characters of a task ID, exact profile, or state. Choose
+**Search** (or press Enter in either text field), then **Next page** as needed.
+Results are newest first, ten per page. A new Search starts at the first page.
+Editing filters clears the results until you search again; switching tabs,
+opening the view and F5 do not query history.
+
+Results show task ID, creation time (UTC), state, profile, turn count, and the
+latest saved queue state and attempt count for this workspace. The view never
+selects a task, opens a proposal, or shows prompts, results, or lease tokens.
+Use the separate task selector to act on a task. The history cursor lives only
+in this cockpit. Rows may change between pages; this is not an audit snapshot.
 
 ## Review isolated test runs
 

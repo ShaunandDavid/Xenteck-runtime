@@ -326,3 +326,5 @@ Operator connector setup now has stdio preview and exact input schema verificati
 Trusted operator SDK read_text may now require a reviewed input schema pin on the same authorized session. Bounded discovery and local argument snapshot do not change tool authority or server confinement.
 
 The local operator cockpit now has keyboard slash navigation in a separate modal. It moves focus without launching a task, granting a review or opening protected details.
+
+The local cockpit adds deliberate task history search and pagination over the existing read-only workspace query. Listing saved summaries neither opens tasks nor adds any tool, execution or Vault authority.

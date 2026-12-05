@@ -782,3 +782,15 @@ CI pending.
 view navigation and focus, unknown and disabled commands, no hidden source or
 workflow inspection, and separate review opening. Prompt, ledger events and
 workspace bytes remain unchanged. Exact draft CI pending.
+
+Terminal history: two real Textual/SQLite tests cover explicit keyboard search,
+consecutive keyboard advances across ten-row keyset pages with tied timestamps, profile/state/ID filters, foreign
+workspace exclusion, redacted invalid input, and workspace replacement.
+Navigation, refresh and filters never call the history query; results leave
+tasks and event records unchanged. The same tests are wired to the disposable
+PostgreSQL job; do not count that backend until exact CI passes.
+
+Regression checks also caught a transient keyboard focus loss when advancing a
+page and an intermittent focus transfer to a sibling control during slash
+navigation. Preserve the enabled Next button between pages and move focus
+directly after switching tabs, without invoking the target.

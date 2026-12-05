@@ -178,3 +178,5 @@ Tool contract review is deliberately stdio and operator-only. Keep one exact enr
 A pinned MCP read may only refine an existing explicitly allowed read_text call. Recheck the exact digest on the same scoped session, snapshot arguments, and preserve independent server workspace confinement.
 
 Keep cockpit slash commands in a separate deliberate navigation field. They must not submit a prompt, invoke task actions, inspect disabled panes or decide reviews.
+
+Cockpit task history is deliberate and workspace-bound. Keep searches and cursor advances explicit, invalidate cursor and display on filter change, and keep the view metadata-only and separate from task actions.

@@ -51,3 +51,7 @@ Only the configured server workspace is searched. This route never returns task
 instructions, audit payloads, answers, approval details or worker leases. No search
 state is stored in the browser. On PostgreSQL, apply the current schema migrations
 before opening the console.
+
+The [terminal cockpit History tab](TERMINAL.md#search-task-history) also supports
+explicit task ID, profile and state filters over the same workspace-scoped query.
+Its cursor is local to that cockpit; it does not select or resume tasks.

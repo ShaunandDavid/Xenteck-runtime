@@ -21,6 +21,7 @@ from .pending_panel import PendingReviewPanel, pending_observer
 from .python_navigation import python_importers
 from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
+from .tui_history import TaskHistoryPanel
 from .workspace import Workspace
 from .workflow_panel import WorkflowProgressPanel, workflow_observer
 
@@ -73,9 +74,12 @@ class ApprovalScreen(ModalScreen[str | None]):
 
 _COMMAND_TABS = {
     "/task": "task-tab", "/audit": "audit-tab", "/queue": "queue-tab",
-    "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
+    "/history": "history-tab", "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
 }
-_PANE_INPUTS = {"/source": "#import-module", "/workflows": "#workflow-id", "/pending": "#pending-task-id"}
+_PANE_INPUTS = {
+    "/history": "#history-prefix", "/source": "#import-module",
+    "/workflows": "#workflow-id", "/pending": "#pending-task-id",
+}
 _COMMAND_FOCUS = {"/prompt": "#prompt", "/select": "#tasks", "/review": "#review"}
 _OPTIONAL_GUIDE = {
     "/workflows": "Workflows is not enabled. Start the cockpit with --workflow-root.",
@@ -345,6 +349,8 @@ class Cockpit(App[None]):
                 if self.observe_pending is not None:
                     with TabPane("Pending review", id="pending-tab"):
                         yield PendingReviewPanel(self.observe_pending)
+                with TabPane("History", id="history-tab"):
+                    yield TaskHistoryPanel(self.ledger, self.workspace, self.engine.workspace)
                 with TabPane("Source", id="source-tab"):
                     yield SourceReview(self.workspace, self.engine.workspace)
         yield Footer()
@@ -573,14 +579,18 @@ class Cockpit(App[None]):
             if not self.query(f"#{pane}"):
                 return
             panels = self.query_one("#panels", TabbedContent)
-            panels.active = pane
-            # After the tab switches, put the keyboard where the operator can
-            # act next, but do not invoke the target control.
+            screen = self.screen
+            # Release the old pane's focus before hiding it. Textual can
+            # otherwise move that focus to a sibling during layout and race a
+            # deferred focus request after the slash modal closes.
+            if panels.active != pane:
+                screen.set_focus(None)
+                panels.active = pane
             if field := _PANE_INPUTS.get(command):
                 target = self.query_one(field, Input)
             else:
                 target = self.query_one(f"#{pane}", TabPane).query_one(VerticalScroll)
-            self.call_after_refresh(target.focus)
+            screen.set_focus(target)
         elif command in _COMMAND_FOCUS:
             target = self.query_one(_COMMAND_FOCUS[command])
             if target.disabled:
