@@ -198,3 +198,6 @@ Exact vector CI 47470340597 passed all five jobs and all six cases. Pricing and 
 
 
 Exact source-to-test CI 47471694041 passed all five jobs and the real Docker pricing/shipping controls. New Bash PTY observer separately reports created, running, exited, not listed, or unknown from a private exact binding. Verify the new sandbox CI. Next milestone: exact private lifecycle evidence, independent of general reconnect or execution authority.
+
+
+Exact Bash observer CI 47473000090 passed all five jobs and real four-state observation. Optional private two-turn terminal history reopens offline without raw terminal data. Verify the new sandbox witness and prioritize the next practical operator path beyond fixed rehearsals without expanding external privilege.

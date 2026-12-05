@@ -226,3 +226,9 @@ It validates the fixed fixture config and socket identity, returns no backend
 details or terminal streams, and treats a missing listing as unconfirmed
 completion. It is not an OS privilege separation mechanism or a reconnect
 capability; normal operator permission to the local Docker socket still applies.
+
+The opt-in PTY history is private bounded fixture metadata. It stores no
+terminal records, PIDs, container identities, image identities, paths or
+credentials. A canonical hash chain detects crossed or missing intermediate
+records on offline reopen, not coordinated same-owner rewriting, removal of
+a suffix, or storage power loss. Historical status grants no live authority.

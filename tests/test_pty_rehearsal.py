@@ -208,8 +208,20 @@ class PTYObserver(unittest.IsolatedAsyncioTestCase):
 class DockerPTY(unittest.TestCase):
     def test_real_pinned_docker_observes_state_denials_and_verified_cleanup(self):
         self.assertTrue(shutil.which("docker"), "Docker fixture was enabled but the CLI is unavailable")
-        result = subprocess.run([sys.executable, "-m", "xenteck.pty_rehearsal", "--image", LIVE, "--observe-lifecycle"],
-                                capture_output=True, text=True, timeout=90)
+        with tempfile.TemporaryDirectory() as private:
+            directory = str(Path(private) / "lifecycle")
+            result = subprocess.run([
+                sys.executable, "-m", "xenteck.pty_rehearsal", "--image", LIVE, "--evidence-directory", directory,
+            ], capture_output=True, text=True, timeout=90)
+            if result.returncode == 0:
+                reopened = subprocess.run([
+                    sys.executable, "-m", "xenteck.pty_rehearsal", "--read-evidence", directory,
+                ], capture_output=True, text=True, timeout=8)
+                self.assertEqual(reopened.returncode, 0, reopened.stderr)
+                self.assertEqual(json.loads(reopened.stdout), {
+                    "state": "verified", "historical_only": True, "outcome": "state_preserved",
+                    "observations": ["created", "running", "exited", "not_listed"],
+                })
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {
             "status":"isolated_bash_pty_fixture", "operator_shell_enabled":False,
@@ -223,3 +235,4 @@ class DockerPTY(unittest.TestCase):
         })
         print("Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers")
         print("Independent PTY observer verified created, running, exited and not listed without process control")
+        print("Independent process reopened the private two-turn PTY lifecycle evidence after cleanup")

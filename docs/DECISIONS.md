@@ -299,3 +299,9 @@ X05 PTY observation: keep one temporary private fixture binding and derive
 status from the exact backend rather than inferring it from terminal output or
 a receipt. Independent clients get only a small status vocabulary and never
 control the session. A successful empty listing is not an exit receipt.
+
+X05 PTY lifecycle evidence: write a small fixed sequence plus an explicit owner
+result after independent observation and cleanup. Reopen offline using a
+canonical predecessor digest, never infer completion from an absent container
+or use history to gain authority. Keep the live binding process and raw
+terminal records outside this artifact.

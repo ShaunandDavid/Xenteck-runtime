@@ -102,3 +102,5 @@ Code-vector ranking is an offline operator fixture. Validate each explicitly bou
 The coding rehearsal must verify whole-file source pins before staging edits and compare exact reviewed candidate bytes before the isolated runner. Treat static imports and unresolved reads as fixture observations, not a resolved project dependency graph.
 
 PTY status observation is fixture-only and read-only. Use the exact local socket, full container and image identities, and fixed isolation policy. Report missing or unknown separately; an observation is never authority to attach, signal, or run anything.
+
+PTY lifecycle evidence is private history from the fixed fixture. Publish each bounded record once, verify the exact ordered prefix on reopen, and never treat a hash chain as a signature, a live status, or permission to resume a process.

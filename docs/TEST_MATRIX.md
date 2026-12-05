@@ -453,3 +453,8 @@ unknown on socket drift and lookalikes, not-listed vs daemon error, and refusal
 of public, linked or malformed private records before Docker. The real Docker
 job requires four independent status observations during the existing fixed
 two-turn scenario and still requires verified cleanup of all four fixtures.
+
+PTY lifecycle history: separate offline CLI invocations reopen every contiguous
+phase prefix and the final owner result. Controls reject crossed/gapped, linked
+and public history, wrong outcome and duplicate publication. Pinned Docker CI
+reopens the private proof after the actual two-turn fixture and cleanup.

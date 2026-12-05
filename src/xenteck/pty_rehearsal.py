@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from .execution_receipt import _private_dir, _read, _write, socket_identity
 from .project_tests import ProjectTests
+from .pty_evidence import LifecycleEvidence, read_evidence
 from .sandbox import SandboxUnavailable
 
 _LIMIT = 4_096
@@ -296,7 +297,7 @@ async def _check_observer(directory, expected):
             await proc.wait()
 
 
-async def _rehearse(base, socket, endpoint, image, image_id, scenario, observation_dir=None):
+async def _rehearse(base, socket, endpoint, image, image_id, scenario, observation_dir=None, evidence=None):
     name = "xenteck-pty-" + uuid4().hex
     identity = None
     states = []
@@ -309,6 +310,8 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     async def observe(state):
         await _check_observer(observation_dir, state)
         states.append(state)
+        if evidence is not None:
+            evidence.observed(state)
 
     try:
         async with asyncio.timeout(12):
@@ -354,12 +357,17 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     if observation_dir is not None:
         await observe("not_listed")
         summary["separate_client_states"] = states
-    return summary | {"container_removed": True}
+    result = summary | {"container_removed": True}
+    if evidence is not None:
+        evidence.finish(result)
+    return result
 
 
-async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False):
+async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False, evidence_directory=None):
     if not re.fullmatch(_IMAGE, image) or not Path(executable).is_absolute() or not Path(socket).is_absolute():
         raise ValueError("use a locally preloaded digest-pinned Python image and absolute Docker paths")
+    if evidence_directory is not None:
+        observe_lifecycle = True
     if observe_lifecycle and socket != _SOCKET:
         raise ValueError("the separate observer only uses the standard local Docker socket")
     try:
@@ -377,7 +385,8 @@ async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False)
         for scenario in _CASES:
             if observe_lifecycle and scenario == "two_turns":
                 with tempfile.TemporaryDirectory(prefix="xenteck-pty-binding-") as private:
-                    cases[scenario] = await _rehearse(base, socket, endpoint, image, image_id, scenario, Path(private))
+                    evidence = LifecycleEvidence(evidence_directory) if evidence_directory is not None else None
+                    cases[scenario] = await _rehearse(base, socket, endpoint, image, image_id, scenario, Path(private), evidence)
             else:
                 cases[scenario] = await _rehearse(base, socket, endpoint, image, image_id, scenario)
     return {"status": "isolated_bash_pty_fixture", "cases": cases, "operator_shell_enabled": False}
@@ -388,16 +397,26 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--image")
     mode.add_argument("--observe-session", help="Read private known fixture status with no process control")
+    mode.add_argument("--read-evidence", help="Reopen historical PTY evidence without Docker")
+    parser.add_argument("--evidence-directory", help="Write two-turn evidence to a fresh directory inside a private parent")
     parser.add_argument("--observe-lifecycle", action="store_true", help="Use a separate read-only fixture observer")
     args = parser.parse_args(argv)
-    if args.observe_lifecycle and not args.image:
-        parser.error("--observe-lifecycle requires --image")
+    if (args.observe_lifecycle or args.evidence_directory is not None) and not args.image:
+        parser.error("--observe-lifecycle and --evidence-directory require --image")
+    if args.read_evidence:
+        try:
+            result = read_evidence(args.read_evidence)
+        except (OSError, ValueError):
+            parser.exit(2, "Invalid or inaccessible private PTY lifecycle evidence.\n")
+        print(json.dumps(result, sort_keys=True))
+        return 0
     docker = shutil.which("docker")
     if not docker:
         parser.exit(2, "Local Docker is required for the fixed Bash PTY fixture.\n")
     try:
         result = ({"observed": asyncio.run(observe_session(args.observe_session, docker))}
-                  if args.observe_session else asyncio.run(qualify(args.image, docker, observe_lifecycle=args.observe_lifecycle)))
+                  if args.observe_session else asyncio.run(qualify(args.image, docker, observe_lifecycle=args.observe_lifecycle,
+                                       evidence_directory=args.evidence_directory)))
     except (SandboxUnavailable, OSError, TimeoutError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result, sort_keys=True))

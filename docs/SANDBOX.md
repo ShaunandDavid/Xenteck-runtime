@@ -337,3 +337,15 @@ image identities and fixed isolation configuration. If inspection fails,
 prove the session completed. A changed socket, replacement, malformed result
 or failed query returns `unknown`. The observation file does not confer Docker
 access. No attach, signal, command or live remote support is added.
+
+### Reopen private Bash fixture history offline
+
+Use the same fixture with `--evidence-directory /private-parent/new-run`.
+The parent must be a real private directory owned by the operator, and the
+child must not exist. This option enables the independent observer. Each
+verified phase is published once. After the normal two-turn protocol and
+verified cleanup, the owner adds a separate terminal outcome. Reopening
+with `--read-evidence /private-parent/new-run` needs no Docker and returns
+only a historical state, the observed phase prefix, and a verified outcome
+if the owner finished. An interrupted prefix stays incomplete even if its
+last observation is `not_listed`. Reopening does not resume anything.

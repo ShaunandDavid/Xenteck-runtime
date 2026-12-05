@@ -94,3 +94,5 @@ The terminal cockpit skips polling when its screen has closed, without changing 
 The [two-file coding rehearsal](docs/CODING.md#inspect-the-source-to-test-rehearsal-evidence) records the exact source sites and checks that isolated tests use the reviewed candidate.
 
 The [fixed Bash PTY rehearsal](docs/SANDBOX.md#observe-the-fixed-bash-session-from-a-second-process) can verify session status from a separate process without reconnecting or sending commands.
+
+The Bash fixture can also [save a private, offline-readable lifecycle history](docs/SANDBOX.md#reopen-private-bash-fixture-history-offline) without saving terminal output.

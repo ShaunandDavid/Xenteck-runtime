@@ -224,3 +224,6 @@ X05 now connects source-site discovery to reviewed two-file fixture changes and 
 
 
 X05 separate PTY status observes only the exact fixed Bash fixture. No general session, reconnection, signal handling, new credentials, or permission change.
+
+
+X05 fixed PTY lifecycle history distinguishes incomplete observations from a verified owner outcome on offline reopen. General execution sessions and independently authorized reconnect remain open.
