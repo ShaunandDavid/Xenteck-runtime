@@ -46,3 +46,10 @@ task filter does not reveal whether a missing task exists elsewhere.
 The result exposes only task ID, row-count categories and an observed
 worker lease flag. A live row is not a fresh proposal or signed grant:
 select and review the exact operation again through the trusted path.
+
+For an existing private SQLite store, the cockpit's
+`--show-pending-review` option adds a read-only **Pending review** tab.
+Inspect is deliberate and workspace-bound, with an optional exact task
+ID. This tab has no review or execute control. Reading the metadata
+does not change the separate existing Review flow. Terminal PostgreSQL
+operators can use the verified CLI lookup; the new panel is SQLite-only.

@@ -300,3 +300,5 @@ X01 advances terminal process management with a separate opt-in Bash background 
 Operator review adds a deliberately invoked, workspace-bound reminder for synthetic enrolled surfaces. Notice delivery is separate from proposal data, authentication, signatures, approval, and execution. Live Telegram/MCP delivery and production Vault remain release requirements.
 
 Add an operator-only local pending approval discovery surface: bounded exact workspace, live/expired/ambiguous approval-row evidence and active worker metadata. Keep proposal review, signed decisions, and production notification delivery separate.
+
+X11 adds optional local terminal visibility for pending approval metadata. Use the same exact read-only workspace snapshot as the CLI; no terminal control in the new panel grants or resumes work. The signed review path and production Vault requirements remain separate.

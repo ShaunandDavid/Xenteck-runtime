@@ -463,3 +463,11 @@ snapshot. Report ambiguity and expired/consumed/decided states explicitly.
 Do not read events simply to discover waiting tasks, and never turn one
 observed live row into permission or a claim that it is the exact latest
 proposal. Keep the existing signed proof and trusted review unchanged.
+
+### Keep terminal pending approval discovery deliberate
+
+Offer a separate opt-in metadata panel for the cockpit's existing
+private SQLite store, pinned by file and workspace identity. Do not add
+automatic lookup on mount, tab entry, F5, or interval refresh. Clear
+outdated results on selection changes and drop late results. Reuse the
+CLI observation contract instead of creating a new approval path.

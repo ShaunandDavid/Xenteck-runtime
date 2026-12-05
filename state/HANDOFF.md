@@ -286,3 +286,7 @@ Exact 47511950087 verified real Bash background owner flow and kept the prior fo
 ## Pending approval discovery
 
 Exact push 47513609844 verified four private mock notices on SQLite and real PostgreSQL and retained the signed review requirement. New operator CLI reads only one workspace and reports bounded row and worker categories without proposal data. Verify exact SQLite and native PostgreSQL tests. No live external transport or production approval authority is enabled.
+
+## Terminal pending approval discovery
+
+Exact push 47515190598 confirmed six SQLite and four native PostgreSQL private lookup cases. Added a separate opt-in terminal panel bound to the existing SQLite store, with explicit Inspect, fixed metadata, and stale-result suppression. Verify six targeted cases on the exact draft. PostgreSQL lookup remains available in the CLI; no authority is added.

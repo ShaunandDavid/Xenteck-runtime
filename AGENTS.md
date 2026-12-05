@@ -152,3 +152,5 @@ Run background PTY qualification only with the fixed generated child and private
 Keep review notice fixtures data-only and private. Use the exact enrolled workspace and fixed synthetic inbox. Never expose identifiers, proposal data or challenge material in a notification, and never promote a notice or its delivery into approval authority.
 
 Pending review lookup is a private operator observation for one explicit workspace. Never read or export event, proposal or challenge bodies through it. A matching row is not proof that the corresponding operation can run or a substitute for fresh review.
+
+The opt-in terminal Pending review panel may inspect only the pinned SQLite store and original workspace after an explicit Inspect click. Do not add implicit reads, proposal rendering, approval/resume actions or raw errors to this view.

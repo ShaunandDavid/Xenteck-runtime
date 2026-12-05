@@ -197,3 +197,11 @@ reports observed live, expired, decided, consumed and ambiguous approval
 rows, plus whether a worker had an active claim. It does not open the
 proposal, sign, approve or resume a task. A listed task still needs
 fresh review in the trusted operator interface.
+
+To see the same metadata in the terminal cockpit, start it with
+`--show-pending-review` and your existing private SQLite store. Open
+**Pending review** and select **Inspect**. Leave the task ID blank for
+the oldest twenty waiting tasks, or enter one exact ID to narrow it.
+Opening the tab or pressing F5 does not refresh this panel. It never
+opens a proposal or grants an approval. Use the CLI above for local
+PostgreSQL lookup.

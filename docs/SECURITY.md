@@ -376,3 +376,9 @@ workspace with read-only database access and ordinary SQLite WAL
 coordination. PostgreSQL uses an explicitly selected local Unix socket
 and a read-only transaction. Neither result changes runtime state or
 grants authority.
+
+The terminal Pending review view must be explicitly enabled and click
+to read; the cockpit's normal task refresh does not inspect its
+snapshot. It pins the SQLite file and workspace and renders only closed
+state labels and bounded metadata. No network, approval controls or
+new mutation path is enabled by this view.

@@ -677,3 +677,13 @@ edge, old/consumed/ambiguous/malformed approvals, active lease, stable cap,
 workspace separation and missing stores. SQLite bounds and no ledger-byte
 changes passed locally; four native PostgreSQL cases await exact draft CI.
 No approval or notice transport is used by the lookup.
+
+**Local pending review CLI:** exact push 47515190598 passed all five
+jobs. PostgreSQL job 145659043268 verified four native PostgreSQL and
+six SQLite lookups and retained existing notice and signed review cases.
+
+**Terminal pending review:** six local tests in `test_pending_panel.py`
+cover actual Textual interaction, no automatic reads, exact existing
+SQLite observation, no change to the held approval, distinct partial,
+ambiguous, empty and unavailable results, late selection suppression,
+and refusal of a changed or missing store. Exact draft CI pending.

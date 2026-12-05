@@ -17,6 +17,7 @@ from textual.widgets import Button, Checkbox, Footer, Header, Input, Select, Sta
 from .cli import build_runtime, status
 from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
+from .pending_panel import PendingReviewPanel, pending_observer
 from .python_navigation import python_importers
 from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
@@ -233,13 +234,14 @@ class Cockpit(App[None]):
     .details { padding: 0 1; }
     """
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
-                 receipt_store=None, observe_workflow=None):
+                 receipt_store=None, observe_workflow=None, observe_pending=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
         self.require_live_review = require_live_review
         self.receipt_store = Path(receipt_store) if receipt_store is not None else None
         self.observe_workflow = observe_workflow
+        self.observe_pending = observe_pending
         self.selected = None
         self.active = None
         self._task_options = None
@@ -275,6 +277,9 @@ class Cockpit(App[None]):
                 if self.observe_workflow is not None:
                     with TabPane("Workflows", id="workflow-tab"):
                         yield WorkflowProgressPanel(self.observe_workflow)
+                if self.observe_pending is not None:
+                    with TabPane("Pending review", id="pending-tab"):
+                        yield PendingReviewPanel(self.observe_pending)
                 with TabPane("Source", id="source-tab"):
                     yield SourceReview(self.workspace, self.engine.workspace)
         yield Footer()
@@ -512,7 +517,11 @@ def main(argv=None):
     parser.add_argument("--require-live-review", action="store_true", help="Require signed review for new tasks")
     parser.add_argument("--receipt-store", help="Opt into offline test receipts from an absolute private directory")
     parser.add_argument("--workflow-root", help="Opt into progress for an existing original graph root")
+    parser.add_argument("--show-pending-review", action="store_true",
+                        help="Opt into explicit pending review observations for an existing private SQLite store")
     args = parser.parse_args(argv)
+    if args.show_pending_review and args.postgres:
+        parser.error("--show-pending-review currently requires an existing SQLite store")
     try:
         workspace = Workspace(args.workspace)
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
@@ -520,10 +529,11 @@ def main(argv=None):
             raise ValueError("XENTECK_POSTGRES_DSN is required")
         observe = (workflow_observer(args.workflow_root, db_path=args.db, postgres_dsn=dsn)
                    if args.workflow_root is not None else None)
+        inspect_pending = (pending_observer(workspace, db_path=args.db) if args.show_pending_review else None)
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn)
         Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
-                observe_workflow=observe).run()
+                observe_workflow=observe, observe_pending=inspect_pending).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

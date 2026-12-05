@@ -133,3 +133,12 @@ installation.
   one workspace and reports observed approval-row/worker state without
   opening any proposal or challenge. SQLite controls passed locally;
   native PostgreSQL awaits exact CI.
+
+- **Integration-tested local pending review lookup:** exact CI 47515190598
+  passed all five jobs. Six SQLite cases and four native PostgreSQL cases
+  exercised workspace-scoped disclosure and a real waiting worker
+  without approving it.
+- **Fixture-tested terminal Pending review panel:** six local tests cover
+  opt-in visibility, real private SQLite inspection, no implicit reads,
+  redaction, changed selection, partial results and replaced/missing
+  stores. It is nonauthorizing and does not add a PostgreSQL panel.
