@@ -1,0 +1,236 @@
+"""Qualify only committed PowerShell Core fixtures in a preloaded Linux image."""
+
+import argparse
+import asyncio
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import shutil
+import tempfile
+from uuid import uuid4
+
+from .execution_receipt import socket_identity
+from .project_tests import ProjectTests
+from .sandbox import SandboxUnavailable
+
+IMAGE = "mcr.microsoft.com/dotnet/sdk@sha256:ff4cfb62e462e1799984ddf29592e9ace7594fe66e1608367d358827653a5c54"
+IMAGE_ID = "sha256:d46de3aecf3bdddb4075d95f99ab52b024fa354aef74b66a6f7577173603b439"
+VERSION = "7.6.10"
+_SOCKET = "/var/run/docker.sock"
+_ENTRY = "/usr/bin/pwsh"
+_NAME = re.compile(r"xenteck-pwsh-[a-f0-9]{32}")
+_ID = re.compile(r"[a-f0-9]{64}")
+_LABELS = {"org.opencontainers.image.version": "24.04", "org.xenteck.purpose": "fixed-pwsh-fixture"}
+_TMPFS = "rw,nosuid,nodev,noexec,size=32m,mode=1777"
+_MEM = 512 * 1024 * 1024
+_LIMITS = {("cpu", 15, 16), ("nofile", 256, 256), ("core", 0, 0)}
+_ENV = {
+    "HOME": "/tmp", "XDG_CACHE_HOME": "/tmp/.cache", "XDG_CONFIG_HOME": "/tmp/.config",
+    "XDG_DATA_HOME": "/tmp/.local/share", "DOTNET_CLI_HOME": "/tmp",
+    "DOTNET_EnableDiagnostics": "0", "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+    "POWERSHELL_TELEMETRY_OPTOUT": "1", "POWERSHELL_UPDATECHECK": "Off", "TERM": "dumb",
+}
+_IMAGE_ENV = {
+    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "APP_UID": "1654", "ASPNETCORE_HTTP_PORTS": "8080", "DOTNET_RUNNING_IN_CONTAINER": "true",
+    "DOTNET_VERSION": "10.0.15", "ASPNET_VERSION": "10.0.15", "DOTNET_GENERATE_ASPNET_CERTIFICATE": "false",
+    "DOTNET_NOLOGO": "true", "DOTNET_SDK_VERSION": "10.0.404", "DOTNET_USE_POLLING_FILE_WATCHER": "true",
+    "VSTEST_ARTIFACTS_BASE_DIRECTORY": "/tmp", "NUGET_XMLDOC_MODE": "skip",
+    "POWERSHELL_DISTRIBUTION_CHANNEL": "PSDocker-DotnetSDK-Ubuntu-24.04",
+}
+_HEADER = r"""
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$PSStyle.OutputRendering = 'PlainText'
+if (-not $IsLinux -or $PSVersionTable.PSEdition -ne 'Core' -or
+    $PSVersionTable.PSVersion.ToString() -cne '7.6.10') { exit 71 }
+$proc = [IO.File]::ReadAllText('/proc/self/status')
+if ($proc -notmatch '(?m)^NoNewPrivs:[\t ]+1$' -or
+    $proc -notmatch '(?m)^CapEff:[\t ]+0+$' -or
+    $proc -notmatch '(?m)^Uid:[\t ]+65534[\t ]+65534[\t ]+65534[\t ]+65534$' -or
+    $proc -notmatch '(?m)^Seccomp:[\t ]+2$') { exit 72 }
+"""
+_SCRIPTS = {
+    "pipeline": _HEADER + r"""
+$rows = '[{"name":"fern","amount":2},{"name":"ash","amount":4},{"name":"elm","amount":1}]' |
+    ConvertFrom-Json
+$kept = @($rows | Where-Object { $_.amount -ge 2 } | Sort-Object -Property name)
+[ordered]@{
+    outcome = 'pipeline_completed'
+    version = $PSVersionTable.PSVersion.ToString()
+    names = @($kept | ForEach-Object { $_.name })
+    total = [int]($kept | Measure-Object -Property amount -Sum).Sum
+} | ConvertTo-Json -Compress
+exit 0
+""",
+    "failure": _HEADER + r"""
+try {
+    Write-Error -ErrorId 'XenteckFixtureExpected' -Message 'Fixed control' -ErrorAction Stop
+    exit 73
+} catch {
+    if ($_.FullyQualifiedErrorId.Split(',')[0] -cne 'XenteckFixtureExpected') { exit 74 }
+    [ordered]@{outcome = 'observed_stop_error'; version = $PSVersionTable.PSVersion.ToString()} |
+        ConvertTo-Json -Compress
+    exit 17
+}
+""",
+}
+_EXPECT = {
+    "pipeline": (0, {"outcome": "pipeline_completed", "version": VERSION, "names": ["ash", "fern"], "total": 6}),
+    "failure": (17, {"outcome": "observed_stop_error", "version": VERSION}),
+}
+
+
+def _command(case):
+    if case not in _SCRIPTS:
+        raise ValueError("unknown fixed PowerShell case")
+    return ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", _SCRIPTS[case]]
+
+
+def _create(base, name, case):
+    if not _NAME.fullmatch(name):
+        raise ValueError("invalid generated PowerShell container name")
+    options = [part for key, value in _ENV.items() for part in ("--env", f"{key}={value}")]
+    return [*base, "create", "--name", name, "--pull=never", "--platform=linux/amd64",
+            "--label", "org.xenteck.purpose=" + _LABELS["org.xenteck.purpose"],
+            "--network=none", "--ipc=none", "--read-only", "--cap-drop=ALL",
+            "--security-opt=no-new-privileges", "--pids-limit=96", "--memory=512m", "--memory-swap=512m",
+            "--cpus=1", "--user=65534:65534", "--log-driver=none", "--no-healthcheck",
+            "--ulimit", "cpu=15:16", "--ulimit", "nofile=256:256", "--ulimit", "core=0:0",
+            "--workdir=/tmp", "--entrypoint=" + _ENTRY, "--tmpfs", "/tmp:" + _TMPFS,
+            *options, IMAGE, *_command(case)]
+
+
+def _verify(doc, identity, name, image_id, case):
+    try:
+        cfg, host, state = (doc[k] for k in ("Config", "HostConfig", "State"))
+        env = dict(row.split("=", 1) for row in cfg["Env"])
+        mounts = doc["Mounts"] or []
+        limits = {(row["Name"], row["Soft"], row["Hard"]) for row in host["Ulimits"]}
+        valid = (
+            doc["Id"] == identity and doc["Name"] == "/" + name and doc["Image"] == image_id
+            and state["Status"] == "created" and state["Running"] is False
+            and cfg["Image"] == IMAGE and cfg["User"] == "65534:65534" and cfg["WorkingDir"] == "/tmp"
+            and cfg["Entrypoint"] == [_ENTRY] and cfg["Cmd"] == _command(case) and cfg["Labels"] == _LABELS
+            and len(env) == len(cfg["Env"]) and env == (_IMAGE_ENV | _ENV)
+            and not any(cfg.get(k) for k in ("Volumes", "ExposedPorts", "OpenStdin", "Tty"))
+            and host["NetworkMode"] == "none" and host["IpcMode"] == "none" and host["ReadonlyRootfs"] is True
+            and host["Privileged"] is False and host["CapDrop"] == ["ALL"]
+            and host["SecurityOpt"] in (["no-new-privileges"], ["no-new-privileges:true"])
+            and host["PidsLimit"] == 96 and host["NanoCpus"] == 1_000_000_000
+            and host["Memory"] == host["MemorySwap"] == _MEM and host["PidMode"] in ("", "private")
+            and host["LogConfig"]["Type"] == "none" and host["Tmpfs"] == {"/tmp": _TMPFS} and limits == _LIMITS
+            and (not mounts or len(mounts) == 1 and mounts[0]["Type"] == "tmpfs"
+                 and mounts[0]["Destination"] == "/tmp" and not mounts[0].get("Source"))
+            and not any(host.get(k) for k in (
+                "Binds", "Mounts", "Devices", "DeviceRequests", "DeviceCgroupRules", "CapAdd",
+                "PortBindings", "PublishAllPorts", "Links", "VolumesFrom", "GroupAdd", "ExtraHosts",
+            ))
+        )
+    except (AttributeError, KeyError, TypeError, ValueError):
+        valid = False
+    if not valid:
+        raise SandboxUnavailable("PowerShell fixture container isolation did not match")
+
+
+async def _docker(base, *args, limit=4096, seconds=8):
+    async with asyncio.timeout(seconds):
+        return await ProjectTests.docker([*base, *args], limit)
+
+
+def _object(code, raw):
+    try:
+        value = json.loads(raw)
+        if code or not isinstance(value, list) or len(value) != 1 or not isinstance(value[0], dict):
+            raise ValueError()
+        return value[0]
+    except (UnicodeError, ValueError):
+        raise SandboxUnavailable("could not inspect the fixed PowerShell fixture") from None
+
+
+def _check_socket(endpoint):
+    if socket_identity(_SOCKET) != endpoint:
+        raise SandboxUnavailable("local Docker socket changed")
+
+
+async def _run(base, endpoint, case):
+    name = "xenteck-pwsh-" + uuid4().hex
+    _check_socket(endpoint)
+    identity = ""
+    try:
+        code, raw = await _docker([], *_create(base, name, case))
+        candidate = raw.decode("ascii", errors="replace").strip()
+        if code or not _ID.fullmatch(candidate):
+            raise SandboxUnavailable("could not create the fixed PowerShell fixture")
+        identity = candidate
+        doc = _object(*await _docker(base, "inspect", "--type=container", identity, limit=32768))
+        _verify(doc, identity, name, IMAGE_ID, case)
+        _check_socket(endpoint)
+        attached, raw = await _docker(base, "start", "--attach", identity, seconds=25)
+        _check_socket(endpoint)
+        after = _object(*await _docker(base, "inspect", "--type=container", identity, limit=32768))
+        state = after.get("State") or {}
+        exit_code, wanted = _EXPECT[case]
+        # Docker attach may return the process status; inspect is the separate exit witness.
+        if (after.get("Id") != identity or after.get("Image") != IMAGE_ID or state.get("Status") != "exited"
+                or state.get("Running") is not False or state.get("OOMKilled") is not False or state.get("Error")
+                or type(state.get("ExitCode")) is not int or state["ExitCode"] != exit_code
+                or attached not in (0, exit_code)):
+            observed = state.get("ExitCode")
+            reason = {71: "version", 72: "kernel-policy", 73: "stop-error", 74: "error-identity"}
+            stage = reason.get(observed, "process-result") if type(observed) is int else "process-result"
+            raise SandboxUnavailable(f"fixed PowerShell {case} failed: {stage}")
+        expected = json.dumps(wanted, separators=(",", ":")).encode("ascii")
+        if raw.removesuffix(b"\r\n").removesuffix(b"\n") != expected:
+            raise SandboxUnavailable(f"fixed PowerShell {case} failed: output-shape")
+        return {"exit_code": exit_code, "output": wanted,
+                "program_sha256": sha256(_SCRIPTS[case].encode()).hexdigest(), "container_removed": True}
+    finally:
+        _check_socket(endpoint)
+        if identity:
+            # Remove only the exact ID returned to this invocation.
+            await _docker(base, "rm", "-f", identity)
+        code, remaining = await _docker(base, "ps", "-aq", "--filter", f"name=^/{name}$")
+        if code or remaining.strip():
+            raise SandboxUnavailable("could not verify fixed PowerShell container removal")
+        if identity:
+            code, remaining = await _docker(base, "ps", "-aq", "--filter", f"id={identity}")
+            if code or remaining.strip():
+                raise SandboxUnavailable("could not verify exact PowerShell container removal")
+
+
+async def qualify(image, executable):
+    if image != IMAGE or not Path(executable).is_absolute():
+        raise ValueError("select the exact enrolled PowerShell image and a local Docker client")
+    endpoint = socket_identity(_SOCKET)
+    with tempfile.TemporaryDirectory(prefix="xt-pwsh-docker-config-") as empty:
+        base = [executable, "--config", empty, "--host=unix://" + _SOCKET]
+        installed = _object(*await _docker(base, "image", "inspect", image, limit=32768))
+        if (installed.get("Id") != IMAGE_ID or installed.get("Os") != "linux"
+                or installed.get("Architecture") != "amd64" or IMAGE not in (installed.get("RepoDigests") or [])):
+            raise SandboxUnavailable("the exact Linux PowerShell image is not preloaded by digest")
+        cases = {case: await _run(base, endpoint, case) for case in _EXPECT}
+    return {"status": "fixed_powershell_linux_fixture", "image": IMAGE, "cases": cases,
+            "operator_script_execution_enabled": False, "native_windows_tested": False}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="xenteck powershell-rehearsal", description=__doc__, allow_abbrev=False)
+    parser.add_argument("--image", required=True, choices=[IMAGE])
+    args = parser.parse_args(argv)
+    executable = shutil.which("docker")
+    if not executable:
+        parser.exit(2, "Local Docker required; no PowerShell host fallback.\n")
+    try:
+        result = asyncio.run(qualify(args.image, executable))
+    except SandboxUnavailable as exc:
+        parser.exit(2, f"{exc}\n")
+    except (OSError, ValueError, TimeoutError):
+        parser.exit(2, "PowerShell fixture unavailable; check the local Docker socket and preloaded image.\n")
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -618,3 +618,14 @@ Separately, the CLI recognized a four-line positive footer excerpt from
 real Actions job 145628982287 as nine unittest tests with summary/result
 anchors 2 and 4. That excerpt does not prove the status of its enclosing
 step; the nonzero marker controls above remain synthetic.
+
+**X01 PowerShell Core Linux fixture:** `test_powershell_rehearsal.py` has
+six local controls for program pins, image drift, exact container policy,
+stop-before-execution on drift, independent exit and output checks, verified
+removal, and no host or arbitrary-input fallback. The opt-in seventh test
+drives the actual CLI against the pinned Microsoft Linux amd64 image; only
+its sandbox CI proof can confirm a real pipeline, stop-error exit, nonroot
+kernel state and removal. No claim of native Windows acceptance.
+
+**X05/X11 CI log diagnosis:** exact push 47507374152 passed all five jobs
+with all six offline cases. No live log-fetch capability was added.

@@ -177,6 +177,14 @@ jobs:
           rm dependency-project.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_source_discovery.py -v
           PYTHONPATH=src python -m xenteck.rehearsal --image "$XENTECK_TEST_SANDBOX_IMAGE" --output rehearsal-evidence
+      - name: Qualify fixed PowerShell Core in disposable Linux containers
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          docker pull --platform linux/amd64 mcr.microsoft.com/dotnet/sdk@sha256:ff4cfb62e462e1799984ddf29592e9ace7594fe66e1608367d358827653a5c54
+          XENTECK_RUN_POWERSHELL_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_powershell_rehearsal.py -v | tee powershell-fixture.log
+          grep -Fqx 'Real Docker PowerShell Core verified pipeline output, stop error exit, nonroot kernel policy, and cleanup' powershell-fixture.log
+          rm powershell-fixture.log
       - name: Qualify the pinned syntax-only JS/TS fixture
         timeout-minutes: 6
         run: |

@@ -93,3 +93,15 @@ observes a bounded GitHub Actions nonzero exit marker, with private line
 anchors and no raw output. Native unittest controls passed locally; the
 Actions framing is synthetic, not a live hosted log integration. General
 CI log fetch, multi-step attribution, and automated diagnosis remain open.
+
+**PowerShell execution (X01): fixture-tested locally, real backend
+pending.** Fixed PowerShell Core pipeline and stopping-error programs are
+enrolled for a single digest-pinned Microsoft Linux image and checked by
+policy and output controls. Token-free retrieval of public image metadata
+does not count as sandbox execution. Interactive PowerShell, arbitrary
+operator scripts, and native Windows execution remain unverified.
+
+**CI evidence update:** exact push 47507374152 passed all five jobs and
+all six offline CI-log tests. The real dependency-bound Docker project
+and standalone wheel proof passed again; neither enables general project
+installation.

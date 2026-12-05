@@ -163,3 +163,5 @@ X01/X05: Exact local lock review CI 47501988902 passed all five jobs and five CL
 X01/X05: Exact wheel-byte check CI 47503510556 passed all five jobs and five cases; real install witness retained. Added fixed dependency-bound unit test with actual missing-import, passing install and assertion-regression scenarios. Verify the real sandbox CI marker before crediting integration.
 
 X01/X05/X11: Dependency project CI 47505581193 passed all five jobs and confirmed the actual Docker test, both negative controls, cleanup and the standalone wheel witness. Added one-file offline CI-log diagnosis with native unittest controls and separate synthetic Actions exit markers. Verify exact draft CI, retaining the distinction between locally observed text and live job attribution.
+
+X01/X05/X11: Exact CI 47507374152 passed all five jobs, six CI-log cases, and retained both real Docker dependency witnesses. Added a fixed Linux PowerShell Core qualification using the exact Microsoft amd64 manifest and config ID. Verify real sandbox CI before crediting execution. No caller scripts, arbitrary projects, interactive sessions or native Windows claim.

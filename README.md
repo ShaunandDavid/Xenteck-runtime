@@ -147,3 +147,21 @@ stack traces are exported. This observes text only: absence of a marker
 is not proof of a zero exit, and a digest does not authenticate a run.
 See the [CPython runner format](https://github.com/python/cpython/blob/3.12/Lib/unittest/runner.py)
 and [Actions script handler](https://github.com/actions/runner/blob/0ebdf9e83d51b0ab8c168a4869954466f3e2e88f/src/Runner.Worker/Handlers/ScriptHandler.cs).
+
+### Qualify the bundled PowerShell Core fixture
+
+On Linux amd64 with local Docker, preload the exact image below. The
+qualifier never pulls an image itself, runs a host shell, or accepts
+a project script. Both checks run in short-lived, networkless nonroot
+containers with no host mounts. The report separates the pipeline
+result, the deliberate stopping error, and cleanup.
+
+```sh
+image=mcr.microsoft.com/dotnet/sdk@sha256:ff4cfb62e462e1799984ddf29592e9ace7594fe66e1608367d358827653a5c54
+docker pull --platform linux/amd64 "$image"
+xenteck powershell-rehearsal --image "$image"
+```
+
+This is Linux PowerShell Core 7.6.10, not native Windows PowerShell,
+an interactive terminal or a generalized script runner. Microsoft
+[documents PowerShell in its .NET SDK images](https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-in-docker?view=powershell-7.6).

@@ -413,3 +413,13 @@ authenticate a capture, follow links in output, resolve credentials, or
 claim a step passed when a test summary alone is positive. Require a
 single supported terminal block; unsupported or partial evidence stays
 unknown rather than being repaired heuristically.
+
+### Keep PowerShell qualification explicit and fixture-only
+
+Use the Microsoft .NET 10 Ubuntu 24.04 SDK amd64 manifest by digest,
+rather than deprecated standalone images or an installed host shell.
+Independently hash the registry manifest and image config before
+enrollment; compare the preloaded image identifier to that exact config
+and require its registry reference. Test structured output and a separate
+nonzero exit. This does not choose a production execution image or add
+a Windows host adapter.

@@ -339,3 +339,11 @@ bounds, and rechecks both identities and the file stamp. It launches
 nothing, retains no capture, and emits fixed categories and numeric
 anchors, never the original lines. Untrusted text may imitate a footer;
 the digest is a byte anchor, not a signature, approval or proof of origin.
+
+The PowerShell Core qualifier selects only the pinned Microsoft Linux
+image and two baked programs. It checks Docker's exact configuration
+before start and each fixed child checks its own effective UID, zero
+effective capabilities, no-new-privileges and an active seccomp filter.
+No host mounts, injected environment secrets, network, or host command
+fallback are available. Bound output and verify cleanup before a report
+can claim either case. Do not infer native Windows isolation from Linux.

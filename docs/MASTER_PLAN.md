@@ -290,3 +290,5 @@ The separate wheel-byte check compares one explicit local file against an alread
 A fixed dependency-bound project test connects the reviewed synthetic wheel and lock pair to actual isolated test outcomes without opening an arbitrary dependency or project execution path. The single production release and Vault gates remain unchanged.
 
 X05/X11 adds a confined offline CI-log diagnosis for selected private captures. Native unittest outcomes and process exit text are reported as distinct evidence. Live CI log integration, end-to-end approval and real host acceptance remain open.
+
+X01 adds an isolated fixture for Microsoft PowerShell Core on Linux amd64: verify a fixed structured pipeline result and a separate stopping error. Observe actual Docker CI before crediting integration. Native Windows and general operator scripts remain separate release requirements.

@@ -266,3 +266,7 @@ Exact wheel-byte check CI 47503510556 passed all five jobs and focused cases; re
 ## Offline CI log diagnosis
 
 Exact dependency-bound Docker CI 47505581193 passed all five jobs, including actual missing-import, installed-wheel pass, assertion regression and cleanup. The draft adds bounded offline CI-log diagnosis. Review six targeted tests and the complete exact draft check. Private capture digest and line anchors cannot prove runner origin or authorize execution. Keep the single release, independent Vault requirements and main unchanged.
+
+## Linux PowerShell Core qualification
+
+Exact CI 47507374152 passed all five jobs; six offline CI-log cases and the real Docker dependency witnesses passed. The next draft adds fixed PowerShell success, independent nonzero exit, and cleanup with an exact official image and inspected kernel/container limits. Verify real sandbox output before claiming execution. This is not native Windows acceptance, arbitrary execution, or new permissions.
