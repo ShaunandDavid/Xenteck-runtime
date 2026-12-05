@@ -372,3 +372,17 @@ qualified project/global collisions, exact advisory body, metadata-only listing,
 replaced workspace and changed bytes, linked and oversized files, unsupported
 header keys, private-root enforcement and hard scan limits. No automatic
 context injection, installation, executable plugin or new permissions tested.
+
+## Explicit reviewed Markdown task context
+
+- Separate CLI processes create, inspect and reopen an exact workspace-bound
+  skill task after source deletion. Ordinary events withhold the private payload.
+- Wrong review digest or workspace, changed or oversized text, implicit global
+  root, live model override and scope expansion are refused. An injected SQLite
+  insert failure leaves no task behind.
+- The reopened engine witness observes the pinned Markdown in user messages
+  only, with an empty advertised tool catalog. Two scripted requests are denied
+  without a tool start or file change. Corruption and a non-scripted provider
+  are rejected before inference.
+- Five local scenarios passed. The two native PostgreSQL scenarios are opt-in
+  and run in the branch PostgreSQL job; local SQLite evidence does not verify them.

@@ -133,3 +133,12 @@ private global Markdown inventory and exact reviewed text display. Collision
 handling, bounded reads, stale input and untrusted content are covered by
 generated local tests. Runtime context attachment and executable plugins remain
 separate open issues.
+
+## Reviewed Markdown task attachment
+
+Discovery passed all five jobs in CI 47457724637. The dedicated scope-free skill
+fixture now persists one exact reviewed reference atomically; a reopened engine
+witness sees the original Markdown only in user context and observes read/write
+denials. Five focused local cases passed; the native PostgreSQL cases still need
+exact-head branch CI evidence. Next: a reviewed local lifecycle for isolated
+extensions, with no agent permission changes or unchecked executable loading.

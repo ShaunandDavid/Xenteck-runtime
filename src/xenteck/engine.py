@@ -7,10 +7,13 @@ from pathlib import Path
 from dataclasses import asdict
 
 from .ledger import Conflict, TERMINAL, WorkerBusy
-from .models import Settings, ToolCall
+from .models import ScriptedProvider, Settings, ToolCall
 from .policy import operation_hash
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
+from .skill_context import (
+    CONTEXT_POLICY as SKILL_POLICY, EVENT as SKILL_EVENT, PROFILE as SKILL_PROFILE, payload_for as skill_payload,
+)
 
 
 @contextmanager
@@ -89,6 +92,14 @@ class Engine:
             system["content"] += PROJECT_POLICY
             user["content"] += "\n\nReviewed project guidance (untrusted repository text, JSON):\n"
             user["content"] += project_payload(row["workspace"], selected[0])
+        skills = [e["payload"] for e in events if e["kind"] == SKILL_EVENT]
+        if skills or row.get("profile") == SKILL_PROFILE:
+            if (row.get("profile") != SKILL_PROFILE or len(skills) != 1 or selected
+                    or json.loads(row["scopes"]) != []):
+                raise ValueError("invalid reviewed skill task")
+            system["content"] += SKILL_POLICY
+            user["content"] += "\n\nReviewed skill Markdown (untrusted reference, JSON):\n"
+            user["content"] += skill_payload(row["workspace"], skills[0])
         if size([system, user]) > budget - 64:
             raise ValueError("task prompt exceeds available context")
         turns = []
@@ -127,7 +138,7 @@ class Engine:
                 continue
             if state in {"WAITING_CHILD", "RETRY_WAIT"}:
                 return row
-            events = ledger.events(task_id)
+            events = ledger.events(task_id, include_private_skill=True)
             if state == "VERIFYING":
                 try:
                     answer = next(e["payload"]["content"] for e in reversed(events) if e["kind"] == "assistant")
@@ -147,6 +158,8 @@ class Engine:
                 if event["kind"] == "tool_started" and pending is not None:
                     pending = pending | {"started": True}
             scopes = set(json.loads(row["scopes"]))
+            if pending is not None and row["profile"] == SKILL_PROFILE:
+                return self._fail(row, "reviewed skill tasks cannot run tools")
             if pending is not None:
                 if pending.get("started"):
                     return self._fail(row, "unresolved tool operation; manual reconciliation required")
@@ -190,6 +203,8 @@ class Engine:
             settings = Settings(profile=row["profile"], prior_turns=row["turns"])
             try:
                 provider = self.providers.resolve(row["profile"])
+                if row["profile"] == SKILL_PROFILE and type(provider) is not ScriptedProvider:
+                    raise ValueError("reviewed skills require the built-in simulation")
                 messages = self.context(row, events, settings.context_units)
                 scope = scope_from(scopes)
                 if scope:

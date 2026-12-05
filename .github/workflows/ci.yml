@@ -124,6 +124,7 @@ jobs:
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres_backup.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_reference_context.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_project_guidance.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_skill_context.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_memory_admin.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_worker.py -v
       - name: Verify live PostgreSQL fixture recurrence

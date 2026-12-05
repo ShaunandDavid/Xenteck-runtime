@@ -233,3 +233,12 @@ private operator root. Project and global entries may share a name, but nothing
 selects either by precedence; the operator supplies a qualified ID and exact
 review fingerprint. Keep this read-only flow separate from the existing
 declarative workflow catalogs and versioned runtime bindings.
+
+## A reviewed skill snapshot is not a grant
+
+Use a dedicated scope-free simulation profile for one explicitly selected
+Markdown reference. Validate its current file pin before creating a task and
+persist the workspace-bound advisory snapshot in the same transaction. Reopening
+does not reread the file. Reject non-scripted providers and never expose the raw
+snapshot in ordinary event responses. The stored fingerprint detects drift; it
+is not a signature or another authority channel.

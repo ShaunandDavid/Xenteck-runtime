@@ -186,3 +186,9 @@ agent registry. Approved browser interactions and runtime sessions remain open.
 Project and private global skills now have an explicit operator inventory and
 origin-qualified pinned preview. Automatic application, executable plugins and
 permission changes remain outside this read-only tool.
+
+X10 reviewed-skill task context: explicitly pin one local project or private
+global Markdown skill on creation. The scope-free deterministic fixture consumes
+the original workspace-bound advisory snapshot after reopening, without granting
+tools or exposing it in ordinary events. Executable extensions, production
+authorization and real-model acceptance remain open.

@@ -15,6 +15,7 @@ from .ollama import OllamaProvider
 from .policy import Broker
 from .workspace import Workspace
 from .state import State
+from .skill_context import PROFILE as SKILL_PROFILE
 
 
 def demo_provider():
@@ -46,7 +47,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             raise ValueError("state database must sit outside the tool workspace")
         path.parent.mkdir(parents=True, exist_ok=True)
         ledger = Ledger(path)
-    configured = {"fixture": demo_provider()}
+    configured = {"fixture": demo_provider(), SKILL_PROFILE: ScriptedProvider({
+        0: (ModelEvent("text", "The fixture processed the reviewed skill reference without running tools."),
+            ModelEvent("done")),
+    })}
     if model:
         configured["local"] = OllamaProvider(model)
 
@@ -166,6 +170,9 @@ def main(argv=None):
     start.add_argument("--memory-scope", help="Explicitly allow relevant memory from one private scope")
     start.add_argument("--project-guidance", metavar="DIRECTORY", help="Select reviewed AGENTS.md context")
     start.add_argument("--guidance-sha256", help="Exact fingerprint from 'xenteck source guidance'")
+    start.add_argument("--skill", metavar="SCOPE:NAME", help="Attach one reviewed Markdown skill to a simulation")
+    start.add_argument("--skill-sha256", help="Exact review fingerprint from 'xenteck skills'")
+    start.add_argument("--global-skill-root", help="Explicit private root for a global skill")
     start.add_argument("--queue-only", action="store_true")
     start.add_argument("--max-turns", default=8, type=int)
     for cmd in ("resume", "status", "events", "cancel"):
@@ -223,6 +230,24 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace) if args.workspace else None
+        skill = None
+        if args.command == "start" and any(
+                arg is not None for arg in (args.skill, args.skill_sha256, args.global_skill_root)):
+            if workspace is None or args.skill is None or args.skill_sha256 is None:
+                raise ValueError("reviewed skill requires a workspace, qualified ID and review SHA-256")
+            if (args.local_model is not None
+                    or args.allow_file_write or args.require_live_review or args.git_read
+                    or args.memory_scope is not None or args.project_guidance is not None
+                    or args.guidance_sha256 is not None):
+                raise ValueError("reviewed skill tasks are scope-free simulations with no other reference sources")
+            if args.global_skill_root is not None and not args.skill.startswith("global:"):
+                raise ValueError("the private global root is only used for a global skill")
+            from .skill_context import select
+            try:
+                skill = select(args.workspace, workspace.identity(), args.skill, args.skill_sha256,
+                               args.global_skill_root)
+            except OSError:
+                raise ValueError("skill root or document is missing, linked, or unavailable") from None
         if args.command == "recurring":
             print(json.dumps(run_recurrence(args, workspace), ensure_ascii=True))
             return 0
@@ -304,9 +329,10 @@ def main(argv=None):
                 guidance = resolve(workspace, args.project_guidance)
                 if args.guidance_sha256 != guidance["sha256"]:
                     raise ValueError("project guidance changed; preview and review it again")
-            task_id = ledger.create(args.prompt, profile="local" if args.local_model else "fixture",
-                                    max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace,
-                                    guidance=guidance)
+            profile = SKILL_PROFILE if skill is not None else ("local" if args.local_model else "fixture")
+            task_id = ledger.create(args.prompt, profile=profile, max_turns=args.max_turns,
+                                    scopes=() if skill is not None else scopes, workspace=engine.workspace,
+                                    guidance=guidance, skill_reference=skill)
             if not args.queue_only:
                 asyncio.run(engine.run(task_id))
             result = status(ledger, task_id)

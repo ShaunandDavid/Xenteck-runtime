@@ -161,3 +161,12 @@ Project and private global scope are not authority levels. Opens are no-follow,
 including directories; previews recheck the selected workspace, origin and
 fingerprint. Neither text nor a fingerprint can grant tools, run hooks, or
 authorize installation. Do not put secrets in descriptions or Markdown.
+
+A reviewed Markdown note may be explicitly attached to one scope-free scripted
+fixture task. The exact review pin is checked before task creation; database
+snapshots are bounded and validated against the bound workspace before entering
+the simulation as advisory user data. No live/local model, tool scopes, memory,
+or other project guidance can be selected with this path. The normal task event
+interface redacts the entire snapshot payload; protect the actual database and
+backups. A digest is not approval, authentication, or a defense against an
+attacker with arbitrary database writes.

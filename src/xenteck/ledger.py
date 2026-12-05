@@ -5,6 +5,8 @@ import sqlite3
 from time import time
 from uuid import uuid4
 
+from .skill_context import EVENT as SKILL_EVENT, PROFILE as SKILL_PROFILE, payload_for as skill_payload
+
 TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
 LIVE_REVIEW_SCOPE = "review:live"
 HISTORY_INDEX = """CREATE INDEX IF NOT EXISTS task_workspace_history
@@ -70,12 +72,12 @@ class Ledger:
         SELECT ?, COALESCE(MAX(seq), 0)+1, ?, ?, ? FROM event WHERE task_id=?""",
                    (task_id, kind, json.dumps(payload, ensure_ascii=False, allow_nan=False), time(), task_id))
 
-    def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None):
+    def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None):
         with self.transaction() as db:
             return self.create_in(db, prompt, profile=profile, max_turns=max_turns, scopes=scopes,
-                                  workspace=workspace, guidance=guidance)
+                                  workspace=workspace, guidance=guidance, skill_reference=skill_reference)
 
-    def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None):
+    def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None):
         if not 1 <= max_turns <= 100 or not isinstance(prompt, str) or not 0 < len(prompt) <= 32768:
             raise ValueError("invalid task limits or prompt")
         if guidance is not None:
@@ -83,12 +85,19 @@ class Ledger:
                 raise ValueError("project guidance requires a bound workspace")
             from .project_guidance import payload_for
             payload_for(workspace, guidance)
+        scopes = set(scopes)
+        if skill_reference is not None or profile == SKILL_PROFILE:
+            if profile != SKILL_PROFILE or scopes or guidance is not None:
+                raise ValueError("reviewed skills require a scope-free simulated task")
+            skill_payload(workspace, skill_reference)
         key = uuid4().hex
         db.execute("INSERT INTO task(id,state,profile,max_turns,prompt,workspace,scopes,created) VALUES(?,?,?,?,?,?,?,?)",
                    (key, "NEW", profile, max_turns, prompt, workspace, json.dumps(sorted(set(scopes))), time()))
         self._append(db, key, "state", {"from": None, "to": "NEW"})
         if guidance is not None:
             self._append(db, key, "project_guidance", guidance)
+        if skill_reference is not None:
+            self._append(db, key, SKILL_EVENT, skill_reference)
         return key
 
     def get(self, task_id):
@@ -107,10 +116,13 @@ class Ledger:
                                   ORDER BY created DESC LIMIT 200""",(workspace,))
             return [dict(row) for row in rows]
 
-    def events(self, task_id, after=0):
+    def events(self, task_id, after=0, *, include_private_skill=False):
         self.get(task_id)
         with closing(self.connect()) as db:
-            return [dict(row) | {"payload": json.loads(row["payload"])} for row in db.execute(
+            return [dict(row) | {"payload": (
+                {"private": True} if row["kind"] == SKILL_EVENT and not include_private_skill
+                else json.loads(row["payload"])
+            )} for row in db.execute(
                 "SELECT seq,kind,payload,created FROM event WHERE task_id=? AND seq>? ORDER BY seq", (task_id, after)
             )]
 
