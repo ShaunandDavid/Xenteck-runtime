@@ -122,3 +122,5 @@ Curated MCP discovery may follow bounded opaque cursors only in the already conf
 In the terminal Source tab, ranked search must be deliberate and retain only locations and source pins. A filename match supplies no exact line; a filter change clears search results without reading more source.
 
 A declared OpenAPI JSON response schema must be supported and pinned before the local GET. Refuse mismatched response data without printing the payload. Matching data remains untrusted and does not grant authority.
+
+Compose diagnostics may inspect only explicitly named, labeled fixture services at a trusted local Docker socket. Return bounded state metadata and never infer HTTP reachability or permission to mutate a deployment.

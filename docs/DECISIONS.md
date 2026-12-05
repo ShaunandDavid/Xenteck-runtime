@@ -353,3 +353,9 @@ GET into the adapter's closed flat record subset. Compile a normalized
 contract offline from the same catalog bytes the existing digest pins.
 Enforce exact primitive types after bounded JSON decoding. Preserve schema-free
 catalogs and place no trust in the returned content, even if its shape matches.
+
+Compose fixture diagnostics report Docker state and health separately enough
+to distinguish a healthy runtime from the gateway's lack of a health probe.
+Use explicit fixture scope, bounded state projection, identity checks and
+repeat listing without touching or relying on Compose's launch credentials.
+The existing smoke rehearsal still verifies authenticated HTTP separately.

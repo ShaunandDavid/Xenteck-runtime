@@ -238,3 +238,8 @@ Exact MCP paging CI 47486885432 passed all five jobs, including the real stdio m
 ## Optional local OpenAPI response contracts
 
 Ranked terminal search CI 47488933179 passed all five jobs, including all three new ranked review tests and existing importer cases. Added optional closed response validation to the pinned anonymous local GET. Real loopback tests verified matching responses, exact type rejection, no partial output and capped arrays. Schema-free catalogs remain usable and unvalidated. Next: verify exact draft CI, then add useful read-only health inspection for the disposable local Compose fixture.
+
+
+## Read-only local Compose fixture status
+
+Exact OpenAPI response contract CI 47490890115 passed all five jobs, including the real loopback marker and eight targeted cases. Added bounded Compose state inspection for the exact two labeled services, using filtered IDs and a fixed state/health projection. The real deploy fixture checks absent and post-recreation states separately from HTTP; Docker evidence remains pending until exact CI. Next: verify CI and expose an offline operator preview of planned workflow dependencies before queue creation.

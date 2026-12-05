@@ -143,3 +143,5 @@ X06: Offline inventory push 47485065497 passed all five jobs and nine targeted c
 X05/X06/X11: MCP paging push 47486885432 passed all five jobs, including five targeted cases and actual stdio evidence. Added ranked lexical search to the cockpit Source tab without changing importer behavior or source/approval authority. Verify exact UI cases in draft CI next.
 
 X05/X06/X07/X11: Exact ranked terminal source review CI 47488933179 passed all five jobs and retained importer coverage. Added optional closed response-shape checks to the reviewed local OpenAPI GET connector. Verify the new real socket case and mismatch refusal on exact draft CI.
+
+X07/X14: Exact local OpenAPI response contract CI 47490890115 passed all five jobs, including the real socket marker and eight targeted cases. Added read-only Compose status for labeled local fixtures; verify actual absent, healthy and recreated container observations in exact deploy-fixture CI. Hosted deploy APIs, remote access and Vault release acceptance remain open.

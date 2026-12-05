@@ -131,6 +131,9 @@ def main(argv=None):
     if argv and argv[0] == "skills":
         from .local_skills import main as skills_main
         return skills_main(argv[1:])
+    if argv and argv[0] == "compose-status":
+        from .compose_status import main as compose_main
+        return compose_main(argv[1:])
     if argv and argv[0] == "connectors":
         from .connectors import main as connectors_main
         return connectors_main(argv[1:])
@@ -156,7 +159,7 @@ def main(argv=None):
         from .project_tests import main as project_tests_main
         return project_tests_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: connectors, git-rehearsal, github-fixture, host-preflight, media, node-tests, plugins, project-tests, skills, source.")
+        prog="xenteck", epilog="See also: compose-status, connectors, git-rehearsal, github-fixture, host-preflight, media, node-tests, plugins, project-tests, skills, source.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

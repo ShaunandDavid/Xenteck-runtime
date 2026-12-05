@@ -68,3 +68,5 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested ranked source review in the terminal:** explicit lexical search across supported file types, optional filename-family filter and digest-checked line open. Does not imply semantic ranking or a persistent code index.
 
 - **Integration-tested local OpenAPI response contracts:** one reviewed anonymous GET can optionally validate a pinned closed flat record or a bounded array of records. Verified with real loopback; no general JSON Schema or external service access.
+
+- **Fixture-tested Compose state inspection:** an operator can inspect the two labeled services in an exact local disposable project without requesting secrets or changing containers. Real recreation witness runs separately in deployment CI; a running unprobed gateway is not a verified HTTP endpoint.

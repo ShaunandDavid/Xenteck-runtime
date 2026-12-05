@@ -525,3 +525,13 @@ compatibility, unsupported schemas failing offline, required and optional
 fields, exact scalar types, declared array caps, stale catalog refusal, and a
 real anonymous loopback GET. The real witness requires mismatch and overflow
 to fail without output.
+
+OpenAPI response contracts verified: exact push 47490890115 passed five jobs.
+The targeted run passed eight cases and emitted its real anonymous loopback
+response-contract marker.
+
+Compose observer: five focused tests cover exact local Docker read-only
+arguments and projection, healthy runtime versus gateway without a probe,
+duplicates and absence, malformed/crossed state, changed ID and socket, and
+private failures. The separate deploy fixture must exercise missing, ready
+and recreated real containers before claiming real Docker coverage.

@@ -264,3 +264,8 @@ The cockpit Source tab now combines explicit lexical source search and Python im
 ### Local connector response contracts
 
 The existing operator-reviewed local GET can opt into bounded primitive record validation from a pinned inline OpenAPI response schema. It accepts no additional routes or credentials, and data never grants authority. This does not replace broader connector qualification or the single release gate.
+
+
+### Local deployment diagnostics
+
+The operator can read summarized Docker state for the two labeled services in an explicitly named disposable Compose fixture. This does not grant runtime Docker access or establish service reachability, remote deployment, or release acceptance.

@@ -281,3 +281,9 @@ inline closed record contract. It may refuse malformed, extra, missing or
 out-of-bounds data without displaying the body. Passing never makes returned
 content authoritative. The same fixed anonymous loopback GET is the only
 network action.
+
+Compose status is an explicit operator-only read of two labeled services in
+a named local fixture project. It uses a bounded ID list and fixed state,
+health and label projection, not full inspection, logs, environment, or
+tokens. Crossed labels, a moving container set or backend pointer changes do
+not imply health. Status carries no process-control authority.
