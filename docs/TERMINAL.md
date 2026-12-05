@@ -51,6 +51,27 @@ selects a task, opens a proposal, or shows prompts, results, or lease tokens.
 Use the separate task selector to act on a task. The history cursor lives only
 in this cockpit. Rows may change between pages; this is not an audit snapshot.
 
+## Review local Git paths
+
+From a trusted ordinary checkout with a committed HEAD, opt in at launch:
+
+```bash
+uv run --locked --extra tui python -m xenteck.tui \
+  --db /private/test-state.sqlite --workspace /path/to/trusted/checkout --show-repository
+```
+
+Open **Repository** or use **F2** and `/repo`. Choose **List branches** to
+read the current HEAD and local branch tips. Select a left and right branch
+from that list and choose **Inspect changed paths**. The terminal shows the
+exact selected pins and the same visible path statuses and omission count as
+the [standalone CLI](REPOSITORY.md#preview-changed-paths-between-pinned-tips).
+
+Opening the tab, navigating to it, F5, and selecting branches do not read Git.
+If a branch moves or the Git directory changes, list again. Restart with an
+explicitly selected trusted workspace if the whole checkout is replaced.
+The tab never displays file contents, switches branches or enables Git for
+agents. Keep the checkout free of concurrent writers during review.
+
 ## Review isolated test runs
 
 For a dedicated private receipt directory separate from the workspaces:

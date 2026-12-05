@@ -336,3 +336,5 @@ The explicitly selected trusted local Git checkout now exposes branch tips and a
 The explicit local Git branch comparison binds two reviewed commit IDs and reports exact bounded symmetric ancestry counts. It provides no merge assessment, working-copy change or runtime Git authority.
 
 The read-only Git operator workflow now previews bounded file statuses between two exact local tips, omitting protected or unrepresentable names. No file contents, merge assessment, or Git write authority is added.
+
+An opt-in terminal Repository pane exposes the existing local Git branch and pinned changed-path metadata through deliberate operator actions. It adds no checkout writes or Git authority for agents.

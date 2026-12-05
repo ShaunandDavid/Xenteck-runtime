@@ -3,6 +3,7 @@ import argparse
 from difflib import unified_diff
 import json
 import os
+import shutil
 from pathlib import Path
 from time import time
 
@@ -19,6 +20,8 @@ from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
 from .pending_panel import PendingReviewPanel, pending_observer
 from .python_navigation import python_importers
+from .repository import Repository
+from .repository_panel import RepositoryPanel
 from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
 from .tui_history import TaskHistoryPanel
@@ -75,6 +78,7 @@ class ApprovalScreen(ModalScreen[str | None]):
 _COMMAND_TABS = {
     "/task": "task-tab", "/audit": "audit-tab", "/queue": "queue-tab",
     "/history": "history-tab", "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
+    "/repo": "repository-tab",
 }
 _PANE_INPUTS = {
     "/history": "#history-prefix", "/source": "#import-module",
@@ -84,6 +88,7 @@ _COMMAND_FOCUS = {"/prompt": "#prompt", "/select": "#tasks", "/review": "#review
 _OPTIONAL_GUIDE = {
     "/workflows": "Workflows is not enabled. Start the cockpit with --workflow-root.",
     "/pending": "Pending review is not enabled. Start with --show-pending-review on private SQLite.",
+    "/repo": "Repository is not enabled. Start with --show-repository in a trusted checkout.",
 }
 
 
@@ -303,7 +308,7 @@ class Cockpit(App[None]):
     .details { padding: 0 1; }
     """
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
-                 receipt_store=None, observe_workflow=None, observe_pending=None):
+                 receipt_store=None, observe_workflow=None, observe_pending=None, repository=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
@@ -311,6 +316,9 @@ class Cockpit(App[None]):
         self.receipt_store = Path(receipt_store) if receipt_store is not None else None
         self.observe_workflow = observe_workflow
         self.observe_pending = observe_pending
+        if repository is not None and (repository.root != workspace.root or repository.identity != engine.workspace):
+            raise ValueError("Repository view requires the original cockpit workspace")
+        self.repository = repository
         self.selected = None
         self.active = None
         self._task_options = None
@@ -353,6 +361,9 @@ class Cockpit(App[None]):
                     yield TaskHistoryPanel(self.ledger, self.workspace, self.engine.workspace)
                 with TabPane("Source", id="source-tab"):
                     yield SourceReview(self.workspace, self.engine.workspace)
+                if self.repository is not None:
+                    with TabPane("Repository", id="repository-tab"):
+                        yield RepositoryPanel(self.repository)
         yield Footer()
 
     def on_mount(self):
@@ -627,6 +638,8 @@ def main(argv=None):
     parser.add_argument("--workflow-root", help="Opt into progress for an existing original graph root")
     parser.add_argument("--show-pending-review", action="store_true",
                         help="Opt into explicit pending review observations for an existing private SQLite store")
+    parser.add_argument("--show-repository", action="store_true",
+                        help="Opt into read-only Git metadata for this explicitly trusted checkout")
     args = parser.parse_args(argv)
     if args.show_pending_review and args.postgres:
         parser.error("--show-pending-review currently requires an existing SQLite store")
@@ -638,10 +651,14 @@ def main(argv=None):
         observe = (workflow_observer(args.workflow_root, db_path=args.db, postgres_dsn=dsn)
                    if args.workflow_root is not None else None)
         inspect_pending = (pending_observer(workspace, db_path=args.db) if args.show_pending_review else None)
+        git = shutil.which("git") if args.show_repository else None
+        if args.show_repository and not git:
+            raise ValueError("--show-repository requires trusted local Git")
+        repository = Repository(workspace, git) if git is not None else None
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn)
         Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
-                observe_workflow=observe, observe_pending=inspect_pending).run()
+                observe_workflow=observe, observe_pending=inspect_pending, repository=repository).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

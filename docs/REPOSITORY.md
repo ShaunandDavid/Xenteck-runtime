@@ -61,7 +61,7 @@ Protected and unrepresentable paths are counted but not shown. The command
 checks both pins before and after reading, and refuses more than 128 path
 records (including omissions), Git diagnostics, or over 64 KiB of output
 without showing a partial list. It does not read out file contents or change
-the checkout. An empty visible list with omissions is not an unchanged tree.
+the checkout. An empty visible list with omissions is not an unchanged tree. The [opt-in terminal Repository tab](TERMINAL.md#review-local-git-paths) uses the same reader.
 
 ## Work on a separate task copy
 

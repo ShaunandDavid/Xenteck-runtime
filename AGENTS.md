@@ -188,3 +188,5 @@ The local branch view is operator-only. Show only bounded direct local heads and
 Compare local branch history only for two explicitly selected names and full local tip IDs. Recheck both pins before and after the bounded walk. No shallow, partial, stale or ambiguous counts; ancestry is not merge authority.
 
 The pinned changed-path view is operator-only metadata. Use two exact local tips, apply protected-path filtering, refuse diagnostics or partial output, and never expose file bytes or infer rename or merge authority.
+
+Keep the Repository terminal tab opt-in and bound to the cockpit workspace. Only explicit List branches and Inspect changed paths may read Git. Discard stale selection results, redact errors and keep this panel separate from agent or file-write authority.

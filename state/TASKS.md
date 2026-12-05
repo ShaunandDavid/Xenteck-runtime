@@ -209,3 +209,5 @@ Exact 47546244039 passed five jobs and all seven Chromium console tests, includi
 Exact 47548378835 passed the branch inventory tests and all five jobs. Added operator-only comparison of two exact local branch tips; the walk returns only exact bounded commit counts and ancestry. Verify exact draft CI; this does not authorize a merge or other mutation.
 
 Exact 47550561315 passed five jobs and all six pinned branch comparison tests. Added the operator-only changed-path metadata preview with pin checks and protected-name omissions. Confirm its real Git witness in exact draft CI; no file contents, broker tool, or write authority was added.
+
+Exact 47552665081 passed every job and the real pinned changed-path witness. Added the explicit opt-in terminal Repository view over the same bounded reader. Verify real keyboard review and no checkout or ledger changes on exact draft CI.

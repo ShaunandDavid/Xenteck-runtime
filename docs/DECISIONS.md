@@ -605,3 +605,10 @@ for two exact validated local commit IDs. Keep stderr separate so diagnostics
 cannot be misread as unusual path data. Disable external diff, textconv and
 rename detection; compare endpoint trees without staging, checkout, or a
 claim about how a merge would resolve.
+
+## Terminal Repository tab
+
+Use the existing bounded asynchronous Git reads behind an explicit operator
+pane. Listing captures the exact named tips and Git-directory identity.
+Selections never run Git. Inspect reuses the local tip checks and discards
+results for changed selections; errors require a fresh listing.

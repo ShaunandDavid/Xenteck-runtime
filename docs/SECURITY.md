@@ -480,3 +480,8 @@ The changed-path view rechecks two explicit local branch pins. It outputs only
 bounded visible path/status metadata, an omission count, and those pins.
 Protected or unrepresentable names, raw diagnostics, file contents and commit
 messages do not appear. No transport, rename detection or Git mutation runs.
+
+The opt-in terminal Repository view never contacts Git from mount, navigation,
+selection, polling or refresh. It rechecks the workspace and Git directory
+around deliberately requested reads, then shows only the operator CLI's
+metadata. It does not register capabilities for agents or change the ledger.

@@ -816,3 +816,8 @@ Pinned changed paths: four real Git cases and one parser case verify left-to-rig
 statuses, protected and unrepresentable name omissions, rename as add/delete,
 mode and type changes, exact cap, stale pins and post-read drift, broken-tree
 diagnostics, and unchanged ref/index/worktree snapshots.
+
+Terminal Repository: four Textual cases exercise deliberate keyboard reads on
+real local Git, unchanged checkout and task ledger, stale refs and replaced
+Git directories, stale in-flight selection results, and disabled or mismatched
+workspace controls.
