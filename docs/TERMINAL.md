@@ -84,6 +84,20 @@ uv run --locked --extra tui python -m xenteck.tui \
 
 Open **Test runs** to read up to 12 [local test receipt summaries](SANDBOX.md#review-receipts-offline); press **F5** on the tab to refresh. It is absent without `--receipt-store`. The path must be absolute, real, operator-owned, private, and neither inside nor above the selected workspace. The view shows receipt names, saved start times, recorded states and exit codes for completed receipts. Incomplete means no result was saved. Unknown means the receipt was unreadable or invalid. Neither state proves a process is running. The tab never polls a backend, starts or resumes a test, edits receipts, or displays raw output or container identifiers.
 
+### Compare two saved test outcomes
+
+In **Test runs**, choose two distinct names from the currently listed receipts
+in **Choose before receipt** and **Choose after receipt**. Then activate
+**Compare receipts**. It shows the saved states and exit codes, whether
+the records identify the same snapshot or run, and whether two test results
+are comparable. An incomplete receipt has no saved result; an unknown one
+could not be read or validated.
+
+Opening the tab, refreshing, and choosing a receipt do not run a comparison.
+F5 refreshes the inventory and clears both selections and any previous result.
+This only compares saved metadata. It does not inspect a running process, show
+logs, determine why an outcome changed, or rerun anything.
+
 ## Inspect saved workflow progress
 
 Opt into **Workflows** with the same local store used to create the graph and

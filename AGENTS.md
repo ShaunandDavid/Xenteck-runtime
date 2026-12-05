@@ -190,3 +190,5 @@ Compare local branch history only for two explicitly selected names and full loc
 The pinned changed-path view is operator-only metadata. Use two exact local tips, apply protected-path filtering, refuse diagnostics or partial output, and never expose file bytes or infer rename or merge authority.
 
 Keep the Repository terminal tab opt-in and bound to the cockpit workspace. Only explicit List branches and Inspect changed paths may read Git. Discard stale selection results, redact errors and keep this panel separate from agent or file-write authority.
+
+Compare terminal receipts only after explicit selection of two distinct names from the current private inventory. Bind the store, clear stale selections/results on refresh, and show metadata without logs, backend observations, causal claims or execution rights.

@@ -109,6 +109,8 @@ The offline list accepts 1–24 rows, refuses stores with more than 128 direct e
 uv run --locked xenteck project-tests compare-receipts /private/test-receipts baseline-run candidate-run
 ```
 
+The [terminal Test runs tab](TERMINAL.md#compare-two-saved-test-outcomes) can also compare two receipts from its private inventory.
+
 Supply two distinct immediate receipt names from a single private store. The results show each receipt's recorded outcome and whether the recorded snapshot is the same or different. Snapshot identity covers the selected file digests, workspace identity, fixed runner, pinned image and timeout. A different snapshot does not identify which input changed. The command reports pass/fail transitions only for two distinct recorded run IDs with actual pass/fail outcomes. Missing, invalid or linked receipts are unknown, incomplete runs have no saved result, and copied receipts with the same run ID are not a repeat. A conflicting snapshot for the same run ID is flagged separately. The order comes from your arguments, not inferred chronology.
 
 A pass/fail change alone does not tell you what caused it. This is local receipt metadata, not reproducibility certification, backend state, approval or a retry. It reads only two selected receipt directories, displays no transcript or backend identifiers, and does not scan or modify the store.

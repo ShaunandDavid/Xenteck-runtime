@@ -485,3 +485,8 @@ The opt-in terminal Repository view never contacts Git from mount, navigation,
 selection, polling or refresh. It rechecks the workspace and Git directory
 around deliberately requested reads, then shows only the operator CLI's
 metadata. It does not register capabilities for agents or change the ledger.
+
+Terminal receipt comparison uses two distinct names from the current
+authorized private store inventory after an explicit action. It verifies the
+store identity around the read and displays no run IDs, fingerprints, logs or
+backend details. Refresh clears the selections and never compares a pair.

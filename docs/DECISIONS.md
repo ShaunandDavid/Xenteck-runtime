@@ -612,3 +612,10 @@ Use the existing bounded asynchronous Git reads behind an explicit operator
 pane. Listing captures the exact named tips and Git-directory identity.
 Selections never run Git. Inspect reuses the local tip checks and discards
 results for changed selections; errors require a fresh listing.
+
+## Terminal comparison of test receipts
+
+Reuse the offline two-receipt classifier in the already opt-in Test runs tab.
+Selections are names from the displayed bounded inventory, never typed paths.
+Compare only after a separate action; bind the private directory before and
+after reading and discard results if the inventory or selections changed.

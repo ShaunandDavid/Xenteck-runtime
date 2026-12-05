@@ -20,6 +20,7 @@ from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
 from .pending_panel import PendingReviewPanel, pending_observer
 from .python_navigation import python_importers
+from .receipt_panel import ReceiptComparison
 from .repository import Repository
 from .repository_panel import RepositoryPanel
 from .source_rank import LANGUAGE_SUFFIXES
@@ -350,6 +351,7 @@ class Cockpit(App[None]):
                 if self.receipt_store is not None:
                     with TabPane("Test runs", id="receipt-tab"):
                         with VerticalScroll():
+                            yield ReceiptComparison(self.receipt_store, self.workspace, self.engine.workspace)
                             yield Static("", id="receipt-view", classes="details", markup=False)
                 if self.observe_workflow is not None:
                     with TabPane("Workflows", id="workflow-tab"):
@@ -536,23 +538,21 @@ class Cockpit(App[None]):
         views = self.query("#receipt-view")
         if self.receipt_store is None or len(views) != 1:
             return
+        comparisons = self.query(ReceiptComparison)
+        if len(comparisons) != 1:
+            return
         view = views.first(Static)
-        store = self.receipt_store
+        compare = comparisons.first(ReceiptComparison)
+        compare.inventory()
         try:
-            if not store.is_absolute():
-                raise ValueError
-            resolved = store.resolve(strict=True)
-            workspace = self.workspace.root.resolve(strict=True)
-            if resolved != store or resolved.is_relative_to(workspace) or workspace.is_relative_to(resolved):
-                raise ValueError
+            marker = compare.marker()
+            report = review_receipts(self.receipt_store)
+            if compare.marker() != marker:
+                raise ValueError("receipt store changed")
         except (OSError, ValueError, RuntimeError):
-            view.update("Receipt store unavailable. Use an existing absolute private directory separate from the workspace.")
+            view.update("Receipt store unavailable. Use an absolute private directory separate from the workspace with at most 128 entries.")
             return
-        try:
-            report = review_receipts(store)
-        except (OSError, ValueError, RuntimeError):
-            view.update("Receipt store unavailable. Check ownership, private permissions and the 128-entry limit.")
-            return
+        compare.inventory(marker, [row["receipt"] for row in report["receipts"]])
         lines = ["Offline test receipts • F5 to refresh",
                  "Incomplete: no saved result. Unknown: unreadable or invalid receipt.",
                  "Neither state proves that a process is still running.", ""]

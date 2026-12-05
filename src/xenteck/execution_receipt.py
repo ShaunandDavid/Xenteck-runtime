@@ -26,6 +26,16 @@ def _private_dir(path):
     if (not stat.S_ISDIR(info.st_mode) or path.resolve() != path
             or info.st_uid != os.geteuid() or info.st_mode & 0o077):
         raise ValueError("receipt directory must be a private, real operator-owned directory")
+    return info
+
+
+def receipt_store_identity(path):
+    """Bind an already selected private receipt store to its directory identity."""
+    root = Path(path)
+    if not root.is_absolute():
+        raise ValueError("expected an absolute receipt store")
+    info = _private_dir(root)
+    return info.st_dev, info.st_ino
 
 
 def _read(directory, name):

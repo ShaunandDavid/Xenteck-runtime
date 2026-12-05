@@ -821,3 +821,8 @@ Terminal Repository: four Textual cases exercise deliberate keyboard reads on
 real local Git, unchanged checkout and task ledger, stale refs and replaced
 Git directories, stale in-flight selection results, and disabled or mismatched
 workspace controls.
+
+Terminal receipt comparison: four real Textual cases over private file fixtures
+check request-only keyboard comparison, redaction, distinct selections,
+incomplete versus unknown, replaced stores and in-flight refresh invalidation.
+The witness verifies receipt contents and the task ledger stay unchanged.
