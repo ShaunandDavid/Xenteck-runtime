@@ -84,3 +84,5 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested local Python lock metadata comparison:** paired manifest/lock digests, literal exact-runtime-pin comparison, and declared wheel hash counts without examining artifact bytes. No resolution or compatibility guarantees.
 
 - **Fixture-tested wheel byte verification:** exact reviewed metadata pair, explicit confined wheelhouse selection, streamed SHA-256 and optional size comparison, stale and link refusal. Still not an archive parser, installer or compatibility check.
+
+- **Fixture-tested dependency-bound Python project test:** reviewed synthetic metadata and source, one dependency-required unit test, and named missing-import and implementation-regression controls. Native isolated execution evidence is tracked in draft CI; no project install capability is enabled.

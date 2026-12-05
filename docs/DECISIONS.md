@@ -399,3 +399,7 @@ Keep artifact verification an explicit second operator action after lock
 review. Verify both reviewed file digests before reading one wheel, never
 treat the wheel's own declaration as package identity or approval, and
 leave the fixed Docker installation fixture separate.
+
+Connect the fixture wheel to a real unit test without widening the runner's
+authority. Use independent interpreter processes and distinguish an absent
+dependency from a wrong implementation after installation.

@@ -120,3 +120,5 @@ The [terminal Workflows tab](docs/TERMINAL.md#inspect-saved-workflow-progress) o
 [Compare exact runtime pins against local Python lock metadata](docs/SANDBOX.md#compare-runtime-pins-with-a-local-python-lock) without touching artifacts.
 
 [Check one local wheel against its lock digest](docs/SANDBOX.md#check-one-explicit-local-wheel) without opening the archive or installing it.
+
+[Rehearse a dependency-bound Python test](docs/SANDBOX.md#rehearse-a-project-test-that-needs-the-wheel) with real missing-dependency and regression controls.

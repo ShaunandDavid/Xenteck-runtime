@@ -138,3 +138,5 @@ Python dependency inventory is read-only. Parse only the chosen workspace's boun
 Python lock review compares confined metadata and literal exact runtime pins only. Never follow artifact references, evaluate environment markers, infer transitive relationships, or grant install authority.
 
 An explicit wheel-byte check requires the exact reviewed metadata pair and one selected local wheelhouse file. It must not follow lock-item locations or grant any permission to extract, import, install or run the wheel.
+
+The dependency-bound project rehearsal runs only its fixed source and exact inert wheel in the verified Docker worker. Do not accept caller code, projects, install sources or capabilities through this fixture.

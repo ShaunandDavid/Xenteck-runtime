@@ -9,6 +9,7 @@ import shutil
 import tempfile
 from uuid import uuid4
 
+from . import dependency_project
 from .execution_receipt import socket_identity
 from .project_tests import ProjectTests
 from .sandbox import SandboxUnavailable
@@ -24,6 +25,9 @@ _TMPFS = "rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=65534,gid=65534"
 _MEMORY = 128 * 1024 * 1024
 _ENTRY = "/usr/local/bin/python"
 _CASES = {"good": "installed", "wrong_hash": "hash_refused", "missing": "missing_refused"}
+_PROJECT_CASE = "dependency_project"
+_PROJECT_OUTCOMES = {"missing": (2, "missing_dependency"), "pass": (0, "passed"),
+                     "regression": (1, "assertion_failed")}
 _ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent",
         "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
 _SCRIPT = r"""
@@ -62,6 +66,27 @@ require(hashlib.sha256(wheel).hexdigest() == SHA)
 target, temp = root / "installed", root / "temp"
 target.mkdir()
 temp.mkdir()
+def run_project(mode):
+    stage_name = "project-" + mode
+    global stage
+    stage = stage_name
+    directory = root / stage_name
+    directory.mkdir()
+    code = SOURCES["regression" if mode == "regression" else "good"]
+    (directory / "xenteck_project_fixture.py").write_bytes(code)
+    (directory / "xenteck_project_test.py").write_bytes(SOURCES["test"])
+    child = subprocess.run([sys.executable, "-I", "-B", "-c", SOURCES["driver"].decode("ascii"),
+                            mode, str(directory), str(target), MODULE],
+                           env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent",
+                                "LC_ALL": "C.UTF-8"},
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=5)
+    return child.returncode, child.stdout.strip().decode("ascii", errors="replace")
+
+observed = {}
+if CASE == "dependency_project":
+    observed["missing"] = run_project("missing")
+    require(observed["missing"] == PROJECT_OUTCOMES["missing"] and not list(target.iterdir()))
 if CASE != "missing":
     (root / FILENAME).write_bytes(wheel)
 pinned = ("0" * 64) if CASE == "wrong_hash" else SHA
@@ -78,7 +103,7 @@ done = subprocess.run([
     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=12,
 )
 require(len(done.stdout) <= 8192)
-if CASE == "good":
+if CASE in {"good", "dependency_project"}:
     require(done.returncode == 0)
     stage = "installed-evidence"
     sys.path.insert(0, str(target))
@@ -87,7 +112,14 @@ if CASE == "good":
     require(pathlib.Path(module.__file__).resolve() == target / MODULE / "__init__.py")
     require(module.VALUE == VALUE and module.VERSION == VERSION and len(distributions) == 1)
     require(distributions[0].metadata["Name"] == PROJECT and distributions[0].version == VERSION)
-    print("installed")
+    if CASE == "good":
+        print("installed")
+    else:
+        import json
+        for mode in ("pass", "regression"):
+            observed[mode] = run_project(mode)
+            require(observed[mode] == PROJECT_OUTCOMES[mode])
+        print(json.dumps(observed, sort_keys=True))
 else:
     stage = "refusal-evidence"
     require(done.returncode == 1 and not list(target.iterdir()) and not list(temp.iterdir()))
@@ -103,10 +135,12 @@ else:
 
 
 def _command(case, wheel):
-    if case not in _CASES:
+    if case not in _CASES and case != _PROJECT_CASE:
         raise ValueError("unknown dependency fixture case")
     values = dict(ROOT=_ROOT, MODULE=MODULE, PROJECT=PROJECT, VERSION=VERSION, VALUE=VALUE,
                   FILENAME=NAME, WHEEL=b64encode(wheel).decode("ascii"), SHA=EXPECTED_SHA256, CASE=case)
+    if case == _PROJECT_CASE:
+        values.update(SOURCES=dependency_project.fixed_sources(), PROJECT_OUTCOMES=_PROJECT_OUTCOMES)
     return ["-I", "-B", "-u", "-c", "".join(f"{key} = {value!r}\n" for key, value in values.items()) + _SCRIPT]
 
 
@@ -180,13 +214,21 @@ async def _one(base, endpoint, socket, image, image_id, scenario, wheel):
         if socket_identity(socket) != endpoint:
             raise SandboxUnavailable("local Docker endpoint changed")
         code, result = await _docker(base, "start", "--attach", identity, secs=25)
-        expected = _CASES[scenario]
+        if scenario == _PROJECT_CASE:
+            expected = json.dumps(_PROJECT_OUTCOMES, sort_keys=True)
+        else:
+            expected = _CASES[scenario]
         if code or result.strip() != expected.encode("ascii"):
             stages = {b"failure:isolation", b"failure:clean-input", b"failure:pip-outcome",
-                      b"failure:installed-evidence", b"failure:refusal-evidence"}
+                      b"failure:installed-evidence", b"failure:refusal-evidence", b"failure:project-missing",
+                      b"failure:project-pass", b"failure:project-regression"}
             observed = result.strip()
             stage = f" ({observed.decode('ascii')})" if observed in stages else ""
             raise SandboxUnavailable(f"fixed wheel case did not complete: {scenario}{stage}")
+        if scenario == _PROJECT_CASE:
+            return {"tests": {mode: {"exit_code": status, "outcome": outcome}
+                              for mode, (status, outcome) in json.loads(result).items()},
+                    "container_removed": True}
         return {"outcome": expected, "container_removed": True}
     finally:
         if socket_identity(socket) != endpoint:
@@ -197,10 +239,11 @@ async def _one(base, endpoint, socket, image, image_id, scenario, wheel):
             raise SandboxUnavailable("fixed wheel container cleanup could not be verified")
 
 
-async def qualify(image, executable, *, socket=_SOCKET):
+async def qualify(image, executable, *, socket=_SOCKET, project_test=False):
     wheel = checked_wheel()  # Refuse drift before even looking at Docker.
     if not _IMAGE.fullmatch(image) or not Path(executable).is_absolute() or socket != _SOCKET:
         raise ValueError("use the local Docker socket and a preloaded digest-pinned Python image")
+    evidence = dependency_project.preflight(wheel) if project_test else None
     endpoint = socket_identity(socket)
     with tempfile.TemporaryDirectory(prefix="xt-offline-pip-config-") as empty:
         base = [executable, "--config", empty, "--host=unix://" + socket]
@@ -208,6 +251,10 @@ async def qualify(image, executable, *, socket=_SOCKET):
         image_id = result.decode("ascii", errors="replace").strip()
         if code or not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
             raise SandboxUnavailable("selected Python image is not preloaded locally")
+        if project_test:
+            return {"status": "offline_dependency_project_fixture", "verified_fixture": evidence,
+                    **await _one(base, endpoint, socket, image, image_id, _PROJECT_CASE, wheel),
+                    "project_install_enabled": False}
         cases = {}
         for scenario in _CASES:
             cases[scenario] = await _one(base, endpoint, socket, image, image_id, scenario, wheel)
@@ -218,12 +265,14 @@ async def qualify(image, executable, *, socket=_SOCKET):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="xenteck dependency-rehearsal", description=__doc__)
     parser.add_argument("--image", required=True, help="Locally preloaded digest-pinned Python image")
+    parser.add_argument("--fixture-project-test", action="store_true",
+                        help="Run the fixed dependency-bound test and both controls")
     args = parser.parse_args(argv)
     docker = shutil.which("docker")
     if not docker:
         parser.exit(2, "Local Docker is required. There is no host install fallback.\n")
     try:
-        report = asyncio.run(qualify(args.image, docker))
+        report = asyncio.run(qualify(args.image, docker, project_test=args.fixture_project_test))
     except SandboxUnavailable as exc:
         parser.exit(2, f"{exc}\n")
     except (OSError, ValueError, TimeoutError):

@@ -327,3 +327,8 @@ and after a bounded stream read from `wheelhouse/`. It rejects links, alias
 selections and changes in file identity, and never follows lock locations,
 opens an archive or changes permissions. A match is only byte equality
 against a declaration.
+
+The synthetic dependency project reuses the isolated wheel worker with no
+host mounts. It gates the run on fixed reviewed metadata, wheel and source
+bytes, then sends only the baked test program. Neither its hash report nor a
+passing fixture grants installation or execution rights to a project.

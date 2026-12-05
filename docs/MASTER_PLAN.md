@@ -286,3 +286,5 @@ Review static Python dependency declarations from one confined manifest and sepa
 Local Python lock review compares declared exact runtime pins with one confined pylock 1.0 wheel-only metadata set. It proves neither artifact integrity nor installability and leaves the complete release gate unchanged.
 
 The separate wheel-byte check compares one explicit local file against an already reviewed lock hash and optional size, without opening the archive or changing installation authority. Integrated release gates remain in place.
+
+A fixed dependency-bound project test connects the reviewed synthetic wheel and lock pair to actual isolated test outcomes without opening an arbitrary dependency or project execution path. The single production release and Vault gates remain unchanged.

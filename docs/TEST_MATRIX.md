@@ -590,3 +590,9 @@ CLI cases; the real Docker wheel witness also passed. Five wheel-byte cases
 cover actual inert byte match, hash and length mismatches, stale or unsupported
 metadata before reading, no archive/network/writes, linked and oversized input
 refusal, and independent late replacement or metadata drift controls.
+
+Wheel-byte check exact push 47503510556 passed all five jobs and targeted CLI
+cases with the real Docker wheel marker intact. The dependency-bound project
+adds four offline controls for synthetic pin reconciliation, pre-Docker
+drift refusal, fixed backend selection and CLI input scope. Its opt-in
+Docker test checks genuine missing import, pass, assertion failure and cleanup.

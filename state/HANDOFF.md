@@ -260,3 +260,5 @@ Offline wheel CI 47498731576 passed all five jobs; sandbox 145607674437 proved r
 Dependency inventory CI 47500108804 passed all five jobs and five CLI cases; the sandbox still emitted the real wheel evidence. Added literal runtime pin comparison against local pylock metadata with five offline controls. Verify exact draft CI before announcing this capability as verified.
 
 Local lock comparison CI 47501988902 passed all five jobs and five targeted cases, with real Docker wheel evidence preserved. Added an explicit bounded wheel-byte check and five local cases. Verify exact CI; no arbitrary wheel installs or artifact trust claims.
+
+Exact wheel-byte check CI 47503510556 passed all five jobs and focused cases; real Docker install witness retained. Added an isolated fixed dependency-required project test with preflight proof and independent child outcomes. Check exact Docker CI for the missing-import, pass, regression and cleanup marker.

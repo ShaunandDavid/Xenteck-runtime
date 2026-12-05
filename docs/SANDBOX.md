@@ -448,3 +448,22 @@ or unsupported selections. A match verifies equality to the declared digest,
 not the wheel's package identity, provenance, compatibility or permission to
 install it. The standalone Docker install rehearsal still uses only its
 separate fixed synthetic wheel.
+
+## Rehearse a project test that needs the wheel
+
+```bash
+uv run --locked xenteck dependency-rehearsal --image "$local_python_digest" \
+  --fixture-project-test
+```
+
+This separate fixture starts by creating a disposable synthetic metadata pair
+and verifying its pinned manifest, lock, wheel and source hashes without Docker.
+The same inspected wheel worker then runs one fixed unit test in three fresh
+interpreter processes: the expected import is absent (exit 2); installing the
+exact offline wheel makes the test pass (exit 0); and a deliberately incorrect
+implementation fails by assertion despite the dependency being present (exit 1).
+A passing report requires all three typed outcomes and verified container removal.
+
+The fixture changes no project or host packages, opens no registry, and takes
+no caller program, project path or wheel input. Its JSON records the observed
+child statuses and the fixed input hashes, not raw test or pip output.
