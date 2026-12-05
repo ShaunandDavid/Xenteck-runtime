@@ -21,6 +21,7 @@ from .python_navigation import python_importers
 from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
 from .workspace import Workspace
+from .workflow_panel import WorkflowProgressPanel, workflow_observer
 
 
 def _json(value):
@@ -232,12 +233,13 @@ class Cockpit(App[None]):
     .details { padding: 0 1; }
     """
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
-                 receipt_store=None):
+                 receipt_store=None, observe_workflow=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
         self.require_live_review = require_live_review
         self.receipt_store = Path(receipt_store) if receipt_store is not None else None
+        self.observe_workflow = observe_workflow
         self.selected = None
         self.active = None
         self._task_options = None
@@ -270,6 +272,9 @@ class Cockpit(App[None]):
                     with TabPane("Test runs", id="receipt-tab"):
                         with VerticalScroll():
                             yield Static("", id="receipt-view", classes="details", markup=False)
+                if self.observe_workflow is not None:
+                    with TabPane("Workflows", id="workflow-tab"):
+                        yield WorkflowProgressPanel(self.observe_workflow)
                 with TabPane("Source", id="source-tab"):
                     yield SourceReview(self.workspace, self.engine.workspace)
         yield Footer()
@@ -506,15 +511,19 @@ def main(argv=None):
     parser.add_argument("--local-model", help="Use an operator-selected, already installed local model")
     parser.add_argument("--require-live-review", action="store_true", help="Require signed review for new tasks")
     parser.add_argument("--receipt-store", help="Opt into offline test receipts from an absolute private directory")
+    parser.add_argument("--workflow-root", help="Opt into progress for an existing original graph root")
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace)
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
         if args.postgres and not dsn:
             raise ValueError("XENTECK_POSTGRES_DSN is required")
+        observe = (workflow_observer(args.workflow_root, db_path=args.db, postgres_dsn=dsn)
+                   if args.workflow_root is not None else None)
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn)
         Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
-                require_live_review=args.require_live_review, receipt_store=args.receipt_store).run()
+                require_live_review=args.require_live_review, receipt_store=args.receipt_store,
+                observe_workflow=observe).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

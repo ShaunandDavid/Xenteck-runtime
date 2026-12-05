@@ -557,3 +557,10 @@ approval pause, failure and descendant blocking; due time, capacity, expiry and
 workspace binding; and read-only SQL authorization, missing/linked stores and
 non-approval pauses. Two equivalent cross-process cases also run against the
 migrated local PostgreSQL fixture in its opt-in CI job.
+
+Workflow progress exact push 47495627540: all five jobs passed, including
+three SQLite CLI cases and two native migrated local PostgreSQL CLI cases.
+Three additional Textual pilot cases cover tab opt-in, explicit read without
+polling, verified redaction and root replacement refusal, and late result
+discard after the ID changes. The terminal pilot runs on SQLite; PostgreSQL
+query evidence is from the CLI fixture.

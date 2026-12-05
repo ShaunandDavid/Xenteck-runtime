@@ -149,3 +149,5 @@ X07/X14: Exact local OpenAPI response contract CI 47490890115 passed all five jo
 X08/X14: Fixed Docker's omitted-health-field handling and verified actual Compose state before and after recreation in job 145591850821. Added offline workflow preview with stable dependency layers and fixture validation; it initializes no runtime state. Verify exact preview CI and keep queue creation separate.
 
 X08: Workflow preview CI 47494065053 passed all five jobs and five specific CLI cases; Compose recreation still passed. Added read-only progress for one exact saved workflow, including observed pause, dependency, due and capacity reasons. Verify exact draft CI and the two migrated local PostgreSQL cases. Keep execution and release gates separate.
+
+X08/X11: Exact workflow progress CI 47495627540 passed all five jobs and native SQLite/PostgreSQL observation cases. Added the opt-in terminal Workflows tab with deliberate exact-ID inspection and stale-result suppression. Verify the three Textual pilot tests in exact draft CI. Physical devices and final independent Vault acceptance remain open.

@@ -74,3 +74,5 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Integration-tested disposable Compose state witness:** deploy-fixture job 145591850821 observed exact absent and recreated container states and preserved the independent approval-resume check.
 - **Fixture-tested offline workflow planning:** stable dependency layers, declared scope and artifact metadata without task creation, provider startup or workspace mutation.
 - **Fixture-tested workflow progress:** the operator CLI explains recorded node state, prerequisites, due time, approval state and local capacity without ticking. SQLite evidence is local; PostgreSQL evidence is tracked separately.
+
+- **Integration-tested saved workflow progress CLI:** three SQLite and two native local PostgreSQL cases passed in CI 47495627540. **Fixture-tested terminal workflow view:** deliberate opt-in read of that projection, with stale result suppression and no task or approval authority.

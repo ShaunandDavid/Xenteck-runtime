@@ -27,3 +27,25 @@ uv run --locked --extra tui python -m xenteck.tui \
 ```
 
 Open **Test runs** to read up to 12 [local test receipt summaries](SANDBOX.md#review-receipts-offline); press **F5** on the tab to refresh. It is absent without `--receipt-store`. The path must be absolute, real, operator-owned, private, and neither inside nor above the selected workspace. The view shows receipt names, saved start times, recorded states and exit codes for completed receipts. Incomplete means no result was saved. Unknown means the receipt was unreadable or invalid. Neither state proves a process is running. The tab never polls a backend, starts or resumes a test, edits receipts, or displays raw output or container identifiers.
+
+## Inspect saved workflow progress
+
+Opt into **Workflows** with the same local store used to create the graph and
+its original workspace root:
+
+```bash
+uv run --locked --extra tui python -m xenteck.tui \
+  --db /private/runtime.sqlite --workspace ./project \
+  --workflow-root /private/graph-workspaces
+```
+
+Enter the complete workflow ID and select **Inspect**. The view shows observed
+node status, prerequisite status, due time in UTC, active slots and plain
+language scheduling reasons. Select **Inspect** again for a fresh snapshot.
+Changing the ID clears the result. Opening the tab, waiting and pressing F5
+do not read workflow state. You can also use the configured local PostgreSQL
+store with `--extra postgres --postgres`.
+
+The tab does not discover workflow IDs or surface private task data. It cannot
+run, resume or approve anything. For a scriptable JSON view, use
+[`workflow-progress`](WORKFLOWS.md#explain-what-a-saved-workflow-is-waiting-for).

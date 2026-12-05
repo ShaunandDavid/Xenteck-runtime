@@ -376,3 +376,7 @@ Read one bounded, workspace-bound graph snapshot to explain dependencies,
 delays, active slots and paused states. Keep observed status and derived reason
 separate. Do not reuse the mutable workflow/SQLite ledger constructors or
 pretend apparent eligibility proves a valid extension binding or approval.
+
+Use the same saved-workflow projection for the CLI and terminal cockpit.
+The tab is an opt-in local observer with a pinned root and explicit inspect,
+not part of cockpit polling. An ID change invalidates any in-flight result.

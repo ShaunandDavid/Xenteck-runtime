@@ -110,3 +110,5 @@ The [local Compose status command](docs/DEPLOYMENT.md#inspect-a-disposable-compo
 The [curated MCP client](docs/MCP.md#enrolled-reference-discovery-on-paginated-peers) can find enrolled references on later catalog pages.
 
 [Explain saved workflow progress](docs/WORKFLOWS.md#explain-what-a-saved-workflow-is-waiting-for) without starting tasks or changing their state.
+
+The [terminal Workflows tab](docs/TERMINAL.md#inspect-saved-workflow-progress) offers the same read-only view when explicitly enabled.

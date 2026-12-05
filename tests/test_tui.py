@@ -4,18 +4,22 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from threading import Event
 import unittest
 from unittest.mock import PropertyMock, patch
 
 from xenteck.cli import build_runtime, status
 from xenteck.execution_receipt import ExecutionReceipt
 from xenteck.ledger import LIVE_REVIEW_SCOPE
+from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
+from xenteck.workflow import Node, Workflow
 from xenteck.workspace import Workspace
 
 try:
     from textual.app import ScreenStackError
     from textual.widgets import Button, Checkbox, Input, Select, Static
     from xenteck.tui import ApprovalScreen, Cockpit, SourceReview
+    from xenteck.workflow_panel import workflow_observer
 except ImportError:
     Cockpit = None
 
@@ -38,6 +42,114 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
         async with asyncio.timeout(4):
             while not self.app.selected or self.ledger.get(self.app.selected)["state"] != state:
                 await asyncio.sleep(0.02)
+
+    async def workflow_idle(self, pilot):
+        async with asyncio.timeout(4):
+            while self.app.query_one("#workflow-inspect", Button).disabled:
+                await pilot.pause(0.02)
+
+    def workflow_fixture(self):
+        root = self.db.parent / "graphs"
+        root.mkdir()
+        profiles = ProviderRegistry({
+            "fixture": ScriptedProvider({0: (ModelEvent("tool", call=ToolCall("file.write", {
+                "path": "result.txt", "text": "PRIVATE_PROPOSED_BYTES",
+            })), ModelEvent("done"))}),
+        })
+        graph = Workflow(self.ledger, root, profiles)
+        key = graph.create((
+            Node("draft", "PRIVATE_TASK_PROMPT", scopes=("files:read", "files:write")),
+            Node("review", "PRIVATE_DEPENDENT_PROMPT", depends_on=("draft",)),
+        ), parallel=1, due=0)
+        return graph, key, workflow_observer(root, db_path=self.db)
+
+    async def test_terminal_workflow_tab_requires_opt_in(self):
+        async with self.app.run_test(size=(100, 32)) as pilot:
+            await pilot.press("f5")
+            self.assertFalse(self.app.query("#workflow-tab"))
+
+    async def test_terminal_workflow_explicit_inspect_redacted_and_bound(self):
+        graph, key, real_observe = self.workflow_fixture()
+        self.assertEqual(await graph.run_once(key), {"label": "draft", "status": "WAITING"})
+        calls = []
+        def observe(selected):
+            calls.append(selected)
+            return real_observe(selected)
+        self.app = Cockpit(self.ledger, self.engine, self.workspace, observe_workflow=observe)
+        saved = graph.inspect(key)
+        task_id = saved["nodes"][0]["task_id"]
+        before = self.ledger.events(task_id)
+        async with self.app.run_test(size=(104, 36)) as pilot:
+            await pilot.click("#--content-tab-workflow-tab")
+            selection = self.app.query_one("#workflow-id", Input)
+            summary = self.app.query_one("#workflow-details", Static)
+            message = self.app.query_one("#workflow-message", Static)
+            selection.value = key
+            await pilot.press("f5")
+            await pilot.pause(1.1)
+            self.assertEqual(calls, [])
+            await pilot.click("#workflow-inspect")
+            await self.workflow_idle(pilot)
+            result = str(summary.render())
+            self.assertEqual(calls, [key])
+            for visible in ("Task recorded in approval state", "review  [PENDING]",
+                            "Waiting for a prerequisite", "Needs: draft [WAITING]", "Active: 0 of 1",
+                            "Eligibility is not authorization"):
+                self.assertIn(visible, result)
+            for private in ("PRIVATE_", task_id, "result.txt", str(graph.root),
+                            status(self.ledger, task_id)["approval"]["operation"]):
+                self.assertNotIn(private, result)
+            self.assertEqual(graph.inspect(key), saved)
+            self.assertEqual(self.ledger.events(task_id), before)
+            self.assertFalse((graph.root / key / "draft" / "result.txt").exists())
+            selection.value = key + "0"
+            await pilot.pause()
+            self.assertNotIn("Needs:", str(summary.render()))
+            await pilot.click("#workflow-inspect")
+            self.assertIn("full 32-character", str(message.render()))
+            self.assertEqual(calls, [key])
+            selection.value = key
+            await pilot.pause()
+            graph.root.rename(graph.root.with_name("old-graphs"))
+            (graph.root / key).mkdir(parents=True)
+            await pilot.click("#workflow-inspect")
+            await self.workflow_idle(pilot)
+            self.assertNotIn("Needs:", str(summary.render()))
+            self.assertIn("No saved workflow available", str(message.render()))
+            self.assertEqual(calls, [key, key])
+
+    async def test_terminal_workflow_inflight_result_clears_when_selection_changes(self):
+        graph, key, real_observe = self.workflow_fixture()
+        entered, release = Event(), Event()
+        def observe(selected):
+            report = real_observe(selected)
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("PRIVATE_TIMEOUT")
+            return report
+        self.app = Cockpit(self.ledger, self.engine, self.workspace, observe_workflow=observe)
+        async with self.app.run_test(size=(104, 36)) as pilot:
+            await pilot.click("#--content-tab-workflow-tab")
+            selection = self.app.query_one("#workflow-id", Input)
+            selection.value = key
+            await pilot.click("#workflow-inspect")
+            try:
+                async with asyncio.timeout(4):
+                    while not entered.is_set():
+                        await pilot.pause(0.02)
+                selection.value = "0" * 32
+                await pilot.pause()
+                selection.value = key
+                await pilot.pause()
+            finally:
+                release.set()
+            await self.workflow_idle(pilot)
+            summary = self.app.query_one("#workflow-details", Static)
+            self.assertNotIn("Needs:", str(summary.render()))
+            self.assertIn("Select Inspect", str(self.app.query_one("#workflow-message", Static).render()))
+            await pilot.click("#workflow-inspect")
+            await self.workflow_idle(pilot)
+            self.assertIn("Needs: draft [PENDING]", str(summary.render()))
 
     async def test_terminal_start_exact_approval_audit_and_resume(self):
         async with self.app.run_test(size=(100, 32)) as pilot:

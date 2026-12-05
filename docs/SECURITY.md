@@ -300,3 +300,8 @@ files and uses read-only/query-only mode; migrated PostgreSQL uses a read-only
 transaction and existing local connection restrictions. Only scheduling
 metadata is returned. The snapshot cannot create a schema, change state,
 launch inference, access approval records or confer any execution authority.
+
+The terminal workflow view must use the operator-selected local store and
+original graph root. It does not enumerate or poll workflows. Editing the
+selection clears prior output, and a late response for the previous selection
+is discarded. Render plain scheduling metadata and generic read errors only.

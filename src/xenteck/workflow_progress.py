@@ -50,8 +50,9 @@ def _sqlite(path, root, key, binding, now):
         return _snapshot(db, key, binding, now)
 
 
-def _postgres(key, binding, now):
-    dsn = os.environ.get("XENTECK_POSTGRES_DSN")
+def _postgres(key, binding, now, dsn):
+    if dsn is None:
+        dsn = os.environ.get("XENTECK_POSTGRES_DSN")
     if not dsn:
         raise ValueError("configure an existing local PostgreSQL database")
     try:
@@ -93,7 +94,7 @@ def _reason(node, parents, *, cancelled, delayed, at_capacity):
     return "eligible_on_next_valid_tick"
 
 
-def progress(key, workspaces, *, db_path=None, clock=time):
+def progress(key, workspaces, *, db_path=None, postgres_dsn=None, clock=time):
     if not re.fullmatch(r"[0-9a-f]{32}", key):
         raise ValueError("provide one exact workflow ID (32 lowercase hexadecimal characters)")
     try:
@@ -102,7 +103,7 @@ def progress(key, workspaces, *, db_path=None, clock=time):
     except (OSError, ValueError, RuntimeError):
         raise ValueError("workflow not found in the selected workspace and store") from None
     now = clock()
-    rows = (_postgres(key, binding, now) if db_path is None
+    rows = (_postgres(key, binding, now, postgres_dsn) if db_path is None
             else _sqlite(db_path, root, key, binding, now))
     if not rows:
         raise ValueError("workflow not found in the selected workspace and store")
