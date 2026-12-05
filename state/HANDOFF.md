@@ -106,3 +106,12 @@ migration, independent tick-client race and one separate worker completion.
 Task history adds exact workspace-filtered summaries to the authenticated
 operator API and console. SQLite API scenarios passed locally. Verify actual
 Chromium interaction and PostgreSQL history queries in this branch's CI.
+
+## Local OpenAPI connector
+
+Task history passed Chromium and PostgreSQL CI 47451033532. The new OpenAPI
+connector previews and pins exact reviewed catalog bytes and performs only its
+anonymous GET at the configured loopback origin. Local real CLI testing observed
+correct typed query encoding, with no redirect or stale-catalog follow-up.
+Required branch CI repeats that fixture. General OpenAPI, live services, credential
+broker integration and model-facing tools remain open.

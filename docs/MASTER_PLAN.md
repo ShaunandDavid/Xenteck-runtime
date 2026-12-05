@@ -168,3 +168,9 @@ The authenticated localhost console now provides bounded search and stable
 pagination of task and queue metadata for the selected workspace. Search does
 not expose prompts, tool or audit payloads, approvals, or worker leases. Broader
 activity search and physical-device acceptance remain release dependencies.
+
+## Reviewed local OpenAPI operation
+
+The named connector mechanism now supports a single explicitly reviewed anonymous
+GET against a trusted local OpenAPI 3.1 JSON service. It does not enroll remote
+services, authentication, generic schema resolution or model-facing tools.

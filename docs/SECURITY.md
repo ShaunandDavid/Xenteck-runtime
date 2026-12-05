@@ -142,3 +142,10 @@ identity is never accepted from the request, including on later pages. An opaque
 filter-bound cursor is a pagination guard, not standalone authorization. The
 projection omits raw task text, audit payloads, approval details, workspace paths,
 worker leases and credentials. It is not a public activity endpoint.
+
+The OpenAPI operator connector validates one unique fixed GET on a literal
+loopback origin and rechecks the exact operator-reviewed catalog bytes. It does
+not resolve references or send authorization headers, cookies, ambient proxy
+traffic or redirects. Bear in mind that a trusted local server can still
+return sensitive or misleading data or implement side effects behind GET.
+The connector cannot certify server behavior and adds no agent/network scope.

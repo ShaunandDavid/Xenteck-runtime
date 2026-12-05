@@ -1,4 +1,4 @@
-"""Operator CLI for named, opt-in search and read-only MCP connectors."""
+"""Operator CLI for named, opt-in search and read-only MCP/OpenAPI connectors."""
 import argparse
 import asyncio
 from importlib.util import find_spec
@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import stat
 
+from . import openapi_connector as openapi
 from .private_artifact import publish
 from .search import FixtureSearch, SearchUnavailable, SearxngSearch, search
 
@@ -16,7 +17,7 @@ _NAME = re.compile(r"[a-z][a-z0-9_-]{0,39}")
 _MCP_ENDPOINT = re.compile(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})/mcp")
 _TOKEN_ENV = re.compile(r"XENTECK_MCP_[A-Z][A-Z0-9_]{0,39}")
 _LIMIT = 8192
-_EXTRA = {"fixture-search": (), "searxng": ("httpx",), "mcp-reference": ("httpx", "mcp")}
+_EXTRA = {"fixture-search": (), "searxng": ("httpx",), "mcp-reference": ("httpx", "mcp"), "openapi-read": ("httpx",)}
 
 
 class ConnectorUnavailable(RuntimeError):
@@ -32,6 +33,11 @@ def profile(body):
         return body
     if kind == "searxng" and set(body) == keys | {"origin"} and isinstance(body["origin"], str):
         SearxngSearch(body["origin"])
+        return body
+    if kind == "openapi-read" and set(body) == keys | {"origin", "operation", "catalog_sha256", "route"}:
+        if body["catalog_sha256"] is None or body["route"] is None:
+            raise ValueError("OpenAPI binding is missing")
+        openapi.binding(body["origin"], body["operation"], body["catalog_sha256"], body["route"])
         return body
     if kind == "mcp-reference" and set(body) == keys | {"endpoint", "resources", "prompts", "credential_env"}:
         endpoint = body["endpoint"]
@@ -95,6 +101,9 @@ def _status(name, body):
     missing = [module for module in _EXTRA[kind] if find_spec(module) is None]
     if missing:
         result.update(state="missing_dependencies", missing=missing)
+    if kind == "openapi-read":
+        result.update(operation=body["operation"], catalog_sha256=body["catalog_sha256"],
+                      route=body["route"], method="GET")
     if kind == "mcp-reference":
         result["allowed"] = {key: sorted(body[key]) for key in ("resources", "prompts")}
         result["credential_env"] = body["credential_env"]
@@ -141,6 +150,15 @@ async def _mcp(body, args):
 
 async def _operate(body, args):
     kind = body["kind"]
+    if kind == "openapi-read":
+        if args.action != "openapi-get":
+            raise ValueError("use openapi-get with the reviewed catalog and explicit query")
+        reviewed = openapi.catalog(args.catalog, body["origin"], body["operation"], expected=body["catalog_sha256"])
+        if reviewed["route"] != body["route"]:
+            raise ValueError("catalog route does not match enrolled operation")
+        return await openapi.fetch(reviewed, openapi.arguments(args.arguments, reviewed))
+    if args.action == "openapi-get":
+        raise ValueError("choose an openapi-read connector profile")
     if kind == "mcp-reference":
         if args.action == "search" or (args.action == "check" and args.query is not None):
             raise ValueError("MCP profiles accept check, read or prompt, not a search query")
@@ -173,6 +191,19 @@ def main(argv=None):
     mcp.add_argument("--credential-env", default="XENTECK_MCP_TOKEN", help="Variable name only, never the token value")
     mcp.add_argument("--resource", action="append", default=[])
     mcp.add_argument("--prompt", action="append", default=[])
+    local = variants.add_parser("openapi-read")
+    local.add_argument("origin")
+    local.add_argument("operation")
+    local.add_argument("catalog")
+    local.add_argument("--expect", required=True, help="Reviewed catalog SHA-256")
+    preview = sub.add_parser("openapi-preview", help="Validate catalog and show one operation without HTTP")
+    preview.add_argument("origin")
+    preview.add_argument("operation")
+    preview.add_argument("catalog")
+    get = sub.add_parser("openapi-get", help="Call one locally enrolled GET with explicit query JSON")
+    get.add_argument("name")
+    get.add_argument("catalog")
+    get.add_argument("arguments", nargs="?", default="{}")
     sub.add_parser("status", help="Validate a saved profile without making a request").add_argument("name")
     probe = sub.add_parser("check", help="Explicitly verify a profile against its provider")
     probe.add_argument("name")
@@ -190,10 +221,15 @@ def main(argv=None):
     prompt.add_argument("arguments")
     args = cli.parse_args(argv)
     try:
-        if args.action == "enroll":
+        if args.action == "openapi-preview":
+            output = openapi.catalog(args.catalog, args.origin, args.operation)
+        elif args.action == "enroll":
             body = {"version": 1, "kind": args.kind}
             if args.kind == "searxng":
                 body["origin"] = args.origin
+            elif args.kind == "openapi-read":
+                checked = openapi.catalog(args.catalog, args.origin, args.operation, expected=args.expect)
+                body.update({key: checked[key] for key in ("origin", "operation", "catalog_sha256", "route")})
             elif args.kind == "mcp-reference":
                 body.update(endpoint=args.endpoint, resources=args.resource, prompts=args.prompt,
                             credential_env=args.credential_env)
@@ -212,12 +248,12 @@ def main(argv=None):
                     print(json.dumps(output))
                     return 2
                 output = {"name": args.name, **asyncio.run(_operate(body, args))}
-    except (ValueError, SearchUnavailable, ConnectorUnavailable) as exc:
+    except (ValueError, SearchUnavailable, ConnectorUnavailable, openapi.OpenAPIUnavailable) as exc:
         cli.exit(2, f"{exc}\n")
     except RecursionError:
         cli.exit(2, "Invalid nested input.\n")
     except OSError:
-        cli.exit(2, "Connector profile not found or private storage isn't accessible.\n")
+        cli.exit(2, "Connector profile or catalog not found, or private storage is not accessible.\n")
     print(json.dumps(output, ensure_ascii=True))
     return 2 if output.get("state") == "incomplete" else 0
 

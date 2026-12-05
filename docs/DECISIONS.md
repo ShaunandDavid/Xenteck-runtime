@@ -208,3 +208,12 @@ and task ID. A cursor bound to token, workspace and filters preserves the orderi
 and time cutoff across restarts; it does not grant access or freeze changing task
 states. The additive v7 migration indexes the task scope and the latest queue
 record lookup without copying prompts or audit bodies.
+
+## Reviewed local OpenAPI connector
+
+Reuse private named profiles. Store the exact digest, operation ID, explicit
+origin and fixed route, not the catalog path, query values or credentials.
+Re-read the named catalog before each request. Support only inline bounded
+scalar query inputs and anonymous fixed GET. The response is bounded
+untrusted data. General schema evaluation, authentication and arbitrary
+host selection remain separate capabilities.

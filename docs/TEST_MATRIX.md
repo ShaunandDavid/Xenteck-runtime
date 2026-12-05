@@ -344,3 +344,14 @@ keyset paging after reopening. Cursor reuse across workspace, token or filters,
 unknown/repeated parameters and excess page size are denied. The mobile-width
 Chromium console case drives 13 generated tasks through paging, lock/reopen, exact
 ID search and existing task detail without displaying prompt text in search.
+
+## Reviewed local OpenAPI GET
+
+`test_openapi_connector.py` checks offline enrollment/status, immutable catalog
+bytes, closed origin/method/route selection, duplicate keys, unsafe parameters
+and files, bounded JSON, compression and redirect refusal. The explicitly
+enabled socket case runs the actual CLI against a generated inventory service
+and observes the exact anonymous GET, correctly encoded scalar query, no
+redirect request and no traffic on stale review. It passed locally; branch
+CI requires the live success line. No general OpenAPI or cloud integration is
+claimed.

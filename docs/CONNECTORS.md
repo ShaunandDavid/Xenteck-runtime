@@ -40,3 +40,31 @@ uv run --locked --extra mcp --extra search xenteck connectors read local-docs no
 Use a separate token for each peer; `--credential-env XENTECK_MCP_DOCS_TOKEN` lets a client profile read a distinct environment variable. Set the server's own `XENTECK_MCP_TOKEN` to the corresponding value through your private environment. Repeat `--resource` or `--prompt` during enrollment for exact names. With an enrolled prompt named `welcome`, for example, `xenteck connectors prompt local-docs welcome '{"name":"Sam"}'` renders its data-only template using the server's declared arguments. Returned reference text is untrusted. The MCP connection only supports curated resources and prompts at a trusted local XenTeck-compatible endpoint. It does not expose general MCP tool calls.
 
 `status` is local configuration and optional dependency/credential validation, not a live availability check. `check` reports available and missing MCP names and exits nonzero if a configured name is absent or authorization fails. No OAuth, cloud connectors, agent network authority, deployment or vendor CLI actions are included here.
+
+## Call one reviewed OpenAPI GET
+
+This adapter supports a restricted [OpenAPI 3.1 JSON](https://spec.openapis.org/oas/v3.1.0.html)
+catalog; it is not a general specification validator or client generator. Put a
+trusted catalog in operator-controlled storage. It must declare one exact server
+such as `http://127.0.0.1:8080`, with no aliases, authentication, reference
+resolution, path overrides or variable expansion. Select one unique GET
+`operationId`; it must use a fixed path and declare a 200 JSON response. Inline
+query parameters may be bounded plain strings, integers or booleans.
+
+```sh
+uv run --locked --extra search xenteck connectors openapi-preview http://127.0.0.1:8080 listItems catalog.json
+# After checking the origin, operation, route and parameters, set reviewed_sha to the reported catalog_sha256.
+uv run --locked --extra search xenteck connectors enroll local-inventory openapi-read http://127.0.0.1:8080 listItems catalog.json --expect "$reviewed_sha"
+uv run --locked --extra search xenteck connectors status local-inventory
+uv run --locked --extra search xenteck connectors openapi-get local-inventory catalog.json '{"category":"shop tools","limit":2}'
+```
+
+Preview, enrollment and status are offline. The explicit GET checks the original
+catalog bytes again; a change requires a new preview and enrollment. The
+connector sends no authentication, cookies or proxy traffic, follows no
+redirects and accepts only a bounded uncompressed JSON object or array. The
+response is labeled untrusted, not validated against arbitrary response schemas.
+Use only a trusted local service with a genuinely read-only handler: HTTP method
+alone cannot prove the server does not mutate state. Do not pass secrets as
+arguments or place them in a catalog. This command is not available to models,
+remote API clients, or scheduled tasks.

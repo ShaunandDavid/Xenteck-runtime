@@ -25,6 +25,12 @@ jobs:
       - run: XENTECK_MCP_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_mcp_http.py -v
       - run: XENTECK_SEARCH_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_search.py -v
       - run: XENTECK_CONNECTOR_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_connectors.py -v
+      - name: Verify the reviewed OpenAPI GET against a real loopback service
+        run: |
+          set -euo pipefail
+          XENTECK_OPENAPI_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_openapi_connector.py -v | tee openapi-test.log
+          grep -Fqx 'Real OpenAPI CLI sent the enrolled anonymous GET and refused redirect and stale catalog' openapi-test.log
+          rm openapi-test.log
       - run: XENTECK_RESTART_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_restart_rehearsal.py -v
       - run: uv run --locked --all-extras python -m scripts.restart_rehearsal > review-restart.json
       - uses: actions/upload-artifact@v4
@@ -268,7 +274,7 @@ jobs:
           uv run --offline --locked --no-sync --all-extras xenteck host-preflight --scratch "$scratch"
           XENTECK_PREFLIGHT_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_host_preflight.py -v
       - working-directory: web
-        run: npm test
+        run: npm test -- --reporter=list
       - working-directory: web
         run: node --test scripts/inspect-preview.test.mjs
       - uses: actions/upload-artifact@v4
