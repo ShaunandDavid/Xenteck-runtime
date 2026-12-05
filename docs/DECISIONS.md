@@ -580,3 +580,12 @@ Use a native disclosure with fixed focus targets rather than global shortcuts
 or commands. Keep it within the unlocked shell and out of forms. Keyboard and
 pointer navigation use the same closed set of DOM references; no jump submits
 data, selects another task, or changes the approval state.
+
+## Read-only local branch view
+
+Use Git's [formatted ref listing](https://git-scm.com/docs/git-for-each-ref)
+with a fixed local-head prefix and a one-record overflow sentinel. Validate
+the listing before exposing it and reconcile the ordinary HEAD file with a
+separate exact commit resolution. Merge diagnostics into the bounded parser
+only for these two reads so skipped corrupt refs fail closed. No preview of
+arbitrary refs, new broker grants, or mutation is part of the view.

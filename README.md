@@ -111,6 +111,8 @@ The [reversible file move rehearsal](docs/REPOSITORY.md#rehearse-an-exact-move-a
 
 [Preview and recheck a proposed file move](docs/CODING.md#preview-one-file-move) without changing the workspace. [Stage reviewed bytes in a new private candidate](docs/CODING.md#stage-the-reviewed-destination-in-private) without applying the move.
 
+Use [the Git branch view](docs/REPOSITORY.md#inspect-a-trusted-git-checkout) to check local branch tips and attached or detached HEAD without changing the checkout.
+
 In the web console, [Jump to section](docs/OPERATOR_CONSOLE.md#jump-to-a-section) moves focus without opening tasks or sending requests.
 
 Press **F2** in the terminal cockpit to [jump to a view with slash commands](docs/TERMINAL.md#jump-to-a-view-with-the-keyboard). Commands do not run tasks or decide reviews. Use [History](docs/TERMINAL.md#search-task-history) to filter and page through saved task summaries without opening them.

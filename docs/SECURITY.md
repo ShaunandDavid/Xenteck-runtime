@@ -464,3 +464,9 @@ The local cursor is not a credential or permission to act on a task.
 The unlocked web console's Jump to section control only moves DOM focus. It
 cannot request data, open a new inspector, acknowledge an operation, or apply
 a decision. Locking removes the control with the rest of the console.
+
+The branch view lists only validated direct local heads through the existing
+no-transport Git runner. It checks the ordinary HEAD file against that view and
+a commit resolution, refuses corrupt or overflowing results, and never returns
+Git diagnostics, commit messages, remote-tracking refs, or config. It applies
+only to explicit trusted checkouts with no concurrent writers.

@@ -330,3 +330,5 @@ The local operator cockpit now has keyboard slash navigation in a separate modal
 The local cockpit adds deliberate task history search and pagination over the existing read-only workspace query. Listing saved summaries neither opens tasks nor adds any tool, execution or Vault authority.
 
 The unlocked web console adds explicit keyboard and pointer focus navigation within the current tab. Jumps do not query history, open tasks, submit drafts or acknowledge reviews. The desktop and phone-width Chromium checks do not replace physical device acceptance.
+
+The explicitly selected trusted local Git checkout now exposes branch tips and attached/detached HEAD as bounded operator metadata. This does not switch branches, read remote-tracking refs into results, or add agent Git authority.

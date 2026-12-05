@@ -203,3 +203,5 @@ Exact 47539254897 passed five jobs and confirmed pinned MCP reads. Added F2 slas
 Exact 47541176806 passed all five jobs, including the real Textual shortcut checks. Added read-only terminal history filtering and keyset paging. Verify the real Textual controls over both SQLite and PostgreSQL on exact draft CI; physical device and independent Vault gates remain open.
 
 Exact 47544255884 passed five jobs and exercised terminal history on SQLite and PostgreSQL. Added deliberate web focus navigation. Verify Playwright's separate desktop and phone-width keyboard cases and preserve the two-file review witness; viewport emulation is not physical device acceptance.
+
+Exact 47546244039 passed five jobs and all seven Chromium console tests, including both widths, workflow draft preservation, and two-file reopening. Added local branch inventory only to the explicit Git CLI. Verify the real Git branch witness in exact draft CI; no live Git writes or new agent tools were enabled.

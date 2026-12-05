@@ -800,3 +800,9 @@ at desktop and phone-width viewports. It checks the pending operation and task
 audit independently, compares exact before/after snapshots, and observes zero
 requests from jumps. The workflow tab stays selected and keeps the plan draft.
 The separate two-file close/reopen review stays in CI.
+
+Git branch view: five real Git cases and one parser case check loose and packed
+heads, attached and detached HEAD, SHA-256 with no branches, exact checkout byte
+and mtime preservation, capacity and malformed output, symbolic/corrupt refs,
+and rejected config. The full and focused CI paths retain the existing conflict
+and scoped agent Git checks.

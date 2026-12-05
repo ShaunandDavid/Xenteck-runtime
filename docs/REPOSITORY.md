@@ -5,12 +5,14 @@ From the installed Linux/WSL operator environment, explicitly select a local che
 ```bash
 uv run --locked python -m xenteck.repository --workspace /path/to/checkout tracked
 uv run --locked python -m xenteck.repository --workspace /path/to/checkout history
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout branches
 uv run --locked python -m xenteck.repository --workspace /path/to/checkout conflicts
 uv run --locked python -m xenteck.repository --workspace /path/to/checkout inspect src/example.py
 ```
 
 - `tracked` lists indexed paths, excluding protected names such as `.env`, with a 64-path display limit.
 - `history` shows the last eight commit IDs and timestamps without reading messages or identities into results.
+- `branches` lists exact commit IDs for up to 64 local branch tips, including packed refs, and reports whether HEAD is attached or detached. Detached HEAD reports its own commit, even with no local branches. Unborn HEAD, symbolic branch aliases, malformed data and oversized listings fail without partial output. This operator-only view does not display remote-tracking refs, tags, reflogs or commit messages.
 - `inspect` compares one tracked UTF-8 file across HEAD, index, and the live working copy. It distinguishes staged changes and unstaged content changes. Diffs are bounded previews; an executable-bit-only change is not an unstaged content change. No whole-worktree status or untracked file scan.
 - `conflicts` lists unresolved index paths with their available stage numbers (1 base, 2 ours, 3 theirs), modes and object IDs. A missing stage is valid. This is an operator-only metadata view. It never opens file contents, runs status, or writes anything. Protected or non-UTF-8 paths are counted but not shown. `no_unmerged_entries` is not proof that the worktree is clean or no merge is in progress. More than 64 conflicted paths or 64 KiB of Git listing output fails without a partial result.
 

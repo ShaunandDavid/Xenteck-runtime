@@ -16,6 +16,10 @@ from .workspace import MAX_FILE, PRIVATE, Workspace
 _OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
 _CONFLICT_MODES = {b"100644", b"100755", b"120000", b"160000"}
 _CONFLICT_PATH_LIMIT = 64
+_BRANCH_LIMIT = 64
+_LOCAL_HEADS = b"refs/heads/"
+_REF_NAME_BYTES = 240
+_HEAD_BYTES = len(b"ref: ") + len(_LOCAL_HEADS) + _REF_NAME_BYTES + 1
 _SAFE_CONFIG = {
     b"core.repositoryformatversion", b"core.filemode", b"core.bare",
     b"core.logallrefupdates", b"core.ignorecase", b"user.name", b"user.email",
@@ -52,12 +56,12 @@ class Repository:
         self.executable = executable
         self.identity = workspace.identity()
 
-    async def _capture(self, args, limit=MAX_FILE):
+    async def _capture(self, args, limit=MAX_FILE, *, include_diagnostics=False):
         try:
             proc = await asyncio.create_subprocess_exec(
                 self.executable, "--no-pager", "--no-optional-locks", *args, cwd="/",
                 env=_GIT_ENV, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL)
+                stderr=asyncio.subprocess.STDOUT if include_diagnostics else asyncio.subprocess.DEVNULL)
         except OSError:
             raise RepositoryError("could not start trusted Git") from None
         try:
@@ -121,12 +125,12 @@ class Repository:
                 oid_length = 64 if value == b"sha256" else 40
         return oid_length
 
-    async def _git(self, *args, limit=MAX_FILE):
+    async def _git(self, *args, limit=MAX_FILE, include_diagnostics=False):
         return await self._capture([
             "--literal-pathspecs", "--git-dir", str(self.gitdir), "--work-tree", str(self.root),
             "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
             "-c", "credential.helper=", "-c", "protocol.allow=never", *args,
-        ], limit=limit)
+        ], limit=limit, include_diagnostics=include_diagnostics)
 
     async def tracked(self):
         await self._verify_checkout()
@@ -146,6 +150,85 @@ class Repository:
                 raise RepositoryError("unexpected Git history format")
             commits.append({"commit": oid.decode("ascii"), "committed_at_unix": int(timestamp)})
         return {"commits": commits}
+
+    @staticmethod
+    def _branch_name(ref):
+        if not ref.startswith(_LOCAL_HEADS):
+            raise RepositoryError("expected a local branch ref")
+        suffix = ref[len(_LOCAL_HEADS):]
+        try:
+            name = suffix.decode("utf-8", "strict")
+        except UnicodeDecodeError:
+            raise RepositoryError("local branch name is not supported") from None
+        if (not 0 < len(suffix) <= _REF_NAME_BYTES or not name.isprintable()
+                or name.startswith("-") or name.endswith(".") or ".." in name or "@{" in name
+                or any(c in name for c in " ~^:?*[\\")
+                or any(not part or part.startswith(".") or part.endswith(".lock")
+                       for part in name.split("/"))):
+            raise RepositoryError("local branch name is not supported")
+        return name
+
+    @staticmethod
+    def _required_oid(raw, oid_length):
+        if len(raw) != oid_length or not _OID.fullmatch(raw) or not raw.strip(b"0"):
+            raise RepositoryError("unexpected Git object ID")
+        return raw.decode("ascii")
+
+    @classmethod
+    def _branch_rows(cls, raw, oid_length):
+        rows = {}
+        if raw and not raw.endswith(b"\n"):
+            raise RepositoryError("unexpected Git local branch listing")
+        for line in raw.split(b"\n")[:-1]:
+            parts = line.split(b"\0")
+            if len(parts) != 4 or parts[2] != b"commit" or parts[3]:
+                # Warnings (including skipped corrupt refs) are not partial results.
+                raise RepositoryError("unexpected Git local branch listing")
+            name = cls._branch_name(parts[0])
+            if name in rows:
+                raise RepositoryError("duplicate Git local branch")
+            rows[name] = cls._required_oid(parts[1], oid_length)
+            if len(rows) > _BRANCH_LIMIT:
+                raise RepositoryError("Git local branch count limit exceeded")
+        return rows
+
+    def _read_head(self):
+        gitdir = os.open(self.gitdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fd = os.open("HEAD", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=gitdir)
+        finally:
+            os.close(gitdir)
+        with os.fdopen(fd, "rb") as head:
+            info = os.fstat(head.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise RepositoryError("expected an ordinary local HEAD file")
+            raw = head.read(_HEAD_BYTES + 1)
+        if len(raw) > _HEAD_BYTES or not raw.endswith(b"\n") or raw.count(b"\n") != 1:
+            raise RepositoryError("unexpected Git HEAD format")
+        return raw[:-1]
+
+    async def branches(self):
+        """Operator-only local branch tips; never switch HEAD or consult a remote."""
+        oid_length = await self._verify_checkout()
+        head = self._read_head()
+        name = self._branch_name(head[5:]) if head.startswith(b"ref: ") else None
+        if name is None:
+            self._required_oid(head, oid_length)
+        listing = await self._git("for-each-ref", f"--count={_BRANCH_LIMIT + 1}", "--sort=refname",
+                                  "--format=%(refname)%00%(objectname)%00%(objecttype)%00%(symref)",
+                                  _LOCAL_HEADS.decode("ascii"), include_diagnostics=True)
+        rows = self._branch_rows(listing, oid_length)
+        resolved = await self._git("rev-parse", "--verify", "HEAD^{commit}", limit=256,
+                                   include_diagnostics=True)
+        if not resolved.endswith(b"\n"):
+            raise RepositoryError("unexpected Git HEAD commit")
+        commit = self._required_oid(resolved[:-1], oid_length)
+        if (self.workspace.identity() != self.identity or self._read_head() != head
+                or (rows.get(name) if name is not None else head.decode("ascii")) != commit):
+            raise RepositoryError("Git HEAD disagrees with the local branch view")
+        return {"head": {"state": "attached" if name is not None else "detached",
+                         "branch": name, "commit": commit},
+                "branches": [{"name": branch, "commit": oid} for branch, oid in sorted(rows.items())]}
 
     @staticmethod
     def _conflict_index(raw, oid_length):
@@ -256,6 +339,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("tracked")
     commands.add_parser("history")
+    commands.add_parser("branches", help="List local branch tips and attached or detached HEAD")
     commands.add_parser("conflicts", help="List unmerged index paths and stages without reading file contents")
     commands.add_parser("inspect").add_argument("path")
     args = parser.parse_args(argv)
