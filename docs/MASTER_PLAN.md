@@ -346,3 +346,5 @@ An explicit opt-in terminal test recipe preview now shows the selected input pat
 A private saved test recipe can now be compared offline with one explicitly selected prior receipt in the original workspace. It reveals only snapshot relation and saved state. This adds review capability, not execution, live status or approval.
 
 The read-only Git operator CLI now offers a one-file committed text preview between exact local branch tips. It verifies local blob bytes and never applies a patch or reads working copy content.
+
+The pinned file preview remains operator-only. Its six real Git tests passed; a separate terminal workflow fixture timing correction is being verified.

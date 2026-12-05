@@ -48,6 +48,15 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             while self.app.query_one("#workflow-inspect", Button).disabled:
                 await pilot.pause(0.02)
 
+    async def click_workflow_inspect(self, pilot):
+        # An enabled button can still ignore clicks during Textual's active
+        # effect. Wait for both the read and the input control to be ready.
+        button = self.app.query_one("#workflow-inspect", Button)
+        async with asyncio.timeout(4):
+            while button.disabled or button.has_class("-active"):
+                await pilot.pause(0.02)
+        self.assertTrue(await pilot.click("#workflow-inspect"))
+
     def workflow_fixture(self):
         root = self.db.parent / "graphs"
         root.mkdir()
@@ -84,11 +93,14 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             selection = self.app.query_one("#workflow-id", Input)
             summary = self.app.query_one("#workflow-details", Static)
             message = self.app.query_one("#workflow-message", Static)
+            # Deliberately lengthen the effect so the test exercises readiness,
+            # not the runner's speed between successive clicks.
+            self.app.query_one("#workflow-inspect", Button).active_effect_duration = 0.6
             selection.value = key
             await pilot.press("f5")
             await pilot.pause(1.1)
             self.assertEqual(calls, [])
-            await pilot.click("#workflow-inspect")
+            await self.click_workflow_inspect(pilot)
             await self.workflow_idle(pilot)
             result = str(summary.render())
             self.assertEqual(calls, [key])
@@ -105,18 +117,20 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             selection.value = key + "0"
             await pilot.pause()
             self.assertNotIn("Needs:", str(summary.render()))
-            await pilot.click("#workflow-inspect")
+            await self.click_workflow_inspect(pilot)
             self.assertIn("full 32-character", str(message.render()))
             self.assertEqual(calls, [key])
             selection.value = key
             await pilot.pause()
             graph.root.rename(graph.root.with_name("old-graphs"))
             (graph.root / key).mkdir(parents=True)
-            await pilot.click("#workflow-inspect")
+            await self.click_workflow_inspect(pilot)
             await self.workflow_idle(pilot)
             self.assertNotIn("Needs:", str(summary.render()))
             self.assertIn("No saved workflow available", str(message.render()))
             self.assertEqual(calls, [key, key])
+            print("Real Textual repeated explicit workflow inspection with redaction and replaced-root refusal",
+                  flush=True)
 
     async def test_terminal_workflow_inflight_result_clears_when_selection_changes(self):
         graph, key, real_observe = self.workflow_fixture()
@@ -132,7 +146,7 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             await pilot.click("#--content-tab-workflow-tab")
             selection = self.app.query_one("#workflow-id", Input)
             selection.value = key
-            await pilot.click("#workflow-inspect")
+            await self.click_workflow_inspect(pilot)
             try:
                 async with asyncio.timeout(4):
                     while not entered.is_set():
@@ -147,7 +161,7 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             summary = self.app.query_one("#workflow-details", Static)
             self.assertNotIn("Needs:", str(summary.render()))
             self.assertIn("Select Inspect", str(self.app.query_one("#workflow-message", Static).render()))
-            await pilot.click("#workflow-inspect")
+            await self.click_workflow_inspect(pilot)
             await self.workflow_idle(pilot)
             self.assertIn("Needs: draft [PENDING]", str(summary.render()))
 

@@ -96,6 +96,12 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_receipt_compare.py -v | tee terminal-receipt-compare.log
           grep -Fqx 'Real Textual compared two offline test receipts without changing receipts or task state' terminal-receipt-compare.log
           rm terminal-receipt-compare.log
+      - name: Verify explicit terminal workflow inspection and root replacement
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui.py -k terminal_workflow -v | tee terminal-workflow.log
+          grep -Fqx 'Real Textual repeated explicit workflow inspection with redaction and replaced-root refusal' terminal-workflow.log
+          rm terminal-workflow.log
       - name: Verify explicit terminal test recipe preview
         run: |
           set -euo pipefail

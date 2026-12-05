@@ -839,3 +839,5 @@ Five local cases exercise independently reopened CLI output and unchanged artifa
 ## One committed file between pinned local branches
 
 Six disposable real Git tests cover exact namespace and literal path, ignored staged and unstaged bytes, add/delete/mode/empty, source and preview budgets, missing or unsafe objects/text, stale tip and integrity refusal, SHA-256 repositories and unchanged checkout evidence. Exact 47562938456 passed all five jobs including the offline recipe comparison.
+
+Exact 47566906830 ran all six GitBranchFile cases successfully. Four of five jobs passed; the test job failed in the existing Textual workflow inspection test before its third click took effect. The test now waits for the actual click readiness state, deliberately lengthens the visual effect in the fixture, and retains observer calls, redaction, no implicit reads, and replacement refusal checks. A dedicated CI witness runs those same workflow cases.

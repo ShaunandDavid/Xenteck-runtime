@@ -219,3 +219,5 @@ Exact 47556952983 passed all five jobs including the four offline receipt compar
 Exact 47559066325 passed five jobs and confirmed the terminal preview witness. Added the explicit CLI recipe-to-receipt comparison for comparing current recipe inputs to a previous run without revealing private metadata or contacting a backend. Verify its dedicated exact draft CI witness.
 
 Exact 47562938456 passed all five jobs and the offline recipe-to-receipt witness. Added an operator-only branch-file preview over exact local pinned commits; verify the real Git case and unchanged-checkout witness on exact CI.
+
+Keep the saved Git preview. Exact 47566906830 verified all six GitBranchFile cases but exposed a timing-dependent workflow inspection test. Stabilize the test using Textual button readiness and verify the exact draft CI before adding terminal file preview.
