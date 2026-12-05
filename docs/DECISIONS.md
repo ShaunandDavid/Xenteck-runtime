@@ -545,3 +545,10 @@ explicit async loopback connection, retain a separately owned shutdown
 descriptor and enforce a total request deadline. Closing the task must also
 close the network path, even if the response body still has bytes outstanding.
 Apply provider validation only after the bounded HTTP body is complete.
+
+## Separate advertised MCP schemas from authority
+
+Allow a deliberate one-tool preview and pinned verification for trusted stdio
+peers. Exhaust the bounded listing to reject duplicate selected names. Pin the
+canonical advertised input schema and show only normalized field metadata; do
+not emit descriptions, invoke tools or treat a matching pin as permission.

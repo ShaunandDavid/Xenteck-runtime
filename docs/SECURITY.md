@@ -438,3 +438,9 @@ fixed anonymous route. No client credential forwarding, redirect, proxy lookup
 or implicit reconnect is allowed. Cancellation and total deadline shut down
 the socket before the task exits. An incomplete or ambiguously framed response
 does not create a proposal. This adds no model, connector or tool authority.
+
+Stdio tool review reads an operator-owned private registry and invokes only
+initialize and bounded tool listing on the selected trusted peer. It emits
+only the enrolled tool's supported input fields and pin, omits peer free text
+and cannot invoke, register or authorize a tool. SDK decoding precedes page
+validation; this path must not be used as a sandbox for untrusted programs.

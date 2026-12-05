@@ -320,3 +320,5 @@ Exact push 47528198772 passed all five jobs, including the guarded offline evide
 Exact 47530515622 passed all five jobs, the guarded first-run tests and the non-editable base installation. New provider boundary cases reject malformed turns and verify exact approvals on both synthetic paths. Verify draft CI; no live inference, new transport or tool permission was added.
 
 Exact 47532593567 passed all five jobs and preserved the guarded provider/first-run evidence. Five new synthetic local transport cases observe real peer disconnect, check invalid or truncated bodies, and retain approval/resume on valid fixed and chunked HTTP. Verify the draft run; no model or extra dependency was added.
+
+Exact 47534611274 passed all five jobs and retained actual local inference disconnect and approval evidence. The new stdio tool review checks an enrolled name and schema pin, using a real synthetic peer with a no-call transcript. Check exact draft CI; no HTTP tool review, new credentials or tool execution added.

@@ -3,6 +3,7 @@ import argparse
 import asyncio
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 from string import Template
@@ -16,6 +17,7 @@ from mcp.types import PaginatedRequestParams, TextContent, TextResourceContents
 from pydantic import AnyUrl
 
 from .profiles import read_json
+from .mcp_tool_review import enrollment, inspect_tool, private_registry
 
 LIMIT = 8192
 _MAX_DISCOVERY_PAGES = 8
@@ -199,21 +201,33 @@ class LocalReferences:
     executable: str
     argv: tuple[str, ...]
     policy: ReferencePolicy
+    tool_pins: tuple = ()
 
     def __post_init__(self):
         if (not isinstance(self.executable, str) or not Path(self.executable).is_absolute()
                 or len(self.argv) > 16 or any(not isinstance(arg, str) or len(arg) > 1024 for arg in self.argv)):
             raise ValueError("configure a trusted absolute local executable and bounded arguments")
 
+    async def tool_contract(self, name, *, verify):
+        pins = dict(self.tool_pins)
+        if name not in pins or (verify and pins[name] is None):
+            raise ValueError("tool is not enrolled with the required input schema pin")
+        with open(os.devnull, "w", encoding="utf-8") as discarded:
+            return await self._request(lambda session: inspect_tool(session, name, pins[name], verify=verify),
+                                       errlog=discarded)
+
     async def request(self, operation, name=None, arguments=None):
         validate_request(self.policy, operation, name, arguments)
+        return await self._request(lambda session: reference_request(session, self.policy, operation, name, arguments))
+
+    async def _request(self, run, **stdio_options):
         params = StdioServerParameters(command=self.executable, args=list(self.argv))
         error, result = None, None
         async with asyncio.timeout(10):
-            async with stdio_client(params) as (read, write):
+            async with stdio_client(params, **stdio_options) as (read, write):
                 async with ClientSession(read, write) as session:
                     try:
-                        result = await reference_request(session, self.policy, operation, name, arguments)
+                        result = await run(session)
                     except (McpError, OSError, ValueError):
                         error = "peer reference request failed"
         if error:
@@ -228,16 +242,17 @@ def _policy_ids(entry, key):
     return frozenset(values)
 
 
-def load_peer(path, name):
+def load_peer(path, name, *, tool_review=False):
     if not _id(name):
         raise ValueError("invalid local peer name")
-    peers = _catalog_map(_config(path))
+    peers = _catalog_map(private_registry(path) if tool_review else _config(path))
     entry = peers.get(name)
-    if (not isinstance(entry, dict) or set(entry) - {"executable", "argv", "resources", "prompts"}
+    if (not isinstance(entry, dict) or set(entry) - {"executable", "argv", "resources", "prompts", "tools"}
             or not isinstance(entry.get("argv"), list)):
         raise ValueError("peer is not enrolled in the local registry")
     policy = ReferencePolicy(_policy_ids(entry, "resources"), _policy_ids(entry, "prompts"))
-    return LocalReferences(entry.get("executable"), tuple(entry["argv"]), policy)
+    pins = enrollment(entry.get("tools", {})) if tool_review else ()
+    return LocalReferences(entry.get("executable"), tuple(entry["argv"]), policy, pins)
 
 
 def main(argv=None):
@@ -250,12 +265,20 @@ def main(argv=None):
     prompt = commands.add_parser("prompt")
     prompt.add_argument("name")
     prompt.add_argument("arguments", help="JSON object of explicit template arguments")
+    commands.add_parser("tool-preview").add_argument("name")
+    commands.add_parser("tool-verify").add_argument("name")
     args = cli.parse_args(argv)
+    review = args.operation in {"tool-preview", "tool-verify"}
     try:
-        peer = load_peer(args.registry, args.peer)
-        values = json.loads(args.arguments) if args.operation == "prompt" else None
-        result = asyncio.run(peer.request(args.operation, getattr(args, "name", None), values))
-    except (McpError, OSError, ValueError):
+        peer = load_peer(args.registry, args.peer, tool_review=review)
+        if review:
+            result = asyncio.run(peer.tool_contract(args.name, verify=args.operation == "tool-verify"))
+        else:
+            values = json.loads(args.arguments) if args.operation == "prompt" else None
+            result = asyncio.run(peer.request(args.operation, getattr(args, "name", None), values))
+    except (McpError, OSError, ValueError, TimeoutError, ExceptionGroup):
+        if review:
+            cli.exit(2, "Tool contract review refused: check the private enrollment, peer listing and input schema pin.\n")
         cli.exit(2, "Reference request was denied or unavailable.\n")
     print(json.dumps(result, ensure_ascii=True))
     return 0

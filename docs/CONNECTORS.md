@@ -112,3 +112,9 @@ catalog's exact bytes as usual. A matching response reports
 any response data. Existing schema-free catalogs still work and report
 `response_validated: false`. Shape validation is not a claim of accuracy,
 provenance or authority.
+
+
+For trusted stdio peers, the separate [tool contract review](MCP.md#review-an-enrolled-stdio-tool-without-invoking-it)
+previews one explicitly enrolled tool's advertised input schema and rechecks
+its pin without issuing a tool call. It does not change connector profiles or
+enable Streamable HTTP tool discovery.

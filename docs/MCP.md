@@ -56,3 +56,33 @@ namespace. An enrolled name is absent only after the corresponding listing
 ends; a malformed or repeated cursor, page limit, or request failure prevents
 partial results. Peer-supplied cursors remain internal. Unenrolled names,
 general tool discovery and access grants are not part of this operation.
+
+
+### Review an enrolled stdio tool without invoking it
+
+In an operator-owned registry with mode `0600` inside a private directory,
+add a `"tools": {"read_text": null}` field to an existing trusted peer entry.
+For the disposable local workspace server, omit `--references-only` so it
+advertises `read_text`. This command launches only the explicitly configured
+local peer; never use a program obtained from a model, project or peer listing.
+
+```bash
+uv run --offline --locked --no-sync python -m xenteck.mcp_reference \
+  --registry /path/to/private/peers.json --peer shop tool-preview read_text
+```
+
+Preview shows that tool's bounded string input fields and a SHA-256 pin.
+Copy the pin into the same tool's value and use `tool-verify read_text` to
+check the exact advertised schema before using a separate approved workflow.
+Preview reports `not_pinned`, `match`, or `changed`. Verify refuses an
+unpinned, missing, duplicated or changed tool, and refuses an incomplete
+listing. It walks at most eight pages to detect duplicated names even after
+the first match. Registry edits and approvals are never automatic.
+
+The pin is SHA-256 of compact sorted-key ASCII JSON with `version: 1`, the
+exact `tool` name and the advertised `inputSchema`. It covers schema titles
+and descriptions without printing them. The result does not describe the
+peer's implementation or output schema and cannot grant execution authority.
+Only initialize and tool listing are performed: no tool, resource or prompt
+is invoked. The SDK may parse a response before the review checks its page
+limits, so this is not a sandbox for running untrusted local peers.

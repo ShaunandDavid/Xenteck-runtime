@@ -46,6 +46,8 @@ none in the deny control, and exact pending reviews survived a SQLite restore.
 The command cleans its own scratch child. It does not run project tests or
 qualify a model, browser, container or release.
 
+Operators can [review a trusted local MCP tool input schema](docs/MCP.md#review-an-enrolled-stdio-tool-without-invoking-it) without invoking the advertised tool.
+
 The [provider contract](docs/CONTRACTS.md) is shared by direct simulation and the optional local wire adapter. Both use the same tool validation, approval and resume path. The optional
 local connection closes on cancellation or timeout; the tests use a synthetic
 peer, not an LLM.

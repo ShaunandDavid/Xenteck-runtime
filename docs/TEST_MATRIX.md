@@ -766,3 +766,9 @@ synthetic HTTP peer. It independently observes disconnect after user
 cancellation, either deadline and continued response bytes. Truncated fixed
 and chunked bodies and redirects dispatch nothing. Exact approval and resume
 pass on complete fixed and chunked bodies. Exact draft CI pending.
+
+**MCP stdio tool review:** three cases include actual CLI and SDK exchanges
+with a separate peer that logs list versus call requests. Preview, recheck and
+drift are distinct; unenrolled names, unsafe registry, duplicate names, bad
+cursors, incomplete listings and unsupported schemas fail closed. Exact draft
+CI pending.
