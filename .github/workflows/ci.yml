@@ -90,6 +90,12 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_receipt_compare.py -v | tee terminal-receipt-compare.log
           grep -Fqx 'Real Textual compared two offline test receipts without changing receipts or task state' terminal-receipt-compare.log
           rm terminal-receipt-compare.log
+      - name: Verify explicit terminal test recipe preview
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_recipe.py -v | tee terminal-recipe.log
+          grep -Fqx 'Real Textual previewed a private test recipe without executing or changing workspace and task state' terminal-recipe.log
+          rm terminal-recipe.log
       - name: Verify offline speech if the runner has Flite
         run: |
           if binary=$(command -v ffmpeg) && "$binary" -hide_banner -filters 2>/dev/null | grep -w flite >/dev/null; then

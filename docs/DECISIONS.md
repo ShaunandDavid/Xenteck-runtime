@@ -619,3 +619,10 @@ Reuse the offline two-receipt classifier in the already opt-in Test runs tab.
 Selections are names from the displayed bounded inventory, never typed paths.
 Compare only after a separate action; bind the private directory before and
 after reading and discard results if the inventory or selections changed.
+
+## Terminal saved recipe preview
+
+Bind the configured file around the existing read-only snapshot calculation,
+reject a recorded foreign workspace before constructing it, and retain the
+recipe CLI's fingerprint encoding. Return only paths, timeout and fingerprints.
+Keep execution and approval controls separate, and clear stale foreground results.

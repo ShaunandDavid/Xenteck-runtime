@@ -35,13 +35,21 @@ def _outside_workspace(path, workspace):
         raise ValueError("select a real workspace and place the recipe outside it")
 
 
-def _read(path):
+def _recipe_file_marker(info):
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or info.st_uid != os.geteuid() or info.st_mode & 0o077):
+        raise ValueError("invalid private recipe file")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _read(path, *, expected_workspace=None, expected_file=None):
     path = _private_path(path)
+    if expected_workspace is not None:
+        _outside_workspace(path, expected_workspace)
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
-        info = os.fstat(stream.fileno())
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                or info.st_uid != os.geteuid() or info.st_mode & 0o077):
-            raise ValueError("invalid private recipe file")
+        marker = _recipe_file_marker(os.fstat(stream.fileno()))
+        if expected_file is not None and marker != expected_file:
+            raise ValueError("recipe changed during preview")
         data = stream.read(_MAX_RECIPE + 1)
     if len(data) > _MAX_RECIPE:
         raise ValueError("recipe exceeds the byte limit")
@@ -56,11 +64,39 @@ def _read(path):
             or not isinstance(record["paths"], list)
             or not all(isinstance(item, str) for item in record["paths"])):
         raise ValueError("invalid recipe fields")
-    workspace = Workspace(record["workspace"])
+    if expected_workspace is not None:
+        if record["workspace"] != str(expected_workspace.root):
+            raise ValueError("recipe does not belong to this workspace")
+        workspace = expected_workspace
+    else:
+        workspace = Workspace(record["workspace"])
     _outside_workspace(path, workspace)
     if _workspace_digest(workspace) != record["workspace_sha256"]:
         raise ValueError("recipe workspace identity changed; create a new recipe")
     return record, workspace
+
+
+async def preview_bound_recipe(path, workspace, identity):
+    """Preview one explicit private recipe without opening any recorded foreign workspace."""
+    from .project_tests import ProjectTests
+
+    path = Path(path)
+    if not path.is_absolute() or workspace.identity() != identity:
+        raise ValueError("recipe requires the original workspace and an absolute private path")
+    _outside_workspace(path, workspace)
+    path = _private_path(path)
+    marker = _recipe_file_marker(path.lstat())
+    recipe, _ = _read(path, expected_workspace=workspace, expected_file=marker)
+    # Keep the same numeric encoding used by the recipe CLI's snapshot path.
+    value = recipe["timeout"]
+    timeout = 20 if type(value) is int and value == 20 else float(value)
+    runner = ProjectTests(_PREVIEW_ONLY, "/var/run/docker.sock", recipe["image"], timeout)
+    manifest, digest, _ = await runner.snapshot(workspace, recipe["paths"])
+    if (manifest["workspace"] != identity or workspace.identity() != identity
+            or _recipe_file_marker(_private_path(path).lstat()) != marker):
+        raise ValueError("recipe or workspace changed during preview")
+    return {"paths": tuple(manifest["files"]), "timeout": manifest["timeout"],
+            "image_digest": manifest["image"].split("@", 1)[1], "snapshot": digest}
 
 
 def main(argv, *, runner_type, launch):

@@ -826,3 +826,8 @@ Terminal receipt comparison: four real Textual cases over private file fixtures
 check request-only keyboard comparison, redaction, distinct selections,
 incomplete versus unknown, replaced stores and in-flight refresh invalidation.
 The witness verifies receipt contents and the task ledger stay unchanged.
+
+Terminal recipe preview: five Textual cases drive real keyboard interactions
+and check exact CLI fingerprint parity, no subprocess, unchanged recipe/source
+and ledger, foreign workspace refusal, private file replacement mid-read,
+discarded in-flight results and disabled controls by default.

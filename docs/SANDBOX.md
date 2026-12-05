@@ -80,6 +80,8 @@ uv run --locked xenteck project-tests recipe run ~/xenteck-test-recipes/unit.jso
 
 Create and preview do not start Docker. An edited source file needs a new preview and approval; a changed workspace identity needs a new recipe. Creation does not overwrite an existing recipe. Docker executable, socket, streaming, and receipts are explicit run options, not stored settings. No shell command, credentials, test code, or snapshot approval is stored in the recipe.
 
+The [opt-in terminal preview](TERMINAL.md#preview-a-saved-test-recipe) displays the same snapshot without running the recipe.
+
 ## Verify a captured test stream
 
 Capture stdout from your existing `--stream --receipt-dir` invocation in a new private file in a dedicated directory outside the workspace. Set `umask 077` before redirecting stdout. After it exits, check the capture against its receipt:

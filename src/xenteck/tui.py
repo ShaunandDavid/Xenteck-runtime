@@ -21,6 +21,7 @@ from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
 from .pending_panel import PendingReviewPanel, pending_observer
 from .python_navigation import python_importers
 from .receipt_panel import ReceiptComparison
+from .recipe_panel import RecipePreview
 from .repository import Repository
 from .repository_panel import RepositoryPanel
 from .source_rank import LANGUAGE_SUFFIXES
@@ -79,7 +80,7 @@ class ApprovalScreen(ModalScreen[str | None]):
 _COMMAND_TABS = {
     "/task": "task-tab", "/audit": "audit-tab", "/queue": "queue-tab",
     "/history": "history-tab", "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
-    "/repo": "repository-tab",
+    "/repo": "repository-tab", "/test-recipe": "recipe-tab",
 }
 _PANE_INPUTS = {
     "/history": "#history-prefix", "/source": "#import-module",
@@ -90,6 +91,7 @@ _OPTIONAL_GUIDE = {
     "/workflows": "Workflows is not enabled. Start the cockpit with --workflow-root.",
     "/pending": "Pending review is not enabled. Start with --show-pending-review on private SQLite.",
     "/repo": "Repository is not enabled. Start with --show-repository in a trusted checkout.",
+    "/test-recipe": "Test recipe is not enabled. Start with --test-recipe for one private saved file.",
 }
 
 
@@ -309,7 +311,7 @@ class Cockpit(App[None]):
     .details { padding: 0 1; }
     """
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
-                 receipt_store=None, observe_workflow=None, observe_pending=None, repository=None):
+                 receipt_store=None, observe_workflow=None, observe_pending=None, repository=None, test_recipe=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
@@ -320,6 +322,7 @@ class Cockpit(App[None]):
         if repository is not None and (repository.root != workspace.root or repository.identity != engine.workspace):
             raise ValueError("Repository view requires the original cockpit workspace")
         self.repository = repository
+        self.test_recipe = Path(test_recipe) if test_recipe is not None else None
         self.selected = None
         self.active = None
         self._task_options = None
@@ -366,6 +369,9 @@ class Cockpit(App[None]):
                 if self.repository is not None:
                     with TabPane("Repository", id="repository-tab"):
                         yield RepositoryPanel(self.repository)
+                if self.test_recipe is not None:
+                    with TabPane("Test recipe", id="recipe-tab"):
+                        yield RecipePreview(self.test_recipe, self.workspace, self.engine.workspace)
         yield Footer()
 
     def on_mount(self):
@@ -571,8 +577,14 @@ class Cockpit(App[None]):
             lines.append("No receipts found in this store.")
         view.update("\n".join(lines))
 
+    def _clear_recipe(self):
+        panels = self.query(RecipePreview)
+        if len(panels) == 1:
+            panels.first(RecipePreview).clear_preview()
+
     @on(TabbedContent.TabActivated, "#panels")
-    def show_receipt_tab(self, event):
+    def on_operator_tab(self, event):
+        self._clear_recipe()
         if event.pane.id == "receipt-tab":
             self._refresh_receipts()
 
@@ -615,8 +627,12 @@ class Cockpit(App[None]):
         self.refresh_views()
         if not isinstance(self.screen, (ApprovalScreen, SlashCommands)):
             panels = self.query("#panels")
-            if len(panels) == 1 and panels.first(TabbedContent).active == "receipt-tab":
-                self._refresh_receipts()
+            if len(panels) == 1:
+                active = panels.first(TabbedContent).active
+                if active == "receipt-tab":
+                    self._refresh_receipts()
+                elif active == "recipe-tab":
+                    self._clear_recipe()
 
     def action_safe_quit(self):
         if self.active:
@@ -640,6 +656,7 @@ def main(argv=None):
                         help="Opt into explicit pending review observations for an existing private SQLite store")
     parser.add_argument("--show-repository", action="store_true",
                         help="Opt into read-only Git metadata for this explicitly trusted checkout")
+    parser.add_argument("--test-recipe", help="Opt into previewing one absolute private saved test recipe")
     args = parser.parse_args(argv)
     if args.show_pending_review and args.postgres:
         parser.error("--show-pending-review currently requires an existing SQLite store")
@@ -658,7 +675,8 @@ def main(argv=None):
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn)
         Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
-                observe_workflow=observe, observe_pending=inspect_pending, repository=repository).run()
+                observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
+                test_recipe=args.test_recipe).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

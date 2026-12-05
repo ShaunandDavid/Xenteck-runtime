@@ -98,6 +98,27 @@ F5 refreshes the inventory and clears both selections and any previous result.
 This only compares saved metadata. It does not inspect a running process, show
 logs, determine why an outcome changed, or rerun anything.
 
+## Preview a saved test recipe
+
+Opt in to one existing [private recipe](SANDBOX.md#save-a-project-test-recipe)
+for this cockpit workspace:
+
+```bash
+uv run --locked --extra tui python -m xenteck.tui \
+  --db /private/test-state.sqlite --workspace /path/to/workspace \
+  --test-recipe /private/recipes/unit.json
+```
+
+Open **Test recipe** (or use **F2**, then `/test-recipe`) and select
+**Preview recipe**. It shows the selected relative Python paths, timeout,
+immutable image digest and the same snapshot fingerprint as the recipe CLI.
+The preview reads the selected workspace files for hashing, but never
+displays their contents or starts Docker or Python tests.
+
+Navigation and F5 do not open the recipe. Changing tabs or pressing F5 clears
+the display and discards an in-flight result. A displayed fingerprint is
+review information, not approval or proof that the recipe ran.
+
 ## Inspect saved workflow progress
 
 Opt into **Workflows** with the same local store used to create the graph and

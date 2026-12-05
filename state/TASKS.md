@@ -213,3 +213,5 @@ Exact 47550561315 passed five jobs and all six pinned branch comparison tests. A
 Exact 47552665081 passed every job and the real pinned changed-path witness. Added the explicit opt-in terminal Repository view over the same bounded reader. Verify real keyboard review and no checkout or ledger changes on exact draft CI.
 
 Exact 47554742336 passed five jobs and the real terminal Repository witness. Added explicit offline comparison of two displayed test receipts in the existing opt-in tab. Confirm exact draft CI; no execution, logs or live backend observation was added.
+
+Exact 47556952983 passed all five jobs including the four offline receipt comparison cases. Added a deliberate terminal preview for one private recipe, with existing snapshot parity and no execution. Verify the exact draft CI witness; independent Vault and physical device gates remain open.

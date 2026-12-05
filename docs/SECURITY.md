@@ -490,3 +490,9 @@ Terminal receipt comparison uses two distinct names from the current
 authorized private store inventory after an explicit action. It verifies the
 store identity around the read and displays no run IDs, fingerprints, logs or
 backend details. Refresh clears the selections and never compares a pair.
+
+The opt-in terminal recipe pane reads one explicit private file for the
+original workspace and rechecks both identities during preview. It hashes
+only the existing selected project inputs and displays no source bytes,
+absolute source path, config or raw errors. It does not start a runtime or
+grant approval.
