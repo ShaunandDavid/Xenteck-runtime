@@ -115,3 +115,12 @@ anonymous GET at the configured loopback origin. Local real CLI testing observed
 correct typed query encoding, with no redirect or stale-catalog follow-up.
 Required branch CI repeats that fixture. General OpenAPI, live services, credential
 broker integration and model-facing tools remain open.
+
+## Private viewport screenshots
+
+OpenAPI CI 47453168137 passed all five jobs with the exact anonymous GET and refusal
+evidence. The local preview CLI now also stages a fresh, bounded viewport PNG
+in a private directory outside the work. Node publication tests passed; actual
+Chromium capture awaits the required branch CI.
+The pinned Chromium binary is absent locally and its CDN download returned
+HTTP 403. No unpinned browser fallback was used.

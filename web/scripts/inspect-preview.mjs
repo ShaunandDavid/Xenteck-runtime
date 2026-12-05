@@ -3,6 +3,7 @@ import http from 'node:http';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
+import { selectCapture } from './private-preview-capture.mjs';
 
 const RESOURCE_LIMIT = 1024 * 1024;
 const SESSION_LIMIT = 6 * RESOURCE_LIMIT;
@@ -55,7 +56,7 @@ function localGet(url, signal, consume) {
 
 const clean = (text, limit) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim().slice(0, limit);
 
-export async function inspectPreview(raw, { waitFor, timeout = 7000 } = {}) {
+export async function inspectPreview(raw, { waitFor, timeout = 7000, screenshot, workspace, width, height } = {}) {
   const target = localPreview(raw);
   if (!Number.isInteger(timeout) || timeout < 500 || timeout > 12000) {
     throw new Error('Choose a timeout from 500 to 12000 milliseconds.');
@@ -64,6 +65,12 @@ export async function inspectPreview(raw, { waitFor, timeout = 7000 } = {}) {
     throw new Error('Provide a nonempty visible text cue of at most 120 characters.');
   }
 
+  if (screenshot === undefined && [workspace,width,height].some(value => value !== undefined)) {
+    throw new Error('Workspace and viewport options require --screenshot.');
+  }
+  const capture = screenshot === undefined ? null : await selectCapture(screenshot,workspace,width,height);
+  let png;
+  let inspected;
   const browser = await chromium.launch({
     headless: true, timeout,
     // Defense in depth, not a host-level network boundary. The actual allowed
@@ -84,7 +91,8 @@ export async function inspectPreview(raw, { waitFor, timeout = 7000 } = {}) {
   };
   let attempted = 0, blocked = 0, totalBytes = 0, failures = 0;
   try {
-    const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false });
+    const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false,
+      ...(capture ? {viewport:capture.viewport,deviceScaleFactor:1} : {}) });
     await context.routeWebSocket('**/*', ws => {
       blocked += 1;
       return ws.close();
@@ -128,7 +136,14 @@ export async function inspectPreview(raw, { waitFor, timeout = 7000 } = {}) {
         .map(node => (node.innerText || '').slice(0, 160)),
       text: (document.body?.innerText || '').slice(0, 1800),
     }));
-    return {
+    if (capture) {
+      if (response.status() < 200 || response.status() >= 300 || page.url() !== target.href) {
+        throw new Error('Screenshot requires the selected successful preview.');
+      }
+      png = await page.screenshot({type:'png',fullPage:false,timeout:remaining()});
+      if (page.url() !== target.href || controller.signal.aborted) throw new Error('Screenshot preview changed.');
+    }
+    inspected = {
       origin: target.origin, path: target.pathname, status: response.status(), untrusted: true,
       title: clean(snapshot.title, 160), headings: snapshot.headings.map(value => clean(value, 160)),
       text: clean(snapshot.text, 1800), errors, requests: {attempted, blocked, failures},
@@ -140,19 +155,25 @@ export async function inspectPreview(raw, { waitFor, timeout = 7000 } = {}) {
     controller.abort();
     await browser.close();
   }
+  if (capture) inspected.screenshot = await capture.publish(png);
+  return inspected;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const {values, positionals} = parseArgs({
-      allowPositionals: true, options: {'wait-for': {type: 'string'}, timeout: {type: 'string'}, help: {type:'boolean'}},
+      allowPositionals: true, options: {'wait-for': {type: 'string'}, timeout: {type: 'string'}, help: {type:'boolean'},
+        screenshot: {type:'string'}, workspace: {type:'string'}, width: {type:'string'}, height: {type:'string'}},
     });
     if (values.help) {
-      console.log('Usage: npm run preview:inspect -- http://127.0.0.1:PORT/PATH [--wait-for TEXT] [--timeout MS]');
+      console.log('Usage: npm run preview:inspect -- http://127.0.0.1:PORT/PATH [--wait-for TEXT] [--timeout MS] [--screenshot ABS.png --workspace ABS_DIR [--width PX --height PX]]');
     } else {
       if (positionals.length !== 1) throw new Error('Specify exactly one trusted local preview URL.');
       const result = await inspectPreview(positionals[0], {
         waitFor: values['wait-for'], timeout: values.timeout === undefined ? undefined : Number(values.timeout),
+        screenshot:values.screenshot, workspace:values.workspace,
+        width:values.width === undefined ? undefined : Number(values.width),
+        height:values.height === undefined ? undefined : Number(values.height),
       });
       console.log(JSON.stringify(result));
     }

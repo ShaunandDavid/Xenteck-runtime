@@ -149,3 +149,9 @@ not resolve references or send authorization headers, cookies, ambient proxy
 traffic or redirects. Bear in mind that a trusted local server can still
 return sensitive or misleading data or implement side effects behind GET.
 The connector cannot certify server behavior and adds no agent/network scope.
+
+Optional local preview screenshots can contain sensitive page data. They are
+bounded PNGs published without overwrite in a separate trusted owner-private
+directory. Do not share captures or place them under agent workspaces. This
+continues to use the existing preview relay and is not OS-level isolation for
+hostile pages. A digest checks file contents, not who rendered the page.

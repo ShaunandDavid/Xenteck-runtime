@@ -217,3 +217,11 @@ Re-read the named catalog before each request. Support only inline bounded
 scalar query inputs and anonymous fixed GET. The response is bounded
 untrusted data. General schema evaluation, authentication and arbitrary
 host selection remain separate capabilities.
+
+## Private browser viewport capture
+
+Extend the existing trusted local preview CLI, not the operator API or tool
+registry. Capture a fixed, bounded viewport in the same fresh browser and
+publish locally only after success. The output folder is explicit and separate
+from the selected workspace. Bytes and digest are provenance metadata, not
+attestation. Use the same no-redirect, same-origin GET relay.

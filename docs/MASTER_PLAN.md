@@ -174,3 +174,9 @@ activity search and physical-device acceptance remain release dependencies.
 The named connector mechanism now supports a single explicitly reviewed anonymous
 GET against a trusted local OpenAPI 3.1 JSON service. It does not enroll remote
 services, authentication, generic schema resolution or model-facing tools.
+
+## Private local browser capture
+
+Trusted local preview inspection adds optional bounded, operator-private viewport
+screenshots. It does not add public network access or a browser capability to the
+agent registry. Approved browser interactions and runtime sessions remain open.

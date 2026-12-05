@@ -355,3 +355,12 @@ and observes the exact anonymous GET, correctly encoded scalar query, no
 redirect request and no traffic on stale review. It passed locally; branch
 CI requires the live success line. No general OpenAPI or cloud integration is
 claimed.
+
+## Private viewport screenshots
+
+The Node publication cases exercise no-clobber races, private output mode,
+linked/public/overlapping directories, invalid viewport and excess byte limits.
+The required Chromium case checks actual JavaScript-rendered color changes,
+independently hashes the saved PNGs, checks the exact bounded viewport despite
+a tall page, and observes no remote or cookie-bearing request, no follow-up
+redirect, and no output on a failed navigation.

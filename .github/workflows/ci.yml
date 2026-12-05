@@ -277,6 +277,13 @@ jobs:
         run: npm test -- --reporter=list
       - working-directory: web
         run: node --test scripts/inspect-preview.test.mjs
+      - name: Verify private screenshots from real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_CAPTURE_TEST=1 node --test scripts/private-preview-capture.test.mjs | tee private-capture.log
+          grep -Fq 'Chromium captured two distinct JavaScript-rendered private viewport PNGs and refused redirect' private-capture.log
+          rm private-capture.log
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-browser-review
