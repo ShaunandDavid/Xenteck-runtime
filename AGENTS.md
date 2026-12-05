@@ -118,3 +118,5 @@ The Git-to-test approval witness uses synthetic Git bytes and one fixed unit tes
 Keep operator connector inventory read-only and offline. Report only saved profile names, types and validity; never resolve credentials, probe providers, or report incomplete results as a complete inventory.
 
 Curated MCP discovery may follow bounded opaque cursors only in the already configured session. Keep partial/failed discovery separate from absence and never confer read, prompt or tool authority from listed metadata.
+
+In the terminal Source tab, ranked search must be deliberate and retain only locations and source pins. A filename match supplies no exact line; a filter change clears search results without reading more source.

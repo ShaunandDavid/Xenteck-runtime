@@ -15,7 +15,7 @@ from xenteck.workspace import Workspace
 try:
     from textual.app import ScreenStackError
     from textual.widgets import Button, Checkbox, Input, Select, Static
-    from xenteck.tui import ApprovalScreen, Cockpit
+    from xenteck.tui import ApprovalScreen, Cockpit, SourceReview
 except ImportError:
     Cockpit = None
 
@@ -276,6 +276,111 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertTrue(self.app.query_one("#open-import", Button).disabled)
             self.assertIn("Find importers to search", str(message.render()))
+
+    async def test_ranked_review_finds_two_languages_and_only_opens_exact_line_on_request(self):
+        (self.root / "pricing.py").write_text("# ordinary introduction\nInvoiceTax = 2  # [red] Python proof\n")
+        (self.root / "pricing.ts").write_text("const invoiceTax = 4; // TypeScript proof\n")
+        async with self.app.run_test(size=(102, 35)) as pilot:
+            await pilot.click("#--content-tab-source-tab")
+            mode = self.app.query_one("#source-mode", Select)
+            mode.focus()
+            await pilot.press("enter", "down", "enter")
+            await pilot.pause()
+            self.assertEqual(mode.value, "rank")
+            self.assertFalse(self.app.query_one("#source-language", Select).disabled)
+            await pilot.click("#import-module")
+            await pilot.press(*list("invoice tax"), "enter")
+            await pilot.pause()
+            review = self.app.query_one(SourceReview)
+            message = self.app.query_one("#source-message", Static)
+            self.assertIn("2 matches", str(message.render()))
+            self.assertEqual([item["path"] for item in review.candidates], ["pricing.py", "pricing.ts"])
+            self.assertTrue(all(set(item) == {"path", "line", "sha256"} for item in review.candidates))
+            view = self.app.query_one("#source-line", Static)
+            picker = self.app.query_one("#import-candidate", Select)
+            picker.value = 0
+            await pilot.pause()
+            self.assertNotIn("Python proof", str(view.render()))
+            await pilot.click("#open-import")
+            await pilot.pause()
+            self.assertIn("[red] Python proof", str(view.render()))
+            self.assertIn('"line": 2', str(view.render()))
+
+            language = self.app.query_one("#source-language", Select)
+            language.value = "typescript"
+            await pilot.pause()
+            self.assertEqual(review.candidates, [])
+            self.assertTrue(self.app.query_one("#open-import", Button).disabled)
+            self.assertNotIn("Python proof", str(view.render()))
+            await pilot.click("#find-importers")
+            await pilot.pause()
+            self.assertEqual([item["path"] for item in review.candidates], ["pricing.ts"])
+            self.assertEqual(self.ledger.list(workspace=self.engine.workspace), [])
+
+    async def test_ranked_review_requires_explicit_action_rejects_escape_and_hides_filename_only_line(self):
+        outside = self.root.parent / "outside.ts"
+        outside.write_text("const budget = 1; // outside source\n")
+        (self.root / "alias.ts").symlink_to(outside)
+        (self.root / "budget.ts").write_text("export const total = 3;\n")
+        with patch.object(Workspace, "rank_source", side_effect=AssertionError("implicit lexical source search")) as scan:
+            async with self.app.run_test(size=(98, 32)) as pilot:
+                await pilot.click("#--content-tab-source-tab")
+                self.app.query_one("#source-mode", Select).value = "rank"
+                self.app.query_one("#import-module", Input).value = "budget"
+                await pilot.press("f5")
+                self.app.refresh_views()
+                await pilot.pause()
+                scan.assert_not_awaited()
+        app = Cockpit(self.ledger, self.engine, self.workspace)
+        async with app.run_test(size=(98, 32)) as pilot:
+            await pilot.click("#--content-tab-source-tab")
+            app.query_one("#source-mode", Select).value = "rank"
+            app.query_one("#import-module", Input).value = "budget"
+            directory = app.query_one("#import-directory", Input)
+            directory.value = ".."
+            await pilot.click("#find-importers")
+            await pilot.pause()
+            message = app.query_one("#source-message", Static)
+            self.assertIn("confined workspace directory", str(message.render()))
+            directory.value = "."
+            await pilot.click("#find-importers")
+            await pilot.pause()
+            review = app.query_one(SourceReview)
+            self.assertEqual([(item["path"], item["line"]) for item in review.candidates], [("budget.ts", None)])
+            app.query_one("#import-candidate", Select).value = 0
+            await pilot.pause()
+            self.assertTrue(app.query_one("#open-import", Button).disabled)
+            self.assertNotIn("outside source", str(app.query_one("#source-line", Static).render()))
+
+    async def test_ranked_review_refuses_changed_bytes_and_invalidates_on_mode_switch(self):
+        path = self.root / "totals.ts"
+        path.write_text("const subtotal = 2; // review anchor\n")
+        async with self.app.run_test(size=(100, 34)) as pilot:
+            await pilot.click("#--content-tab-source-tab")
+            mode = self.app.query_one("#source-mode", Select)
+            mode.value = "rank"
+            self.app.query_one("#import-module", Input).value = "subtotal"
+            await pilot.click("#find-importers")
+            await pilot.pause()
+            picker = self.app.query_one("#import-candidate", Select)
+            picker.value = 0
+            await pilot.pause()
+            path.write_text("const subtotal = 8; // newly written\n")
+            await pilot.click("#open-import")
+            await pilot.pause()
+            view = self.app.query_one("#source-line", Static)
+            self.assertNotIn("newly written", str(view.render()))
+            self.assertNotIn("review anchor", str(view.render()))
+            self.assertIn("Source changed", str(self.app.query_one("#source-message", Static).render()))
+            await pilot.click("#find-importers")
+            await pilot.pause()
+            picker.value = 0
+            await pilot.pause()
+            mode.value = "imports"
+            await pilot.pause()
+            self.assertEqual(self.app.query_one(SourceReview).candidates, [])
+            self.assertTrue(self.app.query_one("#open-import", Button).disabled)
+            self.assertTrue(self.app.query_one("#source-language", Select).disabled)
 
     def test_entrypoint_exposes_local_workspace_and_database(self):
         help_text = subprocess.check_output([sys.executable, "-m", "xenteck.tui", "--help"],

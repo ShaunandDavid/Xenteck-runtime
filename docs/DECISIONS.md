@@ -341,3 +341,9 @@ Use the locked SDK pagination parameters in the shared curated reference
 client so stdio and authenticated loopback apply the same page, response, and
 cursor limits. A fully exhausted listing can establish absence; an interrupted
 walk does not supply missing names. Keep the existing authority boundary.
+
+The terminal Source view reuses the existing bounded lexical ranker alongside
+static Python import search. The result picker retains only path, source
+line and exact byte digest for ranked hits. Filename-only matches never
+become line reads. Both modes reuse the same deliberate, digest-checked
+line open and keep source out of task state.

@@ -270,3 +270,8 @@ Curated reference pagination returns enrolled names only. Opaque continuations
 are bounded, never logged or returned by discovery, and sent only back through
 the existing configured session. Invalid, repeated or excessive pagination
 fails without partial discovery. Listing is not authorization to fetch or run.
+
+In the terminal Source tab, ranked search inherits the workspace's confined
+read policy. The UI discards result excerpts, only showing scoped locations
+until an explicit exact-line open. A search setting change invalidates the
+selection. There is no automatic background source read or new tool scope.

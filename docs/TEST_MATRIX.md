@@ -506,3 +506,13 @@ cursors, bounded response and page counts, actual final-page absence, and
 unchanged read permission. The disposable SDK server runs on real child-process
 stdio and authenticated in-process Streamable HTTP. A distinct CI marker
 requires actual stdio execution.
+
+Curated MCP paging verified: exact push 47486885432 passed all five jobs.
+The targeted run passed five pagination cases and printed the real stdio
+witness after actual SDK traffic.
+
+Terminal lexical source review: Textual pilot tests cover mixed-language
+results, explicit search, extension filter and selection invalidation,
+metadata-only display before a deliberate line open, filename-only results,
+changed source and scope escape. Existing Python importer pilot cases remain
+in the same suite.

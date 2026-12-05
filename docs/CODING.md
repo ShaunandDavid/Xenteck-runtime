@@ -233,3 +233,14 @@ line**. The cockpit labels ambiguous parent exports and tells you when results
 are limited or some files could not be parsed. A changed file clears the stale
 selection and asks you to search again. Tab activation and F5 do not read
 source. The view is local, read-only, and separate from task approvals.
+
+### Find source words in the terminal cockpit
+
+In **Source**, change **Python importers** to **Ranked source text**, enter
+words and an optional workspace-relative directory, then choose **Find
+matches**. The language filter selects by filename extension. Results show
+locations only; **Open exact line** verifies the file bytes before displaying
+an escaped line of source. A filename-only hit has no line to open. Changes
+to the mode, query, directory or filter clear the old selection. This is a
+bounded lexical search, not language parsing, semantic retrieval or a
+background project index.

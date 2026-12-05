@@ -228,3 +228,8 @@ All five jobs on 47483100633 passed. The sandbox verified the exact reviewed can
 ## Bounded curated MCP reference pagination
 
 Offline connector inventory CI 47485065497 passed all five jobs and the nine targeted checks. The curated MCP client now inspects bounded later pages, filters by exact enrolled names and reports no partial absence on failure. Five focused cases include real subprocess stdio and authenticated in-process SDK HTTP. Check exact draft CI marker, then improve local terminal source navigation by connecting bounded lexical search to the existing exact-line review.
+
+
+## Ranked source text in the terminal cockpit
+
+Exact MCP paging CI 47486885432 passed all five jobs, including the real stdio marker and all five targeted cases. Added lexical search alongside Python import review. The UI retains only path, line and content pin, never opens a filename-only match, and clears results when search settings or selected bytes change. Focused Textual coverage uses actual interactions. Next: verify the exact terminal CI cases, then close another connector SDK gap using disposable local fixtures.

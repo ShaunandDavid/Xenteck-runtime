@@ -139,3 +139,5 @@ X05: Candidate preview CI 47481345928 passed all five jobs and all four preview 
 X05/X06: Exact candidate-test handoff CI 47483100633 passed all five jobs, including the real Docker run and stale preflight refusal. Added bounded offline operator connector inventory with no configuration details or network calls. Next: independently verify inventory on draft CI, then improve repeatable MCP access review using disposable local services, without giving agents or plugins new authority.
 
 X06: Offline inventory push 47485065497 passed all five jobs and nine targeted connector tests. Added bounded curated reference pagination across stdio and authenticated loopback HTTP; errors fail without partial missing claims. Verify exact branch CI and preserve read/prompt authority.
+
+X05/X06/X11: MCP paging push 47486885432 passed all five jobs, including five targeted cases and actual stdio evidence. Added ranked lexical search to the cockpit Source tab without changing importer behavior or source/approval authority. Verify exact UI cases in draft CI next.

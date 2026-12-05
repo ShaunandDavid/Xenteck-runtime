@@ -18,6 +18,7 @@ from .cli import build_runtime, status
 from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
 from .python_navigation import python_importers
+from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
 from .workspace import Workspace
 
@@ -74,7 +75,7 @@ class SourceReview(VerticalScroll):
     DEFAULT_CSS = """
     SourceReview { height: 1fr; padding: 0 1; }
     SourceReview .source-fields { height: auto; }
-    SourceReview .source-fields Input { width: 1fr; }
+    SourceReview .source-fields Input, SourceReview .source-fields Select { width: 1fr; }
     SourceReview #source-line { height: auto; }
     """
 
@@ -83,12 +84,19 @@ class SourceReview(VerticalScroll):
         self.workspace = workspace
         self.identity = identity
         self.candidates = []
+        self.result_query = None
 
     def compose(self) -> ComposeResult:
         with Horizontal(classes="source-fields"):
-            yield Input(placeholder="Python module (e.g. billing.rates)", max_length=120, id="import-module")
+            yield Select([("Python importers", "imports"), ("Ranked source text", "rank")],
+                         value="imports", allow_blank=False, id="source-mode")
+            yield Select([("All source file types", "all"), *(
+                (label.title(), label) for label in sorted(LANGUAGE_SUFFIXES)
+            )], value="all", allow_blank=False, disabled=True, id="source-language")
+        with Horizontal(classes="source-fields"):
+            yield Input(placeholder="Python module (e.g. billing.rates)", max_length=180, id="import-module")
             yield Input(value=".", placeholder="Workspace directory", max_length=240, id="import-directory")
-        yield Button("Find importers", id="find-importers", variant="primary")
+            yield Button("Find importers", id="find-importers", variant="primary")
         yield Static("Search this workspace for absolute Python import spellings.",
                      id="source-message", markup=False)
         yield Select([], prompt="Choose a candidate", id="import-candidate")
@@ -99,22 +107,42 @@ class SourceReview(VerticalScroll):
         if self.workspace.identity() != self.identity:
             raise ValueError("source workspace changed")
 
+    def _query(self):
+        mode = self.query_one("#source-mode", Select).value
+        language = self.query_one("#source-language", Select).value
+        query = self.query_one("#import-module", Input).value.strip()
+        directory = self.query_one("#import-directory", Input).value.strip()
+        return mode, language, query, directory
+
     def _clear(self):
         self.candidates = []
+        self.result_query = None
         self.query_one("#import-candidate", Select).set_options([])
         self.query_one("#open-import", Button).disabled = True
         self.query_one("#source-line", Static).update("")
 
     @on(Input.Changed, "#import-module, #import-directory")
+    @on(Select.Changed, "#source-mode, #source-language")
     def input_changed(self):
         self._clear()
-        self.query_one("#source-message", Static).update("Find importers to search with these fields.")
+        ranked = self.query_one("#source-mode", Select).value == "rank"
+        self.query_one("#source-language", Select).disabled = not ranked
+        self.query_one("#import-module", Input).placeholder = (
+            "Source words (e.g. invoice tax)" if ranked else "Python module (e.g. billing.rates)"
+        )
+        label = "Find matches" if ranked else "Find importers"
+        self.query_one("#find-importers", Button).label = label
+        self.query_one("#source-message", Static).update(f"{label} to search with these fields.")
+
+    def _selected_line(self, selected):
+        if self.result_query != self._query() or type(selected) is not int or not 0 <= selected < len(self.candidates):
+            return None
+        item = self.candidates[selected]
+        return item if item["line"] is not None else None
 
     @on(Select.Changed, "#import-candidate")
     def candidate_changed(self, event):
-        self.query_one("#open-import", Button).disabled = not (
-            type(event.value) is int and 0 <= event.value < len(self.candidates)
-        )
+        self.query_one("#open-import", Button).disabled = self._selected_line(event.value) is None
         self.query_one("#source-line", Static).update("")
 
     @on(Button.Pressed, "#find-importers")
@@ -122,28 +150,49 @@ class SourceReview(VerticalScroll):
     async def find(self, event):
         event.stop()
         self._clear()
-        module = self.query_one("#import-module", Input).value.strip()
-        directory = self.query_one("#import-directory", Input).value.strip()
+        query = self._query()
+        mode, language, value, directory = query
         message = self.query_one("#source-message", Static)
         try:
             self._check_workspace()
-            report = await python_importers(self.workspace, directory, module)
+            if mode == "rank":
+                report = await self.workspace.rank_source(directory, value, None if language == "all" else language)
+            else:
+                report = await python_importers(self.workspace, directory, value)
             self._check_workspace()
         except (OSError, ValueError):
-            message.update("Search unavailable. Check the module name and confined workspace directory.")
+            label = "search words and language filter" if mode == "rank" else "module name"
+            message.update(f"Search unavailable. Check the {label} and confined workspace directory.")
             return
-        self.candidates = report["candidates"]
-        labels = {"import": "Import", "from_module": "From module",
-                  "from_parent_member_candidate": "Ambiguous parent export"}
-        options = [(Text(f'{_json(item["path"])}:{item["line"]} • {labels[item["kind"]]}'), index)
-                   for index, item in enumerate(self.candidates)]
+        if query != self._query():
+            return
+        self.result_query = query
+        if mode == "rank":
+            # The existing ranker supplies excerpts to the CLI and model tool.
+            # The cockpit keeps only the location and content pin, not excerpts.
+            self.candidates = [{key: item[key] for key in ("path", "line", "sha256")} for item in report["matches"]]
+            options = [
+                (Text(f'{_json(item["path"])}:{item["line"]}' if item["line"] is not None
+                      else f'{_json(item["path"])} • Filename only'), index)
+                for index, item in enumerate(self.candidates)
+            ]
+            count = len(options)
+            details = [f"{count} match{'es' if count != 1 else ''}; ranked by source words and filenames."]
+            if report["unreadable_files"]:
+                details.append("Some files could not be read.")
+        else:
+            self.candidates = report["candidates"]
+            labels = {"import": "Import", "from_module": "From module",
+                      "from_parent_member_candidate": "Ambiguous parent export"}
+            options = [(Text(f'{_json(item["path"])}:{item["line"]} • {labels[item["kind"]]}'), index)
+                       for index, item in enumerate(self.candidates)]
+            count = len(options)
+            details = [f"{count} candidate{'s' if count != 1 else ''}; static spellings only."]
+            if report["skipped_unparseable"]:
+                details.append("Some files could not be read or parsed.")
         self.query_one("#import-candidate", Select).set_options(options)
-        count = len(options)
-        details = [f"{count} candidate{'s' if count != 1 else ''}; static spellings only."]
         if report["truncated"]:
             details.append("Results limited. Narrow the directory.")
-        if report["skipped_unparseable"]:
-            details.append("Some files could not be read or parsed.")
         message.update(" ".join(details))
 
     @on(Button.Pressed, "#open-import")
@@ -152,9 +201,9 @@ class SourceReview(VerticalScroll):
         view = self.query_one("#source-line", Static)
         view.update("")
         selected = self.query_one("#import-candidate", Select).value
-        if type(selected) is not int or not 0 <= selected < len(self.candidates):
+        item = self._selected_line(selected)
+        if item is None:
             return
-        item = self.candidates[selected]
         try:
             self._check_workspace()
             line = await self.workspace.source_line(item["path"], str(item["line"]), item["sha256"])
@@ -163,7 +212,8 @@ class SourceReview(VerticalScroll):
             self._clear()
             self.query_one("#source-message", Static).update("Source changed or is unavailable. Search again.")
             return
-        view.update(_json({"path": line["path"], "line": line["line"], "text": line["text"]}))
+        if item is self._selected_line(self.query_one("#import-candidate", Select).value):
+            view.update(_json({"path": line["path"], "line": line["line"], "text": line["text"]}))
 
 
 class Cockpit(App[None]):

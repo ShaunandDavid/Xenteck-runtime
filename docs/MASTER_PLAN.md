@@ -254,3 +254,8 @@ Named connector enrollment now has a local inventory of profile names, types and
 ### Curated MCP interoperability
 
 The operator client follows bounded pagination for enrolled resources and prompts over its existing stdio and authenticated loopback transports. It cannot grant new access by discovery. No live connector integration or additional credentials are implied.
+
+
+### Terminal source navigation
+
+The cockpit Source tab now combines explicit lexical source search and Python imports. Ranked matches are scoped to the selected workspace, with optional filename-family filtering and a separate digest-checked exact-line open. This is not a persistent search index, language server, or model-related dependency.
