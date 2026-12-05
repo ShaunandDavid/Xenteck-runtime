@@ -360,3 +360,7 @@ The cockpit can inspect one private terminal rehearsal record after explicit sel
 ### Concurrent isolated Bash qualification
 
 The paired fixture verifies overlap, separate completion and refusal, and teardown. Local focused suite passed 15 with three live Docker skips. Match the exact new sandbox job before reporting real container evidence. Previous terminal history CI 47577307519 passed all five jobs. Live user sessions, Vault and independent release acceptance remain open.
+
+### Local CLI workspace routing
+
+Two disposable workspaces shared a private SQLite database across independent processes, with distinct input reads and independent approvals and writes. Local focused suite passed eight with four opt-in PostgreSQL skips. Previous live Bash overlap passed exact CI 47579316272. Match current hosted tests before reporting the new result as hosted CI-verified. This is not production tenancy.

@@ -53,3 +53,16 @@ cancellation command if needed. Expiry also prevents new enqueues. Keep the data
 and sidecars private; do not place them on an agent mount. A schedule never follows a
 relocated workspace. This is not a daemon, a general timer service,
 or an approval for a recurring tool, model or privileged operation.
+
+## Use one task database with separate workspaces
+
+Use the same private database with a distinct absolute `--workspace` for each
+operator or worker invocation. That workspace's task queue, `list`, `status`,
+`events`, `resume`, `approve`, and `cancel` stay bound to the original workspace.
+A foreign or missing task fails without showing its history or moving it.
+Without `--workspace`, these commands address unbound tasks only. To view the
+previous database-wide metadata inventory deliberately, use
+`xenteck --db "$db" list --all-workspaces` without `--workspace`. It lists IDs,
+task state, turn counts and creation times, without prompts, approval details
+or authority to act. This is a local operator safeguard, not tenant isolation
+for someone who can open the database.

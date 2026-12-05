@@ -209,3 +209,7 @@ No implicit content reads, daemon query, arbitrary process selection or replay.
 Keep paired Bash rehearsal members fixed and temporarily isolated. Only
 claim overlap after the inspected running barrier and both cleanup checks;
 never use the pair to attach to caller processes or send caller commands.
+
+Bind each local CLI task read and decision to the original workspace. Keep the
+explicit database-wide task inventory metadata-only; it does not grant access
+to task bodies or decisions, or rebind tasks.

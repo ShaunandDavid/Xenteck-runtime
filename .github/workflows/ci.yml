@@ -284,6 +284,12 @@ jobs:
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_skill_context.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_memory_admin.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_worker.py -v
+      - name: Verify independent CLI workspace routing
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_cli_workspace_routing.py -v | tee cli-workspace-routing.log
+          grep -Fqx 'Independent CLI workers kept source reads reviews and writes bound to two disposable workspaces' cli-workspace-routing.log
+          rm cli-workspace-routing.log
       - name: Verify live PostgreSQL fixture recurrence
         run: |
           set -euo pipefail

@@ -68,6 +68,16 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                           verifier=verify, workspace=workspace.identity() if workspace else "")
 
 
+def require_task_workspace(ledger, task_id, workspace):
+    """Keep task commands within the selected workspace, including unbound tasks."""
+    try:
+        bound = ledger.get(task_id)["workspace"]
+    except KeyError:
+        bound = None
+    if bound != workspace:
+        raise Conflict("task is not available in the selected workspace")
+
+
 def status(ledger, task_id):
     row = ledger.get(task_id)
     result = {key: row[key] for key in ("id", "state", "turns", "profile")}
@@ -232,7 +242,8 @@ def main(argv=None):
             vector_parser.add_argument("memory_id")
         vector_parser.add_argument("profile")
         vector_parser.add_argument("vector", help="JSON array of numbers; synthetic or operator supplied")
-    sub.add_parser("list")
+    sub.add_parser("list").add_argument(
+        "--all-workspaces", action="store_true", help="Explicit database-wide task metadata inventory")
     add = sub.add_parser("remember")
     add.add_argument("scope")
     add.add_argument("source")
@@ -272,6 +283,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace) if args.workspace else None
+        if args.command == "list" and args.all_workspaces and workspace is not None:
+            raise ValueError("choose either --workspace or --all-workspaces")
         skill = None
         if args.command == "start" and any(
                 arg is not None for arg in (args.skill, args.skill_sha256, args.global_skill_root)):
@@ -305,6 +318,8 @@ def main(argv=None):
             raise ValueError("--git-read requires trusted Git and an explicit workspace")
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn,
                                        migrate=args.command == "migrate", git_executable=trusted_git)
+        if args.command in {"status", "events", "resume", "approve", "cancel"}:
+            require_task_workspace(ledger, args.task_id, engine.workspace)
         if args.command == "migrate":
             result = {"schema": "ready"}
         elif args.command.startswith("vector-"):
@@ -320,7 +335,7 @@ def main(argv=None):
                 result = vectors.nearest(args.scope, args.profile, json.loads(args.vector),
                                          now=time(), workspace=engine.workspace)
         elif args.command == "list":
-            result = ledger.list()
+            result = ledger.list(None if args.all_workspaces else engine.workspace)
         elif args.command in {"remember", "recall", "forget", "memory-list", "memory-export", "schedule", "worker-once", "worker-run", "jobs", "backup"}:
             state = State(ledger)
             if args.command == "remember":

@@ -517,3 +517,9 @@ container IDs and slot-specific input values remain internal. A member gets
 no cleanup-by-ID operation before its own inspected identity and policy have
 been bound. A paired result requires both scoped cleanup checks, and cannot
 authorize general process management.
+
+Local CLI task inspection, review and cancellation must identify the bound
+workspace. A known foreign task and an absent task produce the same refusal.
+An operator can still explicitly list bounded database-wide task metadata,
+which neither exposes pending operation arguments nor delegates authority.
+Anyone with direct filesystem or database access is outside this boundary.

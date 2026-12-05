@@ -233,3 +233,7 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
 - X05: paired fixed Bash fixture implements overlapping disposable terminal
   sessions, contrasting outcomes and independent cleanup. Local orchestration
   tests passed; exact hosted Docker acceptance is tracked separately.
+
+- X05/X08/X11: local CLI commands now preserve original workspace boundaries on
+  a shared task database. Two disposable SQLite lanes verify distinct source
+  reads and separate decisions/writes. Production tenancy remains open.

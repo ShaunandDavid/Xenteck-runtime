@@ -853,3 +853,8 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   overlap, crossed records, duplicate identity, incompatible modes, and
   incomplete cleanup. The sandbox job requires a live pinned Docker pair
   witness for independent completion, intentional refusal, and cleanup.
+
+- CLI workspace routing: separate real SQLite subprocesses queue, park, approve
+  and independently resume two disposable workspaces; verify actual input read
+  and output files. Foreign and absent commands are indistinguishable; crossed
+  decisions, omitted or replaced roots and implicit global inventory are refused.

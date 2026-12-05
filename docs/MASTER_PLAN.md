@@ -360,3 +360,7 @@ X05/X11: an explicit cockpit option reads one private fixed Bash rehearsal recor
 ### Concurrent isolated terminal qualification
 
 X05: two fixed Bash fixture sessions rendezvous at an inspected running barrier. Closing each lane requires its own verified response, exit status, and absence. This does not enroll general terminal input or new execution backends.
+
+### Workspace-bound operator task commands
+
+X05/X08/X11: status, events, resume, approve and cancel must preserve the originally selected workspace. An explicit database-wide metadata inventory preserves operator lookup without granting task-body access or transferring approvals.

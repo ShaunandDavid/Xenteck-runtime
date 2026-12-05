@@ -652,3 +652,8 @@ Reuse the exact project test path rules and bounded Python walk. Compare only in
   reply and running-state check, rather than inferring concurrency from wall
   time or launching an arbitrary command. Use contrasting terminal outcomes
   and require separate teardown verification.
+
+- Make task selection in the local CLI match worker selection. Preserve the old
+  operator database-wide metadata inventory behind an explicit opt-in, not the
+  default for an invocation with a workspace. Do not reuse another workspace's
+  approval or implement task reassignment.

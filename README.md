@@ -267,3 +267,6 @@ output private; capture and verify still show metadata only.
 The optional terminal cockpit can also inspect [saved Bash rehearsal history](docs/TERMINAL.md#inspect-saved-bash-rehearsal-history), without attaching to or controlling a process.
 
 The [fixed Bash pair rehearsal](docs/SANDBOX.md#rehearse-two-isolated-bash-sessions-at-once) checks isolated session overlap, independent results, and teardown without accepting user commands.
+
+When several workspaces share a task database, pass the original `--workspace`
+to inspect, approve, cancel or resume a task. See [local task routing](docs/QUEUE.md#use-one-task-database-with-separate-workspaces).
