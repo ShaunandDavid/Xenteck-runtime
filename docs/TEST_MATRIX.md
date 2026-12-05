@@ -516,3 +516,12 @@ results, explicit search, extension filter and selection invalidation,
 metadata-only display before a deliberate line open, filename-only results,
 changed source and scope escape. Existing Python importer pilot cases remain
 in the same suite.
+
+Terminal ranked source review verified: exact push 47488933179 passed all five
+jobs, including the three new ranked cases and retained importer tests.
+
+Local OpenAPI response contract: eight focused checks include schema-off
+compatibility, unsupported schemas failing offline, required and optional
+fields, exact scalar types, declared array caps, stale catalog refusal, and a
+real anonymous loopback GET. The real witness requires mismatch and overflow
+to fail without output.

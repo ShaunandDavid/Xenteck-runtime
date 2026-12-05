@@ -106,6 +106,75 @@ def _schema(parameter):
     raise ValueError("unsupported query schema or bounds")
 
 
+def _response_field(value):
+    if not isinstance(value, dict):
+        raise ValueError("unsupported response field schema")
+    kind = value.get("type")
+    if kind == "string" and value.keys() <= {"type", "minLength", "maxLength"}:
+        low, high = value.get("minLength", 0), value.get("maxLength", 256)
+        if type(low) is type(high) is int and 0 <= low <= high <= 256:
+            return {"type": kind, "minLength": low, "maxLength": high}
+    elif kind == "integer" and value.keys() <= {"type", "minimum", "maximum"}:
+        low, high = value.get("minimum", -1_000_000), value.get("maximum", 1_000_000)
+        if type(low) is type(high) is int and -1_000_000 <= low <= high <= 1_000_000:
+            return {"type": kind, "minimum": low, "maximum": high}
+    elif kind == "boolean" and set(value) == {"type"}:
+        return {"type": kind}
+    raise ValueError("unsupported response field schema or bounds")
+
+
+def _response_record(value):
+    if (not isinstance(value, dict) or value.get("type") != "object"
+            or not value.keys() <= {"type", "properties", "required", "additionalProperties"}
+            or value.get("additionalProperties") is not False):
+        raise ValueError("response schema must declare a closed flat object")
+    fields = value.get("properties")
+    required = value.get("required", [])
+    if (not isinstance(fields, dict) or not 1 <= len(fields) <= 16
+            or any(not NAME.fullmatch(name) for name in fields)
+            or not isinstance(required, list) or len(required) > len(fields)
+            or any(not isinstance(name, str) or name not in fields for name in required)
+            or len(required) != len(set(required))):
+        raise ValueError("invalid closed response object properties")
+    return {"type": "object", "additionalProperties": False, "required": sorted(required),
+            "properties": {name: _response_field(fields[name]) for name in sorted(fields)}}
+
+
+def _response_contract(schema):
+    if isinstance(schema, dict) and schema.get("type") == "array":
+        limit = schema.get("maxItems")
+        if set(schema) != {"type", "items", "maxItems"} or type(limit) is not int or not 1 <= limit <= 64:
+            raise ValueError("response array must declare maxItems between 1 and 64")
+        return {"type": "array", "maxItems": limit, "items": _response_record(schema["items"])}
+    return _response_record(schema)
+
+
+def _matches_record(value, contract):
+    fields = contract["properties"]
+    if (type(value) is not dict or not value.keys() <= fields.keys()
+            or not set(contract["required"]) <= value.keys()):
+        return False
+    for name, item in value.items():
+        spec = fields[name]
+        kind = spec["type"]
+        if kind == "string":
+            if type(item) is not str or not spec["minLength"] <= len(item) <= spec["maxLength"]:
+                return False
+        elif kind == "integer":
+            if type(item) is not int or not spec["minimum"] <= item <= spec["maximum"]:
+                return False
+        elif kind != "boolean" or type(item) is not bool:
+            return False
+    return True
+
+
+def _matches_response(value, contract):
+    if contract["type"] == "array":
+        return (type(value) is list and len(value) <= contract["maxItems"]
+                and all(_matches_record(record, contract["items"]) for record in value))
+    return _matches_record(value, contract)
+
+
 def catalog(path, origin, operation, *, expected=None):
     binding(origin, operation, expected)
     raw = _catalog_bytes(path)
@@ -146,8 +215,10 @@ def catalog(path, origin, operation, *, expected=None):
     content = ok.get("content") if isinstance(ok, dict) else None
     if not isinstance(content, dict) or not isinstance(content.get("application/json"), dict):
         raise ValueError("selected operation must declare a 200 application/json response")
+    media = content["application/json"]
+    contract = _response_contract(media["schema"]) if "schema" in media else None
     return {"origin": origin, "operation": operation, "route": route, "method": "GET",
-            "catalog_sha256": digest, "parameters": params, "contacted": False}
+            "catalog_sha256": digest, "parameters": params, "response_contract": contract, "contacted": False}
 
 
 def arguments(raw, reviewed):
@@ -210,5 +281,8 @@ async def fetch(reviewed, query, *, _transport=None):
         json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
     except (httpx.HTTPError, TimeoutError, ValueError, RecursionError, UnicodeError):
         raise OpenAPIUnavailable("local operation failed or returned malformed JSON") from None
+    contract = reviewed.get("response_contract")
+    if contract is not None and not _matches_response(data, contract):
+        raise OpenAPIUnavailable("local response does not match the reviewed response contract")
     return {"contacted": True, "operation": reviewed["operation"], "catalog_sha256": reviewed["catalog_sha256"],
-            "untrusted": True, "data": data}
+            "response_validated": contract is not None, "untrusted": True, "data": data}

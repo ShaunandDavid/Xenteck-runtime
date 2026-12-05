@@ -347,3 +347,9 @@ static Python import search. The result picker retains only path, source
 line and exact byte digest for ranked hits. Filename-only matches never
 become line reads. Both modes reuse the same deliberate, digest-checked
 line open and keep source out of task state.
+
+An explicitly declared OpenAPI 200 JSON response schema opts the reviewed
+GET into the adapter's closed flat record subset. Compile a normalized
+contract offline from the same catalog bytes the existing digest pins.
+Enforce exact primitive types after bounded JSON decoding. Preserve schema-free
+catalogs and place no trust in the returned content, even if its shape matches.

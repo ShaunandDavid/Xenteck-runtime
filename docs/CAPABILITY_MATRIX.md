@@ -66,3 +66,5 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Integration-tested curated reference paging:** an independent stdio process and authenticated in-process Streamable HTTP return enrolled reference names from later pages; bounded incomplete discovery fails closed. No general dynamic tool or live shared brain access is added.
 
 - **Fixture-tested ranked source review in the terminal:** explicit lexical search across supported file types, optional filename-family filter and digest-checked line open. Does not imply semantic ranking or a persistent code index.
+
+- **Integration-tested local OpenAPI response contracts:** one reviewed anonymous GET can optionally validate a pinned closed flat record or a bounded array of records. Verified with real loopback; no general JSON Schema or external service access.

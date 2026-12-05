@@ -120,3 +120,5 @@ Keep operator connector inventory read-only and offline. Report only saved profi
 Curated MCP discovery may follow bounded opaque cursors only in the already configured session. Keep partial/failed discovery separate from absence and never confer read, prompt or tool authority from listed metadata.
 
 In the terminal Source tab, ranked search must be deliberate and retain only locations and source pins. A filename match supplies no exact line; a filter change clears search results without reading more source.
+
+A declared OpenAPI JSON response schema must be supported and pinned before the local GET. Refuse mismatched response data without printing the payload. Matching data remains untrusted and does not grant authority.

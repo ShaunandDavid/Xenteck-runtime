@@ -141,3 +141,5 @@ X05/X06: Exact candidate-test handoff CI 47483100633 passed all five jobs, inclu
 X06: Offline inventory push 47485065497 passed all five jobs and nine targeted connector tests. Added bounded curated reference pagination across stdio and authenticated loopback HTTP; errors fail without partial missing claims. Verify exact branch CI and preserve read/prompt authority.
 
 X05/X06/X11: MCP paging push 47486885432 passed all five jobs, including five targeted cases and actual stdio evidence. Added ranked lexical search to the cockpit Source tab without changing importer behavior or source/approval authority. Verify exact UI cases in draft CI next.
+
+X05/X06/X07/X11: Exact ranked terminal source review CI 47488933179 passed all five jobs and retained importer coverage. Added optional closed response-shape checks to the reviewed local OpenAPI GET connector. Verify the new real socket case and mismatch refusal on exact draft CI.

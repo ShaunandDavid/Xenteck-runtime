@@ -36,6 +36,7 @@ jobs:
           set -euo pipefail
           XENTECK_OPENAPI_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_openapi_connector.py -v | tee openapi-test.log
           grep -Fqx 'Real OpenAPI CLI sent the enrolled anonymous GET and refused redirect and stale catalog' openapi-test.log
+          grep -Fqx 'Real OpenAPI CLI validated a pinned response contract and refused mismatches without output' openapi-test.log
           rm openapi-test.log
       - run: XENTECK_RESTART_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_restart_rehearsal.py -v
       - run: uv run --locked --all-extras python -m scripts.restart_rehearsal > review-restart.json

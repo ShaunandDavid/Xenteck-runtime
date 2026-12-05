@@ -259,3 +259,8 @@ The operator client follows bounded pagination for enrolled resources and prompt
 ### Terminal source navigation
 
 The cockpit Source tab now combines explicit lexical source search and Python imports. Ranked matches are scoped to the selected workspace, with optional filename-family filtering and a separate digest-checked exact-line open. This is not a persistent search index, language server, or model-related dependency.
+
+
+### Local connector response contracts
+
+The existing operator-reviewed local GET can opt into bounded primitive record validation from a pinned inline OpenAPI response schema. It accepts no additional routes or credentials, and data never grants authority. This does not replace broader connector qualification or the single release gate.

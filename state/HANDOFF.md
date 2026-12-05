@@ -233,3 +233,8 @@ Offline connector inventory CI 47485065497 passed all five jobs and the nine tar
 ## Ranked source text in the terminal cockpit
 
 Exact MCP paging CI 47486885432 passed all five jobs, including the real stdio marker and all five targeted cases. Added lexical search alongside Python import review. The UI retains only path, line and content pin, never opens a filename-only match, and clears results when search settings or selected bytes change. Focused Textual coverage uses actual interactions. Next: verify the exact terminal CI cases, then close another connector SDK gap using disposable local fixtures.
+
+
+## Optional local OpenAPI response contracts
+
+Ranked terminal search CI 47488933179 passed all five jobs, including all three new ranked review tests and existing importer cases. Added optional closed response validation to the pinned anonymous local GET. Real loopback tests verified matching responses, exact type rejection, no partial output and capped arrays. Schema-free catalogs remain usable and unvalidated. Next: verify exact draft CI, then add useful read-only health inspection for the disposable local Compose fixture.

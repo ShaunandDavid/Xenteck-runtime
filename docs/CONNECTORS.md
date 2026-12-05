@@ -64,7 +64,7 @@ Preview, enrollment and status are offline. The explicit GET checks the original
 catalog bytes again; a change requires a new preview and enrollment. The
 connector sends no authentication, cookies or proxy traffic, follows no
 redirects and accepts only a bounded uncompressed JSON object or array. The
-response is labeled untrusted, not validated against arbitrary response schemas.
+response remains untrusted even when it passes an optional response contract.
 Use only a trusted local service with a genuinely read-only handler: HTTP method
 alone cannot prove the server does not mutate state. Do not pass secrets as
 arguments or place them in a catalog. This command is not available to models,
@@ -92,3 +92,23 @@ For curated MCP peers that paginate their catalogs, `check NAME` looks on
 later pages for enrolled names. If the listing cannot finish within the
 supported limits, the check fails rather than reporting names missing from an
 incomplete listing. It still does not read resources or render prompts.
+
+### Validate a reviewed GET response
+
+To check returned data, add an inline `schema` to the operation's
+`responses["200"].content["application/json"]`. The supported subset is a
+flat object with `additionalProperties: false`, one to sixteen properties
+(with the same plain name rules as query fields) and optional `required`
+names. A property is a string (0–256 characters), integer
+(-1,000,000–1,000,000), or boolean. Use `minLength`/`maxLength` or
+`minimum`/`maximum` to narrow those bounds. Alternatively use
+`type: "array"`, with the object as `items` and an explicit `maxItems`
+from 1 to 64. Nested objects, references, formats, unions, and coercion are
+not supported. Unsupported declared schemas fail at offline review.
+
+The preview shows the normalized `response_contract`; review and enroll the
+catalog's exact bytes as usual. A matching response reports
+`response_validated: true`. Mismatches return an error without displaying
+any response data. Existing schema-free catalogs still work and report
+`response_validated: false`. Shape validation is not a claim of accuracy,
+provenance or authority.

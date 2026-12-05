@@ -29,6 +29,21 @@ def fixture(origin, route="/inventory/items", operation="listItems"):
             }}}}
 
 
+def record_contract():
+    return {"type": "object", "additionalProperties": False, "required": ["count", "name"],
+            "properties": {
+                "name": {"type": "string", "minLength": 2, "maxLength": 24},
+                "count": {"type": "integer", "minimum": 1, "maximum": 5},
+                "active": {"type": "boolean"},
+            }}
+
+
+def typed_fixture(origin, schema):
+    body = fixture(origin)
+    body["paths"]["/inventory/items"]["get"]["responses"]["200"]["content"]["application/json"]["schema"] = schema
+    return body
+
+
 @contextmanager
 def service():
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -49,7 +64,12 @@ def service():
                 self.send_header("Location", "/must-not-follow")
                 self.end_headers()
                 return
-            body = json.dumps({"inventory": ["synthetic washer"], "query": query}).encode()
+            payload = {"inventory": ["synthetic washer"], "query": query}
+            if query.get("category") == ["contract"]:
+                payload = [{"name": "steel washer", "count": 2}, {"name": "ring", "count": 1, "active": True}]
+            elif query.get("category") == ["mismatch"]:
+                payload = [{"name": "steel washer", "count": 2}, {"name": "private-out-of-contract", "count": True}]
+            body = json.dumps(payload).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -77,11 +97,13 @@ class OpenAPIConnector(unittest.TestCase):
     def write(self, declaration):
         self.path.write_text(json.dumps(declaration), encoding="utf-8")
 
-    def cli(self, *args, ok=True):
-        result = subprocess.run([sys.executable, "-m", "xenteck.cli", "connectors", "--store", str(self.store),
+    def invocation(self, *args):
+        return subprocess.run([sys.executable, "-m", "xenteck.cli", "connectors", "--store", str(self.store),
                                  *map(str, args)], capture_output=True, text=True, timeout=15,
                                 env=os.environ | {"HTTP_PROXY": "http://127.0.0.1:1", "NO_PROXY": "",
                                                   "XENTECK_MCP_TOKEN": "synthetic-not-for-this-connector"})
+    def cli(self, *args, ok=True):
+        result = self.invocation(*args)
         self.assertEqual(result.returncode, 0 if ok else 2, result.stderr)
         return json.loads(result.stdout) if ok else result.stderr
 
@@ -95,6 +117,7 @@ class OpenAPIConnector(unittest.TestCase):
     def test_offline_preview_enrollment_status_and_stale_input(self):
         checked, saved = self.enroll(self.origin)
         self.assertFalse(checked["contacted"])
+        self.assertIsNone(checked["response_contract"])
         self.assertFalse(saved["contacted"])
         self.assertEqual(saved["route"], "/inventory/items")
         self.assertEqual(saved, self.cli("status", "products"))
@@ -187,6 +210,7 @@ class OpenAPIConnector(unittest.TestCase):
         self.assertEqual(calls, [])
         answer = self.cli("openapi-get", "products", self.path, '{"category":"shop tools","limit":2,"compact":true}')
         self.assertTrue(answer["untrusted"])
+        self.assertIs(answer["response_validated"], False)
         self.assertEqual(answer["data"]["inventory"], ["synthetic washer"])
         endpoint, query, headers = calls[0]
         self.assertEqual(endpoint, "/inventory/items")
@@ -199,3 +223,88 @@ class OpenAPIConnector(unittest.TestCase):
         self.assertIn("catalog changed", self.cli("openapi-get", "products", self.path, '{"category":"tools"}', ok=False))
         self.assertEqual(len(calls), 2)
         print("Real OpenAPI CLI sent the enrolled anonymous GET and refused redirect and stale catalog")
+
+    def test_unsupported_response_schema_refused_during_preview_and_enrollment(self):
+        closed = record_contract()
+        invalid_schemas = [
+            None, False, {}, {"$ref": "#/components/schemas/record"},
+            closed | {"additionalProperties": True},
+            closed | {"required": ["missing"]},
+            closed | {"required": ["name", "name"]},
+            closed | {"required": [[]]},
+            closed | {"allOf": []},
+            closed | {"properties": {"count": {"type": "integer", "minimum": True}}},
+            closed | {"properties": {"date": {"type": "string", "format": "date"}}},
+            closed | {"properties": {"nested": closed}},
+            closed | {"properties": {"recipient": {"type": ["string", "null"]}}},
+            {"type": "array", "items": closed}, {"type": "array", "items": closed, "maxItems": 65},
+        ]
+        for schema in invalid_schemas:
+            with self.subTest(schema=schema):
+                self.write(typed_fixture(self.origin, schema))
+                with self.assertRaises(ValueError):
+                    connector.catalog(self.path, self.origin, "listItems")
+        preview = self.invocation("openapi-preview", self.origin, "listItems", self.path)
+        self.assertEqual(preview.returncode, 2, preview.stderr)
+        self.assertEqual(preview.stdout, "")
+        from hashlib import sha256
+        failed = self.invocation("enroll", "products", "openapi-read", self.origin, "listItems", self.path,
+                                 "--expect", sha256(self.path.read_bytes()).hexdigest())
+        self.assertEqual(failed.returncode, 2, failed.stderr)
+        self.assertFalse(self.store.exists())
+
+    @unittest.skipIf(importlib.util.find_spec("httpx") is None, "requires HTTP extra")
+    def test_closed_record_accepts_exact_types_and_rejects_drift_without_echo(self):
+        import httpx
+        self.write(typed_fixture(self.origin, record_contract()))
+        reviewed = connector.catalog(self.path, self.origin, "listItems")
+        self.assertEqual(reviewed["response_contract"], record_contract())
+        query = connector.arguments('{"category":"tools"}', reviewed)
+
+        def result(payload):
+            transport = httpx.MockTransport(lambda _: httpx.Response(200, json=payload))
+            return asyncio.run(connector.fetch(reviewed, query, _transport=transport))
+
+        valid = {"count": 2, "name": "steel washer"}
+        self.assertEqual(result(valid)["data"], valid)
+        self.assertIs(result(valid | {"active": False})["response_validated"], True)
+        for payload in ({"name": "private-not-echoed"}, valid | {"other": "private-not-echoed"},
+                        valid | {"count": True}, valid | {"active": 1}, valid | {"count": 2.0},
+                        valid | {"count": 6}, valid | {"name": "x"}, valid | {"name": "é" * 25}, [valid]):
+            with self.subTest(payload=payload), self.assertRaises(connector.OpenAPIUnavailable) as error:
+                result(payload)
+            self.assertEqual(str(error.exception), "local response does not match the reviewed response contract")
+
+    @unittest.skipUnless(os.environ.get("XENTECK_OPENAPI_SOCKET_TEST") == "1", "requires real loopback fixture")
+    def test_real_cli_validates_array_and_never_emits_partial_mismatch(self):
+        origin, calls = self.enterContext(service())
+        schema = {"type": "array", "maxItems": 2, "items": record_contract()}
+        self.write(typed_fixture(origin, schema))
+        reviewed, _ = self.enroll(origin)
+        self.assertEqual(reviewed["response_contract"], schema)
+        self.assertEqual(calls, [])
+        valid = self.cli("openapi-get", "products", self.path, '{"category":"contract"}')
+        self.assertIs(valid["response_validated"], True)
+        self.assertIs(valid["untrusted"], True)
+        self.assertEqual([item["name"] for item in valid["data"]], ["steel washer", "ring"])
+        failure = self.invocation("openapi-get", "products", self.path, '{"category":"mismatch"}')
+        self.assertEqual(failure.returncode, 2, failure.stderr)
+        self.assertEqual(failure.stdout, "")
+        self.assertEqual(failure.stderr.strip(), "local response does not match the reviewed response contract")
+        self.write(typed_fixture(origin, schema | {"maxItems": 1}))
+        self.assertIn("catalog changed",
+                      self.cli("openapi-get", "products", self.path, '{"category":"contract"}', ok=False))
+        self.assertEqual(len(calls), 2)
+        fresh = self.cli("openapi-preview", origin, "listItems", self.path)
+        self.cli("enroll", "one-item", "openapi-read", origin, "listItems", self.path,
+                 "--expect", fresh["catalog_sha256"])
+        capped = self.invocation("openapi-get", "one-item", self.path, '{"category":"contract"}')
+        self.assertEqual(capped.returncode, 2, capped.stderr)
+        self.assertEqual(capped.stdout, "")
+        self.assertIn("reviewed response contract", capped.stderr)
+        self.assertEqual(len(calls), 3)
+        for path, query, headers in calls:
+            self.assertEqual(path, "/inventory/items")
+            self.assertIn(query["category"], (["contract"], ["mismatch"]))
+            self.assertFalse(headers.keys() & {"authorization", "cookie", "proxy-authorization"})
+        print("Real OpenAPI CLI validated a pinned response contract and refused mismatches without output")

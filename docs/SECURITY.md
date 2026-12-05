@@ -275,3 +275,9 @@ In the terminal Source tab, ranked search inherits the workspace's confined
 read policy. The UI discards result excerpts, only showing scoped locations
 until an explicit exact-line open. A search setting change invalidates the
 selection. There is no automatic background source read or new tool scope.
+
+Optional OpenAPI response-shape validation uses only the pinned catalog's
+inline closed record contract. It may refuse malformed, extra, missing or
+out-of-bounds data without displaying the body. Passing never makes returned
+content authoritative. The same fixed anonymous loopback GET is the only
+network action.
