@@ -227,3 +227,6 @@ X05 separate PTY status observes only the exact fixed Bash fixture. No general s
 
 
 X05 fixed PTY lifecycle history distinguishes incomplete observations from a verified owner outcome on offline reopen. General execution sessions and independently authorized reconnect remain open.
+
+
+X05 operator reverse navigation can find exact static Python module import spellings and label ambiguous parent exports. It never loads the project or represents a resolved dependency graph.

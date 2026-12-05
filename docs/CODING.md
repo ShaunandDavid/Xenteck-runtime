@@ -203,3 +203,24 @@ the independently rebuilt candidate must match the reviewed files at test
 capture, and the real runner rechecks its own snapshot before Docker. The
 existing baseline and incomplete fixture must fail; the complete one must pass.
 No user checkout, general dependency graph, model, or host test fallback is used.
+
+## Find candidate importers of a Python module
+
+```bash
+xenteck source --workspace ./project importers billing.rates --directory src
+xenteck source --workspace ./project line src/orders.py 12 --sha256 SOURCE_SHA256
+```
+
+The search reports exact absolute `import billing.rates` and
+`from billing.rates import ...` spellings, including imports inside functions
+and conditionals. It labels `from billing import rates` separately as an
+ambiguous member candidate: `rates` might be a name exported by the parent,
+not a module. Direct import aliases are shown without tracking subsequent uses.
+Source pins cover the whole UTF-8 file; byte columns are one-based. The second
+command refuses stale files. Results contain no excerpts by default.
+
+Relative, dynamic and transitive imports, runtime package resolution, and
+submodule-prefix matches are not included. Check `truncated` and
+`skipped_unparseable` before interpreting an empty result. Hidden and linked
+paths are not searched. This does not import modules, inspect package
+configuration, or execute source.

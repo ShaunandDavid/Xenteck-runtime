@@ -232,3 +232,8 @@ terminal records, PIDs, container identities, image identities, paths or
 credentials. A canonical hash chain detects crossed or missing intermediate
 records on offline reopen, not coordinated same-owner rewriting, removal of
 a suffix, or storage power loss. Historical status grants no live authority.
+
+Operator Python importer lookup uses the existing confined, no-follow source
+scan and bounded AST parser. It returns only static location metadata and
+exact source digest anchors, does not execute modules or read project
+configuration, and is not registered as an agent or privileged connector tool.

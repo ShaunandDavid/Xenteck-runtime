@@ -458,3 +458,8 @@ PTY lifecycle history: separate offline CLI invocations reopen every contiguous
 phase prefix and the final owner result. Controls reject crossed/gapped, linked
 and public history, wrong outcome and duplicate publication. Pinned Docker CI
 reopens the private proof after the actual two-turn fixture and cleanup.
+
+Python importer CLI: exact direct module and ambiguous parent-member matches,
+aliases, byte columns, stub files, and digest-checked source opens. Relative,
+dynamic, transitive, prefix and text-only matches are excluded. Tests verify
+stale opens, inaccessible source, hidden or linked entries, and scan/output caps.

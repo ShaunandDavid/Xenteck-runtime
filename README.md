@@ -96,3 +96,5 @@ The [two-file coding rehearsal](docs/CODING.md#inspect-the-source-to-test-rehear
 The [fixed Bash PTY rehearsal](docs/SANDBOX.md#observe-the-fixed-bash-session-from-a-second-process) can verify session status from a separate process without reconnecting or sending commands.
 
 The Bash fixture can also [save a private, offline-readable lifecycle history](docs/SANDBOX.md#reopen-private-bash-fixture-history-offline) without saving terminal output.
+
+[Find candidate importers of a Python module](docs/CODING.md#find-candidate-importers-of-a-python-module) without loading project packages.

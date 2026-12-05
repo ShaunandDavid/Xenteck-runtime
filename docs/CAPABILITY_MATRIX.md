@@ -49,3 +49,5 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested PTY status observer:** a fresh operator process checks a fixed Bash fixture on the bound local Docker endpoint without attaching. It distinguishes observed states, an empty listing, and unknown. **Missing:** independently authorized reconnect, durable general terminal sessions, and native Windows acceptance.
 
 - **Fixture-tested private terminal lifecycle history:** offline reopen distinguishes incomplete observed steps from an owner-confirmed fixture result. No terminal output is retained and the record cannot reconnect or control processes.
+
+- **Fixture-tested Python reverse import navigation:** operator lookup identifies exact absolute import spellings and marks ambiguous parent exports separately. Each result has a stale-checked source anchor. **Missing:** import resolution, graph construction, aliases in use, dynamic imports, and relative/transitive lookup.

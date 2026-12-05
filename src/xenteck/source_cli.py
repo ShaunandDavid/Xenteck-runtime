@@ -35,6 +35,9 @@ def main(argv=None):
     move_candidate.add_argument("--expect", help="Enact only the exact candidate transition review SHA-256")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
+    importers = commands.add_parser("importers", help="Find unresolved absolute imports of a Python module")
+    importers.add_argument("module")
+    importers.add_argument("--directory", default=".")
     line = commands.add_parser("line", help="Read one complete line pinned to a source SHA-256")
     line.add_argument("path")
     line.add_argument("number")
@@ -74,6 +77,9 @@ def main(argv=None):
             result = transition(workspace, args.candidate, args.direction, args.expect)
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
+        elif args.command == "importers":
+            from .python_navigation import python_importers
+            result = asyncio.run(python_importers(workspace, args.directory, args.module))
         elif args.command == "line":
             result = asyncio.run(workspace.source_line(args.path, args.number, args.sha256))
         elif args.command == "page":

@@ -201,3 +201,6 @@ Exact source-to-test CI 47471694041 passed all five jobs and the real Docker pri
 
 
 Exact Bash observer CI 47473000090 passed all five jobs and real four-state observation. Optional private two-turn terminal history reopens offline without raw terminal data. Verify the new sandbox witness and prioritize the next practical operator path beyond fixed rehearsals without expanding external privilege.
+
+
+Exact PTY history CI 47474937554 passed all five jobs and real offline reopen after Docker cleanup. New operator importers command returns bounded, digest-pinned static absolute import candidates. Next: connect source pins to a readable review path without broadening authority or pretending to resolve runtime dependencies.

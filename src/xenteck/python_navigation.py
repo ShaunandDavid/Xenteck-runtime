@@ -134,3 +134,60 @@ async def python_uses(workspace, directory, name):
                                   "kind": kind, "role": role, "sha256": pin}):
                     return scan.report()
     return scan.report()
+
+
+def _import_sites(tree, target):
+    parent, _, member = target.rpartition(".")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == target:
+                    yield alias.lineno, alias.col_offset, "import", alias.asname
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            if node.module == target:
+                yield node.lineno, node.col_offset, "from_module", None
+            elif parent and node.module == parent:
+                for alias in node.names:
+                    # The member may be an attribute exported by the parent.
+                    if alias.name == member:
+                        yield alias.lineno, alias.col_offset, "from_parent_member_candidate", alias.asname
+
+
+async def python_importers(workspace, directory, target):
+    """Find exact absolute import spellings, without resolving Python modules."""
+    if not isinstance(target, str) or len(target) > 120:
+        raise ValueError("supply a dotted Python module name")
+    target = normalize("NFKC", target)
+    if len(target) > 120 or not all(p.isidentifier() and not iskeyword(p) for p in target.split(".")):
+        raise ValueError("supply a dotted Python module name")
+    scan = _Scan("candidates", analysis="unresolved_absolute_imports", module=target, skipped_unparseable=False)
+    remaining = _MAX_FILES
+    with _directory(workspace, directory) as (fd, base), closing(_walk_files(scan, fd, base)) as paths:
+        for parent, filename, path in paths:
+            if not filename.endswith((".py", ".pyi")):
+                continue
+            if not remaining:
+                scan.truncated = True
+                break
+            remaining -= 1
+            try:
+                text = workspace._read(parent, filename)
+            except (OSError, ValueError):
+                scan.extra["skipped_unparseable"] = True
+                continue
+            tree = _parse(text)
+            if tree is None:
+                scan.extra["skipped_unparseable"] = True
+                continue
+            sites = sorted(_import_sites(tree, target), key=lambda site: site[:3])
+            if not sites:
+                continue
+            pin = sha256(text.encode()).hexdigest()
+            for line, column, kind, alias in sites:
+                candidate = {"path": path, "line": line, "byte_column": column + 1,
+                             "kind": kind, "sha256": pin}
+                if alias:
+                    candidate["alias"] = alias
+                if not scan.push(candidate):
+                    return scan.report()
+    return scan.report()

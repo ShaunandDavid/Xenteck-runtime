@@ -305,3 +305,7 @@ result after independent observation and cleanup. Reopen offline using a
 canonical predecessor digest, never infer completion from an absent container
 or use history to gain authority. Keep the live binding process and raw
 terminal records outside this artifact.
+
+X05 importers: provide useful reverse navigation for explicit module spellings
+without claiming package resolution. Distinguish exact module clauses from
+ambiguous parent exports and reuse existing source digests and scanner bounds.
