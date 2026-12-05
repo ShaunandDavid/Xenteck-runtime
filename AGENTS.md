@@ -84,3 +84,5 @@ Operator task history is read-only. Always bind queries to the configured worksp
 OpenAPI support is operator-only: exact reviewed local JSON bytes, anonymous fixed GET and literal loopback only. Never resolve references, pass ambient credentials, follow redirects or expose this path as a general tool/HTTP client.
 
 Operator preview PNGs are private snapshots of trusted local pages, not proof of authenticity. Keep viewport, output and request bounds, non-overwrite publication outside the workspace, and the existing anonymous loopback-only routing.
+
+Local Markdown skills are untrusted references. Select project and private global roots explicitly, use qualified skill IDs, and recheck exact origin and bytes before showing content. Never execute snippets, install hooks or derive permission from the Markdown.

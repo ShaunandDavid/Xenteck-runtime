@@ -124,3 +124,12 @@ in a private directory outside the work. Node publication tests passed; actual
 Chromium capture awaits the required branch CI.
 The pinned Chromium binary is absent locally and its CDN download returned
 HTTP 403. No unpinned browser fallback was used.
+
+## Markdown skill discovery
+
+Private screenshots passed real Chromium CI 47455802048, including both viewport
+PNGs and no output on a redirect. The CLI now supports explicit project and
+private global Markdown inventory and exact reviewed text display. Collision
+handling, bounded reads, stale input and untrusted content are covered by
+generated local tests. Runtime context attachment and executable plugins remain
+separate open issues.

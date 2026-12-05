@@ -180,3 +180,9 @@ services, authentication, generic schema resolution or model-facing tools.
 Trusted local preview inspection adds optional bounded, operator-private viewport
 screenshots. It does not add public network access or a browser capability to the
 agent registry. Approved browser interactions and runtime sessions remain open.
+
+## Local Markdown skill references
+
+Project and private global skills now have an explicit operator inventory and
+origin-qualified pinned preview. Automatic application, executable plugins and
+permission changes remain outside this read-only tool.

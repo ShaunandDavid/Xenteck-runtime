@@ -155,3 +155,9 @@ bounded PNGs published without overwrite in a separate trusted owner-private
 directory. Do not share captures or place them under agent workspaces. This
 continues to use the existing preview relay and is not OS-level isolation for
 hostile pages. A digest checks file contents, not who rendered the page.
+
+Local Markdown skills are bounded files viewed by an explicit operator command.
+Project and private global scope are not authority levels. Opens are no-follow,
+including directories; previews recheck the selected workspace, origin and
+fingerprint. Neither text nor a fingerprint can grant tools, run hooks, or
+authorize installation. Do not put secrets in descriptions or Markdown.

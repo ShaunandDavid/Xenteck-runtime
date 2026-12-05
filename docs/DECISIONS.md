@@ -225,3 +225,11 @@ registry. Capture a fixed, bounded viewport in the same fresh browser and
 publish locally only after success. The output folder is explicit and separate
 from the selected workspace. Bytes and digest are provenance metadata, not
 attestation. Use the same no-redirect, same-origin GET relay.
+
+## Local Markdown skills use qualified origins
+
+Support bounded `skills/NAME/SKILL.md` discovery and a separately selected
+private operator root. Project and global entries may share a name, but nothing
+selects either by precedence; the operator supplies a qualified ID and exact
+review fingerprint. Keep this read-only flow separate from the existing
+declarative workflow catalogs and versioned runtime bindings.

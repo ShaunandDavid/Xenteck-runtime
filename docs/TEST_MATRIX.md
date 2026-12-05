@@ -364,3 +364,11 @@ The required Chromium case checks actual JavaScript-rendered color changes,
 independently hashes the saved PNGs, checks the exact bounded viewport despite
 a tall page, and observes no remote or cookie-bearing request, no follow-up
 redirect, and no output on a failed navigation.
+
+## Local Markdown skill discovery
+
+`test_local_skills.py` drives the actual CLI across independent invocations:
+qualified project/global collisions, exact advisory body, metadata-only listing,
+replaced workspace and changed bytes, linked and oversized files, unsupported
+header keys, private-root enforcement and hard scan limits. No automatic
+context injection, installation, executable plugin or new permissions tested.
