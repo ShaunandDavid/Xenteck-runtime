@@ -296,3 +296,5 @@ X01 adds an isolated fixture for Microsoft PowerShell Core on Linux amd64: verif
 X01 PowerShell validation recognizes the exact enrolled manifest descriptor and classic image config identifier as separate Docker storage models. Preserve the shared pinned platform and before/after container binding. Actual Docker confirmation remains required.
 
 X01 advances terminal process management with a separate opt-in Bash background job fixture. Verify owner response during an active child, cooperative stop, exact reaping and cleanup before crediting integration. No general detached process API or native Windows acceptance is implied.
+
+Operator review adds a deliberately invoked, workspace-bound reminder for synthetic enrolled surfaces. Notice delivery is separate from proposal data, authentication, signatures, approval, and execution. Live Telegram/MCP delivery and production Vault remain release requirements.

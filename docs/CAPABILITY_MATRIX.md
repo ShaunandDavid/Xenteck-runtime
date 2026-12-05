@@ -115,3 +115,13 @@ installation.
   completion, cooperative cancellation, and unsupported request refusal.
   Actual Docker execution awaits exact CI. Detached production jobs,
   general process management, and reconnect remain open.
+
+- **Integration-tested Bash background PTY:** exact sandbox job
+  145649026331 proved foreground response with a live child, normal wait,
+  cooperative stop, unsupported request refusal and cleanup. The previous
+  four real scenarios and independent lifecycle evidence also passed.
+- **Fixture-tested review reminders:** explicit minimal pending notice
+  to one of two enrolled in-process synthetic inboxes. SQLite controls
+  verify revision/expiry, refusal, duplicate suppression and independent
+  signed approval. Native PostgreSQL verification awaits the exact draft
+  CI. No external Telegram/MCP delivery or live approval surface is added.

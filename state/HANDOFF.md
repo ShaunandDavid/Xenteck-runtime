@@ -278,3 +278,7 @@ Exact push 47509217459 pulled the pinned image but stopped before container crea
 ## Session-owned Bash background job fixture
 
 Exact CI 47510601545 confirmed containerd manifest identity and actual Linux PowerShell pipeline, stopping error, isolation and cleanup. This draft adds a separate fixed Bash PTY background job protocol with owner-only wait, cooperative stop, and refusal. Require real sandbox output from this exact revision before crediting integration. General interactive process management, Windows and independent Vault remain release gates.
+
+## Private review reminder fixture
+
+Exact 47511950087 verified real Bash background owner flow and kept the prior four cases. Added a bounded in-memory synthetic review inbox, exact pending recheck, and an independent existing signed-approval witness. Verify the four SQLite cases and four native PostgreSQL cases on exact draft CI. No live external transport, real human enrollment or production approval behavior is added.

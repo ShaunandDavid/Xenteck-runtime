@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from dataclasses import asdict
 import os
 from pathlib import Path
 import tempfile
@@ -10,6 +11,7 @@ import unittest
 try:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from xenteck.human_review import Enrollment, HumanReview, ReviewDenied, VerifiedActor
+    from xenteck.review_notice import FixtureReviewInbox, FixtureReviewNotices, NoticeUnavailable
 except ImportError:
     Ed25519PrivateKey = None
 
@@ -59,6 +61,108 @@ class ReviewScenarios:
                               if e["kind"] == "tool_pending")
         self.enrollment = [self.telegram.enrollment(self.identity), self.brain.enrollment(self.identity)]
         self.review = HumanReview(self.ledger, self.enrollment)
+
+    async def test_notice_is_redacted_and_an_independent_signed_decision_is_required(self):
+        await self.pending(protected=True)
+        inbox = FixtureReviewInbox("telegram")
+        notices = FixtureReviewNotices(self.review, inbox, workspace=self.identity)
+        task_before, events_before = self.ledger.get(self.task), self.ledger.events(self.task)
+        prepared = notices.prepare(self.task, self.operation)
+        self.assertEqual(inbox.messages(), ())
+        self.assertEqual(notices.deliver(prepared), {"status": "delivered_to_fixture", "authorizes": False})
+        message, = inbox.messages()
+        self.assertEqual(asdict(message), {
+            "kind": "review_pending",
+            "text": "A XenTeck operation is waiting for review. Open your trusted XenTeck review surface separately.",
+            "authorizes": False,
+        })
+        for private in (self.task, self.operation, self.identity, "fixture-local-user", "Apply the approved fixture",
+                        "change.txt", "file.write", "https:", "nonce"):
+            self.assertNotIn(private, repr(message))
+        self.assertEqual(self.ledger.get(self.task), task_before)
+        self.assertEqual(self.ledger.events(self.task), events_before)
+        self.assertEqual(self.review._pending, {})
+        self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
+        self.assertEqual(await once(self.queue, self.engine), {"job": None})
+        with self.assertRaisesRegex(Conflict, "fresh signed human"):
+            self.ledger.approve(self.task, self.operation, "allow", "telegram:fixture-local-user")
+        challenge, _ = self.review.issue(self.brain.principal, self.task, self.operation)
+        signed = self.brain.sign(challenge, "allow")
+        self.review.submit(self.brain.principal, challenge.nonce, "allow", signed)
+        with self.assertRaises(ReviewDenied):
+            notices.deliver(prepared)
+        self.assertEqual((await once(self.queue, self.engine))["outcome"], "DONE")
+        self.assertEqual((self.workspace.root / "change.txt").read_text(), "reviewed")
+
+    async def test_notice_rejects_crossed_workspace_surface_and_unrecognized_operation(self):
+        await self.pending(protected=True)
+        one, two = FixtureReviewInbox("telegram"), FixtureReviewInbox("mcp-brain")
+        left = FixtureReviewNotices(self.review, one, workspace=self.identity)
+        right = FixtureReviewNotices(self.review, two, workspace=self.identity)
+        with self.assertRaises(ReviewDenied):
+            FixtureReviewNotices(self.review, one, workspace=self.identity + ":other")
+        only_telegram = HumanReview(self.ledger, [self.telegram.enrollment(self.identity)])
+        with self.assertRaises(ReviewDenied):
+            FixtureReviewNotices(only_telegram, two, workspace=self.identity)
+        with self.assertRaises(ReviewDenied):
+            left.prepare(self.task, "f" * 64)
+        with self.assertRaises(ReviewDenied):
+            left.prepare(self.task, "--not-a-task-operation")
+        another = self.ledger.create("fixture-private unrelated workspace", workspace=self.identity + ":other")
+        with self.assertRaises(ReviewDenied):
+            left.prepare(another, self.operation)
+        prepared = left.prepare(self.task, self.operation)
+        with self.assertRaises(ReviewDenied):
+            right.deliver(prepared)
+        with self.assertRaises(ReviewDenied):
+            left.deliver({"task": self.task, "operation": self.operation})
+        self.assertEqual(one.messages(), ())
+        self.assertEqual(two.messages(), ())
+        self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
+
+    async def test_notice_rechecks_expiry_revision_and_current_decision(self):
+        await self.pending(protected=True)
+        now = [time.time()]
+        review = HumanReview(self.ledger, self.enrollment, clock=lambda: now[0])
+        inbox = FixtureReviewInbox("telegram")
+        notices = FixtureReviewNotices(review, inbox, workspace=self.identity)
+        first = notices.prepare(self.task, self.operation)
+        self.ledger.change(self.ledger.get(self.task))
+        with self.assertRaisesRegex(ReviewDenied, "stale"):
+            notices.deliver(first)
+        second = notices.prepare(self.task, self.operation)
+        now[0] += 901
+        with self.assertRaises(ReviewDenied):
+            notices.deliver(second)
+        now[0] -= 901
+        last = notices.prepare(self.task, self.operation)
+        self.ledger.approve(self.task, self.operation, "deny", "synthetic-local-operator")
+        with self.assertRaises(ReviewDenied):
+            notices.deliver(last)
+        self.assertEqual(inbox.messages(), ())
+        self.assertFalse((self.workspace.root / "change.txt").exists())
+
+    async def test_notice_unavailable_is_retryable_and_concurrent_duplicate_is_local_only(self):
+        await self.pending(protected=True)
+        inbox = FixtureReviewInbox("mcp-brain", available=False)
+        first = FixtureReviewNotices(self.review, inbox, workspace=self.identity)
+        later = FixtureReviewNotices(self.review, inbox, workspace=self.identity)
+        a, b = (channel.prepare(self.task, self.operation) for channel in (first, later))
+        with self.assertRaises(NoticeUnavailable):
+            first.deliver(a)
+        self.assertEqual(inbox.messages(), ())
+        inbox.set_available(True)
+        barrier = Barrier(2)
+        def send(pair):
+            port, ticket = pair
+            barrier.wait(timeout=5)
+            return port.deliver(ticket)["status"]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = list(pool.map(send, [(first, a), (later, b)]))
+        self.assertCountEqual(statuses, ["delivered_to_fixture", "already_delivered_in_fixture"])
+        self.assertEqual(len(inbox.messages()), 1)
+        self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
+        self.assertEqual(self.review._pending, {})
 
     async def test_exact_live_authorization_releases_queue_and_second_channel_cannot_replay(self):
         await self.pending(protected=True)

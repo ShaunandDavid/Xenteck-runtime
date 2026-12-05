@@ -361,3 +361,10 @@ receives its completion or cooperative cancellation through private
 pipes, not terminal commands or host signals. Unknown records fail
 closed; exact child status, terminal exit and Docker cleanup are checked
 without disclosing the session nonce or internal PIDs.
+
+Fixture review reminders query only the selected workspace/task/operation
+and read revision and expiry, never proposal content or event payloads.
+The recipient must match existing synthetic enrollment; using that
+binding does not construct an authenticated actor. An inbox message or
+receipt grants nothing. No network, key release, durable outbox, live
+credentials, or workflow writes are enabled by this path.

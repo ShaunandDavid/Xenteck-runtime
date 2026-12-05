@@ -447,3 +447,11 @@ completion or cancellation record (or the watchdog expires). Require a
 second foreground response while the exact child remains active and reap
 that child locally before successful completion. A private protocol
 witness is not a public PID/signal or attach API.
+
+### Separate reminder delivery from any approval channel
+
+Support a closed fixed-message mock inbox and exact pending read rather
+than exporting an approval object. The broker remains the only proof
+verifier. Revision/expiry are rechecked before the bounded in-memory
+insertion; local duplicate suppression does not establish durable
+delivery or exactly-once external messaging.

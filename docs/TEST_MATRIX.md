@@ -651,3 +651,17 @@ sandbox test must confirm real live foreground response while a child is
 active, exit 0 or cooperative exit 23 as applicable, refusal exit 21,
 exact reaping and both name/ID cleanup. Existing four PTY scenarios and
 independent historical observer are unchanged.
+
+**Bash background PTY:** exact 47511950087 passed all five jobs. Sandbox
+145649026331 ran the real owner session and checked foreground response,
+normal completion, cancellation, refusal, exact worker reaping and
+cleanup. The previous four PTY cases and independent offline reopen also
+passed.
+
+**Human review reminders:** four synthetic-inbox cases per backend
+in `test_human_review.py` verify a protected actual worker remains held
+until a separate signed allow, notices omit operational data, crossed
+surface/workspace and stale snapshots are refused, and a transient
+unavailable mock plus two concurrent attempts yield at most one message
+in that inbox. SQLite passed locally; real PostgreSQL is an opt-in CI
+check. No production transport or durable delivery is exercised.

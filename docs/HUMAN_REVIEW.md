@@ -12,3 +12,27 @@ The optional `approval` extra supplies the local proof-verification module. In t
 The Telegram and MCP brain tests use synthetic actor adapters and ephemeral signing keys. **No live Telegram or MCP brain adapter, user-presence attestation, trusted review UI, enrollment ceremony, or account recovery flow is installed by this checkpoint.** A real ingress must independently authenticate the transport and enrolled human rather than accepting identity fields from messages. Prefer hardware-backed user verification through a trusted review surface; do not paste passwords, private keys, or reusable approval secrets into chat. Keep connector credentials out of model reach. Do not enable a live integration until its enrollment, revocation, and delivery checks pass.
 
 For a CLI task created with `start --require-live-review`, routine local approval cannot grant approval-gated actions even if the caller copies a channel actor label. Only the signature-verified bridge can grant them. A local operator may still deny or cancel the task. Before enabling that flag for real work, provide a configured trusted human review surface; this repository currently verifies that path only with fixtures. This flag does not grant any new tool permission or turn previously permitted read operations into write authority.
+
+## Private fixture reminders
+
+`FixtureReviewNotices` can prepare a reminder for one exact pending
+operation and deliver it to a `FixtureReviewInbox` for the synthetic
+Telegram or MCP-brain recipient. This is an explicitly invoked Python
+fixture, not a bot, an agent tool or a network adapter. Preparation reads
+only the matched task revision and approval deadline; delivery reads
+them again and rejects expired, changed or crossed preparations.
+
+The inbox shows a fixed plain-text prompt to open the trusted review
+surface independently. No task ID, operation digest, command, proposal,
+nonce, proof, route, or action link is included. Delivery creates no
+challenge and does not change the task or approval. The task still
+requires the existing independent signed allow where live review is
+required. Use the [local human-review tests](../tests/test_human_review.py)
+to run the full synthetic flow.
+
+Duplicate suppression is limited to the same in-memory inbox instance;
+an unavailable mock can be retried. Delivery records the pending
+state as observed immediately before insertion in memory, not an atomic
+commit with the ledger or a durable external delivery promise. Live
+delivery would need a separately authorized adapter and durable intent,
+privacy, enrollment, and retry rules.
