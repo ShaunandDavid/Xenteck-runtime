@@ -140,3 +140,5 @@ Python lock review compares confined metadata and literal exact runtime pins onl
 An explicit wheel-byte check requires the exact reviewed metadata pair and one selected local wheelhouse file. It must not follow lock-item locations or grant any permission to extract, import, install or run the wheel.
 
 The dependency-bound project rehearsal runs only its fixed source and exact inert wheel in the verified Docker worker. Do not accept caller code, projects, install sources or capabilities through this fixture.
+
+CI log diagnosis is an explicit private offline review. Never surface raw capture text or translate a text marker into execution authority, cause, or authenticated runner state.

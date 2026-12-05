@@ -596,3 +596,25 @@ cases with the real Docker wheel marker intact. The dependency-bound project
 adds four offline controls for synthetic pin reconciliation, pre-Docker
 drift refusal, fixed backend selection and CLI input scope. Its opt-in
 Docker test checks genuine missing import, pass, assertion failure and cleanup.
+
+**X05/X11 offline CI log diagnosis:** `test_ci_log.py` has six local
+cases. Real CPython subprocesses generate passing, failing, empty and
+all-skipped output. Synthetic timestamped Actions framing covers failure
+with and without usable test evidence, including a passing test footer
+with a nonzero step exit. Refusals cover conflicts, duplicates, missing
+final newline, trailing content, unsupported encoding, bad counts,
+out-of-scope names, links, FIFO, bounds, wrong permissions and stale
+selection. The actual CLI runs under an audit hook denying sockets,
+child execution and writes. No live Actions fetch or authentication is
+tested by this command.
+
+**X01/X05 dependency-bound project:** exact push 47505581193 completed
+all five jobs. The real Docker test verified a named missing import,
+an actual passing unittest with the installed pinned wheel, an actual
+failing assertion with that wheel still present, and container cleanup.
+The sandbox job also retained the distinct standalone wheel witness.
+
+Separately, the CLI recognized a four-line positive footer excerpt from
+real Actions job 145628982287 as nine unittest tests with summary/result
+anchors 2 and 4. That excerpt does not prove the status of its enclosing
+step; the nonzero marker controls above remain synthetic.

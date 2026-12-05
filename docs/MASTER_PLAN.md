@@ -288,3 +288,5 @@ Local Python lock review compares declared exact runtime pins with one confined 
 The separate wheel-byte check compares one explicit local file against an already reviewed lock hash and optional size, without opening the archive or changing installation authority. Integrated release gates remain in place.
 
 A fixed dependency-bound project test connects the reviewed synthetic wheel and lock pair to actual isolated test outcomes without opening an arbitrary dependency or project execution path. The single production release and Vault gates remain unchanged.
+
+X05/X11 adds a confined offline CI-log diagnosis for selected private captures. Native unittest outcomes and process exit text are reported as distinct evidence. Live CI log integration, end-to-end approval and real host acceptance remain open.

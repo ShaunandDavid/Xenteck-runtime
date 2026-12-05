@@ -332,3 +332,10 @@ The synthetic dependency project reuses the isolated wheel worker with no
 host mounts. It gates the run on fixed reviewed metadata, wheel and source
 bytes, then sends only the baked test program. Neither its hash report nor a
 passing fixture grants installation or execution rights to a project.
+
+CI log diagnosis opens one selected private regular file relative to a
+no-link absolute directory, checks owner, mode, link count and byte
+bounds, and rechecks both identities and the file stamp. It launches
+nothing, retains no capture, and emits fixed categories and numeric
+anchors, never the original lines. Untrusted text may imitate a footer;
+the digest is a byte anchor, not a signature, approval or proof of origin.

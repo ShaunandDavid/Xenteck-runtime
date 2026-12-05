@@ -86,3 +86,10 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested wheel byte verification:** exact reviewed metadata pair, explicit confined wheelhouse selection, streamed SHA-256 and optional size comparison, stale and link refusal. Still not an archive parser, installer or compatibility check.
 
 - **Fixture-tested dependency-bound Python project test:** reviewed synthetic metadata and source, one dependency-required unit test, and named missing-import and implementation-regression controls. Native isolated execution evidence is tracked in draft CI; no project install capability is enabled.
+
+**Captured CI failure review (X05/X11): fixture-tested.** The operator CLI
+reports a supported offline CPython unittest footer and separately
+observes a bounded GitHub Actions nonzero exit marker, with private line
+anchors and no raw output. Native unittest controls passed locally; the
+Actions framing is synthetic, not a live hosted log integration. General
+CI log fetch, multi-step attribution, and automated diagnosis remain open.

@@ -262,3 +262,7 @@ Dependency inventory CI 47500108804 passed all five jobs and five CLI cases; the
 Local lock comparison CI 47501988902 passed all five jobs and five targeted cases, with real Docker wheel evidence preserved. Added an explicit bounded wheel-byte check and five local cases. Verify exact CI; no arbitrary wheel installs or artifact trust claims.
 
 Exact wheel-byte check CI 47503510556 passed all five jobs and focused cases; real Docker install witness retained. Added an isolated fixed dependency-required project test with preflight proof and independent child outcomes. Check exact Docker CI for the missing-import, pass, regression and cleanup marker.
+
+## Offline CI log diagnosis
+
+Exact dependency-bound Docker CI 47505581193 passed all five jobs, including actual missing-import, installed-wheel pass, assertion regression and cleanup. The draft adds bounded offline CI-log diagnosis. Review six targeted tests and the complete exact draft check. Private capture digest and line anchors cannot prove runner origin or authorize execution. Keep the single release, independent Vault requirements and main unchanged.

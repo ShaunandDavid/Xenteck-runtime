@@ -403,3 +403,13 @@ leave the fixed Docker installation fixture separate.
 Connect the fixture wheel to a real unit test without widening the runner's
 authority. Use independent interpreter processes and distinguish an absent
 dependency from a wrong implementation after installation.
+
+### Observe conservative offline CI text, not runner authority
+
+Keep `ci-log-diagnose` separate from receipt verification and captured
+GitHub run metadata. A native unittest summary is one observation and a
+timestamped process exit marker is another. Do not guess failure causes,
+authenticate a capture, follow links in output, resolve credentials, or
+claim a step passed when a test summary alone is positive. Require a
+single supported terminal block; unsupported or partial evidence stays
+unknown rather than being repaired heuristically.

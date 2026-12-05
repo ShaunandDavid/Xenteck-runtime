@@ -146,6 +146,9 @@ def main(argv=None):
     if argv and argv[0] == "source":
         from .source_cli import main as source_main
         return source_main(argv[1:])
+    if argv and argv[0] == "ci-log-diagnose":
+        from .ci_log import main as ci_log_main
+        return ci_log_main(argv[1:])
     if argv and argv[0] == "github-fixture":
         from .github_fixture import main as fixture_main
         return fixture_main(argv[1:])
@@ -177,7 +180,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, git-rehearsal, github-fixture, host-preflight, media, node-tests, plugins, project-tests, skills, source, workflow-preview, workflow-progress.")
+        prog="xenteck", epilog="See also: ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, git-rehearsal, github-fixture, host-preflight, media, node-tests, plugins, project-tests, skills, source, workflow-preview, workflow-progress.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

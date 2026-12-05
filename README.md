@@ -122,3 +122,28 @@ The [terminal Workflows tab](docs/TERMINAL.md#inspect-saved-workflow-progress) o
 [Check one local wheel against its lock digest](docs/SANDBOX.md#check-one-explicit-local-wheel) without opening the archive or installing it.
 
 [Rehearse a dependency-bound Python test](docs/SANDBOX.md#rehearse-a-project-test-that-needs-the-wheel) with real missing-dependency and regression controls.
+
+### Diagnose a captured CI step locally
+
+On Linux/WSL2, select a private operator-owned directory (mode `0700`)
+with one regular captured log (mode `0600`). Use `unittest` for plain,
+uncolored CPython 3.12 `TextTestRunner` output, or `actions-step` for one
+separately captured timestamped GitHub Actions step (not an entire job).
+The command does not fetch a capture.
+
+```sh
+xenteck ci-log-diagnose --evidence-root /absolute/private/evidence \
+  --log tests.log --format unittest
+```
+
+Add `--expect-sha256` with the digest of a previously reviewed capture
+to reject changed bytes. The report gives only the digest, test counts,
+and 1-based summary/result/exit-marker line numbers. It distinguishes a
+unittest failure from a nonzero step exit with no supported test summary.
+A passing test summary and nonzero exit are reported together, not as
+a passing step. Command exit `0` means recognized evidence, not tests
+passed; `2` means refused, `3` stale, `4` unknown. No raw output, paths, or
+stack traces are exported. This observes text only: absence of a marker
+is not proof of a zero exit, and a digest does not authenticate a run.
+See the [CPython runner format](https://github.com/python/cpython/blob/3.12/Lib/unittest/runner.py)
+and [Actions script handler](https://github.com/actions/runner/blob/0ebdf9e83d51b0ab8c168a4869954466f3e2e88f/src/Runner.Worker/Handlers/ScriptHandler.cs).
