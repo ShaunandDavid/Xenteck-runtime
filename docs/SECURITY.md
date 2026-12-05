@@ -523,3 +523,9 @@ workspace. A known foreign task and an absent task produce the same refusal.
 An operator can still explicitly list bounded database-wide task metadata,
 which neither exposes pending operation arguments nor delegates authority.
 Anyone with direct filesystem or database access is outside this boundary.
+
+The compacted provider view never authorizes an action. The omission marker
+includes only a runtime-derived count; clipped output remains data and raw
+operation IDs stay in the durable ledger. Compaction does not rewrite history
+or transfer grants. The broker, pending operation and durable approval must
+still match separately.

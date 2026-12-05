@@ -858,3 +858,9 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   and independently resume two disposable workspaces; verify actual input read
   and output files. Foreign and absent commands are indistinguishable; crossed
   decisions, omitted or replaced roots and implicit global inventory are refused.
+
+- Context-window compaction: exact UTF-8 byte budget, valid JSON tool previews,
+  immutable inputs, matched call/result ownership, no detached/crossed result,
+  and no tool refusal treated as system instructions. An independent reopened
+  SQLite engine completes one allowed write, blocks replay, and refuses a
+  separate denied write after enough history to exceed the budget.

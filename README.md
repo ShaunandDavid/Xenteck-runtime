@@ -270,3 +270,5 @@ The [fixed Bash pair rehearsal](docs/SANDBOX.md#rehearse-two-isolated-bash-sessi
 
 When several workspaces share a task database, pass the original `--workspace`
 to inspect, approve, cancel or resume a task. See [local task routing](docs/QUEUE.md#use-one-task-database-with-separate-workspaces).
+
+Resumed tasks rebuild a [bounded conversation view](docs/MEMORY.md#bounded-conversation-history-on-resume) from durable events without changing their approvals or audit history.

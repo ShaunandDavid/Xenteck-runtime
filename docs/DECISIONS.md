@@ -657,3 +657,8 @@ Reuse the exact project test path rules and bounded Python walk. Compare only in
   operator database-wide metadata inventory behind an explicit opt-in, not the
   default for an invocation with a workspace. Do not reuse another workspace's
   approval or implement task reassignment.
+
+- Derive the bounded provider view on every turn from durable history rather
+  than maintain a separate lossy checkpoint. Keep complete recent exchanges,
+  report dropped turns, retain valid JSON wrappers for clipped tool data, and
+  reject crossed or incomplete exchanges. No inference call for compaction.

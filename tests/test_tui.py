@@ -214,8 +214,13 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
                                            workspace=self.engine.workspace)
             self.app.refresh_views()
             self.app.query_one("#tasks", Select).value = protected
-            await pilot.pause()
-            await pilot.click("#run")
+            # The Select change is queued and updates Run asynchronously.
+            # Clicking before both are ready can lose the input.
+            button = self.app.query_one("#run", Button)
+            async with asyncio.timeout(8):
+                while self.app.selected != protected or button.disabled or button.has_class("-active"):
+                    await pilot.pause(0.02)
+            self.assertTrue(await pilot.click("#run"))
             await self.wait_state("WAITING_APPROVAL")
             await pilot.pause()
             await pilot.click("#review")

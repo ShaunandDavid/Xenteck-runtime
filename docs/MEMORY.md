@@ -33,3 +33,17 @@ uv run --locked xenteck --db /path/to/private/state.sqlite \
 PostgreSQL uses `--postgres` instead of `--db` and the existing local connection environment. Run `xenteck --postgres migrate` before starting workers on a database from the previous version. The task's explicit scope is persisted, is not inferred from a prompt, and does not transfer to other tasks. The API does not currently let callers grant a memory scope. A model has no memory-write or scope-changing tool.
 
 A lexical match from up to six task terms can select up to four source-linked excerpts from the granted namespace. Notes are untrusted data and cannot authorize actions. The original prompt and recent tool exchanges take priority. The context budget uses serialized UTF-8 bytes, not claimed model token counts. Notes are looked up again for later turns and resume. Deleting or expiring a note prevents future retrieval; existing exports, backups, generated answers, logs and tool arguments are not retroactively redacted. The recall event records note IDs and turn, not excerpts. Do not expose sensitive notes to unauthorized providers or commit a database, export or backup.
+
+## Bounded conversation history on resume
+
+The runtime preserves the original task and any pinned guidance, then keeps the
+most recent complete exchanges that fit the model-view byte budget. It reports
+the number of older turns left out. Long tool output is shown as a labeled
+preview inside a valid JSON result object. Detached or mismatched tool results
+are rejected rather than pasted into another exchange. Tool operation IDs are
+not supplied as context. Memory excerpts use leftover space only.
+
+On restart this view is rebuilt deterministically from the same durable events.
+It never rewrites those events, summarizes their semantics with another model,
+or decides whether a tool is approved. An exact review and its consumption
+remain part of the separate durable execution path.

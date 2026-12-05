@@ -237,3 +237,7 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
 - X05/X08/X11: local CLI commands now preserve original workspace boundaries on
   a shared task database. Two disposable SQLite lanes verify distinct source
   reads and separate decisions/writes. Production tenancy remains open.
+
+- X08: bounded history now keeps complete recent call/result pairs and shows
+  omissions; a reopened SQLite task retains exact independent review decisions
+  under pressure. Semantic summarization and production acceptance remain open.

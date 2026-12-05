@@ -364,3 +364,7 @@ X05: two fixed Bash fixture sessions rendezvous at an inspected running barrier.
 ### Workspace-bound operator task commands
 
 X05/X08/X11: status, events, resume, approve and cancel must preserve the originally selected workspace. An explicit database-wide metadata inventory preserves operator lookup without granting task-body access or transferring approvals.
+
+### Deterministic bounded conversation history
+
+X08: rebuild a bounded provider view on every turn from durable events. Keep the original task, pinned guidance and complete recent exchanges; label omitted history and clipped content. Reconstruct exactly on resume without altering authority or the source audit.

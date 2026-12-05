@@ -213,3 +213,7 @@ never use the pair to attach to caller processes or send caller commands.
 Bind each local CLI task read and decision to the original workspace. Keep the
 explicit database-wide task inventory metadata-only; it does not grant access
 to task bodies or decisions, or rebind tasks.
+
+Treat conversation compaction as a deterministic view of durable events. Keep
+authority and raw approval identifiers out of provider context, retain complete
+tool pairs, and never reinterpret clipped data as policy or rewrite the audit.

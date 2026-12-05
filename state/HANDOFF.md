@@ -364,3 +364,7 @@ The paired fixture verifies overlap, separate completion and refusal, and teardo
 ### Local CLI workspace routing
 
 Two disposable workspaces shared a private SQLite database across independent processes, with distinct input reads and independent approvals and writes. Local focused suite passed eight with four opt-in PostgreSQL skips. Previous live Bash overlap passed exact CI 47579316272. Match current hosted tests before reporting the new result as hosted CI-verified. This is not production tenancy.
+
+### Model-independent context window
+
+A reopened SQLite workflow resumed after many long tool exchanges, committed one approved write, and refused both replay and a separate denied write. Local focused suite passed 24 with three opt-in PostgreSQL skips. Previous workspace-bound CLI routing passed exact CI 47581920194. Check the matching new CI run before claiming hosted validation. Semantic compaction and independent release gates remain open.
