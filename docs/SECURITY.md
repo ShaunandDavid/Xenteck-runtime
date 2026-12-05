@@ -305,3 +305,9 @@ The terminal workflow view must use the operator-selected local store and
 original graph root. It does not enumerate or poll workflows. Editing the
 selection clears prior output, and a late response for the previous selection
 is discarded. Render plain scheduling metadata and generic read errors only.
+
+The offline wheel fixture verifies the closed wheel pin before contacting the
+trusted local Docker daemon. Its only write area is a container-local tmpfs.
+It has no host filesystem mounts, registry path, external package selection,
+credentials or operator-supplied requirement input. No new agent security
+scope or execution permission is implied.

@@ -76,3 +76,5 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested workflow progress:** the operator CLI explains recorded node state, prerequisites, due time, approval state and local capacity without ticking. SQLite evidence is local; PostgreSQL evidence is tracked separately.
 
 - **Integration-tested saved workflow progress CLI:** three SQLite and two native local PostgreSQL cases passed in CI 47495627540. **Fixture-tested terminal workflow view:** deliberate opt-in read of that projection, with stale result suppression and no task or approval authority.
+
+- **Fixture-tested offline dependency setup:** one deterministic pure-Python wheel, exact SHA pin and closed Docker policy. Real install and two refusal cases must pass the sandbox CI fixture. Not a general package installer; project dependencies and package indexes remain unavailable.

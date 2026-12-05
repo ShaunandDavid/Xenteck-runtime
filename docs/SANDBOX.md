@@ -349,3 +349,27 @@ with `--read-evidence /private-parent/new-run` needs no Docker and returns
 only a historical state, the observed phase prefix, and a verified outcome
 if the owner finished. An interrupted prefix stays incomplete even if its
 last observation is `not_listed`. Reopening does not resume anything.
+
+## Qualify a fixed offline Python wheel
+
+Use the digest of an official Python image already present on the trusted
+local Docker daemon. This command never pulls an image:
+
+```bash
+uv run --locked xenteck dependency-rehearsal --image "$local_python_digest"
+```
+
+The rehearsal reproduces one committed, inert pure-Python wheel and verifies
+its fixed SHA-256 before contacting Docker. It accepts no package, project
+path, dependency list, registry, or command. Each case creates and checks a
+nonroot, networkless, read-only container with a single small `noexec` tmpfs
+and no host mounts. pip has no index, dependency resolution, config files,
+cache, build backend or access to the host. The [pip hash mode](https://pip.pypa.io/en/stable/topics/secure-installs/)
+checks the exact wheel; [Docker's tmpfs options](https://docs.docker.com/engine/storage/tmpfs/)
+restrict the installation to disposable scratch.
+
+The good case independently checks import path, version, constant and
+distribution metadata. Separate cases submit the wrong hash or omit the wheel;
+both must leave the install target empty. The Docker run checks removal and
+reports only the three fixed outcomes. Host installation, arbitrary wheel
+installation, and package indexes remain outside this command.

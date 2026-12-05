@@ -152,6 +152,9 @@ def main(argv=None):
     if argv and argv[0] == "git-rehearsal":
         from .git_rehearsal import main as rehearsal_main
         return rehearsal_main(argv[1:])
+    if argv and argv[0] == "dependency-rehearsal":
+        from .dependency_rehearsal import main as dependency_rehearsal_main
+        return dependency_rehearsal_main(argv[1:])
     if argv and argv[0] == "node-tests":
         from .node_tests import main as node_tests_main
         return node_tests_main(argv[1:])
@@ -165,7 +168,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: compose-status, connectors, git-rehearsal, github-fixture, host-preflight, media, node-tests, plugins, project-tests, skills, source, workflow-preview, workflow-progress.")
+        prog="xenteck", epilog="See also: compose-status, connectors, dependency-rehearsal, git-rehearsal, github-fixture, host-preflight, media, node-tests, plugins, project-tests, skills, source, workflow-preview, workflow-progress.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

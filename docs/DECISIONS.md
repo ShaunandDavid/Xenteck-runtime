@@ -380,3 +380,8 @@ pretend apparent eligibility proves a valid extension binding or approval.
 Use the same saved-workflow projection for the CLI and terminal cockpit.
 The tab is an opt-in local observer with a pinned root and explicit inspect,
 not part of cockpit polling. An ID change invalidates any in-flight result.
+
+Qualify offline Python dependency setup without granting a package-install tool.
+A fixed reproducible synthetic wheel reaches only a networkless, nonroot,
+read-only worker's bounded tmpfs. Require a genuine install/import plus
+wrong-hash and absent-wheel refusals before calling that fixture integrated.

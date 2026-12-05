@@ -151,3 +151,5 @@ X08/X14: Fixed Docker's omitted-health-field handling and verified actual Compos
 X08: Workflow preview CI 47494065053 passed all five jobs and five specific CLI cases; Compose recreation still passed. Added read-only progress for one exact saved workflow, including observed pause, dependency, due and capacity reasons. Verify exact draft CI and the two migrated local PostgreSQL cases. Keep execution and release gates separate.
 
 X08/X11: Exact workflow progress CI 47495627540 passed all five jobs and native SQLite/PostgreSQL observation cases. Added the opt-in terminal Workflows tab with deliberate exact-ID inspection and stale-result suppression. Verify the three Textual pilot tests in exact draft CI. Physical devices and final independent Vault acceptance remain open.
+
+X01/X11: Exact terminal Workflows CI 47497419301 passed all five jobs and three UI cases. Added a fixed offline Python wheel qualification with no host or project install path. Verify sandbox CI's real install, two refusals and cleanup before marking it integrated.

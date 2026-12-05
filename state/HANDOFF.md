@@ -252,3 +252,5 @@ The fixed Docker projection observed missing services and then the healthy runti
 Draft preview CI 47494065053 passed all five jobs and five new preview cases. Workflow progress tests actual branching outcomes, expired attempts, workspace binding and constrained SQLite access; check exact draft CI for migrated local PostgreSQL. No production state was used.
 
 Workflow progress CI 47495627540 passed all five jobs, including three SQLite and two migrated local PostgreSQL CLI cases. Added the opt-in terminal view and three local pilot tests. Verify those on exact draft CI; no production privileges or physical device acceptance were exercised.
+
+Terminal workflow review CI 47497419301 passed all five jobs and the targeted cockpit and PostgreSQL cases. Added a fixed offline wheel fixture; check exact CI for the real install, wrong-hash and missing-wheel refusals, and container cleanup. General dependency installation remains open.

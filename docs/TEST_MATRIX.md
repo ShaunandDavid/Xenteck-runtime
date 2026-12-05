@@ -564,3 +564,10 @@ Three additional Textual pilot cases cover tab opt-in, explicit read without
 polling, verified redaction and root replacement refusal, and late result
 discard after the ID changes. The terminal pilot runs on SQLite; PostgreSQL
 query evidence is from the CLI fixture.
+
+Terminal Workflows: exact push 47497419301 passed all five jobs, the three
+actual cockpit pilots and both PostgreSQL CLI cases. Offline Python wheel:
+five offline controls cover stable byte and member pins, hash drift before
+Docker, exact policy verification, refusal before start and CLI input scope.
+The opt-in sandbox job runs the actual fixed install/import, wrong-hash and
+missing-wheel cases and verifies container removal.
