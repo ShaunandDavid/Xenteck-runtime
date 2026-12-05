@@ -500,3 +500,5 @@ grant approval.
 Recipe-to-receipt comparison validates an immediate receipt name, keeps the store outside the workspace, and rechecks private directory and metadata identity around the selected read. It reads only start and result metadata and emits an allowlisted saved state and snapshot relation, not digests, source, logs, or live backend state. This is not attestation or evidence of current liveness.
 
 The operator-only branch file preview checks one confined path at two pinned local heads. Only ordinary tree blob modes are accepted; captured bytes must hash back to their recorded Git blob ID. It makes no worktree or index content read and does not invoke Git diff drivers. Output can contain private committed text and is never an approval or patch.
+
+The terminal requires an independent committed-text flag in addition to the Repository metadata flag. The current bounded path list, exact pins, workspace identity and Git directory anchor control a single deliberate preview. Navigation and refresh invalidate selection and suppress in-flight results; output remains private literal text, not instructions or apply authority.

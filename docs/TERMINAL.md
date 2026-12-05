@@ -72,6 +72,21 @@ explicitly selected trusted workspace if the whole checkout is replaced.
 The tab never displays file contents, switches branches or enables Git for
 agents. Keep the checkout free of concurrent writers during review.
 
+### Preview committed text separately
+
+Start the cockpit with both `--show-repository` and
+`--show-repository-text` in the original trusted checkout. The first flag
+alone stays metadata-only. List branches, select both pins, and choose
+**Inspect changed paths**. Select one listed path, then choose **Preview
+committed text**. Other paths cannot be entered directly.
+
+The preview shows only the selected committed text difference (not the index
+or working tree), with mode and complete/truncated status. It can contain
+private committed source. Changing branches or the file clears the preview;
+F5 or leaving the tab also clears the file selection, requiring a fresh
+explicit changed-path inspection. No action applies a patch or grants an
+agent Git access.
+
 ## Review isolated test runs
 
 For a dedicated private receipt directory separate from the workspaces:

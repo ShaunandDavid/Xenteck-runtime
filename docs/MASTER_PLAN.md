@@ -348,3 +348,5 @@ A private saved test recipe can now be compared offline with one explicitly sele
 The read-only Git operator CLI now offers a one-file committed text preview between exact local branch tips. It verifies local blob bytes and never applies a patch or reads working copy content.
 
 The pinned file preview remains operator-only. Its six real Git tests passed; a separate terminal workflow fixture timing correction is being verified.
+
+The independently enabled local terminal preview now renders exact committed text for one explicitly selected listed changed path. The metadata view remains unchanged unless separately enabled.

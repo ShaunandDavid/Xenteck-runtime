@@ -198,3 +198,5 @@ Terminal recipe preview is operator-only for one configured absolute private rec
 Recipe-to-receipt CLI comparison must require an explicit original workspace and one private named receipt. Output only saved state and snapshot relation; never authorize a run or inspect a daemon.
 
 The operator branch-file preview selects exactly one ordinary committed text path at two exact local branch pins. Reject protected paths and unsupported objects; do not read index or worktree content, run diff drivers, apply output or enroll a tool.
+
+Terminal committed-text preview is a separate opt-in from Git metadata. Authorize only one displayed changed path for the current pins, never a typed path; use the bounded branch-file reader only after an explicit command, clear private output on navigation, and never apply the diff.

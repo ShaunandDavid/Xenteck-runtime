@@ -89,6 +89,7 @@ jobs:
           set -euo pipefail
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_repository.py -v | tee terminal-repository.log
           grep -Fqx 'Real Textual repository review required explicit Git reads and preserved checkout and task state' terminal-repository.log
+          grep -Fqx 'Real Textual previewed only the explicit pinned committed file without changing checkout or tasks' terminal-repository.log
           rm terminal-repository.log
       - name: Verify explicit terminal receipt comparison
         run: |

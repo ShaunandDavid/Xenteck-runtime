@@ -221,3 +221,5 @@ Exact 47559066325 passed five jobs and confirmed the terminal preview witness. A
 Exact 47562938456 passed all five jobs and the offline recipe-to-receipt witness. Added an operator-only branch-file preview over exact local pinned commits; verify the real Git case and unchanged-checkout witness on exact CI.
 
 Keep the saved Git preview. Exact 47566906830 verified all six GitBranchFile cases but exposed a timing-dependent workflow inspection test. Stabilize the test using Textual button readiness and verify the exact draft CI before adding terminal file preview.
+
+Exact 47569068657 passed all five jobs and the stabilized workflow fixture and committed-file checks. Added the independently enabled terminal committed-text preview; verify exact real Git/Textual keyboard evidence before considering this complete.

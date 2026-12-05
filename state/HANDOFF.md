@@ -348,3 +348,5 @@ Exact predecessor CI 47559066325 passed all five jobs with five terminal recipe 
 Exact predecessor CI 47562938456 passed all five jobs and the offline recipe comparison witness. Confirm the next exact run's dedicated Git branch-file checks; independent release blockers remain open.
 
 Exact 47566906830 passed four jobs and all six pinned file cases. The full test job exposed a terminal workflow inspection click-timing failure. Corrected fixture waits for the actual button-ready condition; confirm the next exact run before pursuing another feature.
+
+Exact 47569068657 passed all five jobs. Confirm the next draft run's dedicated committed-text terminal witness and refusal cases. No Vault or live authorization requirements changed.

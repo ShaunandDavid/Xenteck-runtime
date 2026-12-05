@@ -2,6 +2,8 @@
 import asyncio
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -13,6 +15,7 @@ from xenteck.workspace import Workspace
 
 try:
     from textual.widgets import Button, Input, Select, Static, TabbedContent
+    from textual.widgets.select import InvalidSelectValueError
     from xenteck.repository_panel import RepositoryPanel
     from xenteck.tui import Cockpit, SlashCommands
 except ImportError:
@@ -58,6 +61,9 @@ class TerminalRepository(unittest.IsolatedAsyncioTestCase):
     async def action(self, pilot, selector, *, wait=True):
         control = self.app.query_one(selector, Button)
         self.assertFalse(control.disabled)
+        async with asyncio.timeout(4):
+            while control.has_class("-active"):
+                await pilot.pause(0.02)
         control.focus()
         await pilot.pause()
         await pilot.press("enter")
@@ -103,6 +109,8 @@ class TerminalRepository(unittest.IsolatedAsyncioTestCase):
                 inspect.assert_not_awaited()
                 await self.action(pilot, "#repo-inspect")
                 inspect.assert_awaited_once_with("fixture", "review", self.left, self.right)
+                self.assertFalse(self.app.query("#repo-file"))
+                self.assertFalse(self.app.query("#repo-preview"))
                 self.assertIn("modified: input.txt", self.text("#repo-paths"))
                 self.assertIn("1 protected or unrepresentable path", self.text("#repo-paths"))
                 for sensitive in (".env", "private", str(self.work)):
@@ -186,3 +194,133 @@ class TerminalRepository(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "original cockpit workspace"):
             Cockpit(self.ledger, self.engine, self.workspace,
                     repository=Repository(Workspace(other), _GIT))
+
+
+    def enable_committed_text(self):
+        self.app = Cockpit(self.ledger, self.engine, self.workspace, repository=self.repo,
+                           show_repository_text=True)
+
+    async def read_file_list(self, pilot):
+        await self.action(pilot, "#repo-inspect")
+        self.assertFalse(self.app.query_one("#repo-file", Select).disabled)
+        self.assertTrue(self.app.query_one("#repo-preview", Button).disabled)
+
+    async def test_committed_text_requires_distinct_keyboard_action_and_preserves_state(self):
+        (self.work / "input.txt").write_text("[red] literal committed text [/red]\n")
+        self.right = self.git.commit(self.work, ("input.txt",), "Commit markup fixture")
+        (self.work / "input.txt").write_text("uncommitted sentinel")
+        self.enable_committed_text()
+        before = self.snapshot()
+        ledger = (self.ledger.list(), self.ledger.get(self.task), self.ledger.events(self.task))
+        with patch.object(self.repo, "branch_file", wraps=self.repo.branch_file) as preview:
+            async with self.app.run_test(size=(112, 38)) as pilot:
+                await self.navigate(pilot)
+                await self.action(pilot, "#repo-list")
+                await self.select_pair(pilot)
+                await self.read_file_list(pilot)
+                picker = self.app.query_one("#repo-file", Select)
+                with self.assertRaises(InvalidSelectValueError):
+                    picker.value = ".env"
+                await self.choose(pilot, "#repo-file", 1, "input.txt")
+                self.app.refresh_views()
+                preview.assert_not_awaited()
+                self.assertEqual(self.text("#repo-preview-text"), "")
+                await self.action(pilot, "#repo-preview")
+                preview.assert_awaited_once_with("fixture", "review", self.left, self.right, "input.txt")
+                self.assertIn("[red] literal committed text [/red]", self.text("#repo-preview-text"))
+                self.assertNotIn("uncommitted sentinel", self.text("#repo-preview-text"))
+                self.assertNotIn("configuration", self.text("#repo-preview-text"))
+                self.assertIn("complete.", self.text("#repo-preview-status"))
+                await pilot.press("f5")
+                await pilot.pause()
+                self.assertEqual(self.text("#repo-preview-text"), "")
+                self.assertTrue(picker.disabled)
+                preview.assert_awaited_once()
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual((self.ledger.list(), self.ledger.get(self.task), self.ledger.events(self.task)), ledger)
+        print("Real Textual previewed only the explicit pinned committed file without changing checkout or tasks",
+              flush=True)
+
+    async def test_committed_text_discards_inflight_results_across_navigation(self):
+        self.enable_committed_text()
+        started, release = asyncio.Event(), asyncio.Event()
+        real = self.repo.branch_file
+
+        async def hold(*args):
+            result = await real(*args)
+            started.set()
+            await release.wait()
+            return result
+
+        with patch.object(self.repo, "branch_file", side_effect=hold) as preview:
+            async with self.app.run_test(size=(112, 38)) as pilot:
+                await self.navigate(pilot)
+                await self.action(pilot, "#repo-list")
+                await self.select_pair(pilot)
+                await self.read_file_list(pilot)
+                await self.choose(pilot, "#repo-file", 1, "input.txt")
+                await self.action(pilot, "#repo-preview", wait=False)
+                try:
+                    async with asyncio.timeout(5):
+                        await started.wait()
+                    await pilot.press("f2", *"/task", "enter")
+                    await pilot.pause()
+                    await self.navigate(pilot)
+                finally:
+                    release.set()
+                await self.app.workers.wait_for_complete()
+                await pilot.pause()
+                self.assertEqual(self.text("#repo-preview-text"), "")
+                self.assertEqual(self.text("#repo-preview-status"), "")
+                self.assertTrue(self.app.query_one("#repo-preview", Button).disabled)
+                preview.assert_awaited_once()
+
+    async def test_committed_text_marks_partial_output_and_refuses_unsupported_blob(self):
+        (self.work / "a-binary").write_bytes(b"\0private")
+        (self.work / "larger").write_text("".join(f"{i} " + "x" * 80 + "\n" for i in range(300)))
+        self.right = self.git.commit(self.work, ("a-binary", "larger"), "Commit unsupported and long fixtures")
+        self.enable_committed_text()
+        async with self.app.run_test(size=(112, 38)) as pilot:
+            await self.navigate(pilot)
+            await self.action(pilot, "#repo-list")
+            await self.select_pair(pilot)
+            await self.read_file_list(pilot)
+            await self.choose(pilot, "#repo-file", 3, "larger")
+            await self.action(pilot, "#repo-preview")
+            self.assertIn("truncated.", self.text("#repo-preview-status"))
+            self.assertIn("+0 xxx", self.text("#repo-preview-text"))
+            await self.choose(pilot, "#repo-file", 1, "a-binary")
+            self.assertEqual(self.text("#repo-preview-text"), "")
+            await self.action(pilot, "#repo-preview")
+            self.assertEqual(self.text("#repo-preview-text"), "")
+            self.assertEqual(self.text("#repo-preview-status"),
+                             "Committed text unavailable. Inspect changed paths again.")
+
+    def test_committed_text_opt_in_requires_metadata_view(self):
+        with self.assertRaisesRegex(ValueError, "requires the Repository view"):
+            Cockpit(self.ledger, self.engine, self.workspace, show_repository_text=True)
+        result = subprocess.run(
+            [sys.executable, "-m", "xenteck.tui", "--workspace", str(self.work),
+             "--db", str(self.root / "must-not-create.sqlite"), "--show-repository-text"],
+            capture_output=True, text=True, timeout=8)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("--show-repository-text requires --show-repository", result.stderr)
+        self.assertFalse((self.root / "must-not-create.sqlite").exists())
+
+    async def test_committed_text_refuses_replaced_git_directory_before_blob_read(self):
+        self.enable_committed_text()
+        async with self.app.run_test(size=(112, 38)) as pilot:
+            await self.navigate(pilot)
+            await self.action(pilot, "#repo-list")
+            await self.select_pair(pilot)
+            await self.read_file_list(pilot)
+            await self.choose(pilot, "#repo-file", 1, "input.txt")
+            original = self.root / "old-git"
+            self.repo.gitdir.rename(original)
+            shutil.copytree(original, self.repo.gitdir)
+            with patch.object(self.repo, "branch_file", wraps=self.repo.branch_file) as preview:
+                await self.action(pilot, "#repo-preview")
+                preview.assert_not_awaited()
+            self.assertEqual(self.text("#repo-preview-text"), "")
+            self.assertEqual(self.text("#repo-preview-status"),
+                             "Committed text unavailable. Inspect changed paths again.")

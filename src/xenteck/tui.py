@@ -311,7 +311,8 @@ class Cockpit(App[None]):
     .details { padding: 0 1; }
     """
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
-                 receipt_store=None, observe_workflow=None, observe_pending=None, repository=None, test_recipe=None):
+                 receipt_store=None, observe_workflow=None, observe_pending=None, repository=None,
+                 test_recipe=None, show_repository_text=False):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
@@ -321,7 +322,10 @@ class Cockpit(App[None]):
         self.observe_pending = observe_pending
         if repository is not None and (repository.root != workspace.root or repository.identity != engine.workspace):
             raise ValueError("Repository view requires the original cockpit workspace")
+        if show_repository_text and repository is None:
+            raise ValueError("Committed text preview requires the Repository view")
         self.repository = repository
+        self.show_repository_text = show_repository_text
         self.test_recipe = Path(test_recipe) if test_recipe is not None else None
         self.selected = None
         self.active = None
@@ -368,7 +372,7 @@ class Cockpit(App[None]):
                     yield SourceReview(self.workspace, self.engine.workspace)
                 if self.repository is not None:
                     with TabPane("Repository", id="repository-tab"):
-                        yield RepositoryPanel(self.repository)
+                        yield RepositoryPanel(self.repository, show_file_text=self.show_repository_text)
                 if self.test_recipe is not None:
                     with TabPane("Test recipe", id="recipe-tab"):
                         yield RecipePreview(self.test_recipe, self.workspace, self.engine.workspace)
@@ -582,9 +586,15 @@ class Cockpit(App[None]):
         if len(panels) == 1:
             panels.first(RecipePreview).clear_preview()
 
+    def _clear_repository_text(self):
+        panels = self.query(RepositoryPanel)
+        if len(panels) == 1:
+            panels.first(RepositoryPanel).clear_file_review()
+
     @on(TabbedContent.TabActivated, "#panels")
     def on_operator_tab(self, event):
         self._clear_recipe()
+        self._clear_repository_text()
         if event.pane.id == "receipt-tab":
             self._refresh_receipts()
 
@@ -633,6 +643,8 @@ class Cockpit(App[None]):
                     self._refresh_receipts()
                 elif active == "recipe-tab":
                     self._clear_recipe()
+                elif active == "repository-tab":
+                    self._clear_repository_text()
 
     def action_safe_quit(self):
         if self.active:
@@ -656,8 +668,12 @@ def main(argv=None):
                         help="Opt into explicit pending review observations for an existing private SQLite store")
     parser.add_argument("--show-repository", action="store_true",
                         help="Opt into read-only Git metadata for this explicitly trusted checkout")
+    parser.add_argument("--show-repository-text", action="store_true",
+                        help="Also allow an explicit committed text preview for a listed path")
     parser.add_argument("--test-recipe", help="Opt into previewing one absolute private saved test recipe")
     args = parser.parse_args(argv)
+    if args.show_repository_text and not args.show_repository:
+        parser.error("--show-repository-text requires --show-repository")
     if args.show_pending_review and args.postgres:
         parser.error("--show-pending-review currently requires an existing SQLite store")
     try:
@@ -676,7 +692,7 @@ def main(argv=None):
         Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
-                test_recipe=args.test_recipe).run()
+                test_recipe=args.test_recipe, show_repository_text=args.show_repository_text).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

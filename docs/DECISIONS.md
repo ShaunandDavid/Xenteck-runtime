@@ -634,3 +634,7 @@ Use the existing workspace-bound recipe fingerprint and inspect only the selecte
 ## Preview one pinned Git file
 
 Use literal tree entries, content-verified local blobs and a small in-process text diff. Keep content review separate from name-only inventory and from the model tools. Show mode-only and empty-file transitions explicitly, and never apply the preview.
+
+## Terminal committed-text review
+
+Keep the Repository metadata opt-in unchanged. A second startup flag permits a deterministic chooser over only the displayed changed paths, with a second explicit action and volatile output. Reuse the existing branch-file reader rather than creating new Git permissions.
