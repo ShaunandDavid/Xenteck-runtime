@@ -189,3 +189,6 @@ calling a real embedding model.
 
 
 Move CI 47467446396 passed all five jobs, including the six real candidate transition tests. Cockpit polling now safely skips an absent Textual screen; unrelated errors still surface. Next X05: exact confined source bindings for fixture-vector ranking, separate from lexical search. No model choice or live privilege.
+
+
+Terminal CI 47468807722 passed all five jobs and both teardown controls. The separate source vector fixture ranks explicit pinned lines without an embedding model, external I/O or excerpts. Next: connect existing pinned navigation, candidate patch and isolated test operations in a disposable cross-file impact review. Never treat a vector score as authority or proof of relevance.

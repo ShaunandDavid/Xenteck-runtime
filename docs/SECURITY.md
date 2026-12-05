@@ -206,3 +206,10 @@ other processes with the operator's filesystem privileges; do not edit or
 mount over a candidate concurrently. A late sync or verification error requires
 reconciliation instead of automatic rollback. Pins are not signatures,
 release authorization or permission to alter the original checkout.
+
+The source-vector rehearsal takes bounded synthetic numbers and explicit site
+bindings through an operator CLI. Every scored site must pass the existing
+bounded no-follow source read and match the chosen workspace and snapshot
+digest. No excerpt, source text, vector, token, or absolute path is returned.
+The digest detects drift, not authenticity, authorization, or embedding
+provenance. No tool or external connector is registered.

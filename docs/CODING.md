@@ -160,3 +160,35 @@ operation, not a transaction with a separate audit database. If a late sync or
 verification fails, inspect both candidate paths and get a fresh review rather
 than replaying the old command. Keep private candidate contents off shared
 surfaces.
+
+## Rank explicit source sites with synthetic vectors
+
+`xenteck source --workspace PROJECT vector-bind src/example.py 12` emits a
+workspace fingerprint, relative path, line and whole-file SHA-256 without source
+text. Add a `vector` array to each exact binding and supply JSON on stdin to
+`xenteck source --workspace PROJECT vector-rank`:
+
+```json
+{
+  "schema": "xenteck.fixture-code-vectors.v1",
+  "query": [1, 0],
+  "sites": [
+    {
+      "workspace_sha256": "REPLACE_WITH_WORKSPACE_FINGERPRINT",
+      "path": "src/example.py",
+      "line": 12,
+      "sha256": "REPLACE_WITH_FILE_DIGEST",
+      "vector": [2, 1]
+    }
+  ]
+}
+```
+
+All 1–32 sites must validate before returning up to eight results. Vectors must
+have a common dimension of 1–64, finite values no greater than one million in
+magnitude, and a nonzero norm. Cosine scores are sorted descending; ties use
+path and line. Rebind after a workspace or source change. A pin is an observation,
+not authentication, a lock, or evidence that a vector describes the file.
+Run on a stable checkout: per-file validation is not an atomic repository
+snapshot. Nothing generates embeddings, updates an index, runs source, or
+changes lexical ranking. Treat the input and output as private operator data.

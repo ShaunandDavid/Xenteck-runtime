@@ -282,3 +282,9 @@ from a pin, overwrite a collision, or apply to the project.
 X11 terminal polling: guard only Textual's empty screen stack before touching
 widgets or state. Preserve the existing partial-layout guard and let unrelated
 screen errors propagate; the change does not affect approvals or task state.
+
+X05 code vectors: use operator-supplied bounded fixture numbers and provenance
+from the existing no-follow source contract. Rank explicit validated sites
+in memory with cosine similarity and deterministic ties. Keep lexical search,
+source rendering and memory retrieval independent. Don't enroll a model,
+persist an index or treat a score as evidence of relevance.

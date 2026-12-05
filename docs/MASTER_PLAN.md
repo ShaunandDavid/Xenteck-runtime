@@ -215,3 +215,6 @@ checkout or grant general agent file authority.
 
 
 X11 teardown: terminal polling now exits before widget or state access when Textual has no active screen. This does not add permissions, change persisted state, or fulfill the isolated terminal or Vault gates.
+
+
+X05 code vector ranking uses synthetic vectors, exact confined source bindings and separate offline CLI commands. It does not select a model, attest relevance or replace the one integrated release gate.

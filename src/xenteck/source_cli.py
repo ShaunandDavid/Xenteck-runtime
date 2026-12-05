@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+import sys
 
 from .move_preview import preview_move
 from .source_rank import LANGUAGE_SUFFIXES
@@ -46,6 +47,10 @@ def main(argv=None):
     ranked.add_argument("--directory", default=".")
     ranked.add_argument("--language", choices=sorted(LANGUAGE_SUFFIXES),
                         help="Search only files with extensions in this language family")
+    vector_bind = commands.add_parser("vector-bind", help="Bind one source line without showing its text")
+    vector_bind.add_argument("path")
+    vector_bind.add_argument("number", type=int)
+    commands.add_parser("vector-rank", help="Rank bound source sites using synthetic vectors from stdin")
     syntax = commands.add_parser("syntax", help="Inspect a single JS/TS file using an enrolled local parser")
     syntax.add_argument("path")
     syntax.add_argument("--enrollment", required=True)
@@ -76,6 +81,12 @@ def main(argv=None):
         elif args.command == "syntax":
             from .js_syntax import inspect_source
             result = asyncio.run(inspect_source(workspace, args.path, args.enrollment, args.sha256))
+        elif args.command == "vector-bind":
+            from .source_vectors import bind
+            result = asyncio.run(bind(workspace, args.path, args.number))
+        elif args.command == "vector-rank":
+            from .source_vectors import MAX_INPUT_BYTES, rank
+            result = asyncio.run(rank(workspace, sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)))
         elif args.command == "rank":
             result = asyncio.run(workspace.rank_source(args.directory, args.query, args.language))
         else:

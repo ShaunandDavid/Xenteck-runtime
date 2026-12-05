@@ -434,3 +434,9 @@ Terminal cockpit teardown: a regression test uses Textual's actual empty screen
 stack and verifies that periodic refresh performs no widget, ledger, or queue
 reads in that state. A separate test confirms unrelated errors still propagate.
 The existing approval and resume test still drives a real Textual session.
+
+X05 code vectors: local CLI subprocess tests bind and rank generated source
+sites. They check deterministic ties, score and output bounds, omission of source
+text, site and workspace drift, inaccessible and aliased paths, numeric and JSON
+validation, and unchanged lexical results. Neither model relevance nor
+repository-wide vector indexing is tested.

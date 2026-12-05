@@ -96,3 +96,5 @@ Preview button activation is operator-only and for trusted disposable local page
 The Bash PTY rehearsal is a fixed networkless fixture. Pass only generated bounded records as data, verify container configuration and cleanup, and never turn the fixture into a host shell, agent command channel or general operator executor.
 
 Live file moves and reversals are allowed only inside explicitly prepared private disposable candidates. Review each direction separately, use atomic no-overwrite rename with no weaker fallback, and reconcile a late error by inspecting both candidate paths without touching the original checkout.
+
+Code-vector ranking is an offline operator fixture. Validate each explicitly bound workspace/path/line/source digest before returning any score; don't scan automatically, reveal source text, enroll a provider, or merge fixture scores into lexical search.
