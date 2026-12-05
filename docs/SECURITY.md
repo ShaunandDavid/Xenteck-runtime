@@ -426,3 +426,9 @@ connectors or commands. It admits a trusted absolute private local scratch
 parent, creates an unpredictable temporary child and uses only generated files
 and built-in scoped simulated tools. Its automatic decisions apply solely to
 those disposable ledgers. The result is not signed review or release authority.
+
+Provider turns are not execution authority. Normalized event envelopes are
+validated before assistant output or proposals are committed. Tool arguments
+are bounded plain JSON copied on receipt; the broker independently enforces
+its schema, scope and exact approval. The local adapter fails closed on
+ambiguous JSON; no new transport or privilege is enabled by these checks.

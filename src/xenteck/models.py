@@ -1,6 +1,7 @@
 """Model contracts have no dependency on an inference vendor."""
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
+import math
 from typing import Protocol
 
 
@@ -15,6 +16,60 @@ class ModelEvent:
     kind: str
     text: str = ""
     call: ToolCall | None = None
+
+
+_MAX_ARGUMENT_BYTES = 1_048_576
+_MAX_ARGUMENT_NODES = 4096
+_MAX_ARGUMENT_DEPTH = 8
+
+
+def checked_event(event):
+    """Admit one normalized event and detach its data from the provider."""
+    if type(event) is not ModelEvent or type(event.kind) is not str or type(event.text) is not str:
+        raise ValueError("invalid model event")
+    if event.kind == "text" and event.call is None:
+        return ModelEvent("text", event.text)
+    if event.kind == "done" and event.text == "" and event.call is None:
+        return ModelEvent("done")
+    if event.kind != "tool" or event.text != "" or type(event.call) is not ToolCall:
+        raise ValueError("invalid model event")
+    call = event.call
+    if (type(call.name) is not str or not 0 < len(call.name) <= 128
+            or not call.name.isascii() or type(call.arguments) is not dict):
+        raise ValueError("invalid model tool call")
+
+    remaining_bytes, remaining_nodes = _MAX_ARGUMENT_BYTES, _MAX_ARGUMENT_NODES
+
+    def copy(value, depth):
+        nonlocal remaining_bytes, remaining_nodes
+        remaining_nodes -= 1
+        if depth > _MAX_ARGUMENT_DEPTH or remaining_nodes < 0:
+            raise ValueError("model tool argument structure exceeded limits")
+        if type(value) is str:
+            if len(value) > remaining_bytes:
+                raise ValueError("model tool argument text exceeded limits")
+            remaining_bytes -= len(value.encode("utf-8"))
+            if remaining_bytes < 0:
+                raise ValueError("model tool argument text exceeded limits")
+            return value
+        if type(value) is dict:
+            result = {}
+            for key, item in value.items():
+                if type(key) is not str:
+                    raise ValueError("model tool argument keys must be strings")
+                result[copy(key, depth + 1)] = copy(item, depth + 1)
+            return result
+        if type(value) is list:
+            return [copy(item, depth + 1) for item in value]
+        if value is None or type(value) is bool:
+            return value
+        if type(value) is int and value.bit_length() <= 64:
+            return value
+        if type(value) is float and math.isfinite(value):
+            return value
+        raise ValueError("model tool arguments must be bounded JSON data")
+
+    return ModelEvent("tool", call=ToolCall(call.name, copy(call.arguments, 0)))
 
 
 @dataclass(frozen=True)

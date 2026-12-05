@@ -529,3 +529,11 @@ Use one dependency-light first-run command before heavier Docker, browser or
 API rehearsals. Reuse the checked-in pricing case, engine and SQLite backup.
 Report fixture outcomes only. A distinct allow/deny oracle and an untouched
 source ledger are more useful than a pass that only imports the package.
+
+## Normalize full provider turns before recording them
+
+Keep one tool proposal per turn rather than implicitly selecting part of a
+batch. Reject malformed event envelopes and ambiguous wire JSON. Snapshot
+arguments before continuing the provider stream; the durable review is for
+that snapshot. Keep tool-specific validation in the broker and demonstrate
+compatibility with direct and wire fixtures, not a model download.

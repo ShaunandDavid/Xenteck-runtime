@@ -754,3 +754,9 @@ writes, no denied write, the original pending ledger, replay protection,
 cleanup, invalid paths and a deliberately wrong patch. A non-editable base
 install also ran the executable successfully from outside the checkout with
 a minimal environment. Exact draft CI pending.
+
+**Shared provider boundary:** four tests drive a disposable SQLite runtime.
+They check malformed or ambiguous normalized and wire turns, detached argument
+bytes even when the provider reuses a dict, and exact approval, reopen and
+no replay for both fixture provider paths. The injected wire transport makes
+no live model request. Exact draft CI pending.

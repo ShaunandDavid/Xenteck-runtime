@@ -316,3 +316,5 @@ X05 adds a deliberately bounded transitive static Python candidate walk, keeping
 The integrated release now has a read-only fixture evidence review command; hashes and fixture checks do not attest origin, release readiness or independent Vault acceptance.
 
 First-run onboarding now has a no-service base CLI check for exact synthetic approval and denial, SQLite restore and scratch cleanup. This is neither the cross-process API rehearsal nor release acceptance.
+
+The direct and simulated wire providers now share validated whole-turn envelopes and detached bounded argument snapshots. This covers approval and reopen on SQLite, not model selection or model quality.

@@ -7,7 +7,7 @@ from pathlib import Path
 from dataclasses import asdict
 
 from .ledger import Conflict, TERMINAL, WorkerBusy
-from .models import ScriptedProvider, Settings, ToolCall
+from .models import ScriptedProvider, Settings, ToolCall, checked_event
 from .policy import operation_hash
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
@@ -227,11 +227,14 @@ class Engine:
                             raise ValueError("event limit exceeded")
                         if ended:
                             raise ValueError("event after done")
+                        event = checked_event(event)
                         if event.kind == "text":
+                            if len(event.text) > settings.output_units:
+                                raise ValueError("output limit exceeded")
                             answer += event.text
                             if len(answer.encode()) > settings.output_units:
                                 raise ValueError("output limit exceeded")
-                        elif event.kind == "tool" and event.call is not None and call is None:
+                        elif event.kind == "tool" and call is None:
                             call = event.call
                         elif event.kind == "done":
                             ended = True

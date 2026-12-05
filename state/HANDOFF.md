@@ -316,3 +316,5 @@ Exact push 47524146090 passed six guarded direct navigation cases and all five j
 Exact 47526265719 passed bounded Python walk and all five jobs. The next draft adds a standalone reviewer for three pinned fixtures, recalculates control totals, and reports host blockers separately from absent release proof. Four local cases passed. Verify exact draft CI.
 
 Exact push 47528198772 passed all five jobs, including the guarded offline evidence review. The new first-run command exercised exact synthetic permission and restore controls from a clean non-editable base installation. Verify all five jobs and the separate installed-base witness on this checkpoint.
+
+Exact 47530515622 passed all five jobs, the guarded first-run tests and the non-editable base installation. New provider boundary cases reject malformed turns and verify exact approvals on both synthetic paths. Verify draft CI; no live inference, new transport or tool permission was added.

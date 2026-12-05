@@ -168,3 +168,5 @@ A Python dependency walk is an explicit operator-only snapshot. Follow only uniq
 Release evidence review only reconciles pinned private fixture reports. Never infer shared run provenance, independent Vault, physical device or release authority from report bytes or passing controls.
 
 Keep first-run fixtures fixed and temporary under explicitly selected private local scratch. Verify real files and SQLite state separately from scripted answers; never use fixture approvals for an operator project.
+
+Validate each full provider turn before persisting a proposal. Keep normalized call arguments detached from provider-owned objects, test direct and simulated wire responses, and do not grant authority at the inference boundary.

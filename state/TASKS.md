@@ -189,3 +189,5 @@ X05: Exact push 47524146090 verified all five jobs and guarded direct navigation
 Exact 47526265719 passed all five jobs and the bounded Python walk. Added deliberate read-only reconciliation of the native runtime, policy and host reports, independent digest pins and honest unknown run provenance. Four local cases passed. Recheck exact CI; no independent Vault, Windows/device or release acceptance is credited.
 
 Exact 47528198772 passed five jobs, guarded release-evidence review and retained native witnesses. Added a dependency-light first-run CLI with synthetic allow/deny and SQLite restore controls. Check exact CI; this is not cross-process, model or release acceptance.
+
+Exact 47530515622 passed five jobs, including the non-editable first-run CLI and guarded controls. Added the shared provider input boundary and strict parsing for the existing local adapter. Four synthetic SQLite cases passed; verify draft CI. No new connector, model or provider authority.

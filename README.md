@@ -46,6 +46,8 @@ none in the deny control, and exact pending reviews survived a SQLite restore.
 The command cleans its own scratch child. It does not run project tests or
 qualify a model, browser, container or release.
 
+The [provider contract](docs/CONTRACTS.md) is shared by direct simulation and the optional local wire adapter. Both use the same tool validation, approval and resume path.
+
 For the broader coding rehearsal (requires local Git):
 
 

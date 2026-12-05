@@ -35,6 +35,12 @@ jobs:
                  .denied_edits_applied == 0 and .same_review_after_restore == true and
                  .release_authorized == false' result.json
           test -z "$(ls -A "$scratch/check")"
+      - name: Verify the model-independent provider boundary
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_provider_boundary.py -v | tee provider-boundary.log
+          grep -Fqx 'Real SQLite provider boundary matched synthetic wire and direct approval and resume' provider-boundary.log
+          rm provider-boundary.log
       - name: Verify offline speech if the runner has Flite
         run: |
           if binary=$(command -v ffmpeg) && "$binary" -hide_banner -filters 2>/dev/null | grep -w flite >/dev/null; then

@@ -2,12 +2,14 @@
 import asyncio
 import http.client
 import json
+import math
 import re
 
 from .models import ModelEvent, ToolCall
 
 MAX_LINE = 262_144
 MAX_RESPONSE = 1_048_576
+MAX_FRAMES = 4096
 
 
 def _wire_name(name):
@@ -16,27 +18,55 @@ def _wire_name(name):
     return "xt_" + name.encode().hex()
 
 
+def _object(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError("duplicate provider frame field")
+        fields[key] = value
+    return fields
+
+
+def _constant(_):
+    raise ValueError("nonfinite provider frame value")
+
+
+def _number(raw):
+    value = float(raw)
+    if not math.isfinite(value):
+        raise ValueError("nonfinite provider frame value")
+    return value
+
+
 def parse(lines, names):
     ended = False
     seen = 0
-    for raw in lines:
-        seen += len(raw)
-        if ended or len(raw) > MAX_LINE or seen > MAX_RESPONSE:
+    for number, raw in enumerate(lines, start=1):
+        if type(raw) not in {str, bytes} or len(raw) > MAX_LINE:
+            raise ValueError("invalid provider frame size or type")
+        if type(raw) is bytes:
+            raw = raw.decode("utf-8")
+        count = len(raw.encode("utf-8"))
+        seen += count
+        if ended or count > MAX_LINE or seen > MAX_RESPONSE or number > MAX_FRAMES:
             raise ValueError("invalid provider stream size or sequence")
-        frame = json.loads(raw)
-        if frame.get("error") or not isinstance(frame.get("done"), bool):
+        frame = json.loads(raw, object_pairs_hook=_object, parse_constant=_constant, parse_float=_number)
+        if type(frame) is not dict or "error" in frame or type(frame.get("done")) is not bool:
             raise ValueError("provider returned an invalid frame")
         message = frame.get("message", {})
-        if message.get("content"):
-            if not isinstance(message["content"], str):
-                raise ValueError("invalid provider text")
-            yield ModelEvent("text", message["content"])
-        for pair in message.get("tool_calls", []):
-            item = pair["function"]
-            name = names.get(item["name"], "unknown")
-            if not isinstance(item["arguments"], dict):
-                raise ValueError("invalid provider tool arguments")
-            yield ModelEvent("tool", call=ToolCall(name, item["arguments"]))
+        if type(message) is not dict:
+            raise ValueError("invalid provider message")
+        content, calls = message.get("content", ""), message.get("tool_calls", [])
+        if type(content) is not str or type(calls) is not list:
+            raise ValueError("invalid provider message fields")
+        if content:
+            yield ModelEvent("text", content)
+        for pair in calls:
+            item = pair.get("function") if type(pair) is dict else None
+            if (type(item) is not dict or type(item.get("name")) is not str
+                    or type(item.get("arguments")) is not dict):
+                raise ValueError("invalid provider tool call")
+            yield ModelEvent("tool", call=ToolCall(names.get(item["name"], "unknown"), item["arguments"]))
         ended = frame["done"]
         if ended:
             yield ModelEvent("done")
@@ -67,7 +97,7 @@ class OllamaProvider:
                 if len(raw) > MAX_LINE or total > MAX_RESPONSE:
                     raise ValueError("provider stream exceeded limits")
                 lines.append(raw)
-                if len(lines) > 4096:
+                if len(lines) > MAX_FRAMES:
                     raise ValueError("too many provider frames")
             return lines
         finally:
