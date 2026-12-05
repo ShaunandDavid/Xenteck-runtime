@@ -423,3 +423,28 @@ does not evaluate markers, choose groups, or check environment applicability.
 A count of declared SHA-256 fields does not verify artifacts. The command
 never reads, fetches or prints artifact locations, creates a lock, or
 authorizes installation.
+
+## Check one explicit local wheel
+
+After reviewing both inputs with `dependency-lock-review`, select one wheel
+by normalized package name, literal version and exact simple filename:
+
+```bash
+uv run --locked xenteck dependency-wheel-check --workspace ./project \
+  --package "$package" --version "$version" --wheel "$basename" \
+  --expect-manifest "$manifest_sha" --expect-lock "$lock_sha"
+```
+
+The verified lock pair must name a unique, unconditional wheel record with a
+SHA-256 declaration. The command never derives a filename from an artifact
+URL or path. It reads one regular file under the workspace's existing
+`wheelhouse/`, at most 2 MiB. Links, aliases, changed metadata and changed
+file identity are refused. It streams the bytes without opening the ZIP and
+checks the declared size if present.
+
+Exit 0 reports a match; exit 4 returns comparison metadata for a byte or size
+mismatch. Exit 3 refuses stale reviewed metadata and exit 2 refuses invalid
+or unsupported selections. A match verifies equality to the declared digest,
+not the wheel's package identity, provenance, compatibility or permission to
+install it. The standalone Docker install rehearsal still uses only its
+separate fixed synthetic wheel.

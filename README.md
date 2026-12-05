@@ -118,3 +118,5 @@ The [terminal Workflows tab](docs/TERMINAL.md#inspect-saved-workflow-progress) o
 [Inspect Python dependency declarations](docs/SANDBOX.md#preview-python-dependency-declarations) and exact pins without resolving or installing packages.
 
 [Compare exact runtime pins against local Python lock metadata](docs/SANDBOX.md#compare-runtime-pins-with-a-local-python-lock) without touching artifacts.
+
+[Check one local wheel against its lock digest](docs/SANDBOX.md#check-one-explicit-local-wheel) without opening the archive or installing it.

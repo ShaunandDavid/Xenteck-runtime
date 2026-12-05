@@ -584,3 +584,9 @@ five CLI cases; the real Docker wheel marker also remained green. Five
 offline lock review cases check literal comparison, redaction and no artifact
 read, both byte pins, malformed and ambiguous lock refusal, unknown dynamic
 runtime, and linked or changing workspace inputs.
+
+Local Python lock review exact push 47501988902 passed all five jobs and five
+CLI cases; the real Docker wheel witness also passed. Five wheel-byte cases
+cover actual inert byte match, hash and length mismatches, stale or unsupported
+metadata before reading, no archive/network/writes, linked and oversized input
+refusal, and independent late replacement or metadata drift controls.

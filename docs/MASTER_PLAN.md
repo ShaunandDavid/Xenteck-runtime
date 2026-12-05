@@ -284,3 +284,5 @@ Offline Python dependency qualification is restricted to one reproducible inert 
 Review static Python dependency declarations from one confined manifest and separate exact declaration pins from lock resolution and package authority. The complete release and Vault gate remain unchanged.
 
 Local Python lock review compares declared exact runtime pins with one confined pylock 1.0 wheel-only metadata set. It proves neither artifact integrity nor installability and leaves the complete release gate unchanged.
+
+The separate wheel-byte check compares one explicit local file against an already reviewed lock hash and optional size, without opening the archive or changing installation authority. Integrated release gates remain in place.

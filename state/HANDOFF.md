@@ -258,3 +258,5 @@ Terminal workflow review CI 47497419301 passed all five jobs and the targeted co
 Offline wheel CI 47498731576 passed all five jobs; sandbox 145607674437 proved real install/import, two refusals and cleanup. Added read-only Python dependency declarations and pin preview with five CLI cases; verify exact draft CI. A preview is not an installable lock or authority.
 
 Dependency inventory CI 47500108804 passed all five jobs and five CLI cases; the sandbox still emitted the real wheel evidence. Added literal runtime pin comparison against local pylock metadata with five offline controls. Verify exact draft CI before announcing this capability as verified.
+
+Local lock comparison CI 47501988902 passed all five jobs and five targeted cases, with real Docker wheel evidence preserved. Added an explicit bounded wheel-byte check and five local cases. Verify exact CI; no arbitrary wheel installs or artifact trust claims.

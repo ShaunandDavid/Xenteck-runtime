@@ -394,3 +394,8 @@ Compare Python lock metadata against declared exact runtime pins using a
 closed wheel-only pylock 1.0 subset. Preserve literal syntax distinctions,
 report unclassified records, and do not conflate a hash declaration with
 a verified wheel or an install decision.
+
+Keep artifact verification an explicit second operator action after lock
+review. Verify both reviewed file digests before reading one wheel, never
+treat the wheel's own declaration as package identity or approval, and
+leave the fixed Docker installation fixture separate.

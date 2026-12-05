@@ -136,3 +136,5 @@ Offline wheel qualification accepts only the committed inert package and exact r
 Python dependency inventory is read-only. Parse only the chosen workspace's bounded pyproject.toml; never resolve declaration text, print private source references, or treat a pin preview as an install plan.
 
 Python lock review compares confined metadata and literal exact runtime pins only. Never follow artifact references, evaluate environment markers, infer transitive relationships, or grant install authority.
+
+An explicit wheel-byte check requires the exact reviewed metadata pair and one selected local wheelhouse file. It must not follow lock-item locations or grant any permission to extract, import, install or run the wheel.

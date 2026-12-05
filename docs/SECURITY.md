@@ -321,3 +321,9 @@ The local lock comparison reads only the selected workspace's two root
 metadata files and rechecks both. It neither reads artifact locations nor
 returns raw paths, URLs, marker expressions or hash strings from lock entries.
 Manifest and lock digests bind bytes for review, not execution permissions.
+
+The separate wheel-byte command rechecks the reviewed metadata pair before
+and after a bounded stream read from `wheelhouse/`. It rejects links, alias
+selections and changes in file identity, and never follows lock locations,
+opens an archive or changes permissions. A match is only byte equality
+against a declaration.

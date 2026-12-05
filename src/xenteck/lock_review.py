@@ -63,7 +63,7 @@ def _wheel_count(records):
     return hashes
 
 
-def _lock_metadata(text):
+def _validated_lock(text):
     try:
         doc = tomllib.loads(text)
     except (ValueError, RecursionError):
@@ -109,8 +109,24 @@ def _lock_metadata(text):
             "version": version, "wheel_count": len(wheels), "wheels_declaring_sha256": declared,
             "record_has_conditions": "marker" in package or "requires-python" in package,
         }
-    return packages, any(doc.get(k) for k in
-                         ("environments", "requires-python", "extras", "dependency-groups", "default-groups"))
+    conditional = any(doc.get(k) for k in
+                      ("environments", "requires-python", "extras", "dependency-groups", "default-groups"))
+    return doc, packages, conditional
+
+
+def select_exact_wheel(text, package, version, filename):
+    """Return only the exact selected artifact's SHA-256 and optional byte length."""
+    doc, packages, conditional = _validated_lock(text)
+    record = packages.get(package)
+    if conditional or not record or record["record_has_conditions"] or record["version"] != version:
+        raise ValueError("no unconditional exact lock record for this wheel selection")
+    source = next(item for item in doc["packages"] if _name(item["name"]) == package)
+    candidates = [wheel for wheel in source["wheels"]
+                  if wheel.get("name", "").casefold() == filename.casefold()]
+    if (len(candidates) != 1 or candidates[0].get("name") != filename
+            or "sha256" not in candidates[0]["hashes"]):
+        raise ValueError("select one explicitly named wheel with a unique lock SHA-256")
+    return candidates[0]["hashes"]["sha256"], candidates[0].get("size")
 
 
 def _capture(workspace):
@@ -138,7 +154,7 @@ def compare(workspace, expect_manifest=None, expect_lock=None):
                                         or not compare_digest(expect_lock, lock_sha)):
         raise StaleLockReview("manifest or lock bytes changed; review the new pair")
     project = _project(manifest, manifest_sha)
-    packages, conditional = _lock_metadata(lock)
+    _, packages, conditional = _validated_lock(lock)
     runtime = next((group["declarations"] for group in project["groups"] if group["section"] == "runtime"), None)
     declared = {}
     for item in runtime or ():
