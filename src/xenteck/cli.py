@@ -152,6 +152,9 @@ def main(argv=None):
     if argv and argv[0] == "document-capture":
         from .document_capture import main as document_main
         return document_main(argv[1:])
+    if argv and argv[0] == "first-run":
+        from .first_run import main as first_run_main
+        return first_run_main(argv[1:])
     if argv and argv[0] == "release-evidence":
         from .release_evidence import main as evidence_main
         return evidence_main(argv[1:])
@@ -192,7 +195,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-rehearsal, project-tests, release-evidence, skills, source, workflow-preview, workflow-progress.")
+        prog="xenteck", epilog="See also: ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-rehearsal, project-tests, release-evidence, skills, source, workflow-preview, workflow-progress.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

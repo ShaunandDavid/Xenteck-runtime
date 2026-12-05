@@ -31,6 +31,24 @@ XenTeck is a self-hosted workspace for running and reviewing AI-assisted coding 
 
 In a trusted checkout of the review branch, with Python 3.12 and uv available:
 
+For the quickest smoke test, install only the locked base package. The check
+runs offline against generated files and a disposable SQLite ledger.
+
+```bash
+uv sync --locked
+scratch="$(mktemp -d)"
+uv run --offline --locked --no-sync xenteck first-run --scratch-parent "$scratch"
+rmdir "$scratch"
+```
+
+Look for `fixture_passed`: two reviewed edits applied in the allow control,
+none in the deny control, and exact pending reviews survived a SQLite restore.
+The command cleans its own scratch child. It does not run project tests or
+qualify a model, browser, container or release.
+
+For the broader coding rehearsal (requires local Git):
+
+
 ```bash
 uv sync --locked --all-extras
 uv run --locked python -m xenteck.rehearsal

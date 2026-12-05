@@ -166,3 +166,5 @@ The forward Python dependency view is operator-only and static. Never load proje
 A Python dependency walk is an explicit operator-only snapshot. Follow only unique confined base module/package candidates, never an inferred member/attribute or interpreter path. Preserve frontier, cycle and unsupported states without granting authority.
 
 Release evidence review only reconciles pinned private fixture reports. Never infer shared run provenance, independent Vault, physical device or release authority from report bytes or passing controls.
+
+Keep first-run fixtures fixed and temporary under explicitly selected private local scratch. Verify real files and SQLite state separately from scripted answers; never use fixture approvals for an operator project.

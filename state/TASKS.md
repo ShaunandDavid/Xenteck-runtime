@@ -187,3 +187,5 @@ X07/X05: Exact 47522582688 passed all five jobs including guarded private citati
 X05: Exact push 47524146090 verified all five jobs and guarded direct navigation. Added the bounded transitive Python dependency walk over one pinned source and shared confined layout. Five local controls passed; verify exact CI. No runtime graph, interpreter, or tool scope added.
 
 Exact 47526265719 passed all five jobs and the bounded Python walk. Added deliberate read-only reconciliation of the native runtime, policy and host reports, independent digest pins and honest unknown run provenance. Four local cases passed. Recheck exact CI; no independent Vault, Windows/device or release acceptance is credited.
+
+Exact 47528198772 passed five jobs, guarded release-evidence review and retained native witnesses. Added a dependency-light first-run CLI with synthetic allow/deny and SQLite restore controls. Check exact CI; this is not cross-process, model or release acceptance.

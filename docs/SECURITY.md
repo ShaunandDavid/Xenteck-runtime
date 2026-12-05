@@ -420,3 +420,9 @@ names, exact independent digests and known schemas. It emits bounded
 derived summaries, not report text or paths, and runs no generator,
 network request or write. Passing reports never attest provenance, grant
 authority or satisfy an independent production security assessment.
+
+The first-run smoke path accepts no project files, operators, credentials,
+connectors or commands. It admits a trusted absolute private local scratch
+parent, creates an unpredictable temporary child and uses only generated files
+and built-in scoped simulated tools. Its automatic decisions apply solely to
+those disposable ledgers. The result is not signed review or release authority.

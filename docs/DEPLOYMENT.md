@@ -66,3 +66,23 @@ The command does not launch or change services, inspect other projects,
 collect logs, read credentials or prove network readiness. Observations are
 point-in-time metadata from the operator's trusted local daemon, not a
 production attestation.
+
+
+## Verify the base installation without starting services
+
+Run the [first-run command](../README.md#try-it-locally-linux-or-windows-wsl2)
+with an absolute trusted, private scratch parent. The command opens a random
+private child there and removes it after either a normal result or a detected
+failure. It creates no persistent operator state or credentials. Install the
+base dependencies first; the command itself needs neither a connection nor
+a local Git, Docker or browser service.
+
+The allow control reviews two exact simulated patches and verifies the actual
+two-file result, the untouched baseline files and one completion. The deny
+control restores a separate pending review, refuses the proposed write, and
+verifies the unchanged files. Its task can finish without permission to apply
+anything; the observed absence of a write, not the completion status, is the
+denial evidence. Both controls preserve their pending source ledgers and check
+that running an already finished task does not replay a write. This is an
+in-process SQLite restore check, not the separate three-service-process API
+rehearsal or physical device acceptance.

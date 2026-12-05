@@ -747,3 +747,10 @@ host report producers; reconcile successes, a consistent missed negative
 control, forged totals, stale/missing/linked and unknown cases. The
 actual review CLI is audit-guarded against network, processes or writes
 and does not output report remediation text. Exact draft CI pending.
+
+**Base CLI first run:** three tests drive the actual command from an
+unrelated directory with optional imports disabled, and check two allowed
+writes, no denied write, the original pending ledger, replay protection,
+cleanup, invalid paths and a deliberately wrong patch. A non-editable base
+install also ran the executable successfully from outside the checkout with
+a minimal environment. Exact draft CI pending.

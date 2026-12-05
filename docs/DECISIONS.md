@@ -522,3 +522,10 @@ Review three independently pinned native reports with fixed v1 case
 inventories and recomputed totals. Existing formats lack run IDs and
 commits; always mark same-run and provenance unestablished. Keep host
 readiness distinct from fixture success, and neither as release approval.
+
+## Base installation smoke test
+
+Use one dependency-light first-run command before heavier Docker, browser or
+API rehearsals. Reuse the checked-in pricing case, engine and SQLite backup.
+Report fixture outcomes only. A distinct allow/deny oracle and an untouched
+source ledger are more useful than a pass that only imports the package.
