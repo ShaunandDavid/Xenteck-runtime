@@ -293,3 +293,10 @@ validates simulated provider definitions without constructing providers and
 shows bounded graph metadata rather than prompts, events or skill text.
 It opens no runtime database or network socket, creates no workspaces, and
 does not grant any of the scopes it lists.
+
+Workflow progress is an operator-only projection for one exact workflow ID
+and original directory identity. SQLite refuses absent and linked database
+files and uses read-only/query-only mode; migrated PostgreSQL uses a read-only
+transaction and existing local connection restrictions. Only scheduling
+metadata is returned. The snapshot cannot create a schema, change state,
+launch inference, access approval records or confer any execution authority.

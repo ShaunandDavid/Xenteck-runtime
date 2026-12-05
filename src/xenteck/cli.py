@@ -158,11 +158,14 @@ def main(argv=None):
     if argv and argv[0] == "project-tests":
         from .project_tests import main as project_tests_main
         return project_tests_main(argv[1:])
+    if argv and argv[0] == "workflow-progress":
+        from .workflow_progress import main as workflow_progress_main
+        return workflow_progress_main(argv[1:])
     if argv and argv[0] == "workflow-preview":
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: compose-status, connectors, git-rehearsal, github-fixture, host-preflight, media, node-tests, plugins, project-tests, skills, source, workflow-preview.")
+        prog="xenteck", epilog="See also: compose-status, connectors, git-rehearsal, github-fixture, host-preflight, media, node-tests, plugins, project-tests, skills, source, workflow-preview, workflow-progress.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

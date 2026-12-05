@@ -92,3 +92,28 @@ The preview checks skill eligibility but does not show prompts, skill hints or
 profile events. It does not resolve a plugin store or enrolled extension
 registry, run tools or confer approval. The existing `create` command is still
 separate and required to queue anything.
+
+## Explain what a saved workflow is waiting for
+
+Use the exact workflow ID from creation and its original workspace root. No
+profile file or extension selection is needed just to observe this metadata.
+
+```sh
+uv run --locked xenteck workflow-progress "$workflow_id" \
+  --db "$private_db" --workspaces "$graph_root"
+```
+
+For an existing migrated local PostgreSQL store, replace `--db "$private_db"`
+with `--postgres` and use the configured local `XENTECK_POSTGRES_DSN`.
+The JSON report separates recorded node status from a derived reason. It shows
+prerequisites' recorded statuses, the workflow's Unix due time, the configured
+parallel cap and observed active nodes. `waiting_approval_state` indicates the
+underlying task is in that state, not that a challenge is currently usable.
+`eligible_on_next_valid_tick` means the observed graph shows no local scheduling
+blocker for that node, not that a worker will choose it or that its original
+extension, tool policy or approval checks will pass.
+
+The observer doesn't claim, resume, approve or run anything. It doesn't
+print task identifiers, prompts, leases, failure messages or artifacts. Use
+an existing operator-owned store and directory; SQLite opens read-only and
+may use normal WAL shared-memory bookkeeping.

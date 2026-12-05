@@ -108,3 +108,5 @@ The operator reviews that snapshot separately before running the selected files 
 The [local Compose status command](docs/DEPLOYMENT.md#inspect-a-disposable-compose-project) reports Docker health without reading logs or tokens.
 [Preview workflow dependencies](docs/WORKFLOWS.md#preview-a-dependency-plan-offline) before creating tasks or a database.
 The [curated MCP client](docs/MCP.md#enrolled-reference-discovery-on-paginated-peers) can find enrolled references on later catalog pages.
+
+[Explain saved workflow progress](docs/WORKFLOWS.md#explain-what-a-saved-workflow-is-waiting-for) without starting tasks or changing their state.

@@ -369,3 +369,10 @@ Workflow preview uses the existing node and fixture-profile schema before
 projecting deterministic dependency layers. It does not instantiate a
 provider or pass through the database-initializing workflow CLI. Keep
 dependency depth advisory, and leave queue creation a separate action.
+
+### Distinguish workflow state from scheduler authority
+
+Read one bounded, workspace-bound graph snapshot to explain dependencies,
+delays, active slots and paused states. Keep observed status and derived reason
+separate. Do not reuse the mutable workflow/SQLite ledger constructors or
+pretend apparent eligibility proves a valid extension binding or approval.

@@ -248,3 +248,5 @@ Exact OpenAPI response contract CI 47490890115 passed all five jobs, including t
 ## Offline workflow plan preview
 
 The fixed Docker projection observed missing services and then the healthy runtime and unprobed gateway before and after recreation in deployment job 145591850821; the separate paused approval resumed. Workflow preview now validates local fixture declarations and shows stable dependency layers without creating runtime state, constructing providers or exposing prompts. Exact draft CI is next, then operator-facing workflow progress diagnosis.
+
+Draft preview CI 47494065053 passed all five jobs and five new preview cases. Workflow progress tests actual branching outcomes, expired attempts, workspace binding and constrained SQLite access; check exact draft CI for migrated local PostgreSQL. No production state was used.

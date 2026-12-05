@@ -551,3 +551,9 @@ invariance, input gates, private metadata projection, declared skill scope, and
 a separate actual create against a disposable database. The no-side-effects
 case observes database, socket, subprocess and write events and fails if a
 provider is constructed.
+
+Workflow progress: three SQLite CLI cases exercise branching success and actual
+approval pause, failure and descendant blocking; due time, capacity, expiry and
+workspace binding; and read-only SQL authorization, missing/linked stores and
+non-approval pauses. Two equivalent cross-process cases also run against the
+migrated local PostgreSQL fixture in its opt-in CI job.

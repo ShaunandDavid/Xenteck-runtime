@@ -274,3 +274,5 @@ The operator can read summarized Docker state for the two labeled services in an
 ### Review planned workflow dependencies before creation
 
 The offline operator command validates bounded simulated workflow plans and exposes their dependency layers and declared metadata without database or workspace initialization. Preview remains separate from execution and does not reduce the single-release acceptance requirements.
+
+Workflow progress adds a read-only operator view of one existing bound graph. It explains observed prerequisites, delays, capacity and approval state without changing workflow or approval state. The integrated release and its independent Vault gate remain unchanged.

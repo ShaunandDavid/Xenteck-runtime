@@ -126,3 +126,5 @@ A declared OpenAPI JSON response schema must be supported and pinned before the 
 Compose diagnostics may inspect only explicitly named, labeled fixture services at a trusted local Docker socket. Return bounded state metadata and never infer HTTP reachability or permission to mutate a deployment.
 
 Workflow preview is a read-only fixture planning aid. Expose only declared graph metadata; do not start providers, create tasks, persist data, or treat dependency layers and declared scopes as authorization.
+
+Workflow progress observes one exact operator-bound existing graph. Keep it read-only and offline except the explicitly selected local PostgreSQL store; never expose task IDs, prompts, artifacts, or authority to tick or approve a graph.

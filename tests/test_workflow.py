@@ -1,4 +1,8 @@
 import asyncio
+import json
+import subprocess
+import sys
+import time
 from pathlib import Path
 import os
 import tempfile
@@ -29,6 +33,110 @@ class WorkflowContract:
         root=Path(self.temp.name)/"files"
         root.mkdir(exist_ok=True)
         return Workflow(self.ledger,root,ProviderRegistry(profiles or script()),**kwargs)
+
+    def progress_cli(self, graph, key, *, root=None, prefix=None, db=None):
+        backend = ["--postgres"] if self.progress_dsn else ["--db", str(db or self.ledger.path)]
+        env = os.environ | {"PYTHONDONTWRITEBYTECODE": "1"}
+        if self.progress_dsn:
+            env["XENTECK_POSTGRES_DSN"] = self.progress_dsn
+        return subprocess.run([
+            *(prefix or [sys.executable, "-m", "xenteck.cli"]), "workflow-progress",
+            key, "--workspaces", str(root or graph.root), *backend,
+        ], timeout=12, env=env, text=True, capture_output=True)
+
+    def observation(self, graph, key, **kwargs):
+        run = self.progress_cli(graph, key, **kwargs)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stderr, "")
+        result = json.loads(run.stdout)
+        self.assertEqual(result["mode"], "workflow_progress")
+        self.assertIs(result["authorizes_execution"], False)
+        for forbidden in ("PRIVATE", str(graph.root), "task_id", '"lease"', '"failure"',
+                          '"artifact"', '"operation"', "result.txt"):
+            self.assertNotIn(forbidden, run.stdout)
+        return result, {n["label"]: n for n in result["nodes"]}
+
+    def test_progress_cli_observes_real_branching_paused_completed_and_failed_workflow(self):
+        graph = self.build(script() | {
+            "clean": ScriptedProvider({0: (ModelEvent("text", "PRIVATE_ANSWER"), ModelEvent("done"))}),
+            "fail": ScriptedProvider({}),
+        })
+        write = ("files:read", "files:write")
+        key = graph.create((
+            Node("a", "PRIVATE_SEED", profile="clean"),
+            Node("b", "PRIVATE_EDIT", depends_on=("a",), scopes=write, output="result.txt"),
+            Node("c", "PRIVATE_FAILURE", depends_on=("a",), profile="fail"),
+            Node("d", "PRIVATE_MERGE", depends_on=("b", "c")),
+        ))
+        before, nodes = self.observation(graph, key)
+        self.assertEqual(nodes["a"]["reason"], "eligible_on_next_valid_tick")
+        self.assertEqual(nodes["d"]["prerequisites"], [
+            {"label": "b", "status": "PENDING"}, {"label": "c", "status": "PENDING"},
+        ])
+        self.assertEqual(nodes["d"]["reason"], "waiting_for_prerequisite")
+        self.assertEqual(asyncio.run(graph.run_once(key)), {"label": "a", "status": "COMPLETE"})
+        self.assertEqual(asyncio.run(graph.run_once(key)), {"label": "b", "status": "WAITING"})
+        self.assertEqual(asyncio.run(graph.run_once(key)), {"label": "c", "status": "FAILED"})
+        selected = graph.inspect(key)
+        ids = [node["task_id"] for node in selected["nodes"]]
+        events = [self.ledger.events(task) for task in ids]
+        settled, nodes = self.observation(graph, key)
+        self.assertGreaterEqual(settled["observed_at"], before["observed_at"])
+        self.assertEqual({label: node["reason"] for label, node in nodes.items()}, {
+            "a": "recorded_complete", "b": "waiting_approval_state",
+            "c": "recorded_failed", "d": "recorded_blocked",
+        })
+        self.assertEqual(nodes["d"]["prerequisites"], [
+            {"label": "b", "status": "WAITING"}, {"label": "c", "status": "FAILED"},
+        ])
+        self.assertEqual(graph.inspect(key), selected)
+        self.assertEqual([self.ledger.events(task) for task in ids], events)
+        self.assertFalse((graph.root / key / "b" / "result.txt").exists())
+        paused_id = ids[1]
+        pending = next(event["payload"] for event in events[1] if event["kind"] == "tool_pending")
+        self.ledger.approve(paused_id, pending["operation"], "allow", "operator")
+        graph.resume(key, "b")
+        self.assertEqual(asyncio.run(graph.run_once(key)), {"label": "b", "status": "COMPLETE"})
+        self.assertEqual(self.observation(graph, key)[1]["b"]["reason"], "recorded_complete")
+
+    def test_progress_cli_distinguishes_delay_capacity_reclaim_and_binding(self):
+        now = [time.time()]
+        graph = self.build(clock=lambda: now[0])
+        nodes = (Node("one", "PRIVATE_1"), Node("two", "PRIVATE_2"))
+        delayed = graph.create(nodes, parallel=1, due=now[0] + 600)
+        state, entries = self.observation(graph, delayed)
+        self.assertEqual(state["due"], now[0] + 600)
+        self.assertEqual(state["max_parallel"], 1)
+        self.assertEqual(entries["two"]["reason"], "not_due")
+        key = graph.create(nodes, parallel=1, due=0)
+        for _ in range(3):
+            claim = graph.claim(key)
+            self.assertEqual(claim["label"], "one")
+            with self.ledger.transaction() as db:
+                db.execute("UPDATE workflow_node SET lease_until=? WHERE workflow_id=? AND label=?",
+                           (now[0] + 600, key, "one"))
+            state, entries = self.observation(graph, key)
+            self.assertEqual(state["active_nodes"], 1)
+            self.assertEqual(entries["one"]["reason"], "active")
+            self.assertEqual(entries["two"]["reason"], "at_capacity")
+            with self.ledger.transaction() as db:
+                db.execute("UPDATE workflow_node SET lease_until=0 WHERE workflow_id=? AND label=?",
+                           (key, "one"))
+            state, entries = self.observation(graph, key)
+            self.assertEqual(state["active_nodes"], 0)
+            self.assertEqual(entries["one"]["reason"], "expired_attempts_exhausted"
+                             if claim["attempts"] == 3 else "eligible_on_next_valid_tick")
+            self.assertEqual(entries["one"]["status"], "RUNNING")
+        graph.cancel(key)
+        self.assertTrue(self.observation(graph, key)[0]["cancelled"])
+        elsewhere = graph.root.parent / "other"
+        (elsewhere / key).mkdir(parents=True)
+        for selector, root in ((key, elsewhere), ("1"*32, graph.root), ("PRIVATE_BAD_ID", graph.root)):
+            denied = self.progress_cli(graph, selector, root=root)
+            self.assertEqual(denied.returncode, 2, denied.stderr)
+            self.assertEqual(denied.stdout, "")
+            self.assertNotIn("PRIVATE", denied.stderr)
+            self.assertNotIn(str(root), denied.stderr)
 
     def test_graph_depends_on_two_approved_children_and_reopens(self):
         graph=self.build()
@@ -92,6 +200,64 @@ class WorkflowContract:
 
 
 class SqliteWorkflowTests(WorkflowContract,unittest.TestCase):
+    progress_dsn = None
+
+    def test_progress_cli_only_reads_existing_store_and_does_not_guess_approval(self):
+        graph = self.build()
+        key = graph.create((Node("one", "PRIVATE_STATE"),))
+        claim = graph.claim(key)
+        graph.finish(claim, "WAITING", failure="PRIVATE_FAILURE")
+        self.assertEqual(self.ledger.get(claim["task_id"])["state"], "NEW")
+        guard = """
+import sqlite3, sys
+from xenteck import ledger, profiles
+real = sqlite3.connect
+def read_only(filename, *args, **kwargs):
+    assert filename.endswith("?mode=ro") and kwargs.get("uri") is True
+    db = real(filename, *args, **kwargs)
+    allowed = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ}
+    def check(action, table, column, database, origin):
+        if action == sqlite3.SQLITE_PRAGMA and (table, column) in {
+            ("trusted_schema", "OFF"), ("query_only", "ON")
+        }:
+            return sqlite3.SQLITE_OK
+        if action in allowed and table not in {"event", "approval", "memory", "workflow_extension"}:
+            assert column not in {"prompt", "lease", "failure", "artifact", "artifact_digest", "output"}
+            return sqlite3.SQLITE_OK
+        return sqlite3.SQLITE_DENY
+    db.set_authorizer(check)
+    return db
+sqlite3.connect = read_only
+def forbidden(*args, **kwargs):
+    raise AssertionError("progress must not initialize a ledger or provider")
+ledger.Ledger.__init__ = profiles.ScriptedProvider = profiles.OllamaProvider = forbidden
+def observe(event, args):
+    if event.startswith("socket.") or event == "subprocess.Popen":
+        raise AssertionError("progress attempted runtime activity")
+sys.addaudithook(observe)
+from xenteck.cli import main
+raise SystemExit(main())
+"""
+        before = graph.inspect(key)
+        actual, nodes = self.observation(graph, key, prefix=[sys.executable, "-c", guard])
+        self.assertEqual(nodes["one"]["reason"], "waiting_for_operator_resume")
+        self.assertEqual(actual["active_nodes"], 0)
+        self.assertEqual(graph.inspect(key), before)
+        missing = graph.root.parent / "PRIVATE_MISSING"
+        alias = graph.root.parent / "PRIVATE_SYMLINK"
+        alias.symlink_to(self.ledger.path)
+        shared = graph.root.parent / "PRIVATE_HARDLINK"
+        os.link(self.ledger.path, shared)
+        try:
+            for db in (missing, alias, shared):
+                denied = self.progress_cli(graph, key, db=db)
+                self.assertEqual(denied.returncode, 2, denied.stderr)
+                self.assertEqual(denied.stdout, "")
+                self.assertNotIn("PRIVATE", denied.stderr)
+        finally:
+            shared.unlink()
+        self.assertFalse(missing.exists())
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -108,7 +274,8 @@ class PostgresWorkflowTests(WorkflowContract,unittest.TestCase):
         cls.addClassCleanup(folder.cleanup)
         server=pgserver.get_server(Path(folder.name)/"db",cleanup_mode="stop")
         cls.addClassCleanup(server.cleanup)
-        cls.ledger=PostgresLedger(server.get_uri(database="postgres"),migrate=True)
+        cls.progress_dsn = server.get_uri(database="postgres")
+        cls.ledger=PostgresLedger(cls.progress_dsn,migrate=True)
 
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
