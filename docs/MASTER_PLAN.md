@@ -230,3 +230,6 @@ X05 fixed PTY lifecycle history distinguishes incomplete observations from a ver
 
 
 X05 operator reverse navigation can find exact static Python module import spellings and label ambiguous parent exports. It never loads the project or represents a resolved dependency graph.
+
+
+X11 local terminal Source tab provides explicit bounded Python importer search and exact source line opening within the configured workspace. No broker, remote, or approval changes.

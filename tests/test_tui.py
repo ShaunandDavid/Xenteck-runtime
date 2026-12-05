@@ -199,6 +199,84 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("Receipt store unavailable", message)
                     self.assertNotIn(str(store), message)
 
+    async def test_operator_opens_exact_import_line_and_refuses_stale_source(self):
+        path = self.root / "app.py"
+        path.write_text("from billing import rates as legacy  # [red] review only\n")
+        async with self.app.run_test(size=(100, 34)) as pilot:
+            await pilot.click("#--content-tab-source-tab")
+            await pilot.click("#import-module")
+            await pilot.press(*list("billing.rates"), "enter")
+            await pilot.pause()
+            message = self.app.query_one("#source-message", Static)
+            self.assertIn("1 candidate;", str(message.render()))
+            picker = self.app.query_one("#import-candidate", Select)
+            picker.focus()
+            await pilot.press("enter", "down", "enter")
+            await pilot.pause()
+            if picker.value != 0:
+                # Move off the blank placeholder on terminal versions which select it first.
+                await pilot.press("enter", "down", "enter")
+            self.assertEqual(picker.value, 0)
+            await pilot.click("#open-import")
+            await pilot.pause()
+            view = self.app.query_one("#source-line", Static)
+            self.assertIn("[red] review only", str(view.render()))
+            self.assertIn("app.py", str(view.render()))
+            path.write_text("from billing import rates  # replacement\n")
+            # Let Textual clear the prior button press before reopening it.
+            await pilot.pause(0.35)
+            await pilot.press("enter")
+            await pilot.pause()
+            self.assertIn("Source changed", str(message.render()))
+            self.assertNotIn("review only", str(view.render()))
+            self.assertNotIn("replacement", str(view.render()))
+            self.assertTrue(self.app.query_one("#open-import", Button).disabled)
+            self.assertEqual(self.ledger.list(workspace=self.engine.workspace), [])
+
+    async def test_import_review_never_runs_during_polling_or_tab_open_and_rejects_escape(self):
+        outside = self.root.parent / "outside.py"
+        outside.write_text("import billing.rates  # outside source\n")
+        (self.root / "alias.py").symlink_to(outside)
+        async with self.app.run_test(size=(90, 28)) as pilot:
+            with patch("xenteck.tui.python_importers", side_effect=AssertionError("implicit file search")) as search:
+                await pilot.click("#--content-tab-source-tab")
+                await pilot.press("f5")
+                self.app.refresh_views()
+                await pilot.pause()
+                search.assert_not_awaited()
+            self.app.query_one("#import-module", Input).value = "billing.rates"
+            await pilot.click("#find-importers")
+            await pilot.pause()
+            message = self.app.query_one("#source-message", Static)
+            self.assertIn("0 candidates", str(message.render()))
+            directory = self.app.query_one("#import-directory", Input)
+            directory.value = ".."
+            await pilot.click("#find-importers")
+            await pilot.pause()
+            self.assertIn("confined workspace directory", str(message.render()))
+            self.assertNotIn("outside source", str(self.app.query_one("#source-line", Static).render()))
+
+    async def test_new_query_clears_match_and_bounded_search_shows_partial_warning(self):
+        (self.root / "imports.py").write_text("import billing.rates\n" * 90)
+        (self.root / "a_broken.py").write_text("import (\n")
+        async with self.app.run_test(size=(96, 32)) as pilot:
+            await pilot.click("#--content-tab-source-tab")
+            field = self.app.query_one("#import-module", Input)
+            field.value = "billing.rates"
+            await pilot.click("#find-importers")
+            await pilot.pause()
+            message = self.app.query_one("#source-message", Static)
+            self.assertIn("Results limited", str(message.render()))
+            self.assertIn("could not be read or parsed", str(message.render()))
+            picker = self.app.query_one("#import-candidate", Select)
+            picker.value = 0
+            await pilot.pause()
+            self.assertFalse(self.app.query_one("#open-import", Button).disabled)
+            field.value = "new.query"
+            await pilot.pause()
+            self.assertTrue(self.app.query_one("#open-import", Button).disabled)
+            self.assertIn("Find importers to search", str(message.render()))
+
     def test_entrypoint_exposes_local_workspace_and_database(self):
         help_text = subprocess.check_output([sys.executable, "-m", "xenteck.tui", "--help"],
                                             env=os.environ, encoding="utf-8", timeout=12)

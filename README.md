@@ -98,3 +98,5 @@ The [fixed Bash PTY rehearsal](docs/SANDBOX.md#observe-the-fixed-bash-session-fr
 The Bash fixture can also [save a private, offline-readable lifecycle history](docs/SANDBOX.md#reopen-private-bash-fixture-history-offline) without saving terminal output.
 
 [Find candidate importers of a Python module](docs/CODING.md#find-candidate-importers-of-a-python-module) without loading project packages.
+
+The terminal cockpit's [Source tab](docs/CODING.md#review-imports-in-the-terminal-cockpit) finds Python imports and opens the exact source line without copying a hash.

@@ -224,3 +224,12 @@ submodule-prefix matches are not included. Check `truncated` and
 `skipped_unparseable` before interpreting an empty result. Hidden and linked
 paths are not searched. This does not import modules, inspect package
 configuration, or execute source.
+
+### Review imports in the terminal cockpit
+
+Open the **Source** tab in the [terminal cockpit](TERMINAL.md). Enter a module and optional relative
+directory, then choose **Find importers**. Select a hit and choose **Open exact
+line**. The cockpit labels ambiguous parent exports and tells you when results
+are limited or some files could not be parsed. A changed file clears the stale
+selection and asks you to search again. Tab activation and F5 do not read
+source. The view is local, read-only, and separate from task approvals.

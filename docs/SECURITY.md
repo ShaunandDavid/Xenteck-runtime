@@ -237,3 +237,8 @@ Operator Python importer lookup uses the existing confined, no-follow source
 scan and bounded AST parser. It returns only static location metadata and
 exact source digest anchors, does not execute modules or read project
 configuration, and is not registered as an agent or privileged connector tool.
+
+The terminal Source tab can only search the selected local workspace and open
+a candidate's pinned source line on deliberate operator action. It checks the
+workspace identity before and after reads, renders text as escaped inert data,
+and does not store source in task state or expose it through the API.

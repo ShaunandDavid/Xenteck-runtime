@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from time import time
 
+from rich.text import Text
 from textual import on, work
 from textual.app import App, ComposeResult, ScreenStackError
 from textual.binding import Binding
@@ -16,6 +17,7 @@ from textual.widgets import Button, Checkbox, Footer, Header, Input, Select, Sta
 from .cli import build_runtime, status
 from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
+from .python_navigation import python_importers
 from .state import State
 from .workspace import Workspace
 
@@ -64,6 +66,104 @@ class ApprovalScreen(ModalScreen[str | None]):
 
     def action_dismiss_review(self):
         self.dismiss(None)
+
+
+class SourceReview(VerticalScroll):
+    """Explicit local lookups only; task refresh and selection never read source."""
+
+    DEFAULT_CSS = """
+    SourceReview { height: 1fr; padding: 0 1; }
+    SourceReview .source-fields { height: auto; }
+    SourceReview .source-fields Input { width: 1fr; }
+    SourceReview #source-line { height: auto; }
+    """
+
+    def __init__(self, workspace, identity):
+        super().__init__()
+        self.workspace = workspace
+        self.identity = identity
+        self.candidates = []
+
+    def compose(self) -> ComposeResult:
+        with Horizontal(classes="source-fields"):
+            yield Input(placeholder="Python module (e.g. billing.rates)", max_length=120, id="import-module")
+            yield Input(value=".", placeholder="Workspace directory", max_length=240, id="import-directory")
+        yield Button("Find importers", id="find-importers", variant="primary")
+        yield Static("Search this workspace for absolute Python import spellings.",
+                     id="source-message", markup=False)
+        yield Select([], prompt="Choose a candidate", id="import-candidate")
+        yield Button("Open exact line", id="open-import", disabled=True)
+        yield Static("", id="source-line", markup=False)
+
+    def _check_workspace(self):
+        if self.workspace.identity() != self.identity:
+            raise ValueError("source workspace changed")
+
+    def _clear(self):
+        self.candidates = []
+        self.query_one("#import-candidate", Select).set_options([])
+        self.query_one("#open-import", Button).disabled = True
+        self.query_one("#source-line", Static).update("")
+
+    @on(Input.Changed, "#import-module, #import-directory")
+    def input_changed(self):
+        self._clear()
+        self.query_one("#source-message", Static).update("Find importers to search with these fields.")
+
+    @on(Select.Changed, "#import-candidate")
+    def candidate_changed(self, event):
+        self.query_one("#open-import", Button).disabled = not (
+            type(event.value) is int and 0 <= event.value < len(self.candidates)
+        )
+        self.query_one("#source-line", Static).update("")
+
+    @on(Button.Pressed, "#find-importers")
+    @on(Input.Submitted, "#import-module, #import-directory")
+    async def find(self, event):
+        event.stop()
+        self._clear()
+        module = self.query_one("#import-module", Input).value.strip()
+        directory = self.query_one("#import-directory", Input).value.strip()
+        message = self.query_one("#source-message", Static)
+        try:
+            self._check_workspace()
+            report = await python_importers(self.workspace, directory, module)
+            self._check_workspace()
+        except (OSError, ValueError):
+            message.update("Search unavailable. Check the module name and confined workspace directory.")
+            return
+        self.candidates = report["candidates"]
+        labels = {"import": "Import", "from_module": "From module",
+                  "from_parent_member_candidate": "Ambiguous parent export"}
+        options = [(Text(f'{_json(item["path"])}:{item["line"]} • {labels[item["kind"]]}'), index)
+                   for index, item in enumerate(self.candidates)]
+        self.query_one("#import-candidate", Select).set_options(options)
+        count = len(options)
+        details = [f"{count} candidate{'s' if count != 1 else ''}; static spellings only."]
+        if report["truncated"]:
+            details.append("Results limited. Narrow the directory.")
+        if report["skipped_unparseable"]:
+            details.append("Some files could not be read or parsed.")
+        message.update(" ".join(details))
+
+    @on(Button.Pressed, "#open-import")
+    async def open_line(self, event):
+        event.stop()
+        view = self.query_one("#source-line", Static)
+        view.update("")
+        selected = self.query_one("#import-candidate", Select).value
+        if type(selected) is not int or not 0 <= selected < len(self.candidates):
+            return
+        item = self.candidates[selected]
+        try:
+            self._check_workspace()
+            line = await self.workspace.source_line(item["path"], str(item["line"]), item["sha256"])
+            self._check_workspace()
+        except (OSError, ValueError):
+            self._clear()
+            self.query_one("#source-message", Static).update("Source changed or is unavailable. Search again.")
+            return
+        view.update(_json({"path": line["path"], "line": line["line"], "text": line["text"]}))
 
 
 class Cockpit(App[None]):
@@ -120,6 +220,8 @@ class Cockpit(App[None]):
                     with TabPane("Test runs", id="receipt-tab"):
                         with VerticalScroll():
                             yield Static("", id="receipt-view", classes="details", markup=False)
+                with TabPane("Source", id="source-tab"):
+                    yield SourceReview(self.workspace, self.engine.workspace)
         yield Footer()
 
     def on_mount(self):

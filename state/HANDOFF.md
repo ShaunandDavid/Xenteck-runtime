@@ -204,3 +204,6 @@ Exact Bash observer CI 47473000090 passed all five jobs and real four-state obse
 
 
 Exact PTY history CI 47474937554 passed all five jobs and real offline reopen after Docker cleanup. New operator importers command returns bounded, digest-pinned static absolute import candidates. Next: connect source pins to a readable review path without broadening authority or pretending to resolve runtime dependencies.
+
+
+Exact importer CI 47476412080 passed all five jobs and four navigation cases. The local cockpit Source tab now shows candidates and opens pinned lines without hash copying. Verify exact branch CI and next prioritize a practical operator Git review or connector usability dependency.

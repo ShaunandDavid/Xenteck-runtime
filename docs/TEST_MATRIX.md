@@ -463,3 +463,8 @@ Python importer CLI: exact direct module and ambiguous parent-member matches,
 aliases, byte columns, stub files, and digest-checked source opens. Relative,
 dynamic, transitive, prefix and text-only matches are excluded. Tests verify
 stale opens, inaccessible source, hidden or linked entries, and scan/output caps.
+
+Terminal Source tab tests use real Textual interactions to search, select and
+open an exact import line, then refuse changed bytes. Controls cover no
+implicit search on activation/F5, symlink and directory escape, bounded and
+partly unreadable results, and invalidating a selection when input changes.

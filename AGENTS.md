@@ -106,3 +106,5 @@ PTY status observation is fixture-only and read-only. Use the exact local socket
 PTY lifecycle evidence is private history from the fixed fixture. Publish each bounded record once, verify the exact ordered prefix on reopen, and never treat a hash chain as a signature, a live status, or permission to resume a process.
 
 Operator Python import lookups report absolute static spelling candidates only. Preserve bounded, confined, read-only scanning and exact source digest anchors. Do not load project modules, resolve aliases by execution, or claim a complete dependency graph.
+
+Cockpit source navigation is local operator review. Trigger search and exact line opens explicitly, retain the current workspace binding, and never auto-read source from polling, tab activation, or task refresh.

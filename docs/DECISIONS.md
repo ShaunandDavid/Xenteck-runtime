@@ -309,3 +309,8 @@ terminal records outside this artifact.
 X05 importers: provide useful reverse navigation for explicit module spellings
 without claiming package resolution. Distinguish exact module clauses from
 ambiguous parent exports and reuse existing source digests and scanner bounds.
+
+X11 source review: reuse the operator AST scanner and pinned line reader
+directly in the local terminal, without going through task state, a new
+provider, broker permissions or a remotely exposed endpoint. Leave existing
+task, approval, receipt and polling paths independent.
