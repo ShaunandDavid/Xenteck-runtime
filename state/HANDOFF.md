@@ -274,3 +274,7 @@ Exact CI 47507374152 passed all five jobs; six offline CI-log cases and the real
 ### PowerShell image-identity checkpoint
 
 Exact push 47509217459 pulled the pinned image but stopped before container creation. Corrected the config-only assumption to require one of two specific pinned Docker identity contracts. Eight local controls cover refusal and before/after identity; verify the separate real Docker image identity and full actual execution markers in the next exact push. Do not credit Windows, arbitrary script execution, or background terminal job support.
+
+## Session-owned Bash background job fixture
+
+Exact CI 47510601545 confirmed containerd manifest identity and actual Linux PowerShell pipeline, stopping error, isolation and cleanup. This draft adds a separate fixed Bash PTY background job protocol with owner-only wait, cooperative stop, and refusal. Require real sandbox output from this exact revision before crediting integration. General interactive process management, Windows and independent Vault remain release gates.

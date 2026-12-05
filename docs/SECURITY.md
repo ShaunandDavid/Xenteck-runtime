@@ -353,3 +353,11 @@ containerd target descriptor as distinct pinned forms of the same image.
 A manifest-based ID must come with the exact descriptor at image inspect
 and at both container observations. No tag, architecture substitution, or
 unrelated ID is accepted, and no runtime privileges were changed.
+
+The background PTY fixture uses the unchanged inspected networkless
+profile and a separate exact Bash program. Only generated tokens and
+fixed terminal records are typed by the owning harness. A coprocess
+receives its completion or cooperative cancellation through private
+pipes, not terminal commands or host signals. Unknown records fail
+closed; exact child status, terminal exit and Docker cleanup are checked
+without disclosing the session nonce or internal PIDs.

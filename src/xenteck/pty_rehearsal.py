@@ -45,13 +45,84 @@ printf 'DONE %s %s %s\n' "$$" "$saved" "$value"
 """
 _CMD = ["--noprofile", "--norc", "-c", _SCRIPT]
 _CASES = ("two_turns", "eof", "invalid", "deadline")
+_BACKGROUND_SCRIPT = r"""
+[[ -t 0 && -t 1 && $EUID == 65534 ]] || exit 78
+nodes=(/sys/class/net/*)
+[[ ${#nodes[@]} == 1 && ${nodes[0]} == /sys/class/net/lo ]] || exit 78
+/usr/bin/stty -echo || exit 78
+
+terminal_field() {
+  IFS= read -rs -t 6 value || exit 22
+  [[ $value =~ ^[A-Z0-9]{1,12}$ ]] || exit 21
+}
+child= reader= writer=
+cleanup() {
+  if [[ -n $writer ]]; then exec {writer}>&-; fi
+  if [[ -n $reader ]]; then exec {reader}<&-; fi
+  if [[ -n $child ]]; then wait "$child" 2>/dev/null || :; fi
+}
+trap cleanup EXIT
+printf 'READY %s\n' "$$"
+terminal_field
+nonce=$value
+
+# The coprocess can only wait for a fixed owner message and acknowledge it.
+# It has no terminal input, path selection, or command evaluation.
+coproc XT_BG {
+  printf 'CHILD %s %s\n' "$BASHPID" "$nonce"
+  IFS= read -r -t 8 decision || exit 24
+  case "$decision" in
+    WAIT) printf 'ACK %s %s WAIT\n' "$BASHPID" "$nonce"; exit 0 ;;
+    CANCEL) printf 'ACK %s %s CANCEL\n' "$BASHPID" "$nonce"; exit 23 ;;
+    *) exit 24 ;;
+  esac
+}
+child=$XT_BG_PID
+original_read=${XT_BG[0]} original_write=${XT_BG[1]}
+exec {reader}<&"$original_read" {writer}>&"$original_write" || exit 78
+exec {original_read}<&- {original_write}>&-
+IFS= read -r -t 6 -u "$reader" child_record || exit 78
+[[ $child_record == "CHILD $child $nonce" && -r /proc/$child/stat ]] || exit 78
+printf 'BACKGROUND %s %s %s\n' "$$" "$child" "$nonce"
+
+terminal_field
+challenge=$value
+[[ -r /proc/$child/stat ]] || exit 78
+printf 'FOREGROUND %s %s %s %s\n' "$$" "$child" "$nonce" "$challenge"
+terminal_field
+case "$value" in
+  WAIT) decision=WAIT; expected=0; shell_exit=0 ;;
+  CANCEL) decision=CANCEL; expected=23; shell_exit=0 ;;
+  *) decision=CANCEL; expected=23; shell_exit=21 ;;
+esac
+printf '%s\n' "$decision" >&"$writer" || exit 78
+IFS= read -r -t 6 -u "$reader" child_record || exit 78
+[[ $child_record == "ACK $child $nonce $decision" ]] || exit 78
+completion=0
+wait "$child" || completion=$?
+[[ $completion == "$expected" && ! -e /proc/$child/stat ]] || exit 78
+reaped=$child
+child=
+if [[ $shell_exit == 21 ]]; then
+  printf 'REFUSED %s %s %s %s\n' "$$" "$reaped" "$nonce" "$completion"
+else
+  printf 'REAPED %s %s %s %s %s\n' "$$" "$reaped" "$nonce" "$decision" "$completion"
+fi
+exit "$shell_exit"
+"""
+_BACKGROUND_CMD = ["--noprofile", "--norc", "-c", _BACKGROUND_SCRIPT]
+_BACKGROUND_CASES = {
+    "background_wait": ("WAIT", "completed", 0, 0),
+    "background_cancel": ("CANCEL", "cooperatively_cancelled", 23, 0),
+    "background_refused": ("OTHER", "invalid_refused", 23, 21),
+}
 _SOCKET = "/var/run/docker.sock"
 _BINDING = "pty-binding.json"
 _NAME = re.compile(r"xenteck-pty-[0-9a-f]{32}")
 _IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
 
 
-def _create(base, name, image):
+def _create(base, name, image, *, background=False):
     if not _NAME.fullmatch(name) or not re.fullmatch(_IMAGE, image):
         raise ValueError("expected a generated PTY name and pinned preloaded Python image")
     env = [part for key, val in _ENV.items() for part in ("--env", f"{key}={val}")]
@@ -60,10 +131,10 @@ def _create(base, name, image):
             "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=128m", "--memory-swap=128m",
             "--cpus=0.5", "--user=65534:65534", "--log-driver=none", "--no-healthcheck",
             "--ulimit", "cpu=10:11", "--ulimit", "nofile=128:128", "--ulimit", "core=0:0",
-            "--workdir=/", "--entrypoint=/bin/bash", *env, image, *_CMD]
+            "--workdir=/", "--entrypoint=/bin/bash", *env, image, *(_BACKGROUND_CMD if background else _CMD)]
 
 
-def _verified(doc, identity, name, image, *, completed=False):
+def _verified(doc, identity, name, image, *, completed=False, background=False):
     try:
         host, config, state = (doc[k] for k in ("HostConfig", "Config", "State"))
         env_list = config["Env"]
@@ -77,7 +148,7 @@ def _verified(doc, identity, name, image, *, completed=False):
                 and not doc["Mounts"] and not any(config.get(k) for k in ("Volumes", "ExposedPorts"))
                 and config["Tty"] is True and config["OpenStdin"] is True and config["StdinOnce"] is True
                 and config["User"] == "65534:65534" and config["WorkingDir"] == "/"
-                and config["Entrypoint"] == _ENTRY and config["Cmd"] == _CMD
+                and config["Entrypoint"] == _ENTRY and config["Cmd"] == (_BACKGROUND_CMD if background else _CMD)
                 and config["Labels"].get("org.xenteck.purpose") == "terminal-pty-fixture"
                 and host["NetworkMode"] == "none" and host["IpcMode"] == "none" and host["ReadonlyRootfs"] is True
                 and host["Privileged"] is False and host["CapDrop"] == ["ALL"]
@@ -195,6 +266,33 @@ async def _exchange(terminal, scenario, first, second, observe=None):
     return summary
 
 
+async def _background_exchange(terminal, scenario, nonce, challenge):
+    decision, outcome, child_code, shell_code = _BACKGROUND_CASES[scenario]
+    if (not re.fullmatch(r"[A-F0-9]{10}", nonce) or not re.fullmatch(r"[A-F0-9]{10}", challenge)
+            or nonce == challenge):
+        raise ValueError("background PTY requires independent generated tokens")
+    ready = re.fullmatch(r"READY ([1-9][0-9]{0,8})", await terminal.line())
+    if not ready:
+        raise SandboxUnavailable("background PTY could not verify the owner")
+    owner = ready[1]
+    await terminal.send(nonce.encode("ascii") + b"\n")
+    bg = re.fullmatch(rf"BACKGROUND {owner} ([1-9][0-9]{{0,8}}) {nonce}", await terminal.line())
+    if not bg or bg[1] == owner:
+        raise SandboxUnavailable("background PTY could not verify the separate child handshake")
+    child = bg[1]
+    await terminal.send(challenge.encode("ascii") + b"\n")
+    if await terminal.line() != f"FOREGROUND {owner} {child} {nonce} {challenge}":
+        raise SandboxUnavailable("background PTY did not respond while the exact child was active")
+    await terminal.send(decision.encode("ascii") + b"\n")
+    expected = (f"REFUSED {owner} {child} {nonce} {child_code}" if shell_code
+                else f"REAPED {owner} {child} {nonce} {decision} {child_code}")
+    if await terminal.line() != expected:
+        raise SandboxUnavailable("background PTY could not verify exact owner reaping")
+    await terminal.finish()
+    return {"outcome": outcome, "foreground_while_child_active": True, "child_exit_code": child_code,
+            "child_reaped": True, "pty_exit_code": shell_code}
+
+
 async def _attached(base, identity, scenario, observe=None):
     first, second = uuid4().hex[:10].upper(), uuid4().hex[:10].upper()
     master, slave = pty.openpty()
@@ -206,7 +304,12 @@ async def _attached(base, identity, scenario, observe=None):
                                                     env={}, stdin=slave, stdout=slave, stderr=slave)
         os.close(slave)
         slave = None
-        summary = await _exchange(_Terminal(master), scenario, first, second, observe)
+        if scenario in _BACKGROUND_CASES:
+            while second == first:
+                second = uuid4().hex[:10].upper()
+            summary = await _background_exchange(_Terminal(master), scenario, first, second)
+        else:
+            summary = await _exchange(_Terminal(master), scenario, first, second, observe)
         if scenario != "deadline":
             await proc.wait()
         return summary
@@ -301,6 +404,7 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     name = "xenteck-pty-" + uuid4().hex
     identity = None
     states = []
+    background = scenario in _BACKGROUND_CASES
 
     async def call(*arguments):
         if socket_identity(socket) != endpoint:
@@ -315,14 +419,14 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
 
     try:
         async with asyncio.timeout(12):
-            code, out = await call(*_create([], name, image))
+            code, out = await call(*_create([], name, image, background=background))
             if code or not re.fullmatch(rb"[0-9a-f]{64}", out.strip()):
                 raise SandboxUnavailable("Docker refused the pinned PTY container")
             identity = out.strip().decode("ascii")
             code, raw = await call("inspect", "--type=container", identity)
             if code:
                 raise SandboxUnavailable("Docker did not inspect the created PTY container")
-            _verified(_inspect_object(raw), identity, name, image_id)
+            _verified(_inspect_object(raw), identity, name, image_id, background=background)
             if observation_dir is not None:
                 _write(observation_dir, _BINDING, {"name": name, "container_id": identity,
                                                   "image_id": image_id, "endpoint_sha256": endpoint})
@@ -335,11 +439,11 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
                 if code:
                     raise SandboxUnavailable("Docker did not inspect the completed PTY container")
                 observed = _inspect_object(raw)
-                _verified(observed, identity, name, image_id, completed=True)
+                _verified(observed, identity, name, image_id, completed=True, background=background)
                 status = observed["State"]
-                if (status.get("Status"), status.get("ExitCode")) != (
-                    "exited", {"two_turns": 0, "eof": 20, "invalid": 21}[scenario]
-                ):
+                exit_code = (_BACKGROUND_CASES[scenario][3] if background
+                             else {"two_turns": 0, "eof": 20, "invalid": 21}[scenario])
+                if (status.get("Status"), status.get("ExitCode")) != ("exited", exit_code):
                     raise SandboxUnavailable("Docker reported an unexpected PTY exit")
                 if observation_dir is not None:
                     await observe("exited")
@@ -348,10 +452,15 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     finally:
         try:
             async with asyncio.timeout(5):
-                await call("rm", "--force", identity or name)
-                code, remaining = await call("ps", "--all", "--quiet", "--filter", f"name=^/{name}$")
-                if code or remaining.strip():
-                    raise SandboxUnavailable("could not verify disposable PTY container removal")
+                if identity or not background:
+                    await call("rm", "--force", identity or name)
+                subjects = [f"name=^/{name}$"]
+                if background and identity:
+                    subjects.append(f"id={identity}")
+                for subject in subjects:
+                    code, remaining = await call("ps", "--all", "--quiet", "--filter", subject)
+                    if code or remaining.strip():
+                        raise SandboxUnavailable("could not verify disposable PTY container removal")
         except TimeoutError:
             raise SandboxUnavailable("could not verify disposable PTY container removal before deadline") from None
     if observation_dir is not None:
@@ -363,11 +472,13 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     return result
 
 
-async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False, evidence_directory=None):
+async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False, evidence_directory=None, background_jobs=False):
     if not re.fullmatch(_IMAGE, image) or not Path(executable).is_absolute() or not Path(socket).is_absolute():
         raise ValueError("use a locally preloaded digest-pinned Python image and absolute Docker paths")
     if evidence_directory is not None:
         observe_lifecycle = True
+    if background_jobs and (observe_lifecycle or socket != _SOCKET):
+        raise ValueError("background fixtures use only the standard Docker socket and no external observer")
     if observe_lifecycle and socket != _SOCKET:
         raise ValueError("the separate observer only uses the standard local Docker socket")
     try:
@@ -382,14 +493,15 @@ async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False,
         if code or not _IMAGE_ID.fullmatch(image_id):
             raise SandboxUnavailable("approved Python image is not available locally")
         cases = {}
-        for scenario in _CASES:
+        for scenario in (_BACKGROUND_CASES if background_jobs else _CASES):
             if observe_lifecycle and scenario == "two_turns":
                 with tempfile.TemporaryDirectory(prefix="xenteck-pty-binding-") as private:
                     evidence = LifecycleEvidence(evidence_directory) if evidence_directory is not None else None
                     cases[scenario] = await _rehearse(base, socket, endpoint, image, image_id, scenario, Path(private), evidence)
             else:
                 cases[scenario] = await _rehearse(base, socket, endpoint, image, image_id, scenario)
-    return {"status": "isolated_bash_pty_fixture", "cases": cases, "operator_shell_enabled": False}
+    status = "isolated_bash_background_fixture" if background_jobs else "isolated_bash_pty_fixture"
+    return {"status": status, "cases": cases, "operator_shell_enabled": False}
 
 
 def main(argv=None):
@@ -400,7 +512,10 @@ def main(argv=None):
     mode.add_argument("--read-evidence", help="Reopen historical PTY evidence without Docker")
     parser.add_argument("--evidence-directory", help="Write two-turn evidence to a fresh directory inside a private parent")
     parser.add_argument("--observe-lifecycle", action="store_true", help="Use a separate read-only fixture observer")
+    parser.add_argument("--background-jobs", action="store_true", help="Run only the three fixed background PTY cases")
     args = parser.parse_args(argv)
+    if args.background_jobs and (not args.image or args.observe_lifecycle or args.evidence_directory is not None):
+        parser.error("--background-jobs requires --image and is separate from lifecycle observation")
     if (args.observe_lifecycle or args.evidence_directory is not None) and not args.image:
         parser.error("--observe-lifecycle and --evidence-directory require --image")
     if args.read_evidence:
@@ -416,7 +531,7 @@ def main(argv=None):
     try:
         result = ({"observed": asyncio.run(observe_session(args.observe_session, docker))}
                   if args.observe_session else asyncio.run(qualify(args.image, docker, observe_lifecycle=args.observe_lifecycle,
-                                       evidence_directory=args.evidence_directory)))
+                                       evidence_directory=args.evidence_directory, background_jobs=args.background_jobs)))
     except (SandboxUnavailable, OSError, TimeoutError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result, sort_keys=True))

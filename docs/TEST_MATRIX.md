@@ -638,3 +638,16 @@ and drift after start. A separate opt-in real Docker test prints only the
 verified identity model before the execution/cleanup test. Eight local
 controls and two opt-in backend cases total; the new draft still needs
 real backend confirmation.
+
+**Linux PowerShell Core:** exact push 47510601545 passed all five jobs.
+Sandbox 145644738057 recorded containerd manifest identity and both
+actual fixed PowerShell outcomes with isolation and cleanup, plus all
+eight local controls. No Windows claims.
+
+**X01 Bash background PTY:** four new local controls validate exact
+selection, same owner/child/token framing, no early or spoofed completion,
+and no observer or nonstandard socket in the background mode. The
+sandbox test must confirm real live foreground response while a child is
+active, exit 0 or cooperative exit 23 as applicable, refusal exit 21,
+exact reaping and both name/ID cleanup. Existing four PTY scenarios and
+independent historical observer are unchanged.

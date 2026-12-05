@@ -437,3 +437,13 @@ Linux amd64 platform. Bind the observed identity model to container
 inspection before start and after exit. The known source model is not
 itself proof of which Docker store CI uses; the separate preflight test
 now records that model without exposing full engine metadata.
+
+### Exercise a session-owned background job before exposing a job manager
+
+Keep the existing four PTY scenarios unchanged. In a separate opt-in
+scenario family, a fixed Bash coprocess acknowledges readiness over a
+private pipe and cannot finish until the same owner sends its embedded
+completion or cancellation record (or the watchdog expires). Require a
+second foreground response while the exact child remains active and reap
+that child locally before successful completion. A private protocol
+witness is not a public PID/signal or attach API.

@@ -165,3 +165,18 @@ xenteck powershell-rehearsal --image "$image"
 This is Linux PowerShell Core 7.6.10, not native Windows PowerShell,
 an interactive terminal or a generalized script runner. Microsoft
 [documents PowerShell in its .NET SDK images](https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-in-docker?view=powershell-7.6).
+
+### Qualify background work in a Bash terminal
+
+With the same preloaded, digest-pinned Python image used by the Bash PTY
+fixture, run:
+
+```sh
+python -m xenteck.pty_rehearsal --image "$XENTECK_TEST_SANDBOX_IMAGE" --background-jobs
+```
+
+The terminal remains responsive while a fixed worker is active. Three
+separate disposable sessions check normal completion, cooperative
+cancellation and refusal of an unsupported request. The same owner
+reaps the child and Docker cleanup is checked before returning evidence.
+This does not expose a general shell, child PID controls, or reattach.

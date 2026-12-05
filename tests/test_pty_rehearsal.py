@@ -14,7 +14,8 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from xenteck.pty_rehearsal import (
-    _BINDING, _CMD, _ENV, _MEMORY, _Terminal, _create, _exchange, _verified, observe_session,
+    _BACKGROUND_CMD, _BINDING, _CMD, _ENV, _MEMORY, _Terminal, _background_exchange, _create, _exchange,
+    _verified, observe_session,
 )
 from xenteck.sandbox import SandboxUnavailable
 
@@ -236,3 +237,114 @@ class DockerPTY(unittest.TestCase):
         print("Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers")
         print("Independent PTY observer verified created, running, exited and not listed without process control")
         print("Independent process reopened the private two-turn PTY lifecycle evidence after cleanup")
+
+
+class BackgroundPTYFlow(unittest.IsolatedAsyncioTestCase):
+    NONCE = "A0A0A0A0A0"
+    CHALLENGE = "B1B1B1B1B1"
+
+    def connection(self, final, *, changes=None):
+        # Each awaited record is bound to exactly the prior owner input.
+        planned = [(None, "READY 7"), (self.NONCE, f"BACKGROUND 7 8 {self.NONCE}"),
+                   (self.CHALLENGE, f"FOREGROUND 7 8 {self.NONCE} {self.CHALLENGE}"), final]
+        if changes:
+            for index, line in changes.items():
+                planned[index] = (planned[index][0], line)
+        check = self
+
+        class Connection:
+            def __init__(self):
+                self.previous, self.reads, self.finished = None, 0, False
+
+            async def line(self):
+                expect, response = planned[self.reads]
+                check.assertEqual(self.previous, expect)
+                self.reads += 1
+                return response
+
+            async def send(self, data):
+                self.previous = data.decode("ascii").removesuffix("\n")
+
+            async def finish(self):
+                check.assertEqual(self.reads, len(planned))
+                self.finished = True
+
+        return Connection()
+
+    async def test_closed_background_protocol_completes_cancels_or_refuses(self):
+        for case, action, outcome, child_code, shell_code in (
+            ("background_wait", "WAIT", "completed", 0, 0),
+            ("background_cancel", "CANCEL", "cooperatively_cancelled", 23, 0),
+            ("background_refused", "OTHER", "invalid_refused", 23, 21),
+        ):
+            with self.subTest(case=case):
+                last = (f"REFUSED 7 8 {self.NONCE} 23" if shell_code
+                        else f"REAPED 7 8 {self.NONCE} {action} {child_code}")
+                conn = self.connection((action, last))
+                report = await _background_exchange(conn, case, self.NONCE, self.CHALLENGE)
+                self.assertTrue(conn.finished)
+                self.assertEqual(report, {"outcome": outcome, "foreground_while_child_active": True,
+                                          "child_exit_code": child_code, "child_reaped": True,
+                                          "pty_exit_code": shell_code})
+
+    async def test_crossed_sessions_changed_child_or_missing_reap_are_refused(self):
+        last = ("WAIT", f"REAPED 7 8 {self.NONCE} WAIT 0")
+        for changes, expected in (
+            ({1: f"BACKGROUND 7 7 {self.NONCE}"}, "child handshake"),
+            ({1: f"BACKGROUND 7 8 {self.CHALLENGE}"}, "child handshake"),
+            ({2: f"FOREGROUND 9 8 {self.NONCE} {self.CHALLENGE}"}, "exact child"),
+            ({2: f"FOREGROUND 7 9 {self.NONCE} {self.CHALLENGE}"}, "exact child"),
+            ({3: f"REAPED 7 8 {self.NONCE} WAIT 23"}, "owner reaping"),
+            ({3: f"REAPED 7 8 {self.NONCE} CANCEL 0"}, "owner reaping"),
+        ):
+            with self.subTest(changes=changes):
+                conn = self.connection(last, changes=changes)
+                with self.assertRaisesRegex(SandboxUnavailable, expected):
+                    await _background_exchange(conn, "background_wait", self.NONCE, self.CHALLENGE)
+                self.assertFalse(conn.finished)
+        dup = self.connection(last)
+        with self.assertRaises(ValueError):
+            await _background_exchange(dup, "background_wait", self.NONCE, self.NONCE)
+        self.assertEqual(dup.reads, 0)
+
+    async def test_closed_launch_adds_no_mount_or_process_control_authority(self):
+        self.assertEqual(_create([], NAME, IMAGE, background=True)[:-4],
+                         _create([], NAME, IMAGE)[:-4])
+        doc = inspection_doc()
+        doc["Config"]["Cmd"] = _BACKGROUND_CMD
+        _verified(doc, IDENTITY, NAME, IMAGE_ID, background=True)
+        with self.assertRaises(SandboxUnavailable):
+            _verified(doc, IDENTITY, NAME, IMAGE_ID)
+        doc["HostConfig"]["PidMode"] = "host"
+        with self.assertRaises(SandboxUnavailable):
+            _verified(doc, IDENTITY, NAME, IMAGE_ID, background=True)
+
+    async def test_background_mode_does_not_bind_to_saved_lifecycle_or_other_socket(self):
+        from xenteck.pty_rehearsal import qualify
+        with patch("xenteck.pty_rehearsal.socket_identity") as peek:
+            for kwargs in ({"observe_lifecycle": True}, {"evidence_directory": "/should-not-write"},
+                           {"socket": "/not/the/standard/docker.sock"}):
+                with self.assertRaises(ValueError):
+                    await qualify(IMAGE, "/usr/bin/docker", background_jobs=True, **kwargs)
+            peek.assert_not_called()
+
+
+@unittest.skipUnless(LIVE, "requires real pinned Docker and Bash")
+class DockerBackgroundPTY(unittest.TestCase):
+    def test_real_owner_session_runs_while_child_is_active_and_reaps_exact_worker(self):
+        self.assertTrue(shutil.which("docker"))
+        result = subprocess.run([sys.executable, "-m", "xenteck.pty_rehearsal", "--image", LIVE,
+                                 "--background-jobs"], capture_output=True, text=True, timeout=65)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        shared = {"foreground_while_child_active": True, "child_reaped": True, "container_removed": True}
+        self.assertEqual(json.loads(result.stdout), {
+            "status": "isolated_bash_background_fixture", "operator_shell_enabled": False,
+            "cases": {
+                "background_wait": shared | {"outcome": "completed", "child_exit_code": 0, "pty_exit_code": 0},
+                "background_cancel": shared | {"outcome": "cooperatively_cancelled", "child_exit_code": 23,
+                                               "pty_exit_code": 0},
+                "background_refused": shared | {"outcome": "invalid_refused", "child_exit_code": 23,
+                                                "pty_exit_code": 21},
+            },
+        })
+        print("Real isolated Bash PTY responded with a child active, then waited, cancelled and refused with exact reaping")

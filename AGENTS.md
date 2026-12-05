@@ -146,3 +146,5 @@ CI log diagnosis is an explicit private offline review. Never surface raw captur
 Keep the PowerShell Core qualification fixture-only: use the exact Microsoft Linux manifest and image identity, the two baked scripts, and the inspected networkless Docker policy. Never treat its outcome as permission to run caller scripts or as native Windows acceptance.
 
 For the pinned PowerShell image, verify the Docker identity model explicitly: classic config digest or exact containerd manifest descriptor. In either case the registry digest, platform and container identity must stay pinned.
+
+Run background PTY qualification only with the fixed generated child and private pipe controls inside the inspected fixture. Never accept commands, PIDs, arbitrary terminal bytes or signals from an operator session through this path.

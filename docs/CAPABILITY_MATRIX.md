@@ -105,3 +105,13 @@ operator scripts, and native Windows execution remain unverified.
 all six offline CI-log tests. The real dependency-bound Docker project
 and standalone wheel proof passed again; neither enables general project
 installation.
+
+- **Integration-tested Linux PowerShell Core:** exact sandbox job
+  145644738057 observed the pinned containerd manifest, structured
+  pipeline result, stopping error, kernel nonroot/isolation state and
+  cleanup. No native Windows or general script execution claim.
+- **Fixture-tested Bash background jobs:** isolated opt-in terminal
+  protocol with foreground work during a fixed child, normal owner
+  completion, cooperative cancellation, and unsupported request refusal.
+  Actual Docker execution awaits exact CI. Detached production jobs,
+  general process management, and reconnect remain open.
