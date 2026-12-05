@@ -142,3 +142,9 @@ installation.
   opt-in visibility, real private SQLite inspection, no implicit reads,
   redaction, changed selection, partial results and replaced/missing
   stores. It is nonauthorizing and does not add a PostgreSQL panel.
+
+- **Integration-tested bounded local document retrieval:** an explicitly
+  enrolled IPv4 loopback source, one anonymous GET, independent body
+  hash, no-overwrite private capture and a separate offline recheck.
+  A real bounded socket witness passed locally; exact draft CI is
+  pending. No public URL fetch, browser download, or agent tool is added.

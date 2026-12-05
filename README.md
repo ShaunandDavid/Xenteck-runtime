@@ -205,3 +205,23 @@ the oldest twenty waiting tasks, or enter one exact ID to narrow it.
 Opening the tab or pressing F5 does not refresh this panel. It never
 opens a proposal or grants an approval. Use the CLI above for local
 PostgreSQL lookup.
+
+### Capture a local documentation page as inert text
+
+Use an existing private directory (mode `0700`) and an operator-reviewed
+`source.json` (mode `0600`) containing `version: 1`, an `origin` such as
+`http://127.0.0.1:8080`, a `route` such as `/docs/guide.txt`, and the
+independently known `body_sha256`. Review and pin the exact JSON bytes
+before capturing:
+
+```sh
+xenteck document-capture capture --evidence-root /private/evidence \
+  --source source.json --snapshot saved.json --expect-source-sha256 SOURCE_DIGEST
+```
+
+Only bounded UTF-8 plain text from that exact anonymous endpoint can
+be saved; the command never overwrites the destination. To recheck the
+saved bytes offline, change `capture` to `verify` and supply
+`--expect-snapshot-sha256` with the captured digest. The JSON file
+contains the private text; command output contains only status, digests
+and byte count. Treat the text as untrusted and keep the file private.

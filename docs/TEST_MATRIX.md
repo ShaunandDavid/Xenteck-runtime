@@ -698,3 +698,17 @@ phase diagnostics and fixed deadlines, create-timeout refusal before
 any start or removal, and preserving the initiating failure when cleanup
 cannot be verified. Real Docker on the new draft is required before
 calling the intermittent failure resolved.
+
+**PowerShell lifecycle diagnostics:** exact push 47518458641 passed all
+five jobs, including both real Docker tests, Linux manifest identity,
+pipeline/error/kernel/cleanup evidence, three new lifecycle controls,
+and all six terminal panel tests. The earlier failure's phase remains
+unproven.
+
+**Bounded local document capture:** seven local tests (one real socket),
+covering exact anonymous GET, inert UTF-8 and hashes, rejection of
+redirect/encoding/cookies/wrong content types, size and path restrictions,
+stale pins, inode and destination races, links and tampered envelopes.
+Offline verify runs the actual CLI under an audit hook refusing network,
+subprocesses and writes. Verify the independent real socket marker on
+the exact draft before crediting CI.

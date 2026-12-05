@@ -387,3 +387,11 @@ PowerShell Docker phase errors contain only fixed labels and bounded
 status text. A create timeout gives the owning process no new container
 ID and does not authorize start or removal. If cleanup cannot be
 verified, report it without disclosing client output or raw identities.
+
+Local document capture accepts only one pinned private enrollment
+and one scripted anonymous GET to a literal IPv4 loopback `/docs/`
+route. It does not follow links, redirects or content encodings, use
+environment proxies or carry cookies. It rechecks the enrollment and
+private directory before atomic no-overwrite publication. Offline verify
+never opens a socket or prints raw content. Neither hashes nor a matching
+snapshot grant execution, approval or further retrieval.

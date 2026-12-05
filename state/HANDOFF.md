@@ -294,3 +294,7 @@ Exact push 47515190598 confirmed six SQLite and four native PostgreSQL private l
 ## PowerShell lifecycle diagnostic checkpoint
 
 All six terminal pending review tests passed on exact push 47517046676. Its separate sandbox PowerShell test failed after manifest preflight without identifying the Docker phase. Added closed phase diagnostics, extended only the bounded container-create budget, and preserved existing isolation and cleanup requirements. Verify real sandbox before advancing document retrieval.
+
+## Bounded local document capture
+
+Exact push 47518458641 confirmed both real PowerShell witnesses and all six terminal panel cases. This draft adds pinned anonymous local document retrieval with an inert private snapshot and separate read-only offline verification. Seven focused tests include the actual loopback CLI. Verify the exact real CI marker; public endpoints, agent integration and release authority are unchanged.

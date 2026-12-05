@@ -483,3 +483,12 @@ from its preloaded image, but retain the twenty-five-second attach budget
 and existing worker/resource bounds. Do not retry, substitute an image
 or take control of an unverified container. Treat the original failing
 phase as unknown until measured.
+
+### Capture inert, exact local documentation bytes separately from browsing
+
+Keep the document command operator-only and require independent source
+metadata and body pins. Store a single bounded private JSON envelope
+with origin metadata represented by its digest. Link it into the
+explicit private directory without replacing an existing file. An
+independent offline read can compare the source, body and snapshot
+digests, not authenticate the origin or authorize another request.

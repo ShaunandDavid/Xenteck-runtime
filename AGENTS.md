@@ -156,3 +156,5 @@ Pending review lookup is a private operator observation for one explicit workspa
 The opt-in terminal Pending review panel may inspect only the pinned SQLite store and original workspace after an explicit Inspect click. Do not add implicit reads, proposal rendering, approval/resume actions or raw errors to this view.
 
 PowerShell Docker fixture failure reports may include only fixed phase names and bounded diagnostics. A timeout before receiving a verified container ID never authorizes a start or removal.
+
+Document capture is an explicit operator-only anonymous GET to an enrolled literal IPv4 loopback documentation route. Never follow links or redirects, expose raw content in a summary, allow network expansion, or treat byte verification as authority.

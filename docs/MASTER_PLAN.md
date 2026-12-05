@@ -304,3 +304,5 @@ Add an operator-only local pending approval discovery surface: bounded exact wor
 X11 adds optional local terminal visibility for pending approval metadata. Use the same exact read-only workspace snapshot as the CLI; no terminal control in the new panel grants or resumes work. The signed review path and production Vault requirements remain separate.
 
 Maintain bounded PowerShell backend diagnostics separately from the fixture execution policy. Do not credit a recurring real backend witness until it passes the exact draft checks.
+
+X07 adds a deliberate operator-only, independently pinned local text retrieval and private no-overwrite capture. Offline verification proves byte equality, not source identity or execution authority. Public provider fetch remains separate.
