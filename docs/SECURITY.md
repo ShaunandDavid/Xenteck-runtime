@@ -510,3 +510,10 @@ to the pinned private record directory. The reader rejects replaced directories
 and observed file entries that change. Stored observations and the fixed result
 are historical fixture claims, not current status, cryptographic attestation,
 process identity, or authority to attach, send input, or start another run.
+
+Paired PTY rehearsal uses exactly two generated fixture members on the
+standard local Docker socket and cannot combine with other modes. Names,
+container IDs and slot-specific input values remain internal. A member gets
+no cleanup-by-ID operation before its own inspected identity and policy have
+been bound. A paired result requires both scoped cleanup checks, and cannot
+authorize general process management.

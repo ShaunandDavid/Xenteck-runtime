@@ -847,3 +847,9 @@ Exact 47569068657 passed all five jobs, including the three stabilized workflow 
 Exact 47572552165 passed all five jobs and nine focused terminal repository cases. Five offline input review tests cover a reopened real CLI, pinned selection and private path refusal, loose test layout, dynamic/unresolved/frontier outcomes, metadata-only output and recipe/checkout invariance without any subprocess or import. Dedicated exact CI witness pending.
 
 - Terminal Bash history: real Textual keyboard selection and explicit read; distinguish partial and finished observations, verify no task or file changes, no process/network call, replaced directory and nonprivate record refusals, stale result discarded on navigation. Existing independent CLI reader cases still check crossed/stale evidence and exact ordered prefix.
+
+- Fixed Bash pair: two independent terminal streams must reach an inspected
+  running barrier before sending the second record. Local test doubles cover
+  overlap, crossed records, duplicate identity, incompatible modes, and
+  incomplete cleanup. The sandbox job requires a live pinned Docker pair
+  witness for independent completion, intentional refusal, and cleanup.

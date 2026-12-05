@@ -205,3 +205,7 @@ Recipe input review is operator-only. Require the original workspace, private sa
 
 Keep the terminal Bash history view bound to one private fixed rehearsal record.
 No implicit content reads, daemon query, arbitrary process selection or replay.
+
+Keep paired Bash rehearsal members fixed and temporarily isolated. Only
+claim overlap after the inspected running barrier and both cleanup checks;
+never use the pair to attach to caller processes or send caller commands.

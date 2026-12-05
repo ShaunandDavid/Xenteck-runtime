@@ -356,3 +356,7 @@ A private saved Python test recipe can be reviewed offline against bounded stati
 ### Operator review of saved Bash lifecycle evidence
 
 X05/X11: an explicit cockpit option reads one private fixed Bash rehearsal record offline. Task state, saved evidence, and process authority stay separate. Live multi-session qualification and independent release acceptance remain open.
+
+### Concurrent isolated terminal qualification
+
+X05: two fixed Bash fixture sessions rendezvous at an inspected running barrier. Closing each lane requires its own verified response, exit status, and absence. This does not enroll general terminal input or new execution backends.

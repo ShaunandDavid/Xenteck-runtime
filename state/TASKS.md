@@ -229,3 +229,7 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
 - X05/X11: expose saved fixed Bash lifecycle evidence in the terminal behind
   `--pty-history`. Done locally with explicit inspection and refusal tests.
   Live isolated multi-session process control and independent acceptance remain open.
+
+- X05: paired fixed Bash fixture implements overlapping disposable terminal
+  sessions, contrasting outcomes and independent cleanup. Local orchestration
+  tests passed; exact hosted Docker acceptance is tracked separately.

@@ -647,3 +647,8 @@ Reuse the exact project test path rules and bounded Python walk. Compare only in
   task views, but require separate opt-in and a deliberate read. Do not turn
   an offline evidence path into a general session selector, a broker tool, or
   a source of live controls. Pin metadata only on opening the cockpit.
+
+- Measure fixed Bash session overlap using a barrier after each verified first
+  reply and running-state check, rather than inferring concurrency from wall
+  time or launching an arbitrary command. Use contrasting terminal outcomes
+  and require separate teardown verification.

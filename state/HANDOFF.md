@@ -356,3 +356,7 @@ Exact predecessor 47572552165 passed all five jobs and the terminal committed-te
 ### Saved Bash lifecycle review
 
 The cockpit can inspect one private terminal rehearsal record after explicit selection. The seven focused checks cover the existing CLI and new Textual view. The preceding recipe input checkpoint passed exact CI 47574883156. Match new CI by exact push before calling this branch checkpoint integration-tested. No live process controls or native Windows acceptance.
+
+### Concurrent isolated Bash qualification
+
+The paired fixture verifies overlap, separate completion and refusal, and teardown. Local focused suite passed 15 with three live Docker skips. Match the exact new sandbox job before reporting real container evidence. Previous terminal history CI 47577307519 passed all five jobs. Live user sessions, Vault and independent release acceptance remain open.

@@ -189,3 +189,5 @@ installation.
 - **Integration-tested opt-in terminal committed text:** exact 47572552165 passed all five jobs and nine focused cases. **Fixture-tested offline recipe input review:** bounded static candidates may guide explicit Python recipe selection; no runtime coverage or completeness claim.
 
 - **Integration-tested offline recipe input review:** all five jobs passed on exact push 47574883156 and the five focused cases ran. **Fixture-tested terminal Bash history:** explicit, redacted review of a pinned fixed-rehearsal directory in Textual. Partial and owner-finished evidence are distinct; this is not live status, a reconnectable terminal, or native Windows acceptance.
+
+- **Integration-tested terminal Bash history:** exact CI 47577307519 passed all five jobs and four focused terminal cases. **Fixture-tested two-session Bash overlap:** separate terminal state, output and exit evidence with a real Docker qualification case; the opt-in case requires the pinned image in CI. General concurrent workspaces and user terminal control are not implied.

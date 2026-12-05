@@ -293,8 +293,8 @@ async def _background_exchange(terminal, scenario, nonce, challenge):
             "child_reaped": True, "pty_exit_code": shell_code}
 
 
-async def _attached(base, identity, scenario, observe=None):
-    first, second = uuid4().hex[:10].upper(), uuid4().hex[:10].upper()
+async def _attached(base, identity, scenario, observe=None, *, prefix=""):
+    first, second = (prefix + uuid4().hex[:10].upper() for _ in range(2))
     master, slave = pty.openpty()
     proc = None
     try:
@@ -400,9 +400,32 @@ async def _check_observer(directory, expected):
             await proc.wait()
 
 
-async def _rehearse(base, socket, endpoint, image, image_id, scenario, observation_dir=None, evidence=None):
+class _Pair:
+    """An in-memory rendezvous for the two fixed fixture members."""
+    def __init__(self):
+        self.identities = set()
+        self.running = set()
+        self.ready = asyncio.Event()
+
+    def claim(self, slot, identity):
+        if identity in self.identities or slot not in {"A", "B"}:
+            raise SandboxUnavailable("paired PTY identity is not independent")
+        self.identities.add(identity)
+
+    async def reached(self, slot):
+        if slot in self.running:
+            raise SandboxUnavailable("repeated paired PTY readiness")
+        self.running.add(slot)
+        if self.running == {"A", "B"}:
+            self.ready.set()
+        await self.ready.wait()
+
+
+async def _rehearse(base, socket, endpoint, image, image_id, scenario, observation_dir=None, evidence=None,
+                    *, pair=None, slot=""):
     name = "xenteck-pty-" + uuid4().hex
     identity = None
+    pair_verified = False
     states = []
     background = scenario in _BACKGROUND_CASES
 
@@ -417,6 +440,16 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
         if evidence is not None:
             evidence.observed(state)
 
+    async def overlap(state):
+        code, raw = await call("inspect", "--type=container", identity)
+        if code:
+            raise SandboxUnavailable("paired PTY was not inspectable at the barrier")
+        doc = _inspect_object(raw)
+        _verified(doc, identity, name, image_id, completed=True)
+        if state != "running" or doc["State"].get("Status") != "running" or doc["State"].get("Running") is not True:
+            raise SandboxUnavailable("paired PTY did not reach its running barrier")
+        await pair.reached(slot)
+
     try:
         async with asyncio.timeout(12):
             code, out = await call(*_create([], name, image, background=background))
@@ -427,13 +460,17 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
             if code:
                 raise SandboxUnavailable("Docker did not inspect the created PTY container")
             _verified(_inspect_object(raw), identity, name, image_id, background=background)
+            if pair is not None:
+                pair.claim(slot, identity)
+                pair_verified = True
             if observation_dir is not None:
                 _write(observation_dir, _BINDING, {"name": name, "container_id": identity,
                                                   "image_id": image_id, "endpoint_sha256": endpoint})
                 await observe("created")
             if socket_identity(socket) != endpoint:
                 raise SandboxUnavailable("local Docker socket changed before PTY attach")
-            summary = await _attached(base, identity, scenario, observe if observation_dir is not None else None)
+            callback = overlap if pair is not None else observe if observation_dir is not None else None
+            summary = await _attached(base, identity, scenario, callback, prefix=slot)
             if scenario != "deadline":
                 code, raw = await call("inspect", "--type=container", identity)
                 if code:
@@ -452,10 +489,13 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     finally:
         try:
             async with asyncio.timeout(5):
-                if identity or not background:
+                if pair is not None:
+                    if pair_verified:
+                        await call("rm", "--force", identity)
+                elif identity or not background:
                     await call("rm", "--force", identity or name)
                 subjects = [f"name=^/{name}$"]
-                if background and identity:
+                if (background and identity) or pair_verified:
                     subjects.append(f"id={identity}")
                 for subject in subjects:
                     code, remaining = await call("ps", "--all", "--quiet", "--filter", subject)
@@ -472,11 +512,27 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     return result
 
 
-async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False, evidence_directory=None, background_jobs=False):
+async def _qualify_pair(base, socket, endpoint, image, image_id):
+    pair = _Pair()
+    slots = {"A": "two_turns", "B": "invalid"}
+    # Let each member finish its own verified cleanup, even when the peer fails.
+    results = await asyncio.gather(*(
+        _rehearse(base, socket, endpoint, image, image_id, case, pair=pair, slot=slot)
+        for slot, case in slots.items()), return_exceptions=True)
+    if any(isinstance(result, BaseException) for result in results) or not pair.ready.is_set():
+        raise SandboxUnavailable("paired PTY overlap, outcomes or cleanup could not be verified")
+    return {"status": "isolated_bash_pty_pair_fixture", "overlap_verified": True,
+            "operator_shell_enabled": False, "cases": dict(zip(slots.values(), results, strict=True))}
+
+
+async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False, evidence_directory=None,
+                  background_jobs=False, paired_sessions=False):
     if not re.fullmatch(_IMAGE, image) or not Path(executable).is_absolute() or not Path(socket).is_absolute():
         raise ValueError("use a locally preloaded digest-pinned Python image and absolute Docker paths")
     if evidence_directory is not None:
         observe_lifecycle = True
+    if paired_sessions and (background_jobs or observe_lifecycle or socket != _SOCKET):
+        raise ValueError("paired fixtures use only the standard Docker socket and no other modes")
     if background_jobs and (observe_lifecycle or socket != _SOCKET):
         raise ValueError("background fixtures use only the standard Docker socket and no external observer")
     if observe_lifecycle and socket != _SOCKET:
@@ -492,6 +548,8 @@ async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False,
         image_id = raw.strip().decode("ascii", errors="replace")
         if code or not _IMAGE_ID.fullmatch(image_id):
             raise SandboxUnavailable("approved Python image is not available locally")
+        if paired_sessions:
+            return await _qualify_pair(base, socket, endpoint, image, image_id)
         cases = {}
         for scenario in (_BACKGROUND_CASES if background_jobs else _CASES):
             if observe_lifecycle and scenario == "two_turns":
@@ -513,7 +571,11 @@ def main(argv=None):
     parser.add_argument("--evidence-directory", help="Write two-turn evidence to a fresh directory inside a private parent")
     parser.add_argument("--observe-lifecycle", action="store_true", help="Use a separate read-only fixture observer")
     parser.add_argument("--background-jobs", action="store_true", help="Run only the three fixed background PTY cases")
+    parser.add_argument("--paired-sessions", action="store_true", help="Run two fixed concurrent PTY fixtures")
     args = parser.parse_args(argv)
+    if args.paired_sessions and (not args.image or args.background_jobs or args.observe_lifecycle
+                                 or args.evidence_directory is not None):
+        parser.error("--paired-sessions requires --image and cannot be combined with other fixture modes")
     if args.background_jobs and (not args.image or args.observe_lifecycle or args.evidence_directory is not None):
         parser.error("--background-jobs requires --image and is separate from lifecycle observation")
     if (args.observe_lifecycle or args.evidence_directory is not None) and not args.image:
@@ -531,7 +593,8 @@ def main(argv=None):
     try:
         result = ({"observed": asyncio.run(observe_session(args.observe_session, docker))}
                   if args.observe_session else asyncio.run(qualify(args.image, docker, observe_lifecycle=args.observe_lifecycle,
-                                       evidence_directory=args.evidence_directory, background_jobs=args.background_jobs)))
+                                       evidence_directory=args.evidence_directory, background_jobs=args.background_jobs,
+                                       paired_sessions=args.paired_sessions)))
     except (SandboxUnavailable, OSError, TimeoutError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result, sort_keys=True))

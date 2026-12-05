@@ -508,3 +508,17 @@ A passing report requires all three typed outcomes and verified container remova
 The fixture changes no project or host packages, opens no registry, and takes
 no caller program, project path or wheel input. Its JSON records the observed
 child statuses and the fixed input hashes, not raw test or pip output.
+
+## Rehearse two isolated Bash sessions at once
+
+```bash
+PYTHONPATH=src python -m xenteck.pty_rehearsal --image "$local_python_digest" --paired-sessions
+```
+
+The pair uses the same fixed no-network, no-mount Bash script and pinned local
+Docker policy. Both members must acknowledge their own first input and be
+independently inspected as running before either receives its second input.
+One must return its original state and complete; the other must refuse the
+deliberate invalid input. Both exit codes and absence by name and ID must
+be observed before success. The JSON reports only these synthetic outcomes.
+It does not expose a shell, accept terminal text, or attach to user processes.
