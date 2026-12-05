@@ -196,3 +196,13 @@ temporary Docker client configuration and a bounded printable protocol rather
 than forwarding terminal control output. No workspace, credential, service,
 arbitrary input or code is exposed to the container. Cleanup checks are not
 proof against daemon failure, abrupt host termination or hostile workloads.
+
+A candidate move can rename only the one prepared regular file between its
+two reviewed relative paths inside a separate private disposable directory.
+Workspace/manifest and directory bindings, byte fingerprint, normalized mode,
+absence and a fresh direction-specific pin are checked. The kernel must supply
+atomic no-overwrite rename. Candidate locks coordinate these commands, not
+other processes with the operator's filesystem privileges; do not edit or
+mount over a candidate concurrently. A late sync or verification error requires
+reconciliation instead of automatic rollback. Pins are not signatures,
+release authorization or permission to alter the original checkout.

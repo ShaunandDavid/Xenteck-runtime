@@ -269,3 +269,12 @@ created identity/configuration before attaching. Send each generated record
 only after the preceding exact reply, then independently reconcile the exit
 and verify removal. Do not advertise a general shell or durable reconnection
 from the two-turn fixture.
+
+## Move only inside an explicitly prepared disposable candidate
+
+Stage the selected regular file before the move under an explicit option and
+bind the candidate, workspace, manifest and reviewed bytes. Reuse one atomic
+Linux no-overwrite rename for both directions, with new operation pins. Infer
+the current recoverable state from the two exact paths rather than maintaining
+a separate journal that could diverge across a crash. Do not infer authority
+from a pin, overwrite a collision, or apply to the project.

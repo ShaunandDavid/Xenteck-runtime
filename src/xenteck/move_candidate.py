@@ -46,7 +46,7 @@ def _verify_payload(staging, destination, report, data):
         raise ValueError("private staged bytes disagree with the exact move preview")
 
 
-def stage_move(workspace, source, destination, expected, output):
+def stage_move(workspace, source, destination, expected, output, *, before=False):
     """Publish a one-file candidate workspace, not a checkout or application."""
     if not isinstance(expected, str) or not _PIN.fullmatch(expected):
         raise ValueError("provide the reviewed lowercase move preview SHA-256")
@@ -64,12 +64,20 @@ def stage_move(workspace, source, destination, expected, output):
     try:
         staging = target / ".building"
         staging.mkdir(mode=0o700)
-        leaf = staging / destination
+        moved_path = source if before else destination
+        if before:
+            # Make each nested parent with an explicit private mode.
+            for path in (source, destination):
+                current = staging
+                for part in path.split("/")[:-1]:
+                    current = current / part
+                    current.mkdir(mode=0o700, exist_ok=True)
+        leaf = staging / moved_path
         leaf.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         if _digest(data) != report["source_sha256"]:
             raise ValueError("captured move content changed before staging")
         publish(leaf, data)
-        _verify_payload(staging, destination, report, data)
+        _verify_payload(staging, moved_path, report, data)
         # Reject checkout/absence drift while staging; the destination is not
         # reserved and the caller must still review any future apply operation.
         preview_move(workspace, source, destination, expected)
@@ -77,6 +85,17 @@ def stage_move(workspace, source, destination, expected, output):
                 or not _owns_reserved_directory(target, created)):
             raise ValueError("private candidate location changed during staging")
         result = report | {"status": "move_candidate_staged", "operation_applied": False}
+        if before:
+            leaf_info = leaf.stat(follow_symlinks=False)
+            result["status"] = "move_candidate_prepared"
+            result["transition"] = {
+                "version": 1,
+                "origin_sha256": _digest(workspace.identity().encode()),
+                "candidate": list(created),
+                "tree": list(_directory_identity(staging.stat(follow_symlinks=False))),
+                "file": list(_directory_identity(leaf_info)),
+                "file_mtime_ns": leaf_info.st_mtime_ns,
+            }
         manifest = (json.dumps(result, sort_keys=True, ensure_ascii=True) + "\n").encode("ascii")
         publish(target / "candidate.json", manifest)
         staging.rename(target / "workspace")

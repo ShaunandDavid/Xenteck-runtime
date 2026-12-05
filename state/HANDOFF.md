@@ -176,3 +176,13 @@ for same-process state, intentional refusals and cleanup; no local Docker
 is installed. Next: verify that exact push and advance an actual reviewed
 file operation in a separate disposable candidate rather than modifying an
 operator checkout.
+
+## Reviewed reversible candidate move
+
+Exact PTY CI 47465647896 passed all five jobs. Real Docker preserved same-Bash
+state over two separate data sends and proved the four fixture containers
+were removed. The new move path uses one disposable private copy, independent
+forward/reverse review, atomic no-overwrite rename, and post-operation
+reconciliation. Six real-filesystem cases pass locally; verify exact branch CI.
+Next: advance model-neutral vector retrieval for code without choosing or
+calling a real embedding model.

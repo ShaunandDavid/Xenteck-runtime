@@ -419,3 +419,13 @@ identity. The real Docker case is required in sandbox CI. It checks exact
 two-turn state in one Bash, EOF and invalid exits, a withheld-input deadline,
 and removal of the four containers. Docker is absent locally; local PTY tests
 do not count as isolated Bash evidence.
+
+## Candidate-only reversible move
+
+Six focused real-filesystem tests exercise independent CLI preparation,
+review, rename, reopen and reversal, byte/mode/inode evidence and unrelated
+file preservation. Controls cover stale pins, changed contents/mode, wrong
+workspace or candidate, symlinks/hardlinks, two competing clients, an injected
+destination race caught by the kernel, and a sync fault after rename reconciled
+by a separate verified reversal. These do not establish power-loss guarantees
+or authorize real checkout mutations.

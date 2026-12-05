@@ -207,3 +207,8 @@ X05 adds an exact fixed Bash terminal fixture in disposable Docker containers.
 It verifies a same-process two-turn data protocol, a deadline and clean exits
 without allowing arbitrary commands, host execution or project content.
 Reconnectable operator Bash and Windows acceptance remain open.
+
+X05 adds a prepared private candidate for one separately reviewed file move
+or reversal. It uses Linux atomic no-overwrite rename and checks the staged
+file and destination state. This does not allow moving files in an original
+checkout or grant general agent file authority.

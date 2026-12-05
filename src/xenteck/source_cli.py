@@ -1,4 +1,4 @@
-"""Direct operator access to read-only source navigation without a model or ledger."""
+"""Operator source navigation and isolated candidate operations without a model or ledger."""
 import argparse
 import asyncio
 import json
@@ -27,6 +27,11 @@ def main(argv=None):
     move_stage.add_argument("destination")
     move_stage.add_argument("--expect", required=True, help="Exact earlier move preview SHA-256")
     move_stage.add_argument("--output", required=True, help="Absolute fresh private candidate directory")
+    move_stage.add_argument("--before", action="store_true", help="Prepare an explicit reversible move candidate")
+    move_candidate = commands.add_parser("move-candidate", help="Review or enact one private candidate transition")
+    move_candidate.add_argument("candidate", help="Absolute prepared candidate directory")
+    move_candidate.add_argument("direction", choices=("forward", "reverse"))
+    move_candidate.add_argument("--expect", help="Enact only the exact candidate transition review SHA-256")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
     line = commands.add_parser("line", help="Read one complete line pinned to a source SHA-256")
@@ -58,7 +63,10 @@ def main(argv=None):
             result = preview_move(workspace, args.source, args.destination, args.expect)
         elif args.command == "move-stage":
             from .move_candidate import stage_move
-            result = stage_move(workspace, args.source, args.destination, args.expect, args.output)
+            result = stage_move(workspace, args.source, args.destination, args.expect, args.output, before=args.before)
+        elif args.command == "move-candidate":
+            from .move_transition import transition
+            result = transition(workspace, args.candidate, args.direction, args.expect)
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
         elif args.command == "line":

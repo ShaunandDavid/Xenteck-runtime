@@ -129,3 +129,34 @@ uv run --locked xenteck source --workspace ./project move-stage src/old.py src/n
 ```
 
 The output directory must be new, inside a private directory separate from the project. The candidate holds only `workspace/src/new.py` and a sibling metadata file, `candidate.json`. The copied bytes are checked against the exact preview and saved without execute permissions. Neither original path changes. This is not a complete checkout, a file move, or an authorization to apply one. Keep the candidate private; it contains the selected file's contents.
+
+### Perform or reverse the move in a disposable copy
+
+Use `move-stage --before` to prepare the reviewed bytes at the original relative
+path in a **new** private candidate rather than placing a static copy at the
+final path. It creates only the selected file and the two needed parent paths.
+The candidate file is normalized to mode 0600; nothing inherits executable
+permissions from the project.
+
+```bash
+uv run --locked xenteck source --workspace ./project move-stage src/old.py src/new.py \
+  --expect PREVIEW_SHA256 --output "$HOME/xenteck-candidates/move-002" --before
+uv run --locked xenteck source --workspace ./project move-candidate "$HOME/xenteck-candidates/move-002" forward
+# Use the candidate review_sha256 emitted by the previous command.
+uv run --locked xenteck source --workspace ./project move-candidate "$HOME/xenteck-candidates/move-002" forward \
+  --expect CANDIDATE_REVIEW_SHA256
+```
+
+To undo, review `reverse` for a fresh pin, then repeat `reverse --expect ...`.
+The candidate and original workspace identities and the exact staged bytes
+and mode are checked again. The original checkout is not modified or read for
+file content during this operation. The candidate is not a full checkout.
+Existing targets and unsupported filesystems fail without an overwrite fallback.
+
+Linux must support atomic `renameat2(RENAME_NOREPLACE)` on the candidate's
+filesystem. An advisory lock coordinates these operator commands; do not edit
+the candidate concurrently outside them. The rename is a single namespace
+operation, not a transaction with a separate audit database. If a late sync or
+verification fails, inspect both candidate paths and get a fresh review rather
+than replaying the old command. Keep private candidate contents off shared
+surfaces.
