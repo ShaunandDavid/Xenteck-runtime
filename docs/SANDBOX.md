@@ -296,3 +296,30 @@ From the trusted checkout on a disposable Linux Docker runner, use `uv run --loc
 Required sandbox CI runs a long-lived generated Python test in the existing networkless container. A separate process observes that exact bound container. A second client process writes a private request tied to the test run and snapshot, not a PID, container name, or arbitrary command. The owner handles cancellation, verifies removal through the existing runner, and records the result. A wrong snapshot causes no change, and a replay against the terminal receipt does nothing.
 
 This is a Linux fixture, not a cancellation command for operator projects. The later client cannot signal or stop a container. A recorded request is not a completed cancellation; the terminal receipt and removal checks are separate. There is no detached or restarted owner, remote operator, or general shell access.
+
+## Qualify a fixed Bash pseudo-terminal
+
+On Linux or WSL with an explicitly trusted local Docker daemon and the
+approved official Python image already pulled, provide its immutable
+`python@sha256:…` repository digest:
+
+```bash
+uv run --locked python -m xenteck.pty_rehearsal --image "$reviewed_local_image"
+```
+
+This is an isolated fixture, not an interactive operator shell. It creates
+a disposable Bash PTY per case, using a temporary empty Docker client
+configuration. It checks the exact container and image before attaching:
+non-root, read-only root, no network or IPC, no mounts, dropped capabilities,
+no new privileges and bounded resources. It uses a bounded fixed protocol
+and supplies only generated data, never command text. The Docker CLI is over
+a local Unix socket; that socket never enters a container.
+
+The first token is sent only after a Bash readiness record. The second is
+sent only after the same process acknowledges the first. The result observes
+both tokens in the same process, a separate EOF case, invalid-input refusal,
+and an input wait deadline. Each disposable container is removed and its
+absence checked. The report contains only outcome metadata, not raw terminal
+bytes. Treat daemon loss or abrupt host termination as a cleanup failure, not
+proof that containers stopped. General Bash, reconnectable operator sessions,
+Windows and project dependency installation remain separate release gates.

@@ -202,3 +202,8 @@ X07 adds explicit button activation for one trusted disposable local preview.
 It checks an exact native non-submit control and a newly visible cue without
 authorizing new requests during interaction. General and remote browsing, and
 independently verified containment for untrusted pages, remain open.
+
+X05 adds an exact fixed Bash terminal fixture in disposable Docker containers.
+It verifies a same-process two-turn data protocol, a deadline and clean exits
+without allowing arbitrary commands, host execution or project content.
+Reconnectable operator Bash and Windows acceptance remain open.

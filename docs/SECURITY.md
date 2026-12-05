@@ -188,3 +188,11 @@ stays sealed until browser shutdown. Flagged navigation, popups, file chooser,
 downloads, dialogs or WebSocket attempts prevent reporting success or publishing
 a screenshot. This is not prevention of arbitrary local page script effects or
 OS/process containment.
+
+The fixed Bash PTY fixture accepts only an approved, locally present immutable
+official Python image, a trusted Docker CLI and the local Unix daemon. Its
+generated records cannot become Bash commands. The host side uses an empty
+temporary Docker client configuration and a bounded printable protocol rather
+than forwarding terminal control output. No workspace, credential, service,
+arbitrary input or code is exposed to the container. Cleanup checks are not
+proof against daemon failure, abrupt host termination or hostile workloads.

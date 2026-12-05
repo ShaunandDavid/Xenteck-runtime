@@ -409,3 +409,13 @@ regressions remain separate.
   navigation, popups and WebSockets; a refused action does not write a PNG.
   Local download of the pinned browser was denied, so the real browser cases
   must be established by exact-head CI, not by mocked local tests.
+
+## Fixed isolated Bash PTY rehearsal
+
+Five local tests cover immutable Docker arguments, inspected boundary drift,
+real Linux pseudo-terminal framing without invoking a shell, unsupported input
+and control output, byte/trailing-data limits, and refusal of changed process
+identity. The real Docker case is required in sandbox CI. It checks exact
+two-turn state in one Bash, EOF and invalid exits, a withheld-input deadline,
+and removal of the four containers. Docker is absent locally; local PTY tests
+do not count as isolated Bash evidence.

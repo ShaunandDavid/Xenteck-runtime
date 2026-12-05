@@ -92,3 +92,5 @@ Reviewed skill task attachment is a scope-free simulation only. Keep the private
 Local plugin bundles are declarative operator data. Install only exact reviewed versions into a separate private store; never replace a release, select a default version, load executable code or infer new grants from package contents.
 
 Preview button activation is operator-only and for trusted disposable local pages. Use one exact native non-submit button and a new visible cue, and keep all request routing closed from the interaction baseline through browser shutdown.
+
+The Bash PTY rehearsal is a fixed networkless fixture. Pass only generated bounded records as data, verify container configuration and cleanup, and never turn the fixture into a host shell, agent command channel or general operator executor.

@@ -260,3 +260,12 @@ and any new request during the observation window, even an otherwise allowed
 GET. A fixed DOM activation witnesses a small UI transition without supplying
 script, choosing controls from page instructions or accepting the page as a
 security boundary.
+
+## A real PTY with a fixed data protocol
+
+Use the already vetted Python image family and disposable Docker isolation
+for a Bash PTY, with no host fallback, host mount or package install. Verify the
+created identity/configuration before attaching. Send each generated record
+only after the preceding exact reply, then independently reconcile the exit
+and verify removal. Do not advertise a general shell or durable reconnection
+from the two-turn fixture.

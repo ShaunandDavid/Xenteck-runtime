@@ -150,6 +150,9 @@ jobs:
           set -euo pipefail
           export XENTECK_TEST_SANDBOX_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
           PYTHONPATH=src python -m unittest discover -s tests -p test_sandbox.py -v
+          PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
+          grep -Fqx 'Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers' bash-pty.log
+          rm bash-pty.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_project_tests.py -v | tee python-test-qualification.log
           grep -Fqx 'Real Python streams matched durable passed/failed receipts; stale approval and crossed stream refused' python-test-qualification.log
           grep -Fqx 'Independent client observed and cancelled one exact Docker session; replay refused and cleanup verified' python-test-qualification.log

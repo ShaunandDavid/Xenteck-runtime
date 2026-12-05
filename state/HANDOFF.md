@@ -164,3 +164,15 @@ Chromium binary could not be installed locally (the official download was
 denied), so the required live automation and request observations must be
 verified in exact-head branch CI. Next: pursue a real persistent PTY fixture in
 the existing isolated execution backend, without host shell fallback.
+
+## Fixed isolated Bash PTY
+
+All five jobs of CI 47464035106 passed. Real Chromium observed a new cue
+after one explicit native button activation, refused unsafe controls and
+interaction requests, and passed the existing private capture regression.
+Five local PTY tests passed, including actual OS PTY framing, inspection
+drift and terminal-output limits. Real Docker has its own required CI step
+for same-process state, intentional refusals and cleanup; no local Docker
+is installed. Next: verify that exact push and advance an actual reviewed
+file operation in a separate disposable candidate rather than modifying an
+operator checkout.
