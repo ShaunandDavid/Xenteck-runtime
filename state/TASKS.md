@@ -155,3 +155,5 @@ X08/X11: Exact workflow progress CI 47495627540 passed all five jobs and native 
 X01/X11: Exact terminal Workflows CI 47497419301 passed all five jobs and three UI cases. Added a fixed offline Python wheel qualification with no host or project install path. Verify sandbox CI's real install, two refusals and cleanup before marking it integrated.
 
 X01/X05: Real offline wheel CI 47498731576 passed all five jobs and recorded actual install/import, both refusal modes and cleanup. Added a confined Python dependency declaration inventory and non-installable exact-pin preview. Verify exact draft CI; generalized project lock and isolated install are still open.
+
+X01/X05: Exact dependency inventory CI 47500108804 passed all five jobs and five CLI cases; real wheel evidence retained. Added paired local Python lock metadata comparison. Verify draft CI. General lock resolution, arbitrary artifact verification, and actual project dependency install remain separate.

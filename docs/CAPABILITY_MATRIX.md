@@ -80,3 +80,5 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested offline dependency setup:** one deterministic pure-Python wheel, exact SHA pin and closed Docker policy. Real install and two refusal cases must pass the sandbox CI fixture. Not a general package installer; project dependencies and package indexes remain unavailable.
 
 - **Integration-tested fixed wheel setup:** CI 47498731576 installed and imported the exact offline wheel in Docker, refused wrong hash and missing wheel, and verified cleanup. **Fixture-tested Python dependency inventory:** confined static declarations and exact-pin preview without executing or resolving. General lock resolution, project installs and external artifact access remain unavailable.
+
+- **Fixture-tested local Python lock metadata comparison:** paired manifest/lock digests, literal exact-runtime-pin comparison, and declared wheel hash counts without examining artifact bytes. No resolution or compatibility guarantees.

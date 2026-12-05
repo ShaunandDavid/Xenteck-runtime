@@ -389,3 +389,8 @@ wrong-hash and absent-wheel refusals before calling that fixture integrated.
 Keep dependency review separate from the isolated synthetic install proof.
 Inventory static declarations by group and compare exact manifest bytes, but
 do not evaluate markers or treat declared versions as a resolved lock.
+
+Compare Python lock metadata against declared exact runtime pins using a
+closed wheel-only pylock 1.0 subset. Preserve literal syntax distinctions,
+report unclassified records, and do not conflate a hash declaration with
+a verified wheel or an install decision.

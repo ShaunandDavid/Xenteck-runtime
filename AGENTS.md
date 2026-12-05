@@ -134,3 +134,5 @@ The terminal Workflows tab is opt-in and reads only on Inspect. Keep selection c
 Offline wheel qualification accepts only the committed inert package and exact reproducible SHA. Never accept a project dependency, external package source or host fallback through this fixture.
 
 Python dependency inventory is read-only. Parse only the chosen workspace's bounded pyproject.toml; never resolve declaration text, print private source references, or treat a pin preview as an install plan.
+
+Python lock review compares confined metadata and literal exact runtime pins only. Never follow artifact references, evaluate environment markers, infer transitive relationships, or grant install authority.

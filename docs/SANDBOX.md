@@ -397,3 +397,29 @@ multiple declared versions may come from separate optional groups and isn't
 necessarily a conflict. The preview reads no lockfile, verifies no artifact
 hashes, and confers no install authority. The reported SHA anchors exact
 manifest bytes. `--expect` refuses changed bytes without rendering a report.
+
+## Compare runtime pins with a local Python lock
+
+```bash
+uv run --locked xenteck dependency-lock-review --workspace ./project
+uv run --locked xenteck dependency-lock-review --workspace ./project \
+  --expect-manifest "$manifest_sha" --expect-lock "$lock_sha"
+```
+
+The command reads the workspace's regular root `pyproject.toml` and
+`pylock.toml`, rechecks the pair for changes, and returns both byte digests.
+Supply both expected digests to require the same reviewed bytes. It compares
+only declared exact runtime pins against a wheel-only subset of
+[PyPA pylock 1.0](https://packaging.python.org/en/latest/specifications/pylock-toml/).
+It supports one record per normalized name with bounded wheel descriptors and
+SHA-256, SHA-384 or SHA-512 hash fields. Multiple records for one name, source
+trees, source distributions and unsupported fields are refused rather than
+silently resolved. This is a review tool, not a full pylock validator.
+
+Matching is literal: `4` and `4.0` are reported as different text, not
+different resolved versions. The report distinguishes absent records and
+unclassified lock records; the latter could be transitive or optional. It
+does not evaluate markers, choose groups, or check environment applicability.
+A count of declared SHA-256 fields does not verify artifacts. The command
+never reads, fetches or prints artifact locations, creates a lock, or
+authorizes installation.

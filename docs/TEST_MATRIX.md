@@ -578,3 +578,9 @@ refusal and verified removal marker plus all five local controls. Dependency
 inventory adds five actual CLI cases for group and pin classification, redaction,
 exact recheck, audit-guarded offline reads, linked path and alias refusal,
 dynamic declarations and malformed or oversized dependency tables.
+
+Python dependency inventory exact push 47500108804 passed all five jobs and
+five CLI cases; the real Docker wheel marker also remained green. Five
+offline lock review cases check literal comparison, redaction and no artifact
+read, both byte pins, malformed and ambiguous lock refusal, unknown dynamic
+runtime, and linked or changing workspace inputs.

@@ -316,3 +316,8 @@ Dependency inventory returns bounded, normalized declaration metadata from
 one confined manifest. It omits raw URLs, source paths, marker expressions and
 arbitrary version labels. It has no resolver, package install, network, build
 backend invocation or new broker scope. The digest is a byte anchor only.
+
+The local lock comparison reads only the selected workspace's two root
+metadata files and rechecks both. It neither reads artifact locations nor
+returns raw paths, URLs, marker expressions or hash strings from lock entries.
+Manifest and lock digests bind bytes for review, not execution permissions.
