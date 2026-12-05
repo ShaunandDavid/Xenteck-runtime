@@ -760,3 +760,9 @@ They check malformed or ambiguous normalized and wire turns, detached argument
 bytes even when the provider reuses a dict, and exact approval, reopen and
 no replay for both fixture provider paths. The injected wire transport makes
 no live model request. Exact draft CI pending.
+
+**Local inference transport:** five real SQLite and loopback cases with a
+synthetic HTTP peer. It independently observes disconnect after user
+cancellation, either deadline and continued response bytes. Truncated fixed
+and chunked bodies and redirects dispatch nothing. Exact approval and resume
+pass on complete fixed and chunked bodies. Exact draft CI pending.

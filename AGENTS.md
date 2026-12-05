@@ -170,3 +170,5 @@ Release evidence review only reconciles pinned private fixture reports. Never in
 Keep first-run fixtures fixed and temporary under explicitly selected private local scratch. Verify real files and SQLite state separately from scripted answers; never use fixture approvals for an operator project.
 
 Validate each full provider turn before persisting a proposal. Keep normalized call arguments detached from provider-owned objects, test direct and simulated wire responses, and do not grant authority at the inference boundary.
+
+Test local inference transport only with a synthetic peer on literal loopback. Treat transport closure as distinct from model-server cancellation, and never commit a proposal from a partial HTTP body.

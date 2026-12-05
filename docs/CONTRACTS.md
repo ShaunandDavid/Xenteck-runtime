@@ -7,3 +7,10 @@
 - Every registered tool has a trusted scope, exact argument schema, risk disposition and timeout. Tool observations are bounded and are treated as data.
 - Task state, operation state, policy decision and approval consumption persist before executing irreversible effects. Current storage is SQLite, and the only enabled effect is an explicitly approved local file replacement.
 - Local MCP uses official SDK and operator-selected stdio command. Its narrow input schema is not advertised as support for every JSON Schema keyword.
+
+The explicitly enabled local adapter uses one anonymous POST to literal
+IPv4 loopback and a fixed route. Its request deadline covers connect through
+complete response, not only idle reads. Cancellation or deadline shuts down
+the socket even while the standard-library HTTP reader is busy. Fixed-length
+and chunked bodies are consumed before provider events are offered to the
+engine. This proves client closure, not that a server stopped generating.

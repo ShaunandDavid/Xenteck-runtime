@@ -318,3 +318,5 @@ The integrated release now has a read-only fixture evidence review command; hash
 First-run onboarding now has a no-service base CLI check for exact synthetic approval and denial, SQLite restore and scratch cleanup. This is neither the cross-process API rehearsal nor release acceptance.
 
 The direct and simulated wire providers now share validated whole-turn envelopes and detached bounded argument snapshots. This covers approval and reopen on SQLite, not model selection or model quality.
+
+Existing optional local inference now has an explicit client-side request deadline and cancellation through HTTP cleanup. Verified only with a synthetic loopback peer, not a running model or server generation cancellation.

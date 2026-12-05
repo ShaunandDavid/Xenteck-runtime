@@ -191,3 +191,5 @@ Exact 47526265719 passed all five jobs and the bounded Python walk. Added delibe
 Exact 47528198772 passed five jobs, guarded release-evidence review and retained native witnesses. Added a dependency-light first-run CLI with synthetic allow/deny and SQLite restore controls. Check exact CI; this is not cross-process, model or release acceptance.
 
 Exact 47530515622 passed five jobs, including the non-editable first-run CLI and guarded controls. Added the shared provider input boundary and strict parsing for the existing local adapter. Four synthetic SQLite cases passed; verify draft CI. No new connector, model or provider authority.
+
+Exact 47532593567 passed five jobs, including normalized provider tests. Demonstrated the prior transport retained its connection after cancel and accepted a complete-looking JSON frame in a truncated fixed-length body. Added owned shutdown, a total deadline and HTTP completeness checks. Verify five real local transport cases on exact CI; remote-server generation cancellation remains unverified.

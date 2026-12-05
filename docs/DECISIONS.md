@@ -537,3 +537,11 @@ batch. Reject malformed event envelopes and ambiguous wire JSON. Snapshot
 arguments before continuing the provider stream; the durable review is for
 that snapshot. Keep tool-specific validation in the broker and demonstrate
 compatibility with direct and wire fixtures, not a model download.
+
+## Own the local inference connection at the task boundary
+
+Keep the standard-library HTTP decoder and base install. Attach it to one
+explicit async loopback connection, retain a separately owned shutdown
+descriptor and enforce a total request deadline. Closing the task must also
+close the network path, even if the response body still has bytes outstanding.
+Apply provider validation only after the bounded HTTP body is complete.

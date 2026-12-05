@@ -318,3 +318,5 @@ Exact 47526265719 passed bounded Python walk and all five jobs. The next draft a
 Exact push 47528198772 passed all five jobs, including the guarded offline evidence review. The new first-run command exercised exact synthetic permission and restore controls from a clean non-editable base installation. Verify all five jobs and the separate installed-base witness on this checkpoint.
 
 Exact 47530515622 passed all five jobs, the guarded first-run tests and the non-editable base installation. New provider boundary cases reject malformed turns and verify exact approvals on both synthetic paths. Verify draft CI; no live inference, new transport or tool permission was added.
+
+Exact 47532593567 passed all five jobs and preserved the guarded provider/first-run evidence. Five new synthetic local transport cases observe real peer disconnect, check invalid or truncated bodies, and retain approval/resume on valid fixed and chunked HTTP. Verify the draft run; no model or extra dependency was added.

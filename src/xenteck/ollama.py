@@ -4,6 +4,7 @@ import http.client
 import json
 import math
 import re
+import socket
 
 from .models import ModelEvent, ToolCall
 
@@ -74,34 +75,102 @@ def parse(lines, names):
         raise ValueError("provider stream ended early")
 
 
+class _LocalResponse(http.client.HTTPResponse):
+    # Keep stdlib HTTP body handling, but reject chunk records whose lax
+    # parsing could otherwise bypass the body cap or imply a complete reply.
+    def _read_next_chunk_size(self):
+        line = self.fp.readline(1025)
+        count = line[:-2].split(b";", 1)[0]
+        if (len(line) > 1024 or not line.endswith(b"\r\n")
+                or not re.fullmatch(rb"[0-9a-fA-F]{1,16}", count)
+                or int(count, 16) > MAX_RESPONSE):
+            raise ValueError("invalid local inference chunk size")
+        return int(count, 16)
+
+    def _get_chunk_left(self):
+        if self.chunk_left == 0:
+            if self.fp.read(2) != b"\r\n":
+                raise ValueError("incomplete local inference chunk delimiter")
+            self.chunk_left = None
+        return super()._get_chunk_left()
+
+    def _read_and_discard_trailer(self):
+        for _ in range(32):
+            line = self.fp.readline(1025)
+            if line == b"\r\n":
+                return
+            if len(line) > 1024 or not line.endswith(b"\r\n"):
+                break
+        raise ValueError("invalid local inference chunk trailer")
+
+
 class OllamaProvider:
     def __init__(self, model, port=11434, timeout=10, transport=None):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,127}", model):
             raise ValueError("operator must configure an installed model label")
-        if not 1 <= port <= 65535:
+        if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError("invalid port")
-        self.model, self.port, self.timeout = model, port, timeout
-        self.transport = transport or self._local_chat
+        if type(timeout) not in {int, float} or not 0 < timeout <= 30:
+            raise ValueError("invalid local inference timeout")
+        self.model, self.port, self.timeout, self.transport = model, port, timeout, transport
 
-    def _local_chat(self, body):
-        # No URL, redirects, credential forwarding, proxy lookup or model pulling.
+    def _read_chat(self, body, connected):
+        # The socket is already connected to the one permitted address.
+        # Disallow HTTPConnection's implicit reconnect path.
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=self.timeout)
+        conn.response_class = _LocalResponse
+        conn.auto_open = False
+        conn.sock = connected
         try:
-            conn.request("POST", "/api/chat", body=json.dumps(body), headers={"Content-Type": "application/json"})
-            response = conn.getresponse()
-            if response.status != 200:
-                raise ValueError("local Ollama returned a non-200 response")
-            lines, total = [], 0
-            while raw := response.readline(MAX_LINE + 1):
-                total += len(raw)
-                if len(raw) > MAX_LINE or total > MAX_RESPONSE:
-                    raise ValueError("provider stream exceeded limits")
-                lines.append(raw)
-                if len(lines) > MAX_FRAMES:
-                    raise ValueError("too many provider frames")
-            return lines
+            conn.request("POST", "/api/chat", body=body,
+                         headers={"Content-Type": "application/json", "Connection": "close",
+                                  "Accept-Encoding": "identity"})
+            with conn.getresponse() as response:
+                if response.status != 200:
+                    raise ValueError("local Ollama returned a non-200 response")
+                transfer = response.headers.get_all("Transfer-Encoding") or []
+                lengths = response.headers.get_all("Content-Length") or []
+                encodings = response.headers.get_all("Content-Encoding") or []
+                if (len(lengths) > 1 or (transfer and (lengths or len(transfer) != 1 or not response.chunked))
+                        or (encodings and [v.lower() for v in encodings] != ["identity"])):
+                    raise ValueError("unsupported local inference response framing")
+                declared = None
+                if lengths:
+                    if not re.fullmatch(r"[0-9]{1,7}", lengths[0]) or int(lengths[0]) > MAX_RESPONSE:
+                        raise ValueError("invalid local inference content length")
+                    declared = int(lengths[0])
+                raw = response.read(MAX_RESPONSE + 1)
+                if len(raw) > MAX_RESPONSE or (declared is not None and len(raw) != declared):
+                    raise ValueError("incomplete or oversized local inference response")
+                lines = raw.split(b"\n", MAX_FRAMES)
+                if not lines[-1]:
+                    lines.pop()
+                return lines
         finally:
             conn.close()
+
+    async def _local_chat(self, body):
+        # Await the one connect without an executor. A separate descriptor
+        # can shut down the socket even after HTTPConnection has handed
+        # its response a buffered reader and closed its own descriptor.
+        encoded = json.dumps(body).encode("utf-8")
+        async with asyncio.timeout(self.timeout):
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as connected:
+                connected.setblocking(False)
+                await asyncio.get_running_loop().sock_connect(connected, ("127.0.0.1", self.port))
+                connected.settimeout(self.timeout)
+                with connected.dup() as interrupter:
+                    reader = asyncio.create_task(asyncio.to_thread(self._read_chat, encoded, connected))
+                    try:
+                        return await asyncio.shield(reader)
+                    finally:
+                        if not reader.done():
+                            try:
+                                interrupter.shutdown(socket.SHUT_RDWR)
+                            except OSError:
+                                pass  # It may already have closed on the other side.
+                            reader.cancel()
+                        await asyncio.gather(reader, return_exceptions=True)
 
     async def generate(self, messages, tools, settings):
         names = {_wire_name(tool["name"]): tool["name"] for tool in tools}
@@ -118,5 +187,7 @@ class OllamaProvider:
         body = {"model": self.model, "messages": history, "stream": True, "think": False,
                 "tools": [{"type": "function", "function": tool | {"name": _wire_name(tool["name"])}} for tool in tools],
                 "options": {"num_ctx": settings.context_units, "num_predict": settings.output_units}}
-        for event in parse(await asyncio.to_thread(self.transport, body), names):
+        lines = (await asyncio.to_thread(self.transport, body) if self.transport is not None
+                 else await self._local_chat(body))
+        for event in parse(lines, names):
             yield event

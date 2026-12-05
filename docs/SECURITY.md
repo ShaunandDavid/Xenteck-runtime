@@ -432,3 +432,9 @@ validated before assistant output or proposals are committed. Tool arguments
 are bounded plain JSON copied on receipt; the broker independently enforces
 its schema, scope and exact approval. The local adapter fails closed on
 ambiguous JSON; no new transport or privilege is enabled by these checks.
+
+Local inference retains an operator-selected literal-loopback port and one
+fixed anonymous route. No client credential forwarding, redirect, proxy lookup
+or implicit reconnect is allowed. Cancellation and total deadline shut down
+the socket before the task exits. An incomplete or ambiguously framed response
+does not create a proposal. This adds no model, connector or tool authority.
