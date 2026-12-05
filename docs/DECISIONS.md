@@ -642,3 +642,8 @@ Keep the Repository metadata opt-in unchanged. A second startup flag permits a d
 ## Offline static test input hints
 
 Reuse the exact project test path rules and bounded Python walk. Compare only inspected candidate paths with the saved selection; frontier and unresolved counts limit interpretation. A loose selected test can be inspected at project root without inferring relative imports. No recipe mutation, execution or test-readiness claim.
+
+- Show fixed Bash lifecycle history alongside the terminal cockpit's existing
+  task views, but require separate opt-in and a deliberate read. Do not turn
+  an offline evidence path into a general session selector, a broker tool, or
+  a source of live controls. Pin metadata only on opening the cockpit.

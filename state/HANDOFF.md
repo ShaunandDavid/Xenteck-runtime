@@ -352,3 +352,7 @@ Exact 47566906830 passed four jobs and all six pinned file cases. The full test 
 Exact 47569068657 passed all five jobs. Confirm the next draft run's dedicated committed-text terminal witness and refusal cases. No Vault or live authorization requirements changed.
 
 Exact predecessor 47572552165 passed all five jobs and the terminal committed-text witness. Confirm the next exact run's static recipe input review and refusal checks. Release blockers are unchanged.
+
+### Saved Bash lifecycle review
+
+The cockpit can inspect one private terminal rehearsal record after explicit selection. The seven focused checks cover the existing CLI and new Textual view. The preceding recipe input checkpoint passed exact CI 47574883156. Match new CI by exact push before calling this branch checkpoint integration-tested. No live process controls or native Windows acceptance.

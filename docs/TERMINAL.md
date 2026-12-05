@@ -155,3 +155,16 @@ store with `--extra postgres --postgres`.
 The tab does not discover workflow IDs or surface private task data. It cannot
 run, resume or approve anything. For a scriptable JSON view, use
 [`workflow-progress`](WORKFLOWS.md#explain-what-a-saved-workflow-is-waiting-for).
+
+### Inspect saved Bash rehearsal history
+
+Pass `--pty-history /absolute/private/fixture-record` to the terminal cockpit.
+Select **Terminal history** (or use `/pty-history`) and activate **Inspect saved
+run**. The cockpit reads only the record created by the fixed two-turn Bash
+rehearsal. It lists saved observations in order and distinguishes an incomplete
+prefix from a run whose owner recorded preserved state and cleanup. The result
+is not current process status. F5 or switching tabs clears it without rereading.
+The selected directory must be operator-owned, private, and separate from the
+workspace. If it is replaced, restart the cockpit with the intended directory.
+There is no process attachment, command entry, terminal output or approval in
+this view.

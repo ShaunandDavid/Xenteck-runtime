@@ -263,3 +263,5 @@ the selected text, its 1-based line numbers and hashes. Each line hash
 includes its original LF or CRLF terminator, if present. Oversized,
 unavailable or stale lines are refused rather than clipped. Keep the
 output private; capture and verify still show metadata only.
+
+The optional terminal cockpit can also inspect [saved Bash rehearsal history](docs/TERMINAL.md#inspect-saved-bash-rehearsal-history), without attaching to or controlling a process.

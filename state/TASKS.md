@@ -225,3 +225,7 @@ Keep the saved Git preview. Exact 47566906830 verified all six GitBranchFile cas
 Exact 47569068657 passed all five jobs and the stabilized workflow fixture and committed-file checks. Added the independently enabled terminal committed-text preview; verify exact real Git/Textual keyboard evidence before considering this complete.
 
 Exact 47572552165 passed five jobs and the terminal committed-text witness. Added offline static input hints for a private saved Python test recipe. Verify its exact focused CI witness; it does not mutate or run the test selection.
+
+- X05/X11: expose saved fixed Bash lifecycle evidence in the terminal behind
+  `--pty-history`. Done locally with explicit inspection and refusal tests.
+  Live isolated multi-session process control and independent acceptance remain open.

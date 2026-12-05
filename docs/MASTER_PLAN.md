@@ -352,3 +352,7 @@ The pinned file preview remains operator-only. Its six real Git tests passed; a 
 The independently enabled local terminal preview now renders exact committed text for one explicitly selected listed changed path. The metadata view remains unchanged unless separately enabled.
 
 A private saved Python test recipe can be reviewed offline against bounded static candidates for one explicitly pinned selected test. Hints do not imply complete inputs, change a selection, or run it.
+
+### Operator review of saved Bash lifecycle evidence
+
+X05/X11: an explicit cockpit option reads one private fixed Bash rehearsal record offline. Task state, saved evidence, and process authority stay separate. Live multi-session qualification and independent release acceptance remain open.

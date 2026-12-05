@@ -187,3 +187,5 @@ installation.
 - **Integration-tested pinned file CLI:** exact 47569068657 passed all five jobs. **Terminal committed text:** separate opt-in and current changed-path selection verified with local Textual and disposable real Git; exact draft CI pending.
 
 - **Integration-tested opt-in terminal committed text:** exact 47572552165 passed all five jobs and nine focused cases. **Fixture-tested offline recipe input review:** bounded static candidates may guide explicit Python recipe selection; no runtime coverage or completeness claim.
+
+- **Integration-tested offline recipe input review:** all five jobs passed on exact push 47574883156 and the five focused cases ran. **Fixture-tested terminal Bash history:** explicit, redacted review of a pinned fixed-rehearsal directory in Textual. Partial and owner-finished evidence are distinct; this is not live status, a reconnectable terminal, or native Windows acceptance.

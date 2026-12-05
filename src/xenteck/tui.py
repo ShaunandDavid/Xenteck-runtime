@@ -22,6 +22,7 @@ from .pending_panel import PendingReviewPanel, pending_observer
 from .python_navigation import python_importers
 from .receipt_panel import ReceiptComparison
 from .recipe_panel import RecipePreview
+from .pty_panel import PtyHistory
 from .repository import Repository
 from .repository_panel import RepositoryPanel
 from .source_rank import LANGUAGE_SUFFIXES
@@ -80,7 +81,7 @@ class ApprovalScreen(ModalScreen[str | None]):
 _COMMAND_TABS = {
     "/task": "task-tab", "/audit": "audit-tab", "/queue": "queue-tab",
     "/history": "history-tab", "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
-    "/repo": "repository-tab", "/test-recipe": "recipe-tab",
+    "/repo": "repository-tab", "/test-recipe": "recipe-tab", "/pty-history": "pty-history-tab",
 }
 _PANE_INPUTS = {
     "/history": "#history-prefix", "/source": "#import-module",
@@ -91,6 +92,7 @@ _OPTIONAL_GUIDE = {
     "/workflows": "Workflows is not enabled. Start the cockpit with --workflow-root.",
     "/pending": "Pending review is not enabled. Start with --show-pending-review on private SQLite.",
     "/repo": "Repository is not enabled. Start with --show-repository in a trusted checkout.",
+    "/pty-history": "Terminal history is not enabled. Start with --pty-history for one private fixture record.",
     "/test-recipe": "Test recipe is not enabled. Start with --test-recipe for one private saved file.",
 }
 
@@ -312,7 +314,7 @@ class Cockpit(App[None]):
     """
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
                  receipt_store=None, observe_workflow=None, observe_pending=None, repository=None,
-                 test_recipe=None, show_repository_text=False):
+                 test_recipe=None, show_repository_text=False, pty_history=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
@@ -327,6 +329,7 @@ class Cockpit(App[None]):
         self.repository = repository
         self.show_repository_text = show_repository_text
         self.test_recipe = Path(test_recipe) if test_recipe is not None else None
+        self.pty_history = Path(pty_history) if pty_history is not None else None
         self.selected = None
         self.active = None
         self._task_options = None
@@ -376,6 +379,9 @@ class Cockpit(App[None]):
                 if self.test_recipe is not None:
                     with TabPane("Test recipe", id="recipe-tab"):
                         yield RecipePreview(self.test_recipe, self.workspace, self.engine.workspace)
+                if self.pty_history is not None:
+                    with TabPane("Terminal history", id="pty-history-tab"):
+                        yield PtyHistory(self.pty_history, self.workspace, self.engine.workspace)
         yield Footer()
 
     def on_mount(self):
@@ -586,6 +592,10 @@ class Cockpit(App[None]):
         if len(panels) == 1:
             panels.first(RecipePreview).clear_preview()
 
+    def _clear_pty_history(self):
+        for panel in self.query(PtyHistory):
+            panel.clear_preview()
+
     def _clear_repository_text(self):
         panels = self.query(RepositoryPanel)
         if len(panels) == 1:
@@ -594,6 +604,7 @@ class Cockpit(App[None]):
     @on(TabbedContent.TabActivated, "#panels")
     def on_operator_tab(self, event):
         self._clear_recipe()
+        self._clear_pty_history()
         self._clear_repository_text()
         if event.pane.id == "receipt-tab":
             self._refresh_receipts()
@@ -641,6 +652,8 @@ class Cockpit(App[None]):
                 active = panels.first(TabbedContent).active
                 if active == "receipt-tab":
                     self._refresh_receipts()
+                elif active == "pty-history-tab":
+                    self._clear_pty_history()
                 elif active == "recipe-tab":
                     self._clear_recipe()
                 elif active == "repository-tab":
@@ -671,6 +684,7 @@ def main(argv=None):
     parser.add_argument("--show-repository-text", action="store_true",
                         help="Also allow an explicit committed text preview for a listed path")
     parser.add_argument("--test-recipe", help="Opt into previewing one absolute private saved test recipe")
+    parser.add_argument("--pty-history", help="Opt into one absolute private Bash rehearsal history directory")
     args = parser.parse_args(argv)
     if args.show_repository_text and not args.show_repository:
         parser.error("--show-repository-text requires --show-repository")
@@ -692,7 +706,8 @@ def main(argv=None):
         Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
-                test_recipe=args.test_recipe, show_repository_text=args.show_repository_text).run()
+                test_recipe=args.test_recipe, show_repository_text=args.show_repository_text,
+                pty_history=args.pty_history).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

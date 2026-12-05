@@ -202,3 +202,6 @@ The operator branch-file preview selects exactly one ordinary committed text pat
 Terminal committed-text preview is a separate opt-in from Git metadata. Authorize only one displayed changed path for the current pins, never a typed path; use the bounded branch-file reader only after an explicit command, clear private output on navigation, and never apply the diff.
 
 Recipe input review is operator-only. Require the original workspace, private saved recipe and one pinned selected test; return bounded metadata hints only. Do not import project code, read unrelated recipe paths, change a recipe, or claim input completeness.
+
+Keep the terminal Bash history view bound to one private fixed rehearsal record.
+No implicit content reads, daemon query, arbitrary process selection or replay.

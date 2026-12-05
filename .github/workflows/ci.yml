@@ -121,6 +121,12 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_recipe_input_review.py -v | tee recipe-input-review.log
           grep -Fqx 'Offline recipe review found static input hints without running tests or changing the recipe' recipe-input-review.log
           rm recipe-input-review.log
+      - name: Verify terminal offline Bash lifecycle view
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_pty_history.py -v | tee terminal-pty-history.log
+          grep -Fqx 'Real Textual reviewed saved Bash lifecycle history without contacting or controlling a process' terminal-pty-history.log
+          rm terminal-pty-history.log
       - name: Verify offline speech if the runner has Flite
         run: |
           if binary=$(command -v ffmpeg) && "$binary" -hide_banner -filters 2>/dev/null | grep -w flite >/dev/null; then
