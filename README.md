@@ -86,3 +86,5 @@ The [isolated session rehearsal](docs/SANDBOX.md#qualify-cancellation-from-a-lat
 The [reversible file move rehearsal](docs/REPOSITORY.md#rehearse-an-exact-move-and-reversal) verifies an exact rename and restoration in a generated Git worktree.
 
 [Preview and recheck a proposed file move](docs/CODING.md#preview-one-file-move) without changing the workspace. [Stage reviewed bytes in a new private candidate](docs/CODING.md#stage-the-reviewed-destination-in-private) without applying the move.
+
+The terminal cockpit skips polling when its screen has closed, without changing queued work or approvals.

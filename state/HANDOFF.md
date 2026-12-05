@@ -186,3 +186,6 @@ forward/reverse review, atomic no-overwrite rename, and post-operation
 reconciliation. Six real-filesystem cases pass locally; verify exact branch CI.
 Next: advance model-neutral vector retrieval for code without choosing or
 calling a real embedding model.
+
+
+Move CI 47467446396 passed all five jobs, including the six real candidate transition tests. Cockpit polling now safely skips an absent Textual screen; unrelated errors still surface. Next X05: exact confined source bindings for fixture-vector ranking, separate from lexical search. No model choice or live privilege.

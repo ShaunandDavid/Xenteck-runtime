@@ -278,3 +278,7 @@ Linux no-overwrite rename for both directions, with new operation pins. Infer
 the current recoverable state from the two exact paths rather than maintaining
 a separate journal that could diverge across a crash. Do not infer authority
 from a pin, overwrite a collision, or apply to the project.
+
+X11 terminal polling: guard only Textual's empty screen stack before touching
+widgets or state. Preserve the existing partial-layout guard and let unrelated
+screen errors propagate; the change does not affect approvals or task state.

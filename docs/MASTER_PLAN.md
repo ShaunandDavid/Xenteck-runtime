@@ -212,3 +212,6 @@ X05 adds a prepared private candidate for one separately reviewed file move
 or reversal. It uses Linux atomic no-overwrite rename and checks the staged
 file and destination state. This does not allow moving files in an original
 checkout or grant general agent file authority.
+
+
+X11 teardown: terminal polling now exits before widget or state access when Textual has no active screen. This does not add permissions, change persisted state, or fulfill the isolated terminal or Vault gates.

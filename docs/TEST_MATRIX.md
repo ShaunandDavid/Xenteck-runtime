@@ -429,3 +429,8 @@ workspace or candidate, symlinks/hardlinks, two competing clients, an injected
 destination race caught by the kernel, and a sync fault after rename reconciled
 by a separate verified reversal. These do not establish power-loss guarantees
 or authorize real checkout mutations.
+
+Terminal cockpit teardown: a regression test uses Textual's actual empty screen
+stack and verifies that periodic refresh performs no widget, ledger, or queue
+reads in that state. A separate test confirms unrelated errors still propagate.
+The existing approval and resume test still drives a real Textual session.

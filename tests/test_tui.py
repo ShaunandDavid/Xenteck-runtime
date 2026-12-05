@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 from xenteck.cli import build_runtime, status
 from xenteck.execution_receipt import ExecutionReceipt
@@ -13,6 +13,7 @@ from xenteck.ledger import LIVE_REVIEW_SCOPE
 from xenteck.workspace import Workspace
 
 try:
+    from textual.app import ScreenStackError
     from textual.widgets import Button, Checkbox, Input, Select, Static
     from xenteck.tui import ApprovalScreen, Cockpit
 except ImportError:
@@ -117,6 +118,25 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.ledger.get(task)["state"], "CANCELLED")
             self.assertFalse((self.root / "result.txt").exists())
             self.assertIn("not recorded", str(self.app.query_one("#feedback", Static).render()))
+
+    def test_refresh_ignores_empty_screen_stack_before_ui_or_ledger_access(self):
+        with self.assertRaises(ScreenStackError):
+            _ = self.app.screen  # Real Textual state before mount or after unmount.
+        with (
+            patch.object(self.app, "query") as query,
+            patch.object(self.ledger, "list") as list_tasks,
+            patch.object(self.app.state, "jobs") as jobs,
+        ):
+            self.app.refresh_views()
+        query.assert_not_called()
+        list_tasks.assert_not_called()
+        jobs.assert_not_called()
+
+    def test_refresh_does_not_swallow_an_unrelated_screen_error(self):
+        with patch.object(Cockpit, "screen", new_callable=PropertyMock,
+                          side_effect=RuntimeError("unrelated failure")):
+            with self.assertRaisesRegex(RuntimeError, "unrelated failure"):
+                self.app.refresh_views()
 
     async def test_refresh_ignores_unmounting_dashboard(self):
         async with self.app.run_test(size=(80, 24)):

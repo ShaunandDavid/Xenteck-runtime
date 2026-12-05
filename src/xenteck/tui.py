@@ -7,7 +7,7 @@ from pathlib import Path
 from time import time
 
 from textual import on, work
-from textual.app import App, ComposeResult
+from textual.app import App, ComposeResult, ScreenStackError
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
@@ -139,7 +139,12 @@ class Cockpit(App[None]):
         return row
 
     def refresh_views(self):
-        if isinstance(self.screen, ApprovalScreen):
+        try:
+            screen = self.screen
+        except ScreenStackError:
+            # The timer can outlive the last screen during shutdown.
+            return
+        if isinstance(screen, ApprovalScreen):
             return
         # An interval may fire while Textual unmounts or remounts the default
         # screen. Do not touch the ledger or partially rendered view then.
