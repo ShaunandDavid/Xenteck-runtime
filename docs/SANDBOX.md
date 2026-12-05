@@ -108,6 +108,27 @@ describes only the selected test inputs and options, not the rest of the
 workspace or what has changed since the comparison. No approval, replay,
 logs, or live status is available through this command.
 
+### Review which local Python inputs a recipe may be missing
+
+Choose one saved `tests/test_*.py` path and its exact SHA-256 from your original
+workspace. Pick a visible relative import root (`.` for project-root imports)
+and a depth from 1 to 3:
+
+```sh
+xenteck project-tests recipe review-inputs /private/operator/xenteck-python.json \
+  --workspace /path/to/original/workspace --test tests/test_math.py \
+  --sha256 "$TEST_SHA256" --import-root . --depth 2
+```
+
+The output lists inspected static local candidates that are selected or missing
+from the recipe and counts frontiers, uncertain imports, and candidates that
+could not be inspected. Loose test files can be checked at project root, but
+their relative imports are not resolved. Rules for a separate `src` root,
+dynamic imports, package initialization, and re-exports are not modeled as
+runtime behavior. An empty missing list is not proof of complete inputs.
+This does not read unrelated saved paths, change the recipe, run tests, or
+grant approval. Review any suggested path yourself before changing a recipe.
+
 ## Review receipts offline
 
 Keep individual receipt directories under a dedicated operator-owned directory with mode 700, outside the workspace. List them without contacting Docker:

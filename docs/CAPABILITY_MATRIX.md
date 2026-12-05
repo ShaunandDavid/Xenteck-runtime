@@ -185,3 +185,5 @@ installation.
 - **Integration-tested offline recipe-to-receipt comparison:** exact push 47562938456 passed all five jobs and all five focused cases. **Integration-tested locally: pinned one-file Git preview** uses disposable real Git, checks committed content only, and keeps operator control separate from agent scope. Exact draft CI pending.
 
 - **Integration-tested pinned file CLI:** exact 47569068657 passed all five jobs. **Terminal committed text:** separate opt-in and current changed-path selection verified with local Textual and disposable real Git; exact draft CI pending.
+
+- **Integration-tested opt-in terminal committed text:** exact 47572552165 passed all five jobs and nine focused cases. **Fixture-tested offline recipe input review:** bounded static candidates may guide explicit Python recipe selection; no runtime coverage or completeness claim.

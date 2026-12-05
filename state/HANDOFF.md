@@ -350,3 +350,5 @@ Exact predecessor CI 47562938456 passed all five jobs and the offline recipe com
 Exact 47566906830 passed four jobs and all six pinned file cases. The full test job exposed a terminal workflow inspection click-timing failure. Corrected fixture waits for the actual button-ready condition; confirm the next exact run before pursuing another feature.
 
 Exact 47569068657 passed all five jobs. Confirm the next draft run's dedicated committed-text terminal witness and refusal cases. No Vault or live authorization requirements changed.
+
+Exact predecessor 47572552165 passed all five jobs and the terminal committed-text witness. Confirm the next exact run's static recipe input review and refusal checks. Release blockers are unchanged.

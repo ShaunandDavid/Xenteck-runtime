@@ -25,6 +25,7 @@ MAX_FILES = 64
 MAX_OUTPUT = 16_384
 LABEL = "org.xenteck.purpose=project-tests"
 _PATH = r"(?:[A-Za-z_][A-Za-z0-9_]*/)*[A-Za-z_][A-Za-z0-9_]*\.py"
+_TEST_PATH = re.compile(r"tests/test_[A-Za-z0-9_]+\.py")
 _BOOTSTRAP = """
 import errno, os, sys, unittest
 if os.geteuid() != 65534 or set(os.listdir('/sys/class/net')) != {'lo'}:
@@ -51,14 +52,22 @@ raise SystemExit(0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccess
 """
 
 
+def is_project_test_path(path):
+    return _TEST_PATH.fullmatch(path) is not None
+
+
+def validate_project_test_paths(paths):
+    if not paths or len(paths) > MAX_FILES or len(set(paths)) != len(paths):
+        raise ValueError("provide 1–64 distinct Python files")
+    if any(len(path) > 256 or not re.fullmatch(_PATH, path) for path in paths):
+        raise ValueError("only relative Python paths with import-safe names are accepted")
+    if not any(is_project_test_path(path) for path in paths):
+        raise ValueError("select at least one tests/test_*.py file")
+
+
 class ProjectTests(PythonSyntaxSandbox):
     async def snapshot(self, workspace: Workspace, paths):
-        if not paths or len(paths) > MAX_FILES or len(set(paths)) != len(paths):
-            raise ValueError("provide 1–64 distinct Python files")
-        if any(len(path) > 256 or not re.fullmatch(_PATH, path) for path in paths):
-            raise ValueError("only relative Python paths with import-safe names are accepted")
-        if not any(re.fullmatch(r"tests/test_[A-Za-z0-9_]+\.py", path) for path in paths):
-            raise ValueError("select at least one tests/test_*.py file")
+        validate_project_test_paths(paths)
         files = {path: (await workspace.read(path)).encode("utf-8") for path in sorted(paths)}
         manifest = {
             "runner": sha256((LABEL + _BOOTSTRAP).encode()).hexdigest(),

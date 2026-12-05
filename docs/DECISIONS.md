@@ -638,3 +638,7 @@ Use literal tree entries, content-verified local blobs and a small in-process te
 ## Terminal committed-text review
 
 Keep the Repository metadata opt-in unchanged. A second startup flag permits a deterministic chooser over only the displayed changed paths, with a second explicit action and volatile output. Reuse the existing branch-file reader rather than creating new Git permissions.
+
+## Offline static test input hints
+
+Reuse the exact project test path rules and bounded Python walk. Compare only inspected candidate paths with the saved selection; frontier and unresolved counts limit interpretation. A loose selected test can be inspected at project root without inferring relative imports. No recipe mutation, execution or test-readiness claim.

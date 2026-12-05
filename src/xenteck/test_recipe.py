@@ -116,6 +116,42 @@ async def compare_recipe_receipt(path, workspace, store, name):
     return {"receipt_state": state, "snapshot_relation": relation}
 
 
+def review_recipe_inputs(path, workspace, test, import_root, expected_sha256, depth):
+    """Compare a saved selection with static local candidates; never build a run."""
+    from .project_tests import is_project_test_path, validate_project_test_paths
+    from .python_dependencies import dependency_walk
+
+    path = Path(path)
+    if not path.is_absolute() or not is_project_test_path(test):
+        raise ValueError("choose an absolute private recipe and one selected test file")
+    identity = workspace.identity()
+    _outside_workspace(path, workspace)
+    marker = _recipe_file_marker(_private_path(path).lstat())
+    recipe, _ = _read(path, expected_workspace=workspace, expected_file=marker)
+    validate_project_test_paths(recipe["paths"])
+    selected = set(recipe["paths"])
+    if test not in selected:
+        raise ValueError("test is not in the saved selection")
+    walk = dependency_walk(workspace, test, import_root, expected_sha256, depth,
+                           allow_standalone_test=True)
+    if workspace.identity() != identity or _recipe_file_marker(_private_path(path).lstat()) != marker:
+        raise ValueError("recipe or workspace changed during review")
+    candidates = {node["path"] for node in walk["nodes"]
+                  if node["path"] != test and node["state"] == "inspected"}
+    return {
+        "basis": "bounded_static_local_candidates_only",
+        "test_path": test,
+        "depth_limit": depth,
+        "selected_candidate_paths": sorted(candidates & selected),
+        "missing_candidate_paths": sorted(candidates - selected),
+        "frontier_sites": walk["frontier"],
+        "uncertain_import_sites": sum(edge["disposition"] == "not_followed"
+                                      or edge.get("member_resolution") == "not_established"
+                                      for edge in walk["imports"]),
+        "uninspected_candidates": sum(node["state"] != "inspected" for node in walk["nodes"]),
+    }
+
+
 def main(argv, *, runner_type, launch):
     parser = argparse.ArgumentParser(prog="xenteck project-tests recipe", description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
@@ -133,6 +169,13 @@ def main(argv, *, runner_type, launch):
     compare.add_argument("--workspace", required=True)
     compare.add_argument("--store", required=True)
     compare.add_argument("--receipt", required=True)
+    review = commands.add_parser("review-inputs", help="Find bounded static local candidates missing from a recipe")
+    review.add_argument("recipe")
+    review.add_argument("--workspace", required=True)
+    review.add_argument("--test", required=True, help="One selected tests/test_*.py file")
+    review.add_argument("--sha256", required=True, help="Exact selected test file digest")
+    review.add_argument("--import-root", required=True, help="Visible import root relative to the workspace, or .")
+    review.add_argument("--depth", required=True, type=int, choices=(1, 2, 3))
     run = commands.add_parser("run", help="Run a snapshot that has been separately approved")
     run.add_argument("recipe")
     run.add_argument("--approve", required=True, metavar="SNAPSHOT_SHA256")
@@ -141,6 +184,16 @@ def main(argv, *, runner_type, launch):
     run.add_argument("--docker", help="Explicit trusted Docker executable; never stored")
     run.add_argument("--socket", help="Explicit local Docker socket; never stored")
     args = parser.parse_args(argv)
+    if args.mode == "review-inputs":
+        try:
+            if not Path(args.workspace).is_absolute():
+                raise ValueError("expected an absolute workspace")
+            report = review_recipe_inputs(args.recipe, Workspace(args.workspace), args.test,
+                                          args.import_root, args.sha256, args.depth)
+        except (OSError, ValueError, RecursionError):
+            parser.exit(2, "Could not review inputs. Check the original workspace, private recipe and test pin.\n")
+        print(json.dumps(report, sort_keys=True))
+        return 0
     if args.mode == "compare-receipt":
         try:
             if not Path(args.workspace).is_absolute():

@@ -196,7 +196,7 @@ def _rows(tree, declaring_package, layout, *, include_members=True):
             raise ValueError("Python source exceeds the exact import row budget")
 
 
-def _source_bytes(layout, path, prefix, pin):
+def _source_bytes(layout, path, prefix, pin, *, allow_standalone_test=False):
     file_parts = _parts(path)
     if file_parts[:len(prefix)] != prefix or len(file_parts) <= len(prefix):
         raise ValueError("source must be inside the selected import root")
@@ -212,6 +212,11 @@ def _source_bytes(layout, path, prefix, pin):
     declaring = module[:-1]
     for depth in range(1, len(declaring) + 1):
         node = layout.module(declaring[:depth])
+        if (allow_standalone_test and not prefix and declaring == ("tests",)
+                and module[-1].startswith("test_") and node["state"] == "unsupported_namespace_layout"):
+            # unittest can discover a loose test at the start directory. Do
+            # not infer a package context for relative imports from it.
+            return raw, ()
         if node["state"] != "local_candidate" or node["candidates"][0]["kind"] != "package":
             raise ValueError("source package layout is unsupported or ambiguous")
     return raw, declaring
@@ -281,7 +286,7 @@ def _cycle_edges(edges, nodes):
                                   and reaches(target, edge["source"]))
 
 
-def dependency_walk(workspace, path, import_root, expected_sha256, depth):
+def dependency_walk(workspace, path, import_root, expected_sha256, depth, *, allow_standalone_test=False):
     """Breadth-first walk of only clear local base candidates, never runtime imports."""
     if type(depth) is not int or not 1 <= depth <= 3:
         raise ValueError("select a dependency depth from 1 to 3")
@@ -291,7 +296,8 @@ def dependency_walk(workspace, path, import_root, expected_sha256, depth):
         nodes, edges = [], []
         while pending:
             name, pin, distance = pending.popleft()
-            raw, declaring = _source_bytes(layout, name, prefix, pin)
+            raw, declaring = _source_bytes(layout, name, prefix, pin,
+                                           allow_standalone_test=allow_standalone_test and not distance)
             state = "inspected"
             try:
                 tree = _tree(raw)

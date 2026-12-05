@@ -350,3 +350,5 @@ The read-only Git operator CLI now offers a one-file committed text preview betw
 The pinned file preview remains operator-only. Its six real Git tests passed; a separate terminal workflow fixture timing correction is being verified.
 
 The independently enabled local terminal preview now renders exact committed text for one explicitly selected listed changed path. The metadata view remains unchanged unless separately enabled.
+
+A private saved Python test recipe can be reviewed offline against bounded static candidates for one explicitly pinned selected test. Hints do not imply complete inputs, change a selection, or run it.

@@ -502,3 +502,5 @@ Recipe-to-receipt comparison validates an immediate receipt name, keeps the stor
 The operator-only branch file preview checks one confined path at two pinned local heads. Only ordinary tree blob modes are accepted; captured bytes must hash back to their recorded Git blob ID. It makes no worktree or index content read and does not invoke Git diff drivers. Output can contain private committed text and is never an approval or patch.
 
 The terminal requires an independent committed-text flag in addition to the Repository metadata flag. The current bounded path list, exact pins, workspace identity and Git directory anchor control a single deliberate preview. Navigation and refresh invalidate selection and suppress in-flight results; output remains private literal text, not instructions or apply authority.
+
+Offline test input review checks the original workspace and private recipe identity before and after a bounded static dependency walk for one explicitly pinned selected test. It returns projected path hints and counts, no source, digests, import names, runner authority or execution.
