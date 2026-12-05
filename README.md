@@ -111,7 +111,7 @@ The [reversible file move rehearsal](docs/REPOSITORY.md#rehearse-an-exact-move-a
 
 [Preview and recheck a proposed file move](docs/CODING.md#preview-one-file-move) without changing the workspace. [Stage reviewed bytes in a new private candidate](docs/CODING.md#stage-the-reviewed-destination-in-private) without applying the move.
 
-The terminal cockpit skips polling when its screen has closed, without changing queued work or approvals.
+Press **F2** in the terminal cockpit to [jump to a view with slash commands](docs/TERMINAL.md#jump-to-a-view-with-the-keyboard). Commands do not run tasks or decide reviews.
 
 [Rank exact local source sites using synthetic vectors](docs/CODING.md#rank-explicit-source-sites-with-synthetic-vectors) without selecting a model or changing lexical search.
 

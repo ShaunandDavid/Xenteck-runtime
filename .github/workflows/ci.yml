@@ -48,6 +48,12 @@ jobs:
           grep -Fqx 'Real local inference deadline closed its socket despite continuing response bytes' local-inference.log
           grep -Fqx 'Real loopback inference preserved exact approvals over fixed and chunked HTTP' local-inference.log
           rm local-inference.log
+      - name: Verify terminal slash navigation without task or approval writes
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_commands.py -v | tee terminal-commands.log
+          grep -Fqx 'Real Textual shortcuts navigated from the keyboard without creating tasks or decisions' terminal-commands.log
+          rm terminal-commands.log
       - name: Verify offline speech if the runner has Flite
         run: |
           if binary=$(command -v ffmpeg) && "$binary" -hide_banner -filters 2>/dev/null | grep -w flite >/dev/null; then

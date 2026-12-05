@@ -324,3 +324,5 @@ Existing optional local inference now has an explicit client-side request deadli
 Operator connector setup now has stdio preview and exact input schema verification for one enrolled tool, using a complete bounded listing. No authority for tool invocation is derived.
 
 Trusted operator SDK read_text may now require a reviewed input schema pin on the same authorized session. Bounded discovery and local argument snapshot do not change tool authority or server confinement.
+
+The local operator cockpit now has keyboard slash navigation in a separate modal. It moves focus without launching a task, granting a review or opening protected details.

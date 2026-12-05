@@ -71,6 +71,70 @@ class ApprovalScreen(ModalScreen[str | None]):
         self.dismiss(None)
 
 
+_COMMAND_TABS = {
+    "/task": "task-tab", "/audit": "audit-tab", "/queue": "queue-tab",
+    "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
+}
+_PANE_INPUTS = {"/source": "#import-module", "/workflows": "#workflow-id", "/pending": "#pending-task-id"}
+_COMMAND_FOCUS = {"/prompt": "#prompt", "/select": "#tasks", "/review": "#review"}
+_OPTIONAL_GUIDE = {
+    "/workflows": "Workflows is not enabled. Start the cockpit with --workflow-root.",
+    "/pending": "Pending review is not enabled. Start with --show-pending-review on private SQLite.",
+}
+
+
+class SlashCommands(ModalScreen[str | None]):
+    """A dedicated, deliberately opened navigation field; never a task prompt."""
+    BINDINGS = [Binding("escape", "close_commands", "Back")]
+    CSS = """
+    SlashCommands { align: center middle; }
+    #command-dialog {
+        width: 90%; max-width: 72; height: 14; max-height: 92%;
+        border: heavy $accent; background: $surface; padding: 1;
+    }
+    #command-guide { height: auto; }
+    #command-scroll { height: 1fr; }
+    """
+
+    def __init__(self, available):
+        super().__init__()
+        self.available = frozenset(available)
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="command-dialog"):
+            yield Static("Cockpit commands • Esc to close", markup=False)
+            yield Input(placeholder="Type /help or a navigation command", id="slash-command", max_length=96)
+            with VerticalScroll(id="command-scroll"):
+                yield Static(self._help(), id="command-guide", markup=False)
+
+    def _help(self):
+        tabs = "  ".join(cmd for cmd in _COMMAND_TABS if cmd in self.available)
+        return ("Views: " + tabs + "\n"
+                "Focus: /prompt  /select  /review\n"
+                "/review only focuses the Review button.\n"
+                "Commands do not run or approve tasks.")
+
+    def on_mount(self):
+        self.query_one("#slash-command", Input).focus()
+
+    @on(Input.Submitted, "#slash-command")
+    def submit_command(self, event):
+        event.stop()
+        event.input.value = ""
+        command = event.value
+        if command in self.available:
+            self.dismiss(command)
+            return
+        if command == "/help":
+            notice = self._help()
+        else:
+            notice = _OPTIONAL_GUIDE.get(command, "Unknown command. Use one exact command from /help, without arguments.")
+        self.query_one("#command-guide", Static).update(notice)
+
+    def action_close_commands(self):
+        self.dismiss(None)
+
+
 class SourceReview(VerticalScroll):
     """Explicit local lookups only; task refresh and selection never read source."""
 
@@ -221,6 +285,7 @@ class SourceReview(VerticalScroll):
 class Cockpit(App[None]):
     TITLE = "XenTeck Coding Cockpit"
     BINDINGS = [
+        Binding("f2", "slash_commands", "Commands", priority=True),
         Binding("f5", "reload_view", "Refresh", priority=True),
         Binding("ctrl+q,ctrl+c", "safe_quit", "Quit", priority=True),
     ]
@@ -306,7 +371,7 @@ class Cockpit(App[None]):
         except ScreenStackError:
             # The timer can outlive the last screen during shutdown.
             return
-        if isinstance(screen, ApprovalScreen):
+        if isinstance(screen, (ApprovalScreen, SlashCommands)):
             return
         # An interval may fire while Textual unmounts or remounts the default
         # screen. Do not touch the ledger or partially rendered view then.
@@ -334,6 +399,8 @@ class Cockpit(App[None]):
         if not self.selected:
             self.query_one("#summary", Static).update("Start or select a task.")
             self.query_one("#audit", Static).update("No task selected.")
+            for selector in ("#run", "#cancel", "#review"):
+                self.query_one(selector, Button).disabled = True
             return
         row = self._bound(self.selected)
         task_status = status(self.ledger, self.selected)
@@ -492,9 +559,40 @@ class Cockpit(App[None]):
         if event.pane.id == "receipt-tab":
             self._refresh_receipts()
 
+    def action_slash_commands(self):
+        if isinstance(self.screen, (ApprovalScreen, SlashCommands)):
+            return
+        tabs = {command for command, pane in _COMMAND_TABS.items() if self.query(f"#{pane}")}
+        self.push_screen(SlashCommands(tabs | set(_COMMAND_FOCUS)), self._navigate_command)
+
+    def _navigate_command(self, command):
+        if command is None or isinstance(self.screen, (ApprovalScreen, SlashCommands)):
+            return
+        if command in _COMMAND_TABS:
+            pane = _COMMAND_TABS[command]
+            if not self.query(f"#{pane}"):
+                return
+            panels = self.query_one("#panels", TabbedContent)
+            panels.active = pane
+            # After the tab switches, put the keyboard where the operator can
+            # act next, but do not invoke the target control.
+            if field := _PANE_INPUTS.get(command):
+                target = self.query_one(field, Input)
+            else:
+                target = self.query_one(f"#{pane}", TabPane).query_one(VerticalScroll)
+            self.call_after_refresh(target.focus)
+        elif command in _COMMAND_FOCUS:
+            target = self.query_one(_COMMAND_FOCUS[command])
+            if target.disabled:
+                self._notice("No review is available. Select a task waiting for approval.")
+                return
+            target.focus()
+            if command == "/review":
+                self._notice("Review is focused. Press Enter to open it; no decision has been recorded.")
+
     def action_reload_view(self):
         self.refresh_views()
-        if not isinstance(self.screen, ApprovalScreen):
+        if not isinstance(self.screen, (ApprovalScreen, SlashCommands)):
             panels = self.query("#panels")
             if len(panels) == 1 and panels.first(TabbedContent).active == "receipt-tab":
                 self._refresh_receipts()

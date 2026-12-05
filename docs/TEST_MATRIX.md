@@ -777,3 +777,8 @@ CI pending.
 file contents, authenticated in-process Streamable HTTP parity, refusal before
 call on stale/duplicate/incomplete cases, and detached arguments. Exact draft
 CI pending.
+
+**Terminal commands:** three real Textual pilot cases exercise keyboard help,
+view navigation and focus, unknown and disabled commands, no hidden source or
+workflow inspection, and separate review opening. Prompt, ledger events and
+workspace bytes remain unchanged. Exact draft CI pending.

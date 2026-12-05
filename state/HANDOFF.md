@@ -324,3 +324,5 @@ Exact 47532593567 passed all five jobs and preserved the guarded provider/first-
 Exact 47534611274 passed all five jobs and retained actual local inference disconnect and approval evidence. The new stdio tool review checks an enrolled name and schema pin, using a real synthetic peer with a no-call transcript. Check exact draft CI; no HTTP tool review, new credentials or tool execution added.
 
 Exact 47537104502 passed all five jobs and real no-call MCP schema review. The new optional pinned read retains one confined fixture call and independently proves no calls on drift or ambiguous listings. Verify exact draft CI; no new dispatch scope or live provider added.
+
+Exact 47539254897 passed all five jobs and the real pinned MCP read witness. The new F2 cockpit navigation passed three Textual keyboard cases, including opt-in pane and review boundaries. Verify exact draft CI; physical terminal acceptance is not established.

@@ -16,6 +16,25 @@ By default, the cockpit uses the deterministic fixture, not an LLM. For the buil
 
 No server, remote connector, or new approval authority is enabled. The trusted local terminal presents sensitive project output; use it only for the intended workspace. Verified by simulated keyboard and mouse input through the real Textual application at standard terminal sizes, not on Shaun's actual Windows terminal or a physical mobile device.
 
+## Jump to a view with the keyboard
+
+Press **F2** (or select **Commands** in the footer), type an exact slash
+command, and press Enter. **Esc** closes the command field. The task prompt
+stays separate, including any unfinished text.
+
+- `/help` lists the navigation commands available in this cockpit.
+- `/task`, `/audit` and `/queue` show the corresponding tab and focus
+  its scroll area. `/source` focuses the source search field.
+- `/prompt` and `/select` focus the existing prompt and task selector.
+- `/review` focuses **Review** when it is available. A separate Enter opens
+  the proposal; decisions still require their own action in the review screen.
+- `/workflows` and `/pending` switch to those tabs only when already enabled
+  at launch. A separate **Inspect** is still required.
+
+There are no arguments, shell commands or shortcuts to start, resume, approve,
+deny or cancel a task. Unknown commands show help without repeating the input.
+The command field will not open over an active review.
+
 ## Review isolated test runs
 
 For a dedicated private receipt directory separate from the workspaces:

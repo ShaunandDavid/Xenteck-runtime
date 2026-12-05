@@ -197,3 +197,5 @@ Exact 47532593567 passed five jobs, including normalized provider tests. Demonst
 Exact 47534611274 passed five jobs and witnessed local inference disconnects and approval preservation. Added private operator-only stdio tool preview and schema-pin verification with an independent no-call transcript. Verify exact CI; general tool dispatch, HTTP review and live connector acceptance are not claimed.
 
 Exact 47537104502 passed five jobs and the real MCP no-call tool review. Added optional schema pinning only to existing operator-side read_text, bounded same-session selection and actual read/refusal tests. Verify exact CI. No agent dispatch or live connector was added.
+
+Exact 47539254897 passed five jobs and confirmed pinned MCP reads. Added F2 slash navigation in the local Textual cockpit. Three local keyboard cases passed, including no task actions, proposal opening or approval from a shortcut. Verify exact draft CI; no physical terminal acceptance yet.

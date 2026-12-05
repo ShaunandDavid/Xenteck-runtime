@@ -559,3 +559,9 @@ Reuse exact paged tool discovery in the existing operator-facing clients.
 Offer a per-call schema pin only for read_text, after existing scope checks;
 keep the unpinned read compatible and enforce path and input bounds. Do not
 wire preview or verification to invocation.
+
+## Separate cockpit navigation from task and review actions
+
+Use an F2 command field with exact slash verbs. Return focus to the selected
+view or control. Unknown input is cleared and not echoed, and no command can
+become a prompt, run something, open a protected proposal or decide a review.

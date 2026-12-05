@@ -449,3 +449,8 @@ The optional MCP input pin only constrains the already allowed read_text path.
 Complete same-session listing, exact-name selection and a local copy of the
 call arguments precede dispatch; client checks do not replace the server
 workspace boundary, review authority, or trust in the configured peer.
+
+Terminal slash commands are a closed set of UI navigation actions in a
+separate modal field. They do not run tasks, open review payloads, authorize
+anything or enable an optional pane. The Review shortcut focuses the existing
+button; opening the proposal and recording a decision remain separate actions.
