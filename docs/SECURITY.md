@@ -213,3 +213,9 @@ bounded no-follow source read and match the chosen workspace and snapshot
 digest. No excerpt, source text, vector, token, or absolute path is returned.
 The digest detects drift, not authenticity, authorization, or embedding
 provenance. No tool or external connector is registered.
+
+The built-in case rehearsal now verifies its observed source site pins before
+patching and compares the approved candidate bytes to the isolated test
+snapshot. The runner rechecks that snapshot before starting Docker, including
+when a candidate changed after capture. The evidence is fixture-only, not
+permission to execute a project or proof of resolved Python dependencies.

@@ -288,3 +288,9 @@ from the existing no-follow source contract. Rank explicit validated sites
 in memory with cosine similarity and deterministic ties. Keep lexical search,
 source rendering and memory retrieval independent. Don't enroll a model,
 persist an index or treat a score as evidence of relevance.
+
+X05: Carry exact site pins into the existing coding rehearsal rather than
+introducing a new launcher. Its static import, unresolved read and known
+fixture assignment corroborate navigation, not binding resolution. Compare the
+runner's captured bytes to the independently reviewed candidate and require a
+matched result pin. Keep the original approval checks and networkless runner.

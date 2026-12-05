@@ -192,3 +192,14 @@ not authentication, a lock, or evidence that a vector describes the file.
 Run on a stable checkout: per-file validation is not an atomic repository
 snapshot. Nothing generates embeddings, updates an index, runs source, or
 changes lexical ranking. Treat the input and output as private operator data.
+
+### Inspect the source-to-test rehearsal evidence
+
+For each built-in pricing or shipping control, `impact_sites` records the
+observed static import, an explicitly **unresolved** candidate read, and the
+fixture's known assignment, with exact whole-file digests. The rehearsal
+reopens those sites before constructing the patch. With a pinned local image,
+the independently rebuilt candidate must match the reviewed files at test
+capture, and the real runner rechecks its own snapshot before Docker. The
+existing baseline and incomplete fixture must fail; the complete one must pass.
+No user checkout, general dependency graph, model, or host test fallback is used.

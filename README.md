@@ -90,3 +90,5 @@ The [reversible file move rehearsal](docs/REPOSITORY.md#rehearse-an-exact-move-a
 The terminal cockpit skips polling when its screen has closed, without changing queued work or approvals.
 
 [Rank exact local source sites using synthetic vectors](docs/CODING.md#rank-explicit-source-sites-with-synthetic-vectors) without selecting a model or changing lexical search.
+
+The [two-file coding rehearsal](docs/CODING.md#inspect-the-source-to-test-rehearsal-evidence) records the exact source sites and checks that isolated tests use the reviewed candidate.

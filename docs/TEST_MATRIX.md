@@ -440,3 +440,10 @@ sites. They check deterministic ties, score and output bounds, omission of sourc
 text, site and workspace drift, inaccessible and aliased paths, numeric and JSON
 validation, and unchanged lexical results. Neither model relevance nor
 repository-wide vector indexing is tested.
+
+Coding rehearsal source-to-test evidence: pricing and shipping preserve both
+complete/incomplete controls and report three exact source sites per control.
+A changed site is rejected before taking a test snapshot. A changed candidate,
+including a mutation between initial snapshot and runner recapture, is refused
+before the real runner's execution method. Branch sandbox CI runs the ordinary
+rehearsal with the real pinned image; local denial tests do not invoke Docker.

@@ -218,3 +218,6 @@ X11 teardown: terminal polling now exits before widget or state access when Text
 
 
 X05 code vector ranking uses synthetic vectors, exact confined source bindings and separate offline CLI commands. It does not select a model, attest relevance or replace the one integrated release gate.
+
+
+X05 now connects source-site discovery to reviewed two-file fixture changes and exact isolated test input. Fixture results still do not authorize real project execution or substitute for any release gate.

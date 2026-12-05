@@ -98,3 +98,5 @@ The Bash PTY rehearsal is a fixed networkless fixture. Pass only generated bound
 Live file moves and reversals are allowed only inside explicitly prepared private disposable candidates. Review each direction separately, use atomic no-overwrite rename with no weaker fallback, and reconcile a late error by inspecting both candidate paths without touching the original checkout.
 
 Code-vector ranking is an offline operator fixture. Validate each explicitly bound workspace/path/line/source digest before returning any score; don't scan automatically, reveal source text, enroll a provider, or merge fixture scores into lexical search.
+
+The coding rehearsal must verify whole-file source pins before staging edits and compare exact reviewed candidate bytes before the isolated runner. Treat static imports and unresolved reads as fixture observations, not a resolved project dependency graph.

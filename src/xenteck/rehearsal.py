@@ -20,6 +20,7 @@ from .private_artifact import publish
 from .project_tests import ProjectTests
 from .repository import Repository, RepositoryError
 from .sandbox import SandboxUnavailable
+from .source_vectors import bind as bind_source_site
 from .workspace import Workspace
 
 
@@ -82,25 +83,65 @@ def _git(executable, root, *args):
                           env=environment, timeout=8).stdout
 
 
-def _script(case, edits):
+async def _fixture_impact(case, workspace):
+    """Observe exact sites for this built-in case, not resolved Python bindings."""
+    module, dependency = case.changed
+    imports = await workspace.python_imports(module)
+    if imports["truncated"] or imports["imports"] != [
+        {"line": 1, "name": case.term, "from": case.dependency}
+    ]:
+        raise ValueError("fixture static import differs from the expected shape")
+    uses = await workspace.python_uses("src", case.term)
+    if (uses["analysis"] != "unresolved_ast_uses" or uses["truncated"]
+            or uses["skipped_unparseable"] or len(uses["candidates"]) != 1):
+        raise ValueError("fixture did not yield one exact unresolved use candidate")
+    use = uses["candidates"][0]
+    if (use["path"], use["line"], use["role"], use["kind"]) != (module, 3, "read", "name"):
+        raise ValueError("fixture unresolved use differs from the expected location")
+    imported = await bind_source_site(workspace, module, 1)
+    assigned = await bind_source_site(workspace, dependency, 1)
+    if imported["sha256"] != use["sha256"]:
+        raise ValueError("fixture import and use came from different snapshots")
+    observed = [
+        dict(path=module, line=1, sha256=imported["sha256"], kind="static_import"),
+        dict(path=module, line=3, sha256=use["sha256"], kind="unresolved_read_candidate"),
+        dict(path=dependency, line=1, sha256=assigned["sha256"], kind="fixture_assignment"),
+    ]
+    return observed
+
+
+async def _verify_impact(case, workspace, sites):
+    base = dict(zip(case.changed, case.base, strict=True))
+    for site in sites:
+        line = await workspace.source_line(site["path"], str(site["line"]), site["sha256"])
+        if line["text"] != base[site["path"]].splitlines()[site["line"] - 1]:
+            raise ValueError("fixture site differs from the expected baseline")
+    return {site["path"]: site["sha256"] for site in sites}
+
+
+def _script(case, edits, impact_pins=None):
+    if impact_pins is None:
+        # The separate browser fixture starts from the committed fixture text.
+        impact_pins = {p: sha256(text.encode()).hexdigest()
+                       for p, text in zip(case.changed, case.base, strict=True)}
     calls = [ToolCall("file.list", {"directory": "."}),
              ToolCall("file.grep", {"directory": "src", "term": case.term}),
              ToolCall("file.read", {"path": "tests/test_regression.py"})]
     for path in case.changed[:edits]:
         i = case.changed.index(path)
         calls.append(ToolCall("file.patch", {"path": path, "old": case.base[i], "new": case.fixed[i],
-                                             "expected_sha256": sha256(case.base[i].encode()).hexdigest()}))
+                                             "expected_sha256": impact_pins[path]}))
     sequence = {i: (ModelEvent("tool", call=call), ModelEvent("done")) for i, call in enumerate(calls)}
     # Intentionally the same claim in both controls, including the incomplete run.
     sequence[len(calls)] = (ModelEvent("text", "The project repair is complete."), ModelEvent("done"))
     return sequence
 
 
-async def _exercise(case, workspace, db, *, edits):
+async def _exercise(case, workspace, db, *, edits, impact_pins):
     ledger = Ledger(db)
     identity = workspace.identity()
     task = ledger.create(case.prompt, workspace=identity, scopes=("files:read", "files:write"))
-    script = _script(case, edits)
+    script = _script(case, edits, impact_pins)
     expected = dict(zip(case.changed, zip(case.base, case.fixed, strict=True), strict=True))
     approved = []
     for _ in range(3):
@@ -140,8 +181,14 @@ async def _exercise(case, workspace, db, *, edits):
 async def _test(runner, workspace, files):
     if runner is None:
         return None
-    _, digest, _ = await runner.snapshot(workspace, list(files))
+    manifest, digest, captured = await runner.snapshot(workspace, list(files))
+    if (captured != {path: text.encode("utf-8") for path, text in files.items()}
+            or manifest["workspace"] != workspace.identity()):
+        raise ValueError("isolated test input differs from the verified fixture snapshot")
+    # The real runner re-captures and checks this digest before creating Docker state.
     result = await runner.run_tests(workspace, list(files), digest)
+    if result["snapshot"] != digest:
+        raise ValueError("isolated test result does not match the reviewed snapshot")
     if "Ran 3 tests" not in result["output"]:
         raise ValueError("the expected three fixture tests did not run")
     return result["exit_code"]
@@ -172,9 +219,11 @@ async def run_case(name, *, git, runner=None, destination=None):
             control = root / label
             created = await prepare(repo, control, commit, list(base))
             workspace = Workspace(created["workspace"])
+            sites = await _fixture_impact(case, workspace)
+            impact_pins = await _verify_impact(case, workspace, sites)
             if label == "complete":
                 baseline = await _test(runner, workspace, base)
-            result = await _exercise(case, workspace, root / f"{label}.sqlite", edits=edits)
+            result = await _exercise(case, workspace, root / f"{label}.sqlite", edits=edits, impact_pins=impact_pins)
             actual = {path: await workspace.read(path) for path in base}
             mismatches = sorted(path for path in expected if expected[path] != actual[path])
             expected_mismatches = [] if label == "complete" else [case.changed[1]]
@@ -191,10 +240,10 @@ async def run_case(name, *, git, runner=None, destination=None):
             rebuilt = Workspace(candidate["workspace"])
             if {path: await rebuilt.read(path) for path in base} != actual:
                 raise ValueError("independently materialized candidate did not match the reviewed bytes")
-            after = await _test(runner, rebuilt, base)
+            after = await _test(runner, rebuilt, base | rendered)
             if runner and (baseline != 1 or after != (0 if label == "complete" else 1)):
                 raise ValueError("container regression tests did not distinguish the repair controls")
-            result.update({"exact_result": not mismatches, "mismatched_files": mismatches,
+            result.update({"exact_result": not mismatches, "mismatched_files": mismatches, "impact_sites": sites,
                            "review_sha256": checked["bundle_sha256"], "test_exit": after})
             if label == "complete" and destination is not None:
                 artifact = f"{name}-review.json"
@@ -263,6 +312,7 @@ def main(argv=None):
             print(f"{case['case']}: two-file repair matched; incomplete repair detected; original unchanged.")
         if runner:
             print("Container tests: baseline and incomplete repairs failed; complete repairs passed.")
+            print("Source impact pins and reviewed test input verified for each fixture.")
         else:
             print("Container tests not run. Use --image with a preloaded pinned image to run them.")
         if folder:
