@@ -471,3 +471,15 @@ private SQLite store, pinned by file and workspace identity. Do not add
 automatic lookup on mount, tab entry, F5, or interval refresh. Clear
 outdated results on selection changes and drop late results. Reuse the
 CLI observation contract instead of creating a new approval path.
+
+### Identify backend timeouts without permitting more execution
+
+The panel checkpoint's PowerShell witness failed after a verified image
+lookup, with elapsed time near the original eight-second client budget.
+The old error did not identify the failed phase. Distinguish lifecycle
+phase deadlines and refuse unbounded output without relaying it. Allow
+up to twenty seconds for the Docker daemon to create the known container
+from its preloaded image, but retain the twenty-five-second attach budget
+and existing worker/resource bounds. Do not retry, substitute an image
+or take control of an unverified container. Treat the original failing
+phase as unknown until measured.

@@ -687,3 +687,14 @@ cover actual Textual interaction, no automatic reads, exact existing
 SQLite observation, no change to the held approval, distinct partial,
 ambiguous, empty and unavailable results, late selection suppression,
 and refusal of a changed or missing store. Exact draft CI pending.
+
+**Terminal pending review panel:** six exact checks passed in test job
+145664813104 on push 47517046676. Four jobs passed overall; sandbox
+145664812867 failed in the separate PowerShell fixture after immutable
+image lookup. The original generic error did not identify a phase.
+
+**PowerShell lifecycle diagnostics:** three local controls cover closed
+phase diagnostics and fixed deadlines, create-timeout refusal before
+any start or removal, and preserving the initiating failure when cleanup
+cannot be verified. Real Docker on the new draft is required before
+calling the intermittent failure resolved.

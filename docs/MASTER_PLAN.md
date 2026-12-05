@@ -302,3 +302,5 @@ Operator review adds a deliberately invoked, workspace-bound reminder for synthe
 Add an operator-only local pending approval discovery surface: bounded exact workspace, live/expired/ambiguous approval-row evidence and active worker metadata. Keep proposal review, signed decisions, and production notification delivery separate.
 
 X11 adds optional local terminal visibility for pending approval metadata. Use the same exact read-only workspace snapshot as the CLI; no terminal control in the new panel grants or resumes work. The signed review path and production Vault requirements remain separate.
+
+Maintain bounded PowerShell backend diagnostics separately from the fixture execution policy. Do not credit a recurring real backend witness until it passes the exact draft checks.

@@ -382,3 +382,8 @@ to read; the cockpit's normal task refresh does not inspect its
 snapshot. It pins the SQLite file and workspace and renders only closed
 state labels and bounded metadata. No network, approval controls or
 new mutation path is enabled by this view.
+
+PowerShell Docker phase errors contain only fixed labels and bounded
+status text. A create timeout gives the owning process no new container
+ID and does not authorize start or removal. If cleanup cannot be
+verified, report it without disclosing client output or raw identities.

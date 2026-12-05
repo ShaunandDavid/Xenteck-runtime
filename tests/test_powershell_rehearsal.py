@@ -72,6 +72,57 @@ class PowerShellFixture(unittest.TestCase):
         self.assertIn("process-result", result)
         self.assertIn("rm -f", calls)
 
+    def test_backend_timeouts_have_closed_phase_diagnostics_and_fixed_budgets(self):
+        expected = {
+            "image-inspect": 8, "container-create": 20, "prestart-inspect": 8, "start-attach": 25,
+            "exit-inspect": 8, "remove": 8, "verify-name-removal": 8, "verify-id-removal": 8,
+        }
+        self.assertEqual(fixture._DEADLINES, expected)
+        for stage, budget in expected.items():
+            with self.subTest(stage=stage), patch.object(fixture, "_docker", new_callable=AsyncMock) as docker:
+                docker.side_effect = TimeoutError("private client diagnostic")
+                with self.assertRaises(fixture.SandboxUnavailable) as refused:
+                    asyncio.run(fixture._at(stage, DOCKER, "fixed"))
+                self.assertEqual(str(refused.exception), f"PowerShell Docker phase {stage} timed out ({budget}s)")
+                docker.assert_awaited_once_with(DOCKER, "fixed", limit=4096, seconds=budget)
+        for error, expected_text in [
+            (PermissionError("SECRET"), "could not use the local client"),
+            (fixture.SandboxUnavailable("RAW OUTPUT"), "refused the client output"),
+        ]:
+            with patch.object(fixture, "_docker", new_callable=AsyncMock) as docker:
+                docker.side_effect = error
+                with self.assertRaises(fixture.SandboxUnavailable) as refused:
+                    asyncio.run(fixture._at("start-attach", DOCKER, "fixed"))
+                self.assertEqual(str(refused.exception), f"PowerShell Docker phase start-attach {expected_text}")
+
+    def test_create_timeout_never_starts_or_mutates_an_unverified_identity(self):
+        ops = []
+
+        async def docker(base, *args, **kwargs):
+            if not base and "create" in args:
+                ops.append(("create", kwargs["seconds"]))
+                raise TimeoutError("private")
+            self.assertEqual(args[:3], ("ps", "-aq", "--filter"))
+            self.assertRegex(args[-1], r"^name=\^/xenteck-pwsh-[0-9a-f]{32}\$$")
+            ops.append(("verify-name", kwargs["seconds"]))
+            return 0, b""
+
+        with patch.object(fixture, "_docker", side_effect=docker), patch.object(fixture, "socket_identity", return_value="bound"):
+            with self.assertRaisesRegex(fixture.SandboxUnavailable, "container-create timed out"):
+                asyncio.run(fixture._run(DOCKER, "bound", fixture.CONFIG_DIGEST, "pipeline"))
+        self.assertEqual(ops, [("create", 20), ("verify-name", 8)])
+
+    def test_failed_create_keeps_primary_phase_when_cleanup_cannot_be_proven(self):
+        async def docker(base, *args, **kwargs):
+            if not base and "create" in args:
+                raise TimeoutError("do not report")
+            self.assertEqual(args[:3], ("ps", "-aq", "--filter"))
+            return 0, b"unverified-identity"
+        with patch.object(fixture, "_docker", side_effect=docker), patch.object(fixture, "socket_identity", return_value="bound"):
+            with self.assertRaisesRegex(fixture.SandboxUnavailable,
+                                        r"container-create timed out \(20s\); cleanup unconfirmed"):
+                asyncio.run(fixture._run(DOCKER, "bound", fixture.CONFIG_DIGEST, "pipeline"))
+
     def test_fixed_programs_are_pinned_and_image_has_no_mutable_selector(self):
         self.assertEqual({k: sha256(v.encode()).hexdigest() for k, v in fixture._SCRIPTS.items()}, PINS)
         for case in PINS:
@@ -214,7 +265,7 @@ class DockerPowerShellFixture(unittest.TestCase):
     def test_real_closed_powershell_core_success_error_and_cleanup(self):
         command = [sys.executable, "-B", "-m", "xenteck.cli", "powershell-rehearsal", "--image", fixture.IMAGE]
         run = subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT / "src")),
-                             capture_output=True, text=True, timeout=95)
+                             capture_output=True, text=True, timeout=185)
         self.assertEqual(run.returncode, 0, run.stderr)
         report = json.loads(run.stdout)
         self.assertEqual(report["image"], fixture.IMAGE)

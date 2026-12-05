@@ -290,3 +290,7 @@ Exact push 47513609844 verified four private mock notices on SQLite and real Pos
 ## Terminal pending approval discovery
 
 Exact push 47515190598 confirmed six SQLite and four native PostgreSQL private lookup cases. Added a separate opt-in terminal panel bound to the existing SQLite store, with explicit Inspect, fixed metadata, and stale-result suppression. Verify six targeted cases on the exact draft. PostgreSQL lookup remains available in the CLI; no authority is added.
+
+## PowerShell lifecycle diagnostic checkpoint
+
+All six terminal pending review tests passed on exact push 47517046676. Its separate sandbox PowerShell test failed after manifest preflight without identifying the Docker phase. Added closed phase diagnostics, extended only the bounded container-create budget, and preserved existing isolation and cleanup requirements. Verify real sandbox before advancing document retrieval.

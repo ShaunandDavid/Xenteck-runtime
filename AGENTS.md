@@ -154,3 +154,5 @@ Keep review notice fixtures data-only and private. Use the exact enrolled worksp
 Pending review lookup is a private operator observation for one explicit workspace. Never read or export event, proposal or challenge bodies through it. A matching row is not proof that the corresponding operation can run or a substitute for fresh review.
 
 The opt-in terminal Pending review panel may inspect only the pinned SQLite store and original workspace after an explicit Inspect click. Do not add implicit reads, proposal rendering, approval/resume actions or raw errors to this view.
+
+PowerShell Docker fixture failure reports may include only fixed phase names and bounded diagnostics. A timeout before receiving a verified container ID never authorizes a start or removal.

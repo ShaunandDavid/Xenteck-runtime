@@ -172,6 +172,33 @@ async def _docker(base, *args, limit=4096, seconds=8):
         return await ProjectTests.docker([*base, *args], limit)
 
 
+# Account separately for materializing the image's filesystem, where a
+# cold daemon can be slow. The PowerShell execution and resource bounds
+# do not grow, and no stage is retried.
+_DEADLINES = {
+    "image-inspect": 8,
+    "container-create": 20,
+    "prestart-inspect": 8,
+    "start-attach": 25,
+    "exit-inspect": 8,
+    "remove": 8,
+    "verify-name-removal": 8,
+    "verify-id-removal": 8,
+}
+
+
+async def _at(stage, base, *args, limit=4096):
+    seconds = _DEADLINES[stage]
+    try:
+        return await _docker(base, *args, limit=limit, seconds=seconds)
+    except TimeoutError:
+        raise SandboxUnavailable(f"PowerShell Docker phase {stage} timed out ({seconds}s)") from None
+    except OSError:
+        raise SandboxUnavailable(f"PowerShell Docker phase {stage} could not use the local client") from None
+    except SandboxUnavailable:
+        raise SandboxUnavailable(f"PowerShell Docker phase {stage} refused the client output") from None
+
+
 def _object(code, raw):
     try:
         value = json.loads(raw)
@@ -183,26 +210,45 @@ def _object(code, raw):
 
 
 def _check_socket(endpoint):
-    if socket_identity(_SOCKET) != endpoint:
+    try:
+        observed = socket_identity(_SOCKET)
+    except OSError:
+        raise SandboxUnavailable("local Docker socket could not be rechecked") from None
+    if observed != endpoint:
         raise SandboxUnavailable("local Docker socket changed")
+
+
+async def _cleanup(base, endpoint, name, identity):
+    _check_socket(endpoint)
+    if identity:
+        # Remove only the exact ID returned to this invocation.
+        await _at("remove", base, "rm", "-f", identity)
+    code, remaining = await _at("verify-name-removal", base, "ps", "-aq", "--filter", f"name=^/{name}$")
+    if code or remaining.strip():
+        raise SandboxUnavailable("could not verify fixed PowerShell container removal")
+    if identity:
+        code, remaining = await _at("verify-id-removal", base, "ps", "-aq", "--filter", f"id={identity}")
+        if code or remaining.strip():
+            raise SandboxUnavailable("could not verify exact PowerShell container removal")
 
 
 async def _run(base, endpoint, image_id, case):
     name = "xenteck-pwsh-" + uuid4().hex
     _check_socket(endpoint)
     identity = ""
+    problem = None
     try:
-        code, raw = await _docker([], *_create(base, name, case))
+        code, raw = await _at("container-create", [], *_create(base, name, case))
         candidate = raw.decode("ascii", errors="replace").strip()
         if code or not _ID.fullmatch(candidate):
             raise SandboxUnavailable("could not create the fixed PowerShell fixture")
         identity = candidate
-        doc = _object(*await _docker(base, "inspect", "--type=container", identity, limit=32768))
+        doc = _object(*await _at("prestart-inspect", base, "inspect", "--type=container", identity, limit=32768))
         _verify(doc, identity, name, image_id, case)
         _check_socket(endpoint)
-        attached, raw = await _docker(base, "start", "--attach", identity, seconds=25)
+        attached, raw = await _at("start-attach", base, "start", "--attach", identity)
         _check_socket(endpoint)
-        after = _object(*await _docker(base, "inspect", "--type=container", identity, limit=32768))
+        after = _object(*await _at("exit-inspect", base, "inspect", "--type=container", identity, limit=32768))
         state = after.get("State") or {}
         exit_code, wanted = _EXPECT[case]
         # Docker attach may return the process status; inspect is the separate exit witness.
@@ -219,18 +265,16 @@ async def _run(base, endpoint, image_id, case):
             raise SandboxUnavailable(f"fixed PowerShell {case} failed: output-shape")
         return {"exit_code": exit_code, "output": wanted,
                 "program_sha256": sha256(_SCRIPTS[case].encode()).hexdigest(), "container_removed": True}
+    except SandboxUnavailable as exc:
+        problem = exc
+        raise
     finally:
-        _check_socket(endpoint)
-        if identity:
-            # Remove only the exact ID returned to this invocation.
-            await _docker(base, "rm", "-f", identity)
-        code, remaining = await _docker(base, "ps", "-aq", "--filter", f"name=^/{name}$")
-        if code or remaining.strip():
-            raise SandboxUnavailable("could not verify fixed PowerShell container removal")
-        if identity:
-            code, remaining = await _docker(base, "ps", "-aq", "--filter", f"id={identity}")
-            if code or remaining.strip():
-                raise SandboxUnavailable("could not verify exact PowerShell container removal")
+        try:
+            await _cleanup(base, endpoint, name, identity)
+        except SandboxUnavailable as cleanup:
+            if problem is not None:
+                raise SandboxUnavailable(f"{problem}; cleanup unconfirmed: {cleanup}") from None
+            raise
 
 
 async def qualify(image, executable):
@@ -239,7 +283,7 @@ async def qualify(image, executable):
     endpoint = socket_identity(_SOCKET)
     with tempfile.TemporaryDirectory(prefix="xt-pwsh-docker-config-") as empty:
         base = [executable, "--config", empty, "--host=unix://" + _SOCKET]
-        installed = _object(*await _docker(base, "image", "inspect", image, limit=32768))
+        installed = _object(*await _at("image-inspect", base, "image", "inspect", image, limit=32768))
         image_id = _local_image_id(installed)
         cases = {case: await _run(base, endpoint, image_id, case) for case in _EXPECT}
     identity_model = "config_digest" if image_id == CONFIG_DIGEST else "manifest_digest"
