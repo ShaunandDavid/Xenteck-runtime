@@ -19,6 +19,15 @@ MAX_FILE = 65_536
 PRIVATE = {".git", ".env", ".aws", ".ssh", ".codex"}
 
 
+def workspace_path_parts(path):
+    if not isinstance(path, str) or not path or path.startswith("/") or "\\" in path or "\x00" in path:
+        raise ValueError("invalid workspace path")
+    parts = path.split("/")
+    if any(p in {"", ".", ".."} or p.casefold() in PRIVATE or p.casefold().startswith(".env.")
+           for p in parts) or PurePosixPath(path).is_absolute():
+        raise ValueError("invalid workspace path")
+    return parts
+
 class Workspace:
     def __init__(self, root, readonly_prefixes=()):
         self.root = Path(root).absolute()
@@ -35,12 +44,7 @@ class Workspace:
 
     @contextmanager
     def entry(self, path):
-        if not path or path.startswith("/") or "\\" in path or "\x00" in path:
-            raise ValueError("invalid workspace path")
-        parts = path.split("/")
-        if any(p in {"", ".", ".."} or p.casefold() in PRIVATE or p.casefold().startswith(".env.")
-               for p in parts) or PurePosixPath(path).is_absolute():
-            raise ValueError("invalid workspace path")
+        parts = workspace_path_parts(path)
         flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
         fd = os.open(self.root, flags)
         try:

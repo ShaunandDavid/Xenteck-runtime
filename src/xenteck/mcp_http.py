@@ -11,7 +11,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.exceptions import McpError
 from starlette.responses import PlainTextResponse
 
-from .mcp_local import approved_call, create_server
+from .mcp_local import approved_call, checked_call_input, create_server
 from .mcp_reference import reference_request, validate_request
 
 
@@ -68,9 +68,10 @@ class HttpReadPeer:
             or url.query or url.fragment or url.netloc!=f"127.0.0.1:{url.port}"):
             raise ValueError("MCP endpoint must be a literal loopback /mcp URL")
 
-    async def call(self,name,arguments,*,transport=None):
+    async def call(self, name, arguments, *, expected_input_schema_sha256=None, transport=None):
         if name!="read_text":
             raise PermissionError("HTTP peer only permits read_text")
+        arguments = checked_call_input(name, arguments, expected_input_schema_sha256)
         failure,result=None,None
         async with asyncio.timeout(self.timeout):
             async with httpx.AsyncClient(trust_env=False,follow_redirects=False,transport=transport,
@@ -78,7 +79,8 @@ class HttpReadPeer:
                 async with streamable_http_client(self.endpoint,http_client=client,
                                                   terminate_on_close=False) as (read,write,_):
                     async with ClientSession(read,write) as session:
-                        failure,result=await approved_call(session,name,arguments)
+                        failure, result = await approved_call(session, name, arguments,
+                                                              expected_input_schema_sha256=expected_input_schema_sha256)
         if failure:
             raise ValueError(failure)
         return result

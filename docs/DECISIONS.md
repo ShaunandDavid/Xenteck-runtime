@@ -552,3 +552,10 @@ Allow a deliberate one-tool preview and pinned verification for trusted stdio
 peers. Exhaust the bounded listing to reject duplicate selected names. Pin the
 canonical advertised input schema and show only normalized field metadata; do
 not emit descriptions, invoke tools or treat a matching pin as permission.
+
+## Bind an existing MCP read to a separately reviewed input schema
+
+Reuse exact paged tool discovery in the existing operator-facing clients.
+Offer a per-call schema pin only for read_text, after existing scope checks;
+keep the unpinned read compatible and enforce path and input bounds. Do not
+wire preview or verification to invocation.

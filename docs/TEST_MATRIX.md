@@ -772,3 +772,8 @@ with a separate peer that logs list versus call requests. Preview, recheck and
 drift are distinct; unenrolled names, unsafe registry, duplicate names, bad
 cursors, incomplete listings and unsupported schemas fail closed. Exact draft
 CI pending.
+
+**Pinned MCP read:** four cases verify actual stdio call counts and confined
+file contents, authenticated in-process Streamable HTTP parity, refusal before
+call on stale/duplicate/incomplete cases, and detached arguments. Exact draft
+CI pending.

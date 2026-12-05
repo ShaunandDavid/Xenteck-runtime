@@ -174,3 +174,5 @@ Validate each full provider turn before persisting a proposal. Keep normalized c
 Test local inference transport only with a synthetic peer on literal loopback. Treat transport closure as distinct from model-server cancellation, and never commit a proposal from a partial HTTP body.
 
 Tool contract review is deliberately stdio and operator-only. Keep one exact enrolled tool name and pin distinct from tool authority; finish bounded listing before reporting an unambiguous schema.
+
+A pinned MCP read may only refine an existing explicitly allowed read_text call. Recheck the exact digest on the same scoped session, snapshot arguments, and preserve independent server workspace confinement.

@@ -322,3 +322,5 @@ The direct and simulated wire providers now share validated whole-turn envelopes
 Existing optional local inference now has an explicit client-side request deadline and cancellation through HTTP cleanup. Verified only with a synthetic loopback peer, not a running model or server generation cancellation.
 
 Operator connector setup now has stdio preview and exact input schema verification for one enrolled tool, using a complete bounded listing. No authority for tool invocation is derived.
+
+Trusted operator SDK read_text may now require a reviewed input schema pin on the same authorized session. Bounded discovery and local argument snapshot do not change tool authority or server confinement.

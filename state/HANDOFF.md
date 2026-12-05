@@ -322,3 +322,5 @@ Exact 47530515622 passed all five jobs, the guarded first-run tests and the non-
 Exact 47532593567 passed all five jobs and preserved the guarded provider/first-run evidence. Five new synthetic local transport cases observe real peer disconnect, check invalid or truncated bodies, and retain approval/resume on valid fixed and chunked HTTP. Verify the draft run; no model or extra dependency was added.
 
 Exact 47534611274 passed all five jobs and retained actual local inference disconnect and approval evidence. The new stdio tool review checks an enrolled name and schema pin, using a real synthetic peer with a no-call transcript. Check exact draft CI; no HTTP tool review, new credentials or tool execution added.
+
+Exact 47537104502 passed all five jobs and real no-call MCP schema review. The new optional pinned read retains one confined fixture call and independently proves no calls on drift or ambiguous listings. Verify exact draft CI; no new dispatch scope or live provider added.

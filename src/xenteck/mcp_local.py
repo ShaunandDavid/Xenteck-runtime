@@ -1,13 +1,15 @@
 """MCP stdio for operator-configured peers and a read-only workspace server."""
 import asyncio
 from dataclasses import dataclass
+import hmac
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.server.fastmcp import FastMCP
 
-from .workspace import Workspace
+from .mcp_tool_review import input_contract, input_schema_pin, select_listed_tool
+from .workspace import Workspace, workspace_path_parts
 
 
 @dataclass(frozen=True)
@@ -22,43 +24,67 @@ class LocalPeer:
         if not Path(self.command).is_absolute() or not 0 < self.timeout <= 30:
             raise ValueError("configure an absolute operator-supplied executable and bounded timeout")
 
-    async def call(self, name, arguments):
+    async def call(self, name, arguments, *, expected_input_schema_sha256=None):
         if name not in self.allowed_tools:
             raise PermissionError("MCP tool not approved by operator")
+        arguments = checked_call_input(name, arguments, expected_input_schema_sha256)
         params = StdioServerParameters(command=self.command, args=list(self.args))
         failure, result = None, None
         async with asyncio.timeout(self.timeout):
             async with stdio_client(params) as (reader, writer):
                 async with ClientSession(reader, writer) as session:
-                    failure,result=await approved_call(session,name,arguments)
+                    failure, result = await approved_call(session, name, arguments,
+                                                          expected_input_schema_sha256=expected_input_schema_sha256)
         if failure:
             raise ValueError(failure)
         return result
 
 
-async def approved_call(session,name,arguments):
-    failure,result=None,None
-    await session.initialize()
-    tools = await session.list_tools()
-    found = next((tool for tool in tools.tools if tool.name == name), None)
-    if found is None:
-        failure = "approved MCP tool is unavailable"
-    else:
+def checked_call_input(name, arguments, pin):
+    if pin is not None and (name != "read_text" or not input_schema_pin(pin)):
+        raise ValueError("input schema pin requires the existing read_text tool")
+    if (type(arguments) is not dict or len(arguments) > 16 or any(
+            type(key) is not str or type(value) is not str or len(value) > 1024
+            or len(value.encode("utf-8")) > 1024 for key, value in arguments.items())):
+        raise ValueError("tool arguments outside supported schema")
+    if name == "read_text":
+        if set(arguments) != {"path"}:
+            raise ValueError("read_text requires one path")
+        workspace_path_parts(arguments["path"])
+    return arguments.copy()
+
+
+async def approved_call(session, name, arguments, *, expected_input_schema_sha256=None):
+    """Contract checks for a caller's pre-authorized tool, never a scope grant."""
+    pin = expected_input_schema_sha256
+    try:
+        arguments = checked_call_input(name, arguments, pin)
+        found = await select_listed_tool(session, name)
         schema = found.inputSchema
-        fields = schema.get("properties", {})
-        # Support the bounded string-only subset. Reject schemas that require other types.
-        if (not isinstance(arguments, dict) or set(arguments) != set(schema.get("required", ()))
-            or any(key not in fields or fields[key].get("type") != "string"
-                   or not isinstance(value, str) or len(value.encode()) > 1024
-                   for key, value in arguments.items())):
-            failure = "tool arguments outside supported schema"
-        else:
-            result = await session.call_tool(name, arguments)
-            if result.isError:
-                failure = "MCP tool reported an error"
-            elif len(result.model_dump_json().encode()) > 80_000:
-                failure = "MCP output exceeds limit"
-    return failure,result
+        properties, required = schema.get("properties", {}), schema.get("required", [])
+        if (type(properties) is not dict or type(required) is not list or
+                any(type(key) is not str for key in required) or len(set(required)) != len(required)
+                or set(arguments) != set(required) or any(
+                    type(properties.get(key)) is not dict or properties[key].get("type") != "string"
+                    for key in arguments)):
+            raise ValueError("tool arguments outside supported schema")
+        if pin is not None:
+            contract, actual = input_contract(name, schema)
+            if not hmac.compare_digest(pin, actual):
+                raise ValueError("peer input schema pin changed")
+            for field in contract["fields"]:
+                if field["name"] in arguments:
+                    size = len(arguments[field["name"]])
+                    if not field.get("minLength", 0) <= size <= field.get("maxLength", 4096):
+                        raise ValueError("tool argument outside pinned length bounds")
+    except (OSError, ValueError):
+        return "MCP tool contract or input refused", None
+    result = await session.call_tool(name, arguments)
+    if result.isError:
+        return "MCP tool reported an error", None
+    if len(result.model_dump_json().encode()) > 80_000:
+        return "MCP output exceeds limit", None
+    return None, result
 
 
 def create_server(workspace, *, catalog=None, allow_path_tool=True, **options):

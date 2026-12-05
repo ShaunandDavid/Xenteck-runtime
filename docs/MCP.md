@@ -86,3 +86,26 @@ peer's implementation or output schema and cannot grant execution authority.
 Only initialize and tool listing are performed: no tool, resource or prompt
 is invoked. The SDK may parse a response before the review checks its page
 limits, so this is not a sandbox for running untrusted local peers.
+
+
+### Use a separately approved read with a reviewed input schema
+
+The existing operator-side SDK clients `LocalPeer` and `HttpReadPeer` accept
+`expected_input_schema_sha256=PIN` for `read_text`. Supply a digest from a
+separate review of the same peer's advertised input schema. For example, with
+an already configured and approved stdio `peer`:
+
+```python
+result = await peer.call(
+    "read_text", {"path": "manual.md"}, expected_input_schema_sha256=pin
+)
+```
+
+The allowlist still applies. The client snapshots the supplied path, finishes
+bounded same-session discovery, requires exactly one matching name, and checks
+the pin and supported input bounds before issuing one request. Drift,
+duplicates, incomplete listings and invalid arguments issue no tool call.
+The server still enforces workspace confinement. An omitted pin retains the
+existing read path with bounded exact-name discovery; no pin is inferred or
+saved. A matching pin does not certify a peer's implementation or authorize
+any new scope or tool, and the review CLI never invokes a tool.

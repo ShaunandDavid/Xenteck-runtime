@@ -33,10 +33,14 @@ def private_registry(path):
     return _read_json(raw)
 
 
+def input_schema_pin(value):
+    return type(value) is str and _DIGEST.fullmatch(value) is not None
+
+
 def enrollment(value):
     if (type(value) is not dict or len(value) > 16
-            or any(type(name) is not str or not _NAME.fullmatch(name) or (pin is not None and (
-                type(pin) is not str or not _DIGEST.fullmatch(pin))) for name, pin in value.items())):
+            or any(type(name) is not str or not _NAME.fullmatch(name) or
+                   (pin is not None and not input_schema_pin(pin)) for name, pin in value.items())):
         raise ValueError("invalid enrolled MCP tool name or input schema pin")
     return tuple(sorted(value.items()))
 
@@ -46,7 +50,7 @@ def _safe_schema_text(schema):
                for key in _SCHEMA_TEXT.intersection(schema))
 
 
-def _contract(name, schema):
+def input_contract(name, schema):
     if (type(schema) is not dict or schema.get("type") != "object"
             or set(schema) - ({"type", "properties", "required", "additionalProperties"} | _SCHEMA_TEXT)
             or not _safe_schema_text(schema)):
@@ -75,8 +79,8 @@ def _contract(name, schema):
     return {"fields": fields, "additional_properties": additional}, sha256(encoded).hexdigest()
 
 
-async def inspect_tool(session, name, pin, *, verify):
-    """Initialize and list only. Never select a handler or issue a tools/call."""
+async def select_listed_tool(session, name):
+    """Return one exact advertisement only after a complete bounded listing."""
     await session.initialize()
     found, cursor, seen = None, None, set()
     for _ in range(_PAGES):
@@ -101,7 +105,13 @@ async def inspect_tool(session, name, pin, *, verify):
         raise ValueError("peer tool listing did not terminate within the page limit")
     if found is None:
         raise ValueError("enrolled tool not found")
-    contract, digest = _contract(name, found.inputSchema)
+    return found
+
+
+async def inspect_tool(session, name, pin, *, verify):
+    """Initialize and list only. Never select a handler or issue a tools/call."""
+    found = await select_listed_tool(session, name)
+    contract, digest = input_contract(name, found.inputSchema)
     matched = pin is not None and hmac.compare_digest(pin, digest)
     if verify and not matched:
         raise ValueError("enrolled input schema pin changed")

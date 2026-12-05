@@ -195,3 +195,5 @@ Exact 47530515622 passed five jobs, including the non-editable first-run CLI and
 Exact 47532593567 passed five jobs, including normalized provider tests. Demonstrated the prior transport retained its connection after cancel and accepted a complete-looking JSON frame in a truncated fixed-length body. Added owned shutdown, a total deadline and HTTP completeness checks. Verify five real local transport cases on exact CI; remote-server generation cancellation remains unverified.
 
 Exact 47534611274 passed five jobs and witnessed local inference disconnects and approval preservation. Added private operator-only stdio tool preview and schema-pin verification with an independent no-call transcript. Verify exact CI; general tool dispatch, HTTP review and live connector acceptance are not claimed.
+
+Exact 47537104502 passed five jobs and the real MCP no-call tool review. Added optional schema pinning only to existing operator-side read_text, bounded same-session selection and actual read/refusal tests. Verify exact CI. No agent dispatch or live connector was added.

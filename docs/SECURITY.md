@@ -444,3 +444,8 @@ initialize and bounded tool listing on the selected trusted peer. It emits
 only the enrolled tool's supported input fields and pin, omits peer free text
 and cannot invoke, register or authorize a tool. SDK decoding precedes page
 validation; this path must not be used as a sandbox for untrusted programs.
+
+The optional MCP input pin only constrains the already allowed read_text path.
+Complete same-session listing, exact-name selection and a local copy of the
+call arguments precede dispatch; client checks do not replace the server
+workspace boundary, review authority, or trust in the configured peer.

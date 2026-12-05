@@ -117,4 +117,5 @@ provenance or authority.
 For trusted stdio peers, the separate [tool contract review](MCP.md#review-an-enrolled-stdio-tool-without-invoking-it)
 previews one explicitly enrolled tool's advertised input schema and rechecks
 its pin without issuing a tool call. It does not change connector profiles or
-enable Streamable HTTP tool discovery.
+add an HTTP review command. Existing SDK
+read clients can [check an independently reviewed schema pin before a permitted read](MCP.md#use-a-separately-approved-read-with-a-reviewed-input-schema).
