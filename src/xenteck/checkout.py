@@ -4,11 +4,13 @@ import asyncio
 from difflib import unified_diff
 from hashlib import sha256
 import json
+from itertools import islice
 import os
 from pathlib import Path
 import shutil
 import stat
 
+from .execution_receipt import _private_dir
 from .private_artifact import publish as _private_publish
 from .repository import Repository, RepositoryError, _OID, _valid_path
 from .workspace import MAX_FILE, Workspace
@@ -106,23 +108,29 @@ async def prepare(repo, dest, commit, paths):
 
 
 def _verify_paths(workspace, expected):
-    dirs = {p.as_posix() for file in expected for p in Path(file).parents if p != Path(".")}
-    observed = set()
-    def fail(error):
-        raise error
-    for root, dirnames, files in os.walk(workspace.root, onerror=fail, followlinks=False):
-        relative = Path(root).relative_to(workspace.root)
-        for directory in dirnames:
-            if ((relative / directory).as_posix() not in dirs
-                    or (Path(root) / directory).is_symlink()):
-                raise RepositoryError("proposal contains an unapproved directory")
-        for name in files:
-            path = (relative / name).as_posix()
-            if path not in expected:
-                raise RepositoryError("proposal contains an unapproved file")
-            observed.add(path)
-    if observed != set(expected):
-        raise RepositoryError("proposal is missing a selected file")
+    files, directories = set(expected), {}
+    for path in sorted(files):
+        parent = "."
+        for part in Path(path).parts:
+            directories.setdefault(parent, set()).add(part)
+            parent = (Path(parent) / part).as_posix()
+    queue = ["."]
+    while queue:
+        parent = queue.pop()
+        allowed = directories[parent]
+        present = set()
+        with os.scandir(workspace.root / parent) as entries:
+            for entry in islice(entries, len(allowed) + 1):
+                path = (Path(parent) / entry.name).as_posix()
+                if entry.is_dir(follow_symlinks=False):
+                    if path not in directories:
+                        raise RepositoryError("proposal contains an unapproved directory")
+                    queue.append(path)
+                elif path not in files:
+                    raise RepositoryError("proposal contains an unapproved file")
+                present.add(entry.name)
+        if present != allowed:
+            raise RepositoryError("proposal is missing a selected file")
 
 
 async def _candidate(repo, dest):
@@ -260,6 +268,65 @@ async def verify_bundle(repo, artifact, expected_sha256):
     return {"bundle_sha256": expected_sha256, "review": verified}
 
 
+def _materialized_manifest(review, after, fingerprint):
+    changed = [item["path"] for item in review["changes"]]
+    return {"version": 1, "commit": review["commit"], "review_sha256": fingerprint,
+            "changed_paths": changed, "unchanged_paths": sorted(set(after) - set(changed)),
+            "file_sha256": {path: _digest(text) for path, text in after.items()}}
+
+
+def _read_candidate_bytes(workspace, path):
+    """Reject materialized files that have become nonprivate or executable."""
+    with workspace.entry(path) as (parent, name):
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600):
+                raise RepositoryError("candidate contains a nonprivate or nonregular file")
+            data = stream.read(MAX_FILE + 1)
+    if len(data) > MAX_FILE:
+        raise RepositoryError("candidate file exceeds the byte limit")
+    return data
+
+
+async def check_candidate(repo, artifact, dest, fingerprint):
+    """Reverify a materialized copy, without writing, revealing text, or granting execution."""
+    target = _destination(repo, dest)
+    review_path = _destination(repo, artifact)
+    if review_path.is_relative_to(target):
+        raise ValueError("keep the original review outside the candidate directory")
+    review, after = await _verified_content(repo, artifact, fingerprint)
+    try:
+        _private_dir(target)
+        _private_dir(target / "workspace")
+    except (OSError, ValueError) as exc:
+        raise RepositoryError("select a complete private materialized candidate") from exc
+    candidate = Workspace(target)
+    binding = candidate.identity()
+    with os.scandir(target) as entries:
+        if {entry.name for entry in islice(entries, 3)} != {"workspace", "candidate.json"}:
+            raise RepositoryError("candidate layout is incomplete or contains unrelated entries")
+    workspace = Workspace(target / "workspace")
+    workspace_identity = workspace.identity()
+    manifest = _materialized_manifest(review, after, fingerprint)
+    if _read_candidate_bytes(candidate, "candidate.json") != _encoded(manifest).encode("ascii"):
+        raise RepositoryError("candidate manifest does not match the exact reviewed materialization")
+    _verify_paths(workspace, after)
+    checked = []
+    for path, expected in after.items():
+        actual = _read_candidate_bytes(workspace, path)
+        if actual != expected.encode("utf-8"):
+            raise RepositoryError("candidate bytes differ from the reviewed materialization")
+        checked.append({"path": path, "bytes": len(actual), "sha256": manifest["file_sha256"][path],
+                        "state": "reviewed_replacement" if path in manifest["changed_paths"] else "selected_baseline"})
+    if (candidate.identity() != binding or workspace.identity() != workspace_identity
+            or await _head(repo) != review["commit"]):
+        raise RepositoryError("source or candidate identity changed during verification")
+    return {"commit": review["commit"], "bundle_sha256": fingerprint, "selected_files": checked,
+            "unselected_source": "not_inspected", "authorizes_execution": False}
+
+
 async def materialize(repo, artifact, dest, approval):
     """Publish an explicitly approved review in a new isolated candidate workspace."""
     target = _destination(repo, dest)
@@ -277,16 +344,11 @@ async def materialize(repo, artifact, dest, approval):
             (staging / path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             await staged.write(path, text)
         _verify_paths(staged, after)
-        digests = {}
         for path, expected in after.items():
             actual = await staged.read(path)
             if actual != expected:
                 raise RepositoryError("candidate bytes changed during staging")
-            digests[path] = _digest(actual)
-        changed = [item["path"] for item in review["changes"]]
-        manifest = {"version": 1, "commit": review["commit"], "review_sha256": approval,
-                    "changed_paths": changed, "unchanged_paths": sorted(set(after) - set(changed)),
-                    "file_sha256": digests}
+        manifest = _materialized_manifest(review, after, approval)
         await Workspace(target).write("candidate.json", _encoded(manifest))
         # Both names are within our newly reserved directory. Publishing the tree
         # is one rename. This is not a durability or source-checkout apply claim.
@@ -336,6 +398,9 @@ def main(argv=None):
     verify = commands.add_parser("verify-bundle")
     verify.add_argument("artifact")
     verify.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
+    check = commands.add_parser("check-candidate", help="Reverify exact candidate bytes without rendering source")
+    check.add_argument("artifact")
+    check.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
     material = commands.add_parser("materialize", help="Publish an approved review in a new candidate folder")
     material.add_argument("artifact")
     material.add_argument("--approve", required=True, metavar="BUNDLE_SHA256")
@@ -355,6 +420,8 @@ def main(argv=None):
             action = export_bundle(repo, args.destination, args.artifact)
         elif args.command == "verify-bundle":
             action = verify_bundle(repo, args.artifact, args.expect)
+        elif args.command == "check-candidate":
+            action = check_candidate(repo, args.artifact, args.destination, args.expect)
         elif args.command == "materialize":
             action = materialize(repo, args.artifact, args.destination, args.approve)
         elif args.command == "apply":

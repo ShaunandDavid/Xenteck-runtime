@@ -53,3 +53,5 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested Python reverse import navigation:** operator lookup identifies exact absolute import spellings and marks ambiguous parent exports separately. Each result has a stale-checked source anchor. **Missing:** import resolution, graph construction, aliases in use, dynamic imports, and relative/transitive lookup.
 
 - **Fixture-tested terminal import review:** the local cockpit shows bounded source candidates with ambiguity and stale-source checks. Explicit search and open are separate; task polling does not read source.
+
+- **Fixture-tested reopened Git candidate check:** reconcile the original pinned review, selected baseline and existing private candidate using metadata-only results. No coverage of unselected worktree contents or mutation authority.

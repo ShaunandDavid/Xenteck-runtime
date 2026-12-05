@@ -120,3 +120,21 @@ uv run --locked --all-extras python -m scripts.git_move_rehearsal
 ```
 
 This creates a disposable repository and linked worktree. It reviews a fixed move against the baseline commit, source bytes, worktree identity, absent destination and exact Git patch. It checks and applies the patch to the index and worktree, verifies Git's 100% rename and the moved data, then records a reverse commit with the original tree. It refuses stale source, mismatched review or patch, occupied and linked paths, and rollback over unrelated edits. The original checkout and witness file remain unchanged. No operator repository, filename, external remote or model authority is accepted.
+
+### Check a materialized candidate after reopening it
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
+  --destination /path/to/private-candidates/approved check-candidate \
+  /path/to/private-reviews/candidate.json --expect BUNDLE_SHA256
+```
+
+This re-verifies the original review against current HEAD, index and selected
+working files, reconstructs the expected manifest, and then checks the
+separate candidate's exact layout and bytes. It returns file names, byte
+counts, digests and a distinction between reviewed replacements and unchanged
+selected baseline files. It returns no source text, diff or absolute path.
+Changed, missing, extra, linked or nonprivate candidate files fail closed.
+Unselected checkout files are not inspected. This is a fresh read, not a
+filesystem lock, Git apply, or permission to run tests. Approve the isolated
+runner snapshot separately and keep other writers off both directories.

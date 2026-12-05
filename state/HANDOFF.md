@@ -207,3 +207,6 @@ Exact PTY history CI 47474937554 passed all five jobs and real offline reopen af
 
 
 Exact importer CI 47476412080 passed all five jobs and four navigation cases. The local cockpit Source tab now shows candidates and opens pinned lines without hash copying. Verify exact branch CI and next prioritize a practical operator Git review or connector usability dependency.
+
+
+Exact terminal cockpit CI 47478152391 passed all five jobs. New check-candidate command independently reconciles the original bundle, selected source and materialized candidate. Next: a separately reviewed isolated runner preview keyed to those exact selected bytes.

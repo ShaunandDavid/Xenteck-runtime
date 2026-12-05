@@ -233,3 +233,6 @@ X05 operator reverse navigation can find exact static Python module import spell
 
 
 X11 local terminal Source tab provides explicit bounded Python importer search and exact source line opening within the configured workspace. No broker, remote, or approval changes.
+
+
+X05 candidate reconciliation checks the exact reviewed multi-file copy against its original review and selected baseline, with metadata-only output and no new Git or execution authority.

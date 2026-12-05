@@ -314,3 +314,9 @@ X11 source review: reuse the operator AST scanner and pinned line reader
 directly in the local terminal, without going through task state, a new
 provider, broker permissions or a remotely exposed endpoint. Leave existing
 task, approval, receipt and polling paths independent.
+
+X05 candidate reopen: verify current selected source, exact original review,
+and independently materialized candidate together. Return metadata without a
+second copy of private source. Keep the explicit isolated test snapshot and
+authority separate; do not reinterpret additions, deletions or renames as
+approved content replacements.

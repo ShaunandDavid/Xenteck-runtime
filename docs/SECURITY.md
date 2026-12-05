@@ -242,3 +242,9 @@ The terminal Source tab can only search the selected local workspace and open
 a candidate's pinned source line on deliberate operator action. It checks the
 workspace identity before and after reads, renders text as escaped inert data,
 and does not store source in task state or expose it through the API.
+
+The optional materialized-candidate check is an operator-only read. It verifies
+the original review and selected baseline, reconstructs the exact manifest,
+and reopens only bounded regular private candidate files using no-follow
+reads. It exposes only scoped metadata, not content, grants, or any claim that
+the entire source tree is clean. Do not run concurrent writers during checks.

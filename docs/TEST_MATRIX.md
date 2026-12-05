@@ -468,3 +468,8 @@ Terminal Source tab tests use real Textual interactions to search, select and
 open an exact import line, then refuse changed bytes. Controls cover no
 implicit search on activation/F5, symlink and directory escape, bounded and
 partly unreadable results, and invalidating a selection when input changes.
+
+Materialized candidate check: separate CLI invocations verify selected
+replacement/baseline metadata after the task copy is gone, preserve candidate
+and Git state, and exclude unselected files. Refuse stale source/review, forged
+manifest, byte/mode drift, missing and extra files, symlinks and staging debris.

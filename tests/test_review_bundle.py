@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from test_repository import GIT, git, initialize
-from xenteck.checkout import export_bundle, materialize, prepare, verify_bundle
+from xenteck.checkout import check_candidate, export_bundle, materialize, prepare, verify_bundle
 from xenteck.repository import Repository, RepositoryError
 from xenteck.workspace import Workspace
 
@@ -214,3 +214,95 @@ class ReviewBundles(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(target.exists())
         result = await materialize(self.peer, self.artifact, target, info["bundle_sha256"])
         self.assertTrue(Path(result["workspace"]).is_dir())
+
+
+    async def test_reopened_check_reports_only_exact_selected_candidate_metadata(self):
+        await self.edit()
+        info = await export_bundle(self.repo, self.copy, self.artifact)
+        expected = info["bundle_sha256"]
+        target = self.root / "candidate-check"
+        built = await materialize(self.peer, self.artifact, target, expected)
+        shutil.rmtree(self.copy)
+        # Unselected files are deliberately not reviewed, including this local edit.
+        (self.receiver / "new-unselected.txt").write_text("UNSELECTED PRIVATE TEXT")
+        index = (self.receiver / ".git/index").read_bytes()
+        before = {str(p.relative_to(target)): (p.stat().st_mtime_ns, p.read_bytes())
+                  for p in target.rglob("*") if p.is_file()}
+        args = ["--destination", str(target), "check-candidate", str(self.artifact), "--expect", expected]
+        result = self.cli(self.receiver, *args)
+        self.assertEqual(result, self.cli(self.receiver, *args))
+        self.assertEqual(result["unselected_source"], "not_inspected")
+        self.assertIs(result["authorizes_execution"], False)
+        self.assertEqual([(row["path"], row["state"]) for row in result["selected_files"]], [
+            ("a.py", "reviewed_replacement"), ("b.txt", "reviewed_replacement"), ("other.txt", "selected_baseline"),
+        ])
+        for row in result["selected_files"]:
+            exact = before["workspace/" + row["path"]][1]
+            self.assertEqual(row["sha256"], built["file_sha256"][row["path"]])
+            self.assertEqual(len(exact), row["bytes"])
+            self.assertNotIn("candidate", row)
+        self.assertNotIn("UNSELECTED PRIVATE TEXT", str(result))
+        self.assertNotIn("value = 4", str(result))
+        self.assertNotIn(str(self.root), str(result))
+        self.assertEqual({str(p.relative_to(target)): (p.stat().st_mtime_ns, p.read_bytes())
+                          for p in target.rglob("*") if p.is_file()}, before)
+        self.assertEqual((self.receiver / ".git/index").read_bytes(), index)
+        self.assertEqual(git(self.receiver, "rev-parse", "HEAD").strip().decode(), self.head)
+
+    async def test_candidate_check_refuses_drift_and_untrusted_layout_without_partial_output(self):
+        await self.edit()
+        info = await export_bundle(self.repo, self.copy, self.artifact)
+        expected = info["bundle_sha256"]
+        target = self.root / "candidate-check"
+        await materialize(self.peer, self.artifact, target, expected)
+        candidate = target / "workspace/a.py"
+        original = candidate.read_bytes()
+        candidate.write_bytes(b"tampered")
+        args = [sys.executable, "-m", "xenteck.checkout", "--source", str(self.receiver),
+                "--destination", str(target), "check-candidate", str(self.artifact), "--expect", expected]
+        refused = subprocess.run(args, capture_output=True, timeout=15)
+        self.assertEqual(refused.returncode, 2)
+        self.assertEqual(refused.stdout, b"")
+        self.assertIn(b"bytes differ", refused.stderr)
+        candidate.write_bytes(original)
+        candidate.chmod(0o700)
+        with self.assertRaisesRegex(RepositoryError, "nonprivate or nonregular"):
+            await check_candidate(self.peer, self.artifact, target, expected)
+        candidate.chmod(0o600)
+        candidate.unlink()
+        with self.assertRaisesRegex(RepositoryError, "missing"):
+            await check_candidate(self.peer, self.artifact, target, expected)
+        candidate.symlink_to(self.receiver / "a.py")
+        with self.assertRaises(OSError):
+            await check_candidate(self.peer, self.artifact, target, expected)
+        candidate.unlink()
+        candidate.write_bytes(original)
+        candidate.chmod(0o600)
+        extra = target / "workspace/new.py"
+        extra.write_text("unreviewed replacement")
+        with self.assertRaisesRegex(RepositoryError, "unapproved file"):
+            await check_candidate(self.peer, self.artifact, target, expected)
+        extra.unlink()
+        (target / ".building").mkdir()
+        with self.assertRaisesRegex(RepositoryError, "candidate layout"):
+            await check_candidate(self.peer, self.artifact, target, expected)
+
+    async def test_candidate_check_reconstructs_manifest_and_refuses_stale_source_or_review(self):
+        await self.edit()
+        info = await export_bundle(self.repo, self.copy, self.artifact)
+        expected = info["bundle_sha256"]
+        target = self.root / "candidate-check"
+        await materialize(self.peer, self.artifact, target, expected)
+        manifest = target / "candidate.json"
+        raw = manifest.read_bytes()
+        forged = json.loads(raw)
+        forged["file_sha256"]["a.py"] = "0" * 64
+        manifest.write_text(json.dumps(forged))
+        with self.assertRaisesRegex(RepositoryError, "manifest does not match"):
+            await check_candidate(self.peer, self.artifact, target, expected)
+        manifest.write_bytes(raw)
+        with self.assertRaisesRegex(RepositoryError, "fingerprint"):
+            await check_candidate(self.peer, self.artifact, target, "0" * 64)
+        (self.receiver / "other.txt").write_text("selected source changed")
+        with self.assertRaisesRegex(RepositoryError, "stale"):
+            await check_candidate(self.peer, self.artifact, target, expected)
