@@ -486,3 +486,13 @@ witness is a separate opt-in check: it must report one passing real test on
 the reviewed candidate, reject drift before backend preflight, and leave the
 source Git HEAD, index, working files, and review artifact unchanged. Local
 discovery skips the Docker witness without a configured pinned image.
+
+Reviewed candidate Docker witness verified: all five jobs on 47483100633
+passed. Sandbox job 145558398039 ran the exact reviewed unit test and confirmed
+changed bytes were rejected before reaching backend preflight.
+
+Connector inventory: separate fresh CLI processes validate saved profiles
+without credentials or sockets. Controls cover absent and empty storage,
+unsafe store aliases/modes, malformed records, symlinks, hard links, FIFO,
+oversize or nonprivate files, observed directory replacement and the fixed entry
+budget. Invalid entries do not suppress valid neighbors.

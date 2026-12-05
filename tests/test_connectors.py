@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from test_search import SAMPLE, serve
@@ -98,6 +99,134 @@ class ConnectorProfiles(unittest.TestCase):
             result = cli(tmp, "check", "brain", environ=env(XENTECK_MCP_TOKEN=FIXTURE_TOKEN))
             self.assertEqual(result.returncode, 2)
             self.assertFalse(json.loads(result.stdout)["contacted"])
+
+
+@unittest.skipUnless(hasattr(os, "O_PATH"), "requires Linux descriptor paths")
+class ConnectorInventory(unittest.TestCase):
+    def test_missing_store_stays_absent_and_empty_store_is_distinct(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = root / "profiles"
+            missing = cli(store, "list")
+            self.assertEqual(missing.returncode, 0, missing.stderr)
+            self.assertEqual(json.loads(missing.stdout), {
+                "profiles": [], "store_exists": False, "complete": True, "contacted": False,
+            })
+            self.assertFalse(store.exists())
+            store.mkdir(mode=0o700)
+            empty = cli(store, "list")
+            self.assertEqual(empty.returncode, 0, empty.stderr)
+            self.assertEqual(json.loads(empty.stdout), {**json.loads(missing.stdout), "store_exists": True})
+            alias = root / "alias"
+            alias.symlink_to(store, target_is_directory=True)
+            self.assertEqual(cli(alias, "list").returncode, 2)
+            store.chmod(0o755)
+            self.assertEqual(cli(store, "list").returncode, 2)
+
+    def test_reopens_enrollments_and_retains_safe_neighbors_without_reading_credentials_or_network(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = root / "profiles"
+            cases = (
+                ("search", "searxng", "http://127.0.0.1:43210"),
+                ("brain", "mcp-reference", "http://127.0.0.1:43211/mcp", "--resource", "private-notes",
+                 "--credential-env", "XENTECK_MCP_INVENTORY_TEST_TOKEN"),
+                ("manuals", "fixture-search"),
+            )
+            for args in cases:
+                enrolled = cli(store, "enroll", *args)
+                self.assertEqual(enrolled.returncode, 0, enrolled.stderr)
+
+            def put(name, data, mode=0o600):
+                path = store / name
+                path.touch(mode=mode)
+                path.write_bytes(data)
+                return path
+
+            put("broken.json", b"{INVALID_PRIVATE_VALUE")
+            put("too-big.json", b"x" * 8193)
+            put("public.json", (store / "manuals.json").read_bytes(), mode=0o644)
+            put("Other.json", b"ignored invalid name")
+            outside = root / "external.json"
+            outside.touch(mode=0o600)
+            outside.write_bytes((store / "manuals.json").read_bytes())
+            os.link(outside, store / "hard.json")
+            (store / "link.json").symlink_to(outside)
+            (store / "folder.json").mkdir(mode=0o700)
+            os.mkfifo(store / "pipe.json", 0o600)
+            # Same CLI entry point in a distinct process, with independent
+            # observers for socket attempts and I/O opens of named entries.
+            guard = """
+import os, sys
+from xenteck.cli import main
+blocked = {"folder.json", "hard.json", "link.json",
+           "pipe.json", "public.json", "too-big.json"}
+def observe(event, args):
+    if event.startswith("socket."):
+        raise AssertionError("inventory attempted a socket operation")
+    if event == "open" and isinstance(args[0], str) and args[0] in blocked and not args[2] & os.O_PATH:
+        raise AssertionError("inventory opened an unsafe entry for I/O")
+sys.addaudithook(observe)
+raise SystemExit(main())
+"""
+            plain = cli(store, "list")
+            guarded = subprocess.run([sys.executable, "-c", guard, "connectors", "--store", str(store), "list"],
+                                     capture_output=True, timeout=8,
+                                     env=env(XENTECK_MCP_INVENTORY_TEST_TOKEN=FIXTURE_TOKEN))
+            self.assertEqual(guarded.returncode, 0, guarded.stderr)
+            self.assertEqual(plain.stdout, guarded.stdout)
+            observed = json.loads(guarded.stdout)
+            wanted = {
+                "brain": "mcp-reference", "manuals": "fixture-search", "search": "searxng",
+                **{name: None for name in ("broken", "folder", "hard", "link", "pipe", "public", "too-big")},
+            }
+            self.assertEqual(observed, {
+                "profiles": [
+                    {"name": name, "kind": kind, "state": "valid"} if kind else {"name": name, "state": "invalid"}
+                    for name, kind in sorted(wanted.items())
+                ],
+                "store_exists": True, "complete": True, "contacted": False,
+            })
+            for private in (str(store), "43210", "43211", "XENTECK_MCP_INVENTORY_TEST_TOKEN", FIXTURE_TOKEN,
+                            "private-notes", "INVALID_PRIVATE_VALUE"):
+                self.assertNotIn(private.encode(), guarded.stdout + guarded.stderr)
+
+    def test_directory_changed_during_inventory_is_not_reported_as_complete(self):
+        from xenteck import connectors
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = root / "profiles"
+            self.assertEqual(cli(store, "enroll", "manuals", "fixture-search").returncode, 0)
+            initial = connectors._inventory_row
+
+            def replace(directory, pinned_fds, name):
+                store.rename(root / "old")
+                store.mkdir(mode=0o700)
+                return initial(directory, pinned_fds, name)
+
+            with patch.object(connectors, "_inventory_row", side_effect=replace):
+                report = connectors._inventory(store)
+            self.assertFalse(report["complete"])
+            self.assertEqual(report["reason"], "store_changed")
+            self.assertEqual(report["profiles"], [])
+
+    def test_entry_budget_counts_ignored_files_and_never_presents_partial_inventory(self):
+        from xenteck.connectors import _INVENTORY_ENTRIES
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp) / "profiles"
+            self.assertEqual(cli(store, "enroll", "manuals", "fixture-search").returncode, 0)
+            for i in range(_INVENTORY_ENTRIES - 1):
+                (store / f"ignore-{i}.txt").touch()
+            bounded = cli(store, "list")
+            self.assertEqual(bounded.returncode, 0, bounded.stderr)
+            self.assertEqual(len(json.loads(bounded.stdout)["profiles"]), 1)
+            (store / "overflow.txt").touch()
+            over = cli(store, "list")
+            self.assertEqual(over.returncode, 2, over.stderr)
+            self.assertEqual(json.loads(over.stdout), {
+                "profiles": [], "store_exists": True, "complete": False, "contacted": False,
+                "reason": "entry_limit", "entry_limit": _INVENTORY_ENTRIES,
+            })
 
 
 @unittest.skipUnless(SOCKETS and importlib.util.find_spec("httpx"), "requires loopback tests and optional search")

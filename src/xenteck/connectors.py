@@ -17,6 +17,7 @@ _NAME = re.compile(r"[a-z][a-z0-9_-]{0,39}")
 _MCP_ENDPOINT = re.compile(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})/mcp")
 _TOKEN_ENV = re.compile(r"XENTECK_MCP_[A-Z][A-Z0-9_]{0,39}")
 _LIMIT = 8192
+_INVENTORY_ENTRIES = 256
 _EXTRA = {"fixture-search": (), "searxng": ("httpx",), "mcp-reference": ("httpx", "mcp"), "openapi-read": ("httpx",)}
 
 
@@ -78,21 +79,92 @@ def _path(root, name, *, create=False):
     return _store(root, create=create) / f"{name}.json"
 
 
-def _read(root, name):
-    path = _path(root, name)
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+def _private_profile_file(info):
+    return (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+            and info.st_nlink == 1 and not info.st_mode & 0o077 and info.st_size <= _LIMIT)
+
+
+def _read_profile(fd, *, expected=None):
     with os.fdopen(fd, "rb") as file:
-        info = os.fstat(file.fileno())
-        if not (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
-                and info.st_nlink == 1 and not info.st_mode & 0o077 and info.st_size <= _LIMIT):
+        before = os.fstat(file.fileno())
+        if not _private_profile_file(before) or (expected is not None and not os.path.samestat(expected, before)):
             raise ValueError("invalid private connector file")
         data = file.read(_LIMIT + 1)
+        # Reading may update atime, which does not affect the profile.
+        after = os.fstat(file.fileno())
+        if _revision(after) != _revision(before) or not _private_profile_file(after):
+            raise ValueError("connector file changed while reading")
     if len(data) > _LIMIT:
         raise ValueError("connector file exceeds its byte limit")
     try:
         return profile(json.loads(data))
     except (ValueError, RecursionError):
         raise ValueError("invalid stored connector profile") from None
+
+
+def _revision(info):
+    return info.st_mtime_ns, info.st_ctime_ns, info.st_size
+
+
+def _read(root, name):
+    path = _path(root, name)
+    return _read_profile(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK))
+
+
+def _inventory_row(directory, pinned_fds, name):
+    try:
+        # O_PATH inspects a single entry without opening a pipe, device, or link
+        # for I/O. The kernel's descriptor path reopens only that pinned inode.
+        entry = os.open(f"{name}.json", os.O_PATH | os.O_NOFOLLOW, dir_fd=directory)
+        try:
+            expected = os.fstat(entry)
+            if not _private_profile_file(expected):
+                raise ValueError("invalid private connector file")
+            body = _read_profile(os.open(str(entry), os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY,
+                                         dir_fd=pinned_fds), expected=expected)
+        finally:
+            os.close(entry)
+    except (OSError, ValueError):
+        return {"name": name, "state": "invalid"}
+    return {"name": name, "kind": body["kind"], "state": "valid"}
+
+
+def _inventory(location):
+    result = {"profiles": [], "complete": True, "contacted": False, "store_exists": False}
+    if not hasattr(os, "O_PATH"):
+        raise ValueError("connector inventory requires Linux or WSL2")
+    try:
+        directory = os.open(Path(location).expanduser(), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return result
+    try:
+        before = os.fstat(directory)
+        if before.st_uid != os.getuid() or before.st_mode & 0o077:
+            raise ValueError("choose a private connector directory owned by your operating-system account")
+        result["store_exists"] = True
+        names = []
+        with os.scandir(directory) as scan:
+            for count, entry in enumerate(scan):
+                if count >= _INVENTORY_ENTRIES:
+                    return {**result, "complete": False, "reason": "entry_limit",
+                            "entry_limit": _INVENTORY_ENTRIES}
+                if entry.name.endswith(".json") and _NAME.fullmatch(entry.name[:-5]):
+                    names.append(entry.name[:-5])
+        if names:
+            try:
+                pinned_fds = os.open("/proc/self/fd", os.O_RDONLY | os.O_DIRECTORY)
+            except OSError:
+                raise ValueError("connector inventory requires the local Linux descriptor filesystem") from None
+            try:
+                result["profiles"] = [_inventory_row(directory, pinned_fds, name) for name in sorted(names)]
+            finally:
+                os.close(pinned_fds)
+        after = os.fstat(directory)
+        if _revision(after) != _revision(before) or after.st_mode & 0o077 or after.st_uid != os.getuid():
+            return {**result, "profiles": [], "complete": False, "reason": "store_changed"}
+        return result
+    finally:
+        os.close(directory)
 
 
 def _status(name, body):
@@ -204,6 +276,7 @@ def main(argv=None):
     get.add_argument("name")
     get.add_argument("catalog")
     get.add_argument("arguments", nargs="?", default="{}")
+    sub.add_parser("list", help="List and validate saved profiles offline")
     sub.add_parser("status", help="Validate a saved profile without making a request").add_argument("name")
     probe = sub.add_parser("check", help="Explicitly verify a profile against its provider")
     probe.add_argument("name")
@@ -221,7 +294,9 @@ def main(argv=None):
     prompt.add_argument("arguments")
     args = cli.parse_args(argv)
     try:
-        if args.action == "openapi-preview":
+        if args.action == "list":
+            output = _inventory(args.store)
+        elif args.action == "openapi-preview":
             output = openapi.catalog(args.catalog, args.origin, args.operation)
         elif args.action == "enroll":
             body = {"version": 1, "kind": args.kind}
@@ -255,6 +330,8 @@ def main(argv=None):
     except OSError:
         cli.exit(2, "Connector profile or catalog not found, or private storage is not accessible.\n")
     print(json.dumps(output, ensure_ascii=True))
+    if args.action == "list":
+        return 0 if output["complete"] else 2
     return 2 if output.get("state") == "incomplete" else 0
 
 

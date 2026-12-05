@@ -244,3 +244,8 @@ X05 candidate-to-test preview binds the exact verified private candidate and sep
 ### Candidate test acceptance evidence
 
 The operator candidate test preview passed all five jobs on its exact draft commit. A separate opt-in sandbox case now checks the exact reviewed candidate in the pinned Python runner, with stale-input refusal before backend preflight. No new network, execution, or approval surface; this is one dependency of the integrated release.
+
+
+### Offline connector setup review
+
+Named connector enrollment now has a local inventory of profile names, types and schema validity. Private directory reads are bounded; network health, credential checks, and provider access remain separate. Continue toward interoperable curated MCP discovery without broadening connector permissions.

@@ -6,6 +6,7 @@ Run this from the checkout using `uv`. The connector CLI is operator-only and do
 
 ```sh
 uv run --locked xenteck connectors enroll manuals fixture-search
+uv run --locked xenteck connectors list
 uv run --locked xenteck connectors status manuals
 uv run --locked xenteck connectors check manuals
 uv run --locked xenteck connectors search manuals "playwright browsers"
@@ -68,3 +69,21 @@ Use only a trusted local service with a genuinely read-only handler: HTTP method
 alone cannot prove the server does not mutate state. Do not pass secrets as
 arguments or place them in a catalog. This command is not available to models,
 remote API clients, or scheduled tasks.
+
+## Find your enrolled profiles offline
+
+On Linux and WSL2, `xenteck connectors list` shows the names, types and local
+validity of profiles in the selected private store. It sends no requests and
+does not resolve credentials or check optional dependencies. Invalid local
+profiles are listed by name without config or error details, so a corrupt one
+does not obscure the others. Run `status NAME` for one profile's setup and
+`check NAME` only when you intend to contact its provider. Treat profile names
+as private operator metadata.
+
+A missing store reports `store_exists: false` without creating anything. The
+inventory reads one private directory, rejects unsafe entries and never
+traverses subdirectories. It scans at most 256 entries, including unrelated
+files; exceeding that limit or observing a directory change yields no partial
+rows, `complete: false`, and exit code 2. Choose a smaller private store or
+retry after changes stop. The result is not a filesystem snapshot or a service
+health report.

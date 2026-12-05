@@ -114,3 +114,5 @@ Materialized candidate check is read-only, operator-only, and must reconstruct e
 Candidate test preview must start from the exact verified private candidate and validate the independently captured runner input hashes and workspace identity. It is not an approval, does not inspect the Docker daemon, and must not execute any file.
 
 The Git-to-test approval witness uses synthetic Git bytes and one fixed unit test. The preview must stay non-executing, and the isolated runner must fail closed on a stale pin before backend access.
+
+Keep operator connector inventory read-only and offline. Report only saved profile names, types and validity; never resolve credentials, probe providers, or report incomplete results as a complete inventory.

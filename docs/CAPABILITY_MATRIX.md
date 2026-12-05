@@ -59,3 +59,6 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested Git-to-test preview:** the operator CLI binds explicitly selected Python files in a privately verified candidate to the existing isolated test snapshot. Review is separate from execution.
 
 - **Fixture-tested Git-to-test handoff; isolated integration verification pending:** separate CLI processes, exact approved snapshot, and a stale-byte negative control are covered by an opt-in Docker witness. Count the container result only after the exact sandbox job reports it. This does not establish general project test compatibility.
+
+- **Integration-tested exact Git-to-test handoff:** sandbox job 145558398039 ran one candidate test with the pinned image; stale approval was refused before backend access. This evidence is specific to the generated reviewed workload.
+- **Fixture-tested operator connector inventory:** list locally enrolled names, types and profile validity with bounded private directory reads. This is not remote discovery, credential enrollment, or a health check.

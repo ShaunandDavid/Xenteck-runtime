@@ -330,3 +330,9 @@ Exercise the existing Git-to-test handoff in the sandbox job without adding
 another launcher. Intentionally unavailable backend paths distinguish the
 stale approval error from backend preflight, with no container mutation
 required for the negative control.
+
+Named connector inventory is separate from readiness and health. Validate the
+saved profile schema in one bounded private directory without invoking
+readiness checks or remote adapters. On Linux pin profile entries before
+opening validated regular files for I/O. Return no results on budget overflow
+or an observed directory change rather than listing an arbitrary subset.

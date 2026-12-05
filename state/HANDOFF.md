@@ -218,3 +218,8 @@ Exact Git candidate reconciliation CI 47479836733 passed all five jobs. The prev
 ## Reviewed Git candidate test execution witness
 
 Candidate preview push CI 47481345928 passed all five jobs and all four preview cases. Added an opt-in real Docker witness for one generated candidate and one ordinary Python test. It uses independent preview and runner CLI processes, confirms unchanged bytes reach preflight and changed bytes stop earlier, and preserves the original Git HEAD, index, files, and review artifact. Do not count the Docker case without the exact sandbox job evidence. Next: improve named connector discovery and review offline without new credentials or connectivity.
+
+
+## Offline named connector inventory
+
+All five jobs on 47483100633 passed. The sandbox verified the exact reviewed candidate unit test in Docker and refused changed bytes before backend preflight. The offline inventory lists named profiles in one private store without exposing details or calling providers. Independent CLI tests cover restart, invalid profiles near healthy entries, forbidden entry types, incomplete inventory, and no network. Next: exact CI verification and bounded MCP reference discovery across multiple pages using disposable services only.

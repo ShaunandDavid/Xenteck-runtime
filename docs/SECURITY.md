@@ -258,3 +258,10 @@ The opt-in approval witness executes only a generated ordinary test in the
 existing locked-down runner. The negative control uses absent backend paths
 and checks that drift stops before backend preflight. It is not evidence of
 production Vault authorization or permission to run an arbitrary checkout.
+
+Connector inventory is an explicit offline operator command. It opens the
+selected private directory once and uses metadata-only Linux descriptor opens
+for its entries before reading eligible private regular files by pinned
+descriptor. It emits no endpoints, credentials, credential variable names,
+catalog details or raw content, and adds no task permission. Detected directory
+changes suppress results; this is not an atomic filesystem snapshot.
