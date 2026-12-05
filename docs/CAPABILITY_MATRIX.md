@@ -45,3 +45,5 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested source vector ranking:** offline cosine ranking for explicitly bound local source sites and supplied synthetic vectors. It validates file snapshots, rejects stale or escaping inputs, and does not change lexical search. **Missing:** live embedding generation, semantic relevance acceptance, and repository-wide vector indexing. [Coding](CODING.md#rank-explicit-source-sites-with-synthetic-vectors)
 
 - **Fixture-tested source-to-test trace:** the existing two-file coding rehearsal binds observed source sites to reviewed edits and exact test input. Drift and candidate tampering are denied before execution; Python use sites remain unresolved and no new tool authority is exposed. [Coding](CODING.md#inspect-the-source-to-test-rehearsal-evidence)
+
+- **Fixture-tested PTY status observer:** a fresh operator process checks a fixed Bash fixture on the bound local Docker endpoint without attaching. It distinguishes observed states, an empty listing, and unknown. **Missing:** independently authorized reconnect, durable general terminal sessions, and native Windows acceptance.

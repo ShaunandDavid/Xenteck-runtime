@@ -195,3 +195,6 @@ Terminal CI 47468807722 passed all five jobs and both teardown controls. The sep
 
 
 Exact vector CI 47470340597 passed all five jobs and all six cases. Pricing and shipping now verify source site pins and reviewed isolated test snapshots. Verify new sandbox CI on the draft branch. Next: exact read-only second-client execution status without process-control authority; avoid duplicating receipt history.
+
+
+Exact source-to-test CI 47471694041 passed all five jobs and the real Docker pricing/shipping controls. New Bash PTY observer separately reports created, running, exited, not listed, or unknown from a private exact binding. Verify the new sandbox CI. Next milestone: exact private lifecycle evidence, independent of general reconnect or execution authority.

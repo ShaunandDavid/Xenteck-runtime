@@ -9,11 +9,12 @@ from pathlib import Path
 import pty
 import re
 import shutil
+import sys
 import tempfile
 import tty
 from uuid import uuid4
 
-from .execution_receipt import socket_identity
+from .execution_receipt import _private_dir, _read, _write, socket_identity
 from .project_tests import ProjectTests
 from .sandbox import SandboxUnavailable
 
@@ -43,10 +44,14 @@ printf 'DONE %s %s %s\n' "$$" "$saved" "$value"
 """
 _CMD = ["--noprofile", "--norc", "-c", _SCRIPT]
 _CASES = ("two_turns", "eof", "invalid", "deadline")
+_SOCKET = "/var/run/docker.sock"
+_BINDING = "pty-binding.json"
+_NAME = re.compile(r"xenteck-pty-[0-9a-f]{32}")
+_IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 def _create(base, name, image):
-    if not re.fullmatch(r"xenteck-pty-[0-9a-f]{32}", name) or not re.fullmatch(_IMAGE, image):
+    if not _NAME.fullmatch(name) or not re.fullmatch(_IMAGE, image):
         raise ValueError("expected a generated PTY name and pinned preloaded Python image")
     env = [part for key, val in _ENV.items() for part in ("--env", f"{key}={val}")]
     return [*base, "create", "--name", name, "--pull=never", "--label", _LABEL,
@@ -156,7 +161,7 @@ class _Terminal:
                 continue
 
 
-async def _exchange(terminal, scenario, first, second):
+async def _exchange(terminal, scenario, first, second, observe=None):
     ready = re.fullmatch(r"READY ([1-9][0-9]{0,8})", await terminal.line())
     if not ready:
         raise SandboxUnavailable("PTY did not report an isolated Bash terminal")
@@ -164,6 +169,8 @@ async def _exchange(terminal, scenario, first, second):
     await terminal.send(first.encode("ascii") + b"\n")
     if await terminal.line() != f"FIRST {pid} {first}":
         raise SandboxUnavailable("PTY did not acknowledge the first input in the same Bash")
+    if observe is not None:
+        await observe("running")
     if scenario == "deadline":
         try:
             async with asyncio.timeout(0.3):
@@ -187,7 +194,7 @@ async def _exchange(terminal, scenario, first, second):
     return summary
 
 
-async def _attached(base, identity, scenario):
+async def _attached(base, identity, scenario, observe=None):
     first, second = uuid4().hex[:10].upper(), uuid4().hex[:10].upper()
     master, slave = pty.openpty()
     proc = None
@@ -198,7 +205,7 @@ async def _attached(base, identity, scenario):
                                                     env={}, stdin=slave, stdout=slave, stderr=slave)
         os.close(slave)
         slave = None
-        summary = await _exchange(_Terminal(master), scenario, first, second)
+        summary = await _exchange(_Terminal(master), scenario, first, second, observe)
         if scenario != "deadline":
             await proc.wait()
         return summary
@@ -213,23 +220,95 @@ async def _attached(base, identity, scenario):
         os.close(master)
 
 
-async def _rehearse(base, socket, endpoint, image, image_id, scenario):
+def _inspect_object(raw):
+    try:
+        rows = json.loads(raw)
+        if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict):
+            return rows[0]
+    except (UnicodeError, ValueError):
+        pass
+    raise SandboxUnavailable("Docker did not provide a bounded PTY inspection record")
+
+
+async def observe_session(directory, executable):
+    """The local observer can inspect one fixed fixture, never start or attach."""
+    directory = Path(directory).absolute()
+    _private_dir(directory)
+    try:
+        binding = _read(directory, _BINDING)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError("invalid private PTY fixture binding") from exc
+    formatters = {"name": _NAME, "container_id": _ID, "image_id": _IMAGE_ID, "endpoint_sha256": _ID}
+    if (set(binding) != set(formatters)
+            or any(not isinstance(binding[k], str) or not pattern.fullmatch(binding[k])
+                   for k, pattern in formatters.items())):
+        raise ValueError("invalid private PTY fixture binding")
+    if not Path(executable).is_absolute():
+        raise ValueError("use a local absolute Docker executable")
+    identity, name = binding["container_id"], binding["name"]
+    endpoint = binding["endpoint_sha256"]
+    try:
+        if socket_identity(_SOCKET) != endpoint:
+            return "unknown"
+        with tempfile.TemporaryDirectory(prefix="xenteck-pty-observer-") as empty:
+            base = [executable, "--config", empty, "--host=unix://" + _SOCKET]
+            async with asyncio.timeout(4):
+                code, raw = await ProjectTests.docker([*base, "inspect", "--type=container", identity], 16_384)
+                if socket_identity(_SOCKET) != endpoint:
+                    return "unknown"
+                if code:
+                    for subject in (f"id={identity}", f"name=^/{name}$"):
+                        code, candidates = await ProjectTests.docker([
+                            *base, "ps", "--all", "--no-trunc", "--format={{.ID}}", "--filter", subject,
+                        ], 4096)
+                        if code or candidates.strip() or socket_identity(_SOCKET) != endpoint:
+                            return "unknown"
+                    return "not_listed"
+            doc = _inspect_object(raw)
+            _verified(doc, identity, name, binding["image_id"], completed=True)
+            state = doc["State"].get("Status")
+            return state if state in ("created", "running", "exited") else "unknown"
+    except (OSError, SandboxUnavailable, TimeoutError, ValueError):
+        return "unknown"
+
+
+async def _check_observer(directory, expected):
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "xenteck.pty_rehearsal", "--observe-session", str(directory),
+        env={"PATH": os.defpath, "PYTHONPATH": str(Path(__file__).resolve().parent.parent)},
+        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        async with asyncio.timeout(5):
+            try:
+                await proc.stdout.readexactly(1025)
+            except asyncio.IncompleteReadError as exc:
+                raw = exc.partial
+            else:
+                raise SandboxUnavailable("independent observer exceeded its output limit")
+            code = await proc.wait()
+        if code or raw.strip() != json.dumps({"observed": expected}).encode():
+            raise SandboxUnavailable("independent observer did not verify the expected PTY fixture state")
+    finally:
+        if proc.returncode is None:
+            with suppress(ProcessLookupError):
+                proc.kill()
+            await proc.wait()
+
+
+async def _rehearse(base, socket, endpoint, image, image_id, scenario, observation_dir=None):
     name = "xenteck-pty-" + uuid4().hex
     identity = None
+    states = []
 
     async def call(*arguments):
         if socket_identity(socket) != endpoint:
             raise SandboxUnavailable("local Docker socket changed; refusing the PTY operation")
         return await ProjectTests.docker([*base, *arguments], 16_384)
 
-    def object_from(raw):
-        try:
-            rows = json.loads(raw)
-            if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict):
-                return rows[0]
-        except (UnicodeError, ValueError):
-            pass
-        raise SandboxUnavailable("Docker did not provide a bounded PTY inspection record")
+    async def observe(state):
+        await _check_observer(observation_dir, state)
+        states.append(state)
 
     try:
         async with asyncio.timeout(12):
@@ -240,21 +319,27 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario):
             code, raw = await call("inspect", "--type=container", identity)
             if code:
                 raise SandboxUnavailable("Docker did not inspect the created PTY container")
-            _verified(object_from(raw), identity, name, image_id)
+            _verified(_inspect_object(raw), identity, name, image_id)
+            if observation_dir is not None:
+                _write(observation_dir, _BINDING, {"name": name, "container_id": identity,
+                                                  "image_id": image_id, "endpoint_sha256": endpoint})
+                await observe("created")
             if socket_identity(socket) != endpoint:
                 raise SandboxUnavailable("local Docker socket changed before PTY attach")
-            summary = await _attached(base, identity, scenario)
+            summary = await _attached(base, identity, scenario, observe if observation_dir is not None else None)
             if scenario != "deadline":
                 code, raw = await call("inspect", "--type=container", identity)
                 if code:
                     raise SandboxUnavailable("Docker did not inspect the completed PTY container")
-                observed = object_from(raw)
+                observed = _inspect_object(raw)
                 _verified(observed, identity, name, image_id, completed=True)
                 status = observed["State"]
                 if (status.get("Status"), status.get("ExitCode")) != (
                     "exited", {"two_turns": 0, "eof": 20, "invalid": 21}[scenario]
                 ):
                     raise SandboxUnavailable("Docker reported an unexpected PTY exit")
+                if observation_dir is not None:
+                    await observe("exited")
     except TimeoutError:
         raise SandboxUnavailable("PTY fixture exceeded the session deadline") from None
     finally:
@@ -266,12 +351,17 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario):
                     raise SandboxUnavailable("could not verify disposable PTY container removal")
         except TimeoutError:
             raise SandboxUnavailable("could not verify disposable PTY container removal before deadline") from None
+    if observation_dir is not None:
+        await observe("not_listed")
+        summary["separate_client_states"] = states
     return summary | {"container_removed": True}
 
 
-async def qualify(image, executable, socket="/var/run/docker.sock"):
+async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False):
     if not re.fullmatch(_IMAGE, image) or not Path(executable).is_absolute() or not Path(socket).is_absolute():
         raise ValueError("use a locally preloaded digest-pinned Python image and absolute Docker paths")
+    if observe_lifecycle and socket != _SOCKET:
+        raise ValueError("the separate observer only uses the standard local Docker socket")
     try:
         endpoint = socket_identity(socket)
     except OSError:
@@ -281,21 +371,33 @@ async def qualify(image, executable, socket="/var/run/docker.sock"):
         async with asyncio.timeout(5):
             code, raw = await ProjectTests.docker([*base, "image", "inspect", "--format={{.Id}}", image], 4096)
         image_id = raw.strip().decode("ascii", errors="replace")
-        if code or not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
+        if code or not _IMAGE_ID.fullmatch(image_id):
             raise SandboxUnavailable("approved Python image is not available locally")
-        cases = {scenario: await _rehearse(base, socket, endpoint, image, image_id, scenario) for scenario in _CASES}
+        cases = {}
+        for scenario in _CASES:
+            if observe_lifecycle and scenario == "two_turns":
+                with tempfile.TemporaryDirectory(prefix="xenteck-pty-binding-") as private:
+                    cases[scenario] = await _rehearse(base, socket, endpoint, image, image_id, scenario, Path(private))
+            else:
+                cases[scenario] = await _rehearse(base, socket, endpoint, image, image_id, scenario)
     return {"status": "isolated_bash_pty_fixture", "cases": cases, "operator_shell_enabled": False}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--image", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--image")
+    mode.add_argument("--observe-session", help="Read private known fixture status with no process control")
+    parser.add_argument("--observe-lifecycle", action="store_true", help="Use a separate read-only fixture observer")
     args = parser.parse_args(argv)
+    if args.observe_lifecycle and not args.image:
+        parser.error("--observe-lifecycle requires --image")
     docker = shutil.which("docker")
     if not docker:
         parser.exit(2, "Local Docker is required for the fixed Bash PTY fixture.\n")
     try:
-        result = asyncio.run(qualify(args.image, docker))
+        result = ({"observed": asyncio.run(observe_session(args.observe_session, docker))}
+                  if args.observe_session else asyncio.run(qualify(args.image, docker, observe_lifecycle=args.observe_lifecycle)))
     except (SandboxUnavailable, OSError, TimeoutError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result, sort_keys=True))

@@ -323,3 +323,17 @@ absence checked. The report contains only outcome metadata, not raw terminal
 bytes. Treat daemon loss or abrupt host termination as a cleanup failure, not
 proof that containers stopped. General Bash, reconnectable operator sessions,
 Windows and project dependency installation remain separate release gates.
+
+### Observe the fixed Bash session from a second process
+
+Run `python -m xenteck.pty_rehearsal --image IMAGE@sha256:DIGEST --observe-lifecycle`
+with the already loaded Python fixture image. The owner keeps a temporary private
+binding and starts fresh observer processes before start, after the first
+acknowledged input, after verified exit, and after cleanup. Each
+`--observe-session PRIVATE_DIR` invocation reports only a state word. It uses
+the same local socket identity and verifies the full immutable container and
+image identities and fixed isolation configuration. If inspection fails,
+`not_listed` means neither exact ID nor expected name was listed; it does not
+prove the session completed. A changed socket, replacement, malformed result
+or failed query returns `unknown`. The observation file does not confer Docker
+access. No attach, signal, command or live remote support is added.

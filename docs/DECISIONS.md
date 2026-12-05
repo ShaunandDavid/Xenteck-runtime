@@ -294,3 +294,8 @@ introducing a new launcher. Its static import, unresolved read and known
 fixture assignment corroborate navigation, not binding resolution. Compare the
 runner's captured bytes to the independently reviewed candidate and require a
 matched result pin. Keep the original approval checks and networkless runner.
+
+X05 PTY observation: keep one temporary private fixture binding and derive
+status from the exact backend rather than inferring it from terminal output or
+a receipt. Independent clients get only a small status vocabulary and never
+control the session. A successful empty listing is not an exit receipt.

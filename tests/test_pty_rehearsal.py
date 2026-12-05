@@ -4,14 +4,17 @@ from copy import deepcopy
 import json
 import os
 import pty
+from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import tty
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from xenteck.pty_rehearsal import (
-    _CMD, _ENV, _MEMORY, _Terminal, _create, _exchange, _verified,
+    _BINDING, _CMD, _ENV, _MEMORY, _Terminal, _create, _exchange, _verified, observe_session,
 )
 from xenteck.sandbox import SandboxUnavailable
 
@@ -21,6 +24,17 @@ IDENTITY = "3" * 64
 IMAGE_ID = "sha256:" + "4" * 64
 LIVE = os.getenv("XENTECK_TEST_SANDBOX_IMAGE")
 
+
+def inspection_doc():
+    return {"Id": IDENTITY, "Name": "/" + NAME, "Image": IMAGE_ID, "Mounts": [],
+                    "State": {"Status": "created"}, "Config": {"Tty": True, "OpenStdin": True, "StdinOnce": True,
+                    "Env": [f"{key}={val}" for key, val in _ENV.items()],
+                    "WorkingDir": "/", "User": "65534:65534", "Entrypoint": ["/bin/bash"], "Cmd": _CMD,
+                    "Labels": {"org.xenteck.purpose": "terminal-pty-fixture"}},
+                    "HostConfig": {"NetworkMode": "none", "IpcMode": "none", "ReadonlyRootfs": True,
+                    "Privileged": False, "CapDrop":["ALL"], "SecurityOpt":["no-new-privileges"],
+                    "PidsLimit":32, "NanoCpus":500_000_000, "Memory":_MEMORY, "MemorySwap":_MEMORY,
+                    "LogConfig":{"Type":"none"}, "PidMode":""}}
 
 class PTYContract(unittest.TestCase):
     def test_create_uses_only_the_fixed_preloaded_no_mount_profile(self):
@@ -43,15 +57,7 @@ class PTYContract(unittest.TestCase):
         self.assertIn("unrecognized arguments", result.stderr)
 
     def test_inspection_rejects_mount_privilege_and_pin_drift(self):
-        observed = {"Id": IDENTITY, "Name": "/" + NAME, "Image": IMAGE_ID, "Mounts": [],
-                    "State": {"Status": "created"}, "Config": {"Tty": True, "OpenStdin": True, "StdinOnce": True,
-                    "Env": [f"{key}={val}" for key, val in _ENV.items()],
-                    "WorkingDir": "/", "User": "65534:65534", "Entrypoint": ["/bin/bash"], "Cmd": _CMD,
-                    "Labels": {"org.xenteck.purpose": "terminal-pty-fixture"}},
-                    "HostConfig": {"NetworkMode": "none", "IpcMode": "none", "ReadonlyRootfs": True,
-                    "Privileged": False, "CapDrop":["ALL"], "SecurityOpt":["no-new-privileges"],
-                    "PidsLimit":32, "NanoCpus":500_000_000, "Memory":_MEMORY, "MemorySwap":_MEMORY,
-                    "LogConfig":{"Type":"none"}, "PidMode":""}}
+        observed = inspection_doc()
         _verified(observed, IDENTITY, NAME, IMAGE_ID)
         for area, field, value in (
                 (None, "Mounts", [{"Source":"/tmp"}]), (None, "Image", IMAGE),
@@ -134,20 +140,86 @@ class PTYFlow(unittest.IsolatedAsyncioTestCase):
             await _exchange(Connection(8), "two_turns", "A", "B")
 
 
+class PTYObserver(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        private = tempfile.TemporaryDirectory()
+        self.addCleanup(private.cleanup)
+        self.directory = Path(private.name)
+        self.binding = dict(name=NAME, container_id=IDENTITY, image_id=IMAGE_ID, endpoint_sha256="5" * 64)
+        self.write_binding()
+
+    def write_binding(self):
+        path = self.directory / _BINDING
+        path.write_text(json.dumps(self.binding))
+        path.chmod(0o600)
+
+    async def observe_with(self, *replies, endpoint=None):
+        with (patch("xenteck.pty_rehearsal.socket_identity", return_value=endpoint or "5" * 64),
+              patch("xenteck.pty_rehearsal.ProjectTests.docker",
+                    new_callable=AsyncMock, side_effect=replies) as docker):
+            answer = await observe_session(self.directory, "/usr/bin/docker")
+            return answer, [c.args[0][4:] for c in docker.await_args_list]
+
+    async def test_exact_identity_and_policy_report_only_approved_state_words(self):
+        for state in ("created", "running", "exited", "paused"):
+            doc = inspection_doc()
+            doc["State"]["Status"] = state
+            actual, calls = await self.observe_with((0, json.dumps([doc]).encode()))
+            self.assertEqual(state if state != "paused" else "unknown", actual)
+            self.assertEqual(calls, [["inspect", "--type=container", IDENTITY]])
+        for change in ({"Id": "0" * 64}, {"Name": "/replacement"}, {"Image": "sha256:" + "f" * 64},
+                       {"Mounts": [{"Source": "/should-not-be-visible"}]}):
+            actual, _ = await self.observe_with((0, json.dumps([inspection_doc() | change]).encode()))
+            self.assertEqual("unknown", actual)
+
+    async def test_not_listed_is_distinct_from_stale_backend_or_same_name_replacement(self):
+        absent, calls = await self.observe_with((1, b""), (0, b""), (0, b""))
+        self.assertEqual("not_listed", absent)
+        self.assertEqual(calls[1:], [
+            ["ps", "--all", "--no-trunc", "--format={{.ID}}", "--filter", subject]
+            for subject in (f"id={IDENTITY}", f"name=^/{NAME}$")
+        ])
+        self.assertEqual(("unknown", []), await self.observe_with(endpoint="6" * 64))
+        self.assertEqual("unknown", (await self.observe_with((1, b""), (1, b"")))[0])
+        self.assertEqual("unknown", (await self.observe_with((1, b""), (0, IDENTITY.encode())))[0])
+        self.assertEqual("unknown", (await self.observe_with((1, b""), (0, b""), (0, b"6" * 64)))[0])
+        self.assertEqual("unknown", (await self.observe_with((0, b"not-json")))[0])
+
+    async def test_public_linked_or_unpinned_bindings_never_query_daemon(self):
+        path = self.directory / _BINDING
+        with patch("xenteck.pty_rehearsal.ProjectTests.docker", new_callable=AsyncMock) as docker:
+            path.chmod(0o644)
+            with self.assertRaises(ValueError):
+                await observe_session(self.directory, "/usr/bin/docker")
+            third_party = self.directory / "other.json"
+            path.rename(third_party)
+            path.symlink_to(third_party)
+            with self.assertRaises(OSError):
+                await observe_session(self.directory, "/usr/bin/docker")
+            path.unlink()
+            self.binding["container_id"] = "other-container"
+            self.write_binding()
+            with self.assertRaisesRegex(ValueError, "invalid private PTY"):
+                await observe_session(self.directory, "/usr/bin/docker")
+            docker.assert_not_awaited()
+
+
 @unittest.skipUnless(LIVE, "requires real pinned Docker and Bash")
 class DockerPTY(unittest.TestCase):
     def test_real_pinned_docker_observes_state_denials_and_verified_cleanup(self):
         self.assertTrue(shutil.which("docker"), "Docker fixture was enabled but the CLI is unavailable")
-        result = subprocess.run([sys.executable, "-m", "xenteck.pty_rehearsal", "--image", LIVE],
+        result = subprocess.run([sys.executable, "-m", "xenteck.pty_rehearsal", "--image", LIVE, "--observe-lifecycle"],
                                 capture_output=True, text=True, timeout=90)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {
             "status":"isolated_bash_pty_fixture", "operator_shell_enabled":False,
             "cases":{
-                "two_turns":{"outcome":"state_preserved","input_records":2,"container_removed":True},
+                "two_turns":{"outcome":"state_preserved","input_records":2,"container_removed":True,
+                             "separate_client_states":["created", "running", "exited", "not_listed"]},
                 "eof":{"outcome":"eof","input_records":1,"container_removed":True},
                 "invalid":{"outcome":"invalid_refused","input_records":2,"container_removed":True},
                 "deadline":{"outcome":"deadline","input_records":1,"container_removed":True},
             },
         })
         print("Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers")
+        print("Independent PTY observer verified created, running, exited and not listed without process control")

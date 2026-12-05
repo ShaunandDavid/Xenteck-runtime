@@ -100,3 +100,5 @@ Live file moves and reversals are allowed only inside explicitly prepared privat
 Code-vector ranking is an offline operator fixture. Validate each explicitly bound workspace/path/line/source digest before returning any score; don't scan automatically, reveal source text, enroll a provider, or merge fixture scores into lexical search.
 
 The coding rehearsal must verify whole-file source pins before staging edits and compare exact reviewed candidate bytes before the isolated runner. Treat static imports and unresolved reads as fixture observations, not a resolved project dependency graph.
+
+PTY status observation is fixture-only and read-only. Use the exact local socket, full container and image identities, and fixed isolation policy. Report missing or unknown separately; an observation is never authority to attach, signal, or run anything.

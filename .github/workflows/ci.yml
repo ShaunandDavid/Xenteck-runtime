@@ -152,6 +152,7 @@ jobs:
           PYTHONPATH=src python -m unittest discover -s tests -p test_sandbox.py -v
           PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
           grep -Fqx 'Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers' bash-pty.log
+          grep -Fqx 'Independent PTY observer verified created, running, exited and not listed without process control' bash-pty.log
           rm bash-pty.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_project_tests.py -v | tee python-test-qualification.log
           grep -Fqx 'Real Python streams matched durable passed/failed receipts; stale approval and crossed stream refused' python-test-qualification.log

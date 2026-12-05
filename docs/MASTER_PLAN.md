@@ -221,3 +221,6 @@ X05 code vector ranking uses synthetic vectors, exact confined source bindings a
 
 
 X05 now connects source-site discovery to reviewed two-file fixture changes and exact isolated test input. Fixture results still do not authorize real project execution or substitute for any release gate.
+
+
+X05 separate PTY status observes only the exact fixed Bash fixture. No general session, reconnection, signal handling, new credentials, or permission change.

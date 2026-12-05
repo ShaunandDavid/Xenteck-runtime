@@ -92,3 +92,5 @@ The terminal cockpit skips polling when its screen has closed, without changing 
 [Rank exact local source sites using synthetic vectors](docs/CODING.md#rank-explicit-source-sites-with-synthetic-vectors) without selecting a model or changing lexical search.
 
 The [two-file coding rehearsal](docs/CODING.md#inspect-the-source-to-test-rehearsal-evidence) records the exact source sites and checks that isolated tests use the reviewed candidate.
+
+The [fixed Bash PTY rehearsal](docs/SANDBOX.md#observe-the-fixed-bash-session-from-a-second-process) can verify session status from a separate process without reconnecting or sending commands.

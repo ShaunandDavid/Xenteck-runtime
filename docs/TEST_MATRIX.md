@@ -447,3 +447,9 @@ A changed site is rejected before taking a test snapshot. A changed candidate,
 including a mutation between initial snapshot and runner recapture, is refused
 before the real runner's execution method. Branch sandbox CI runs the ordinary
 rehearsal with the real pinned image; local denial tests do not invoke Docker.
+
+PTY observer controls cover exact identity/profile, supported state words,
+unknown on socket drift and lookalikes, not-listed vs daemon error, and refusal
+of public, linked or malformed private records before Docker. The real Docker
+job requires four independent status observations during the existing fixed
+two-turn scenario and still requires verified cleanup of all four fixtures.

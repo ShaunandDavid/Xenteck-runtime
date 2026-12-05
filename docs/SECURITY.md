@@ -219,3 +219,10 @@ patching and compares the approved candidate bytes to the isolated test
 snapshot. The runner rechecks that snapshot before starting Docker, including
 when a candidate changed after capture. The evidence is fixture-only, not
 permission to execute a project or proof of resolved Python dependencies.
+
+The optional separate Bash PTY observer uses a private same-user fixture record
+and runs only bounded local inspection/list commands against exact identifiers.
+It validates the fixed fixture config and socket identity, returns no backend
+details or terminal streams, and treats a missing listing as unconfirmed
+completion. It is not an OS privilege separation mechanism or a reconnect
+capability; normal operator permission to the local Docker socket still applies.
