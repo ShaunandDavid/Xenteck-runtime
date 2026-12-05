@@ -312,3 +312,5 @@ X07 adds explicit private offline citation of complete selected lines from a ver
 X05 includes an operator-only forward static Python dependency view over one exact source and one explicit local import-root layout. Keep interpreter resolution, dynamic lookup, language breadth and a transitive graph separately tracked.
 
 X05 adds a deliberately bounded transitive static Python candidate walk, keeping runtime resolution and broader repo comprehension distinct.
+
+The integrated release now has a read-only fixture evidence review command; hashes and fixture checks do not attest origin, release readiness or independent Vault acceptance.

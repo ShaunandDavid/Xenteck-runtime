@@ -24,3 +24,24 @@ uv run --locked python -m xenteck.policy_checks > policy-qualification.json
 This separate 20-case SQLite matrix covers unavailable or ungranted operations, input validation, exact and expiring approvals, task isolation, duplicate decisions and replay, cancellation, refusal of ordinary approval for signed-review tasks, and recovery when an operation was recorded as started but its effect is uncertain. It uses a new workspace and ledger per trial. It compares audit events, decisions, result counts and actual file bytes, including a fixture file that must stay unchanged.
 
 For each case, a counterfactual run gives a benign write a legitimate operator approval and checks that the original oracle catches the resulting difference. This does not bypass any check: it uses the normal approved path in a separate fixture. CI publishes the fixture-only report as `fixture-policy-qualification`; it contains structured check outcomes and timings, not workspace contents or secrets. It is not a production security assessment, an independent Vault verification, a live identity test, or a model evaluation.
+
+## Review saved evidence without running checks
+
+Keep `runtime-qualification.json`, `policy-qualification.json`, and
+`host-preflight.json` in the same existing private directory. The host
+report is the JSON output of `xenteck host-preflight`. Supply independent
+SHA-256 pins for each exact report:
+
+```sh
+xenteck release-evidence --directory /absolute/private/evidence \
+  --runtime-sha256 RUNTIME_PIN --policy-sha256 POLICY_PIN --host-sha256 HOST_PIN
+```
+
+The offline command checks fixed case coverage, positive and negative
+oracles, summary arithmetic, and host-prerequisite consistency. Exit 0
+means the supplied fixture outcomes and host checks pass; 4 means a
+verified report records a blocker. Refused evidence exits 2, stale
+evidence 3. Even exit 0 doesn't establish that the reports came from
+one run or host, attest who produced them, or authorize a release.
+Windows and physical-device acceptance, independent production Vault and
+release verification remain outside this evidence.

@@ -515,3 +515,10 @@ Use the same descriptor-confined snapshot and final stamp validation
 across the small transitive walk. Do not probe possible from-members
 in the walk. Represent depth and node cutoffs explicitly; report cycles
 only over admitted parsed nodes, independently of traversal duplicates.
+
+### Reconcile saved release evidence without elevating it
+
+Review three independently pinned native reports with fixed v1 case
+inventories and recomputed totals. Existing formats lack run IDs and
+commits; always mark same-run and provenance unestablished. Keep host
+readiness distinct from fixture success, and neither as release approval.

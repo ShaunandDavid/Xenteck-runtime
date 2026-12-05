@@ -164,3 +164,5 @@ Offline document citation must be explicitly selected and independently pin the 
 The forward Python dependency view is operator-only and static. Never load project modules or use ambient sys.path; exact source anchors and local candidate hashes are observations, not runtime resolution, execution, or permission.
 
 A Python dependency walk is an explicit operator-only snapshot. Follow only unique confined base module/package candidates, never an inferred member/attribute or interpreter path. Preserve frontier, cycle and unsupported states without granting authority.
+
+Release evidence review only reconciles pinned private fixture reports. Never infer shared run provenance, independent Vault, physical device or release authority from report bytes or passing controls.

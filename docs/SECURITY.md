@@ -414,3 +414,9 @@ and explicit visible import root. It parses at most twelve admitted
 files and limits depth, edge count, descriptor probes, aggregate bytes
 and output. It neither evaluates import hooks nor follows attributes or
 ambiguous targets. The shared snapshot is rechecked before any result.
+
+Offline release evidence review accepts only three fixed private file
+names, exact independent digests and known schemas. It emits bounded
+derived summaries, not report text or paths, and runs no generator,
+network request or write. Passing reports never attest provenance, grant
+authority or satisfy an independent production security assessment.

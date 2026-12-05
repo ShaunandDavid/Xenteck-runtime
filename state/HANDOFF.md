@@ -310,3 +310,7 @@ Exact 47522582688 passed all five jobs including guarded private citation and lo
 ## Bounded local Python dependency walk
 
 Exact push 47524146090 passed six guarded direct navigation cases and all five jobs. The next draft adds a small BFS of clear rooted local import candidates, exact byte anchors, cycles and explicit frontiers. Five local cases cover no execution, invalid paths, stale layout and limits. Confirm exact CI before crediting integration.
+
+## Offline qualification evidence review
+
+Exact 47526265719 passed bounded Python walk and all five jobs. The next draft adds a standalone reviewer for three pinned fixtures, recalculates control totals, and reports host blockers separately from absent release proof. Four local cases passed. Verify exact draft CI.

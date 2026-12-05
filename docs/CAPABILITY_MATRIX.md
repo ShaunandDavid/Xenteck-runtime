@@ -173,3 +173,9 @@ installation.
   file, finite breadth-first layout candidates, observed cycle edges
   and honest expansion frontiers. Entire repository and runtime
   dependency resolution remain unverified. Exact draft CI pending.
+
+- **Integration-tested bounded transitive Python view:** exact
+  47526265719 passed all five jobs and the five guarded walk cases.
+- **Fixture-tested combined evidence review:** three pinned existing
+  reports, known fixture cases, recomputed summaries and host blockers.
+  It is deliberately not run attestation or a release decision.

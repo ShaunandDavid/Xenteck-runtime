@@ -741,3 +741,9 @@ stale and late changed files and global budgets. Actual CLI under an
 audit hook denied importing project modules, network, subprocess and
 writes. Prior exact 47524146090 verified all six direct cases, retained
 both document markers, and passed all five jobs.
+
+**Combined release evidence:** four tests use native runtime, policy and
+host report producers; reconcile successes, a consistent missed negative
+control, forged totals, stale/missing/linked and unknown cases. The
+actual review CLI is audit-guarded against network, processes or writes
+and does not output report remediation text. Exact draft CI pending.
