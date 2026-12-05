@@ -541,3 +541,13 @@ gateway while all five focused tests passed. The observer now uses optional
 map lookup for the health field, which Docker can omit. Verify both real
 branches of the projection on the fixed commit; no healthy result is inferred
 from missing metadata.
+
+Compose deploy fix verified: real job 145591850821 from 47493678134 observed
+missing services, healthy runtime and unprobed gateway before and after exact
+fixture recreation. The existing approved resumed edit also completed.
+
+Offline workflow preview: five independent CLI cases cover branching, order
+invariance, input gates, private metadata projection, declared skill scope, and
+a separate actual create against a disposable database. The no-side-effects
+case observes database, socket, subprocess and write events and fails if a
+provider is constructed.

@@ -69,3 +69,26 @@ scopes. Installation does not activate anything. Store directories must be
 operator-owned mode 0700, installed files mode 0600. The local filesystem must
 support a private advisory directory lock and atomic same-directory hardlink
 publication. No network package manager or executable plugin backend is used.
+
+## Preview a dependency plan offline
+
+Review a plan before creating any graph or queue state:
+
+```sh
+uv run --locked xenteck workflow-preview examples/workflow-plan.json \
+  --profiles examples/workflow-profiles.json --parallel 2
+```
+
+The command checks the selected JSON plan and simulated profile declarations
+without starting a provider or requiring a database. It lists dependency
+layers, node labels, declared scopes, artifact names and turn limits. Labels
+within each layer are sorted for a stable report. A layer describes dependency
+depth, not a scheduling barrier or a guarantee of simultaneous execution.
+An optional `--due` is a Unix timestamp; if omitted, the preview leaves it
+unspecified and the separate creation command keeps its normal default.
+
+For a direct declarative catalog use the existing `--extensions` option.
+The preview checks skill eligibility but does not show prompts, skill hints or
+profile events. It does not resolve a plugin store or enrolled extension
+registry, run tools or confer approval. The existing `create` command is still
+separate and required to queue anything.

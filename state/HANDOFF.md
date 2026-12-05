@@ -243,3 +243,8 @@ Ranked terminal search CI 47488933179 passed all five jobs, including all three 
 ## Read-only local Compose fixture status
 
 Exact OpenAPI response contract CI 47490890115 passed all five jobs, including the real loopback marker and eight targeted cases. Added bounded Compose state inspection for the exact two labeled services, using filtered IDs and a fixed state/health projection. The real deploy fixture checks absent and post-recreation states separately from HTTP; Docker evidence remains pending until exact CI. Next: verify CI and expose an offline operator preview of planned workflow dependencies before queue creation.
+
+
+## Offline workflow plan preview
+
+The fixed Docker projection observed missing services and then the healthy runtime and unprobed gateway before and after recreation in deployment job 145591850821; the separate paused approval resumed. Workflow preview now validates local fixture declarations and shows stable dependency layers without creating runtime state, constructing providers or exposing prompts. Exact draft CI is next, then operator-facing workflow progress diagnosis.

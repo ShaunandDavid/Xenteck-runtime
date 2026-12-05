@@ -364,3 +364,8 @@ Treat `State.Health` as optional in the Docker projection. The
 [Docker CLI template fallback](https://github.com/docker/cli/blob/master/cli/command/inspect/inspector.go)
 rejects missing map keys accessed as fields; use map lookup for the optional
 health object, and leave missing probes distinct from healthy results.
+
+Workflow preview uses the existing node and fixture-profile schema before
+projecting deterministic dependency layers. It does not instantiate a
+provider or pass through the database-initializing workflow CLI. Keep
+dependency depth advisory, and leave queue creation a separate action.

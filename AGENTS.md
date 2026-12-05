@@ -124,3 +124,5 @@ In the terminal Source tab, ranked search must be deliberate and retain only loc
 A declared OpenAPI JSON response schema must be supported and pinned before the local GET. Refuse mismatched response data without printing the payload. Matching data remains untrusted and does not grant authority.
 
 Compose diagnostics may inspect only explicitly named, labeled fixture services at a trusted local Docker socket. Return bounded state metadata and never infer HTTP reachability or permission to mutate a deployment.
+
+Workflow preview is a read-only fixture planning aid. Expose only declared graph metadata; do not start providers, create tasks, persist data, or treat dependency layers and declared scopes as authorization.

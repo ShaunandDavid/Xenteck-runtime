@@ -13,8 +13,7 @@ from .profiles import load_profiles, read_json
 from .workflow import Node, Workflow
 
 
-def load_nodes(path, extensions):
-    items=read_json(path,64*1024)
+def parse_nodes(items, extensions):
     if not isinstance(items,list) or not all(isinstance(item,dict) for item in items):
         raise ValueError("workflow plan must be a JSON array of node objects")
     result=[]
@@ -23,6 +22,11 @@ def load_nodes(path, extensions):
         skills=fields.pop("skills",[])
         result.append(extensions.activate(Node(**fields),skills))
     return tuple(result)
+
+
+
+def load_nodes(path, extensions):
+    return parse_nodes(read_json(path, 64 * 1024), extensions)
 
 
 def main(argv=None):

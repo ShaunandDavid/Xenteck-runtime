@@ -29,7 +29,11 @@ def _provider(config, allow_local):
         if not isinstance(config.get("model"),str) or type(config.get("port",11434)) is not int:
             raise ValueError("local profile requires an operator-supplied model label and numeric port")
         return OllamaProvider(config["model"],port=config.get("port",11434))
-    if config.get("type") != "fixture" or set(config) != {"type","turns"}:
+    return ScriptedProvider(_fixture_script(config))
+
+
+def _fixture_script(config):
+    if not isinstance(config, dict) or config.get("type") != "fixture" or set(config) != {"type", "turns"}:
         raise ValueError("provider profile is unsupported or live inference was not enabled")
     turns = config["turns"]
     if not isinstance(turns,list) or not 1 <= len(turns) <= 32:
@@ -42,7 +46,7 @@ def _provider(config, allow_local):
         if events[-1].kind != "done" or any(e.kind=="done" for e in events[:-1]):
             raise ValueError("each fixture turn needs one final done event")
         script[index]=events
-    return ScriptedProvider(script)
+    return script
 
 
 def read_json(path, limit=256*1024):
@@ -53,8 +57,20 @@ def read_json(path, limit=256*1024):
     return json.loads(data)
 
 
-def load_profiles(path, *, allow_local=False):
-    config=read_json(path)
+def _profile_config(config):
     if not isinstance(config,dict) or not 1 <= len(config) <= 16 or any(not re.fullmatch(PROFILE,n) for n in config):
         raise ValueError("configure one to 16 valid named profiles")
+    return config
+
+
+def fixture_profile_names(config):
+    """Validate simulated profile definitions without constructing providers."""
+    config = _profile_config(config)
+    for entry in config.values():
+        _fixture_script(entry)
+    return frozenset(config)
+
+
+def load_profiles(path, *, allow_local=False):
+    config = _profile_config(read_json(path))
     return ProviderRegistry({name:_provider(entry,allow_local) for name,entry in config.items()})

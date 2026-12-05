@@ -70,3 +70,6 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Integration-tested local OpenAPI response contracts:** one reviewed anonymous GET can optionally validate a pinned closed flat record or a bounded array of records. Verified with real loopback; no general JSON Schema or external service access.
 
 - **Fixture-tested Compose state inspection:** an operator can inspect the two labeled services in an exact local disposable project without requesting secrets or changing containers. Real recreation witness runs separately in deployment CI; a running unprobed gateway is not a verified HTTP endpoint.
+
+- **Integration-tested disposable Compose state witness:** deploy-fixture job 145591850821 observed exact absent and recreated container states and preserved the independent approval-resume check.
+- **Fixture-tested offline workflow planning:** stable dependency layers, declared scope and artifact metadata without task creation, provider startup or workspace mutation.

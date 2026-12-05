@@ -287,3 +287,9 @@ a named local fixture project. It uses a bounded ID list and fixed state,
 health and label projection, not full inspection, logs, environment, or
 tokens. Crossed labels, a moving container set or backend pointer changes do
 not imply health. Status carries no process-control authority.
+
+Offline workflow preview reads only explicitly selected local files. It
+validates simulated provider definitions without constructing providers and
+shows bounded graph metadata rather than prompts, events or skill text.
+It opens no runtime database or network socket, creates no workspaces, and
+does not grant any of the scopes it lists.

@@ -145,3 +145,5 @@ X05/X06/X11: MCP paging push 47486885432 passed all five jobs, including five ta
 X05/X06/X07/X11: Exact ranked terminal source review CI 47488933179 passed all five jobs and retained importer coverage. Added optional closed response-shape checks to the reviewed local OpenAPI GET connector. Verify the new real socket case and mismatch refusal on exact draft CI.
 
 X07/X14: Exact local OpenAPI response contract CI 47490890115 passed all five jobs, including the real socket marker and eight targeted cases. Added read-only Compose status for labeled local fixtures; verify actual absent, healthy and recreated container observations in exact deploy-fixture CI. Hosted deploy APIs, remote access and Vault release acceptance remain open.
+
+X08/X14: Fixed Docker's omitted-health-field handling and verified actual Compose state before and after recreation in job 145591850821. Added offline workflow preview with stable dependency layers and fixture validation; it initializes no runtime state. Verify exact preview CI and keep queue creation separate.

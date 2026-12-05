@@ -269,3 +269,8 @@ The existing operator-reviewed local GET can opt into bounded primitive record v
 ### Local deployment diagnostics
 
 The operator can read summarized Docker state for the two labeled services in an explicitly named disposable Compose fixture. This does not grant runtime Docker access or establish service reachability, remote deployment, or release acceptance.
+
+
+### Review planned workflow dependencies before creation
+
+The offline operator command validates bounded simulated workflow plans and exposes their dependency layers and declared metadata without database or workspace initialization. Preview remains separate from execution and does not reduce the single-release acceptance requirements.

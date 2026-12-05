@@ -38,6 +38,14 @@ def validate(nodes, max_parallel, due):
     if (not 1 <= len(nodes) <= 20 or type(max_parallel) is not int or not 1 <= max_parallel <= 4
         or type(due) not in (int, float) or not math.isfinite(due) or not 0 <= due < 253402300800):
         raise ValueError("workflow exceeds its bounds")
+    if any(not isinstance(node.label, str) or not isinstance(node.profile, str)
+           or not isinstance(node.prompt, str) or not 0 < len(node.prompt) <= 32768
+           or not isinstance(node.scopes, (tuple, list)) or any(not isinstance(scope, str) for scope in node.scopes)
+           or not isinstance(node.depends_on, (tuple, list))
+           or any(not isinstance(parent, str) for parent in node.depends_on)
+           or (node.output is not None and not isinstance(node.output, str))
+           for node in nodes):
+        raise ValueError("workflow node fields or prompt are invalid")
     plan = {node.label: node for node in nodes}
     if len(plan) != len(nodes):
         raise ValueError("node labels must be unique")
