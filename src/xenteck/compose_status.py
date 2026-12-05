@@ -20,7 +20,9 @@ _INSPECT = (
     '{{.Id}} {{json (index .Config.Labels "com.docker.compose.project")}} '
     '{{json (index .Config.Labels "com.docker.compose.service")}} '
     '{{json (index .Config.Labels "org.xenteck.deployment")}} '
-    '{{.State.Status}} {{with .State.Health}}{{.Status}}{{else}}no_probe{{end}}'
+    # Docker's raw template fallback uses missingkey=error. Index the
+    # optional key explicitly so a gateway without a health probe still renders.
+    '{{.State.Status}} {{with (index .State "Health")}}{{.Status}}{{else}}no_probe{{end}}'
 )
 _CONTAINER_STATES = {"created", "restarting", "running", "removing", "paused", "exited", "dead"}
 _HEALTH_STATES = {"no_probe", "starting", "healthy", "unhealthy"}

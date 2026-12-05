@@ -535,3 +535,9 @@ arguments and projection, healthy runtime versus gateway without a probe,
 duplicates and absence, malformed/crossed state, changed ID and socket, and
 private failures. The separate deploy fixture must exercise missing, ready
 and recreated real containers before claiming real Docker coverage.
+
+Compose deploy run 47492223714 exposed a missing-field issue for the unprobed
+gateway while all five focused tests passed. The observer now uses optional
+map lookup for the health field, which Docker can omit. Verify both real
+branches of the projection on the fixed commit; no healthy result is inferred
+from missing metadata.

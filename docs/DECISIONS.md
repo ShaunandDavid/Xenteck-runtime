@@ -359,3 +359,8 @@ to distinguish a healthy runtime from the gateway's lack of a health probe.
 Use explicit fixture scope, bounded state projection, identity checks and
 repeat listing without touching or relying on Compose's launch credentials.
 The existing smoke rehearsal still verifies authenticated HTTP separately.
+
+Treat `State.Health` as optional in the Docker projection. The
+[Docker CLI template fallback](https://github.com/docker/cli/blob/master/cli/command/inspect/inspector.go)
+rejects missing map keys accessed as fields; use map lookup for the optional
+health object, and leave missing probes distinct from healthy results.
