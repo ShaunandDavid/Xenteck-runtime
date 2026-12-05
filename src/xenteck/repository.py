@@ -18,6 +18,8 @@ _CONFLICT_MODES = {b"100644", b"100755", b"120000", b"160000"}
 _CONFLICT_PATH_LIMIT = 64
 _BRANCH_LIMIT = 64
 _COMPARE_LIMIT = 512
+_CHANGED_PATH_LIMIT = 128
+_PATH_STATUS = {b"A": "added", b"D": "deleted", b"M": "modified", b"T": "type_changed"}
 _LOCAL_HEADS = b"refs/heads/"
 _REF_NAME_BYTES = 240
 _HEAD_BYTES = len(b"ref: ") + len(_LOCAL_HEADS) + _REF_NAME_BYTES + 1
@@ -57,12 +59,14 @@ class Repository:
         self.executable = executable
         self.identity = workspace.identity()
 
-    async def _capture(self, args, limit=MAX_FILE, *, include_diagnostics=False):
+    async def _capture(self, args, limit=MAX_FILE, *, include_diagnostics=False, reject_diagnostics=False):
+        stderr = (asyncio.subprocess.PIPE if reject_diagnostics else
+                  asyncio.subprocess.STDOUT if include_diagnostics else asyncio.subprocess.DEVNULL)
         try:
             proc = await asyncio.create_subprocess_exec(
                 self.executable, "--no-pager", "--no-optional-locks", *args, cwd="/",
                 env=_GIT_ENV, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT if include_diagnostics else asyncio.subprocess.DEVNULL)
+                stderr=stderr)
         except OSError:
             raise RepositoryError("could not start trusted Git") from None
         try:
@@ -72,6 +76,10 @@ class Repository:
                     data.extend(chunk)
                     if len(data) > limit:
                         raise RepositoryError("Git result exceeded its byte limit")
+                # Keep diagnostics separate when path fields can contain any
+                # non-NUL bytes. A blocked diagnostic stream also hits the deadline.
+                if reject_diagnostics and await proc.stderr.read(1):
+                    raise RepositoryError("Git reported a diagnostic while reading repository data")
                 if await proc.wait():
                     raise RepositoryError("Git could not read the requested repository data")
                 return bytes(data)
@@ -126,12 +134,12 @@ class Repository:
                 oid_length = 64 if value == b"sha256" else 40
         return oid_length
 
-    async def _git(self, *args, limit=MAX_FILE, include_diagnostics=False):
+    async def _git(self, *args, limit=MAX_FILE, include_diagnostics=False, reject_diagnostics=False):
         return await self._capture([
             "--literal-pathspecs", "--git-dir", str(self.gitdir), "--work-tree", str(self.root),
             "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
             "-c", "credential.helper=", "-c", "protocol.allow=never", *args,
-        ], limit=limit, include_diagnostics=include_diagnostics)
+        ], limit=limit, include_diagnostics=include_diagnostics, reject_diagnostics=reject_diagnostics)
 
     async def tracked(self):
         await self._verify_checkout()
@@ -262,8 +270,15 @@ class Repository:
         if os.path.lexists(self.gitdir / "shallow"):
             raise RepositoryError("branch comparison requires a non-shallow local checkout")
 
-    async def compare_branches(self, left, right, left_tip, right_tip):
-        """Operator-only exact symmetric commit counts for two pinned local tips."""
+    async def _check_pinned_pair(self, oid_length, left, right, left_tip, right_tip):
+        self._reject_shallow()
+        if self.workspace.identity() != self.identity:
+            raise RepositoryError("checkout changed during branch comparison")
+        rows = await self._local_branch_tips(oid_length)
+        if rows.get(left) != left_tip or rows.get(right) != right_tip:
+            raise RepositoryError("selected branch tip is stale or missing; list branches again")
+
+    async def _pinned_pair(self, left, right, left_tip, right_tip):
         try:
             left_ref, right_ref = (name.encode("utf-8") for name in (left, right))
             left_oid, right_oid = (pin.encode("ascii") for pin in (left_tip, right_tip))
@@ -272,20 +287,18 @@ class Repository:
         left, right = (self._branch_name(_LOCAL_HEADS + ref) for ref in (left_ref, right_ref))
         oid_length = await self._verify_checkout()
         left_tip, right_tip = (self._required_oid(oid, oid_length) for oid in (left_oid, right_oid))
+        pair = (oid_length, left, right, left_tip, right_tip)
+        await self._check_pinned_pair(*pair)
+        return pair
 
-        async def check_tips():
-            self._reject_shallow()
-            if self.workspace.identity() != self.identity:
-                raise RepositoryError("checkout changed during branch comparison")
-            rows = await self._local_branch_tips(oid_length)
-            if rows.get(left) != left_tip or rows.get(right) != right_tip:
-                raise RepositoryError("selected branch tip is stale or missing; list branches again")
-
-        await check_tips()
+    async def compare_branches(self, left, right, left_tip, right_tip):
+        """Operator-only exact symmetric commit counts for two pinned local tips."""
+        pair = await self._pinned_pair(left, right, left_tip, right_tip)
+        oid_length, left, right, left_tip, right_tip = pair
         raw = await self._git("rev-list", "--left-right", f"--max-count={_COMPARE_LIMIT + 1}",
                               f"{left_tip}...{right_tip}", "--", include_diagnostics=True)
         left_count, right_count = self._comparison_rows(raw, oid_length, left_tip, right_tip)
-        await check_tips()
+        await self._check_pinned_pair(*pair)
         if left_tip == right_tip:
             relation = "same_tip"
         elif not left_count:
@@ -297,6 +310,45 @@ class Repository:
         return {"left": {"name": left, "commit": left_tip, "unique_commits": left_count},
                 "right": {"name": right, "commit": right_tip, "unique_commits": right_count},
                 "relation": relation}
+
+    @staticmethod
+    def _changed_path_rows(raw):
+        if not raw:
+            return [], 0
+        if not raw.endswith(b"\0"):
+            raise RepositoryError("unexpected Git changed-path framing")
+        fields = raw.split(b"\0")[:-1]
+        if len(fields) % 2:
+            raise RepositoryError("unexpected Git changed-path framing")
+        if len(fields) // 2 > _CHANGED_PATH_LIMIT:
+            raise RepositoryError("Git changed-path count limit exceeded")
+        seen = set()
+        visible = []
+        for status, name in zip(fields[::2], fields[1::2], strict=True):
+            if status not in _PATH_STATUS or not name or name in seen:
+                raise RepositoryError("unexpected Git changed-path entry")
+            seen.add(name)
+            try:
+                path = name.decode("utf-8", "strict")
+            except UnicodeDecodeError:
+                continue
+            if _valid_path(path) and path.isprintable():
+                visible.append({"path": path, "status": _PATH_STATUS[status]})
+        return sorted(visible, key=lambda entry: entry["path"]), len(seen) - len(visible)
+
+    async def changed_paths(self, left, right, left_tip, right_tip):
+        """Operator-only path metadata from an exact two-tip tree comparison."""
+        pair = await self._pinned_pair(left, right, left_tip, right_tip)
+        _, left, right, left_tip, right_tip = pair
+        raw = await self._git("diff-tree", "-r", "--no-commit-id", "--name-status", "-z",
+                              "--no-renames", "--no-ext-diff", "--no-textconv", "--no-relative",
+                              "--ignore-submodules=none", left_tip, right_tip, "--",
+                              reject_diagnostics=True)
+        paths, omitted = self._changed_path_rows(raw)
+        await self._check_pinned_pair(*pair)
+        return {"left": {"name": left, "commit": left_tip},
+                "right": {"name": right, "commit": right_tip},
+                "paths": paths, "omitted_path_count": omitted}
 
     @staticmethod
     def _conflict_index(raw, oid_length):
@@ -408,11 +460,15 @@ def main(argv=None):
     commands.add_parser("tracked")
     commands.add_parser("history")
     commands.add_parser("branches", help="List local branch tips and attached or detached HEAD")
-    compare = commands.add_parser("compare-branches", help="Compare two exact local branch tips")
-    compare.add_argument("left")
-    compare.add_argument("right")
-    compare.add_argument("--left-tip", required=True, metavar="OID")
-    compare.add_argument("--right-tip", required=True, metavar="OID")
+    for command, summary in (
+        ("compare-branches", "Compare the ancestry of two exact local branch tips"),
+        ("changed-paths", "List changed path metadata between two exact local branch tips"),
+    ):
+        compare = commands.add_parser(command, help=summary)
+        compare.add_argument("left")
+        compare.add_argument("right")
+        compare.add_argument("--left-tip", required=True, metavar="OID")
+        compare.add_argument("--right-tip", required=True, metavar="OID")
     commands.add_parser("conflicts", help="List unmerged index paths and stages without reading file contents")
     commands.add_parser("inspect").add_argument("path")
     args = parser.parse_args(argv)
@@ -422,8 +478,9 @@ def main(argv=None):
         repo = Repository(Workspace(args.workspace), args.git)
         if args.command == "inspect":
             operation = repo.inspect(args.path)
-        elif args.command == "compare-branches":
-            operation = repo.compare_branches(args.left, args.right, args.left_tip, args.right_tip)
+        elif args.command in {"compare-branches", "changed-paths"}:
+            read_pair = repo.compare_branches if args.command == "compare-branches" else repo.changed_paths
+            operation = read_pair(args.left, args.right, args.left_tip, args.right_tip)
         else:
             operation = getattr(repo, args.command)()
         result = asyncio.run(operation)

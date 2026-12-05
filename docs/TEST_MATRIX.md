@@ -811,3 +811,8 @@ Pinned local branch comparison: five real Git cases and one parser case verify
 equal, directional, divergent and unrelated histories, stale selections and
 post-walk drift, exact cap versus overflow, shallow-refusal and unchanged
 checkout byte/mtime witnesses. The command is not registered for agents.
+
+Pinned changed paths: four real Git cases and one parser case verify left-to-right
+statuses, protected and unrepresentable name omissions, rename as add/delete,
+mode and type changes, exact cap, stale pins and post-read drift, broken-tree
+diagnostics, and unchanged ref/index/worktree snapshots.

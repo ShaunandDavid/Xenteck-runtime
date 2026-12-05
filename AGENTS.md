@@ -186,3 +186,5 @@ Web console jumps are explicit focus navigation only. Keep them unavailable when
 The local branch view is operator-only. Show only bounded direct local heads and the exact resolved HEAD state from a trusted ordinary checkout. Reject corrupt, symbolic, mismatched or overflowing records without partial output; never register a branch tool or mutate Git state here.
 
 Compare local branch history only for two explicitly selected names and full local tip IDs. Recheck both pins before and after the bounded walk. No shallow, partial, stale or ambiguous counts; ancestry is not merge authority.
+
+The pinned changed-path view is operator-only metadata. Use two exact local tips, apply protected-path filtering, refuse diagnostics or partial output, and never expose file bytes or infer rename or merge authority.

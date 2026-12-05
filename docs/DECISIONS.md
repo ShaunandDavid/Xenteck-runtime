@@ -597,3 +597,11 @@ with side markers and an overflow sentinel. Only full, verified commit IDs
 enter the revision expression. Count strictly parsed records rather than
 reporting Git's truncated totals. Distinguish ancestor relations from a claim
 about merge safety; never change the working tree or refs to compute them.
+
+## Pinned changed-path metadata
+
+Use [Git's NUL-terminated tree name/status output](https://git-scm.com/docs/git-diff-tree)
+for two exact validated local commit IDs. Keep stderr separate so diagnostics
+cannot be misread as unusual path data. Disable external diff, textconv and
+rename detection; compare endpoint trees without staging, checkout, or a
+claim about how a merge would resolve.

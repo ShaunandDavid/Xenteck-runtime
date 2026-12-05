@@ -111,7 +111,7 @@ The [reversible file move rehearsal](docs/REPOSITORY.md#rehearse-an-exact-move-a
 
 [Preview and recheck a proposed file move](docs/CODING.md#preview-one-file-move) without changing the workspace. [Stage reviewed bytes in a new private candidate](docs/CODING.md#stage-the-reviewed-destination-in-private) without applying the move.
 
-Use [the Git branch view](docs/REPOSITORY.md#inspect-a-trusted-git-checkout) to check local branch tips and attached or detached HEAD without changing the checkout. [Compare two pinned tips](docs/REPOSITORY.md#compare-two-local-branch-tips) to see exact commit counts on either side.
+Use [the Git branch view](docs/REPOSITORY.md#inspect-a-trusted-git-checkout) to check local branch tips and attached or detached HEAD without changing the checkout. [Compare two pinned tips](docs/REPOSITORY.md#compare-two-local-branch-tips) to see exact commit counts on either side, or [preview changed paths](docs/REPOSITORY.md#preview-changed-paths-between-pinned-tips) without exposing contents.
 
 In the web console, [Jump to section](docs/OPERATOR_CONSOLE.md#jump-to-a-section) moves focus without opening tasks or sending requests.
 

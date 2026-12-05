@@ -43,6 +43,26 @@ and checks both pins before and after the walk. It refuses shallow checkouts,
 stale pins, and results above 512 unique commits combined rather than
 returning partial counts. It never fetches, switches branches, or writes.
 
+## Preview changed paths between pinned tips
+
+Use the same two branch names and full pins with `changed-paths`:
+
+```bash
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout \
+  changed-paths main review/pricing --left-tip "$LEFT_OID" --right-tip "$RIGHT_OID"
+```
+
+This compares the two committed trees directly, not changes since a merge
+base or changes in your working copy. It lists added, deleted, modified and
+type-changed paths from left to right. A mode-only edit is modified. No rename
+detection runs, so a rename appears as a deletion and an addition.
+
+Protected and unrepresentable paths are counted but not shown. The command
+checks both pins before and after reading, and refuses more than 128 path
+records (including omissions), Git diagnostics, or over 64 KiB of output
+without showing a partial list. It does not read out file contents or change
+the checkout. An empty visible list with omissions is not an unchanged tree.
+
 ## Work on a separate task copy
 
 Use an exact commit ID from the source checkout's current HEAD and list the selected files:

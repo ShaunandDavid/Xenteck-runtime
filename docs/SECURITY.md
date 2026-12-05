@@ -475,3 +475,8 @@ Local branch comparison uses two explicit, rechecked local commit pins and
 the existing no-transport Git runner. Truncated, malformed, stale or shallow
 results fail without counts. No branch is selected or changed; no commit
 messages, intermediate commit IDs, or Git diagnostics appear in the result.
+
+The changed-path view rechecks two explicit local branch pins. It outputs only
+bounded visible path/status metadata, an omission count, and those pins.
+Protected or unrepresentable names, raw diagnostics, file contents and commit
+messages do not appear. No transport, rename detection or Git mutation runs.

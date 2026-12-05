@@ -334,3 +334,5 @@ The unlocked web console adds explicit keyboard and pointer focus navigation wit
 The explicitly selected trusted local Git checkout now exposes branch tips and attached/detached HEAD as bounded operator metadata. This does not switch branches, read remote-tracking refs into results, or add agent Git authority.
 
 The explicit local Git branch comparison binds two reviewed commit IDs and reports exact bounded symmetric ancestry counts. It provides no merge assessment, working-copy change or runtime Git authority.
+
+The read-only Git operator workflow now previews bounded file statuses between two exact local tips, omitting protected or unrepresentable names. No file contents, merge assessment, or Git write authority is added.
