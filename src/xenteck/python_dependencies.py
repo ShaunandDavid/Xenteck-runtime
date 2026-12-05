@@ -1,5 +1,6 @@
 """Forward Python import candidates under one explicitly selected local import root."""
 import ast
+from collections import deque
 from contextlib import contextmanager
 from hashlib import sha256
 import json
@@ -17,6 +18,9 @@ _MAX_ROWS = 40
 _MAX_DEPTH = 8
 _MAX_PROBES = 256
 _MAX_OUTPUT = 32_768
+_WALK_NODES = 12
+_WALK_EDGES = 96
+_WALK_BYTES = 512 * 1024
 
 
 def _name(value):
@@ -52,11 +56,13 @@ def _parent(rootfd, parts):
 
 
 class _Layout:
-    def __init__(self, fd, prefix):
+    def __init__(self, fd, prefix, *, byte_limit=None):
         self.fd = fd
         self.prefix = prefix
         self.probes = {}
         self.files = {}
+        self.byte_limit = byte_limit
+        self.bytes_read = 0
 
     def _stat(self, parts):
         try:
@@ -93,10 +99,13 @@ class _Layout:
                     opened = os.fstat(stream.fileno())
                     if _file_stamp(opened) != expected:
                         raise ValueError("Python layout changed during inspection")
+                    if self.byte_limit is not None and opened.st_size + self.bytes_read > self.byte_limit:
+                        raise ValueError("Python dependency walk exceeds the aggregate byte budget")
                     data = stream.read(_MAX_SOURCE + 1)
                     if len(data) != opened.st_size or _file_stamp(os.fstat(stream.fileno())) != expected:
                         raise ValueError("Python layout changed during inspection")
             self.files[parts] = data
+            self.bytes_read += len(data)
         return self.files[parts]
 
     def unchanged(self):
@@ -146,7 +155,7 @@ def _dynamic(node):
                 and isinstance(f.value, ast.Name) and f.value.id == "importlib"))
 
 
-def _rows(tree, declaring_package, layout):
+def _rows(tree, declaring_package, layout, *, include_members=True):
     sites = (n for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) or _dynamic(n))
     count = 0
     for node in sorted(sites, key=lambda n: (n.lineno, n.col_offset)):
@@ -177,7 +186,7 @@ def _rows(tree, declaring_package, layout):
                 target = stem + (tuple(spelling.split(".")) if spelling else ())
                 base = layout.module(target)
                 row.update(base)
-                if (alias.name != "*" and _name(alias.name) and base["state"] == "local_candidate"
+                if (include_members and alias.name != "*" and _name(alias.name) and base["state"] == "local_candidate"
                         and base["candidates"][0]["kind"] == "package"):
                     member = layout.module(target + (alias.name,))
                     row["possible_submodule"] = member
@@ -187,41 +196,135 @@ def _rows(tree, declaring_package, layout):
             raise ValueError("Python source exceeds the exact import row budget")
 
 
-def dependencies(workspace, path, import_root, expected_sha256):
-    prefix = _parts(import_root, root=True)
+def _source_bytes(layout, path, prefix, pin):
     file_parts = _parts(path)
     if file_parts[:len(prefix)] != prefix or len(file_parts) <= len(prefix):
         raise ValueError("source must be inside the selected import root")
-    if not isinstance(expected_sha256, str) or not _PIN.fullmatch(expected_sha256):
+    if not isinstance(pin, str) or not _PIN.fullmatch(pin):
         raise ValueError("provide the exact source SHA-256")
     module = file_parts[len(prefix):]
     if module == ("__init__",):
         raise ValueError("select a module or a package inside the import root")
     relative = (*file_parts[:-1], file_parts[-1] + ".py")
+    raw = layout.read(relative)
+    if sha256(raw).hexdigest() != pin:
+        raise ValueError("source changed since review")
+    declaring = module[:-1]
+    for depth in range(1, len(declaring) + 1):
+        node = layout.module(declaring[:depth])
+        if node["state"] != "local_candidate" or node["candidates"][0]["kind"] != "package":
+            raise ValueError("source package layout is unsupported or ambiguous")
+    return raw, declaring
+
+
+def _tree(raw):
+    try:
+        return ast.parse(raw.decode("utf-8"))
+    except (UnicodeError, SyntaxError, RecursionError):
+        raise ValueError("source is not supported UTF-8 Python syntax") from None
+
+
+@contextmanager
+def _snapshot(workspace, import_root, *, byte_limit=None):
+    prefix = _parts(import_root, root=True)
     root_path = _path(workspace.root)
     with _root(root_path) as fd:
         original = _stamp(os.fstat(fd))
-        layout = _Layout(fd, prefix)
+        layout = _Layout(fd, prefix, byte_limit=byte_limit)
         if layout.kind(prefix) != "directory":
             raise ValueError("choose an existing visible import root")
-        raw = layout.read(relative)
-        if sha256(raw).hexdigest() != expected_sha256:
-            raise ValueError("source changed since review")
-        declaring = module[:-1]
-        for depth in range(1, len(declaring) + 1):
-            node = layout.module(declaring[:depth])
-            if node["state"] != "local_candidate" or node["candidates"][0]["kind"] != "package":
-                raise ValueError("source package layout is unsupported or ambiguous")
-        try:
-            tree = ast.parse(raw.decode("utf-8"))
-        except (UnicodeError, SyntaxError, RecursionError):
-            raise ValueError("source is not supported UTF-8 Python syntax") from None
-        result = {"source": path, "source_sha256": expected_sha256, "import_root": import_root,
-                  "resolution": "static_local_candidates_only", "imports": list(_rows(tree, declaring, layout))}
+        yield layout, prefix
         with _root(root_path) as reopened:
             if _stamp(os.fstat(reopened)) != original:
                 raise ValueError("workspace changed during inspection")
             layout.unchanged()
+
+
+def _bounded_output(result):
     if len(json.dumps(result, ensure_ascii=True)) > _MAX_OUTPUT:
         raise ValueError("Python dependency view exceeds the exact output budget")
     return result
+
+
+def dependencies(workspace, path, import_root, expected_sha256):
+    with _snapshot(workspace, import_root) as (layout, prefix):
+        raw, declaring = _source_bytes(layout, path, prefix, expected_sha256)
+        result = {"source": path, "source_sha256": expected_sha256, "import_root": import_root,
+                  "resolution": "static_local_candidates_only", "imports": list(_rows(_tree(raw), declaring, layout))}
+    return _bounded_output(result)
+
+
+def _cycle_edges(edges, nodes):
+    # A repeated target can be a diamond, not a cycle. Confirm reachability
+    # from target back to source over only fully inspected, admitted edges.
+    parsed = {n["path"] for n in nodes if n["state"] == "inspected"}
+    links = {path: set() for path in parsed}
+    for edge in edges:
+        target = edge.get("target", {}).get("path")
+        if edge["disposition"] == "included" and target in parsed:
+            links[edge["source"]].add(target)
+
+    def reaches(start, goal):
+        pending, seen = [start], set()
+        while pending:
+            item = pending.pop()
+            if item == goal:
+                return True
+            if item not in seen:
+                seen.add(item)
+                pending.extend(links[item] - seen)
+        return False
+
+    for edge in edges:
+        target = edge.get("target", {}).get("path")
+        edge["observed_cycle"] = (edge["disposition"] == "included" and target in parsed
+                                  and reaches(target, edge["source"]))
+
+
+def dependency_walk(workspace, path, import_root, expected_sha256, depth):
+    """Breadth-first walk of only clear local base candidates, never runtime imports."""
+    if type(depth) is not int or not 1 <= depth <= 3:
+        raise ValueError("select a dependency depth from 1 to 3")
+    with _snapshot(workspace, import_root, byte_limit=_WALK_BYTES) as (layout, prefix):
+        pending = deque([(path, expected_sha256, 0)])
+        selected = {path: expected_sha256}
+        nodes, edges = [], []
+        while pending:
+            name, pin, distance = pending.popleft()
+            raw, declaring = _source_bytes(layout, name, prefix, pin)
+            state = "inspected"
+            try:
+                tree = _tree(raw)
+            except ValueError:
+                if not distance:
+                    raise
+                state, tree = "unsupported_source_syntax", None
+            nodes.append({"path": name, "sha256": pin, "depth": distance, "state": state})
+            if tree is None:
+                continue
+            for row in _rows(tree, declaring, layout, include_members=False):
+                if len(edges) >= _WALK_EDGES:
+                    raise ValueError("Python dependency walk exceeds the exact edge budget")
+                edge = {"source": name, **row, "disposition": "not_followed"}
+                if row["state"] == "local_candidate" and len(row["candidates"]) == 1:
+                    target = row["candidates"][0]
+                    to, digest = target["path"], target["sha256"]
+                    edge["target"] = target
+                    if to in selected:
+                        if selected[to] != digest:
+                            raise ValueError("Python dependency target changed during inspection")
+                        edge["disposition"] = "included"
+                    elif distance == depth:
+                        edge["disposition"] = "depth_frontier"
+                    elif len(selected) >= _WALK_NODES:
+                        edge["disposition"] = "node_frontier"
+                    else:
+                        selected[to] = digest
+                        pending.append((to, digest, distance + 1))
+                        edge["disposition"] = "included"
+                edges.append(edge)
+        _cycle_edges(edges, nodes)
+    return _bounded_output({"source": path, "source_sha256": expected_sha256, "import_root": import_root,
+                            "resolution": "bounded_static_local_walk", "depth_limit": depth, "nodes": nodes,
+                            "frontier": sum(edge["disposition"].endswith("_frontier") for edge in edges),
+                            "imports": edges})

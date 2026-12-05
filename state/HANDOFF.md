@@ -306,3 +306,7 @@ Exact 47520591869 passed all five jobs and the actual local anonymous document c
 ## Forward static Python dependency navigation
 
 Exact 47522582688 passed all five jobs including guarded private citation and local capture. Added one-source rooted static Python dependency candidates with relative boundaries and exact hashes. Verify six local cases and actual guarded CLI on the exact draft. No interpreter or agent authority is added.
+
+## Bounded local Python dependency walk
+
+Exact push 47524146090 passed six guarded direct navigation cases and all five jobs. The next draft adds a small BFS of clear rooted local import candidates, exact byte anchors, cycles and explicit frontiers. Five local cases cover no execution, invalid paths, stale layout and limits. Confirm exact CI before crediting integration.

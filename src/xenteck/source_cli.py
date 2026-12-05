@@ -39,6 +39,11 @@ def main(argv=None):
     forward.add_argument("path")
     forward.add_argument("--import-root", required=True, help="Visible directory relative to workspace, or .")
     forward.add_argument("--sha256", required=True, help="Exact source digest")
+    walk = commands.add_parser("dependency-walk", help="Walk a bounded pinned Python local dependency graph")
+    walk.add_argument("path")
+    walk.add_argument("--import-root", required=True)
+    walk.add_argument("--sha256", required=True)
+    walk.add_argument("--depth", type=int, choices=(1, 2, 3), required=True)
     importers = commands.add_parser("importers", help="Find unresolved absolute imports of a Python module")
     importers.add_argument("module")
     importers.add_argument("--directory", default=".")
@@ -84,6 +89,9 @@ def main(argv=None):
         elif args.command == "dependencies":
             from .python_dependencies import dependencies
             result = dependencies(workspace, args.path, args.import_root, args.sha256)
+        elif args.command == "dependency-walk":
+            from .python_dependencies import dependency_walk
+            result = dependency_walk(workspace, args.path, args.import_root, args.sha256, args.depth)
         elif args.command == "importers":
             from .python_navigation import python_importers
             result = asyncio.run(python_importers(workspace, args.directory, args.module))

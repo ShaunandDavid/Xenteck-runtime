@@ -183,3 +183,5 @@ X07: Exact push 47518458641 passed all five jobs and confirmed actual Linux Powe
 X07: Exact 47520591869 passed all five jobs; actual local document capture and offline custody verified. Added an explicit bounded offline quote mode over the same exact verifier with per-line raw-byte hashes. Capture and verify remain metadata-only. Verify the exact guarded CLI marker; no network, agent routing or public fetch added.
 
 X07/X05: Exact 47522582688 passed all five jobs including guarded private citation and actual local capture. Added an operator-only forward Python import candidate view for one pinned source and visible import root, with static relative handling and exact module/package anchors. Six focused local cases passed; verify the exact draft guard marker. No runtime import or general graph resolution is claimed.
+
+X05: Exact push 47524146090 verified all five jobs and guarded direct navigation. Added the bounded transitive Python dependency walk over one pinned source and shared confined layout. Five local controls passed; verify exact CI. No runtime graph, interpreter, or tool scope added.

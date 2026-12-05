@@ -266,3 +266,20 @@ spelled dynamic calls are separate observations. This is not an executed
 import graph: no sys.path, import hooks, generated modules, extension
 modules or third-party environments are consulted. No repo-wide crawl
 runs, nor are source snippets or dynamic argument values output.
+
+To inspect a small transitive neighborhood instead of one import list:
+
+```sh
+xenteck source --workspace /absolute/project dependency-walk src/pkg/job.py \
+  --import-root src --sha256 SOURCE_DIGEST --depth 2
+```
+
+Depth is required and limited to 1 through 3, with at most twelve nodes.
+The deterministic breadth-first result keeps source locations and exact
+candidate hashes. Depth and node frontiers mark edges that were observed
+but not expanded. A cycle is reported only when the inspected static
+edges lead back to the source, not when a target merely appears twice.
+Member attributes, possible submodules of a `from` import, dynamic
+imports and ambiguous or unsupported layout are not followed. The graph
+does not predict runtime execution order. Excess edge, probe, byte or
+output budgets fail without a partial success report.

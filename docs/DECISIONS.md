@@ -508,3 +508,10 @@ only specifically named regular modules or packages, recheck identities
 and exact bytes, and separate a package's possible submodule from its
 runtime attribute. Ambiguity and dynamic Python stay unresolved rather
 than falling back to execution or ambient resolution.
+
+### Expand only explicit, unique Python base candidates
+
+Use the same descriptor-confined snapshot and final stamp validation
+across the small transitive walk. Do not probe possible from-members
+in the walk. Represent depth and node cutoffs explicitly; report cycles
+only over admitted parsed nodes, independently of traversal duplicates.

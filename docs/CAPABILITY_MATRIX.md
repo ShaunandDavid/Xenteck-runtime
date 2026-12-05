@@ -165,3 +165,11 @@ installation.
   and exact local candidate hashes. Ambiguity, namespaces, missing files
   and direct dynamic spellings remain unresolved. Not a runtime or
   transitive graph; exact draft CI pending.
+
+- **Integration-tested forward Python dependency navigation:** exact
+  push 47524146090 passed all five jobs, including six targeted guarded
+  navigation cases.
+- **Fixture-tested bounded transitive Python view:** one pinned starting
+  file, finite breadth-first layout candidates, observed cycle edges
+  and honest expansion frontiers. Entire repository and runtime
+  dependency resolution remain unverified. Exact draft CI pending.

@@ -733,3 +733,11 @@ targets, duplicate package/module forms, unsupported namespaces,
 dynamic calls, blocked paths and hard links, syntax, late drift and
 row bounds. The actual CLI ran with project imports, sockets,
 subprocesses and writes denied. Confirm the real guard marker on exact CI.
+
+**Bounded Python dependency walk:** five local controls cover a real
+chain/diamond/cycle with exact hashes, relative base only and linked or
+ambiguous refusal, depth/node frontiers, malformed/oversized sources,
+stale and late changed files and global budgets. Actual CLI under an
+audit hook denied importing project modules, network, subprocess and
+writes. Prior exact 47524146090 verified all six direct cases, retained
+both document markers, and passed all five jobs.

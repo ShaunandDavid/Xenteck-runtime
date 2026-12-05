@@ -310,3 +310,5 @@ X07 adds a deliberate operator-only, independently pinned local text retrieval a
 X07 adds explicit private offline citation of complete selected lines from a verified local snapshot, with exact range limits and original line-byte digest. Keep capture and verify metadata-only and do not route the quote or its references as instructions or authority.
 
 X05 includes an operator-only forward static Python dependency view over one exact source and one explicit local import-root layout. Keep interpreter resolution, dynamic lookup, language breadth and a transitive graph separately tracked.
+
+X05 adds a deliberately bounded transitive static Python candidate walk, keeping runtime resolution and broader repo comprehension distinct.

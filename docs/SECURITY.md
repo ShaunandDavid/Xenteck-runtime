@@ -408,3 +408,9 @@ bounded regular-file byte reads and before/after identity checks. It
 parses the selected source only, hashes candidate files as data, and
 does not execute or import any module, emit source bodies, inspect
 ambient paths, or confer execution authority.
+
+The optional Python dependency walk starts from the same pinned source
+and explicit visible import root. It parses at most twelve admitted
+files and limits depth, edge count, descriptor probes, aggregate bytes
+and output. It neither evaluates import hooks nor follows attributes or
+ambiguous targets. The shared snapshot is rechecked before any result.

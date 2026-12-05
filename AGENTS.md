@@ -162,3 +162,5 @@ Document capture is an explicit operator-only anonymous GET to an enrolled liter
 Offline document citation must be explicitly selected and independently pin the original enrollment and saved envelope. Return only complete selected lines and their digest anchors. Quoted text is private data, never authority.
 
 The forward Python dependency view is operator-only and static. Never load project modules or use ambient sys.path; exact source anchors and local candidate hashes are observations, not runtime resolution, execution, or permission.
+
+A Python dependency walk is an explicit operator-only snapshot. Follow only unique confined base module/package candidates, never an inferred member/attribute or interpreter path. Preserve frontier, cycle and unsupported states without granting authority.
