@@ -1,0 +1,339 @@
+"""Loopback operator API. No public listener, cookies, or model-issued credentials."""
+import asyncio
+import hmac
+import json
+import os
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import StreamingResponse
+from starlette.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from .cli import build_runtime, status
+from .ledger import Conflict, TERMINAL
+from .inbox import Inbox, MAX_BODY
+from .state import State
+from .task_history import page as task_history_page
+from .workspace import Workspace
+from .workflow import Node, Workflow
+
+
+class Start(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    prompt: str = Field(min_length=1, max_length=4096)
+    allow_file_write: bool = False
+    max_turns: int = Field(default=8, ge=1, le=100)
+
+
+class Approval(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    operation: str = Field(pattern=r"^[a-f0-9]{64}$")
+    decision: str = Field(pattern=r"^(allow|deny)$")
+
+
+class GraphNode(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    label: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+    prompt: str = Field(min_length=1, max_length=4096)
+    depends_on: list[str] = Field(default_factory=list, max_length=19)
+    profile: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$", default="fixture")
+    scopes: list[str] = Field(default_factory=lambda: ["files:read"], max_length=2)
+    output: str | None = None
+    turns: int = Field(default=8,ge=1,le=16)
+
+
+class GraphPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    nodes: list[GraphNode] = Field(min_length=1,max_length=20)
+    parallel: int = Field(default=2,ge=1,le=4)
+    due: float | None = None
+
+
+async def body(request, schema):
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw) > 20_000:
+            raise HTTPException(413, "request exceeds limit")
+    try:
+        return schema.model_validate_json(raw)
+    except ValidationError:
+        raise HTTPException(422, "malformed request") from None
+
+
+def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "127.0.0.1"), postgres_dsn=None, *,
+               workflow_root=None, workflow_profiles=None, console=None, webhook_secret=None):
+    if not token or len(token) < 32:
+        raise ValueError("configure a randomly generated operator token of 32 or more characters")
+    ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn)
+    State(ledger)  # History includes redacted queue metadata.
+    if (workflow_root is None) != (workflow_profiles is None):
+        raise ValueError("configure both workflow workspaces and profiles")
+    graph = Workflow(ledger, workflow_root, workflow_profiles) if workflow_root is not None else None
+    inbox=Inbox(ledger,webhook_secret) if webhook_secret is not None else None
+    static = None
+    if console is not None:
+        static=Path(console).resolve(strict=True)
+        if not (static / "index.html").is_file():
+            raise ValueError("build the console before serving it")
+
+    def authorize(request: Request):
+        presented = request.headers.get("authorization", "").encode()
+        if not hmac.compare_digest(presented, ("Bearer " + token).encode()):
+            raise HTTPException(401, "operator authentication required", headers={"WWW-Authenticate": "Bearer"})
+
+    def task(key):
+        try:
+            row = ledger.get(key)
+        except KeyError:
+            raise HTTPException(404, "task not found") from None
+        if row["workspace"] != engine.workspace:
+            raise HTTPException(404, "task not found")
+        return row
+
+    app = FastAPI(dependencies=[Depends(authorize)], openapi_url=None, docs_url=None, redoc_url=None)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
+    worker = asyncio.Lock()
+    if static is not None:
+        app.mount("/console", StaticFiles(directory=static,html=True,follow_symlink=False),name="console")
+
+    @app.middleware("http")
+    async def private_responses(request, call_next):
+        response = await call_next(request)
+        response.headers["cache-control"] = "no-store"
+        response.headers["x-content-type-options"] = "nosniff"
+        response.headers["x-frame-options"] = "DENY"
+        response.headers["referrer-policy"] = "no-referrer"
+        if request.url.path.startswith("/console"):
+            response.headers["content-security-policy"] = (
+                "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                "img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        return response
+
+    @app.get("/health")
+    def health():
+        return {"status": "ready"}
+
+    @app.get("/tasks")
+    def list_tasks():
+        return ledger.list(workspace=engine.workspace)
+
+    @app.get("/task-history")
+    def task_history(request: Request):
+        permitted = {"task_prefix", "profile", "state", "created_since", "cursor", "limit"}
+        pairs = request.query_params.multi_items()
+        keys = {key for key, _ in pairs}
+        if not keys <= permitted or len(keys) != len(pairs):
+            raise HTTPException(422, "invalid or repeated history filter")
+        try:
+            return task_history_page(ledger, workspace=engine.workspace, secret=token.encode(),
+                                     **dict(pairs))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @app.post("/tasks", status_code=201)
+    async def start(request: Request):
+        args = await body(request, Start)
+        scopes = ("files:read", "files:write") if args.allow_file_write else ("files:read",)
+        key = ledger.create(args.prompt, profile="local" if model else "fixture",
+                            max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace)
+        return status(ledger, key)
+
+    @app.get("/tasks/{key}")
+    def inspect(key: str):
+        task(key)
+        return status(ledger, key)
+
+    @app.post("/tasks/{key}/resume")
+    async def resume(key: str):
+        task(key)
+        if worker.locked():
+            raise HTTPException(409, "another task is running")
+        async with worker:
+            try:
+                await engine.run(key)
+            except Conflict:
+                if task(key)["state"] != "CANCELLED":
+                    raise HTTPException(409, "task changed or already running") from None
+        return status(ledger, key)
+
+    @app.post("/tasks/{key}/approval")
+    async def approval(key: str, request: Request):
+        task(key)
+        value = await body(request, Approval)
+        try:
+            ledger.approve(key, value.operation, value.decision, "local-api-operator")
+        except Conflict:
+            raise HTTPException(409, "no matching pending approval") from None
+        return status(ledger, key)
+
+    @app.post("/tasks/{key}/cancel")
+    async def cancel(key: str):
+        task(key)
+        try:
+            ledger.cancel(key)
+        except Conflict:
+            raise HTTPException(409, "task changed; refresh its status") from None
+        return status(ledger, key)
+
+    @app.get("/tasks/{key}/events")
+    async def event_stream(key: str, request: Request, after: int = 0):
+        task(key)
+        current = request.headers.get("last-event-id", str(after))
+        if not current.isascii() or not current.isdecimal() or len(current) > 11:
+            raise HTTPException(422, "invalid event offset")
+
+        async def frames():
+            last = int(current)
+            for _ in range(50):
+                if await request.is_disconnected():
+                    return
+                for event in ledger.events(key, last):
+                    last = event["seq"]
+                    yield f"id: {last}\nevent: audit\ndata: {json.dumps(event, ensure_ascii=True)}\n\n"
+                if ledger.get(key)["state"] in TERMINAL | {"WAITING_APPROVAL", "NEW"}:
+                    break
+                await asyncio.sleep(0.2)
+
+        return StreamingResponse(frames(), media_type="text/event-stream")
+
+    def current_graph(key):
+        if graph is None:
+            raise HTTPException(404,"workflows are not configured")
+        try:
+            return graph.inspect(key)
+        except (Conflict, KeyError, OSError, ValueError):
+            raise HTTPException(404,"workflow not found") from None
+
+    def current_node(key,label):
+        current=current_graph(key)
+        node=next((entry for entry in current["nodes"] if entry["label"]==label),None)
+        if node is None:
+            raise HTTPException(404,"node not found")
+        return node
+
+    @app.get("/workflows")
+    def list_workflows():
+        return {"available":graph is not None,"items":graph.list() if graph is not None else []}
+
+    @app.post("/workflows",status_code=201)
+    async def create_workflow(request: Request):
+        if graph is None:
+            raise HTTPException(404,"workflows are not configured")
+        plan=await body(request,GraphPlan)
+        try:
+            return current_graph(graph.create([Node(**node.model_dump()) for node in plan.nodes],
+                                              parallel=plan.parallel,due=plan.due))
+        except (ValueError, TypeError):
+            raise HTTPException(422,"invalid workflow plan") from None
+
+    @app.get("/workflows/{key}")
+    def inspect_workflow(key: str):
+        result=current_graph(key)
+        for node in result["nodes"]:
+            if node["status"] in {"WAITING","COMPLETE","FAILED"}:
+                node["task"]=status(ledger,node["task_id"])
+        return result
+
+    @app.post("/workflows/{key}/run")
+    async def run_workflow(key: str):
+        current_graph(key)
+        if worker.locked():
+            raise HTTPException(409,"another task is running")
+        async with worker:
+            return {"executed":await graph.run_once(key)}
+
+    @app.post("/workflows/{key}/cancel")
+    def cancel_workflow(key: str):
+        current_graph(key)
+        graph.cancel(key)
+        return inspect_workflow(key)
+
+    @app.post("/workflows/{key}/nodes/{label}/approval")
+    async def approve_node(key: str,label: str,request: Request):
+        node=current_node(key,label)
+        value=await body(request,Approval)
+        if node["status"]!="WAITING":
+            raise HTTPException(409,"no waiting node")
+        try:
+            ledger.approve(node["task_id"],value.operation,value.decision,"local-api-operator")
+            graph.resume(key,label)
+        except Conflict:
+            raise HTTPException(409,"no matching pending approval") from None
+        return inspect_workflow(key)
+
+    @app.get("/workflows/{key}/nodes/{label}/events")
+    async def node_events(key: str,label: str,after: int=0):
+        node=current_node(key,label)
+        if not 0<=after<=10**11:
+            raise HTTPException(422,"invalid event offset")
+        return ledger.events(node["task_id"],after)[:200]
+
+    @app.get("/hook-events")
+    def webhook_events():
+        return {"available":inbox is not None,"items":inbox.latest() if inbox is not None else []}
+
+    if inbox is not None:
+        signals=FastAPI(openapi_url=None,docs_url=None,redoc_url=None)
+
+        @signals.post("/",status_code=202)
+        async def receive_signal(request: Request):
+            guarded=("x-xenteck-delivery","x-xenteck-timestamp","x-xenteck-signature")
+            values=[request.headers.getlist(name) for name in guarded]
+            if any(len(items)!=1 for items in values):
+                raise HTTPException(401,"unauthorized delivery")
+            delivery,timestamp,claimed=(items[0] for items in values)
+            raw=bytearray()
+            async for chunk in request.stream():
+                if len(raw)+len(chunk)>MAX_BODY:
+                    raise HTTPException(413,"delivery exceeds limit")
+                raw.extend(chunk)
+            if not inbox.authenticate(delivery,timestamp,claimed,bytes(raw)):
+                raise HTTPException(401,"unauthorized delivery")
+            try:
+                value=json.loads(raw)
+                if not isinstance(value,dict) or set(value)!={"event"} or not isinstance(value["event"],str):
+                    raise ValueError("invalid event")
+                inbox.accept(delivery,value["event"])
+            except Conflict:
+                raise HTTPException(409,"delivery already received") from None
+            except (UnicodeError,ValueError):
+                raise HTTPException(422,"unrecognized payload") from None
+            return {"accepted":True}
+
+        app.mount("/webhooks/inbox",signals,name="webhook-inbox")
+
+    return app
+
+
+def main():
+    import argparse
+    import uvicorn
+
+    os.umask(0o077)
+    cli = argparse.ArgumentParser()
+    backend = cli.add_mutually_exclusive_group(required=True)
+    backend.add_argument("--db")
+    backend.add_argument("--postgres", action="store_true")
+    cli.add_argument("--workspace", required=True)
+    cli.add_argument("--port", type=int, default=8765)
+    cli.add_argument("--console-dir")
+    cli.add_argument("--workflow-root")
+    cli.add_argument("--workflow-profiles")
+    cli.add_argument("--allow-local-model",action="store_true")
+    args = cli.parse_args()
+    dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
+    if args.postgres and not dsn:
+        cli.error("XENTECK_POSTGRES_DSN is required")
+    from .profiles import load_profiles
+    profiles=load_profiles(args.workflow_profiles,allow_local=args.allow_local_model) if args.workflow_profiles else None
+    uvicorn.run(create_app(args.db,args.workspace,os.environ.get("XENTECK_OPERATOR_TOKEN"),postgres_dsn=dsn,
+                           console=args.console_dir,workflow_root=args.workflow_root,workflow_profiles=profiles,
+                           webhook_secret=os.environ.get("XENTECK_WEBHOOK_SECRET")),
+                host="127.0.0.1",port=args.port,access_log=False,proxy_headers=False)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,531 @@
+# Threat model and current boundaries
+
+Trusted: the local operating-system account, its launch configuration, trusted code/package set, a private database directory, explicitly configured MCP peers and the operator.
+Untrusted: prompts, model replies, fixture/workspace text, tool replies and any future external content.
+
+Implemented: fail-closed scopes and validation, operation-specific expiring single-use approvals, no assistant ability to modify approval records via tools, audit sequencing, conservative output/context budgets, no symlink or hardlink reads, no parent/absolute path access, denial of standard credential paths and no host shell tool. SQLite database and its backups must be outside the tool workspace and treated as sensitive plaintext. Tool results and proposed edits may appear in operator-only audit; secret scanning and redaction are not complete. The workspace must not be mutable by a hostile local process or shared with a concurrent shell. Filesystem confinement is not a sandbox for executing host code.
+
+The HTTP operator endpoint is localhost-only. Do not expose it through a reverse proxy or tunnel on this checkpoint. A local MCP peer executable is trusted code under the caller's OS identity, not a sandbox. The local Ollama server must be separately configured for local-only inference with cloud mode disabled. Until process-group cancellation, egress restrictions, OS-level isolation and security review are verified, arbitrary commands, external mutations and untrusted plugins stay disabled.
+
+The optional Docker-based syntax checker invokes only a fixed AST parser, offers no automatic model capability and refuses host fallback. See [sandbox limits](SANDBOX.md). PostgreSQL and pgvector state remains sensitive; limit the application to a dedicated local database and keep DSN values out of chat, code, and the tool workspace.
+
+The operator project-test CLI executes explicitly approved source snapshots with a fixed unittest entry point in a digest-pinned, networkless container. The broker stages selected files only; no checkout mount, remote inputs, dependency install, or agent/API access. Approval is a local snapshot fingerprint, not a cross-user credential. Container and daemon isolation are not robust against all hostile code, and test output and process success can be forged by the submitted code. Host crash reconciliation and an independent trusted evaluation oracle remain release gates.
+
+The local Git view accepts an explicitly trusted, ordinary local checkout. It does not parse worktree-controlled external diff drivers or invoke Git's worktree diff; bounded previews use regular Git blobs and guarded UTF-8 workspace reads. Repository config, metadata links, alternate/remotely fetched objects and broad pathspecs are rejected before inspection. Defense in depth here is not an OS sandbox for untrusted Git objects or concurrent metadata mutation.
+
+Local CLI tasks may explicitly opt into the separate `git:read` scope. The worker also has to load that catalog. The API does not load Git tools and there are no Git write handlers. Check indexed or historical source for sensitive content before granting Git read access.
+
+The commit-bound task copy writes only to a new private destination. Git metadata and provenance stay outside model reach, and the task ledger binds the worker to the copy's workspace identity. Proposal generation independently verifies the source Git entries, base hashes and destination identity and does not write the original. This assumes the operator controls both directories, and is not containment for concurrent operating-system processes.
+
+Optional operator apply recomputes the approved proposal, checks the selected candidate and Git baseline again, and atomically replaces one original file only if its expected bytes still match. The approval fingerprint is not a credential and this command is not an agent tool. Applying never writes Git metadata.
+
+Native PostgreSQL recovery is operator-only and accepts only local connection settings and private, fingerprint-confirmed archives. Credentials are not printed or passed as process arguments; the matching native client runs with a restricted environment. An archive can contain executable database definitions: restore only trusted backup output, never an uploaded or unverified dump. An empty dedicated target, compatible extension installation, operator-controlled directory and quiescent workers are prerequisites.
+
+CLI reference memory is off by default and uses one operator-granted scope persisted per task. Excerpts stay in the model input as labelled untrusted data, not policy. The audit records IDs and turn numbers only; the model may still echo private inputs in its normal outputs. Deletion affects future retrieval and does not redact prior outputs. Only grant necessary content to an authorized local provider.
+
+The local worker accepts no network requests and cannot create or approve tasks. It claims only its configured workspace and profiles. A re-claimed job with an uncertain started tool operation fails closed for operator reconciliation. Planned Telegram and MCP brain review surfaces must authenticate a human actor and bind the approval to the exact operation; bot/agent text and memory are never approval.
+
+The optional signed human-review broker defaults to no enrolled actor. It requires an independently authenticated human transport identity plus an operation-, digest- and channel-bound expiring signature. Only public verifier keys reside in the broker. Every accepted grant is short-lived and consumed once through the same approval ledger. Fixture integration does not establish production transport trust, enrolled identity or actual human presence; do not treat it as deployment approval or an absolute security guarantee.
+
+MCP reference catalogs and peer registries are operator-controlled local configuration, not writable by tasks. Only use vetted local stdio executables. Resources and rendered prompt templates are untrusted text and never run commands or grant access. Use references-only mode to omit the general workspace path tool; HTTP remains literal loopback with separate bearer authentication.
+
+Portable review artifacts contain full candidate text and diff context. Treat them as sensitive source, keep them outside task reach, and exchange the expected fingerprint independently. Export publishes a complete, private, non-overwriting file. Verification only reads a bounded artifact and checks it against the trusted source; it never applies it. The hash detects mismatched bytes, not author identity or permission. Operate without concurrent task or Git writers.
+
+Memory has both a workspace identity and an exact scope, including vector attach/search and deletion. An explicitly granted workspace-bound task never falls back to unbound legacy data. Exports are private plaintext for a trusted local operator, not browser/MCP downloads or credentials. Keep them out of agent workspaces, logs and Git. Deleting a live row is not deletion of old exports, backups, or data a model has already seen.
+
+Declarative workflow extensions are trusted operator configuration and not agent-writable files. A catalog must live outside graph workspaces, be bounded and not writable by group/other, and may not use links or invoke code. A named revision pins exact bytes, not publisher identity. Creation binds the workflow to that catalog fingerprint, and a missing or different profile cannot lease its nodes. Keep the registry and catalog parent in private operator storage. Skill text is untrusted reference data; requirements never grant tool access.
+
+Source discovery stays within the selected workspace, skips hidden and common generated/vendor directories, and does not follow symlinks or expose hardlinked file contents. It uses no shell and adds no write or execution authority. Found text is untrusted data and excerpts can appear in the private audit, like other tool results.
+
+The coding rehearsal only stages the hardcoded synthetic projects in temporary repositories. It has no input for external source, model access, Git transport or arbitrary test commands. An optional operator-selected pinned container runs the built-in tests; the ordinary rehearsal does not run fixture source code on the host. Exported evidence concerns only these synthetic projects.
+
+Approved multi-file candidate reconstruction is operator-only. The same bounded verifier rechecks the exact approval fingerprint and selected clean baseline before reserving a new private output. It stages without Git metadata, never overlays a directory, does not apply to source or authorize code execution, and keeps candidate provenance outside the tool workspace. Keep candidate directories in trusted operator storage until ready for use.
+
+Operator search uses an explicitly selected local origin and one fixed SearXNG operation, with no proxy environment, redirects, credentials, or arbitrary page fetch. It doesn't authorize the service's upstream egress: only use a local search provider you trust, and keep sensitive text out of queries. A numbered source URL or snippet is untrusted evidence, not a URL XenTeck has fetched or an instruction. The current search command is not part of the model's tool catalog.
+
+The headless preview inspector handles only a trusted local preview explicitly named by the operator. It routes bounded GETs to that origin without forwarding cookies or following redirects; it does not use an existing browser profile. Routing and browser flags are not network or process isolation for hostile pages. Keep the operator report private if the preview contains sensitive text; page content and errors are untrusted. It does not grant a model or MCP browsing capabilities.
+
+Named connector profiles are operator-only, private and deliberately outside task workspaces. Enrollment and status do not send requests. MCP profiles hold only fixed local endpoints and exact reference/prompt names; the client reads the separate MCP credential from its environment for the configured trusted local peer. Profile use never launches an executable, authorizes arbitrary MCP tools, or adds model scopes. The local user must control the profile directory and its ancestors; process identity and loopback are not guarantees against another hostile local process. A search health check requires an explicit search query to avoid unexpected upstream disclosure.
+
+Local media intake reads only an explicitly selected bounded regular file and does not follow a final-component symlink. It uses bounded parsing, drops optional PNG and WAV container metadata in the adapter copy, and does not send media to a model, API or task. It does not remove private content from the actual image or waveform. Reports contain fingerprints and should be treated as private when sourced from private media. Use only trusted files and operators' directories; this is not a production upload boundary or a general media sanitizer.
+
+Offline voice output is an explicitly selected operator feature. It uses a fixed Flite filter and built-in voice on a trusted preinstalled FFmpeg, with a minimal child environment, bounded input/output/time, no caller-supplied filter expressions and no shell. The child receives neither task authority nor raw credentials. Speak only from trusted local input; the WAV still contains what you asked it to say. The trusted executable and its libraries run under the operator's OS account, not inside an isolation sandbox.
+
+Python source navigation uses the existing confined reader; no code is executed or imported from the workspace and no new scope or network authority is granted. AST results describe untrusted source, including inactive import statements, and can be present in private audit records. The parser and workspace reader are not an isolation boundary for running project code.
+
+The read-scoped text pager does not follow links, open devices, or change files. Cursors bind a byte offset to a file identity and metadata version; they do not expand the existing workspace or credential boundaries and are not approval proofs.
+
+The Git rehearsal is operator-only and accepts no repository path, URL or command input. Its only mutations are in generated repositories using fixed Git commands and file-only transport; the child process does not inherit ambient Git settings or credentials. The ordinary operator Git reader still rejects linked worktree metadata. General agent Git writes and hosted GitHub actions remain disabled.
+
+The operator's streaming test command covers the existing fixed, approved Docker invocation only. Chunked output and exit/error events do not add execution authority, and the broker bounds output before delivery. The JSON lines escape control characters but still carry untrusted and potentially private test output. A closed or stalled consumer does not relax the container deadline or cleanup checks.
+
+Execution receipts are private operator metadata under a new, operator-owned directory outside the selected workspace. They contain no raw test output and are not proof of authorization or container state. The status command is read-only. A hard stop can leave an incomplete receipt; it must never be treated as a safe replay or proof of cleanup.
+
+Opt-in observation of an incomplete project-test receipt queries only its full recorded container ID on a matching local Unix socket. It reports a validated ID/name/purpose match and lifecycle state, not container configuration, logs or environment. A socket fingerprint is a local change detector, not daemon authentication; observation assumes trusted local operator storage, executable and service. Unknown never authorizes retry, deletion or reattachment.
+
+A project test recipe is private data in operator-owned storage, not an instruction or grant. It binds a fixed workspace identity and stores only known input fields. It cannot change commands, credentials, daemon configuration, or approval policy. Do not share recipe files: they include local workspace and selected file names.
+
+Project guidance is opt-in on CLI task creation. The operator previews exact workspace-bound bytes, and task creation atomically records the accepted snapshot. It remains untrusted repository text in the user context, never a system prompt or permission grant. Raw reviewed text is present in the private ledger, backups, and authorized task events. Do not include sensitive text in these files or select them for an inappropriate inference endpoint.
+
+Ranked source search uses the existing workspace scanner and read scope. It does not create an index or run project files. Matching excerpts remain untrusted, and can be copied into private tool events just like literal grep.
+
+Language filtering for ranked discovery only excludes files from the existing bounded workspace reader. It never loads project modules or settings, starts a parser process, or grants additional tool permissions. As with unfiltered discovery, matching source excerpts can appear in private task audit.
+
+Digest-pinned line reads stay inside the existing read scope. A mismatch reveals no line content. A matching digest attests to the read snapshot's content, not an unchanged filesystem after reading, a trusted source, or permission to edit it.
+
+The operator-only receipt list reads a selected private directory's immediate real children. It does not follow linked receipt directories, inspect container bindings, contact Docker or move files. Unknown receipts reveal no payload. A recorded receipt is local metadata, not proof of current process state or permission to resume.
+
+The terminal cockpit's receipt tab is opt-in through an explicit startup flag. It reads a private real store separately from the chosen workspace only when opened or refreshed by the operator. It exposes no filesystem selector to tasks, no transcript, no container IDs and no process control.
+
+Receipt comparison reuses the private reader on two explicitly named immediate children. It omits snapshot digests, raw outputs and backend bindings, and reports unreadable records as unknown without exposing their payload. It does not contact a daemon or accept authority from a record.
+
+The JS/TS syntax qualification uses only committed synthetic stdin. The fixed parser does not evaluate source text, use a TypeScript compiler-program host, or load project modules. CI launches the known entry point in a networkless, read-only container without mounts, with a non-root UID, Node filesystem permissions and resource limits. No model/API ability or host fallback is introduced.
+
+The parser preparer accepts a new private output path, not a caller-supplied image or command. Enrollment verifies known build inputs, image metadata and local Docker socket identity; no workspace bytes or runtime credentials are sent. Do not share an enrollment or treat it as authentication. The trusted operator, build code and daemon are still required.
+
+Operator syntax inspection passes only a confined single-file UTF-8 snapshot to the enrolled parser via stdin. It rechecks the Docker endpoint before attach and validates container identity and policy. The container has no workspace mounts, network, privilege, or retained Docker log driver; its response is byte- and schema-limited. There is no fallback parser on the host and no agent/API syntax scope.
+
+When provided, the syntax command's expected SHA-256 must match the selected UTF-8 snapshot before any parser launch. The digest is a content binding, not authorization. The mixed-language rehearsal creates only disposable synthetic files and never takes a target repository.
+
+The offline GitHub fixture reader accepts only two private fixed filenames. It rejects links, oversized bodies and repository/ref/commit inconsistencies. It uses no HTTP or credentials and never exposes rich PR content, logs, or a model tool. Fixture digests and statuses are not live provenance or merge authority.
+
+Synthetic GitHub transport rehearsal has no caller-selected destination. It uses a self-created literal loopback socket, fixed GET endpoints, finite deadlines and body caps, and no ambient proxies or credentials. Redirect, compressed, and non-200 responses are rejected without use. The offline production-facing fixture command remains data-only.
+
+The Git metadata correlation rehearsal has no repository or remote arguments. It links fixture-only bare-remote observations to generated metadata and rejects mixed, stale and unpublished heads. A matched simulated result does not grant merge or production authority.
+
+The Git conflict rehearsal uses only fresh generated repositories and known file-only Git commands. It accepts no caller paths or refs. Stage and preview digests are evidence, not authorization. No agent, hosted GitHub, or operator repository mutation is exposed.
+
+The operator conflict view bounds the unmerged index stream and validates mode, stage, and object-ID shape. It neither opens blob contents nor follows working paths. It refuses linked worktrees under the existing ordinary-checkout policy, suppresses protected path names, and is not registered as an agent tool. A successful read is metadata, not permission or proof of a clean checkout.
+
+The Node test fixture accepts no external input or credentials. The temporary build context is three exact checked-in files and the immutable base. It verifies the container before attach and after exit: nonroot, network and IPC none, no mounts, read-only root, dropped capabilities, no-new-privileges, limits, fixed environment and no retained Docker logs. The worker independently asserts its identity, loopback interfaces, capability mask and denied filesystem operations. This does not authorize arbitrary JavaScript or enroll a production backend.
+
+Node test selection preview is operator-only and reports metadata, not source. Explicit CJS/ESM paths go through the same no-symlink, single-link, confined reader; file count and byte totals are capped. Verification compares observed selected bytes, roles and workspace binding only. It does not resolve dependencies or convey execution permission.
+
+The Node staging rehearsal creates private data, not an executable workflow. It refuses mismatched scope, read-time redirection, existing outputs and unexpected archive contents. A same-user writer can still replace private data; its digest is integrity evidence only. No extraction or Node process is exposed.
+
+Fixed staged Node qualification uses a closed, verified build context containing only hash-pinned worker glue and the exact synthetic test plus sibling. It never extracts archives into the host, evaluates project config, mounts a workspace, or accepts supplied candidates. Stale, altered, linked and wrong-case bytes are denied before Docker. Production authority remains unchanged.
+
+Operator Node archives contain selected source. Keep them in private owner-controlled directories separate from projects. Inspect only against independently obtained exact snapshots and archive digests. The inspector caps input, requires canonical stored entries, and never extracts or runs the archive. Matching digests do not authenticate an approver.
+
+Node run reviews are private nonauthorizing records with an independent digest and ten-minute local-clock lifetime. Verification rejects changed backend policy, future/expired review and candidate substitution, but provides no identity, replay protection for actions, daemon attestation, credential or approval. No executor consumes the record.
+
+Fixed Node backend enrollment is tied to short-lived exact host inputs, fixture-only observations, immutable local image and socket identity. Verification is read-only and rejects a wrong-purpose, stale or changed record. The local root and daemon remain trusted. Neither the record nor its fingerprint enables an operator or agent to execute code.
+
+The fixed Node joint record is generated data and depends on separately pinned private inputs. A verified binding still has authorization not_granted and candidate_executed false. Mismatched reviews, candidate scope, backend purpose and policy cannot be promoted through checksum-only evidence.
+
+Signed Node fixture approvals are intentionally independent from candidate and enrollment checksums. The fixed handler rechecks those inputs before creating a receipt. No candidate code, external transport, credentials or live identity is used. Synthetic signature tests are not acceptance of the production Vault or an operator launcher.
+
+Signed staged execution is fixture-only. Its isolated worker rechecks the generated run review, candidate workspace, expected build files, immutable staged image and local endpoint before use. It uses an ephemeral synthetic reviewer and accepts no external input. A short local daemon event window detects observed early or duplicate starts; Docker keeps a bounded event history, so this is not a general audit guarantee or production Vault acceptance. No CLI path to operator archive execution is opened.
+
+Keep captured JSONL private and separate from shared results. Offline test stream verification requires an operator-owned private regular file, bounds input and record sizes, rejects links and incomplete streams, and returns metadata only. It checks agreement with a local receipt, not origin, invocation identity, authorization, or live container state. Do not confuse an authentic-looking transcript with an independently trusted receipt.
+
+Python use navigation scans only the existing confined visible-source scope, returns no excerpts, and inherits the file, depth and result caps. It does not import modules, resolve project configuration, execute source, expose an agent tool, or confer authority to act on a matching digest.
+
+The separate-client cancellation mailbox is a trusted same-user Linux fixture only. It matches the generated receipt's run ID and snapshot and cannot launch, attach, or signal a process. Only the owner cancels its in-memory task; external lifecycle authority and crash recovery remain unimplemented. No live receipt, API, cockpit or agent permissions change.
+
+The fixed Git movement rehearsal writes only inside newly generated trusted repositories and accepts no caller paths. The SHA-256 review and patch are fixture integrity checks, not authority to modify a real worktree. Existing content, links, dirty state and wrong pins fail before mutation; no production broker scope or delete operation is added.
+
+Move preview rejects protected paths, AGENTS.md, redirected ancestry, multi-link or nonregular source files, existing destinations and different devices. Observation uses confined no-follow directory descriptors and a bounded byte read with rechecks. It is neither an atomic reservation nor authorization; the destination can change after success. No files, ledgers, permissions or repository state are written.
+
+A move candidate is sensitive staged data. Its owner-private root must be outside and separate from the workspace. Staging refuses existing or redirected output, consumes only the exact reviewed source bytes and copies no unrelated files or execute bits. Publication does not grant authority or reserve the actual workspace destination. Keep the entire candidate off shared drives and out of public evidence.
+
+Local recurrence is an explicit trusted-operator command, not an agent/API or
+third-party ingress. It requires owner-private SQLite outside the workspace or an
+explicitly configured migrated local PostgreSQL ledger. Ambient PostgreSQL service
+and host-address overrides are refused. Both use the exact workspace identity. The one permissible fixture has empty scopes, no
+tools, no user prompt, no configurable model and no connector. Approval of its finite
+window is not a Vault grant. Scope and expiry checks assume a trusted local clock and
+operator account; pause and cancellation stop later enqueues, not already created jobs.
+
+Operator task history uses the existing local bearer and host checks. Workspace
+identity is never accepted from the request, including on later pages. An opaque,
+filter-bound cursor is a pagination guard, not standalone authorization. The
+projection omits raw task text, audit payloads, approval details, workspace paths,
+worker leases and credentials. It is not a public activity endpoint.
+
+The OpenAPI operator connector validates one unique fixed GET on a literal
+loopback origin and rechecks the exact operator-reviewed catalog bytes. It does
+not resolve references or send authorization headers, cookies, ambient proxy
+traffic or redirects. Bear in mind that a trusted local server can still
+return sensitive or misleading data or implement side effects behind GET.
+The connector cannot certify server behavior and adds no agent/network scope.
+
+Optional local preview screenshots can contain sensitive page data. They are
+bounded PNGs published without overwrite in a separate trusted owner-private
+directory. Do not share captures or place them under agent workspaces. This
+continues to use the existing preview relay and is not OS-level isolation for
+hostile pages. A digest checks file contents, not who rendered the page.
+
+Local Markdown skills are bounded files viewed by an explicit operator command.
+Project and private global scope are not authority levels. Opens are no-follow,
+including directories; previews recheck the selected workspace, origin and
+fingerprint. Neither text nor a fingerprint can grant tools, run hooks, or
+authorize installation. Do not put secrets in descriptions or Markdown.
+
+A reviewed Markdown note may be explicitly attached to one scope-free scripted
+fixture task. The exact review pin is checked before task creation; database
+snapshots are bounded and validated against the bound workspace before entering
+the simulation as advisory user data. No live/local model, tool scopes, memory,
+or other project guidance can be selected with this path. The normal task event
+interface redacts the entire snapshot payload; protect the actual database and
+backups. A digest is not approval, authentication, or a defense against an
+attacker with arbitrary database writes.
+
+The local plugin store is operator-only and separate from workflow workspaces.
+It validates bounded source bytes and a closed manifest, then publishes the
+reviewed exact bytes without overwriting a version. Component traversal and
+file opens refuse links; reopening verifies the private location, package ID
+and digest. The installed package may emit data-only workflow notices and
+supply explicitly selected hints, never executable hooks or new scope grants.
+This relies on a trusted operator and local filesystem and does not certify
+publisher identity.
+
+Preview button activation names exactly one native non-submit control on a
+trusted disposable page and checks for a new exact visible cue. No caller code,
+selectors, input payloads, sessions or browser authority are added. The preview
+relay is sealed against all new requests before the interaction baseline and
+stays sealed until browser shutdown. Flagged navigation, popups, file chooser,
+downloads, dialogs or WebSocket attempts prevent reporting success or publishing
+a screenshot. This is not prevention of arbitrary local page script effects or
+OS/process containment.
+
+The fixed Bash PTY fixture accepts only an approved, locally present immutable
+official Python image, a trusted Docker CLI and the local Unix daemon. Its
+generated records cannot become Bash commands. The host side uses an empty
+temporary Docker client configuration and a bounded printable protocol rather
+than forwarding terminal control output. No workspace, credential, service,
+arbitrary input or code is exposed to the container. Cleanup checks are not
+proof against daemon failure, abrupt host termination or hostile workloads.
+
+A candidate move can rename only the one prepared regular file between its
+two reviewed relative paths inside a separate private disposable directory.
+Workspace/manifest and directory bindings, byte fingerprint, normalized mode,
+absence and a fresh direction-specific pin are checked. The kernel must supply
+atomic no-overwrite rename. Candidate locks coordinate these commands, not
+other processes with the operator's filesystem privileges; do not edit or
+mount over a candidate concurrently. A late sync or verification error requires
+reconciliation instead of automatic rollback. Pins are not signatures,
+release authorization or permission to alter the original checkout.
+
+The source-vector rehearsal takes bounded synthetic numbers and explicit site
+bindings through an operator CLI. Every scored site must pass the existing
+bounded no-follow source read and match the chosen workspace and snapshot
+digest. No excerpt, source text, vector, token, or absolute path is returned.
+The digest detects drift, not authenticity, authorization, or embedding
+provenance. No tool or external connector is registered.
+
+The built-in case rehearsal now verifies its observed source site pins before
+patching and compares the approved candidate bytes to the isolated test
+snapshot. The runner rechecks that snapshot before starting Docker, including
+when a candidate changed after capture. The evidence is fixture-only, not
+permission to execute a project or proof of resolved Python dependencies.
+
+The optional separate Bash PTY observer uses a private same-user fixture record
+and runs only bounded local inspection/list commands against exact identifiers.
+It validates the fixed fixture config and socket identity, returns no backend
+details or terminal streams, and treats a missing listing as unconfirmed
+completion. It is not an OS privilege separation mechanism or a reconnect
+capability; normal operator permission to the local Docker socket still applies.
+
+The opt-in PTY history is private bounded fixture metadata. It stores no
+terminal records, PIDs, container identities, image identities, paths or
+credentials. A canonical hash chain detects crossed or missing intermediate
+records on offline reopen, not coordinated same-owner rewriting, removal of
+a suffix, or storage power loss. Historical status grants no live authority.
+
+Operator Python importer lookup uses the existing confined, no-follow source
+scan and bounded AST parser. It returns only static location metadata and
+exact source digest anchors, does not execute modules or read project
+configuration, and is not registered as an agent or privileged connector tool.
+
+The terminal Source tab can only search the selected local workspace and open
+a candidate's pinned source line on deliberate operator action. It checks the
+workspace identity before and after reads, renders text as escaped inert data,
+and does not store source in task state or expose it through the API.
+
+The optional materialized-candidate check is an operator-only read. It verifies
+the original review and selected baseline, reconstructs the exact manifest,
+and reopens only bounded regular private candidate files using no-follow
+reads. It exposes only scoped metadata, not content, grants, or any claim that
+the entire source tree is clean. Do not run concurrent writers during checks.
+
+The candidate test preview joins the exact review to the existing test snapshot
+only after independent file hash and workspace checks. It does not grant a
+task scope, open the Docker socket, invoke project code or mark execution as
+authorized. The existing runner must still recapture the pin before any run.
+
+The opt-in approval witness executes only a generated ordinary test in the
+existing locked-down runner. The negative control uses absent backend paths
+and checks that drift stops before backend preflight. It is not evidence of
+production Vault authorization or permission to run an arbitrary checkout.
+
+Connector inventory is an explicit offline operator command. It opens the
+selected private directory once and uses metadata-only Linux descriptor opens
+for its entries before reading eligible private regular files by pinned
+descriptor. It emits no endpoints, credentials, credential variable names,
+catalog details or raw content, and adds no task permission. Detected directory
+changes suppress results; this is not an atomic filesystem snapshot.
+
+Curated reference pagination returns enrolled names only. Opaque continuations
+are bounded, never logged or returned by discovery, and sent only back through
+the existing configured session. Invalid, repeated or excessive pagination
+fails without partial discovery. Listing is not authorization to fetch or run.
+
+In the terminal Source tab, ranked search inherits the workspace's confined
+read policy. The UI discards result excerpts, only showing scoped locations
+until an explicit exact-line open. A search setting change invalidates the
+selection. There is no automatic background source read or new tool scope.
+
+Optional OpenAPI response-shape validation uses only the pinned catalog's
+inline closed record contract. It may refuse malformed, extra, missing or
+out-of-bounds data without displaying the body. Passing never makes returned
+content authoritative. The same fixed anonymous loopback GET is the only
+network action.
+
+Compose status is an explicit operator-only read of two labeled services in
+a named local fixture project. It uses a bounded ID list and fixed state,
+health and label projection, not full inspection, logs, environment, or
+tokens. Crossed labels, a moving container set or backend pointer changes do
+not imply health. Status carries no process-control authority.
+
+Offline workflow preview reads only explicitly selected local files. It
+validates simulated provider definitions without constructing providers and
+shows bounded graph metadata rather than prompts, events or skill text.
+It opens no runtime database or network socket, creates no workspaces, and
+does not grant any of the scopes it lists.
+
+Workflow progress is an operator-only projection for one exact workflow ID
+and original directory identity. SQLite refuses absent and linked database
+files and uses read-only/query-only mode; migrated PostgreSQL uses a read-only
+transaction and existing local connection restrictions. Only scheduling
+metadata is returned. The snapshot cannot create a schema, change state,
+launch inference, access approval records or confer any execution authority.
+
+The terminal workflow view must use the operator-selected local store and
+original graph root. It does not enumerate or poll workflows. Editing the
+selection clears prior output, and a late response for the previous selection
+is discarded. Render plain scheduling metadata and generic read errors only.
+
+The offline wheel fixture verifies the closed wheel pin before contacting the
+trusted local Docker daemon. Its only write area is a container-local tmpfs.
+It has no host filesystem mounts, registry path, external package selection,
+credentials or operator-supplied requirement input. No new agent security
+scope or execution permission is implied.
+
+Dependency inventory returns bounded, normalized declaration metadata from
+one confined manifest. It omits raw URLs, source paths, marker expressions and
+arbitrary version labels. It has no resolver, package install, network, build
+backend invocation or new broker scope. The digest is a byte anchor only.
+
+The local lock comparison reads only the selected workspace's two root
+metadata files and rechecks both. It neither reads artifact locations nor
+returns raw paths, URLs, marker expressions or hash strings from lock entries.
+Manifest and lock digests bind bytes for review, not execution permissions.
+
+The separate wheel-byte command rechecks the reviewed metadata pair before
+and after a bounded stream read from `wheelhouse/`. It rejects links, alias
+selections and changes in file identity, and never follows lock locations,
+opens an archive or changes permissions. A match is only byte equality
+against a declaration.
+
+The synthetic dependency project reuses the isolated wheel worker with no
+host mounts. It gates the run on fixed reviewed metadata, wheel and source
+bytes, then sends only the baked test program. Neither its hash report nor a
+passing fixture grants installation or execution rights to a project.
+
+CI log diagnosis opens one selected private regular file relative to a
+no-link absolute directory, checks owner, mode, link count and byte
+bounds, and rechecks both identities and the file stamp. It launches
+nothing, retains no capture, and emits fixed categories and numeric
+anchors, never the original lines. Untrusted text may imitate a footer;
+the digest is a byte anchor, not a signature, approval or proof of origin.
+
+The PowerShell Core qualifier selects only the pinned Microsoft Linux
+image and two baked programs. It checks Docker's exact configuration
+before start and each fixed child checks its own effective UID, zero
+effective capabilities, no-new-privileges and an active seccomp filter.
+No host mounts, injected environment secrets, network, or host command
+fallback are available. Bound output and verify cleanup before a report
+can claim either case. Do not infer native Windows isolation from Linux.
+
+The PowerShell qualifier treats Moby's classic config identifier and its
+containerd target descriptor as distinct pinned forms of the same image.
+A manifest-based ID must come with the exact descriptor at image inspect
+and at both container observations. No tag, architecture substitution, or
+unrelated ID is accepted, and no runtime privileges were changed.
+
+The background PTY fixture uses the unchanged inspected networkless
+profile and a separate exact Bash program. Only generated tokens and
+fixed terminal records are typed by the owning harness. A coprocess
+receives its completion or cooperative cancellation through private
+pipes, not terminal commands or host signals. Unknown records fail
+closed; exact child status, terminal exit and Docker cleanup are checked
+without disclosing the session nonce or internal PIDs.
+
+Fixture review reminders query only the selected workspace/task/operation
+and read revision and expiry, never proposal content or event payloads.
+The recipient must match existing synthetic enrollment; using that
+binding does not construct an authenticated actor. An inbox message or
+receipt grants nothing. No network, key release, durable outbox, live
+credentials, or workflow writes are enabled by this path.
+
+Pending approval discovery is read-only at the ledger boundary. It does
+not query prompts, proposal/event bodies, approval actors, operation IDs,
+lease tokens or proofs. SQLite uses an existing private file outside the
+workspace with read-only database access and ordinary SQLite WAL
+coordination. PostgreSQL uses an explicitly selected local Unix socket
+and a read-only transaction. Neither result changes runtime state or
+grants authority.
+
+The terminal Pending review view must be explicitly enabled and click
+to read; the cockpit's normal task refresh does not inspect its
+snapshot. It pins the SQLite file and workspace and renders only closed
+state labels and bounded metadata. No network, approval controls or
+new mutation path is enabled by this view.
+
+PowerShell Docker phase errors contain only fixed labels and bounded
+status text. A create timeout gives the owning process no new container
+ID and does not authorize start or removal. If cleanup cannot be
+verified, report it without disclosing client output or raw identities.
+
+Local document capture accepts only one pinned private enrollment
+and one scripted anonymous GET to a literal IPv4 loopback `/docs/`
+route. It does not follow links, redirects or content encodings, use
+environment proxies or carry cookies. It rechecks the enrollment and
+private directory before atomic no-overwrite publication. Offline verify
+never opens a socket or prints raw content. Neither hashes nor a matching
+snapshot grant execution, approval or further retrieval.
+
+The explicit document cite mode uses only the confined and fully
+verified local snapshot. It never contacts the enrollment endpoint,
+writes or prints an unselected line, and reports out-of-range/stale
+evidence without partial output. Its result contains private selected
+text as inert JSON, not an executable instruction or proof of origin.
+
+The operator forward Python view inspects only exact visible paths
+under one explicit relative import root, with no-link directory walks,
+bounded regular-file byte reads and before/after identity checks. It
+parses the selected source only, hashes candidate files as data, and
+does not execute or import any module, emit source bodies, inspect
+ambient paths, or confer execution authority.
+
+The optional Python dependency walk starts from the same pinned source
+and explicit visible import root. It parses at most twelve admitted
+files and limits depth, edge count, descriptor probes, aggregate bytes
+and output. It neither evaluates import hooks nor follows attributes or
+ambiguous targets. The shared snapshot is rechecked before any result.
+
+Offline release evidence review accepts only three fixed private file
+names, exact independent digests and known schemas. It emits bounded
+derived summaries, not report text or paths, and runs no generator,
+network request or write. Passing reports never attest provenance, grant
+authority or satisfy an independent production security assessment.
+
+The first-run smoke path accepts no project files, operators, credentials,
+connectors or commands. It admits a trusted absolute private local scratch
+parent, creates an unpredictable temporary child and uses only generated files
+and built-in scoped simulated tools. Its automatic decisions apply solely to
+those disposable ledgers. The result is not signed review or release authority.
+
+Provider turns are not execution authority. Normalized event envelopes are
+validated before assistant output or proposals are committed. Tool arguments
+are bounded plain JSON copied on receipt; the broker independently enforces
+its schema, scope and exact approval. The local adapter fails closed on
+ambiguous JSON; no new transport or privilege is enabled by these checks.
+
+Local inference retains an operator-selected literal-loopback port and one
+fixed anonymous route. No client credential forwarding, redirect, proxy lookup
+or implicit reconnect is allowed. Cancellation and total deadline shut down
+the socket before the task exits. An incomplete or ambiguously framed response
+does not create a proposal. This adds no model, connector or tool authority.
+
+Stdio tool review reads an operator-owned private registry and invokes only
+initialize and bounded tool listing on the selected trusted peer. It emits
+only the enrolled tool's supported input fields and pin, omits peer free text
+and cannot invoke, register or authorize a tool. SDK decoding precedes page
+validation; this path must not be used as a sandbox for untrusted programs.
+
+The optional MCP input pin only constrains the already allowed read_text path.
+Complete same-session listing, exact-name selection and a local copy of the
+call arguments precede dispatch; client checks do not replace the server
+workspace boundary, review authority, or trust in the configured peer.
+
+Terminal slash commands are a closed set of UI navigation actions in a
+separate modal field. They do not run tasks, open review payloads, authorize
+anything or enable an optional pane. The Review shortcut focuses the existing
+button; opening the proposal and recording a decision remain separate actions.
+
+Terminal history reads only saved task and latest queue summary fields for the
+original workspace on explicit Search or Next page. It does not read task
+payloads or lease data through the history query; results and cursors are
+discarded when filters change. Navigation and refresh do not invoke history.
+The local cursor is not a credential or permission to act on a task.
+
+The unlocked web console's Jump to section control only moves DOM focus. It
+cannot request data, open a new inspector, acknowledge an operation, or apply
+a decision. Locking removes the control with the rest of the console.
+
+The branch view lists only validated direct local heads through the existing
+no-transport Git runner. It checks the ordinary HEAD file against that view and
+a commit resolution, refuses corrupt or overflowing results, and never returns
+Git diagnostics, commit messages, remote-tracking refs, or config. It applies
+only to explicit trusted checkouts with no concurrent writers.
+
+Local branch comparison uses two explicit, rechecked local commit pins and
+the existing no-transport Git runner. Truncated, malformed, stale or shallow
+results fail without counts. No branch is selected or changed; no commit
+messages, intermediate commit IDs, or Git diagnostics appear in the result.
+
+The changed-path view rechecks two explicit local branch pins. It outputs only
+bounded visible path/status metadata, an omission count, and those pins.
+Protected or unrepresentable names, raw diagnostics, file contents and commit
+messages do not appear. No transport, rename detection or Git mutation runs.
+
+The opt-in terminal Repository view never contacts Git from mount, navigation,
+selection, polling or refresh. It rechecks the workspace and Git directory
+around deliberately requested reads, then shows only the operator CLI's
+metadata. It does not register capabilities for agents or change the ledger.
+
+Terminal receipt comparison uses two distinct names from the current
+authorized private store inventory after an explicit action. It verifies the
+store identity around the read and displays no run IDs, fingerprints, logs or
+backend details. Refresh clears the selections and never compares a pair.
+
+The opt-in terminal recipe pane reads one explicit private file for the
+original workspace and rechecks both identities during preview. It hashes
+only the existing selected project inputs and displays no source bytes,
+absolute source path, config or raw errors. It does not start a runtime or
+grant approval.
+
+Recipe-to-receipt comparison validates an immediate receipt name, keeps the store outside the workspace, and rechecks private directory and metadata identity around the selected read. It reads only start and result metadata and emits an allowlisted saved state and snapshot relation, not digests, source, logs, or live backend state. This is not attestation or evidence of current liveness.
+
+The operator-only branch file preview checks one confined path at two pinned local heads. Only ordinary tree blob modes are accepted; captured bytes must hash back to their recorded Git blob ID. It makes no worktree or index content read and does not invoke Git diff drivers. Output can contain private committed text and is never an approval or patch.
+
+The terminal requires an independent committed-text flag in addition to the Repository metadata flag. The current bounded path list, exact pins, workspace identity and Git directory anchor control a single deliberate preview. Navigation and refresh invalidate selection and suppress in-flight results; output remains private literal text, not instructions or apply authority.
+
+Offline test input review checks the original workspace and private recipe identity before and after a bounded static dependency walk for one explicitly pinned selected test. It returns projected path hints and counts, no source, digests, import names, runner authority or execution.
+
+The optional terminal Bash history view opens only six fixed filenames relative
+to the pinned private record directory. The reader rejects replaced directories
+and observed file entries that change. Stored observations and the fixed result
+are historical fixture claims, not current status, cryptographic attestation,
+process identity, or authority to attach, send input, or start another run.
+
+Paired PTY rehearsal uses exactly two generated fixture members on the
+standard local Docker socket and cannot combine with other modes. Names,
+container IDs and slot-specific input values remain internal. A member gets
+no cleanup-by-ID operation before its own inspected identity and policy have
+been bound. A paired result requires both scoped cleanup checks, and cannot
+authorize general process management.
+
+Local CLI task inspection, review and cancellation must identify the bound
+workspace. A known foreign task and an absent task produce the same refusal.
+An operator can still explicitly list bounded database-wide task metadata,
+which neither exposes pending operation arguments nor delegates authority.
+Anyone with direct filesystem or database access is outside this boundary.
+
+The compacted provider view never authorizes an action. The omission marker
+includes only a runtime-derived count; clipped output remains data and raw
+operation IDs stay in the durable ledger. Compaction does not rewrite history
+or transfer grants. The broker, pending operation and durable approval must
+still match separately.

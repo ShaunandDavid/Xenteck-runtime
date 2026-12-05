@@ -1,0 +1,108 @@
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import asyncio
+import os
+import tempfile
+import unittest
+
+from xenteck.engine import Engine
+from xenteck.ledger import Conflict
+from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
+from xenteck.policy import Broker
+from xenteck.state import State
+from xenteck.workspace import Workspace
+
+try:
+    from xenteck.postgres import PostgresLedger, validated_conninfo
+except ImportError:
+    PostgresLedger = None
+
+
+@unittest.skipIf(PostgresLedger is None, "optional PostgreSQL driver not installed")
+class ConfigTests(unittest.TestCase):
+    def test_only_local_database_and_known_options(self):
+        self.assertEqual(validated_conninfo("host=/tmp/private dbname=test")["host"], "/tmp/private")
+        for dsn in ("host=database.invalid dbname=test", "host=127.0.0.1 hostaddr=10.0.0.1 dbname=test",
+                    "host=localhost dbname=test", "host=127.0.0.1 dbname=test options=-cevil"):
+            with self.subTest(dsn=dsn), self.assertRaises(ValueError):
+                validated_conninfo(dsn)
+
+
+@unittest.skipUnless(os.environ.get("XENTECK_RUN_POSTGRES_TESTS") == "1",
+                     "run with XENTECK_RUN_POSTGRES_TESTS=1 in a socket-enabled Linux test environment")
+class PostgresTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import pgserver
+        temp = tempfile.TemporaryDirectory(prefix="xtpg-")
+        cls.addClassCleanup(temp.cleanup)
+        server = pgserver.get_server(Path(temp.name) / "db", cleanup_mode="stop")
+        cls.addClassCleanup(server.cleanup)
+        cls.dsn = server.get_uri(database="postgres")
+        cls.ledger = PostgresLedger(cls.dsn, migrate=True)
+
+    def test_migrate_reopen_approval_and_engine(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Workspace(temp)
+            provider = ScriptedProvider({
+                0: (ModelEvent("tool", call=ToolCall("file.write", {"path": "verified", "text": "fixture"})),
+                    ModelEvent("done")),
+                1: (ModelEvent("text", "verified"), ModelEvent("done"))
+            })
+            registry = ProviderRegistry({"fixture": provider})
+            task = self.ledger.create("check database persistence", scopes=["files:write"], workspace=workspace.identity())
+            engine = Engine(self.ledger, registry, Broker(workspace.specs()), workspace=workspace.identity())
+            self.assertEqual(asyncio.run(engine.run(task))["state"], "WAITING_APPROVAL")
+            db = PostgresLedger(self.dsn, migrate=True)
+            operation = next(e["payload"]["operation"] for e in db.events(task) if e["kind"] == "tool_pending")
+            db.approve(task, operation, "allow", "operator")
+            engine = Engine(db, registry, Broker(workspace.specs()), workspace=workspace.identity())
+            self.assertEqual(asyncio.run(engine.run(task))["state"], "COMPLETE")
+            self.assertEqual((Path(temp) / "verified").read_text(), "fixture")
+            with self.assertRaises(Conflict):
+                db.approve(task, operation, "allow", "operator")
+
+    def test_worker_lock_and_stale_revision(self):
+        k = self.ledger.create("one worker")
+        second = PostgresLedger(self.dsn)
+        with self.ledger.worker_lock(k):
+            with self.assertRaises(Conflict), second.worker_lock(k):
+                self.fail("second worker entered")
+        with second.worker_lock(k):
+            pass
+        old = self.ledger.get(k)
+        self.ledger.change(old, target="PLANNING")
+        with self.assertRaises(Conflict):
+            second.change(old, target="CANCELLED")
+
+    def test_scoped_memory_and_concurrent_job_claim(self):
+        state = State(self.ledger)
+        note = state.remember("workspace_one", "event:1", "fixture datum")
+        self.assertFalse(state.search("workspace_two", "datum"))
+        self.assertEqual(state.search("workspace_one", "DATUM")[0]["id"], note)
+        self.assertTrue(state.forget("workspace_one", note))
+        job = state.schedule(self.ledger.create("queue test"), 0)
+        with ThreadPoolExecutor(4) as workers:
+            claims = list(workers.map(lambda _: State(PostgresLedger(self.dsn)).claim(), range(4)))
+        winners = [claim for claim in claims if claim is not None]
+        self.assertEqual([claim["id"] for claim in winners], [job])
+        state.finish(job, winners[0]["lease"])
+        self.assertIsNone(state.claim())
+
+    def test_inbox_deduplicates_concurrent_delivery(self):
+        from xenteck.inbox import Inbox
+        secret="synthetic-postgres-webhook-secret"
+        delivery="postgres_duplicate_fixture"
+
+        def deliver(_):
+            inbox=Inbox(PostgresLedger(self.dsn),secret)
+            try:
+                inbox.accept(delivery,"operator.signal")
+                return True
+            except Conflict:
+                return False
+
+        with ThreadPoolExecutor(4) as workers:
+            winners=list(workers.map(deliver,range(4)))
+        self.assertEqual(winners.count(True),1)
+        self.assertEqual(sum(r["delivery"]==delivery for r in Inbox(self.ledger,secret).latest()),1)

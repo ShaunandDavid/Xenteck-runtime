@@ -1,0 +1,121 @@
+# Set up a connector
+
+Run this from the checkout using `uv`. The connector CLI is operator-only and does not need the task database. Enroll once, then use the profile name from any project. Enrollment and status never contact the provider. The CLI does not start, install or sign in to services.
+
+## Try it offline
+
+```sh
+uv run --locked xenteck connectors enroll manuals fixture-search
+uv run --locked xenteck connectors list
+uv run --locked xenteck connectors status manuals
+uv run --locked xenteck connectors check manuals
+uv run --locked xenteck connectors search manuals "playwright browsers"
+```
+
+These are sample citations, not internet search. The profile files live in `~/.xenteck-connectors`. Use `connectors --store DIR` before the subcommand to pick another operator-controlled private directory. Keep it outside the project, task workspaces and Git. Enrollment will not replace an existing name; use a different name or remove the old file from private storage yourself.
+
+## Use your own local search service
+
+Start your own trusted SearXNG instance and enable JSON results as described in [the SearXNG Search API documentation](https://docs.searxng.org/dev/search_api.html). XenTeck accepts a literal loopback HTTP origin with a port. It has no fallback or generic page fetch.
+
+```sh
+uv run --locked --extra search xenteck connectors enroll local-search searxng http://127.0.0.1:8080
+uv run --locked --extra search xenteck connectors status local-search
+uv run --locked --extra search xenteck connectors check local-search --query "python unittest"
+uv run --locked --extra search xenteck connectors search local-search "python unittest" --limit 3
+```
+
+A check sends the query you explicitly supply. The search service may forward it to its upstream engines, so do not include secrets. A valid response with no sources still means the connection works; sources are reported separately and their pages are not fetched or verified.
+
+## Use a curated local MCP server
+
+Start the existing XenTeck [MCP server](MCP.md) in references-only mode with a reviewed catalog and the separate operator token injected as `XENTECK_MCP_TOKEN`. Inject the same token into the client environment without pasting it into a command, a profile or a project file. The example assumes the server catalog includes a resource named `notes`.
+
+```sh
+uv run --locked --extra mcp --extra search xenteck connectors enroll local-docs mcp-reference http://127.0.0.1:8877/mcp --resource notes
+uv run --locked --extra mcp --extra search xenteck connectors status local-docs
+uv run --locked --extra mcp --extra search xenteck connectors check local-docs
+uv run --locked --extra mcp --extra search xenteck connectors read local-docs notes
+```
+
+Use a separate token for each peer; `--credential-env XENTECK_MCP_DOCS_TOKEN` lets a client profile read a distinct environment variable. Set the server's own `XENTECK_MCP_TOKEN` to the corresponding value through your private environment. Repeat `--resource` or `--prompt` during enrollment for exact names. With an enrolled prompt named `welcome`, for example, `xenteck connectors prompt local-docs welcome '{"name":"Sam"}'` renders its data-only template using the server's declared arguments. Returned reference text is untrusted. The MCP connection only supports curated resources and prompts at a trusted local XenTeck-compatible endpoint. It does not expose general MCP tool calls.
+
+`status` is local configuration and optional dependency/credential validation, not a live availability check. `check` reports available and missing MCP names and exits nonzero if a configured name is absent or authorization fails. No OAuth, cloud connectors, agent network authority, deployment or vendor CLI actions are included here.
+
+## Call one reviewed OpenAPI GET
+
+This adapter supports a restricted [OpenAPI 3.1 JSON](https://spec.openapis.org/oas/v3.1.0.html)
+catalog; it is not a general specification validator or client generator. Put a
+trusted catalog in operator-controlled storage. It must declare one exact server
+such as `http://127.0.0.1:8080`, with no aliases, authentication, reference
+resolution, path overrides or variable expansion. Select one unique GET
+`operationId`; it must use a fixed path and declare a 200 JSON response. Inline
+query parameters may be bounded plain strings, integers or booleans.
+
+```sh
+uv run --locked --extra search xenteck connectors openapi-preview http://127.0.0.1:8080 listItems catalog.json
+# After checking the origin, operation, route and parameters, set reviewed_sha to the reported catalog_sha256.
+uv run --locked --extra search xenteck connectors enroll local-inventory openapi-read http://127.0.0.1:8080 listItems catalog.json --expect "$reviewed_sha"
+uv run --locked --extra search xenteck connectors status local-inventory
+uv run --locked --extra search xenteck connectors openapi-get local-inventory catalog.json '{"category":"shop tools","limit":2}'
+```
+
+Preview, enrollment and status are offline. The explicit GET checks the original
+catalog bytes again; a change requires a new preview and enrollment. The
+connector sends no authentication, cookies or proxy traffic, follows no
+redirects and accepts only a bounded uncompressed JSON object or array. The
+response remains untrusted even when it passes an optional response contract.
+Use only a trusted local service with a genuinely read-only handler: HTTP method
+alone cannot prove the server does not mutate state. Do not pass secrets as
+arguments or place them in a catalog. This command is not available to models,
+remote API clients, or scheduled tasks.
+
+## Find your enrolled profiles offline
+
+On Linux and WSL2, `xenteck connectors list` shows the names, types and local
+validity of profiles in the selected private store. It sends no requests and
+does not resolve credentials or check optional dependencies. Invalid local
+profiles are listed by name without config or error details, so a corrupt one
+does not obscure the others. Run `status NAME` for one profile's setup and
+`check NAME` only when you intend to contact its provider. Treat profile names
+as private operator metadata.
+
+A missing store reports `store_exists: false` without creating anything. The
+inventory reads one private directory, rejects unsafe entries and never
+traverses subdirectories. It scans at most 256 entries, including unrelated
+files; exceeding that limit or observing a directory change yields no partial
+rows, `complete: false`, and exit code 2. Choose a smaller private store or
+retry after changes stop. The result is not a filesystem snapshot or a service
+health report.
+
+For curated MCP peers that paginate their catalogs, `check NAME` looks on
+later pages for enrolled names. If the listing cannot finish within the
+supported limits, the check fails rather than reporting names missing from an
+incomplete listing. It still does not read resources or render prompts.
+
+### Validate a reviewed GET response
+
+To check returned data, add an inline `schema` to the operation's
+`responses["200"].content["application/json"]`. The supported subset is a
+flat object with `additionalProperties: false`, one to sixteen properties
+(with the same plain name rules as query fields) and optional `required`
+names. A property is a string (0–256 characters), integer
+(-1,000,000–1,000,000), or boolean. Use `minLength`/`maxLength` or
+`minimum`/`maximum` to narrow those bounds. Alternatively use
+`type: "array"`, with the object as `items` and an explicit `maxItems`
+from 1 to 64. Nested objects, references, formats, unions, and coercion are
+not supported. Unsupported declared schemas fail at offline review.
+
+The preview shows the normalized `response_contract`; review and enroll the
+catalog's exact bytes as usual. A matching response reports
+`response_validated: true`. Mismatches return an error without displaying
+any response data. Existing schema-free catalogs still work and report
+`response_validated: false`. Shape validation is not a claim of accuracy,
+provenance or authority.
+
+
+For trusted stdio peers, the separate [tool contract review](MCP.md#review-an-enrolled-stdio-tool-without-invoking-it)
+previews one explicitly enrolled tool's advertised input schema and rechecks
+its pin without issuing a tool call. It does not change connector profiles or
+add an HTTP review command. Existing SDK
+read clients can [check an independently reviewed schema pin before a permitted read](MCP.md#use-a-separately-approved-read-with-a-reviewed-input-schema).

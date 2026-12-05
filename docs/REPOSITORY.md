@@ -1,0 +1,230 @@
+# Inspect a trusted Git checkout
+
+From the installed Linux/WSL operator environment, explicitly select a local checkout:
+
+```bash
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout tracked
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout history
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout branches
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout conflicts
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout inspect src/example.py
+```
+
+- `tracked` lists indexed paths, excluding protected names such as `.env`, with a 64-path display limit.
+- `history` shows the last eight commit IDs and timestamps without reading messages or identities into results.
+- `branches` lists exact commit IDs for up to 64 local branch tips, including packed refs, and reports whether HEAD is attached or detached. Detached HEAD reports its own commit, even with no local branches. Unborn HEAD, symbolic branch aliases, malformed data and oversized listings fail without partial output. This operator-only view does not display remote-tracking refs, tags, reflogs or commit messages.
+- `inspect` compares one tracked UTF-8 file across HEAD, index, and the live working copy. It distinguishes staged changes and unstaged content changes. Diffs are bounded previews; an executable-bit-only change is not an unstaged content change. No whole-worktree status or untracked file scan.
+- `conflicts` lists unresolved index paths with their available stage numbers (1 base, 2 ours, 3 theirs), modes and object IDs. A missing stage is valid. This is an operator-only metadata view. It never opens file contents, runs status, or writes anything. Protected or non-UTF-8 paths are counted but not shown. `no_unmerged_entries` is not proof that the worktree is clean or no merge is in progress. More than 64 conflicted paths or 64 KiB of Git listing output fails without a partial result.
+
+Use a dedicated ordinary checkout you control, with a committed HEAD, regular local Git metadata, and no concurrent checkout writers. Do not point it at an untrusted repository, a bare/shared/linked worktree, or a partial clone. Git uses a fixed, inspected read-only command set, a minimal environment, no optional locks, no pager, no credential helpers, and no Git transports. Repository-local config outside a small allowlist is refused. Unexpected objects, non-UTF-8 content and oversized results fail closed.
+
+The CLI has an optional agent read scope. Pass `--git-read` before `start` to load the three read-only Git views for a new explicitly bound task. The launch flag is also required when resuming that task or running a queued job. Adding the flag at resume does not grant a previously unscoped task new rights. The API/Compose deployment does not enable Git. An already configured local model is optional and not necessary for the standalone Git viewer.
+
+The read scope does not expose Git credentials, commit, switch branches, modify the index, push, or apply a patch. Use the separate workspace approval path for reversible edits. Repository data and output may include sensitive source, including staged or previously committed content; grant read scope only in a trusted project and do not publish a diff without review.
+
+## Compare two local branch tips
+
+Run `branches` first and copy the full commit ID for each local branch. Then
+pass the two names and both pins:
+
+```bash
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout \
+  compare-branches main review/pricing --left-tip "$LEFT_OID" --right-tip "$RIGHT_OID"
+```
+
+The result includes the exact pinned tips and the commit count unique to
+each side. The relation is `same_tip`, `left_ancestor`, `right_ancestor`,
+or `neither_is_ancestor`. The last result includes unrelated histories;
+it does not prove that a merge will work. Counts are about commit ancestry,
+not patch equivalence or uncommitted files.
+
+The operator-only comparison uses the same bounded local branch inventory
+and checks both pins before and after the walk. It refuses shallow checkouts,
+stale pins, and results above 512 unique commits combined rather than
+returning partial counts. It never fetches, switches branches, or writes.
+
+## Preview changed paths between pinned tips
+
+Use the same two branch names and full pins with `changed-paths`:
+
+```bash
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout \
+  changed-paths main review/pricing --left-tip "$LEFT_OID" --right-tip "$RIGHT_OID"
+```
+
+This compares the two committed trees directly, not changes since a merge
+base or changes in your working copy. It lists added, deleted, modified and
+type-changed paths from left to right. A mode-only edit is modified. No rename
+detection runs, so a rename appears as a deletion and an addition.
+
+Protected and unrepresentable paths are counted but not shown. The command
+checks both pins before and after reading, and refuses more than 128 path
+records (including omissions), Git diagnostics, or over 64 KiB of output
+without showing a partial list. It does not read out file contents or change
+the checkout. An empty visible list with omissions is not an unchanged tree. The [opt-in terminal Repository tab](TERMINAL.md#review-local-git-paths) uses the same reader.
+
+## Preview one committed text file
+
+Choose one repository-relative path after listing its metadata. Use the same
+two local branch names and their full pins:
+
+```bash
+uv run --locked python -m xenteck.repository --workspace /path/to/checkout \
+  branch-file main review/pricing --left-tip "$LEFT_OID" --right-tip "$RIGHT_OID" -- src/prices.py
+```
+
+The JSON result distinguishes added, deleted, modified, mode-only and unchanged
+files. It previews only committed text on the two selected tips, not staged
+or unstaged bytes. A missing path on just one side can be an addition or
+deletion; directories, links, protected paths and unsupported text are refused.
+Only ordinary UTF-8 text with LF lines, up to 32 KiB and 800 lines per side, is
+accepted. Preview rows are capped at 12 KiB of UTF-8 text before JSON escaping;
+`truncated` marks a partial preview. It is private review output, never an
+applyable patch or an instruction, and does not extend agent Git tools.
+
+## Work on a separate task copy
+
+Use an exact commit ID from the source checkout's current HEAD and list the selected files:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/checkout \
+  --destination /path/to/private-tasks/example prepare --commit COMMIT_ID src/example.py
+```
+
+The destination must not exist, must be outside the source, and must have an existing trusted parent. This copies only selected regular UTF-8 blobs, not the current working copy, Git metadata, executable bits, hooks, or filters. Run the existing task CLI with the returned `workspace` subdirectory and a database **outside** it. A task bound to the copy cannot resume against the source through the task engine. The manifest is outside the model's workspace.
+
+After editing and testing, review the changes without changing the source:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/checkout \
+  --destination /path/to/private-tasks/example propose
+```
+
+The proposal reports the base commit, before/after hashes, bounded diffs, and a reproducible proposal hash. It refuses changed source HEAD, staged or unstaged content changes to selected source files, altered manifest identities, new or missing task files, and symlinks. Do not run simultaneous external writers during prepare or review. The fingerprint is review evidence, not a credential or permission to act without the operator. This is a content snapshot, not a registered Git worktree.
+
+For a proposal that changes exactly one file, the operator can inspect the complete candidate (the printed preview may be truncated) and explicitly approve its fingerprint:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/checkout \
+  --destination /path/to/private-tasks/example apply --approve PROPOSAL_SHA256 src/example.py
+```
+
+This writes only the source working copy, with an atomic old-content check. It does not stage, commit, merge, or push. Multiple-file apply, native Git worktrees, and Git mutation remain unavailable through this path. Do not run parallel Git or OS writers during reconciliation.
+
+## Share a multi-file review without touching the source
+
+Export the selected changes as a single content-addressed review artifact:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/checkout \
+  --destination /path/to/private-tasks/example bundle /path/to/private-reviews/candidate.json
+```
+
+Use a new filename in an existing operator-controlled directory outside both the source and task copy. Export returns a SHA-256 fingerprint and changed paths. The private JSON includes the source commit, hashes for **all** selected base files, and exact candidate text, before/after hashes, and full diffs for changed files. It accepts up to 64 already tracked, regular UTF-8 paths, 64 KiB per file, and 1 MiB each across baseline and candidate files. It does not include file creations, deletions, renames or mode changes. Large line counts produce a full replacement hunk instead of a clipped diff.
+
+Transfer the artifact privately and communicate its expected fingerprint through an independently trusted channel. A reviewer can verify it in their own clean checkout at the same commit without the original task copy:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
+  verify-bundle /path/to/private-reviews/candidate.json --expect BUNDLE_SHA256
+```
+
+Verification reconstructs the full report against that checkout's HEAD, index and selected working files. It returns JSON for review and refuses a stale checkout, altered fingerprint, or inconsistent report. The artifact can contain private source. A fingerprint is not a signature, author identity, or permission to apply. These are review diffs, not executable Git patches. Export and verification do not write the source or index. The existing explicitly approved single-file apply is unchanged; there is no multi-file apply to the original checkout. Do not run concurrent checkout or task writers during verification.
+
+## Rebuild the approved candidate in a separate folder
+
+After reviewing the bundle and verifying it against a trusted checkout, use the same exact fingerprint as the operator approval:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
+  --destination /path/to/private-candidates/approved materialize \
+  /path/to/private-reviews/candidate.json --approve BUNDLE_SHA256
+```
+
+The command is read-only toward Git and the original working copy. It publishes a new `workspace/` containing only the selected files: exact candidate bytes for changed files and exact baseline bytes for unchanged files. `candidate.json` sits outside that workspace and records the commit, review fingerprint, changed and unchanged paths, and every resulting file hash. It does not copy Git metadata, credentials, unselected content, or executable bits. It's a testable snapshot, not a new Git branch or worktree.
+
+Use its `workspace` with the [isolated Python test runner](SANDBOX.md). Include its selected test files and source files in the runner's snapshot; approve that fresh snapshot separately. The materialization itself does not run code.
+
+Choose a new destination in an existing private operator directory. A running command stages the files privately, then publishes the `workspace/` in one rename; no existing destination is reused. A handled failure removes the incomplete directory. If the process or host stops uncleanly before publication, discard the unused directory manually or retry with another new path. Do not use an output without a completed `workspace/` and `candidate.json`, or claim crash-durable writes from the rename alone.
+
+## Rehearse a real Git review against a disposable remote
+
+```bash
+uv run --locked xenteck git-rehearsal
+uv run --locked xenteck git-rehearsal --json
+```
+
+The command builds the existing two-file pricing fixture and independently verifies its exact approved review bundle against a fresh clone. It initializes a local bare remote, clones two independent checkouts, creates a linked worktree, commits and pushes only the reviewed files, and verifies the remote tree and a peer's fetched checkout. The peer pushes an additional change and the reviewer pulls it with `--ff-only`. Both a divergent push and a divergent pull must then fail while the baseline, accepted remote tip, and unshared peer edit remain unchanged.
+
+All repositories, working copies and fixture state are newly generated under a temporary directory. The tool takes no workspace or remote argument. It does not invoke project code, use credentials, access GitHub, or grant Git mutation to agents. The JSON output contains only synthetic evidence. The CI test job exports it as `fixture-git-rehearsal`.
+
+## Rehearse a Git conflict
+
+From this trusted runtime checkout, run:
+
+```sh
+uv run --locked --all-extras python -m scripts.git_conflict_rehearsal
+```
+
+The command accepts no repo, ref, or remote arguments. It creates a single synthetic
+text conflict in a linked worktree. It inspects the base, ours, and theirs directly
+from the unmerged index, aborts to the exact prior bytes and tip, then replays the
+same conflict and resolves only the digest-bound file. Git independently checks the
+resolved tree, both parents, all fixture refs, and unchanged baseline checkout. A
+dirty start and a stale preview are refused without modifying the witness state. The
+JSON report contains only fixture hashes and observations. It is not an operator
+merge tool and cannot authorize or verify a live PR.
+
+## Rehearse an exact move and reversal
+
+```bash
+uv run --locked --all-extras python -m scripts.git_move_rehearsal
+```
+
+This creates a disposable repository and linked worktree. It reviews a fixed move against the baseline commit, source bytes, worktree identity, absent destination and exact Git patch. It checks and applies the patch to the index and worktree, verifies Git's 100% rename and the moved data, then records a reverse commit with the original tree. It refuses stale source, mismatched review or patch, occupied and linked paths, and rollback over unrelated edits. The original checkout and witness file remain unchanged. No operator repository, filename, external remote or model authority is accepted.
+
+### Check a materialized candidate after reopening it
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
+  --destination /path/to/private-candidates/approved check-candidate \
+  /path/to/private-reviews/candidate.json --expect BUNDLE_SHA256
+```
+
+This re-verifies the original review against current HEAD, index and selected
+working files, reconstructs the expected manifest, and then checks the
+separate candidate's exact layout and bytes. It returns file names, byte
+counts, digests and a distinction between reviewed replacements and unchanged
+selected baseline files. It returns no source text, diff or absolute path.
+Changed, missing, extra, linked or nonprivate candidate files fail closed.
+Unselected checkout files are not inspected. This is a fresh read, not a
+filesystem lock, Git apply, or permission to run tests. Approve the isolated
+runner snapshot separately and keep other writers off both directories.
+
+### Preview isolated Python tests against a verified candidate
+
+Select the exact Python files already in that candidate, including at least
+one `tests/test_*.py` file:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
+  --destination /path/to/private-candidates/approved candidate-test-preview \
+  --expect BUNDLE_SHA256 --image IMAGE@sha256:DIGEST \
+  /path/to/private-reviews/candidate.json src/example.py tests/test_example.py
+```
+
+This rechecks the original review and exact candidate, then asks the existing
+isolated runner to capture a test snapshot without Docker. It refuses the
+preview if the captured bytes or workspace differ. The reported pin also
+binds the selected file list, image and timeout. It does not show source,
+certify the image is available, approve tests or run anything. Review it
+separately before using the existing runner with the same private workspace,
+exact file selection, image and timeout. Leave `--timeout` omitted in both
+commands or specify it in both.
+
+The Linux Docker CI witness generates a disposable Git repo with one ordinary
+unit test and a reviewed one-line repair. A fresh preview process emits the
+snapshot, and a separate, explicit runner invocation verifies it and runs the
+test in the pinned local image. The witness also checks that unchanged bytes
+reach backend preflight while a changed file is refused before backend access.
+No developer repo or credential is involved.

@@ -1,0 +1,88 @@
+# Local Compose fixture
+
+The Compose package builds the operator console and runtime from locked npm/Python packages. The default development image uses a simulated provider and persistent SQLite so it needs no model weights, GPU, hosted inference or database setup. PostgreSQL remains separately supported for operators who configure it; this Compose fixture does not install a PostgreSQL server.
+
+On a local Linux host (or a configured Docker-backed WSL2 environment), put a dedicated token file in a private host directory that the container cannot browse. Keep the directory mode 0700, and make the single token file readable by UID 10001 inside the explicitly mounted file (mode 0444 inside a private parent is a portable test fixture).
+
+```bash
+private="$(mktemp -d)"
+export XENTECK_TOKEN_FILE="$private/operator-token"
+python -c 'import secrets; print(secrets.token_urlsafe(48))' > "$XENTECK_TOKEN_FILE"
+chmod 0444 "$XENTECK_TOKEN_FILE"
+docker compose -f infra/compose/compose.yaml up -d --build --wait
+```
+
+The console is local at `http://127.0.0.1:8765/console/`. Supply the token in the console; do not put it in the URL, environment committed to Git, or a chat. The runtime container runs as UID 10001 with a read-only root, no added capabilities and only an internal network. A separate non-root, fixed-upstream Nginx gateway publishes the host loopback-only port and never receives the token file mount. Three named volumes preserve the task database, standalone workspaces and isolated workflow workspaces across recreation. Keep the volumes together for backup and restore. Do not run `docker compose down -v` against data you want to keep.
+
+The CI smoke fixture uses a disposable project and tests boot, auth, console serving and an approval-paused simulated task completing after a container is recreated. A fresh workspace volume is seeded with a harmless fixture input; existing volumes are not reset. Pin base image digests and test off-host backups, optional PostgreSQL deployment, private remote access/TLS and disaster recovery separately before a release.
+
+## Check a disposable rehearsal host before running the browser
+
+From a trusted XenTeck checkout, in Linux or inside WSL2, run:
+
+```sh
+scratch="$(mktemp -d)"
+uv run --offline --locked --no-sync --all-extras xenteck host-preflight --scratch "$scratch"
+rmdir "$scratch"
+```
+
+Use an already synced locked Python environment. The report checks Python/API availability, Node and uv, fixture files, a private scratch location, installed Playwright versions, built console assets, the exact Chromium shell for this checkout, and availability of the two loopback fixture ports. It exits nonzero and names each blocker. It invokes Playwright's [read-only install dry run](https://playwright.dev/docs/test-cli#install-browsers) to identify the exact shell, not to install or start it. Temporary port binds are released immediately; it does not listen, connect, start services, look for credential values, or print local paths.
+
+If the report is clear, follow the [two-file browser commands](OPERATOR_CONSOLE.md#rehearse-the-two-file-approval-path). If using a custom scratch location for the actual browser run, set `TMPDIR` to that private directory for the test processes. A clear report means ready to attempt the local rehearsal, not that browser libraries, private TLS/routing, or physical devices have been validated. Keep Android/Windows and off-network checks separate; do not expose the test fixture beyond loopback.
+
+## Rehearse local database restore at a pending review
+
+From the repository root with the locked API/test extras already synced:
+
+```sh
+uv run --offline --locked --no-sync --all-extras python -m scripts.restart_rehearsal
+```
+
+This creates an isolated pricing fixture and starts three independent, authenticated operator API processes on ephemeral loopback ports. First pause at an exact review and stop the service. Restore the SQLite backup into a new database using the same unchanged workspace. Confirm and apply the first patch, stop again at the second review, then recover and approve that exact review in the third process. The independent witness checks that the runtime did not write before approvals, did not replay the first write, kept unrelated files unchanged and recorded exactly one completion. The original database remains untouched by the resumed runs. CI uploads the JSON under `fixture-review-restart`.
+
+The drill does not move or recreate the workspace directory; its identity is part of authorization. A copied workspace is verified to receive no access to the original pending task. A complete host/volume restore, migration across machines, reopening on actual Android/Windows, and private remote access are separate gates. This script never accepts user project files or a production database.
+
+## Inspect a disposable Compose project
+
+On a trusted local Linux or WSL2 host, launch the above disposable fixture
+with an explicit project such as `-p xenteck-fixture-demo`. Use the same
+name when inspecting it:
+
+```sh
+uv run --offline --locked --no-sync xenteck compose-status \
+  --project xenteck-fixture-demo --docker /usr/bin/docker --socket /var/run/docker.sock
+```
+
+Use the absolute path to your trusted local Docker binary and its Unix socket.
+The observer lists only the two known services in that exact named project
+with this fixture's deployment label. It can distinguish absence, duplicates,
+starting, unhealthy, and unknown state from healthy. Exit 0 means Docker
+reported a healthy runtime and a running gateway. A gateway marked
+`running_no_probe` has no Docker health check; run the existing console or
+HTTP rehearsal separately to establish reachability. Incomplete results or
+other states return exit 2. An older unlabeled deployment is not discovered.
+
+The command does not launch or change services, inspect other projects,
+collect logs, read credentials or prove network readiness. Observations are
+point-in-time metadata from the operator's trusted local daemon, not a
+production attestation.
+
+
+## Verify the base installation without starting services
+
+Run the [first-run command](../README.md#try-it-locally-linux-or-windows-wsl2)
+with an absolute trusted, private scratch parent. The command opens a random
+private child there and removes it after either a normal result or a detected
+failure. It creates no persistent operator state or credentials. Install the
+base dependencies first; the command itself needs neither a connection nor
+a local Git, Docker or browser service.
+
+The allow control reviews two exact simulated patches and verifies the actual
+two-file result, the untouched baseline files and one completion. The deny
+control restores a separate pending review, refuses the proposed write, and
+verifies the unchanged files. Its task can finish without permission to apply
+anything; the observed absence of a write, not the completion status, is the
+denial evidence. Both controls preserve their pending source ledgers and check
+that running an already finished task does not replay a write. This is an
+in-process SQLite restore check, not the separate three-service-process API
+rehearsal or physical device acceptance.

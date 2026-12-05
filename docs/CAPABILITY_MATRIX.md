@@ -1,0 +1,197 @@
+# XenTeck capability comparison
+
+Evidence baseline: 2026-12-04. Competitor columns describe documented capabilities, not our own tests, feature parity, or a claim that all surfaces have the same features. “Not established” means we did not establish the equivalent from the cited source. Our labels apply only to the named behavior, not the entire row's goal.
+
+- **Missing:** the named behavior is not available.
+- **Implemented:** working path exists; no matched test evidence linked here yet.
+- **Fixture-tested:** automated tests drove a deterministic scenario, including the actual CLI or runtime when named.
+- **Integration-tested:** automated tests exercised the real named system (such as Git, Chromium, Docker, or PostgreSQL), with disposable inputs and no production account.
+- **Independently verified:** acceptance repeated by an independent verifier on the intended target. No rows claim this level yet. A byte-level oracle in our own tests is not independent release acceptance.
+
+| Capability | Claude Code | Codex | OpenCode | XenTeck evidence and remaining gap |
+| --- | --- | --- | --- | --- |
+| Terminal, output, timeout, cancellation | Bash/PowerShell and background workflows in supported environments | Command execution with separate execution and event-processing surfaces | Shell, foreground/background process management | **Integration-tested:** fixed Python tests in a pinned local Docker image; bounded output, limits, cleanup. **Integration-tested:** live JSONL and Ctrl+C cleanup on the pinned Docker fixture. **Integration-tested:** private start/result receipts inspectable after exit. **Integration-tested:** bounded offline CLI inventory checked against real Docker receipts. **Fixture-tested:** opt-in read-only terminal cockpit receipt tab and offline before/after comparison of two named test receipts, including explicit keyboard comparison (47556952983) and read-only saved test recipe preview against local private fixtures. **Integration-tested:** optional, read-only lookup of an incomplete run’s exact container. **Integration-tested:** saved operator recipes retain exact snapshot review in Docker. **Integration-tested:** captured Python JSONL reconciles with completed pass/failure receipts; real CI refused stale approval and crossed streams (47429747738). **Integration-tested:** a later client requested exact fixture cancellation, replay was refused, and Docker removal was verified (47435581837). **Integration-tested:** same Bash state, EOF, invalid input, deadline and cleanup in four pinned Docker containers (47465647896). **Missing:** reconnectable operator PTY, console/TUI command output, project-level approved dependency installation, native Windows executor, general Bash in isolated workspaces. [Tests](SANDBOX.md) |
+| Search, symbols and dependencies | Text tools and language-server integration | Repository exploration and search; dedicated LSP not established here | Glob, grep, paging and LSP docs | **Fixture-tested:** bounded exact and ranked lexical search with suffix-based language filters, digest-pinned source line reads, Python class/function declaration lookup, lexical imports, unresolved Python call/read candidates with stale-checked line locations, and cursor-based UTF-8 paging. **Integration-tested:** top-level JS/TS declarations and static module specifiers on synthetic text in networkless Docker. **Fixture-tested:** exact local parser enrollment and metadata verification. **Integration-tested:** one-file operator JS/TS CLI and refusal controls. **Fixture-tested:** coherent Python/TS navigation and stale-source controls, with enrolled Docker continuation in CI. **Missing:** agent/broker JS/TS navigation, reference resolution, call graphs, semantic code search, binary and unbounded files. [Coding](CODING.md) |
+| Edits and verification | File tools and test execution | Patch, diff and test workflows | File write/edit/patch; shell and formatters | **Integration-tested:** separate Git-backed candidate and two-file review; pinned Docker tests catch incomplete repairs. **Integration-tested:** exact move and reversal restored the original generated Git tree in CI (47438966352). **Integration-tested:** operator move preview and exact recheck without mutation or authority (47442090148). **Integration-tested:** private staging of reviewed destination bytes only (47443966489). **Fixture-tested:** separately reviewed no-overwrite move and reversal in a private prepared candidate, with real collision and post-rename sync-fault tests. **Missing:** reviewed multi-file application to an existing checkout, real checkout move/delete, general lint/build/typecheck pipelines. [Coding](CODING.md) |
+| Git and GitHub | Worktrees; PR review and GitHub workflows | Worktrees and GitHub review workflows | Worktree/session tooling and GitHub workflow | **Integration-tested:** trusted local Git read/history/diff, operator-only conflict index inspection, and local branch tips with attached/detached HEAD (47548378835); exact two-pin symmetric commit counts and ancestry (47550561315), plus a two-pin changed-path preview with protected-name omissions (47552665081) and explicit terminal access against disposable Git (47554742336), immutable commit-bound copy, export and candidate reconstruction; reviewed worktree commit and clone/push/fetch/fast-forward pull against a generated bare remote, with divergent updates refused; generated worktree conflict inspection, abort, retry and exact resolution. **Fixture-tested:** offline GitHub REST-style PR and exact-head workflow review; simulated transport exercised over real loopback HTTP; exact local Git review heads correlated against synthetic checks. **Missing:** agent Git mutation, managed worktrees for actual projects, live GitHub issues/PR/CI adapter, and conflict resolution in operator repositories. This build's use of GitHub is not a XenTeck runtime capability. [Repository](REPOSITORY.md) |
+| Search, HTTP and browser | Web search/fetch and separate Chrome/browser surface | Web search and separate browser surface; availability varies | Search/fetch and attached browser controls | **Integration-tested:** explicit loopback search provider with citations, actual Chromium local-app read preview. **Integration-tested:** private bounded viewport PNGs captured real JavaScript rendering and refused redirects (47455802048). **Missing:** public provider adapters, general retrieval/downloads, durable browser sessions and general page interaction. **Integration-tested:** one explicit native button and a new exact cue with no interaction traffic to either fixture server; unsafe controls and browser activity denied (47464035106). [Search](SEARCH.md), [Preview](PREVIEW.md) |
+| Tool contracts and MCP | MCP tools/resources/prompts, extension hooks | MCP configuration and client support | MCP discovery and integration, custom tool configuration | **Integration-tested:** curated loopback stdio/HTTP MCP, scoped contracts and named operator checks. **Integration-tested:** one reviewed OpenAPI anonymous GET over real loopback, with typed query bounds (47453168137). **Integration-tested:** operator-only stdio tool schema preview and exact recheck across pages; real synthetic peer recorded no calls. **Integration-tested:** an independently pinned, already allowed read issues one request on the same session after complete discovery; unstable inputs issue none. **Missing:** general OpenAPI, negotiated dynamic tool execution, executable JS/Python plugins and credential adapters. [Connectors](CONNECTORS.md), [MCP](MCP.md) |
+| Named services | GitHub and MCP extensions | GitHub and MCP ecosystem | GitHub and MCP ecosystem | **Integration-tested:** local PostgreSQL and Docker; localhost search and curated MCP. **Fixture-tested:** signed review contract. **Missing:** live GitHub, Railway, Vercel, Firebase, Telegram, SSH and shared brain adapters; nothing is provisioned. [Deployment](DEPLOYMENT.md), [Review](HUMAN_REVIEW.md) |
+| Agent identity, subagents and scheduling | Configurable agents, subagents, workflows and session continuation | Model-driven agents, sessions and extension configuration | Configurable primary/subagents, sessions and automation tools | **Integration-tested:** durable predefined DAG, local worker, separate workspaces and PostgreSQL leases. **Integration-tested:** SQLite operator-ticked bounded recurrence with a fixed no-tool profile, separate worker, and duplicate suppression. **Integration-tested:** PostgreSQL recurrence migration and independent client/worker race (47449108503). **Missing:** scheduler service, general scheduled workflows, model-selected teams and agent mailboxes. [Workflows](WORKFLOWS.md), [Queue](QUEUE.md) |
+| Project instructions and memory | Project instructions, context compaction and memory | AGENTS.md, session resume and compaction | Instructions, compaction and session snapshots | **Integration-tested:** workspace/scope retrieval, provenance, synthetic pgvector and SQLite restore. **Integration-tested:** explicitly selected, reviewed and pinned AGENTS.md task context survives SQLite and PostgreSQL reopen. **Missing:** dynamic directory scopes, generated embeddings, and general long-session compaction parity. [Memory](MEMORY.md) |
+| Skills and plugin lifecycle | Skills, commands, hooks and plugin marketplace | Skills and plugins with MCP extensions | Skills, commands, hooks/plugins and extensions | **Fixture-tested:** declarative skills and catalog version binding; revision drift refused. **Fixture-tested:** project and private global Markdown discovery and exact read-only preview. **Fixture-tested:** one pinned Markdown snapshot reaches a reopened, scope-free simulated task as advisory data. **Fixture-tested:** local declarative install, compatibility and immutable version pinning across workflow restart. **Missing:** executable extension isolation/install and lifecycle API. [Workflows](WORKFLOWS.md) |
+| Everyday interfaces | Terminal, desktop, IDE and phone/remote-control surfaces | Terminal, app, IDE and web surfaces | Terminal/desktop/API and session tooling | **Integration-tested:** Textual cockpit, responsive React, authenticated local API and exact review recovery in Chromium. **Integration-tested:** searchable workspace task/queue metadata with durable pagination in Chromium and PostgreSQL (47451033532). **Integration-tested:** keyboard-only slash navigation and view focus without task or approval writes (47541176806). **Integration-tested:** explicit terminal history with task ID, profile and state filters, keyset pages, and no task actions on SQLite and PostgreSQL (47544255884). **Integration-tested:** explicit keyboard focus jumps in the unlocked web console (47546244039). **Missing:** physical cross-device acceptance, shell activity and full cross-session activity search. [Console](OPERATOR_CONSOLE.md) |
+| Deployment and inspection | Local clients and managed/cloud workflows | Local CLI and managed/cloud tasks | Local server and client/API surfaces | **Integration-tested:** Compose boot/recreation, loopback preflight, backup and restart on a disposable Linux environment. **Fixture-tested:** base CLI from an unrelated directory with no optional dependencies; exact pending SQLite restore, two allowed edits, no denied edit, and scratch cleanup. **Missing:** dedicated Windows, SSH and cloud-provider acceptance; portable full-host restore and remote private transport. [Deployment](DEPLOYMENT.md) |
+| Permissions and Vault | Permission modes and sandbox options | Approval policy and OS sandbox/execution profiles | Per-action permissions | **Fixture-tested:** exact local approvals, nonce/replay/expiry checks and synthetic signed proof. **Missing:** production identity, independent Vault, protected credential brokering, revocation and final independent assessment. [Security](SECURITY.md) |
+| Model independence | Anthropic product and model workflows | OpenAI product and model workflows | Multiple configurable model providers | **Fixture-tested:** replaceable inference interface and deterministic tool loop with zero mandatory vendor runtime dependencies. Direct and simulated wire generations share the same SQLite approval/reopen path; malformed turns and ambiguous batches dispatch nothing. **Integration-tested:** the existing local HTTP adapter closes its connection on cancellation or deadline, rejects incomplete bodies and retains approvals over fixed and chunked fixture responses. Model selection, real inference and quality benchmarks stay deferred. [Contracts](CONTRACTS.md) |
+
+## Patterns to carry forward
+
+- Separate execution backend, lifecycle and output events from the UI. Codex's CLI separates human and JSONL event processors; its core treats the execution environment and platform restrictions as first-class rather than relying on a prompt.
+- Let ordinary tools do the work. Claude Code distinguishes persistent instructions, skill content, hooks, external integrations and isolated subagents. Keep knowledge and reusable workflow material separate from actual permission.
+- Prefer small operations with precise results. OpenCode documents distinct file/search/shell operations and states how permissions attach to tool calls. XenTeck's Python navigation starts with bounded, structured locations and leaves polyglot reference resolution to a later language-server integration.
+- Next engineering targets for the same release: isolated execution session lifecycle with observable output and no host fallback; operator-managed project Git workflows building on the disposable remote rehearsal; and low-friction navigation, multi-file review and integration workflows. No automatic permissions outside a disposable workspace and no live privileged integrations until their authorization is ready.
+
+### Primary references
+
+- Codex: [repository and Apache-2.0 license](https://github.com/openai/codex), [core architecture notes](https://github.com/openai/codex/tree/main/codex-rs/core), [execution entry point](https://github.com/openai/codex/blob/main/codex-rs/exec/src/lib.rs), [CLI documentation](https://learn.chatgpt.com/docs/codex/cli), [worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees).
+- Claude Code: [extension architecture](https://code.claude.com/docs/en/features-overview), [core loop](https://code.claude.com/docs/en/how-claude-code-works), [tool reference](https://code.claude.com/docs/en/tools-reference), [session management](https://code.claude.com/docs/en/sessions).
+- OpenCode: [repository and MIT license](https://github.com/anomalyco/opencode), [tools](https://opencode.ai/docs/tools/), [permissions](https://opencode.ai/docs/permissions/), [agents](https://opencode.ai/docs/agents/), [LSP](https://opencode.ai/docs/lsp/), [GitHub](https://opencode.ai/docs/github/).
+
+Public docs and source inform these design choices. No competitor code was copied, linked into the runtime, or added as a dependency.
+
+- **Integration-tested Node.js fixture:** real networkless Docker runs the committed `node:test` suite and distinguishes a passing baseline from one intentional failure. **Implemented operator preview:** re-check an exact project file selection without executing it. **Fixture-tested staging:** the same captured synthetic bytes are independently verified in a private archive. Fixed staged relative-import execution passed real pinned Docker CI. **Implemented operator handoff:** private archive staging and offline verification. **Implemented review request:** expiring, exact candidate and policy verification without authority or daemon access. **Fixed backend enrollment:** the dedicated synthetic worker can be qualified and rechecked by immutable image ID and local socket. Actual Docker enrollment passed CI; generated review/backend matching remains nonauthorizing. A fixture-only synthetic signature and durable receipt test exercises exact one-time acceptance without project execution. **Integration-tested signed staged execution:** the exact generated ESM image ran once after approval and worker reopen; daemon events showed no replay and TAP reported 3/3 tests (CI 47426394138). **Missing:** approved Node project execution. [Sandbox](SANDBOX.md#qualify-fixed-javascript-tests)
+
+- **Fixture-tested source vector ranking:** offline cosine ranking for explicitly bound local source sites and supplied synthetic vectors. It validates file snapshots, rejects stale or escaping inputs, and does not change lexical search. **Missing:** live embedding generation, semantic relevance acceptance, and repository-wide vector indexing. [Coding](CODING.md#rank-explicit-source-sites-with-synthetic-vectors)
+
+- **Fixture-tested source-to-test trace:** the existing two-file coding rehearsal binds observed source sites to reviewed edits and exact test input. Drift and candidate tampering are denied before execution; Python use sites remain unresolved and no new tool authority is exposed. [Coding](CODING.md#inspect-the-source-to-test-rehearsal-evidence)
+
+- **Fixture-tested PTY status observer:** a fresh operator process checks a fixed Bash fixture on the bound local Docker endpoint without attaching. It distinguishes observed states, an empty listing, and unknown. **Missing:** independently authorized reconnect, durable general terminal sessions, and native Windows acceptance.
+
+- **Fixture-tested private terminal lifecycle history:** offline reopen distinguishes incomplete observed steps from an owner-confirmed fixture result. No terminal output is retained and the record cannot reconnect or control processes.
+
+- **Fixture-tested Python reverse import navigation:** operator lookup identifies exact absolute import spellings and marks ambiguous parent exports separately. Each result has a stale-checked source anchor. **Missing:** import resolution, graph construction, aliases in use, dynamic imports, and relative/transitive lookup.
+
+- **Fixture-tested terminal import review:** the local cockpit shows bounded source candidates with ambiguity and stale-source checks. Explicit search and open are separate; task polling does not read source.
+
+- **Fixture-tested reopened Git candidate check:** reconcile the original pinned review, selected baseline and existing private candidate using metadata-only results. No coverage of unselected worktree contents or mutation authority.
+
+- **Fixture-tested Git-to-test preview:** the operator CLI binds explicitly selected Python files in a privately verified candidate to the existing isolated test snapshot. Review is separate from execution.
+
+- **Fixture-tested Git-to-test handoff; isolated integration verification pending:** separate CLI processes, exact approved snapshot, and a stale-byte negative control are covered by an opt-in Docker witness. Count the container result only after the exact sandbox job reports it. This does not establish general project test compatibility.
+
+- **Integration-tested exact Git-to-test handoff:** sandbox job 145558398039 ran one candidate test with the pinned image; stale approval was refused before backend access. This evidence is specific to the generated reviewed workload.
+- **Fixture-tested operator connector inventory:** list locally enrolled names, types and profile validity with bounded private directory reads. This is not remote discovery, credential enrollment, or a health check.
+
+- **Integration-tested curated reference paging:** an independent stdio process and authenticated in-process Streamable HTTP return enrolled reference names from later pages; bounded incomplete discovery fails closed. No general dynamic tool or live shared brain access is added.
+
+- **Fixture-tested ranked source review in the terminal:** explicit lexical search across supported file types, optional filename-family filter and digest-checked line open. Does not imply semantic ranking or a persistent code index.
+
+- **Integration-tested local OpenAPI response contracts:** one reviewed anonymous GET can optionally validate a pinned closed flat record or a bounded array of records. Verified with real loopback; no general JSON Schema or external service access.
+
+- **Fixture-tested Compose state inspection:** an operator can inspect the two labeled services in an exact local disposable project without requesting secrets or changing containers. Real recreation witness runs separately in deployment CI; a running unprobed gateway is not a verified HTTP endpoint.
+
+- **Integration-tested disposable Compose state witness:** deploy-fixture job 145591850821 observed exact absent and recreated container states and preserved the independent approval-resume check.
+- **Fixture-tested offline workflow planning:** stable dependency layers, declared scope and artifact metadata without task creation, provider startup or workspace mutation.
+- **Fixture-tested workflow progress:** the operator CLI explains recorded node state, prerequisites, due time, approval state and local capacity without ticking. SQLite evidence is local; PostgreSQL evidence is tracked separately.
+
+- **Integration-tested saved workflow progress CLI:** three SQLite and two native local PostgreSQL cases passed in CI 47495627540. **Fixture-tested terminal workflow view:** deliberate opt-in read of that projection, with stale result suppression and no task or approval authority.
+
+- **Fixture-tested offline dependency setup:** one deterministic pure-Python wheel, exact SHA pin and closed Docker policy. Real install and two refusal cases must pass the sandbox CI fixture. Not a general package installer; project dependencies and package indexes remain unavailable.
+
+- **Integration-tested fixed wheel setup:** CI 47498731576 installed and imported the exact offline wheel in Docker, refused wrong hash and missing wheel, and verified cleanup. **Fixture-tested Python dependency inventory:** confined static declarations and exact-pin preview without executing or resolving. General lock resolution, project installs and external artifact access remain unavailable.
+
+- **Fixture-tested local Python lock metadata comparison:** paired manifest/lock digests, literal exact-runtime-pin comparison, and declared wheel hash counts without examining artifact bytes. No resolution or compatibility guarantees.
+
+- **Fixture-tested wheel byte verification:** exact reviewed metadata pair, explicit confined wheelhouse selection, streamed SHA-256 and optional size comparison, stale and link refusal. Still not an archive parser, installer or compatibility check.
+
+- **Fixture-tested dependency-bound Python project test:** reviewed synthetic metadata and source, one dependency-required unit test, and named missing-import and implementation-regression controls. Native isolated execution evidence is tracked in draft CI; no project install capability is enabled.
+
+**Captured CI failure review (X05/X11): fixture-tested.** The operator CLI
+reports a supported offline CPython unittest footer and separately
+observes a bounded GitHub Actions nonzero exit marker, with private line
+anchors and no raw output. Native unittest controls passed locally; the
+Actions framing is synthetic, not a live hosted log integration. General
+CI log fetch, multi-step attribution, and automated diagnosis remain open.
+
+**PowerShell execution (X01): fixture-tested locally, real backend
+pending.** Fixed PowerShell Core pipeline and stopping-error programs are
+enrolled for a single digest-pinned Microsoft Linux image and checked by
+policy and output controls. Token-free retrieval of public image metadata
+does not count as sandbox execution. Interactive PowerShell, arbitrary
+operator scripts, and native Windows execution remain unverified.
+
+**CI evidence update:** exact push 47507374152 passed all five jobs and
+all six offline CI-log tests. The real dependency-bound Docker project
+and standalone wheel proof passed again; neither enables general project
+installation.
+
+- **Integration-tested Linux PowerShell Core:** exact sandbox job
+  145644738057 observed the pinned containerd manifest, structured
+  pipeline result, stopping error, kernel nonroot/isolation state and
+  cleanup. No native Windows or general script execution claim.
+- **Fixture-tested Bash background jobs:** isolated opt-in terminal
+  protocol with foreground work during a fixed child, normal owner
+  completion, cooperative cancellation, and unsupported request refusal.
+  Actual Docker execution awaits exact CI. Detached production jobs,
+  general process management, and reconnect remain open.
+
+- **Integration-tested Bash background PTY:** exact sandbox job
+  145649026331 proved foreground response with a live child, normal wait,
+  cooperative stop, unsupported request refusal and cleanup. The previous
+  four real scenarios and independent lifecycle evidence also passed.
+- **Fixture-tested review reminders:** explicit minimal pending notice
+  to one of two enrolled in-process synthetic inboxes. SQLite controls
+  verify revision/expiry, refusal, duplicate suppression and independent
+  signed approval. Native PostgreSQL verification awaits the exact draft
+  CI. No external Telegram/MCP delivery or live approval surface is added.
+
+- **Integration-tested private review reminders:** exact push 47513609844
+  passed all five jobs. Four fixture notices ran on each of SQLite and
+  real PostgreSQL; the separately signed allow remained necessary.
+- **Fixture-tested local pending approval lookup:** an explicit CLI sees
+  one workspace and reports observed approval-row/worker state without
+  opening any proposal or challenge. SQLite controls passed locally;
+  native PostgreSQL awaits exact CI.
+
+- **Integration-tested local pending review lookup:** exact CI 47515190598
+  passed all five jobs. Six SQLite cases and four native PostgreSQL cases
+  exercised workspace-scoped disclosure and a real waiting worker
+  without approving it.
+- **Fixture-tested terminal Pending review panel:** six local tests cover
+  opt-in visibility, real private SQLite inspection, no implicit reads,
+  redaction, changed selection, partial results and replaced/missing
+  stores. It is nonauthorizing and does not add a PostgreSQL panel.
+
+- **Integration-tested bounded local document retrieval:** an explicitly
+  enrolled IPv4 loopback source, one anonymous GET, independent body
+  hash, no-overwrite private capture and a separate offline recheck.
+  A real bounded socket witness passed locally; exact draft CI is
+  pending. No public URL fetch, browser download, or agent tool is added.
+
+- **Integration-tested bounded local document capture:** exact push
+  47520591869 passed all five jobs and verified the real anonymous
+  socket command, refusal and offline byte custody.
+- **Fixture-tested exact offline citation:** operator selects up to
+  six complete local lines against independent snapshot and source
+  digests. No public fetch, link resolution or agent tool; exact CI
+  is pending.
+
+- **Integration-tested bounded offline document citation:** exact push
+  47522582688 passed all five jobs and the explicit guarded citation CLI,
+  alongside the existing actual local capture witness.
+- **Fixture-tested forward Python dependency navigation:** one source
+  digest, an explicit import root, literal and relative import anchors,
+  and exact local candidate hashes. Ambiguity, namespaces, missing files
+  and direct dynamic spellings remain unresolved. Not a runtime or
+  transitive graph; exact draft CI pending.
+
+- **Integration-tested forward Python dependency navigation:** exact
+  push 47524146090 passed all five jobs, including six targeted guarded
+  navigation cases.
+- **Fixture-tested bounded transitive Python view:** one pinned starting
+  file, finite breadth-first layout candidates, observed cycle edges
+  and honest expansion frontiers. Entire repository and runtime
+  dependency resolution remain unverified. Exact draft CI pending.
+
+- **Integration-tested bounded transitive Python view:** exact
+  47526265719 passed all five jobs and the five guarded walk cases.
+- **Fixture-tested combined evidence review:** three pinned existing
+  reports, known fixture cases, recomputed summaries and host blockers.
+  It is deliberately not run attestation or a release decision.
+
+- **Integration-tested terminal recipe preview:** exact push 47559066325 passed all five jobs and five focused Textual cases. **Fixture-tested offline recipe-to-receipt comparison:** select a private receipt explicitly and compare current recipe inputs against its recorded snapshot, without launching tests or observing Docker.
+
+- **Integration-tested offline recipe-to-receipt comparison:** exact push 47562938456 passed all five jobs and all five focused cases. **Integration-tested locally: pinned one-file Git preview** uses disposable real Git, checks committed content only, and keeps operator control separate from agent scope. Exact draft CI pending.
+
+- **Integration-tested pinned file CLI:** exact 47569068657 passed all five jobs. **Terminal committed text:** separate opt-in and current changed-path selection verified with local Textual and disposable real Git; exact draft CI pending.
+
+- **Integration-tested opt-in terminal committed text:** exact 47572552165 passed all five jobs and nine focused cases. **Fixture-tested offline recipe input review:** bounded static candidates may guide explicit Python recipe selection; no runtime coverage or completeness claim.
+
+- **Integration-tested offline recipe input review:** all five jobs passed on exact push 47574883156 and the five focused cases ran. **Fixture-tested terminal Bash history:** explicit, redacted review of a pinned fixed-rehearsal directory in Textual. Partial and owner-finished evidence are distinct; this is not live status, a reconnectable terminal, or native Windows acceptance.
+
+- **Integration-tested terminal Bash history:** exact CI 47577307519 passed all five jobs and four focused terminal cases. **Fixture-tested two-session Bash overlap:** separate terminal state, output and exit evidence with a real Docker qualification case; the opt-in case requires the pinned image in CI. General concurrent workspaces and user terminal control are not implied.
+
+- **Integration-tested two-session Bash overlap:** exact CI 47579316272 passed all five jobs and the real Docker pair. **Integration-tested locally: CLI workspace routing.** Real independent SQLite invocations read distinct inputs, park, reject crossed approvals and resume only their own task. General workspace provisioning and OS-level tenant isolation remain outside this result.
+
+- **Integration-tested workspace-bound CLI routing:** exact CI 47581920194 passed all five jobs and three SQLite routing cases. **Fixture-tested bounded conversation compaction and resume:** a model-independent projection keeps the original task and complete recent exchanges, labels omitted history and clipped output, and resumes exact approvals with unchanged audit in real SQLite. This is not semantic summarization or general long-session parity.

@@ -1,0 +1,119 @@
+# Durable local workflows
+
+An operator declares a bounded dependency DAG and provider profiles. Each node gets a separate workspace and permissions, and has its own task ledger. A dependent node becomes runnable only after all prerequisites finish successfully. Configured child artifacts are copied by the coordinator into that node's read-only `inputs/` directory, with digests recorded in the graph. Artifact content is untrusted data, not instructions. Nodes do not share write directories. A failed dependency blocks downstream work; cancellation propagates to tasks in the graph.
+
+Try the deterministic fixture only from a private scratch space:
+
+```bash
+state="$(mktemp -d)"
+mkdir "$state/nodes"
+wf=(uv run --locked python -m xenteck.workflow_cli --db "$state/workflow.sqlite" \
+    --workspaces "$state/nodes" --profiles examples/workflow-profiles.json)
+"${wf[@]}" create examples/workflow-plan.json
+"${wf[@]}" run-once YOUR_WORKFLOW_ID
+"${wf[@]}" inspect YOUR_WORKFLOW_ID
+```
+
+Use the exact approved operation returned by `inspect` in `approve WORKFLOW_ID LABEL OPERATION_HASH allow`. Each `run-once` takes at most one due node. It may pause for approval; restart the CLI as desired. For PostgreSQL, run the versioned migration first and use `--postgres` with an operator-supplied local DSN in the launch environment. Keep operator config and state outside the workers' paths.
+
+Limits for the current runner: up to 20 planned nodes, up to four simultaneously leased, one output artifact per node (up to 16 KiB UTF-8), and bounded local provider turns. This is not a daemon or model-driven child-spawn mechanism. Git worktrees/merge, inbound inbox and background process supervision remain separate gates.
+
+## Declarative extensions
+
+Pass `--extensions examples/extensions.toml` and select a catalog entry inside a node's `"skills"` array. A skill requirement must already be granted to the node; selecting one cannot add permissions. The hint is stored as optional reference text in the task. Notices for known state transitions are appended to the same durable event transaction. Config does not load executable code, invoke tools, run commands, send external messages or add connector privileges.
+
+### Enroll and pin a named catalog
+Put a reviewed catalog and registry in an operator-controlled directory outside graph workspaces. Inspect the catalog's exact digest and declared names:
+
+```bash
+uv run --locked python -m xenteck.extension_profiles fingerprint examples/extensions.toml
+uv run --locked python -m xenteck.extension_profiles check examples/extension-registry.toml review
+```
+
+The example registry uses schema version 1. Each profile names one neighboring TOML filename, a positive revision, and a SHA-256 fingerprint. After reviewing changes, increment the revision and enter the new digest when you want new workflows to use them. Keep old catalog/registry revisions available in private storage while their workflows are active; there is no automatic migration or repinning.
+
+Pass `--extension-registry examples/extension-registry.toml --extension-profile review` before `create` and each `run-once`. Refer to a skill by name in the plan's `skills` array as before. `inspect` shows the persisted profile, revision and fingerprint without requiring the catalog. An operator can inspect, approve/deny, or cancel without the catalog, but a resumed node cannot run unless the original configuration matches. If you use direct `--extensions`, its bytes are also pinned at creation. Workflows created before catalog pins were introduced have no recorded binding and cannot adopt a catalog retroactively. For PostgreSQL, migrate before using this workflow version.
+
+Only the catalog's skill hints and local typed notices are supported. The registry adds no commands, hooks that execute code, remote delivery, agent capabilities or connectors. A fingerprint detects change; it does not certify the catalog's origin.
+
+### Install a reviewed local declarative plugin
+
+The example [plugin bundle](../examples/review-plugin.toml) is one bounded TOML
+file. The `[plugin]` table declares schema 1, catalog API 1, a name, and an
+explicit positive integer revision. The rest uses the same skills and notices
+schema as direct catalogs. Review the TOML itself first; the CLI only summarizes
+the declared names and reports the digest of the exact file.
+
+```bash
+# All three paths must be real, absolute paths. Keep the store outside the graph root.
+mkdir -m 700 "$private_plugins"
+plugins=(uv run --locked xenteck plugins --workspaces "$graph_root" --store "$private_plugins")
+"${plugins[@]}" review "$bundle"
+# Set sha to the exact reviewed SHA-256 from the previous step.
+"${plugins[@]}" install "$bundle" --expect "$sha"
+"${plugins[@]}" list
+"${plugins[@]}" pin patch-review@1 --expect "$sha"
+```
+
+An installation publishes one complete owner-private file and never replaces
+one already present. Different revisions can coexist. `pin` verifies an
+installed version and prints metadata without saving a default or changing any
+workflow. To select the version for an actual workflow, supply
+`--plugin-store "$private_plugins" --plugin patch-review@1 --plugin-sha256 "$sha"`
+before both `create` and `run-once`. Existing workflows still require their
+stored exact catalog binding; a different version is not a migration.
+
+A package cannot name a shell command, entry point, runtime dependency or a
+new permission. A node can only select hints compatible with its existing
+scopes. Installation does not activate anything. Store directories must be
+operator-owned mode 0700, installed files mode 0600. The local filesystem must
+support a private advisory directory lock and atomic same-directory hardlink
+publication. No network package manager or executable plugin backend is used.
+
+## Preview a dependency plan offline
+
+Review a plan before creating any graph or queue state:
+
+```sh
+uv run --locked xenteck workflow-preview examples/workflow-plan.json \
+  --profiles examples/workflow-profiles.json --parallel 2
+```
+
+The command checks the selected JSON plan and simulated profile declarations
+without starting a provider or requiring a database. It lists dependency
+layers, node labels, declared scopes, artifact names and turn limits. Labels
+within each layer are sorted for a stable report. A layer describes dependency
+depth, not a scheduling barrier or a guarantee of simultaneous execution.
+An optional `--due` is a Unix timestamp; if omitted, the preview leaves it
+unspecified and the separate creation command keeps its normal default.
+
+For a direct declarative catalog use the existing `--extensions` option.
+The preview checks skill eligibility but does not show prompts, skill hints or
+profile events. It does not resolve a plugin store or enrolled extension
+registry, run tools or confer approval. The existing `create` command is still
+separate and required to queue anything.
+
+## Explain what a saved workflow is waiting for
+
+Use the exact workflow ID from creation and its original workspace root. No
+profile file or extension selection is needed just to observe this metadata.
+
+```sh
+uv run --locked xenteck workflow-progress "$workflow_id" \
+  --db "$private_db" --workspaces "$graph_root"
+```
+
+For an existing migrated local PostgreSQL store, replace `--db "$private_db"`
+with `--postgres` and use the configured local `XENTECK_POSTGRES_DSN`.
+The JSON report separates recorded node status from a derived reason. It shows
+prerequisites' recorded statuses, the workflow's Unix due time, the configured
+parallel cap and observed active nodes. `waiting_approval_state` indicates the
+underlying task is in that state, not that a challenge is currently usable.
+`eligible_on_next_valid_tick` means the observed graph shows no local scheduling
+blocker for that node, not that a worker will choose it or that its original
+extension, tool policy or approval checks will pass.
+
+The observer doesn't claim, resume, approve or run anything. It doesn't
+print task identifiers, prompts, leases, failure messages or artifacts. Use
+an existing operator-owned store and directory; SQLite opens read-only and
+may use normal WAL shared-memory bookkeeping.

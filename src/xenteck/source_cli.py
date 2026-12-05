@@ -1,0 +1,119 @@
+"""Operator source navigation and isolated candidate operations without a model or ledger."""
+import argparse
+import asyncio
+import json
+import sys
+
+from .move_preview import preview_move
+from .source_rank import LANGUAGE_SUFFIXES
+from .workspace import Workspace
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="xenteck source")
+    parser.add_argument("--workspace", required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    symbols = commands.add_parser("symbols", help="Find Python class/function declarations")
+    symbols.add_argument("name")
+    symbols.add_argument("--directory", default=".")
+    uses = commands.add_parser("uses", help="Find unresolved Python name and attribute reads")
+    uses.add_argument("name")
+    uses.add_argument("--directory", default=".")
+    move = commands.add_parser("move-preview", help="Preview or recheck a move without changing files")
+    move.add_argument("source")
+    move.add_argument("destination")
+    move.add_argument("--expect", help="Recheck the exact earlier preview SHA-256")
+    move_stage = commands.add_parser("move-stage", help="Stage reviewed move bytes in a new private candidate")
+    move_stage.add_argument("source")
+    move_stage.add_argument("destination")
+    move_stage.add_argument("--expect", required=True, help="Exact earlier move preview SHA-256")
+    move_stage.add_argument("--output", required=True, help="Absolute fresh private candidate directory")
+    move_stage.add_argument("--before", action="store_true", help="Prepare an explicit reversible move candidate")
+    move_candidate = commands.add_parser("move-candidate", help="Review or enact one private candidate transition")
+    move_candidate.add_argument("candidate", help="Absolute prepared candidate directory")
+    move_candidate.add_argument("direction", choices=("forward", "reverse"))
+    move_candidate.add_argument("--expect", help="Enact only the exact candidate transition review SHA-256")
+    imports = commands.add_parser("imports", help="List a Python file's static imports")
+    imports.add_argument("path")
+    forward = commands.add_parser("dependencies", help="Trace static local Python candidates from one pinned file")
+    forward.add_argument("path")
+    forward.add_argument("--import-root", required=True, help="Visible directory relative to workspace, or .")
+    forward.add_argument("--sha256", required=True, help="Exact source digest")
+    walk = commands.add_parser("dependency-walk", help="Walk a bounded pinned Python local dependency graph")
+    walk.add_argument("path")
+    walk.add_argument("--import-root", required=True)
+    walk.add_argument("--sha256", required=True)
+    walk.add_argument("--depth", type=int, choices=(1, 2, 3), required=True)
+    importers = commands.add_parser("importers", help="Find unresolved absolute imports of a Python module")
+    importers.add_argument("module")
+    importers.add_argument("--directory", default=".")
+    line = commands.add_parser("line", help="Read one complete line pinned to a source SHA-256")
+    line.add_argument("path")
+    line.add_argument("number")
+    line.add_argument("--sha256", required=True)
+    page = commands.add_parser("page", help="Read a bounded page from a large UTF-8 file")
+    page.add_argument("path")
+    page.add_argument("--cursor", default="")
+    ranked = commands.add_parser("rank", help="Rank files and source lines by lexical matches")
+    ranked.add_argument("query")
+    ranked.add_argument("--directory", default=".")
+    ranked.add_argument("--language", choices=sorted(LANGUAGE_SUFFIXES),
+                        help="Search only files with extensions in this language family")
+    vector_bind = commands.add_parser("vector-bind", help="Bind one source line without showing its text")
+    vector_bind.add_argument("path")
+    vector_bind.add_argument("number", type=int)
+    commands.add_parser("vector-rank", help="Rank bound source sites using synthetic vectors from stdin")
+    syntax = commands.add_parser("syntax", help="Inspect a single JS/TS file using an enrolled local parser")
+    syntax.add_argument("path")
+    syntax.add_argument("--enrollment", required=True)
+    syntax.add_argument("--sha256", help="Require the exact source digest from an earlier search")
+    guidance = commands.add_parser("guidance", help="Preview the bounded AGENTS.md context for one directory")
+    guidance.add_argument("--directory", default=".")
+    args = parser.parse_args(argv)
+    try:
+        workspace = Workspace(args.workspace)
+        if args.command == "symbols":
+            result = asyncio.run(workspace.python_symbols(args.directory, args.name))
+        elif args.command == "uses":
+            result = asyncio.run(workspace.python_uses(args.directory, args.name))
+        elif args.command == "move-preview":
+            result = preview_move(workspace, args.source, args.destination, args.expect)
+        elif args.command == "move-stage":
+            from .move_candidate import stage_move
+            result = stage_move(workspace, args.source, args.destination, args.expect, args.output, before=args.before)
+        elif args.command == "move-candidate":
+            from .move_transition import transition
+            result = transition(workspace, args.candidate, args.direction, args.expect)
+        elif args.command == "imports":
+            result = asyncio.run(workspace.python_imports(args.path))
+        elif args.command == "dependencies":
+            from .python_dependencies import dependencies
+            result = dependencies(workspace, args.path, args.import_root, args.sha256)
+        elif args.command == "dependency-walk":
+            from .python_dependencies import dependency_walk
+            result = dependency_walk(workspace, args.path, args.import_root, args.sha256, args.depth)
+        elif args.command == "importers":
+            from .python_navigation import python_importers
+            result = asyncio.run(python_importers(workspace, args.directory, args.module))
+        elif args.command == "line":
+            result = asyncio.run(workspace.source_line(args.path, args.number, args.sha256))
+        elif args.command == "page":
+            result = asyncio.run(workspace.text_page(args.path, args.cursor))
+        elif args.command == "syntax":
+            from .js_syntax import inspect_source
+            result = asyncio.run(inspect_source(workspace, args.path, args.enrollment, args.sha256))
+        elif args.command == "vector-bind":
+            from .source_vectors import bind
+            result = asyncio.run(bind(workspace, args.path, args.number))
+        elif args.command == "vector-rank":
+            from .source_vectors import MAX_INPUT_BYTES, rank
+            result = asyncio.run(rank(workspace, sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)))
+        elif args.command == "rank":
+            result = asyncio.run(workspace.rank_source(args.directory, args.query, args.language))
+        else:
+            from .project_guidance import resolve
+            result = resolve(workspace, args.directory)
+        print(json.dumps(result, ensure_ascii=True))
+        return 0
+    except (ValueError, OSError) as exc:
+        parser.exit(2, f"{exc}\n")

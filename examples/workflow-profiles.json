@@ -1,0 +1,17 @@
+{
+  "worker": {
+    "type": "fixture",
+    "turns": [
+      [{"kind":"tool","name":"file.write","arguments":{"path":"output.txt","text":"Child result.\n"}},{"kind":"done"}],
+      [{"kind":"text","text":"Wrote the child artifact."},{"kind":"done"}]
+    ]
+  },
+  "summarizer": {
+    "type": "fixture",
+    "turns": [
+      [{"kind":"tool","name":"file.read","arguments":{"path":"inputs/part-a.txt"}},{"kind":"done"}],
+      [{"kind":"tool","name":"file.read","arguments":{"path":"inputs/part-b.txt"}},{"kind":"done"}],
+      [{"kind":"text","text":"Read both child artifacts."},{"kind":"done"}]
+    ]
+  }
+}

@@ -1,0 +1,415 @@
+"""Local operator interface; the operating-system account is the trust boundary."""
+import argparse
+import asyncio
+import json
+import os
+import shutil
+import sqlite3
+import sys
+from pathlib import Path
+
+from .engine import Engine
+from .ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
+from .models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
+from .ollama import OllamaProvider
+from .policy import Broker
+from .workspace import Workspace
+from .state import State
+from .skill_context import PROFILE as SKILL_PROFILE
+
+
+def demo_provider():
+    return ScriptedProvider({
+        0: (ModelEvent("tool", call=ToolCall("file.read", {"path": "input.txt"})), ModelEvent("done")),
+        1: (ModelEvent("tool", call=ToolCall("file.write", {"path": "result.txt", "text": "fixture complete\n"})), ModelEvent("done")),
+        2: (ModelEvent("tool", call=ToolCall("file.read", {"path": "result.txt"})), ModelEvent("done")),
+        3: (ModelEvent("text", "Fixture requested a scoped write and checked the result."), ModelEvent("done")),
+    })
+
+
+async def verify_demo(row, events):
+    results = [event["payload"] for event in events if event["kind"] == "tool_result"]
+    return (len(results) == 3
+            and [r.get("name") for r in results] == ["file.read", "file.write", "file.read"]
+            and all(r.get("status") == "ok" for r in results)
+            and json.loads(results[1]["content"]).get("path") == "result.txt"
+            and results[2]["content"] == json.dumps("fixture complete\n"))
+
+
+
+def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False, git_executable=None):
+    if postgres_dsn:
+        from .postgres import PostgresLedger
+        ledger = PostgresLedger(postgres_dsn, migrate=migrate)
+    else:
+        path = Path(db).resolve()
+        if workspace is not None and path.is_relative_to(workspace.root.resolve()):
+            raise ValueError("state database must sit outside the tool workspace")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ledger = Ledger(path)
+    configured = {"fixture": demo_provider(), SKILL_PROFILE: ScriptedProvider({
+        0: (ModelEvent("text", "The fixture processed the reviewed skill reference without running tools."),
+            ModelEvent("done")),
+    })}
+    if model:
+        configured["local"] = OllamaProvider(model)
+
+    async def verify(row, events):
+        # General-output acceptance is only nonempty text, not a coding correctness claim.
+        return row["profile"] != "fixture" or await verify_demo(row, events)
+
+    specs = workspace.specs() if workspace else []
+    if git_executable:
+        if workspace is None:
+            raise ValueError("Git read access requires an explicit workspace")
+        from .repository import Repository
+        specs.extend(Repository(workspace, git_executable).specs())
+    return ledger, Engine(ledger, ProviderRegistry(configured), Broker(specs),
+                          verifier=verify, workspace=workspace.identity() if workspace else "")
+
+
+def require_task_workspace(ledger, task_id, workspace):
+    """Keep task commands within the selected workspace, including unbound tasks."""
+    try:
+        bound = ledger.get(task_id)["workspace"]
+    except KeyError:
+        bound = None
+    if bound != workspace:
+        raise Conflict("task is not available in the selected workspace")
+
+
+def status(ledger, task_id):
+    row = ledger.get(task_id)
+    result = {key: row[key] for key in ("id", "state", "turns", "profile")}
+    events = ledger.events(task_id)
+    if row["state"] == "WAITING_APPROVAL":
+        call = next(event["payload"] for event in reversed(events) if event["kind"] == "tool_pending")
+        decision = ledger.decision(task_id,call["operation"])
+        if decision == "pending":
+            result["approval"] = call
+        else:
+            result["approval_state"] = decision
+    if row["state"] == "FAILED":
+        result["failure"] = next((event["payload"]["code"] for event in reversed(events)
+                                  if event["kind"] == "failure"), "")
+    if row["state"] == "COMPLETE":
+        result["answer"] = next(event["payload"]["content"] for event in reversed(events) if event["kind"] == "assistant")
+    return result
+
+
+def run_recurrence(args, workspace):
+    from .recurring import Recurrence, open_postgres_state, open_private_state, work_once
+    if workspace is None or args.local_model or args.git_read:
+        raise ValueError("recurring needs an explicit workspace without model or Git options")
+    action = args.recurring_action
+    if action == "create" and not args.approve_fixture:
+        raise ValueError("explicit approval of this fixed fixture is required")
+
+    def execute(state):
+        repeat = Recurrence(state, workspace.identity())
+        if action == "create":
+            return repeat.add(args.starts, args.stops, args.interval, approve_fixture=args.approve_fixture)
+        if action == "inspect":
+            return repeat.inspect(args.schedule_id)
+        if action == "tick":
+            return repeat.tick(args.schedule_id)
+        if action == "work-once":
+            return asyncio.run(work_once(repeat.state, repeat.workspace))
+        return repeat.change(args.schedule_id, action)
+
+    if args.postgres:
+        dsn = os.environ.get("XENTECK_POSTGRES_DSN")
+        if not dsn:
+            raise ValueError("XENTECK_POSTGRES_DSN is required")
+        try:
+            import psycopg
+        except ImportError:
+            raise ValueError("install the PostgreSQL extra for recurring schedules") from None
+        try:
+            return execute(open_postgres_state(dsn))
+        except psycopg.Error:
+            raise ValueError("local PostgreSQL state is unavailable or invalid") from None
+    return execute(open_private_state(args.db, workspace.root))
+
+
+def main(argv=None):
+    os.umask(0o077)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "plugins":
+        from .plugin_store import main as plugins_main
+        return plugins_main(argv[1:])
+    if argv and argv[0] == "skills":
+        from .local_skills import main as skills_main
+        return skills_main(argv[1:])
+    if argv and argv[0] == "compose-status":
+        from .compose_status import main as compose_main
+        return compose_main(argv[1:])
+    if argv and argv[0] == "connectors":
+        from .connectors import main as connectors_main
+        return connectors_main(argv[1:])
+    if argv and argv[0] == "media":
+        from .media import main as media_main
+        return media_main(argv[1:])
+    if argv and argv[0] == "host-preflight":
+        from .host_preflight import main as host_main
+        return host_main(argv[1:])
+    if argv and argv[0] == "source":
+        from .source_cli import main as source_main
+        return source_main(argv[1:])
+    if argv and argv[0] == "ci-log-diagnose":
+        from .ci_log import main as ci_log_main
+        return ci_log_main(argv[1:])
+    if argv and argv[0] == "document-capture":
+        from .document_capture import main as document_main
+        return document_main(argv[1:])
+    if argv and argv[0] == "first-run":
+        from .first_run import main as first_run_main
+        return first_run_main(argv[1:])
+    if argv and argv[0] == "release-evidence":
+        from .release_evidence import main as evidence_main
+        return evidence_main(argv[1:])
+    if argv and argv[0] == "github-fixture":
+        from .github_fixture import main as fixture_main
+        return fixture_main(argv[1:])
+    if argv and argv[0] == "git-rehearsal":
+        from .git_rehearsal import main as rehearsal_main
+        return rehearsal_main(argv[1:])
+    if argv and argv[0] == "dependency-wheel-check":
+        from .wheel_check import main as wheel_check_main
+        return wheel_check_main(argv[1:])
+    if argv and argv[0] == "dependency-lock-review":
+        from .lock_review import main as lock_review_main
+        return lock_review_main(argv[1:])
+    if argv and argv[0] == "dependency-inventory":
+        from .dependency_inventory import main as dependency_inventory_main
+        return dependency_inventory_main(argv[1:])
+    if argv and argv[0] == "dependency-rehearsal":
+        from .dependency_rehearsal import main as dependency_rehearsal_main
+        return dependency_rehearsal_main(argv[1:])
+    if argv and argv[0] == "node-tests":
+        from .node_tests import main as node_tests_main
+        return node_tests_main(argv[1:])
+    if argv and argv[0] == "powershell-rehearsal":
+        from .powershell_rehearsal import main as powershell_main
+        return powershell_main(argv[1:])
+    if argv and argv[0] == "project-tests":
+        from .project_tests import main as project_tests_main
+        return project_tests_main(argv[1:])
+    if argv and argv[0] == "pending-review":
+        from .pending_review import main as pending_main
+        return pending_main(argv[1:])
+    if argv and argv[0] == "workflow-progress":
+        from .workflow_progress import main as workflow_progress_main
+        return workflow_progress_main(argv[1:])
+    if argv and argv[0] == "workflow-preview":
+        from .workflow_preview import main as workflow_preview_main
+        return workflow_preview_main(argv[1:])
+    parser = argparse.ArgumentParser(
+        prog="xenteck", epilog="See also: ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-rehearsal, project-tests, release-evidence, skills, source, workflow-preview, workflow-progress.")
+    backend = parser.add_mutually_exclusive_group(required=True)
+    backend.add_argument("--db")
+    backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")
+    parser.add_argument("--workspace")
+    parser.add_argument("--git-read", action="store_true",
+                        help="Opt into scoped read-only Git for an explicitly trusted checkout")
+    parser.add_argument("--local-model", help="Use only an operator-selected, already installed Ollama model")
+    sub = parser.add_subparsers(dest="command", required=True)
+    start = sub.add_parser("start")
+    start.add_argument("prompt")
+    start.add_argument("--allow-file-write", action="store_true")
+    start.add_argument("--require-live-review", action="store_true",
+                       help="Require signed human proof for approval-gated actions")
+    start.add_argument("--memory-scope", help="Explicitly allow relevant memory from one private scope")
+    start.add_argument("--project-guidance", metavar="DIRECTORY", help="Select reviewed AGENTS.md context")
+    start.add_argument("--guidance-sha256", help="Exact fingerprint from 'xenteck source guidance'")
+    start.add_argument("--skill", metavar="SCOPE:NAME", help="Attach one reviewed Markdown skill to a simulation")
+    start.add_argument("--skill-sha256", help="Exact review fingerprint from 'xenteck skills'")
+    start.add_argument("--global-skill-root", help="Explicit private root for a global skill")
+    start.add_argument("--queue-only", action="store_true")
+    start.add_argument("--max-turns", default=8, type=int)
+    for cmd in ("resume", "status", "events", "cancel"):
+        sub.add_parser(cmd).add_argument("task_id")
+    approval = sub.add_parser("approve")
+    approval.add_argument("task_id")
+    approval.add_argument("operation")
+    approval.add_argument("decision", choices=("allow", "deny"))
+    sub.add_parser("migrate")
+    sub.add_parser("vector-init")
+    for vector_cmd in ("vector-attach", "vector-recall"):
+        vector_parser = sub.add_parser(vector_cmd)
+        vector_parser.add_argument("scope")
+        if vector_cmd == "vector-attach":
+            vector_parser.add_argument("memory_id")
+        vector_parser.add_argument("profile")
+        vector_parser.add_argument("vector", help="JSON array of numbers; synthetic or operator supplied")
+    sub.add_parser("list").add_argument(
+        "--all-workspaces", action="store_true", help="Explicit database-wide task metadata inventory")
+    add = sub.add_parser("remember")
+    add.add_argument("scope")
+    add.add_argument("source")
+    add.add_argument("content")
+    add.add_argument("--ttl-seconds", type=float)
+    find = sub.add_parser("recall")
+    find.add_argument("scope")
+    find.add_argument("term", default="", nargs="?")
+    rm = sub.add_parser("forget")
+    rm.add_argument("scope")
+    rm.add_argument("key")
+    inventory = sub.add_parser("memory-list", help="List private note metadata, without note content")
+    export = sub.add_parser("memory-export", help="Write an operator-only scope snapshot to a new private file")
+    for admin in (inventory, export):
+        admin.add_argument("scope")
+        admin.add_argument("--unbound", action="store_true", help="Select only notes without a workspace")
+    inventory.add_argument("--after", default="")
+    inventory.add_argument("--limit", type=int, default=50)
+    export.add_argument("destination")
+    plan = sub.add_parser("schedule")
+    plan.add_argument("task_id")
+    plan.add_argument("due", type=float, help="Unix epoch seconds")
+    repeat = sub.add_parser("recurring", help="Manage an explicitly approved local fixture schedule")
+    recurring = repeat.add_subparsers(dest="recurring_action", required=True)
+    create = recurring.add_parser("create")
+    create.add_argument("starts", type=int, help="First slot in Unix epoch seconds")
+    create.add_argument("stops", type=int, help="Exclusive expiry in Unix epoch seconds")
+    create.add_argument("interval", type=int, help="Interval in seconds")
+    create.add_argument("--approve-fixture", action="store_true")
+    for action in ("inspect", "tick", "pause", "resume", "cancel"):
+        recurring.add_parser(action).add_argument("schedule_id")
+    recurring.add_parser("work-once", help="Process one due fixed fixture for this workspace")
+    sub.add_parser("worker-once")
+    sub.add_parser("worker-run").add_argument("--poll-seconds", type=float, default=1.0)
+    sub.add_parser("jobs")
+    sub.add_parser("backup").add_argument("destination")
+    args = parser.parse_args(argv)
+    try:
+        workspace = Workspace(args.workspace) if args.workspace else None
+        if args.command == "list" and args.all_workspaces and workspace is not None:
+            raise ValueError("choose either --workspace or --all-workspaces")
+        skill = None
+        if args.command == "start" and any(
+                arg is not None for arg in (args.skill, args.skill_sha256, args.global_skill_root)):
+            if workspace is None or args.skill is None or args.skill_sha256 is None:
+                raise ValueError("reviewed skill requires a workspace, qualified ID and review SHA-256")
+            if (args.local_model is not None
+                    or args.allow_file_write or args.require_live_review or args.git_read
+                    or args.memory_scope is not None or args.project_guidance is not None
+                    or args.guidance_sha256 is not None):
+                raise ValueError("reviewed skill tasks are scope-free simulations with no other reference sources")
+            if args.global_skill_root is not None and not args.skill.startswith("global:"):
+                raise ValueError("the private global root is only used for a global skill")
+            from .skill_context import select
+            try:
+                skill = select(args.workspace, workspace.identity(), args.skill, args.skill_sha256,
+                               args.global_skill_root)
+            except OSError:
+                raise ValueError("skill root or document is missing, linked, or unavailable") from None
+        if args.command == "recurring":
+            print(json.dumps(run_recurrence(args, workspace), ensure_ascii=True))
+            return 0
+        dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
+        if args.postgres and not dsn:
+            raise ValueError("XENTECK_POSTGRES_DSN is required")
+        if args.command in {"memory-list", "memory-export"} and (workspace is None) == (not args.unbound):
+            raise ValueError("choose an explicit --workspace or --unbound, not both")
+        if args.command == "migrate" and not dsn:
+            raise ValueError("migrate requires --postgres")
+        trusted_git = shutil.which("git") if args.git_read else None
+        if args.git_read and (not workspace or not trusted_git):
+            raise ValueError("--git-read requires trusted Git and an explicit workspace")
+        ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn,
+                                       migrate=args.command == "migrate", git_executable=trusted_git)
+        if args.command in {"status", "events", "resume", "approve", "cancel"}:
+            require_task_workspace(ledger, args.task_id, engine.workspace)
+        if args.command == "migrate":
+            result = {"schema": "ready"}
+        elif args.command.startswith("vector-"):
+            from time import time
+            from .vector_memory import VectorMemory
+            vectors = VectorMemory(ledger, install=args.command == "vector-init")
+            if args.command == "vector-init":
+                result = {"vectors": "ready"}
+            elif args.command == "vector-attach":
+                result = {"attached": vectors.attach(args.scope, args.memory_id, args.profile,
+                                                     json.loads(args.vector), workspace=engine.workspace)}
+            else:
+                result = vectors.nearest(args.scope, args.profile, json.loads(args.vector),
+                                         now=time(), workspace=engine.workspace)
+        elif args.command == "list":
+            result = ledger.list(None if args.all_workspaces else engine.workspace)
+        elif args.command in {"remember", "recall", "forget", "memory-list", "memory-export", "schedule", "worker-once", "worker-run", "jobs", "backup"}:
+            state = State(ledger)
+            if args.command == "remember":
+                result = {"id": state.remember(args.scope, args.source, args.content, args.ttl_seconds,
+                                               workspace=engine.workspace)}
+            elif args.command == "recall":
+                result = state.search(args.scope, args.term, workspace=engine.workspace)
+            elif args.command == "forget":
+                result = {"deleted": state.forget(args.scope, args.key, workspace=engine.workspace)}
+            elif args.command == "memory-list":
+                result = state.inventory(args.scope, workspace=engine.workspace, after=args.after, limit=args.limit)
+            elif args.command == "memory-export":
+                from .memory_admin import export_notes
+                result = export_notes(state, args.scope, args.destination,
+                                      workspace_root=workspace.root if workspace else None,
+                                      workspace_id=engine.workspace)
+            elif args.command == "schedule":
+                result = {"job": state.schedule(args.task_id, args.due, workspace=engine.workspace)}
+            elif args.command == "jobs":
+                result = state.jobs(engine.workspace)
+            elif args.command == "backup":
+                if workspace and Path(args.destination).resolve().is_relative_to(workspace.root.resolve()):
+                    raise ValueError("backup must sit outside the tool workspace")
+                result = {"backup": state.backup(args.destination)}
+            else:
+                from .worker import once, serve
+                if args.command == "worker-run":
+                    asyncio.run(serve(state, engine, interval=args.poll_seconds,
+                                      emit=lambda event: print(json.dumps(event), flush=True)))
+                    return 0
+                result = asyncio.run(once(state, engine))
+        elif args.command == "start":
+            scopes = ["files:read"] if workspace else []
+            if args.memory_scope is not None:
+                from .reference_context import grant
+                scopes.append(grant(args.memory_scope))
+            if trusted_git:
+                scopes.append("git:read")
+            if args.allow_file_write and workspace:
+                scopes.append("files:write")
+            if args.require_live_review:
+                scopes.append(LIVE_REVIEW_SCOPE)
+            guidance = None
+            if args.project_guidance is not None or args.guidance_sha256 is not None:
+                if workspace is None or args.project_guidance is None or args.guidance_sha256 is None:
+                    raise ValueError("project guidance requires a workspace, directory and reviewed fingerprint")
+                from .project_guidance import resolve
+                guidance = resolve(workspace, args.project_guidance)
+                if args.guidance_sha256 != guidance["sha256"]:
+                    raise ValueError("project guidance changed; preview and review it again")
+            profile = SKILL_PROFILE if skill is not None else ("local" if args.local_model else "fixture")
+            task_id = ledger.create(args.prompt, profile=profile, max_turns=args.max_turns,
+                                    scopes=() if skill is not None else scopes, workspace=engine.workspace,
+                                    guidance=guidance, skill_reference=skill)
+            if not args.queue_only:
+                asyncio.run(engine.run(task_id))
+            result = status(ledger, task_id)
+        elif args.command == "events":
+            result = ledger.events(args.task_id)
+        else:
+            if args.command == "resume":
+                asyncio.run(engine.run(args.task_id))
+            elif args.command == "approve":
+                ledger.approve(args.task_id, args.operation, args.decision, f"uid:{os.getuid()}")
+            elif args.command == "cancel":
+                ledger.cancel(args.task_id)
+            result = status(ledger, args.task_id)
+        print(json.dumps(result, ensure_ascii=True))
+        return 1 if isinstance(result, dict) and result.get("state") == "FAILED" else 0
+    except sqlite3.Error:
+        parser.exit(2, "local SQLite state is unavailable or invalid\n")
+    except (Conflict, KeyError, OSError, ValueError) as exc:
+        parser.exit(2, f"{exc}\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

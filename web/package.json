@@ -1,0 +1,22 @@
+{
+  "name": "xenteck-console",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "test": "playwright test",
+    "preview:inspect": "node scripts/inspect-preview.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "vite": "7.3.8",
+    "@playwright/test": "1.65.2"
+  },
+  "overrides": {
+    "esbuild": "0.28.1"
+  }
+}

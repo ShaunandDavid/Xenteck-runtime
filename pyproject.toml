@@ -1,0 +1,29 @@
+[project]
+name = "xenteck-runtime"
+version = "0.0.1"
+description = "XenTeck independent agent runtime"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+approval = ["cryptography==51.0.0"]
+api = ["fastapi==0.141.1", "uvicorn==0.52.1"]
+test-api = ["httpx==0.28.1"]
+search = ["httpx==0.28.1"]
+mcp = ["mcp==1.29.0"]
+postgres = ["psycopg[binary]==3.3.9"]
+test-postgres = ["pgserver==0.1.4"]
+tui = ["textual==8.2.8"]
+
+[project.scripts]
+xenteck = "xenteck.cli:main"
+
+[build-system]
+requires = ["setuptools==84.2.1", "wheel==0.48.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+xenteck = ["coding_cases.json"]

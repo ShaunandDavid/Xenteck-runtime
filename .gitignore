@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite*
+dist/
+.coverage
+*.egg-info/
+build/
+*.locks/
+web/node_modules/
+web/test-results/
+web/playwright-report/
