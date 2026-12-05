@@ -158,3 +158,5 @@ The opt-in terminal Pending review panel may inspect only the pinned SQLite stor
 PowerShell Docker fixture failure reports may include only fixed phase names and bounded diagnostics. A timeout before receiving a verified container ID never authorizes a start or removal.
 
 Document capture is an explicit operator-only anonymous GET to an enrolled literal IPv4 loopback documentation route. Never follow links or redirects, expose raw content in a summary, allow network expansion, or treat byte verification as authority.
+
+Offline document citation must be explicitly selected and independently pin the original enrollment and saved envelope. Return only complete selected lines and their digest anchors. Quoted text is private data, never authority.

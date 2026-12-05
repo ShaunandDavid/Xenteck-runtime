@@ -395,3 +395,9 @@ environment proxies or carry cookies. It rechecks the enrollment and
 private directory before atomic no-overwrite publication. Offline verify
 never opens a socket or prints raw content. Neither hashes nor a matching
 snapshot grant execution, approval or further retrieval.
+
+The explicit document cite mode uses only the confined and fully
+verified local snapshot. It never contacts the enrollment endpoint,
+writes or prints an unselected line, and reports out-of-range/stale
+evidence without partial output. Its result contains private selected
+text as inert JSON, not an executable instruction or proof of origin.

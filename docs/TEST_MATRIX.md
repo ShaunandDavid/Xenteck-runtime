@@ -712,3 +712,13 @@ stale pins, inode and destination races, links and tampered envelopes.
 Offline verify runs the actual CLI under an audit hook refusing network,
 subprocesses and writes. Verify the independent real socket marker on
 the exact draft before crediting CI.
+
+**Local document capture:** exact 47520591869 passed all five jobs and
+all seven focused cases, including the independent actual loopback
+marker in job 145675852162.
+
+**Offline document citation:** four tests prove exact CRLF, LF, blank,
+EOF and UTF-8 bytes, strict one-based limits, refusal of incomplete
+ranges and overlong lines, stale/tampered/linked files, and actual
+separate CLI operation under an audit hook forbidding sockets, writes
+and subprocesses. Verify the exact draft results and guard marker next.

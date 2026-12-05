@@ -2,6 +2,8 @@
 import argparse
 import asyncio
 from hashlib import sha256
+from io import BytesIO
+from itertools import islice
 import json
 import os
 import re
@@ -14,6 +16,10 @@ from .openapi_connector import DIGEST, ORIGIN, _read_json
 _MAX_TEXT = 32_768
 _MAX_SOURCE = 1024
 _MAX_SNAPSHOT = 6 * _MAX_TEXT + 1024
+_MAX_CITE_LINES = 6
+_MAX_CITE_LINE_BYTES = 1024
+_MAX_CITE_OUTPUT_BYTES = 5120
+_LINE = re.compile(r"[1-9][0-9]{0,4}", re.ASCII)
 _ROUTE = re.compile(r"/docs/(?:[A-Za-z0-9_-]{1,30}/){0,5}[A-Za-z0-9_-]{1,40}(?:\.txt)?", re.ASCII)
 _BASENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.json", re.ASCII)
 _MEDIA = re.compile(r"text/plain(?:\s*;\s*charset\s*=\s*(?:utf-8|\"utf-8\"))?", re.IGNORECASE | re.ASCII)
@@ -180,7 +186,7 @@ async def capture(evidence_root, source, snapshot, source_pin, *, _transport=Non
     return _report("captured_private_document", source_pin, body_pin, saved, len(body))
 
 
-def verify(evidence_root, source, snapshot, source_pin, snapshot_pin):
+def _verified(evidence_root, source, snapshot, source_pin, snapshot_pin):
     _select(source, snapshot, source_pin)
     if not _is_digest(snapshot_pin):
         raise ValueError("select an exact snapshot digest")
@@ -207,7 +213,50 @@ def verify(evidence_root, source, snapshot, source_pin, snapshot_pin):
             _stable_root(fd, current)
             _unchanged(current, source, config_stamp)
             _unchanged(current, snapshot, snapshot_stamp)
-    return _report("verified_private_document", source_pin, body_pin, saved, len(body))
+    return _report("verified_private_document", source_pin, body_pin, saved, len(body)), body
+
+
+def verify(evidence_root, source, snapshot, source_pin, snapshot_pin):
+    report, _ = _verified(evidence_root, source, snapshot, source_pin, snapshot_pin)
+    return report
+
+
+def _line_range(first, last):
+    if not isinstance(first, str) or not _LINE.fullmatch(first):
+        raise ValueError("select an exact positive line number")
+    if last is None:
+        last = first
+    if not isinstance(last, str) or not _LINE.fullmatch(last):
+        raise ValueError("select an exact positive last line number")
+    begin, finish = int(first), int(last)
+    if not 1 <= finish - begin + 1 <= _MAX_CITE_LINES:
+        raise ValueError("select an ordered span of at most six lines")
+    return begin, finish
+
+
+def cite(evidence_root, source, snapshot, source_pin, snapshot_pin, first, last=None):
+    begin, finish = _line_range(first, last)
+    report, body = _verified(evidence_root, source, snapshot, source_pin, snapshot_pin)
+    selected = []
+    for number, raw in enumerate(islice(BytesIO(body), begin - 1, finish), start=begin):
+        if len(raw) > _MAX_CITE_LINE_BYTES:
+            raise CaptureUnavailable("complete selected document line is too large")
+        if raw.endswith(b"\r\n"):
+            content, ending = raw[:-2], "crlf"
+        elif raw.endswith(b"\n"):
+            content, ending = raw[:-1], "lf"
+        else:
+            content, ending = raw, "eof"
+        if b"\r" in content:
+            raise CaptureUnavailable("selected line has an unsupported standalone carriage return")
+        selected.append({"line": number, "text": content.decode("utf-8", errors="strict"), "ending": ending,
+                         "line_sha256": _digest(raw)})
+    if len(selected) != finish - begin + 1:
+        raise CaptureUnavailable("requested complete line range is not present")
+    result = report | {"status": "cited_private_document", "lines": selected}
+    if len(json.dumps(result, ensure_ascii=True, sort_keys=True).encode("ascii")) > _MAX_CITE_OUTPUT_BYTES:
+        raise CaptureUnavailable("complete selected document range exceeds output limit")
+    return result
 
 
 class _QuietParser(argparse.ArgumentParser):
@@ -217,19 +266,27 @@ class _QuietParser(argparse.ArgumentParser):
 
 def main(argv=None):
     parser = _QuietParser(prog="xenteck document-capture", description=__doc__, allow_abbrev=False)
-    parser.add_argument("mode", choices=("capture", "verify"))
+    parser.add_argument("mode", choices=("capture", "verify", "cite"))
     parser.add_argument("--evidence-root", required=True, help="Existing private absolute operator directory")
     parser.add_argument("--source", required=True, help="Enrolled source JSON basename")
     parser.add_argument("--snapshot", required=True, help="Private snapshot JSON basename")
     parser.add_argument("--expect-source-sha256", required=True)
-    parser.add_argument("--expect-snapshot-sha256", help="Required for offline verify only")
+    parser.add_argument("--expect-snapshot-sha256", help="Required for offline verify or cite")
+    parser.add_argument("--line", help="First exact one-based document line, for cite only")
+    parser.add_argument("--end-line", help="Optional inclusive last line, for cite only")
     args = parser.parse_args(argv)
-    if (args.mode == "verify") != (args.expect_snapshot_sha256 is not None):
-        parser.error("snapshot pin required for verify only")
+    if (args.mode != "capture") != (args.expect_snapshot_sha256 is not None):
+        parser.error("snapshot pin required for offline modes only")
+    if (args.mode == "cite") != (args.line is not None) or (args.mode != "cite" and args.end_line is not None):
+        parser.error("explicit line selection is required for cite only")
     inputs = (args.evidence_root, args.source, args.snapshot, args.expect_source_sha256)
     try:
-        result = (asyncio.run(capture(*inputs)) if args.mode == "capture"
-                  else verify(*inputs, args.expect_snapshot_sha256))
+        if args.mode == "capture":
+            result = asyncio.run(capture(*inputs))
+        elif args.mode == "verify":
+            result = verify(*inputs, args.expect_snapshot_sha256)
+        else:
+            result = cite(*inputs, args.expect_snapshot_sha256, args.line, args.end_line)
     except StaleCapture:
         print('{"status":"stale_document_evidence"}')
         return 3

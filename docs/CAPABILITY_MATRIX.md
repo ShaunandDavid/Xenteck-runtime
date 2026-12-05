@@ -148,3 +148,11 @@ installation.
   hash, no-overwrite private capture and a separate offline recheck.
   A real bounded socket witness passed locally; exact draft CI is
   pending. No public URL fetch, browser download, or agent tool is added.
+
+- **Integration-tested bounded local document capture:** exact push
+  47520591869 passed all five jobs and verified the real anonymous
+  socket command, refusal and offline byte custody.
+- **Fixture-tested exact offline citation:** operator selects up to
+  six complete local lines against independent snapshot and source
+  digests. No public fetch, link resolution or agent tool; exact CI
+  is pending.

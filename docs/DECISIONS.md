@@ -492,3 +492,11 @@ with origin metadata represented by its digest. Link it into the
 explicit private directory without replacing an existing file. An
 independent offline read can compare the source, body and snapshot
 digests, not authenticate the origin or authorize another request.
+
+### Deliberately quote exact lines without a second fetch
+
+Use a separate offline cite mode and hand it the bytes returned by
+the existing custody verifier. Split on LF, distinguish CRLF without
+conflating it with EOF, and hash the original full line including
+any terminator. Bound selected complete lines and the escaped output;
+never clip a line, render links, or treat a quote as authority.

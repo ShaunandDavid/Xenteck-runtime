@@ -298,3 +298,7 @@ All six terminal pending review tests passed on exact push 47517046676. Its sepa
 ## Bounded local document capture
 
 Exact push 47518458641 confirmed both real PowerShell witnesses and all six terminal panel cases. This draft adds pinned anonymous local document retrieval with an inert private snapshot and separate read-only offline verification. Seven focused tests include the actual loopback CLI. Verify the exact real CI marker; public endpoints, agent integration and release authority are unchanged.
+
+## Explicit offline document citation
+
+Exact 47520591869 passed all five jobs and the actual local anonymous document capture witness. This draft adds a separate deliberate offline line citation mode with exact source/snapshot and per-line raw-byte hashes. Four local tests and an actual guarded CLI passed; confirm the exact draft result. No public fetch or agent authority.

@@ -225,3 +225,11 @@ saved bytes offline, change `capture` to `verify` and supply
 `--expect-snapshot-sha256` with the captured digest. The JSON file
 contains the private text; command output contains only status, digests
 and byte count. Treat the text as untrusted and keep the file private.
+
+To quote from the verified snapshot without fetching again, use
+`document-capture cite` with both pins and `--line 12`. Optionally add
+`--end-line 14` for up to six complete lines. The result contains only
+the selected text, its 1-based line numbers and hashes. Each line hash
+includes its original LF or CRLF terminator, if present. Oversized,
+unavailable or stale lines are refused rather than clipped. Keep the
+output private; capture and verify still show metadata only.
