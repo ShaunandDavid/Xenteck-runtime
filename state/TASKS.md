@@ -385,3 +385,14 @@ The console now explains one selected workflow's progress without running it,
 using the same redacted snapshot as the CLI. Confirm both actual Chromium
 cases, SQLite and native PostgreSQL API checks and existing recovery on the
 exact hosted checkpoint.
+
+### Explicit Python use lookup for CLI tasks
+
+Exact workflow progress run 47622490606 passed all five checks after a
+failed-console-only retry on the unchanged commit. Browser artifact
+15978785513 and recovery artifact 15976039210; native PostgreSQL API passed.
+
+A CLI task and its worker can now opt into an exact original directory for
+Python use metadata. Six focused cases passed locally, including simulated
+model tool calls, directory identity refusal and stale source checks.
+Verify the hosted fixture witness before extending the catalog.

@@ -282,3 +282,8 @@ Web workflow progress reads only the selected workflow in the authenticated
 server's original workspace. Request it only from Explain progress. Abort
 and clear it on refresh, scope change or lock, and keep it separate from
 task bodies, audit data, approvals and run/cancel actions.
+
+Broker Python use lookup requires an explicit CLI opt-in for the exact
+workspace directory at task creation and worker launch. Persist only its
+bound scope. Return bounded unresolved locations and source pins; refuse
+directory drift, model-supplied paths, alias resolution, and source execution.

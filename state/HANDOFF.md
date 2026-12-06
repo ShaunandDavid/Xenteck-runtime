@@ -444,3 +444,7 @@ Exact Compose run 47618568895 passed all five checks and seven actual gateway ca
 ### Responsive workflow progress
 
 Exact private Git export run 47620721258 passed all five checks and six Git transfer cases with real separate-reader evidence. Browser and recovery artifacts: 15975810366/15975038987. The new console view requests one redacted workflow snapshot explicitly, reuses the original workspace/store projection and drops stale responses. Verify both hosted Chromium cases and the SQLite and native PostgreSQL API controls.
+
+### Scoped Python use lookup
+
+Exact workflow progress run 47622490606 passed five checks on the same commit after retrying the console install failure. All twelve Chromium cases, native PostgreSQL workflow progress, browser artifact 15978785513 and recovery artifact 15976039210 verified. The next candidate adds one separately enrolled model-facing AST use lookup and six focused local tests. Verify the hosted scripted inference witness and retained workflows.

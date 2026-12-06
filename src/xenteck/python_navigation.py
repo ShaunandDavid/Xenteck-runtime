@@ -3,6 +3,7 @@ import ast
 from contextlib import closing
 from hashlib import sha256
 from keyword import iskeyword
+import os
 from unicodedata import normalize
 
 from .source_discovery import _MAX_DEPTH, _MAX_FILES, _Scan, _directory, _walk_files
@@ -100,7 +101,12 @@ def _use_sites(tree, name):
     return sorted(sites)
 
 
-async def python_uses(workspace, directory, name):
+def _directory_identity(fd):
+    meta = os.fstat(fd)
+    return meta.st_dev, meta.st_ino
+
+
+async def python_uses(workspace, directory, name, *, expected_directory=None):
     if not isinstance(name, str) or len(name) > 100 or not name.isidentifier():
         raise ValueError("supply one Python identifier")
     name = normalize("NFKC", name)
@@ -109,6 +115,8 @@ async def python_uses(workspace, directory, name):
     scan = _Scan("candidates", analysis="unresolved_ast_uses", skipped_unparseable=False)
     remaining = _MAX_FILES
     with _directory(workspace, directory) as (fd, base), closing(_walk_files(scan, fd, base)) as paths:
+        if expected_directory is not None and _directory_identity(fd) != expected_directory:
+            raise ValueError("selected Python directory changed")
         for parent, filename, path in paths:
             if not filename.endswith((".py", ".pyi")):
                 continue

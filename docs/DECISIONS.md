@@ -805,3 +805,11 @@ Use the existing bounded CLI projection through an authenticated GET tied to
 the server's configured original graph root and store. Keep scheduling and
 authorization separate; the web client requests progress explicitly, does
 not poll it, and drops the snapshot when its scope changes.
+
+### Opt into one Python-use directory at both broker boundaries
+
+Do not add Python use lookup to the ordinary file-read catalog. Persist a
+scope derived from the explicit workspace and original directory identity,
+then require a matching launch selection. Reuse the bounded AST navigation
+path and its normal digest-pinned lines. The model may name an identifier but
+cannot name the directory, run code or infer a resolved symbol.

@@ -288,3 +288,12 @@ installation.
   prerequisites, eligibility and approval pauses. Real phone-width Chromium
   observes unchanged state and discards stale snapshots. Native PostgreSQL
   API evidence awaits hosted CI. No authority or physical-device claim.
+
+- **Integration-tested web workflow progress:** exact 47622490606 passed
+  all five checks after retrying only the installer-failed console.
+  Both new real browser tests and native PostgreSQL passed.
+- **Fixture-tested locally: opt-in brokered Python use candidates.** Scripted
+  inference observes unresolved locations and source pins in an explicitly
+  selected original directory; no additional source text or authority is granted
+  by ordinary file reads. Hosted evidence pending. No alias resolution,
+  language server or real-model capability is claimed.

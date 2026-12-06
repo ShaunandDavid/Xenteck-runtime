@@ -444,3 +444,7 @@ Allow one explicitly pinned review to be exported as a self-contained disconnect
 ### Explicit workflow progress in the operator console
 
 Show blocked, eligible or paused node reasons in the responsive authenticated console from the same read-only bound projection as the workflow CLI. Require a deliberate inspection, clear on refresh, workflow change or lock, and keep it separate from execution, approvals and delivery of audit bodies.
+
+### Opt-in Python use lookup in CLI coding tasks
+
+Offer the bounded parse-only Python reference view to tasks only with explicitly matched operator selection of the original directory and a corresponding persisted scope. The model supplies an identifier; returned locations are unresolved and source pins permit a separate stale-checked read.

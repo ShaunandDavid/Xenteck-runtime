@@ -37,7 +37,13 @@ async def verify_demo(row, events):
 
 
 
-def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False, git_executable=None):
+def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
+                  git_executable=None, python_uses_directory=None):
+    # Validate explicit local tool enrollment before opening or creating state.
+    use_spec = None
+    if python_uses_directory is not None:
+        from .python_use_tool import selected_use_spec
+        use_spec = selected_use_spec(workspace, python_uses_directory)
     if postgres_dsn:
         from .postgres import PostgresLedger
         ledger = PostgresLedger(postgres_dsn, migrate=migrate)
@@ -59,6 +65,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         return row["profile"] != "fixture" or await verify_demo(row, events)
 
     specs = workspace.specs() if workspace else []
+    if use_spec is not None:
+        specs.append(use_spec)
     if git_executable:
         if workspace is None:
             raise ValueError("Git read access requires an explicit workspace")
@@ -233,6 +241,8 @@ def main(argv=None):
                           help="Select a pinned private workspace for existing tasks")
     parser.add_argument("--git-read", action="store_true",
                         help="Opt into scoped read-only Git for an explicitly trusted checkout")
+    parser.add_argument("--python-uses-directory", metavar="DIRECTORY",
+                        help="Opt into parse-only Python use lookup for one visible workspace directory")
     parser.add_argument("--local-model", help="Use only an operator-selected, already installed Ollama model")
     sub = parser.add_subparsers(dest="command", required=True)
     start = sub.add_parser("start")
@@ -318,6 +328,8 @@ def main(argv=None):
             workspace = Workspace(args.workspace) if args.workspace else None
         if args.command == "list" and args.all_workspaces and workspace is not None:
             raise ValueError("choose either --workspace or --all-workspaces")
+        if args.python_uses_directory is not None and args.command not in {"start", "resume", "worker-once", "worker-run"}:
+            raise ValueError("Python use lookup is available only for starting or running workspace tasks")
         skill = None
         if args.command == "start" and any(
                 arg is not None for arg in (args.skill, args.skill_sha256, args.global_skill_root)):
@@ -325,6 +337,7 @@ def main(argv=None):
                 raise ValueError("reviewed skill requires a workspace, qualified ID and review SHA-256")
             if (args.local_model is not None
                     or args.allow_file_write or args.require_live_review or args.git_read
+                    or args.python_uses_directory is not None
                     or args.memory_scope is not None or args.project_guidance is not None
                     or args.guidance_sha256 is not None):
                 raise ValueError("reviewed skill tasks are scope-free simulations with no other reference sources")
@@ -350,7 +363,8 @@ def main(argv=None):
         if args.git_read and (not workspace or not trusted_git):
             raise ValueError("--git-read requires trusted Git and an explicit workspace")
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn,
-                                       migrate=args.command == "migrate", git_executable=trusted_git)
+                                       migrate=args.command == "migrate", git_executable=trusted_git,
+                                       python_uses_directory=args.python_uses_directory)
         if args.command in {"status", "events", "resume", "approve", "cancel"}:
             require_task_workspace(ledger, args.task_id, engine.workspace)
         if args.command == "migrate":
@@ -407,6 +421,9 @@ def main(argv=None):
                 scopes.append(grant(args.memory_scope))
             if trusted_git:
                 scopes.append("git:read")
+            if args.python_uses_directory is not None:
+                from .python_use_tool import NAME
+                scopes.append(engine.broker.specs[NAME].scope)
             if args.allow_file_write and workspace:
                 scopes.append("files:write")
             if args.require_live_review:

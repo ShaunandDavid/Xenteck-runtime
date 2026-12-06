@@ -1024,3 +1024,11 @@ Two real Chromium cases check an actual pending approval and unmet dependency,
 no implicit progress requests, user refresh and reviewed mutation boundaries,
 discarding delayed results, malformed response refusal, and session expiry.
 Phone-width Chromium is not a physical mobile device test.
+
+## Explicit brokered Python use lookup
+
+Six focused cases exercise real scripted inference, broker scope and catalog
+checks, persisted CLI opt-in, wrong directory and path injection denial,
+protected and linked source exclusion, directory replacement before and
+after parsing, and digest refusal after source-line drift. Three existing
+Python navigation cases retain the existing declaration and import behavior.

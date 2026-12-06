@@ -656,3 +656,11 @@ original graph directory identity. Its no-store response is a bounded
 read-only projection without task IDs, prompts, approval or audit material.
 The web view starts only on explicit inspection and aborts and discards
 obsolete requests without storing them or altering scheduling state.
+
+The optional CLI model-facing Python use lookup requires both a task scope
+and a matching operator-configured workspace directory. No model path
+argument is accepted. The directory descriptor must match before parsing
+and the original workspace and directory are checked again before results.
+Only bounded unresolved location metadata and file content hashes are
+returned. Ordinary file-read grants, replaced directories, the web API and
+workflow tools do not get this capability implicitly.

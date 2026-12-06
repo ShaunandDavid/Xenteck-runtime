@@ -327,3 +327,30 @@ files. A graph stopped by either limit is marked truncated, with the
 reason on each unvisited candidate. Inspect the per-file parse status
 before using the graph: a syntax-error node has no known outgoing edges.
 This is not the language runtime's resolution order or a complete graph.
+
+## Enable Python use lookup for one CLI task
+
+An operator can opt a CLI task into `python.uses` for one visible workspace
+directory. The model supplies one exact identifier, not a path. For example,
+create a queued task and launch a worker with the same directory selection:
+
+```sh
+uv run --locked xenteck --db "$private_db" --workspace "$workspace" \
+  --python-uses-directory src start "Find where price is read or called" --queue-only
+uv run --locked xenteck --db "$private_db" --workspace "$workspace" \
+  --python-uses-directory src worker-once
+```
+
+This enables a tool for the selected provider; the standard demo provider's
+responses are still fixed and do not use it automatically. The provider can
+ask for unresolved Python name and attribute read/call candidates from
+bounded `.py` and `.pyi` scans. Results contain paths, lines, byte columns
+and source SHA-256 pins, not source text. A separate, already allowed
+`file.line` call can open a line only if its source pin is still current.
+
+The stored scope matches the same workspace and original directory identity.
+A worker that omits the option, selects another directory, or finds a
+same-path replacement does not silently inherit the tool. Directory links,
+protected paths and linked source files are not inspected. The lookup does
+not import, evaluate, or resolve names or aliases, and never inspects other
+languages. The web and workflow broker catalogs are unchanged.
