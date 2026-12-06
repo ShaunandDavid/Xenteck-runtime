@@ -541,3 +541,12 @@ sixteen pinned files replace subtree enumeration for large flat packages.
 An explicitly selected test outside the import root can join the local
 impact trail through an absolute import. No inferred package context,
 whole-project coverage or test execution. [Example](CODING.md#pin-a-few-files-in-a-large-package)
+
+### Restore a disposable Compose project's control-state volume
+
+**Implemented; hosted Docker qualification required.** The smoke drill
+takes a real SQLite online backup at a pending review and uses a new
+named state volume while retaining the workspace and workflows volumes.
+The binary-transfer path is **integration-tested locally** against real
+SQLite WAL, stale marker, corrupt copy, changed workspace and nonempty
+destination controls. This does not implement host or volume migration.

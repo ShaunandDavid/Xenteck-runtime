@@ -696,3 +696,12 @@ Exact push 47705162099 passed all five jobs and six dedicated reverse
 impact tests. Add optional pinned file selection, support an explicitly
 chosen test outside the import root, preserve the existing subtree review
 and verify both actual guarded CLI witnesses.
+
+### Rehearse recovery into a fresh Compose control-state volume
+
+Exact push 47707966975 passed all five jobs and ten Python impact cases.
+Extend the existing Compose smoke exercise with a generated online
+SQLite checkpoint, a separate empty state volume and an actual
+authenticated restore/approve/resume sequence without modifying the
+original ledger. SQLite portable tests verify bytes, WAL and refusal;
+require the independent hosted Docker witness for the full drill.

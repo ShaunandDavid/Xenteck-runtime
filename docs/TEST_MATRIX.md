@@ -1430,3 +1430,13 @@ malformed or excess inputs, and drift in an unrelated selected file.
 A real CLI audit guard rejects directory enumeration, writes, networking,
 subprocesses and project imports while tracing pinned source to test.
 The six existing reverse and twelve forward tests are retained.
+
+### Compose fresh-volume recovery drill
+
+Three portable SQLite tests cover committed WAL data while a reader holds
+an older view, a source-only late marker, exact staging and refusal of
+damaged, malformed, oversized, relocated or existing targets. Dedicated
+hosted evidence must additionally show a new Docker state volume, the
+same workspace volume, an exact pending review, one consumed approval,
+verified edit, unchanged source ledger and cleanup of all four volumes.
+The portable checks do not substitute for a Docker run.

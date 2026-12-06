@@ -924,3 +924,13 @@ It accepts only a bounded list of separately pinned, visible workspace
 files and validates every selected source without following links. The
 target and conventional import probes remain bound to one import root.
 It infers no package context outside that root and grants no authority.
+
+### Synthetic Compose checkpoint transfer
+
+Only the disposable smoke script feeds generated SQLite bytes to the
+fixed container helper. Backup reads the active source through SQLite's
+online backup API. A bounded digest-pinned pipe is staged into an empty
+separate state volume; no current volume is overwritten and no relative
+workspace path is rebound. The original pending review cannot be
+interpreted as permission to replay the edit after the shared workspace
+has changed. Never pass operator backups or a real deployment to this drill.

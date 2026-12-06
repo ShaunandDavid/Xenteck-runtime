@@ -16,6 +16,34 @@ The console is local at `http://127.0.0.1:8765/console/`. Supply the token in th
 
 The CI smoke fixture uses a disposable project and tests boot, auth, console serving and an approval-paused simulated task completing after a container is recreated. A fresh workspace volume is seeded with a harmless fixture input; existing volumes are not reset. Pin base image digests and test off-host backups, optional PostgreSQL deployment, private remote access/TLS and disaster recovery separately before a release.
 
+## Rehearse checkpoint recovery into a fresh Compose state volume
+
+On a dedicated test host with a trusted local Docker and Compose, run from
+this checkout:
+
+```sh
+bash scripts/compose_smoke.sh
+```
+
+The smoke run creates a randomly named, disposable Compose project on
+loopback port 18876 and reserves a separate fresh recovery volume. It
+pauses a generated task, captures a SQLite online backup, and adds a
+later marker only to the original ledger. The offline loader refuses a
+damaged copy, then stages the exact SHA-256-pinned backup while the source
+service is stopped. The restored service runs against the **same workspace
+and workflow volumes**; the recovery changes only the control-state volume.
+See [Docker's named-volume behavior](https://docs.docker.com/engine/storage/volumes/).
+
+The loopback client checks the exact pending card, proves the late marker
+is absent from the restored ledger, and approves and resumes the generated
+edit once. It verifies the result bytes and consumed approval, then reopens
+the original ledger without resuming it. The source still shows the
+pending card and late marker. The drill checks removal of all four fixture
+volumes. It accepts no production backup, prints no backup bytes or token,
+and is not a procedure for copying a workspace, recovering an entire
+host, or reinstating a production approval. Do not run it against a daemon
+that handles live deployment state.
+
 ## Check a disposable rehearsal host before running the browser
 
 From a trusted XenTeck checkout, in Linux or inside WSL2, run:

@@ -584,3 +584,7 @@ Let an operator choose one pinned local target and a bounded subtree. Identify d
 ### Exact source selections for large Python packages
 
 Let an operator replace a subtree scan with a small, individually pinned source and test selection. Trace only independently supplied files, resolve external-to-root script imports conservatively and refuse stale selections.
+
+### Fresh Compose state-volume recovery drill
+
+Restore one generated SQLite checkpoint into an empty named state volume while retaining the generated workspace identity. Verify exact pending review and separate source state, stage with pin and corruption controls, and require real hosted Compose evidence. Do not treat it as production host recovery.

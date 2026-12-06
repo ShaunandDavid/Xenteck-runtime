@@ -584,3 +584,7 @@ Exact push 47702658179 passed all five jobs, including twelve SQLite backup comp
 ### Explicit Python impact review without directory enumeration
 
 Exact push 47705162099 passed all five jobs and all six reverse impact tests. Exact metadata/browser/restart artifacts: 16011351775/16010872663/16011301324. Added explicit path and digest selection. A guarded CLI followed an absolute import from a test outside the import root and an ordinary relative import inside it. The actual checkout also reported one direct SQLite consumer and its indirect test. Verify both exact hosted impact witnesses.
+
+### Synthetic Compose state-volume recovery
+
+Exact push 47707966975 passed all five jobs and all ten Python impact tests. Exact metadata/browser/restart artifacts: 16012777059/16011539844/16012417884. Added the fresh Compose volume recovery drill and three local SQLite transfer tests, with 21 focused passes across checkpoint and restart. Local Docker is absent; verify the required real hosted deployment witness and do not claim host migration.

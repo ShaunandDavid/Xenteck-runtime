@@ -437,3 +437,7 @@ proof that a change is safe or unused.
 An explicit Python impact review is not a directory scan: keep the
 operator's exact pinned source/test selection and do not guess package
 context for a file outside the selected import root.
+
+Keep Compose checkpoint recovery on the generated smoke project and its
+new recovery volume. Do not accept operator backup bytes or rebind a
+workspace; never resume the pending review in the retained source ledger.

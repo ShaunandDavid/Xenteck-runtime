@@ -1100,3 +1100,11 @@ Bind each operator-selected source or test file independently to its
 expected digest. Do not expand the selection or infer a relative package
 context outside the import root. Preserve the scan option and its existing
 results. Reordering the same explicit file list must not change the review.
+
+### Recover a stopped disposable Compose service without replacing its source ledger
+
+Transfer one exact known synthetic checkpoint into a distinct empty
+state volume. Retain the workspace identity and control with a late
+source-only marker. Compare the review card before approving it in the
+restored instance; reopen the original read-only at the API action level
+and never replay its pending review. Clean up only generated volumes.
