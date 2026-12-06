@@ -124,6 +124,27 @@ def inspect(key, label, workspaces, db_path):
     }
 
 
+
+def bound_inspector(workspaces, db_path):
+    """Bind the operator's original root and private SQLite store for repeated use."""
+    root, path = _path(workspaces), _path(db_path)
+    if path.is_relative_to(root):
+        raise ValueError("workflow store must be outside the workspace root")
+    original = directory_stamp(root), directory_stamp(path.parent, private=True), file_stamp(path)
+
+    def check():
+        current = directory_stamp(root), directory_stamp(path.parent, private=True), file_stamp(path)
+        if current != original:
+            raise ValueError("the configured workflow root or store changed")
+
+    def observe(key, label):
+        check()
+        result = inspect(key, label, root, path)
+        check()
+        return result
+
+    return observe
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="xenteck workflow-handoff", description=__doc__)
     parser.add_argument("workflow")

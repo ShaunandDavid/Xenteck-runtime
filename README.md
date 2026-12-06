@@ -163,7 +163,7 @@ The [curated MCP client](docs/MCP.md#enrolled-reference-discovery-on-paginated-p
 
 [Explain saved workflow progress](docs/WORKFLOWS.md#explain-what-a-saved-workflow-is-waiting-for) without starting tasks or changing their state.
 
-The [terminal Workflows tab](docs/TERMINAL.md#inspect-saved-workflow-progress) offers the same read-only view when explicitly enabled.
+The [terminal Workflows tab](docs/TERMINAL.md#inspect-saved-workflow-progress) offers the same read-only view when explicitly enabled. The optional [Workflow inputs tab](docs/TERMINAL.md#inspect-saved-workflow-inputs) checks one exact SQLite node’s staged handoff without running it.
 
 [Qualify one offline Python dependency](docs/SANDBOX.md#qualify-a-fixed-offline-python-wheel) in disposable Docker, without installing it on the host.
 

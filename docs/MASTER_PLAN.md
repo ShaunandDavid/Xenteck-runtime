@@ -552,3 +552,7 @@ Bound the same-path recheck for a private optional SQLite sidecar observed while
 ### Inspect saved workflow input handoffs without execution
 
 Provide one standalone read-only SQLite operator view that binds a workflow and node to their original directories. Reconcile staged input bytes against exact direct predecessor artifacts and report bounded metadata only. The view never seeds, resumes, or authorizes a worker.
+
+### Terminal workflow input handoff review
+
+Offer an opt-in Textual view over the exact saved SQLite handoff. The operator must choose an exact workflow and node and explicitly inspect, with no automatic observation or action. Compare bounded predecessor input metadata and reject a replaced store or late selection result.

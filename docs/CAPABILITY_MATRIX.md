@@ -494,3 +494,8 @@ node’s staged inputs against the exact saved direct predecessor
 artifacts without starting a worker. Reports digests, sizes and
 matched/absent observations; refuses inconsistent or replaced inputs
 and emits no artifact text. No live integration or cross-host import.
+
+Workflow input review in the Textual cockpit is fixture-tested locally
+against an existing SQLite workflow using explicit keyboard checks before
+and after staging. This covers the exact reviewed input handoff only, not
+cross-device, independently verified or PostgreSQL input review.

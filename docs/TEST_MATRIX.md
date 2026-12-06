@@ -1371,3 +1371,9 @@ predecessor outputs, absent-before-staging and exact-after-staging,
 changed/missing/unknown or linked files, foreign/copied scope, unprivate
 store, and late stored or directory changes. A dedicated hosted
 witness checks that inspection did not seed or run a node.
+
+### Terminal workflow input review
+Four real Textual/SQLite cases cover explicit keyboard verification before
+and after staging, tamper refusal without repair, invalidated tab/selection
+results, store replacement and startup controls. Dedicated hosted CI
+requires the before/after witness; the five existing CLI cases are retained.

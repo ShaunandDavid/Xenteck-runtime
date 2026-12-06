@@ -1038,3 +1038,11 @@ direct predecessor artifact records and compare them against the
 original confined inputs directory. Independently reobserve the saved
 rows and staged bytes, then return only metadata. Do not invoke the
 worker’s repair or write operations, or infer authorization.
+
+### Keep terminal workflow handoff review explicit
+
+Use the same independent read-only SQLite verifier as the standalone CLI.
+Bind the selected store and graph root at setup, and require a complete ID
+and node label plus a separate operator action. Report only bounded input
+metadata and invalidate results on selection changes. Do not add inference,
+an approval path or automatic observation.

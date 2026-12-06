@@ -32,7 +32,8 @@ from .state import State
 from .tool_activity import activity_text
 from .tui_history import TaskHistoryPanel
 from .workspace import Workspace
-from .workflow_panel import WorkflowProgressPanel, workflow_observer
+from .workflow_handoff import bound_inspector
+from .workflow_panel import WorkflowHandoffPanel, WorkflowProgressPanel, workflow_observer
 
 
 def _json(value):
@@ -392,13 +393,14 @@ class Cockpit(App[None]):
     """
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
                  receipt_store=None, observe_workflow=None, observe_pending=None, repository=None,
-                 test_recipe=None, show_repository_text=False, pty_history=None):
+                 test_recipe=None, show_repository_text=False, pty_history=None, observe_handoff=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
         self.require_live_review = require_live_review
         self.receipt_store = Path(receipt_store) if receipt_store is not None else None
         self.observe_workflow = observe_workflow
+        self.observe_handoff = observe_handoff
         self.observe_pending = observe_pending
         if repository is not None and (repository.root != workspace.root or repository.identity != engine.workspace):
             raise ValueError("Repository view requires the original cockpit workspace")
@@ -448,6 +450,9 @@ class Cockpit(App[None]):
                 if self.observe_workflow is not None:
                     with TabPane("Workflows", id="workflow-tab"):
                         yield WorkflowProgressPanel(self.observe_workflow)
+                if self.observe_handoff is not None:
+                    with TabPane("Workflow inputs", id="handoff-tab"):
+                        yield WorkflowHandoffPanel(self.observe_handoff)
                 if self.observe_pending is not None:
                     with TabPane("Pending review", id="pending-tab"):
                         yield PendingReviewPanel(self.observe_pending)
@@ -736,6 +741,9 @@ class Cockpit(App[None]):
         self._clear_recipe()
         self._clear_pty_history()
         self._clear_repository_text()
+        if event.pane.id != "handoff-tab":
+            for panel in self.query(WorkflowHandoffPanel):
+                panel.clear_selection()
         if event.pane.id != "source-tab":
             self._clear_source_trace()
         if event.pane.id != "receipt-search-tab":
@@ -816,6 +824,8 @@ def main(argv=None):
     parser.add_argument("--require-live-review", action="store_true", help="Require signed review for new tasks")
     parser.add_argument("--receipt-store", help="Opt into offline test receipts from an absolute private directory")
     parser.add_argument("--workflow-root", help="Opt into progress for an existing original graph root")
+    parser.add_argument("--show-workflow-handoff", action="store_true",
+                        help="Opt into explicit workflow input review for an existing private SQLite store")
     parser.add_argument("--show-pending-review", action="store_true",
                         help="Opt into explicit pending review observations for an existing private SQLite store")
     parser.add_argument("--show-repository", action="store_true",
@@ -827,6 +837,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.show_repository_text and not args.show_repository:
         parser.error("--show-repository-text requires --show-repository")
+    if args.show_workflow_handoff and (args.postgres or args.workflow_root is None):
+        parser.error("--show-workflow-handoff requires --workflow-root and an existing private --db")
     if args.show_pending_review and args.postgres:
         parser.error("--show-pending-review currently requires an existing SQLite store")
     try:
@@ -836,6 +848,7 @@ def main(argv=None):
             raise ValueError("XENTECK_POSTGRES_DSN is required")
         observe = (workflow_observer(args.workflow_root, db_path=args.db, postgres_dsn=dsn)
                    if args.workflow_root is not None else None)
+        inspect_handoff = (bound_inspector(args.workflow_root, args.db) if args.show_workflow_handoff else None)
         inspect_pending = (pending_observer(workspace, db_path=args.db) if args.show_pending_review else None)
         git = shutil.which("git") if args.show_repository else None
         if args.show_repository and not git:
@@ -846,7 +859,7 @@ def main(argv=None):
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
                 test_recipe=args.test_recipe, show_repository_text=args.show_repository_text,
-                pty_history=args.pty_history).run()
+                pty_history=args.pty_history, observe_handoff=inspect_handoff).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

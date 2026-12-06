@@ -552,3 +552,7 @@ Exact push 47682733172 passed four native PostgreSQL snapshot cases and four SQL
 ### Read-only workflow handoff inspection
 
 Exact push 47684768246 passed all five jobs, including nine recurrence and both four-case terminal snapshots. Metadata/browser/restart: 16003001804/16002845220/16003127083. The new SQLite CLI verifies one original node before and after staging and returns input names, size, digest, and matching observations only. It refuses stale rows and replaced directories and does not run anything. Verify its hosted CLI witness.
+
+### Terminal workflow input handoff review
+
+Exact push 47687661125 passed all five jobs and all five standalone handoff cases. Exact metadata/browser/restart artifacts: 16004445669/16004100908/16003834135. An operator can now inspect one SQLite handoff in Textual before or after staging; no content, worker execution or approvals. Four focused Textual cases passed locally. Require the separate exact hosted terminal witness.

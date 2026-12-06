@@ -636,3 +636,11 @@ repair and both terminal snapshot witnesses. Add a standalone,
 read-only CLI for one private SQLite node handoff. Compare exact
 direct predecessor bytes, report bounded metadata, refuse drift,
 and exercise the real inspection before and after staging.
+
+### Inspect exact saved workflow inputs in the terminal
+
+Exact push 47687661125 passed all five hosted jobs and all five
+standalone handoff cases. Add an optional terminal view for the exact
+workflow and node, including the difference between expected and staged
+bytes. Keep startup pinned to the original private SQLite state and hide
+stale results. Verify the dedicated Textual witness.

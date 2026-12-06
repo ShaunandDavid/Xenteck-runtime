@@ -219,3 +219,19 @@ A foreground follow window is optional (up to 30 seconds and eight nonempty
 pages). The final record distinguishes an observed drained state, a
 caught-up snapshot, the elapsed time window and the output page budget.
 This is a private read, not a task runner, approval or delivery receipt.
+
+## Inspect saved workflow inputs
+
+For an existing private SQLite store and original workflow root, add
+`--workflow-root /absolute/graphs --show-workflow-handoff` to your terminal
+cockpit command. In **Workflow inputs**, enter the full workflow ID and
+exact node label, then select **Check inputs**. This does not run the node.
+
+The view distinguishes an expected input that has not been staged from
+bytes that match a completed predecessor. It shows names, sizes, digests
+and whether seeding was recorded, not artifact contents or paths. A
+changed store, scope or staged input makes the check unavailable. Changing
+either selector or leaving the tab discards the display and any pending
+result. Run **Check inputs** again to refresh; a match is not a decision or
+execution permission. This addition is SQLite-only; the separate workflow
+progress view is unchanged.

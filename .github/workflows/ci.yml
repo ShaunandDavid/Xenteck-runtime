@@ -285,6 +285,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_workflow_handoff.py -v | tee "$scratch/workflow-handoff.log"
           grep -Fqx 'Real SQLite handoff CLI verified exact predecessor bytes without seeding or running a node' "$scratch/workflow-handoff.log"
+      - name: Verify explicit terminal workflow input review
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_workflow_handoff.py -v | tee "$scratch/terminal-handoff.log"
+          grep -Fqx 'Real Textual checked saved workflow inputs without seeding, editing or running a node' "$scratch/terminal-handoff.log"
       - name: Verify exact offline SQLite checkpoint staging
         run: |
           set -euo pipefail

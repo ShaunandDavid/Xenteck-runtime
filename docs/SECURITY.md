@@ -865,3 +865,9 @@ SQLite store with read-only queries and binds graph and node to their
 original directories. It only compares the bounded direct input set.
 Artifact bodies, absolute paths and task identifiers are not reported.
 A match is not permission to seed, resume or execute.
+
+The optional terminal Workflow inputs panel binds the original graph root
+and private SQLite file at startup and rechecks both surrounding each
+explicit observation. It discards late results across selector and tab
+changes. It does not enroll a store, authorize a worker or export artifact
+contents; PostgreSQL is not offered by this view.
