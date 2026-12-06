@@ -307,3 +307,11 @@ recovery cases and exact recovery/browser artifacts 15968609257 and
 workspace-scoped snapshot; synthetic clients resumed across a real socket,
 saw both pause and completion, and did not repeat seen events. Verify the
 new exact hosted loopback and PostgreSQL witnesses.
+
+### Operator console audit continuation
+
+Exact audit API push 47607459394 passed all five jobs, including native
+PostgreSQL, real loopback reconnect and exact browser/restore artifacts
+15969384382 and 15970525714. Added the explicit Continue audit action to
+the private console. Verify pinned Chromium, lock and selection lifecycle,
+no duplicate events and no background reads on the exact hosted run.

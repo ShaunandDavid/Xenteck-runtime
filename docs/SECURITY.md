@@ -598,3 +598,11 @@ binding, including on each bounded ledger page. The cursor strictly selects
 later events and conveys no authority. Malformed or repeated cursor fields
 are refused. Private skill attachment content stays redacted; other audit
 content remains sensitive. Do not expose this loopback endpoint publicly.
+
+The console continues task audit reads only after an explicit click. A
+cursor belongs to the selected task and current unlocked tab; new selections
+and locking abort and discard it with the displayed rows. An expired
+operator session clears the console. The browser stores neither the token,
+audit rows nor cursor in Web Storage. These are UI privacy controls, not a
+substitute for server authentication or protection against a compromised
+browser.

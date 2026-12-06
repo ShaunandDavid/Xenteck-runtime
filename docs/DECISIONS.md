@@ -737,3 +737,12 @@ the state and the next page in both SQLite and PostgreSQL. One extra row
 signals another page without decoding it. Preserve existing SSE frames,
 bounded reads, no-store/authentication and skill redaction. Last-Event-ID
 advances a read only, never an approval or durable acknowledgement.
+
+### Keep audit continuation explicit and local to the selected task
+
+Keep the console cursor in memory only and advance it after a complete,
+ordered frame whose wire ID matches its JSON event. Use a separate cancellable
+read so a long response cannot disable Lock or task selection. Abort and
+discard the session on explicit lock, selection change or rejected operator
+authentication. Keep the existing 200 displayed-event cap. Do not silently
+restart, poll, or infer that a request with no new events confirms task state.

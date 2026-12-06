@@ -253,3 +253,5 @@ forwarding; do not change the host's SSH service or publish generated keys.
 Keep the portable SQLite restore rehearsal synthetic. Transfer only the separately pinned fixture snapshot through private disposable directories. Refuse stale or damaged bytes before publication and prove a valid snapshot cannot move approval authority to another workspace, even a byte-identical replacement at the original path.
 
 Keep task audit streaming authenticated, no-store and workspace-bound on every page. Observe task state and its ordered event suffix in one ledger snapshot, keep private skill references redacted, and treat a cursor only as a read position.
+
+The web audit reader requires explicit View or Continue. Scope the cursor and rows to the current selected task and unlocked session, abort and discard on scope changes, and never store either in browser storage.

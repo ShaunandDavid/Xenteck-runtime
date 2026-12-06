@@ -101,5 +101,9 @@ up to 64 events, and each connection is capped at 50 page reads; a client can re
 after that budget or a disconnect. An empty response means no newer visible
 events were delivered, not that the task ran or received approval.
 
-This applies to the existing private loopback API. The web console still opens
-audit only on request; it does not auto-reconnect or poll in the background.
+In the console, choose **View task audit** to start from the beginning.
+Once that read finishes or is interrupted after a complete event, choose
+**Continue audit** to read only newer events for that task. The panel keeps
+up to 200 displayed events. Switching tasks, locking, encountering an expired
+session or reloading clears the panel and its cursor. No audit requests
+run automatically, and neither the cursor nor the events go into browser storage.

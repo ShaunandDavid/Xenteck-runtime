@@ -948,3 +948,13 @@ pause and completion, with neither gaps nor replay. This case runs in the
 existing opt-in restart test set. The native PostgreSQL job additionally
 checks ordered pages reopened in an independent client after cancellation,
 the final empty page, and a foreign workspace refusal.
+
+## Console audit continuation
+
+`web/tests/task-audit.spec.js` uses pinned Chromium with the real local
+operator console and two disposable tasks: read the first task, park it at
+approval, explicitly continue from the last ID, and continue at EOF without
+replay. Selection and lock clear rows and cursor without audit requests.
+Deliberate transport controls feed a mismatched event ID, hold a request
+until lock aborts it, and return HTTP 401 to prove session loss clears
+the panel. No external calls or storage are needed.

@@ -412,3 +412,7 @@ Recovery push 47603306027 passed sandbox, PostgreSQL, console and deploy-fixture
 ### Audit cursor and terminal transition delivery
 
 The corrected recovery CI 47605519671 passed all five jobs, including five exact recovery cases, with verified restore/browser artifacts 15968609257 and 15969131899. Resumable audit pages now use one workspace-scoped ledger query; focused local tests passed, including a real loopback disconnect/reconnect and concurrent state transitions. The next hosted run should verify that socket case and a separate native PostgreSQL read.
+
+### Explicit browser audit continuation
+
+Exact API audit CI 47607459394 passed all five jobs, including real PostgreSQL and loopback reconnect. Exact restore/browser artifacts: 15970525714/15969384382. The console now supports explicit Continue audit with bounded rows in memory, abort on lock and cursor invalidation on selection or session loss. All ten local pinned Chromium cases passed. Verify the exact hosted console cases and preserve the independent release gates.

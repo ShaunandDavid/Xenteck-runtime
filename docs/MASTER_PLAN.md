@@ -412,3 +412,7 @@ Require deterministic terminal input synchronization in source-review coverage b
 ### Resumable local task audit
 
 Read exact workspace task state and its next event page together. Verify true cursor reconnect, concurrent committed pause/completion, bounded pages and scope refusals. Keep the operator API private; no remote access or background polling.
+
+### Console audit continuation
+
+Let the operator explicitly read newer events in the same selected task. Use the server cursor without automatic polling; retain bounded rows only in the active unlocked tab and discard them on lock, selection change or expired session.

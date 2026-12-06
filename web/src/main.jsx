@@ -66,18 +66,23 @@ function App(){
   const [plan,setPlan]=useState('');
   const [audit,setAudit]=useState([]);
   const [auditTitle,setAuditTitle]=useState('');
+  const [auditRead,setAuditRead]=useState(null);
+  const taskAudit=useRef(null);
   const [confirm,setConfirm]=useState('');
   const promptField=useRef(null), planField=useRef(null), historyInput=useRef(null);
   const historyHeading=useRef(null), inspectorHeading=useRef(null);
 
-  async function ask(path,{method='GET',body,auth=token,signal}={}){
+  async function ask(path,{method='GET',body,auth=token,signal,lastEvent}={}){
     const headers={'Authorization':'Bearer '+auth};
     if(body!==undefined)headers['Content-Type']='application/json';
+    if(lastEvent)headers['Last-Event-ID']=String(lastEvent);
     const response=await fetch(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),
                                     cache:'no-store',credentials:'omit',signal});
     if(!response.ok){
       const problem=await response.json().catch(()=>({}));
-      throw Error(typeof problem.detail==='string'?problem.detail:`Request failed (${response.status})`);
+      const error=Error(typeof problem.detail==='string'?problem.detail:`Request failed (${response.status})`);
+      error.status=response.status;
+      throw error;
     }
     return response;
   }
@@ -85,23 +90,37 @@ function App(){
   async function execute(action){
     if(busy)return;
     setBusy(true);setError('');
-    try{await action()}catch(e){setError(e.message||'Request failed.')}finally{setBusy(false)}
+    try{await action()}catch(e){
+      if(e.status===401&&token)logout();
+      setError(e.message||'Request failed.');
+    }finally{setBusy(false)}
   }
   async function refresh(auth=token){
     const [tasks,graphs]=await Promise.all([json('/tasks',{auth}),json('/workflows',{auth})]);
     setItems(tasks);setWorkflows(graphs);
   }
+  function abortAudit(){
+    const previous=taskAudit.current;
+    taskAudit.current=null;
+    previous?.controller?.abort();
+  }
+  function clearAudit(){
+    abortAudit();
+    setAudit([]);setAuditTitle('');setAuditRead(null);
+  }
   function switchTab(next){
-    setTab(next);setSelection(null);setView(null);setAudit([]);setAuditTitle('');setConfirm('');
+    clearAudit();
+    setTab(next);setSelection(null);setView(null);setConfirm('');
   }
   function historyPage(selected,cursor=''){
     void execute(async()=>{
+      clearAudit();
       const query=new URLSearchParams({limit:'12'});
       for(const [name,value] of Object.entries(selected))if(value.trim())query.set(name,value.trim());
       if(cursor)query.set('cursor',cursor);
       const result=await json('/task-history?'+query.toString());
       setHistory({...result,filters:selected,older:Boolean(cursor)});
-      setSelection(null);setView(null);setAudit([]);setAuditTitle('');setConfirm('');
+      setSelection(null);setView(null);setConfirm('');
     });
   }
   function logout(){
@@ -118,9 +137,9 @@ function App(){
     });
   }
   async function show(category,key,reset=true){
+    if(reset)clearAudit();
     const value=await json(url(category,key));
     setSelection({category,key});setView(value);setConfirm('');
-    if(reset){setAuditTitle('');setAudit([])}
   }
   async function updateCurrent(){
     if(selection)await show(selection.category,selection.key,false);
@@ -146,34 +165,81 @@ function App(){
   function act(endpoint,body){
     void execute(async()=>{await json(endpoint,{method:'POST',body});await updateCurrent()});
   }
-  function readAudit(path,title,stream){
-    setAudit([]);setAuditTitle(title);
-    if(!stream){
-      void execute(async()=>setAudit(await json(path)));
-      return;
-    }
+  function readNodeAudit(path,title){
     void execute(async()=>{
-      const response=await ask(path);
-      const reader=response.body.getReader();
-      const decode=new TextDecoder();
-      let partial='';
-      try{
-        for(;;){
-          const result=await reader.read();
-          if(result.done)break;
-          partial+=decode.decode(result.value,{stream:true});
-          const frames=partial.split('\n\n');
-          partial=frames.pop();
-          if(partial.length>65536)throw Error('Audit frame too large.');
-          for(const frame of frames){
-            const row=frame.split('\n').find(line=>line.startsWith('data: '));
-            if(row){const item=JSON.parse(row.slice(6));setAudit(value=>[...value,item].slice(-200))}
-          }
-        }
-      }finally{reader.releaseLock()}
+      clearAudit();setAuditTitle(title);setAudit(await json(path));
     });
   }
-  useEffect(()=>{document.title='XenTeck · Operator Console'},[]);
+  async function readTaskAudit(continuing){
+    if(!token||selection?.category!=='tasks'||selection.key!==view?.id||taskAudit.current?.controller)return;
+    let active=taskAudit.current;
+    if(continuing){
+      if(active?.key!==selection.key||!active.last)return;
+    }else{
+      clearAudit();setAuditTitle('Task audit');
+      active={key:selection.key,last:0};
+      taskAudit.current=active;
+    }
+    const controller=new AbortController();
+    active.controller=controller;
+    const current=()=>taskAudit.current===active&&!controller.signal.aborted;
+    setAuditRead({last:active.last,reading:true,message:'Reading task audit…'});
+    let reader,received=0;
+    try{
+      const response=await ask(url('tasks',active.key)+'/events',{signal:controller.signal,lastEvent:active.last});
+      if(!current())return;
+      if(!response.body||!response.headers.get('Content-Type')?.startsWith('text/event-stream'))
+        throw Error('Unexpected audit response.');
+      reader=response.body.getReader();
+      const decode=new TextDecoder('utf-8',{fatal:true});
+      let partial='';
+      for(;;){
+        const result=await reader.read();
+        if(!current())return;
+        if(result.done){
+          if(partial||decode.decode())throw Error('Incomplete audit frame.');
+          break;
+        }
+        partial+=decode.decode(result.value,{stream:true});
+        let end;
+        while((end=partial.indexOf('\n\n'))!==-1){
+          if(end>65536)throw Error('Audit frame too large.');
+          const lines=partial.slice(0,end).split('\n');
+          partial=partial.slice(end+2);
+          if(lines.length!==3||!/^id: [1-9][0-9]{0,10}$/.test(lines[0])||lines[1]!=='event: audit'||!lines[2].startsWith('data: '))
+            throw Error('Invalid audit frame.');
+          const id=Number(lines[0].slice(4));
+          const event=JSON.parse(lines[2].slice(6));
+          if(id<=active.last||event?.seq!==id||typeof event?.kind!=='string'||!Object.hasOwn(event,'payload'))
+            throw Error('Invalid audit event order.');
+          active.last=id;
+          received++;
+          setAudit(rows=>[...rows,event].slice(-200));
+        }
+        if(partial.length>65536)throw Error('Audit frame too large.');
+      }
+      if(current())setAuditRead({last:active.last,reading:false,message:received?'Audit read finished.':'No new audit events.'});
+    }catch(error){
+      if(!current())return;
+      if(error.status===401){
+        logout();setError('Operator session ended. Unlock the console to continue.');
+      }else if(error.status===404){
+        clearAudit();setError('This task audit is no longer available in this workspace.');
+      }else{
+        setAuditRead({last:active.last,reading:false,message:active.last
+          ?'Audit read interrupted. Continue audit to retry from the last event.'
+          :'Audit read interrupted. View task audit to try again.'});
+      }
+    }finally{
+      reader?.releaseLock();
+      controller.abort();
+      if(taskAudit.current===active)active.controller=null;
+    }
+  }
+  useEffect(()=>{
+    document.title='XenTeck · Operator Console';
+    return abortAudit;
+  },[]);
   function approval(card,endpoint,heading){
     if(!card)return null;
     const allowed=confirm===card.operation;
@@ -287,7 +353,8 @@ function App(){
                 <div className="actions">
                   {!FINAL.has(view.state)&&<><button className="primary" disabled={busy||!!view.approval} onClick={()=>act(url('tasks',view.id)+'/resume')}>Run / resume</button>
                   <button onClick={()=>act(url('tasks',view.id)+'/cancel')} disabled={busy}>Cancel task</button></>}
-                  <button disabled={busy} onClick={()=>readAudit(url('tasks',view.id)+'/events','Task audit',true)}>View task audit</button>
+                  <button disabled={busy||auditRead?.reading} onClick={()=>readTaskAudit(false)}>View task audit</button>
+                  {!!auditRead?.last&&<button disabled={busy||auditRead.reading} onClick={()=>readTaskAudit(true)}>Continue audit</button>}
                 </div>
                 {approval(view.approval,url('tasks',view.id)+'/approval','APPROVAL REQUIRED')}
                 {view.approval_state&&<p className="muted">Approval {view.approval_state}. Run or resume to continue.</p>}
@@ -306,14 +373,15 @@ function App(){
                     {n.artifact_digest&&<p className="muted">Artifact <code>{n.artifact_digest.slice(0,12)}</code></p>}
                     {(n.task?.answer||n.failure||n.task?.failure)&&<p className="wrap">{n.task?.answer||n.failure||n.task?.failure}</p>}
                     {approval(n.task?.approval,base+'/approval','NODE APPROVAL REQUIRED')}
-                    <button disabled={busy} onClick={()=>readAudit(base+'/events',n.label+' audit',false)}>View node audit</button>
+                    <button disabled={busy} onClick={()=>readNodeAudit(base+'/events',n.label+' audit')}>View node audit</button>
                   </section>
                 })}</div>
               </>}
             </>}
           </section>
           {auditTitle&&<section className="panel audit" aria-label={auditTitle}><p className="eyebrow">EVENT LEDGER</p><h2>{auditTitle}</h2>
-            {!audit.length&&<p className="muted">No audit events returned.</p>}
+            {auditRead&&<p className="muted" role="status">{auditRead.message}</p>}
+            {!audit.length&&!auditRead&&<p className="muted">No audit events returned.</p>}
             {audit.map(event=><details key={event.seq}><summary><span>#{event.seq}</span> {event.kind}</summary>
               <pre>{JSON.stringify(event.payload,null,2)}</pre></details>)}</section>}
         </div>
