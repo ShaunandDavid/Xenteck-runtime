@@ -237,3 +237,7 @@ arbitrary process, credential, filesystem target or new tool grant.
 Keep the zipapp rehearsal limited to its exact committed synthetic package and
 preloaded Python image. An archive digest proves checked bytes, not permission
 to execute another package or accept project build inputs.
+
+Treat workflow handoff directories as exact private snapshots. Validate the
+direct predecessor set before running or resuming the node; never repair a
+changed or extra member silently, and never infer authorization from content.

@@ -388,3 +388,7 @@ X06/X10: implement and try a small dependency-free stdio peer with a separately 
 ### Offline application build qualification
 
 X05: build a committed multi-module Python archive, reproduce its bytes, smoke-run it and fail a real missing-entrypoint case. Validate complete returned archive bytes independently under the fixed isolated Docker contract. This does not enable workspace builds.
+
+### Revalidate workflow handoffs after a pause
+
+X09: enforce the exact, bounded set of direct completed predecessor artifacts before a dependent resumes. Finish an exact initial partial publication without overwriting; refuse changed, linked, unexpected or missing seeded members. No new permissions, schema or cross-workflow mailbox.

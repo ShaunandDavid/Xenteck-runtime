@@ -894,3 +894,10 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   options. The sandbox job separately requires an actual Docker witness for
   byte-for-byte repeated builds, the successful smoke run, missing-entrypoint
   refusal with no artifact, and exit/cleanup.
+
+- X09: `test_workflow_inputs.py` exercises multiple real SQLite CLI launches.
+  Exact partial staging retains the original inode, both declared inputs are
+  actually read, and only the reviewed write runs. Changed or missing inputs
+  after approval suppress that write without task events. Additional cases
+  cover wrong workspace root, linked and unexpected entries, invalid stored
+  digests, duplicate labels and oversized UTF-8.

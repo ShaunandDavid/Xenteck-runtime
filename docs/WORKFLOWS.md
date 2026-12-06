@@ -117,3 +117,19 @@ The observer doesn't claim, resume, approve or run anything. It doesn't
 print task identifiers, prompts, leases, failure messages or artifacts. Use
 an existing operator-owned store and directory; SQLite opens read-only and
 may use normal WAL shared-memory bookkeeping.
+
+### Keep an approval tied to its original predecessor inputs
+
+Before a node runs or resumes, the coordinator checks that `inputs/` contains
+only exact bytes recorded for its direct completed predecessors in this graph.
+It checks again after approval and before the node can perform a write. If
+an initial publication stopped between files, the next worker can complete it
+without overwriting any already-matching file. After staging completes, a
+missing, changed, linked or unexpected entry fails the node and blocks its
+dependents. Nothing is silently copied from another graph or deleted to make
+the check pass. Use a new reviewed workflow after inspecting a failed stage.
+
+Keep these files private, and do not edit a worker's directories while it
+runs. This check detects stale inputs at the worker boundary; it does not
+protect against concurrent tampering by the owner of the machine or ledger.
+Handoff artifacts remain ordinary untrusted text, not prompts or privileges.

@@ -388,3 +388,7 @@ Exact named workspace CI 47591060823 passed all five jobs, all four scope cases 
 ### Fixed Python zipapp build
 
 Contributor MCP example CI 47593179435 passed all five jobs and the three real author-example cases. Actual stdlib zipapp construction, repeated output, smoke and missing-entrypoint refusal passed on fixed local inputs. No local Docker binary was available; use the exact hosted sandbox job for real isolation and cleanup evidence. No working-tree code or new execution authority is admitted.
+
+### Restart-safe workflow inputs
+
+Exact zipapp CI 47595229565 passed all five jobs, including real Docker repeat build, smoke, missing-entrypoint refusal and cleanup. Workflow handoff revalidation passed real SQLite CLI cases. The optional local PostgreSQL fixture could not initialize its Unix socket under the current environment restrictions; confirm hosted PostgreSQL compatibility and all six new cases at exact head. No new database migration or authority.

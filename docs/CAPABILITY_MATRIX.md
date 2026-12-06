@@ -219,3 +219,9 @@ installation.
   and archive digest, with simulated backend refusal/cleanup locally. Exact
   Docker isolation still requires hosted CI proof. No generic project builds
   or dependency installation are granted.
+
+- **Integration-tested locally: workflow handoff recovery and revalidation.**
+  Independent CLI workers reuse an exact partially staged input without
+  overwriting it, verify the direct predecessor set before resume, and refuse
+  missing, changed, linked or unexpected handoff data before a pending write.
+  Not a general agent mailbox, live authorization system or machine isolation.

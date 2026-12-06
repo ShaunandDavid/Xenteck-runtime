@@ -282,3 +282,5 @@ Connector authors can [run a dependency-free MCP stdio example](docs/CONNECTORS.
 
 To test offline Python packaging without installing dependencies, see the
 [fixed zipapp build and smoke test](docs/ZIPAPP_FIXTURE.md).
+
+Workflow workers [verify predecessor inputs before resuming](docs/WORKFLOWS.md#keep-an-approval-tied-to-its-original-predecessor-inputs), so changed handoff files cannot silently accompany an approved write.

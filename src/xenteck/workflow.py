@@ -12,15 +12,14 @@ from uuid import uuid4
 from .engine import Engine
 from .ledger import Conflict, TERMINAL
 from .policy import Broker
+from .workflow_inputs import LABEL, MAX_ARTIFACT, expected_inputs, reconcile
 from .workflow_schema import WORKFLOW_EXTENSION_SCHEMA, WORKFLOW_SCHEMA
 from .workspace import Workspace
 
-LABEL = r"[a-z][a-z0-9_-]{0,31}"
 ARTIFACT = r"[a-zA-Z0-9_-]{1,48}\.[a-zA-Z0-9]{1,8}"
 ALLOWED_SCOPES = {"files:read", "files:write"}
 NODE_FINAL = {"COMPLETE", "FAILED", "CANCELLED", "BLOCKED"}
 LEASE_SECONDS = 120
-MAX_ARTIFACT = 16_384
 
 
 @dataclass(frozen=True)
@@ -218,23 +217,20 @@ class Workflow:
             raise Conflict("workflow lease expired or was cancelled")
         return row
 
-    async def _seed(self,claim,workspace):
+    def _seed(self, claim, workspace, workspace_id):
         with closing(self.ledger.connect()) as db:
-            owner = self._own(db,claim)
-            if owner["seeded"]:
-                return
-            rows = db.execute("""SELECT s.label,s.artifact,s.artifact_digest FROM workflow_edge e
+            owner = self._own(db, claim)
+            rows = db.execute("""SELECT s.label,s.artifact,s.artifact_digest,s.output FROM workflow_edge e
                       JOIN workflow_node s ON s.workflow_id=e.workflow_id AND s.label=e.prerequisite
                      WHERE e.workflow_id=? AND e.node=? AND s.status='COMPLETE'
-                     AND s.artifact_digest IS NOT NULL""",(claim["workflow_id"],claim["label"])).fetchall()
-        for row in rows:
-            if sha256(row["artifact"].encode()).hexdigest()!=row["artifact_digest"]:
-                raise Conflict("stored artifact integrity check failed")
-            await workspace.write(f"inputs/{row['label']}.txt",row["artifact"])
+                     AND (s.output IS NOT NULL OR s.artifact_digest IS NOT NULL OR s.artifact IS NOT NULL)
+                     ORDER BY s.label""", (claim["workflow_id"], claim["label"])).fetchall()
+        reconcile(workspace, workspace_id, expected_inputs(rows), seeded=bool(owner["seeded"]))
         with self.ledger.transaction() as db:
-            self._own(db,claim)
-            db.execute("UPDATE workflow_node SET seeded=1 WHERE workflow_id=? AND label=?",
-                      (claim["workflow_id"],claim["label"]))
+            self._own(db, claim)
+            if not owner["seeded"]:
+                db.execute("UPDATE workflow_node SET seeded=1 WHERE workflow_id=? AND label=?",
+                           (claim["workflow_id"], claim["label"]))
 
     def finish(self,claim,status,*,artifact=None,failure=None):
         if status not in {"COMPLETE","FAILED","CANCELLED","WAITING"}:
@@ -279,7 +275,9 @@ class Workflow:
             workspace=Workspace(path,readonly_prefixes={"inputs"})
             if task["workspace"]!=workspace.identity():
                 raise Conflict("node is bound to a different workspace")
-            await self._seed(claim,Workspace(path))
+            self._seed(claim, workspace, task["workspace"])
+            if task["workspace"] != workspace.identity():
+                raise Conflict("node is bound to a different workspace")
             engine=Engine(self.ledger,self.profiles,Broker(workspace.specs()),workspace=workspace.identity(),extensions=self.extensions)
             task=await engine.run(task["id"])
             state=task["state"]

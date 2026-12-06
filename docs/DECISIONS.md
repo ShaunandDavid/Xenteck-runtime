@@ -695,3 +695,11 @@ existing closed Python container policy. Require the builder itself to reject
 a known incomplete package. Validate the returned archive on the host as data
 and retain only a compact report. Do not turn this fixture into a workspace or
 model-facing build tool.
+
+### Recheck predecessor artifacts after an approval pause
+
+Use the saved DAG and predecessor artifact digests as the only expected input
+set. Publish missing initial members without replacing the existing names;
+after seeding, absence is an error, not a cue to republish. Fail the workflow
+node before provider execution when any name or bytes disagree. This requires
+no schema or permission changes and keeps the original task audit intact.

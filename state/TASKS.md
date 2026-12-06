@@ -265,3 +265,9 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
   negative control passed locally; verify the dedicated hosted Docker witness
   before claiming isolation. Contributor MCP example CI 47593179435 passed
   all five jobs. Arbitrary project build input is still not enabled.
+
+- X09: existing DAG handoffs now recheck exact files before node resume and
+  reconstruct only missing members of a verified initial partial stage.
+  Local multi-process positive and intentional refusal cases passed. Hosted
+  exact-head verification pending. Real offline zipapp CI 47595229565 passed
+  all five jobs and observed reproducible build, smoke, rejection and cleanup.

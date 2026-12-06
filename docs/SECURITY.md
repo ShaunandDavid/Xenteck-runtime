@@ -562,3 +562,11 @@ with non-root UID/GID, no network or host mounts, no new privileges, resource
 limits and non-executable scratch storage. Only fixed source bytes execute
 inside the fixture. Archive bytes returned to the host are checked and
 discarded, not extracted, executed, or treated as approval.
+
+Workflow handoff reconciliation checks the saved node directory identity on
+the opened descriptor, opens only direct declared predecessor copies with
+no-follow rules and rejects linked, changed or additional names. Publication
+never replaces a file, and the exact set is rechecked before starting a
+worker or resuming an approved node. The trusted operator account still owns
+the filesystem and database; this is not live tamper resistance or new agent
+authority.
