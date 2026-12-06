@@ -442,3 +442,14 @@ Added opt-in exact failed-job inspection in the private metadata CLI.
 Eight offline cases and the synthetic metadata rehearsal passed locally.
 Verify hosted test and metadata artifact without treating a stage
 observation as root cause or live GitHub state.
+
+### Disjoint multi-file review composition
+
+Offline CI job run 47637921773 passed all five jobs with exact stage
+observation and metadata artifact. Retained exact browser, restart,
+native PostgreSQL and Compose witnesses.
+
+Added private composition of two disjoint pinned review sets with an
+original materialized candidate anchor. Four focused Git cases passed,
+including independently reopening and materializing three reviewed
+replacements. Await exact hosted evidence; no in-place batch apply.

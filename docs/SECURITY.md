@@ -703,3 +703,13 @@ and exact PR/head/run/attempt/job before producing observations. Return
 only stage categories, ordinals and known states. Discard unknown step
 names and raw fields. An observed failing stage is not a causal finding,
 live provenance, privilege, or authorization to retry or merge.
+
+### Private review composition
+
+Only explicit local composition is supported. Verify both owner-private
+single-link review files, two fingerprints, the selected clean commit
+union and the original private candidate anchor/layout/content. Refuse
+stale, crossed or overlapping edits and output collisions. The new
+bundle contains private text and goes only to a separate private
+operator directory. No worktree or index mutation, execution, merge or
+lock across independently writable inputs is claimed.

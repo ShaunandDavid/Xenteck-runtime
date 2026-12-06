@@ -849,3 +849,13 @@ Separate an unknown stage, an incomplete capture, and a complete capture
 with no non-success step. Use fixed fixture stage codes rather than
 emitting log text or guessing the cause. Keep the default PR view and
 runtime connector authority unchanged.
+
+### Compose reviewed replacements as another review
+
+Keep the existing candidate and source untouched. Use separate exact
+reviews from the same clean selected baseline and reject overlapping
+replacements rather than treating textual merging as authorization.
+Publish one private canonical review using the existing no-overwrite
+file writer. Existing verification and explicit materialization take
+the combined digest; no second staging system or cross-directory
+transaction is implied.

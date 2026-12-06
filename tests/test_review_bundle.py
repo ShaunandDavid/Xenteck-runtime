@@ -1,6 +1,7 @@
 """Portable multi-file reviews against real, independently prepared Git fixtures."""
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import stat
@@ -11,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from test_repository import GIT, git, initialize
-from xenteck.checkout import check_candidate, export_bundle, materialize, prepare, verify_bundle
+from xenteck.checkout import check_candidate, compose_reviews, export_bundle, materialize, prepare, verify_bundle
 from xenteck.repository import Repository, RepositoryError
 from xenteck.workspace import Workspace
 
@@ -306,3 +307,103 @@ class ReviewBundles(unittest.IsolatedAsyncioTestCase):
         (self.receiver / "other.txt").write_text("selected source changed")
         with self.assertRaisesRegex(RepositoryError, "stale"):
             await check_candidate(self.peer, self.artifact, target, expected)
+
+
+    async def composition_inputs(self, *, conflict=False):
+        await self.edit()
+        primary = (await export_bundle(self.repo, self.copy, self.artifact))["bundle_sha256"]
+        original = self.root / "materialized"
+        await materialize(self.peer, self.artifact, original, primary)
+        anchor = (await check_candidate(self.peer, self.artifact, original, primary))["candidate_anchor"]
+        other = self.root / "second-task"
+        await prepare(self.repo, other, self.head, ["a.py", "other.txt"])
+        selected = "a.py" if conflict else "other.txt"
+        (other / "workspace" / selected).write_bytes(b"second replacement\n")
+        additional = self.root / "additional.json"
+        secondary = (await export_bundle(self.repo, other, additional))["bundle_sha256"]
+        return original, primary, additional, secondary, anchor
+
+    async def test_compose_disjoint_reviews_then_verify_and_materialize_in_independent_processes(self):
+        first, primary, extra, secondary, anchor = await self.composition_inputs()
+        combined = self.root / "combined.json"
+        index = (self.receiver / ".git/index").read_bytes()
+        original_copy = sorted((str(path.relative_to(first)), path.read_bytes(), path.stat().st_ino)
+                               for path in first.rglob("*") if path.is_file())
+        first_review, second_review = self.artifact.read_bytes(), extra.read_bytes()
+        result = self.cli(self.receiver, "--destination", str(combined), "compose-reviews", str(self.artifact),
+                          "--expect", primary, "--candidate", str(first), "--candidate-anchor", anchor,
+                          "--additional", str(extra), "--additional-sha256", secondary)
+        self.assertEqual(result["changed_paths"], ["a.py", "b.txt", "other.txt"])
+        self.assertFalse(result["authorizes_execution"])
+        self.assertEqual(stat.S_IMODE(combined.stat().st_mode), 0o600)
+        checked = self.cli(self.receiver, "verify-bundle", str(combined), "--expect", result["bundle_sha256"])
+        self.assertEqual(checked["review"]["baseline"], {name: sha256(data).hexdigest()
+                                                             for name, data in self.baselines.items()})
+        final = self.root / "combined-candidate"
+        built = self.cli(self.receiver, "--destination", str(final), "materialize", str(combined),
+                         "--approve", result["bundle_sha256"])
+        self.assertEqual(built["changed_paths"], result["changed_paths"])
+        self.assertEqual((final / "workspace/a.py").read_bytes(), b"value = 4\r\nname = 'candidate'")
+        self.assertEqual((final / "workspace/b.txt").read_bytes(), b"after\n" * 3000)
+        self.assertEqual((final / "workspace/other.txt").read_bytes(), b"second replacement\n")
+        self.assertEqual((self.receiver / ".git/index").read_bytes(), index)
+        self.assertEqual(git(self.receiver, "rev-parse", "HEAD").strip().decode(), self.head)
+        self.assertEqual({name: (self.receiver / name).read_bytes() for name in self.baselines}, self.baselines)
+        self.assertEqual(sorted((str(path.relative_to(first)), path.read_bytes(), path.stat().st_ino)
+                                for path in first.rglob("*") if path.is_file()), original_copy)
+        self.assertEqual((self.artifact.read_bytes(), extra.read_bytes()), (first_review, second_review))
+        print("Independent Git checkout commands composed and materialized three reviewed files without changing either input")
+
+    async def test_compose_rejects_overlapping_replacements_and_existing_output(self):
+        first, primary, extra, secondary, anchor = await self.composition_inputs(conflict=True)
+        target = self.root / "combined.json"
+        with self.assertRaisesRegex(RepositoryError, "same path"):
+            await compose_reviews(self.peer, first, self.artifact, primary, extra, secondary, anchor, target)
+        self.assertFalse(target.exists())
+        target.write_text("existing")
+        with self.assertRaisesRegex(ValueError, "must be new"):
+            await compose_reviews(self.peer, first, self.artifact, primary, extra, secondary, anchor, target)
+        self.assertEqual(target.read_text(), "existing")
+
+    async def test_compose_checks_tampering_bytes_permissions_and_original_anchor(self):
+        first, primary, extra, secondary, anchor = await self.composition_inputs()
+        target = self.root / "combined.json"
+        args = (self.peer, first, self.artifact, primary, extra, secondary, anchor, target)
+        extra.chmod(0o644)
+        with self.assertRaisesRegex(RepositoryError, "private operator-owned"):
+            await compose_reviews(*args)
+        extra.chmod(0o600)
+        changed = first / "workspace/a.py"
+        exact = changed.read_bytes()
+        changed.write_bytes(b"changed materialization")
+        with self.assertRaisesRegex(RepositoryError, "bytes differ"):
+            await compose_reviews(*args)
+        changed.write_bytes(exact)
+        (self.receiver / "other.txt").write_bytes(b"unsaved source work")
+        with self.assertRaisesRegex(RepositoryError, "stale"):
+            await compose_reviews(*args)
+        (self.receiver / "other.txt").write_bytes(self.baselines["other.txt"])
+        first.rename(self.root / "old-materialized")
+        shutil.copytree(self.root / "old-materialized", first)
+        with self.assertRaisesRegex(RepositoryError, "anchor changed"):
+            await compose_reviews(*args)
+        self.assertFalse(target.exists())
+
+    async def test_compose_publication_failure_leaves_no_partial_then_retries(self):
+        first, primary, extra, secondary, anchor = await self.composition_inputs()
+        target = self.root / "combined.json"
+        args = (self.peer, first, self.artifact, primary, extra, secondary, anchor, target)
+        saved_link = os.link
+
+        def fail_composed(src, dst, **kwargs):
+            if Path(dst) == target:
+                raise OSError("synthetic publish failure")
+            return saved_link(src, dst, **kwargs)
+
+        with patch("xenteck.private_artifact.os.link", side_effect=fail_composed):
+            with self.assertRaisesRegex(OSError, "synthetic publish failure"):
+                await compose_reviews(*args)
+        self.assertFalse(target.exists())
+        self.assertEqual(list(self.root.glob(".xenteck-artifact-*")), [])
+        result = await compose_reviews(*args)
+        self.assertEqual(result["bundle_sha256"], sha256(target.read_bytes()).hexdigest())

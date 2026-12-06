@@ -307,3 +307,8 @@ CI job inspection is offline and synthetic. Bind one exact run attempt,
 job, PR and head to a separately pinned private body. Return only
 bounded observed stages, never raw logs, causal claims or authority to
 contact GitHub, retry, or merge.
+
+Compose reviewed edits only from two exact private bundles on the same
+clean selected Git baseline and an anchored existing candidate. Reject
+overlap and publish a separate private review, never overlay either
+input, change Git state, or authorize execution.

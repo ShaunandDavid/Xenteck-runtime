@@ -324,3 +324,10 @@ installation.
   tied to the selected PR/head and run attempt; bounded failure-stage
   categories and distinct unknown/incomplete output. No raw logs,
   GitHub access, root-cause conclusion or retry authority.
+
+- **Fixture-tested disjoint multi-file review composition:** verifies
+  two private pinned reviews from one clean selected Git baseline
+  against an existing pinned candidate and produces a separate bundle.
+  Independent commands reopen and materialize all three selected edits;
+  the source, index and existing candidate stay unchanged. Overlapping
+  replacements and in-place batch application are not supported.

@@ -259,3 +259,33 @@ snapshot, and a separate, explicit runner invocation verifies it and runs the
 test in the pinned local image. The witness also checks that unchanged bytes
 reach backend preflight while a changed file is refused before backend access.
 No developer repo or credential is involved.
+
+### Combine two reviewed edit sets
+
+Use this when two reviewed bundles replace different files from the
+same trusted checkout commit. First run `check-candidate` with the
+primary review and its already materialized candidate. Save its
+`candidate_anchor`, which selects that candidate at its current path.
+It is not portable and grants no authority.
+
+```sh
+python -m xenteck.checkout --source /trusted/checkout \
+  --destination /private/reviews/combined.json compose-reviews /private/reviews/primary.json \
+  --expect "$PRIMARY_SHA256" --candidate /private/candidates/primary \
+  --candidate-anchor "$CANDIDATE_ANCHOR" --additional /private/reviews/additional.json \
+  --additional-sha256 "$ADDITIONAL_SHA256"
+```
+
+The command verifies both exact private reviews, clean index and worktree
+bytes for their selected file union, and the unchanged primary candidate
+identity, manifest and contents. If both reviews replace the same path,
+it refuses rather than trying to merge hunks. Being selected but
+unchanged in one review doesn't overwrite the other's edit.
+
+Output is one complete new owner-private review bundle, not a patch
+applied to either candidate or to Git. Close other writers before
+composing; these are checked snapshots, not a cross-directory lock.
+Keep the new bundle private: it contains reviewed file text. Use
+`verify-bundle` and deliberate `materialize --approve COMBINED_SHA256`
+into a new candidate to open or test the combined view separately.
+The anchor and output digest do not authorize execution or deployment.

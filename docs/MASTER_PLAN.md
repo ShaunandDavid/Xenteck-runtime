@@ -464,3 +464,7 @@ Allow opt-in, data-only audit labels for one exact tool and phase. Commit them a
 ### Offline failed-job observation
 
 Extend the private CI metadata rehearsal with exact repository, PR, head, run attempt and job fingerprint binding. Emit bounded synthetic stage observations with unknown and incomplete evidence distinguished. Do not expose logs or infer cause, live status or permission to retry.
+
+### Disjoint multi-file review composition
+
+Compose exact private reviews only across disjoint replacements from one clean selected Git baseline and an already checked private candidate. Publish a separate canonical review, no source or candidate overlay and no execution authority. Reuse deliberate verification and materialization of the combined digest.

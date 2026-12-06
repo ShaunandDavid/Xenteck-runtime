@@ -300,3 +300,6 @@ For workflows using a private pinned extension catalog, [tool lifecycle
 notices](docs/WORKFLOWS.md#record-tool-lifecycle-notices) can mark exact
 tools in the audit trail without executing a hook script. Waiting and
 denied operations do not produce a dispatch marker.
+
+[Combine two disjoint reviewed edit sets](docs/REPOSITORY.md#combine-two-reviewed-edit-sets)
+into one private review without modifying either candidate or the source checkout.

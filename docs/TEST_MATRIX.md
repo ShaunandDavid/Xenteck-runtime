@@ -1085,3 +1085,16 @@ capture, malformed ordering, private file bounds and stale digest.
 The synthetic metadata rehearsal maps a deliberate local nonzero
 outcome to one pinned stage and refuses a changed digest. No live or
 root-cause claim.
+
+**Offline exact CI job:** exact push 47637921773 at `8e19b41` passed all
+five jobs. Four new actual CLI cases and the stage-without-cause witness
+passed. Exact synthetic metadata artifact 15982682815 was produced by
+the pinned rehearsal. Browser/restart artifacts 15982389239/15982233907;
+native PostgreSQL, signed review, Chromium and Compose remained green.
+
+**Disjoint review composition:** four real Git cases cover independent
+CLI compose/verify/materialize, selected unchanged versus changed files,
+overlap and collision refusal, nonprivate/drifted inputs, a byte-identical
+candidate replacement at the same path, and publication failure followed
+by retry. HEAD, index, original checkout bytes, both input artifacts and
+original candidate files are checked unchanged.

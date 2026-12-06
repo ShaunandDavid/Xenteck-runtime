@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 from itertools import islice
 import os
+import re
 from pathlib import Path
 import shutil
 import stat
@@ -18,6 +19,7 @@ from .workspace import MAX_FILE, Workspace
 _MAX_TOTAL = 1_048_576
 _MANIFEST = "manifest.json"
 _MAX_BUNDLE = 16 * _MAX_TOTAL
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 def _digest(text):
@@ -219,7 +221,7 @@ async def export_bundle(repo, dest, artifact):
             "changed_paths": [change["path"] for change in bundle["changes"]]}
 
 
-async def _verified_content(repo, artifact, expected_sha256):
+async def _verified_content(repo, artifact, expected_sha256, *, require_private=False):
     """Reconstruct the exact canonical review and the selected resulting bytes."""
     target = _destination(repo, artifact)
     fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -227,6 +229,8 @@ async def _verified_content(repo, artifact, expected_sha256):
         meta = os.fstat(stream.fileno())
         if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
             raise RepositoryError("review bundle must be a standalone regular file")
+        if require_private and (meta.st_uid != os.geteuid() or stat.S_IMODE(meta.st_mode) != 0o600):
+            raise RepositoryError("composition requires private operator-owned review bundles")
         raw = stream.read(_MAX_BUNDLE + 1)
     if len(raw) > _MAX_BUNDLE:
         raise RepositoryError("review bundle exceeds the byte limit")
@@ -290,19 +294,28 @@ def _read_candidate_bytes(workspace, path):
     return data
 
 
+def _candidate_anchor(target):
+    """Opaque snapshot selection, not approval or portable identity."""
+    try:
+        root_stat = _private_dir(target)
+        work_stat = _private_dir(target / "workspace")
+    except (OSError, ValueError) as exc:
+        raise RepositoryError("select a complete private materialized candidate") from exc
+    return _digest(_encoded([str(target), root_stat.st_dev, root_stat.st_ino, work_stat.st_dev, work_stat.st_ino]))
+
+
 async def _checked_candidate(repo, artifact, dest, fingerprint):
     target = _destination(repo, dest)
     review_path = _destination(repo, artifact)
     if review_path.is_relative_to(target):
         raise ValueError("keep the original review outside the candidate directory")
     review, after = await _verified_content(repo, artifact, fingerprint)
-    try:
-        _private_dir(target)
-        _private_dir(target / "workspace")
-    except (OSError, ValueError) as exc:
-        raise RepositoryError("select a complete private materialized candidate") from exc
+    return await _check_candidate_contents(repo, target, review, after, fingerprint)
+
+
+async def _check_candidate_contents(repo, target, review, after, fingerprint):
+    binding = _candidate_anchor(target)
     candidate = Workspace(target)
-    binding = candidate.identity()
     with os.scandir(target) as entries:
         if {entry.name for entry in islice(entries, 3)} != {"workspace", "candidate.json"}:
             raise RepositoryError("candidate layout is incomplete or contains unrelated entries")
@@ -319,11 +332,11 @@ async def _checked_candidate(repo, artifact, dest, fingerprint):
             raise RepositoryError("candidate bytes differ from the reviewed materialization")
         checked.append({"path": path, "bytes": len(actual), "sha256": manifest["file_sha256"][path],
                         "state": "reviewed_replacement" if path in manifest["changed_paths"] else "selected_baseline"})
-    if (candidate.identity() != binding or workspace.identity() != workspace_identity
-            or await _head(repo) != review["commit"]):
+    if (await _head(repo) != review["commit"] or _candidate_anchor(target) != binding
+            or workspace.identity() != workspace_identity):
         raise RepositoryError("source or candidate identity changed during verification")
     report = {"commit": review["commit"], "bundle_sha256": fingerprint, "selected_files": checked,
-              "unselected_source": "not_inspected", "authorizes_execution": False}
+              "candidate_anchor": binding, "unselected_source": "not_inspected", "authorizes_execution": False}
     return report, workspace, workspace_identity
 
 
@@ -331,6 +344,56 @@ async def check_candidate(repo, artifact, dest, fingerprint):
     """Reverify a materialized copy, without writing, revealing text, or granting execution."""
     report, _, _ = await _checked_candidate(repo, artifact, dest, fingerprint)
     return report
+
+
+async def compose_reviews(repo, candidate, primary, primary_sha256, secondary, secondary_sha256,
+                          candidate_anchor, destination):
+    """Compose disjoint reviewed replacements without writing either input."""
+    if any(type(pin) is not str or not _SHA256.fullmatch(pin)
+           for pin in (primary_sha256, secondary_sha256, candidate_anchor)):
+        raise ValueError("exact review fingerprints and a candidate anchor are required")
+    selected = _destination(repo, candidate)
+    first, second = (_destination(repo, item) for item in (primary, secondary))
+    target = _destination(repo, destination)
+    if any(item.is_relative_to(selected) for item in (first, second, target)):
+        raise ValueError("keep review inputs and output outside the existing candidate")
+    _private_dir(target.parent)
+    if os.path.lexists(target):
+        raise ValueError("combined review destination must be new")
+    if _candidate_anchor(selected) != candidate_anchor:
+        raise RepositoryError("candidate anchor changed; review the current materialization")
+    left, left_after = await _verified_content(repo, first, primary_sha256, require_private=True)
+    right, right_after = await _verified_content(repo, second, secondary_sha256, require_private=True)
+    if left["commit"] != right["commit"]:
+        raise RepositoryError("the two reviews must share the exact source commit")
+    left_changed, right_changed = ({item["path"] for item in review["changes"]} for review in (left, right))
+    if left_changed & right_changed:
+        raise RepositoryError("reviews modify the same path; compose only disjoint changes")
+    paths = tuple(sorted(set(left_after) | set(right_after)))
+    before = await _committed(repo, left["commit"], paths, check_clean=True)
+    for review in (left, right):
+        if any(_digest(before[path]) != digest for path, digest in review["baseline"].items()):
+            raise RepositoryError("a reviewed source baseline changed")
+    # An unchanged path in the other review never overwrites a reviewed edit.
+    after = before | {path: left_after[path] for path in left_changed} | {
+        path: right_after[path] for path in right_changed
+    }
+    if sum(len(text.encode("utf-8")) for text in after.values()) > _MAX_TOTAL:
+        raise RepositoryError("combined review exceeds the total size limit")
+    composed = _bundle(left["commit"], before, after)
+    raw = _encoded(composed).encode("ascii")
+    if len(raw) > _MAX_BUNDLE:
+        raise RepositoryError("combined review exceeds its artifact limit")
+    checked, _, _ = await _check_candidate_contents(repo, selected, left, left_after, primary_sha256)
+    if await _committed(repo, left["commit"], paths, check_clean=True) != before:
+        raise RepositoryError("source baseline changed before publication")
+    if checked["candidate_anchor"] != candidate_anchor or _candidate_anchor(selected) != candidate_anchor:
+        raise RepositoryError("candidate anchor changed; review the current materialization")
+    _private_publish(target, raw)
+    return {"commit": composed["commit"], "candidate_anchor": candidate_anchor,
+            "input_sha256": [primary_sha256, secondary_sha256], "bundle_sha256": sha256(raw).hexdigest(),
+            "changed_paths": [item["path"] for item in composed["changes"]],
+            "authorizes_execution": False, "source_modified": False}
 
 
 async def preview_candidate_tests(repo, artifact, dest, fingerprint, paths, image, timeout=20):
@@ -427,6 +490,13 @@ def main(argv=None):
     check = commands.add_parser("check-candidate", help="Reverify exact candidate bytes without rendering source")
     check.add_argument("artifact")
     check.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
+    compose = commands.add_parser("compose-reviews", help="Combine two disjoint reviews into a new private bundle")
+    compose.add_argument("artifact")
+    compose.add_argument("--expect", required=True, metavar="PRIMARY_SHA256")
+    compose.add_argument("--candidate", required=True)
+    compose.add_argument("--candidate-anchor", required=True)
+    compose.add_argument("--additional", required=True)
+    compose.add_argument("--additional-sha256", required=True)
     test_preview = commands.add_parser("candidate-test-preview", help="Bind verified candidate files to a test preview")
     test_preview.add_argument("artifact")
     test_preview.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
@@ -457,6 +527,9 @@ def main(argv=None):
             action = verify_bundle(repo, args.artifact, args.expect)
         elif args.command == "check-candidate":
             action = check_candidate(repo, args.artifact, args.destination, args.expect)
+        elif args.command == "compose-reviews":
+            action = compose_reviews(repo, args.candidate, args.artifact, args.expect, args.additional,
+                                     args.additional_sha256, args.candidate_anchor, args.destination)
         elif args.command == "candidate-test-preview":
             action = preview_candidate_tests(repo, args.artifact, args.destination, args.expect,
                                              args.paths, args.image, args.timeout)

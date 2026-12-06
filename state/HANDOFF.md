@@ -464,3 +464,7 @@ Exact durable-reminder push 47633774380 passed all five jobs with independent SQ
 ### Offline failed-job observation
 
 Exact tool lifecycle push 47635911631 passed five jobs with SQLite and native PostgreSQL audit witnesses and approval boundaries, four engine and one plugin case. Browser/restart artifacts 15981563955/15982730204. The next candidate adds an optional private pinned non-success job projection. Local eight CLI cases and the synthetic metadata rehearsal passed; verify exact hosted evidence and artifact.
+
+### Disjoint multi-file review composition
+
+Exact offline CI job push 47637921773 passed five jobs with the stage-without-cause witness and metadata artifact 15982682815. Browser/restart artifacts 15982389239/15982233907. The next candidate adds disjoint private review composition with a selected candidate anchor. Local independent Git commands composed and materialized three reviewed replacements and preserved both inputs; stale, overlapping, replaced and publish-fault cases refused. Verify the exact hosted witness and retained regressions.
