@@ -16,7 +16,7 @@ import tempfile
 from uuid import uuid4
 
 from .execution_receipt import (
-    ExecutionReceipt, backend_binding, compare_receipts, read_receipt, review_receipts, socket_identity,
+    ExecutionReceipt, backend_binding, compare_receipts, read_receipt, review_receipts, search_receipts, socket_identity,
 )
 from .sandbox import PythonSyntaxSandbox, SandboxUnavailable
 from .workspace import Workspace
@@ -323,6 +323,25 @@ def main(argv=None):
             return 0
         except (ValueError, OSError) as exc:
             parser.exit(2, f"{exc}\n")
+    if argv and argv[0] == "search-receipts":
+        parser = argparse.ArgumentParser(prog="xenteck project-tests search-receipts",
+                                         description="Search metadata in an absolute private test receipt store")
+        parser.add_argument("store")
+        parser.add_argument("--snapshot", help="Exact recorded snapshot SHA-256")
+        parser.add_argument("--state", choices=("passed", "failed", "no_tests", "error",
+                                               "cancelled", "incomplete", "unknown"))
+        parser.add_argument("--limit", type=int, default=12)
+        parser.add_argument("--cursor", help="Continuation from the same unchanged search")
+        args = parser.parse_args(argv[1:])
+        try:
+            data = search_receipts(args.store, snapshot=args.snapshot, state=args.state,
+                                   limit=args.limit, cursor=args.cursor)
+            print(json.dumps(data, sort_keys=True))
+            return 0
+        except ValueError as exc:
+            parser.exit(2, f"{exc}\n")
+        except OSError:
+            parser.exit(2, "Could not read the selected private receipt store.\n")
     if argv and argv[0] == "receipts":
         parser = argparse.ArgumentParser(prog="xenteck project-tests receipts",
                                          description="List metadata from a private local test receipt store")

@@ -484,3 +484,14 @@ Added **Tool activity only** under the existing selected task audit.
 The filter makes no request, uses only validated loaded markers, and
 shows no raw payload or inferred completion. Confirm exact hosted
 Chromium alongside existing audit, review and recovery checks.
+
+### Search saved test outcomes without replaying execution
+
+Exact tool activity push 47645047070 passed all five jobs and 13
+real Chromium cases, plus retained Docker, Compose and PostgreSQL.
+
+Add a dedicated CLI search for a private test receipt store with
+exact snapshot/state filters and stale-safe page cursors. Keep unknown
+records unattributed and exclude logs, live process state and
+authority. Five focused cases passed locally. Verify the dedicated
+hosted CLI witness and retained integration checks.

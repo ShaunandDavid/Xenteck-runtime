@@ -1135,3 +1135,18 @@ checks separate dispatch/result labels, no extra requests, no raw
 details, scope and lock clearing, no storage, and explicit continuation
 with the last accepted ID. Browser fixture only; no physical device or
 live service acceptance.
+
+**Exact tool activity console check:** push 47645047070 at `ea2a5d9`
+passed all five jobs. Console 146067934517 ran 13 Chromium cases;
+the explicit activity filter made no requests or payload reads.
+Native PostgreSQL, actual composed-review Docker and Compose checks
+passed. Metadata/browser/restart artifacts: 15986111408, 15985523719,
+15986081513.
+
+**Offline CLI receipt history:** five focused cases cover repeatable
+two-page search, timestamp ties, exact snapshot/state, distinct
+incomplete/unknown, invalid links and metadata, stale/crossed cursors,
+concurrent root change, and private-store bounds. The separate CLI
+processes leave receipt bytes intact. Direct read instrumentation
+checks that only start/result are opened. Dedicated CI step expects
+the successful independent CLI witness.

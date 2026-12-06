@@ -884,3 +884,12 @@ closed notice schema. A marker may be the only part of an attempt in
 the window. Render dispatch and result separately rather than pairing
 by tool name. Reject extra fields and unknown states, hide declaration
 names, and reuse the existing continuation and lock clearing paths.
+
+### Page the projected receipt history without opening test output
+
+Keep CLI search separate from existing inventory and explicit two-run
+comparison. Recognize only versioned start/result metadata under one
+private operator-selected root. Bind the cursor to the store identity,
+normalized filters, page size and projected inventory; reject a changed
+view instead of silently repeating or dropping rows. The cursor is
+neither authorization nor a transactional snapshot.

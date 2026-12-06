@@ -480,3 +480,7 @@ Exact 47641761152 passed four jobs; sandbox rejected all new controls before Doc
 ### Read recorded tool activity in the selected task audit
 
 Corrected exact push 47643256206 passed all five jobs. Real Docker confirmed the composed candidate passed both tests after each one-review control failed in the expected way. Exact metadata/browser/restart: 15984893977/15985051458/15985331798. Next console candidate filters existing authenticated audit markers without a new request or raw payload display. Local Vite and 13 Chromium cases passed; verify exact hosted console and retained backend evidence.
+
+### Search locally recorded test outcomes
+
+Exact push 47645047070 passed all five jobs, including all 13 Chromium cases and actual Docker, PostgreSQL and Compose checks. Exact metadata/browser/restart artifacts: 15986111408/15985523719/15986081513. Added explicit private receipt search and five local cases; verify the hosted CLI witness and retained checks. No change to the single-release acceptance gate.

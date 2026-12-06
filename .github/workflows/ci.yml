@@ -91,6 +91,12 @@ jobs:
           grep -Fqx 'Real Textual repository review required explicit Git reads and preserved checkout and task state' terminal-repository.log
           grep -Fqx 'Real Textual previewed only the explicit pinned committed file without changing checkout or tasks' terminal-repository.log
           rm terminal-repository.log
+      - name: Verify offline test receipt search
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_receipt_search.py -v | tee receipt-search.log
+          grep -Fqx 'Independent CLI pages found exact saved test outcomes without logs, Docker, or replay' receipt-search.log
+          rm receipt-search.log
       - name: Verify explicit terminal receipt comparison
         run: |
           set -euo pipefail

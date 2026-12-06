@@ -142,6 +142,28 @@ Known receipts appear newest first by recorded start, then by name for ties, fol
 
 The offline list accepts 1–24 rows, refuses stores with more than 128 direct entries instead of returning a misleading partial inventory, and reads only immediate, real directories with names matching letters/digits plus dots, underscores or hyphens (up to 64 characters, starting with a letter or digit). It skips symlink directories and unrelated files. The list never reads container bindings, prints output/transcripts, touches receipt bytes or exposes a model/API tool. Private receipt metadata is not independently authenticated and should not be published.
 
+## Search saved test outcomes
+
+```bash
+xenteck project-tests search-receipts /private/test-receipts --state failed --limit 10
+xenteck project-tests search-receipts /private/test-receipts --state failed --limit 10 --cursor CURSOR
+```
+
+Select one absolute private receipt store outside the project. Optionally
+add `--snapshot EXACT_SHA256` from your reviewed snapshot in both calls.
+Receipts are sorted by recorded start time, newest first, then by name.
+`matching` counts filtered entries (copied receipts remain separate entries).
+`next_cursor` is null at the end. Use the same store, filters and limit
+for each page. A changed projected history invalidates the cursor; remove
+it and start again. Pages are not a frozen database snapshot.
+
+`incomplete` means there is a valid start record but no saved result.
+`unknown` means a candidate receipt directory could not be validated,
+and never matches an exact snapshot. `unclassified` counts unknown
+candidate directories in the store even when filters exclude them.
+The scan refuses stores over 128 immediate entries; pages contain at most
+24 summaries. No logs, Docker queries, file writes, replay, or approvals.
+
 ## Compare two recorded test runs
 
 ```bash

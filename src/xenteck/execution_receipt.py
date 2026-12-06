@@ -167,52 +167,137 @@ def validate_receipt_name(name):
         raise ValueError("choose one immediate receipt name")
 
 
+_DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+def _open_receipt_store(root, identity):
+    fd = os.open(root, _DIR_FLAGS)
+    try:
+        info = os.fstat(fd)
+        if ((info.st_dev, info.st_ino) != identity or info.st_uid != os.geteuid()
+                or info.st_mode & 0o077):
+            raise ValueError("receipt store changed")
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+class _ReceiptMissing(FileNotFoundError):
+    """Only the requested directory was absent, not one of its metadata files."""
+
+
+def _bound_record(store_fd, name):
+    try:
+        directory_fd = os.open(name, _DIR_FLAGS, dir_fd=store_fd)
+    except FileNotFoundError:
+        raise _ReceiptMissing from None
+    try:
+        info = os.fstat(directory_fd)
+        observed = {}
+        if info.st_uid != os.geteuid() or info.st_mode & 0o077:
+            raise ValueError("invalid receipt directory")
+        record = _decode_receipt(
+            lambda entry: _read(None, entry, dir_fd=directory_fd, observed=observed))
+        for entry, marker in observed.items():
+            if _marker(os.stat(entry, dir_fd=directory_fd, follow_symlinks=False)) != marker:
+                raise ValueError("receipt metadata changed")
+        if (_marker(os.stat(name, dir_fd=store_fd, follow_symlinks=False)) != _marker(info)
+                or type(record["version"]) is not int or not isinstance(record["snapshot"], str)
+                or not isinstance(record["run_id"], str)):
+            raise ValueError("invalid receipt identity")
+        _review_time(record["started_at"])
+        if record["state"] != "incomplete":
+            _review_time(record["ended_at"])
+        return record
+    finally:
+        os.close(directory_fd)
+
+
 def selected_receipt_snapshot(path, name, identity):
     """Read only start/result from one named private record, with no backend observation."""
     validate_receipt_name(name)
     root = Path(path)
     if receipt_store_identity(root) != identity:
         raise ValueError("receipt store changed")
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    store_fd = os.open(root, flags)
+    with_fd = _open_receipt_store(root, identity)
     try:
-        info = os.fstat(store_fd)
-        if ((info.st_dev, info.st_ino) != identity or info.st_uid != os.geteuid()
-                or info.st_mode & 0o077):
-            raise ValueError("receipt store changed")
         try:
-            directory_fd = os.open(name, flags, dir_fd=store_fd)
-        except FileNotFoundError:
+            record = _bound_record(with_fd, name)
+            result = (record["state"], record["snapshot"])
+        except _ReceiptMissing:
             result = ("missing", None)
-        except NotADirectoryError:
+        except (OSError, ValueError, RecursionError):
             result = ("corrupt", None)
-        else:
-            try:
-                info = os.fstat(directory_fd)
-                observed = {}
-                if info.st_uid != os.geteuid() or info.st_mode & 0o077:
-                    raise ValueError("invalid receipt directory")
-                record = _decode_receipt(
-                    lambda entry: _read(None, entry, dir_fd=directory_fd, observed=observed))
-                for entry, marker in observed.items():
-                    if _marker(os.stat(entry, dir_fd=directory_fd, follow_symlinks=False)) != marker:
-                        raise ValueError("receipt metadata changed")
-                if (_marker(os.stat(name, dir_fd=store_fd, follow_symlinks=False)) != _marker(info)
-                        or not isinstance(record["snapshot"], str) or not isinstance(record["run_id"], str)):
-                    raise ValueError("invalid receipt identity")
-                _review_time(record["started_at"])
-                if record["state"] != "incomplete":
-                    _review_time(record["ended_at"])
-                result = (record["state"], record["snapshot"])
-            except (OSError, ValueError, RecursionError):
-                result = ("corrupt", None)
-            finally:
-                os.close(directory_fd)
         if receipt_store_identity(root) != identity:
             raise ValueError("receipt store changed")
         return result
     finally:
-        os.close(store_fd)
+        os.close(with_fd)
+
+
+_RECEIPT_STATES = (*_CODES, "incomplete", "unknown")
+_RECEIPT_CURSOR = re.compile(r"r1\.([1-9][0-9]{0,2})\.([0-9a-f]{64})")
+
+
+def search_receipts(path, *, snapshot=None, state=None, limit=12, cursor=None):
+    """Page the fixed offline receipt projection; a cursor conveys no authority."""
+    if snapshot is not None and (not isinstance(snapshot, str) or not _HEX.fullmatch(snapshot)):
+        raise ValueError("choose an exact lowercase snapshot SHA-256")
+    if state is not None and state not in _RECEIPT_STATES:
+        raise ValueError("choose a recorded receipt state")
+    if type(limit) is not int or not 1 <= limit <= _INDEX_ROW_LIMIT:
+        raise ValueError(f"receipt search limit must be from 1 through {_INDEX_ROW_LIMIT}")
+    if snapshot is not None and state == "unknown":
+        raise ValueError("unknown receipts have no verified snapshot")
+    parsed = _RECEIPT_CURSOR.fullmatch(cursor) if isinstance(cursor, str) else None
+    if cursor is not None and (parsed is None or int(parsed[1]) >= _INDEX_SCAN_LIMIT
+                               or int(parsed[1]) % limit):
+        raise ValueError("invalid receipt search cursor; restart the search")
+    offset = int(parsed[1]) if parsed else 0
+    root = Path(path)
+    identity = receipt_store_identity(root)
+    fd = _open_receipt_store(root, identity)
+    known, unknown = [], []
+    try:
+        before = _marker(os.fstat(fd))
+        with os.scandir(fd) as entries:
+            candidates = list(islice(entries, _INDEX_SCAN_LIMIT + 1))
+        if len(candidates) > _INDEX_SCAN_LIMIT:
+            raise ValueError("receipt store has more than 128 entries; select a smaller private store")
+        for item in candidates:
+            name = item.name
+            if not _RECEIPT_NAME.fullmatch(name) or not item.is_dir(follow_symlinks=False):
+                continue
+            try:
+                record = _bound_record(fd, name)
+            except (ValueError, OSError, RecursionError):
+                unknown.append({"receipt": name, "state": "unknown"})
+                continue
+            row = {"receipt": name, "started_at": record["started_at"], "state": record["state"]}
+            if record["state"] != "incomplete":
+                row.update(ended_at=record["ended_at"], exit_code=record["exit_code"])
+            known.append((_review_time(row["started_at"]), name, row, record["snapshot"], record["run_id"]))
+        if _marker(os.fstat(fd)) != before or receipt_store_identity(root) != identity:
+            raise ValueError("receipt store changed; restart the search")
+    finally:
+        os.close(fd)
+    known.sort(key=lambda item: item[1])
+    known.sort(key=lambda item: item[0], reverse=True)
+    unknown.sort(key=lambda row: row["receipt"])
+    binding = [identity, snapshot, state, limit,
+               [[row, saved, run] for _, _, row, saved, run in known], unknown]
+    digest = sha256(json.dumps(binding, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
+    rows = [row for _, _, row, saved, _ in known
+            if (snapshot is None or snapshot == saved) and state in (None, row["state"])]
+    if snapshot is None and state in (None, "unknown"):
+        rows.extend(unknown)
+    if parsed and (parsed[2] != digest or offset >= len(rows)):
+        raise ValueError("receipt history or search changed; restart without the cursor")
+    end = offset + limit
+    return {"source": "local_receipts_only", "unclassified": len(unknown),
+            "matching": len(rows), "receipts": rows[offset:end],
+            "next_cursor": f"r1.{end}.{digest}" if end < len(rows) else None}
 
 
 def compare_receipts(path, before, after):

@@ -731,3 +731,13 @@ challenge material and identifiers beyond the audit position. Malformed
 markers produce only a fixed notice. Selection, refresh and lock clear
 this view with the existing audit state. No background requests, browser
 storage, model context or implicit action.
+
+### Offline receipt history search
+
+Open only a selected absolute private store and immediate candidate
+directories, with directory-relative no-follow opens. Read at most 128
+entries and two bounded, owner-private, single-link metadata files per
+receipt; reject observable root changes. Project recognized timestamps,
+outcomes and exit codes only. Invalid metadata is unknown and cannot
+match a snapshot. No raw metadata, run or backend identifiers, output,
+automatic lookups, live status checks, or replay crosses this surface.

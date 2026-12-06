@@ -343,3 +343,12 @@ installation.
   and result markers, without fetching again, showing raw details or
   inferring outcomes. Continued reads, selection and lock retain their
   existing boundaries. No new endpoint or replay capability.
+
+### Search locally saved test outcomes
+
+**Integration-tested:** exact draft push 47645047070 passed all five
+jobs and 13 real Chromium tests, including the task audit activity
+filter. **Fixture-tested:** offline receipt search selects one explicitly
+chosen store, filters exact snapshot and recorded state, pages stable
+summaries, and distinguishes incomplete and unknown records. It does not
+search raw logs or unselected stores. [Receipt search](SANDBOX.md#search-saved-test-outcomes)

@@ -327,3 +327,7 @@ The console's tool activity filter uses only the selected task's already
 loaded audit window. Do not fetch, store or execute anything from the
 filter; validate exact markers, clear it with the audit, and never infer
 completion from a dispatch or from missing events.
+
+Search receipts only in an explicitly selected private store. Bind page
+cursors to the store and the same filtered view; never show receipt
+bodies, infer live status, or derive authority from a match.

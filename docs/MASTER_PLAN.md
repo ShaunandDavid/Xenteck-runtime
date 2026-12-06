@@ -480,3 +480,7 @@ Use identical explicit preview and run test arguments. The qualification must lo
 ### Read recorded tool activity in the selected task audit
 
 Add a read-only view of exact opted-in dispatch and result markers already loaded in the bounded authenticated task audit. Make no separate request or implicit policy decision. Do not pair partial events or infer outcomes; retain existing scope, continuation and clearing behavior.
+
+### Search locally recorded test outcomes
+
+Provide an operator-only CLI for bounded receipt metadata from one explicitly selected private store. Filter by exact recorded snapshot and state, and page only an unchanged projected view. Distinguish saved incomplete runs from unknown records. No log, backend, approval or replay paths.
