@@ -20,7 +20,7 @@ from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
 from .pending_panel import PendingReviewPanel, pending_observer
 from .python_navigation import python_importers
-from .receipt_panel import ReceiptComparison
+from .receipt_panel import ReceiptComparison, ReceiptSearch
 from .recipe_panel import RecipePreview
 from .pty_panel import PtyHistory
 from .repository import Repository
@@ -82,10 +82,12 @@ _COMMAND_TABS = {
     "/task": "task-tab", "/audit": "audit-tab", "/queue": "queue-tab",
     "/history": "history-tab", "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
     "/repo": "repository-tab", "/test-recipe": "recipe-tab", "/pty-history": "pty-history-tab",
+    "/find-receipts": "receipt-search-tab",
 }
 _PANE_INPUTS = {
     "/history": "#history-prefix", "/source": "#import-module",
     "/workflows": "#workflow-id", "/pending": "#pending-task-id",
+    "/find-receipts": "#receipt-search-snapshot",
 }
 _COMMAND_FOCUS = {"/prompt": "#prompt", "/select": "#tasks", "/review": "#review"}
 _OPTIONAL_GUIDE = {
@@ -94,6 +96,7 @@ _OPTIONAL_GUIDE = {
     "/repo": "Repository is not enabled. Start with --show-repository in a trusted checkout.",
     "/pty-history": "Terminal history is not enabled. Start with --pty-history for one private fixture record.",
     "/test-recipe": "Test recipe is not enabled. Start with --test-recipe for one private saved file.",
+    "/find-receipts": "Receipt search is not enabled. Start with --receipt-store for one private directory.",
 }
 
 
@@ -363,6 +366,8 @@ class Cockpit(App[None]):
                         with VerticalScroll():
                             yield ReceiptComparison(self.receipt_store, self.workspace, self.engine.workspace)
                             yield Static("", id="receipt-view", classes="details", markup=False)
+                    with TabPane("Find receipts", id="receipt-search-tab"):
+                        yield ReceiptSearch(self.receipt_store, self.workspace, self.engine.workspace)
                 if self.observe_workflow is not None:
                     with TabPane("Workflows", id="workflow-tab"):
                         yield WorkflowProgressPanel(self.observe_workflow)
@@ -601,11 +606,17 @@ class Cockpit(App[None]):
         if len(panels) == 1:
             panels.first(RepositoryPanel).clear_file_review()
 
+    def _clear_receipt_search(self):
+        for panel in self.query(ReceiptSearch):
+            panel.clear_page()
+
     @on(TabbedContent.TabActivated, "#panels")
     def on_operator_tab(self, event):
         self._clear_recipe()
         self._clear_pty_history()
         self._clear_repository_text()
+        if event.pane.id != "receipt-search-tab":
+            self._clear_receipt_search()
         if event.pane.id == "receipt-tab":
             self._refresh_receipts()
 
@@ -652,6 +663,8 @@ class Cockpit(App[None]):
                 active = panels.first(TabbedContent).active
                 if active == "receipt-tab":
                     self._refresh_receipts()
+                elif active == "receipt-search-tab":
+                    self._clear_receipt_search()
                 elif active == "pty-history-tab":
                     self._clear_pty_history()
                 elif active == "recipe-tab":

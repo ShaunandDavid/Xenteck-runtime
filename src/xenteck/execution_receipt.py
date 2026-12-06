@@ -240,7 +240,7 @@ _RECEIPT_STATES = (*_CODES, "incomplete", "unknown")
 _RECEIPT_CURSOR = re.compile(r"r1\.([1-9][0-9]{0,2})\.([0-9a-f]{64})")
 
 
-def search_receipts(path, *, snapshot=None, state=None, limit=12, cursor=None):
+def search_receipts(path, *, snapshot=None, state=None, limit=12, cursor=None, expected_store=None):
     """Page the fixed offline receipt projection; a cursor conveys no authority."""
     if snapshot is not None and (not isinstance(snapshot, str) or not _HEX.fullmatch(snapshot)):
         raise ValueError("choose an exact lowercase snapshot SHA-256")
@@ -257,6 +257,8 @@ def search_receipts(path, *, snapshot=None, state=None, limit=12, cursor=None):
     offset = int(parsed[1]) if parsed else 0
     root = Path(path)
     identity = receipt_store_identity(root)
+    if expected_store is not None and identity != expected_store:
+        raise ValueError("receipt store changed; restart the search")
     fd = _open_receipt_store(root, identity)
     known, unknown = [], []
     try:

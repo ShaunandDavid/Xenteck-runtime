@@ -504,3 +504,7 @@ Preserve exact syntax classification without accepting arbitrary paths. Send a s
 ### Preflight one bounded Python file set
 
 Preview and recheck an explicit selection of source files under one workspace and check profile. Use compile, lint, and check-only format on the pinned source. Refuse batch drift and distinguish unavailable from findings. No edit, test execution or other authority follows.
+
+### Search exact saved test outcomes in the terminal
+
+Provide explicit offline filtering by snapshot and outcome with stable private receipt pagination. Reject changed input before reusing a continuation. Preserve the separation between observation, approval and execution.

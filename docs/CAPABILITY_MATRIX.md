@@ -393,3 +393,12 @@ one exact, bounded file-set preview feeds compile, lint and format.
 Distinguishes findings from unavailability and refuses cross-file drift.
 The actual upstream Ruff binary checked generated cases locally. Real
 Docker preflight remains pending; a clean report is not a test pass.
+
+### Terminal saved-outcome search
+
+**Integration-tested:** exact push 47658168020 passed all five jobs;
+actual pinned Docker checked one three-file Python snapshot without
+editing or running it. **Fixture-tested:** the terminal cockpit uses
+the same offline receipt search as the CLI with exact snapshot/outcome
+filters, explicit paging and invalidation when the saved history changes.
+[Terminal guide](TERMINAL.md#find-saved-test-outcomes)

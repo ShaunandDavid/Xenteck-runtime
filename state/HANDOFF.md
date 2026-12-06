@@ -504,3 +504,7 @@ Exact push 47653560142 passed four jobs and actual Docker lint; format rejected 
 ### Preflight one bounded Python file set
 
 Exact formatter correction 47655972079 passed all five jobs and real Docker format, lint, composed review and PowerShell. Exact metadata/browser/restart: 15990666443/15989609997/15990566573. Added explicit Python batch preview/check and seven local cases including exact Ruff on generated source; verify the real Docker CLI fixture.
+
+### Search exact saved test outcomes in the terminal
+
+Exact push 47658168020 passed all five jobs; the hosted Docker fixture checked one three-file Python snapshot with actual Ruff and no source writes. Metadata/browser/restart: 15991397130/15991371302/15990439939. The new terminal search shares the offline CLI projection and exposes no execution controls. Verify the dedicated Textual witness.

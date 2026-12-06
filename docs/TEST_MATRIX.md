@@ -1217,3 +1217,17 @@ backend outage with no later dispatch, cross-file drift, path/size
 refusal, and a real pinned Ruff binary on generated input. Real Docker
 CI independently uses a three-file CLI preview/check and verifies
 state separation, byte preservation and container cleanup.
+
+**Hosted Python preflight:** exact push 47658168020 at `6ec8ff8`
+passed all five jobs. Sandbox 146109371766 ran the exact three-file
+Docker case and retained actual Ruff lint, format, PowerShell and
+composed review. Chromium (13), native PostgreSQL, Compose and offline
+receipt search passed. Metadata/browser/restart artifacts:
+15991397130/15991371302/15990439939.
+
+**Terminal saved outcomes:** real Textual through the keyboard on a
+generated private store verifies exact matches and next page, invalid
+inputs, unknowns, staleness and store/workspace replacement. Assert
+unchanged receipt bytes, modification times and task list; bootstrap,
+filter changes, refresh and tab changes never launch a search. The
+dedicated hosted step requires the actual Textual witness.

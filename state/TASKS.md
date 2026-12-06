@@ -539,3 +539,11 @@ read-only preflight over an explicit bounded file set: compile before
 Ruff, verify exact source and socket across the batch, distinguish
 unavailable versus findings, and refuse drift. Seven local cases passed.
 Verify the hosted real Docker CLI round trip and retained lint/format.
+
+### Find saved outcomes in the terminal
+
+Exact push 47658168020 passed all five jobs and actual pinned Docker
+multi-file preflight. Close the gap between the CLI receipt search and
+the terminal cockpit: explicit snapshot/outcome filtering and private
+pagination, with no replay or backend contact. Verify the real keyboard
+fixture in hosted CI; this does not close the independent release gate.

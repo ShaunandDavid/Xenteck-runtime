@@ -113,6 +113,24 @@ F5 refreshes the inventory and clears both selections and any previous result.
 This only compares saved metadata. It does not inspect a running process, show
 logs, determine why an outcome changed, or rerun anything.
 
+## Find saved test outcomes
+
+With the same `--receipt-store` option, open **Find receipts** or use F2
+and choose `/find-receipts`. Enter the full lowercase snapshot SHA-256 from
+a reviewed test preview, choose a recorded outcome, or leave both filters
+blank to see saved receipts. Press **Search** (or Enter in the snapshot
+field) to read up to 12 matching summaries. Use **Next page** to continue.
+If receipt history changes between pages, start a new search instead of
+mixing results from different inventories.
+
+An unknown receipt cannot be associated with a snapshot. It can still
+appear in a search without a snapshot filter. The unclassified count
+describes the whole store, not the requested snapshot. Editing filters,
+pressing F5, or leaving the tab clears the result and continuation
+without starting another search. This shows saved names, states, start
+times and completed exit codes only. It never reads test logs, contacts
+Docker, or authorizes a rerun.
+
 ## Preview a saved test recipe
 
 Opt in to one existing [private recipe](SANDBOX.md#save-a-project-test-recipe)

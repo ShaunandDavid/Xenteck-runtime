@@ -97,6 +97,12 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_receipt_search.py -v | tee receipt-search.log
           grep -Fqx 'Independent CLI pages found exact saved test outcomes without logs, Docker, or replay' receipt-search.log
           rm receipt-search.log
+      - name: Verify exact terminal saved-outcome search
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_receipt_search.py -v | tee terminal-receipt-search.log
+          grep -Fqx 'Real Textual searched exact saved test outcomes without logs, Docker, replay, or writes' terminal-receipt-search.log
+          rm terminal-receipt-search.log
       - name: Verify explicit terminal receipt comparison
         run: |
           set -euo pipefail

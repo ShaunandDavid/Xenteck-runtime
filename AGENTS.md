@@ -352,3 +352,7 @@ Bind Python preflight to one reviewed, explicit file set and check
 profile. Recheck all selected inputs before and after isolated work.
 Never treat an incomplete report, matching pin, or clean checks as
 permission to edit or proof that tests ran.
+
+Search receipts in the terminal only on explicit operator intent. Bind
+continuation to the selected private store and filters, discard results
+after navigation or refresh, and never turn a saved result into a run.

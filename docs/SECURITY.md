@@ -777,3 +777,13 @@ The fixed check plan caps source and output, rechecks the combined set
 before and after isolated work, and treats a changed root or file as a
 whole-report refusal. The same pinned socket and image gates apply.
 No mount, source execution, auto-fix, privilege or connector action.
+
+### Terminal outcome search
+
+The opt-in cockpit view reads only saved metadata from the configured
+private store, separate from the bound workspace. Pin the directory
+identity through the descriptor-bound read and pagination; a replacement
+before opening must not expose the new directory. Discard stale UI
+results on view or filter changes. Unknown entries are not attributed to
+a snapshot. Do not display raw logs, run IDs or backend bindings, and do
+not authorize actions from saved receipts.

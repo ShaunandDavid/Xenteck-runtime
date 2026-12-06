@@ -939,3 +939,11 @@ observations across sequential checks, and verify the same socket and
 image during isolated checks. Keep compilation evidence when Ruff is
 unavailable, but stop dispatching the rest. Return no evidence if the
 selected source changed during the checks.
+
+### Search saved test outcomes in the cockpit
+
+Reuse the offline CLI projection and its continuation checks. A terminal
+search explicitly selects the existing private receipt store, an exact
+snapshot and/or an outcome. Invalidate visible results when filters or
+tabs change. A changed inventory during paging requires a fresh search,
+not automatic retries or filtering a previously cached page.
