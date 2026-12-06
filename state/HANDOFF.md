@@ -448,3 +448,7 @@ Exact private Git export run 47620721258 passed all five checks and six Git tran
 ### Scoped Python use lookup
 
 Exact workflow progress run 47622490606 passed five checks on the same commit after retrying the console install failure. All twelve Chromium cases, native PostgreSQL workflow progress, browser artifact 15978785513 and recovery artifact 15976039210 verified. The next candidate adds one separately enrolled model-facing AST use lookup and six focused local tests. Verify the hosted scripted inference witness and retained workflows.
+
+### Explicit foreground workflow batch
+
+Exact Python-use run 47629727341 passed five jobs, six new cases, and the actual confined-use/stale-line witness. Browser and recovery artifacts 15978814168/15978943351. The next candidate adds explicit fixture-only batch execution with an atomic bounded reservation, real overlapping SQLite nodes, no refill and existing approval paths. Verify exact native PostgreSQL and retained host/browser/recovery evidence.

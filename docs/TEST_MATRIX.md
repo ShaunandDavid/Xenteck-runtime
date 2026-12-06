@@ -1032,3 +1032,13 @@ checks, persisted CLI opt-in, wrong directory and path injection denial,
 protected and linked source exclusion, directory replacement before and
 after parsing, and digest refusal after source-line drift. Three existing
 Python navigation cases retain the existing declaration and import behavior.
+
+## Explicit foreground workflow batches
+
+The SQLite and native PostgreSQL workflow contracts check simultaneous
+arrival of two real fixture providers, persisted capacity from a separate
+coordinator, independent approvals and separate output bytes. They cover
+no automatic refill, other graph isolation, failures, interruptions,
+nonfixture refusal and no expired lease reclaim. A separate CLI process
+requires an explicit limit and refuses live-model enablement before opening
+state.

@@ -1,7 +1,9 @@
 """A durable bounded DAG with operator-declared plan and isolated node workspaces."""
+import asyncio
 from contextlib import closing
 from dataclasses import dataclass
 from hashlib import sha256
+import json
 import math
 from pathlib import Path
 import re
@@ -11,6 +13,7 @@ from uuid import uuid4
 
 from .engine import Engine
 from .ledger import Conflict, TERMINAL
+from .models import ScriptedProvider
 from .policy import Broker
 from .workflow_inputs import LABEL, MAX_ARTIFACT, expected_inputs, reconcile
 from .workflow_schema import WORKFLOW_EXTENSION_SCHEMA, WORKFLOW_SCHEMA
@@ -185,29 +188,51 @@ class Workflow:
         for row in blocked:
             self.ledger._append(db,row["id"],"state",{"from":"NEW","to":"CANCELLED","reason":"blocked"})
 
-    def claim(self,key):
-        now, token = self.clock(), uuid4().hex
+    def _claim_batch(self, key, limit, *, fixture_only):
+        # SQLite and PostgreSQL already serialize this short ledger mutation.
+        # Select all members before work starts; never top up this batch later.
+        now = self.clock()
         with self.ledger.transaction() as db:
-            graph = self._graph(db,key)
-            if graph["cancelled"] or graph["due"]>now:
-                return None
+            graph = self._graph(db, key)
+            if graph["cancelled"] or graph["due"] > now:
+                return []
             if self._persisted_extension(db, key) != self._extension_pin():
                 raise Conflict("workflow requires its original extension profile and fingerprint")
-            db.execute("""UPDATE workflow_node SET status='FAILED',failure='lease attempts exhausted',lease=NULL
-                WHERE workflow_id=? AND status='RUNNING' AND lease_until<=? AND attempts>=3""",(key,now))
-            self._block_failed_dependencies(db,key)
+            if not fixture_only:
+                db.execute("""UPDATE workflow_node SET status='FAILED',failure='lease attempts exhausted',lease=NULL
+                    WHERE workflow_id=? AND status='RUNNING' AND lease_until<=? AND attempts>=3""",(key,now))
+            self._block_failed_dependencies(db, key)
             active = db.execute("""SELECT COUNT(*) AS count FROM workflow_node WHERE workflow_id=?
                     AND status='RUNNING' AND lease_until>?""",(key,now)).fetchone()["count"]
-            if active >= graph["max_parallel"]:
-                return None
-            row = db.execute("""UPDATE workflow_node SET status='RUNNING',lease=?,lease_until=?,attempts=attempts+1
-              WHERE workflow_id=? AND label=(SELECT n.label FROM workflow_node n WHERE n.workflow_id=?
-                AND (n.status='PENDING' OR (n.status='RUNNING' AND n.lease_until<=?))
+            remaining = min(limit, graph["max_parallel"] - active)
+            if remaining <= 0:
+                return []
+            rows = db.execute("""SELECT n.label,t.profile,t.scopes FROM workflow_node n
+                JOIN task t ON t.id=n.task_id
+                WHERE n.workflow_id=? AND (n.status='PENDING' OR
+                    (?=1 AND n.status='RUNNING' AND n.lease_until<=?))
                 AND NOT EXISTS(SELECT 1 FROM workflow_edge e JOIN workflow_node s
                     ON s.workflow_id=e.workflow_id AND s.label=e.prerequisite
                     WHERE e.workflow_id=n.workflow_id AND e.node=n.label AND s.status<>'COMPLETE')
-                ORDER BY n.label LIMIT 1) RETURNING *""",(token,now+LEASE_SECONDS,key,key,now)).fetchone()
-            return dict(row) if row else None
+                ORDER BY n.label LIMIT ?""",(key,int(not fixture_only),now,remaining)).fetchall()
+            if fixture_only:
+                for row in rows:
+                    if (type(self.profiles.resolve(row["profile"])) is not ScriptedProvider
+                            or not set(json.loads(row["scopes"])) <= ALLOWED_SCOPES):
+                        raise ValueError("foreground batch requires built-in fixture profiles and existing file scopes")
+            claims = []
+            for row in rows:
+                claimed = db.execute("""UPDATE workflow_node SET status='RUNNING',lease=?,lease_until=?,attempts=attempts+1
+                    WHERE workflow_id=? AND label=? RETURNING *""",
+                    (uuid4().hex,now+LEASE_SECONDS,key,row["label"])).fetchone()
+                if claimed is None:
+                    raise Conflict("workflow changed before batch reservation")
+                claims.append(dict(claimed))
+            return claims
+
+    def claim(self, key):
+        claims = self._claim_batch(key, 1, fixture_only=False)
+        return claims[0] if claims else None
 
     def _own(self,db,claim):
         row = db.execute("""SELECT * FROM workflow_node WHERE workflow_id=? AND label=?
@@ -265,29 +290,48 @@ class Workflow:
             db.execute("""UPDATE workflow_node SET status='CANCELLED',lease=NULL,lease_until=NULL
                       WHERE workflow_id=? AND status NOT IN ('COMPLETE','FAILED','CANCELLED','BLOCKED')""",(key,))
 
-    async def run_once(self,key):
-        claim=self.claim(key)
+    async def run_once(self, key):
+        claim = self.claim(key)
         if claim is None:
             return None
-        path=self.root / key / claim["label"]
-        task=self.ledger.get(claim["task_id"])
+        return await self._run_claim(claim)
+
+    async def run_batch(self, key, *, limit):
+        """Explicitly run one finite fixture batch; never refill or claim foreign work."""
+        if type(limit) is not int or not 1 <= limit <= 4:
+            raise ValueError("foreground batch limit must be from 1 to 4")
+        claims = self._claim_batch(key, limit, fixture_only=True)
+        results = await asyncio.gather(*(self._run_claim(claim) for claim in claims), return_exceptions=True)
+        # Do not cancel a sibling that can still finish. Unexpected failures leave
+        # the original lease and durable task state for the existing recovery path.
+        return [result if not isinstance(result, BaseException) else {"label":claim["label"], "status":"INTERRUPTED"}
+                for claim, result in zip(claims, results, strict=True)]
+
+    async def _run_claim(self, claim):
+        key = claim["workflow_id"]
+        path = self.root / key / claim["label"]
+        task = self.ledger.get(claim["task_id"])
         try:
-            workspace=Workspace(path,readonly_prefixes={"inputs"})
-            if task["workspace"]!=workspace.identity():
+            workspace = Workspace(path, readonly_prefixes={"inputs"})
+            if task["workspace"] != workspace.identity():
                 raise Conflict("node is bound to a different workspace")
             self._seed(claim, workspace, task["workspace"])
             if task["workspace"] != workspace.identity():
                 raise Conflict("node is bound to a different workspace")
-            engine=Engine(self.ledger,self.profiles,Broker(workspace.specs()),workspace=workspace.identity(),extensions=self.extensions)
-            task=await engine.run(task["id"])
-            state=task["state"]
+            engine = Engine(self.ledger,self.profiles,Broker(workspace.specs()),workspace=workspace.identity(),
+                            extensions=self.extensions)
+            task = await engine.run(task["id"])
+            state = task["state"]
             outcome = state if state in TERMINAL else "WAITING"
-            artifact=await workspace.read(claim["output"]) if outcome=="COMPLETE" and claim["output"] else None
+            artifact = await workspace.read(claim["output"]) if outcome == "COMPLETE" and claim["output"] else None
             self.finish(claim,outcome,artifact=artifact)
-        except (OSError,ValueError) as exc:
-            outcome="FAILED"
-            self.finish(claim,outcome,failure=type(exc).__name__)
+        except (OSError, ValueError) as exc:
+            outcome = "FAILED"
+            try:
+                self.finish(claim,outcome,failure=type(exc).__name__)
+            except Conflict:
+                return {"label":claim["label"], "status":"CONFLICT"}
         except Conflict:
             # A stale/lost lease cannot publish output. Do not cancel another worker's task.
-            return {"label":claim["label"],"status":"CONFLICT"}
-        return {"label":claim["label"],"status":outcome}
+            return {"label":claim["label"], "status":"CONFLICT"}
+        return {"label":claim["label"], "status":outcome}

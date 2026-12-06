@@ -7,6 +7,7 @@ from pathlib import Path
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from xenteck.engine import Engine
 from xenteck.ledger import Conflict, Ledger
@@ -55,6 +56,136 @@ class WorkflowContract:
                           '"artifact"', '"operation"', "result.txt"):
             self.assertNotIn(forbidden, run.stdout)
         return result, {n["label"]: n for n in result["nodes"]}
+
+    def test_operator_batch_proves_overlap_and_preserves_capacity_approvals_and_isolation(self):
+        def writer(text):
+            return ScriptedProvider({
+                0: (ModelEvent("tool",call=ToolCall("file.write",{"path":"result.txt","text":text})),
+                    ModelEvent("done")),
+                1: (ModelEvent("text","Reviewed fixture completed"),ModelEvent("done")),
+            })
+        a, b = writer("only a"), writer("only b")
+        quiet = ScriptedProvider({0:(ModelEvent("text","Fixture done"),ModelEvent("done"))})
+        graph = self.build({"first":a,"second":b,"quiet":quiet})
+        other = Workflow(self.ledger,graph.root,graph.profiles)
+        key = graph.create((
+            Node("a","Fixture A",profile="first",scopes=("files:write",),output="result.txt"),
+            Node("b","Fixture B",profile="second",scopes=("files:write",),output="result.txt"),
+            Node("c","Another independent node",profile="quiet",scopes=()),
+            Node("d","Depends on the first two",profile="quiet",depends_on=("a","b"),scopes=()),
+        ),parallel=2)
+        foreign = graph.create((Node("unselected","Other graph",profile="quiet",scopes=()),))
+        original = ScriptedProvider.generate
+
+        async def observe_overlap():
+            entered, ready, release = set(), asyncio.Event(), asyncio.Event()
+            async def wait_for_sibling(provider,messages,tools,settings):
+                if provider is a or provider is b:
+                    entered.add("a" if provider is a else "b")
+                    if entered=={"a","b"}:
+                        ready.set()
+                    await release.wait()
+                async for item in original(provider,messages,tools,settings):
+                    yield item
+
+            with patch.object(ScriptedProvider,"generate",new=wait_for_sibling):
+                operation = asyncio.create_task(graph.run_batch(key,limit=4))
+                try:
+                    await asyncio.wait_for(ready.wait(),timeout=8)
+                    self.assertEqual({row["label"]:row["status"] for row in graph.inspect(key)["nodes"]},
+                                     {"a":"RUNNING","b":"RUNNING","c":"PENDING","d":"PENDING"})
+                    self.assertEqual(await other.run_batch(key,limit=4),[])
+                    self.assertIsNone(other.claim(key))
+                    self.assertEqual(graph.inspect(foreign)["nodes"][0]["status"],"PENDING")
+                    self.assertFalse((graph.root/key/"a"/"result.txt").exists())
+                    self.assertFalse((graph.root/key/"b"/"result.txt").exists())
+                finally:
+                    release.set()
+                    result = await asyncio.wait_for(operation,timeout=8)
+            return result
+
+        self.assertEqual(asyncio.run(observe_overlap()),
+                         [{"label":"a","status":"WAITING"},{"label":"b","status":"WAITING"}])
+        before = {row["label"]:row for row in graph.inspect(key)["nodes"]}
+        for label in ("a","b"):
+            task_id = before[label]["task_id"]
+            pending = next(e["payload"] for e in self.ledger.events(task_id) if e["kind"]=="tool_pending")
+            self.assertEqual(self.ledger.get(task_id)["state"],"WAITING_APPROVAL")
+            self.assertFalse((graph.root/key/label/"result.txt").exists())
+            self.ledger.approve(task_id,pending["operation"],"allow","operator")
+            graph.resume(key,label)
+        self.assertEqual(asyncio.run(other.run_batch(key,limit=2)),
+                         [{"label":"a","status":"COMPLETE"},{"label":"b","status":"COMPLETE"}])
+        self.assertEqual((graph.root/key/"a"/"result.txt").read_text(),"only a")
+        self.assertEqual((graph.root/key/"b"/"result.txt").read_text(),"only b")
+        self.assertEqual({row["label"]:row["status"] for row in graph.inspect(key)["nodes"]},
+                         {"a":"COMPLETE","b":"COMPLETE","c":"PENDING","d":"PENDING"})
+        self.assertEqual(list((graph.root/key/"d"/"inputs").iterdir()),[])
+        self.assertEqual(graph.inspect(foreign)["nodes"][0]["status"],"PENDING")
+        store = "PostgreSQL" if self.progress_dsn else "SQLite"
+        print(f"{store} workflow batch proved simultaneous nodes, capacity, explicit approvals, and isolated outputs")
+
+    def test_operator_batch_refuses_nonfixture_and_does_not_reclaim_expired_lease(self):
+        class NonFixture(ScriptedProvider):
+            pass
+        script = {0:(ModelEvent("text","Fixture run"),ModelEvent("done"))}
+        fixture, refused = ScriptedProvider(script), NonFixture(script)
+        now = [time.time()]
+        graph = self.build({"fixture":fixture,"alternate":refused},clock=lambda:now[0])
+        rejected = graph.create((Node("a","first"),Node("b","second",profile="alternate")))
+        snapshot = graph.inspect(rejected)
+        with self.assertRaisesRegex(ValueError,"fixture profiles"):
+            asyncio.run(graph.run_batch(rejected,limit=2))
+        self.assertEqual(graph.inspect(rejected),snapshot)
+        self.assertEqual(fixture.observations,[])
+        self.assertEqual(refused.observations,[])
+        for limit in (-1,0,5,True):
+            with self.assertRaises(ValueError):
+                asyncio.run(graph.run_batch(rejected,limit=limit))
+
+        key = graph.create((Node("a","existing lease"),Node("b","independent fixture")),parallel=2)
+        lease = graph.claim(key)
+        self.assertEqual(lease["label"],"a")
+        now[0] += 121
+        self.assertEqual(asyncio.run(graph.run_batch(key,limit=4)),[{"label":"b","status":"COMPLETE"}])
+        remaining = graph.inspect(key)["nodes"][0]
+        self.assertEqual((remaining["status"],remaining["attempts"]),("RUNNING",1))
+        self.assertEqual(graph.claim(key)["label"],"a")
+        delayed = graph.create((Node("later","not yet"),),due=now[0]+600)
+        self.assertEqual(asyncio.run(graph.run_batch(delayed,limit=2)),[])
+        graph.cancel(delayed)
+        self.assertEqual(asyncio.run(graph.run_batch(delayed,limit=2)),[])
+
+    def test_operator_batch_keeps_sibling_result_when_one_dispatch_is_interrupted(self):
+        quiet = ScriptedProvider({0:(ModelEvent("text","Independent result"),ModelEvent("done"))})
+        graph = self.build({"fixture":quiet})
+        key = graph.create((Node("a","Interrupted fixture"),Node("b","Independent fixture")),parallel=2)
+        run = graph._run_claim
+        async def fail_one(claim):
+            if claim["label"]=="a":
+                raise OSError("private fixture diagnostic")
+            return await run(claim)
+        with patch.object(graph,"_run_claim",side_effect=fail_one):
+            self.assertEqual(asyncio.run(graph.run_batch(key,limit=2)),
+                             [{"label":"a","status":"INTERRUPTED"},{"label":"b","status":"COMPLETE"}])
+        nodes = graph.inspect(key)["nodes"]
+        self.assertEqual([(row["label"],row["status"]) for row in nodes],
+                         [("a","RUNNING"),("b","COMPLETE")])
+        self.assertEqual(self.ledger.get(nodes[0]["task_id"])["state"],"NEW")
+        self.assertEqual(asyncio.run(graph.run_batch(key,limit=4)),[])
+
+    def test_operator_batch_preserves_failure_blocking_for_only_its_graph(self):
+        silent = ScriptedProvider({})
+        quiet = ScriptedProvider({0:(ModelEvent("text","Useful fixture answer"),ModelEvent("done"))})
+        graph = self.build({"silent":silent,"quiet":quiet})
+        key = graph.create((Node("a","empty result",profile="silent"),
+                            Node("b","independent",profile="quiet"),
+                            Node("c","blocked",depends_on=("a",),profile="quiet")),parallel=2)
+        self.assertEqual(asyncio.run(graph.run_batch(key,limit=3)),
+                         [{"label":"a","status":"FAILED"},{"label":"b","status":"COMPLETE"}])
+        self.assertEqual([(row["label"],row["status"]) for row in graph.inspect(key)["nodes"]],
+                         [("a","FAILED"),("b","COMPLETE"),("c","BLOCKED")])
+        self.assertEqual(asyncio.run(graph.run_batch(key,limit=4)),[])
 
     def test_progress_cli_observes_real_branching_paused_completed_and_failed_workflow(self):
         graph = self.build(script() | {
@@ -347,6 +478,33 @@ class PostgresWorkflowTests(WorkflowContract,unittest.TestCase):
 
 
 class WorkflowCliTests(unittest.TestCase):
+    def test_foreground_batch_cli_is_explicit_and_selects_only_ready_nodes(self):
+        source = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            work = root/"files"
+            work.mkdir()
+            db = root/"state.sqlite"
+            base=[sys.executable,"-m","xenteck.workflow_cli","--db",str(db),
+                  "--workspaces",str(work),"--profiles",str(source/"examples/workflow-profiles.json")]
+            def invoke(*args):
+                return subprocess.run([*base,*args],capture_output=True,text=True,timeout=10)
+            wrong = invoke("--allow-local-model","run-batch","a"*32,"--limit","2")
+            self.assertEqual(wrong.returncode,2)
+            self.assertFalse(db.exists())
+            created = invoke("create",str(source/"examples/workflow-plan.json"))
+            self.assertEqual(created.returncode,0,created.stderr)
+            key = json.loads(created.stdout)["id"]
+            self.assertEqual(invoke("run-batch",key).returncode,2)
+            self.assertEqual(invoke("run-batch",key,"--limit","5").returncode,2)
+            batch = invoke("run-batch",key,"--limit","4")
+            self.assertEqual(batch.returncode,0,batch.stderr)
+            self.assertEqual(json.loads(batch.stdout)["executed"],[
+                {"label":"part-a","status":"WAITING"},{"label":"part-b","status":"WAITING"}])
+            rerun = invoke("run-batch",key,"--limit","2")
+            self.assertEqual(rerun.returncode,0,rerun.stderr)
+            self.assertEqual(json.loads(rerun.stdout),{"executed":[]})
+
     def test_workflow_operator_flow_across_processes(self):
         import json
         import subprocess

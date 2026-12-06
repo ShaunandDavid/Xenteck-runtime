@@ -813,3 +813,11 @@ scope derived from the explicit workspace and original directory identity,
 then require a matching launch selection. Reuse the bounded AST navigation
 path and its normal digest-pinned lines. The model may name an identifier but
 cannot name the directory, run code or infer a resolved symbol.
+
+### Reserve one foreground workflow batch before starting any node
+
+Use the existing transactional graph capacity and lease path to select
+a bounded ready set for one explicit operation. Run those independent
+fixture nodes without refilling on completion. Preserve per-node workspace
+and approval enforcement and leave expired-lease recovery to the existing
+single-node path.

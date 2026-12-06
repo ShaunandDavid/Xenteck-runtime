@@ -297,3 +297,12 @@ installation.
   selected original directory; no additional source text or authority is granted
   by ordinary file reads. Hosted evidence pending. No alias resolution,
   language server or real-model capability is claimed.
+
+- **Fixture-tested in CI: scoped Python use lookup.** Exact run 47629727341
+  passed five jobs, six scoped coding cases and the scripted provider
+  witness, plus real workflow progress and recovery.
+- **Integration-tested locally: bounded foreground workflow batch.** Real
+  SQLite and deterministic providers prove overlapping independent nodes,
+  capacity, separate approvals and workspace outputs. It is deliberately
+  finite and opt-in, not a scheduler or model-selected team. Native
+  PostgreSQL evidence pending on the exact hosted run.

@@ -664,3 +664,10 @@ and the original workspace and directory are checked again before results.
 Only bounded unresolved location metadata and file content hashes are
 returned. Ordinary file-read grants, replaced directories, the web API and
 workflow tools do not get this capability implicitly.
+
+The foreground workflow batch accepts only selected built-in fixture profiles
+and the existing file scopes. A single reservation respects the exact graph
+root, eligibility, extension binding, and capacity. Each reserved node goes
+through its ordinary task and approval boundaries in its own workspace; no
+new credentials, tools or peers are exposed. There is no auto-refill or
+automatic reclaim. Asynchronous overlap is not a stronger isolation boundary.

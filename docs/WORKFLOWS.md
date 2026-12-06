@@ -18,6 +18,31 @@ Use the exact approved operation returned by `inspect` in `approve WORKFLOW_ID L
 
 Limits for the current runner: up to 20 planned nodes, up to four simultaneously leased, one output artifact per node (up to 16 KiB UTF-8), and bounded local provider turns. This is not a daemon or model-driven child-spawn mechanism. Git worktrees/merge, inbound inbox and background process supervision remain separate gates.
 
+## Run an explicit foreground batch
+
+For built-in fixture profiles, run up to four currently ready nodes of one
+workflow from the same private CLI:
+
+```sh
+"${wf[@]}" run-batch YOUR_WORKFLOW_ID --limit 2
+```
+
+The operator-selected limit and the graph's available lease slots both apply.
+The coordinator reserves the whole batch in one ledger transaction before
+any node starts, then allows those nodes to overlap in the foreground.
+Prerequisites that finish during the batch do not add new members. This
+does not claim nodes in another graph, run a daemon, reclaim expired leases,
+or enable live inference. Use the existing single-node recovery path for
+expired leases.
+
+Each node retains its original workspace, provider, scopes and approval
+requirements. A pending approval still takes a separate decision and resume.
+A failed prerequisite still blocks descendants. If a dispatch is
+interrupted unexpectedly, the batch reports **INTERRUPTED** for that node
+and keeps completed sibling outcomes; reconcile the original task and lease
+before retrying. This reports actual asynchronous overlap, not CPU parallelism
+or additional OS isolation.
+
 ## Declarative extensions
 
 Pass `--extensions examples/extensions.toml` and select a catalog entry inside a node's `"skills"` array. A skill requirement must already be granted to the node; selecting one cannot add permissions. The hint is stored as optional reference text in the task. Notices for known state transitions are appended to the same durable event transaction. Config does not load executable code, invoke tools, run commands, send external messages or add connector privileges.

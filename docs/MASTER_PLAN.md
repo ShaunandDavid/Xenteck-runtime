@@ -448,3 +448,7 @@ Show blocked, eligible or paused node reasons in the responsive authenticated co
 ### Opt-in Python use lookup in CLI coding tasks
 
 Offer the bounded parse-only Python reference view to tasks only with explicitly matched operator selection of the original directory and a corresponding persisted scope. The model supplies an identifier; returned locations are unresolved and source pins permit a separate stale-checked read.
+
+### Explicit foreground workflow batches
+
+Offer a single bounded batch of already-ready independent fixture nodes from an operator-selected workflow. Reserve once using the existing lease cap, preserve approval and workspace enforcement, and prove concurrent progress with durable state and isolated output. No daemon, auto refill or new permissions.

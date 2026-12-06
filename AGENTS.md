@@ -287,3 +287,8 @@ Broker Python use lookup requires an explicit CLI opt-in for the exact
 workspace directory at task creation and worker launch. Persist only its
 bound scope. Return bounded unresolved locations and source pins; refuse
 directory drift, model-supplied paths, alias resolution, and source execution.
+
+Foreground workflow batches are an explicit CLI action for one exact graph
+and built-in fixtures only. Reserve a single bounded set of ready nodes
+using existing ledger limits. Do not refill, reclaim expired leases through
+batch mode, auto-approve, or give peers each other's workspaces.

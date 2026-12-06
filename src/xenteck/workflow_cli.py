@@ -52,6 +52,9 @@ def main(argv=None):
     create.add_argument("--due",type=float)
     for name in ("inspect","run-once","cancel"):
         sub.add_parser(name).add_argument("workflow")
+    batch=sub.add_parser("run-batch",help="Run one bounded batch of already eligible fixture nodes")
+    batch.add_argument("workflow")
+    batch.add_argument("--limit",type=int,required=True)
     for name in ("resume","approve"):
         subcommand=sub.add_parser(name)
         subcommand.add_argument("workflow")
@@ -61,6 +64,8 @@ def main(argv=None):
             subcommand.add_argument("decision",choices=("allow","deny"))
     args=parser.parse_args(argv)
     try:
+        if args.command=="run-batch" and (args.allow_local_model or not 1 <= args.limit <= 4):
+            raise ValueError("foreground batch requires fixtures only and a limit from 1 to 4")
         if args.postgres:
             from .postgres import PostgresLedger
             dsn=os.environ.get("XENTECK_POSTGRES_DSN")
@@ -89,6 +94,12 @@ def main(argv=None):
             result=workflow.inspect(key)
         elif args.command=="run-once":
             result={"executed":asyncio.run(workflow.run_once(args.workflow))}
+        elif args.command=="run-batch":
+            results=asyncio.run(workflow.run_batch(args.workflow,limit=args.limit))
+            result={"executed":results}
+            if any(row["status"]=="INTERRUPTED" for row in results):
+                print(json.dumps(result,ensure_ascii=True))
+                return 1
         elif args.command=="inspect":
             result=workflow.inspect(args.workflow)
             for node in result["nodes"]:

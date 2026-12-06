@@ -396,3 +396,14 @@ A CLI task and its worker can now opt into an exact original directory for
 Python use metadata. Six focused cases passed locally, including simulated
 model tool calls, directory identity refusal and stale source checks.
 Verify the hosted fixture witness before extending the catalog.
+
+### Explicit foreground workflow batch
+
+Exact Python-use run 47629727341 passed all five jobs and six real scoped
+coding cases. Exact browser and recovery artifacts: 15978814168 and
+15978943351; native PostgreSQL and Compose witnesses retained.
+
+The CLI can reserve and run one bounded set of independent fixture nodes
+without refilling the batch. Local SQLite proves overlap and exact approval
+and output isolation. Verify all native PostgreSQL batch controls and exact
+retained recovery evidence on the next hosted run.
