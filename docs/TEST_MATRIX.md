@@ -1396,3 +1396,9 @@ Four real Textual/Git cases cover two distinct diff layers and literal
 rendering; stale HEAD and protected paths; late results after path,
 tab and command-dialog changes; and opt-in independence. Dedicated CI
 requires actual keyboard and unchanged checkout/task evidence.
+
+### Exact offline connector profile transfer
+Six tests cover independent guarded CLI processes, no token resolution or
+network use, reuse of an imported deterministic fixture, malformed/digest
+refusal, private scope and link refusal, and concurrent no-overwrite
+publication. Exact hosted CI requires the independent CLI witness.

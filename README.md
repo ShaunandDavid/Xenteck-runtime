@@ -105,6 +105,9 @@ predecessor artifacts.
 Review [staged and unstaged Git changes](docs/REPOSITORY.md#separate-staged-and-unstaged-edits)
 for one tracked file from the CLI or the optional [Worktree tab](docs/TERMINAL.md#review-staged-and-unstaged-text) without modifying the checkout.
 
+[Transfer an exact local connector profile](docs/CONNECTORS.md#transfer-a-reviewed-local-profile)
+without copying credentials or checking a live service.
+
 ## Capability comparison
 
 The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.

@@ -568,3 +568,7 @@ Provide a bounded operator-only comparison between pinned HEAD, the selected sta
 ### Use the pinned Git worktree review in the terminal
 
 Give the local operator a distinct opt-in view that pins HEAD without scanning source. Compare just one explicitly entered path and keep staged and unstaged layers separate. Never inherit committed-text permission or grant patch authority. Discard late results after the selection, tab or dialog changes.
+
+### Portable local connector configuration
+
+Provide one private offline export, independent review and exact-digest import for a named closed connector profile. Do not transfer secrets, enable service contact or replace a destination. Keep future live connector and Vault gates separate.

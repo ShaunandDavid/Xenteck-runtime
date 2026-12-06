@@ -229,6 +229,14 @@ jobs:
           grep -Fqx 'Real MCP stdio followed enrolled resource and prompt pages without gaining read authority' mcp-pagination.log
           rm mcp-pagination.log
       - run: XENTECK_SEARCH_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_search.py -v
+      - name: Verify private offline connector profile transfer
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_connector_transfer.py -v | tee "$scratch/connector-transfer.log"
+          grep -Fqx 'Independent connector CLI processes transferred an exact reviewed profile without reading tokens or using a network' "$scratch/connector-transfer.log"
       - run: XENTECK_CONNECTOR_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_connectors.py -v
       - name: Verify the reviewed OpenAPI GET against a real loopback service
         run: |

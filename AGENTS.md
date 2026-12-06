@@ -422,3 +422,6 @@ use a preview digest to stage, apply or authorize a patch.
 The terminal Worktree view requires a distinct explicit opt-in and action.
 Do not enable it via committed-text permission or retain its preview across
 navigation, reload, dialogs or selector changes.
+
+Keep connector profile transfer private, exact-digest checked and offline.
+Never resolve credential values or overwrite a profile during import.

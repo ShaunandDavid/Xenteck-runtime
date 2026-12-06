@@ -666,3 +666,10 @@ Exact push 47695224729 passed all five hosted jobs and six real Git cases.
 Add a separate opt-in Worktree pane with a metadata-only HEAD pin, one
 explicit path and separate Git text layers. Keep committed-only permission
 unchanged, clear stale results, and require the real Textual CI witness.
+
+### Transfer connector profiles without moving credentials
+
+Exact push 47697514297 passed all five jobs and verified terminal Worktree
+and standalone Git review. Add simple private export/review/import for
+one exact connector profile. Verify reviewed digest, no service contact,
+no token access, no overwrite and reuse of the transferred local fixture.

@@ -514,3 +514,7 @@ Terminal worktree review is fixture-tested via real Textual keyboard
 actions and real Git. The separate opt-in shows two text layers only for
 one exact selected path. This is not a remote, bulk, apply or physical
 Windows terminal capability.
+
+Portable local connector setup is fixture-tested: an operator can export,
+review and import one exact profile between private stores. No credential
+transfer, automated peer enrollment or hosted connector is implied.

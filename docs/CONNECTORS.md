@@ -120,6 +120,30 @@ its pin without issuing a tool call. It does not change connector profiles or
 add an HTTP review command. Existing SDK
 read clients can [check an independently reviewed schema pin before a permitted read](MCP.md#use-a-separately-approved-read-with-a-reviewed-input-schema).
 
+## Transfer a reviewed local profile
+
+On Linux or WSL2, move the configuration for one profile across private
+stores without copying credentials or contacting a provider. Choose an
+absolute, new `.xtconnector.json` path inside an operator-owned 0700
+directory outside the active stores, workspaces, and Git.
+
+```sh
+xenteck connectors --store /private/old export-profile local-docs /private/transfer/docs.xtconnector.json
+xenteck connectors review-profile /private/transfer/docs.xtconnector.json
+# After independently reviewing the configuration, paste its exact bundle_sha256.
+xenteck connectors --store /private/new import-profile local-docs /private/transfer/docs.xtconnector.json --expect REVIEWED_SHA256
+```
+
+Transport the file privately and keep it owned by your local account with
+mode 0600. It contains local configuration (origin, selected resource or
+operation, and any credential environment variable **name**), not token
+values. Review and import are offline. Import requires the exact reviewed
+digest and cannot replace an existing profile; use `status` separately.
+An OpenAPI import retains the catalog fingerprint, not the catalog file;
+the existing GET still requires exact matching catalog bytes. An imported
+profile grants no agent, network, or credential access on its own.
+A digest proves byte equality, not that a peer or its handler is trusted.
+
 ## Build and try a connector locally
 
 The [author example](../examples/mcp_connector/catalog_peer.py) is a small

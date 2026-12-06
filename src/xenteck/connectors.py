@@ -276,6 +276,15 @@ def main(argv=None):
     get.add_argument("name")
     get.add_argument("catalog")
     get.add_argument("arguments", nargs="?", default="{}")
+    export = sub.add_parser("export-profile", help="Write one private, credential-free transfer bundle offline")
+    export.add_argument("name")
+    export.add_argument("bundle", help="Absolute new .xtconnector.json path")
+    review = sub.add_parser("review-profile", help="Review one transfer bundle and its digest offline")
+    review.add_argument("bundle")
+    restore = sub.add_parser("import-profile", help="Install one exactly reviewed profile under a new local name")
+    restore.add_argument("name")
+    restore.add_argument("bundle")
+    restore.add_argument("--expect", required=True, help="Exact reviewed bundle SHA-256")
     sub.add_parser("list", help="List and validate saved profiles offline")
     sub.add_parser("status", help="Validate a saved profile without making a request").add_argument("name")
     probe = sub.add_parser("check", help="Explicitly verify a profile against its provider")
@@ -294,7 +303,15 @@ def main(argv=None):
     prompt.add_argument("arguments")
     args = cli.parse_args(argv)
     try:
-        if args.action == "list":
+        if args.action in {"export-profile", "review-profile", "import-profile"}:
+            from .connector_transfer import export_profile, import_profile, review_profile
+            if args.action == "export-profile":
+                output = export_profile(args.store, args.name, args.bundle)
+            elif args.action == "review-profile":
+                output = review_profile(args.bundle)
+            else:
+                output = import_profile(args.store, args.name, args.bundle, args.expect)
+        elif args.action == "list":
             output = _inventory(args.store)
         elif args.action == "openapi-preview":
             output = openapi.catalog(args.catalog, args.origin, args.operation)

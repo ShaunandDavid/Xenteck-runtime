@@ -568,3 +568,7 @@ Exact push 47692731671 passed all five jobs including native PostgreSQL staged i
 ### Terminal staged and unstaged Git review
 
 Exact push 47695224729 passed all five jobs and six real Git worktree cases. Metadata/browser/restart artifacts: 16007381130/16006852500/16007336160. The Worktree tab requires independent opt-in and deliberate HEAD pin plus an exact tracked path. It shows separate bounded text layers, marks CRLF visibly, and clears late or hidden text. Require the dedicated hosted Textual witness.
+
+### Exact offline connector profile transfer
+
+Exact push 47697514297 passed all five hosted jobs, including four Textual Worktree cases and six standalone Git cases. Exact metadata/browser/restart artifacts: 16006994806/16008215155/16008061537. Added private single-profile export, review and exact-digest import with no credential reads, network, service contact or overwrite. Guarded local CLI and concurrent publication exercised. Verify the dedicated hosted witness.

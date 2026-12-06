@@ -891,3 +891,10 @@ trusted checkout. Pinning reads HEAD metadata only; comparing one exact
 path is separate. Text is rendered without markup and discarded on
 selection and view changes, including late results. No stage, apply,
 approval or agent tool is exposed.
+
+Connector transfers accept one closed, canonical profile and use
+descriptor-relative private reads and no-replacement publication. The
+review shows only validated configuration, and import requires the exact
+bundle SHA-256. Export, review and import neither resolve credentials nor
+contact a provider. An imported profile is local configuration, not an
+approval, proof of peer safety or capability granted to an agent.

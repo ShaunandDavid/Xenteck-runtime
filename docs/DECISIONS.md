@@ -1070,3 +1070,10 @@ Use a separate operator pane, explicit HEAD pin, and one typed path for
 the already bounded worktree verifier. Do not scan dirty files or refresh
 private text automatically. Render line endings visibly and clear stale
 or hidden selections.
+
+### Transfer reviewed connector configuration without transferring authority
+
+Use a canonical single-profile bundle, separate from the active store.
+Review validated configuration offline; compare exact input bytes again
+before importing under a new name. Keep catalog and credential values out
+of the bundle. Refuse existing destinations rather than merge or overwrite.
