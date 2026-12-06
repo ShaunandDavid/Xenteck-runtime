@@ -540,3 +540,7 @@ Exact push 47675683201 passed all five jobs with three real terminal trace tests
 ### Trusted provider context ceilings
 
 Exact push 47677788436 passed all five hosted jobs including four dedicated terminal activity cases. Metadata/browser/restart: 15999763469/15999911643/15999902150. Per-profile ceilings now go through registry and engine to the deterministic fixtures. Same-config SQLite reopen retains exact approvals and scope while fitting the smaller message window; adapter token options remain separate. Verify the dedicated hosted witness.
+
+### Bounded terminal status and audit snapshots
+
+Exact push 47680424626 passed all five hosted jobs, including four provider limits cases. Metadata/browser/restart: 16001011569/16000382516/16001395379. The new terminal read is bounded at SQL and holds one selected workspace snapshot across all display queries. Local SQLite demonstrated a concurrent approval and no mid-read state mix. Local PostgreSQL startup was blocked before tests by restricted Unix sockets; verify the dedicated hosted PostgreSQL and SQLite witnesses.

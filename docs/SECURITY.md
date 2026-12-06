@@ -848,3 +848,8 @@ Per-profile message ceilings are trusted runner configuration, not
 data read from tasks, workspaces, model frames or memory. They only
 tighten an existing limit and do not grant permission or change an
 approval. An oversized prompt is refused before a provider receives it.
+
+Routine terminal display reads the selected task by ID and workspace
+in a read-only transaction. It redacts private skill payloads in SQL
+before decoding a bounded audit tail. A display snapshot is not
+permission, is not used to approve, and clears if the workspace changes.

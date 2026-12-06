@@ -85,7 +85,7 @@ class TerminalToolActivity(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("No valid tool records", str(view.render()))
                     path.rename(root / "previous")
                     path.mkdir()
-                    with patch.object(ledger, "events", side_effect=AssertionError("replaced workspace")) as read:
+                    with patch.object(ledger, "terminal_snapshot", side_effect=AssertionError("replaced workspace")) as read:
                         app.refresh_views()
                         self.assertIn("audit is unavailable", str(view.render()))
                         read.assert_not_called()
@@ -121,12 +121,13 @@ class TerminalToolActivity(unittest.IsolatedAsyncioTestCase):
                 async with app.run_test(size=(104, 34)) as pilot:
                     picker = app.query_one("#tasks", Select)
                     picker.value = reviewed
-                    await pilot.click("#--content-tab-audit-tab")
-                    await pilot.pause()
+                    with patch.object(ledger, "events", side_effect=AssertionError("loaded full audit history")):
+                        await pilot.click("#--content-tab-audit-tab")
+                        await pilot.pause()
                     self.assertEqual(app.selected, reviewed)
                     self.assertIn("PRIVATE-FILE-CONTENT", view())
                     filter_only = app.query_one("#filter-tool-activity", Checkbox)
-                    with patch.object(ledger, "events", side_effect=AssertionError("filter read the ledger")) as read:
+                    with patch.object(ledger, "terminal_snapshot", side_effect=AssertionError("filter read the ledger")) as read:
                         filter_only.focus()
                         await pilot.press("space")
                         await pilot.pause()

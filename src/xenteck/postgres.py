@@ -115,6 +115,12 @@ class PostgresLedger(Ledger):
             yield db
 
     @contextmanager
+    def _operator_snapshot_connection(self):
+        with closing(self.connect()) as db:
+            db.execute("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            yield db
+
+    @contextmanager
     def worker_lock(self, task_id):
         lock = key("worker:" + task_id)
         with closing(self.connect()) as db:

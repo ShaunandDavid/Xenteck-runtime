@@ -29,7 +29,7 @@ from .repository import Repository
 from .repository_panel import RepositoryPanel
 from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
-from .tool_activity import WINDOW as AUDIT_TAIL_SIZE, activity_text
+from .tool_activity import activity_text
 from .tui_history import TaskHistoryPanel
 from .workspace import Workspace
 from .workflow_panel import WorkflowProgressPanel, workflow_observer
@@ -511,8 +511,7 @@ class Cockpit(App[None]):
             view = _json(queue) if queue else "No queued jobs in this workspace."
             self.query_one("#queue-view", Static).update(view)
         except (Conflict, KeyError, OSError, ValueError) as exc:
-            self._audit_snapshot = None
-            self._render_audit()
+            self._invalidate_selected("The selected task is unavailable.")
             self._notice(f"Could not refresh: {type(exc).__name__}")
 
     @on(Checkbox.Changed, "#filter-tool-activity")
@@ -528,24 +527,25 @@ class Cockpit(App[None]):
         else:
             view.update(snapshot[1])
 
+    def _invalidate_selected(self, note):
+        self._audit_snapshot = None
+        self.query_one("#summary", Static).update(note)
+        self._render_audit()
+        for selector in ("#run", "#cancel", "#review"):
+            self.query_one(selector, Button).disabled = True
+
     def refresh_selected(self):
         self._audit_snapshot = None
         if not self.selected:
-            self.query_one("#summary", Static).update("Start or select a task.")
-            self._render_audit()
-            for selector in ("#run", "#cancel", "#review"):
-                self.query_one(selector, Button).disabled = True
+            self._invalidate_selected("Start or select a task.")
             return
         if self.workspace.identity() != self.engine.workspace:
             raise Conflict("Audit workspace changed.")
-        row = self._bound(self.selected)
-        task_status = status(self.ledger, self.selected)
-        summary = task_status | {"prompt": row["prompt"]}
+        task_status, tail = self.ledger.terminal_snapshot(self.selected, self.engine.workspace)
+        summary = task_status.copy()
         if pending := task_status.get("approval"):
             summary["approval"] = {"tool": pending["name"], "operation": pending["operation"],
                                    "details": "Open Review for the exact arguments."}
-        self.query_one("#summary", Static).update(_json(summary))
-        tail = self.ledger.events(self.selected)[-AUDIT_TAIL_SIZE:]
         lines = []
         for event in tail:
             item = json.dumps(event["payload"], ensure_ascii=True)
@@ -553,9 +553,10 @@ class Cockpit(App[None]):
             lines.append(f'{event["seq"]}  {event["kind"]}\n{preview}')
         if self.workspace.identity() != self.engine.workspace:
             raise Conflict("Audit workspace changed.")
+        self.query_one("#summary", Static).update(_json(summary))
         self._audit_snapshot = (self.selected, "\n\n".join(lines), activity_text(tail))
         self._render_audit()
-        terminal = row["state"] in TERMINAL
+        terminal = task_status["state"] in TERMINAL
         self.query_one("#run", Button).disabled = terminal or bool(self.active)
         self.query_one("#cancel", Button).disabled = terminal
         self.query_one("#review", Button).disabled = "approval" not in task_status
@@ -567,7 +568,7 @@ class Cockpit(App[None]):
             try:
                 self.refresh_selected()
             except (Conflict, KeyError, OSError, ValueError) as exc:
-                self._render_audit()
+                self._invalidate_selected("The selected task is unavailable.")
                 self._notice(f"Could not refresh: {type(exc).__name__}")
 
     async def _preview(self, pending):

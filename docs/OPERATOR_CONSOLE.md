@@ -140,3 +140,9 @@ stays on when you change tasks, but only shows observations from the
 new selection. The ordinary audit is still available by turning it
 off. A request or dispatch does not mean there was a result; an empty
 window does not mean no work happened. This is not live process status.
+
+The terminal's regular refresh reads its selected summary and latest
+40 audit rows from one scoped, read-only database snapshot. Long tasks
+do not download or decode their whole history on each refresh. A
+decision that lands during a refresh appears on a subsequent refresh.
+The **Review** action still checks the actual pending operation.

@@ -611,3 +611,11 @@ terminal tool activity cases. Add SDK ceilings that can tighten one
 profile's serialized message view without increasing authority.
 Exercise two profiles, real reopen, unfit prompt refusal and the
 separate wire token options using only synthetic providers.
+
+### Bound routine terminal status and audit reads
+
+Exact push 47680424626 passed all five hosted jobs and four
+provider-ceiling cases. Replace repeated full audit reads with one
+selected workspace snapshot. Verify bounded rows, skill redaction,
+concurrent approvals and unchanged explicit review behavior. Require
+both SQLite and native hosted PostgreSQL witnesses.

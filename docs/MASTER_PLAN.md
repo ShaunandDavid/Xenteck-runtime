@@ -540,3 +540,7 @@ Project existing bounded task-audit observations from the selected workspace. Di
 ### Configure provider-specific context byte ceilings
 
 Allow trusted SDK configuration to tighten a registered profile’s serialized message budget. Retain prompt priority and complete exchanges, bound memory within the same ceiling, and refuse an unfit prompt before inference. Do not change approval identity, task persistence, model selection, or count vendor tokens as bytes.
+
+### Bound terminal refresh to one read-only snapshot
+
+Fetch the selected workspace task summary and latest forty audit rows without opening its complete history. Keep private skill bodies out of the projection, and preserve a consistent state and approval view during concurrent updates. The display is separate from authorization.

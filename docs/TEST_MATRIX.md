@@ -1333,3 +1333,16 @@ and no replay, optional memory staying within the selected budget,
 oversized prompt refusal before provider entry, and independent token
 options for an injected local wire fixture. Hosted CI requires an
 actual SQLite witness.
+
+**Hosted provider ceilings:** exact push 47680424626 at `8b7b9d4`
+passed all five jobs. Test 146179943394 ran four dedicated cases plus
+retained provider, socket, package, restart and terminal witnesses.
+Metadata/browser/restart: 16001011569/16000382516/16001395379.
+
+**Bounded terminal snapshot:** four SQLite cases cover SQL tail
+bounded before decoding, SQL skill redaction, scope refusal, read-only
+transactions, an independent approval between queries, and retrieving
+a distant terminal answer without opening older audit rows. The same
+suite is run against disposable PostgreSQL in its hosted job. Local
+PostgreSQL execution could not start because this workspace denied
+Unix-socket creation; that is not a hosted or native acceptance result.

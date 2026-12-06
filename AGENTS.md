@@ -392,3 +392,8 @@ Profile context ceilings come only from the trusted provider registry.
 They can tighten the serialized message byte budget, not alter scopes,
 approvals, the durable ledger, or provider-specific token options.
 Reject an unfit prompt before sending it to the provider.
+
+Terminal summary and the latest audit window use one read-only,
+workspace-scoped snapshot. Fetch no more than forty audit rows and
+only the separate summary record required by the selected state.
+Keep display snapshots separate from the explicit approval action.

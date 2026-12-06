@@ -10,6 +10,7 @@ from .skill_context import EVENT as SKILL_EVENT, PROFILE as SKILL_PROFILE, paylo
 TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
 LIVE_REVIEW_SCOPE = "review:live"
 AUDIT_PAGE_SIZE = 64
+TERMINAL_AUDIT_ROWS = 40
 AUDIT_MAX_CURSOR = 99_999_999_999
 HISTORY_INDEX = """CREATE INDEX IF NOT EXISTS task_workspace_history
                    ON task(workspace, created DESC, id DESC)"""
@@ -137,6 +138,58 @@ class Ledger:
                 "SELECT seq,kind,payload,created FROM event WHERE task_id=? AND seq>? ORDER BY seq", (task_id, after)
             )]
 
+    @contextmanager
+    def _operator_snapshot_connection(self):
+        # Deferred and read-only: do not acquire the engine's writer lock.
+        with closing(self.connect()) as db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            yield db
+
+    @staticmethod
+    def _latest_operator_event(db, task_id, kind):
+        row = db.execute("""SELECT payload FROM event WHERE task_id=? AND kind=?
+                            ORDER BY seq DESC LIMIT 1""", (task_id, kind)).fetchone()
+        return json.loads(row["payload"]) if row is not None else None
+
+    def terminal_snapshot(self, task_id, workspace):
+        """Read one already-selected task's summary and bounded audit tail."""
+        if not workspace:
+            raise ValueError("terminal audit requires a bound workspace")
+        with self._operator_snapshot_connection() as db:
+            row = db.execute("""SELECT id,state,turns,profile,prompt FROM task
+                                WHERE id=? AND workspace=?""", (task_id, workspace)).fetchone()
+            if row is None:
+                raise KeyError(task_id)
+            summary = dict(row)
+            state = summary["state"]
+            if state == "WAITING_APPROVAL":
+                pending = self._latest_operator_event(db, task_id, "tool_pending")
+                if (type(pending) is not dict or not isinstance(pending.get("operation"), str)
+                        or not isinstance(pending.get("name"), str)):
+                    raise ValueError("selected task has no valid pending review")
+                decision = db.execute("""SELECT decision,expires,consumed FROM approval
+                                         WHERE task_id=? AND operation=?""",
+                                      (task_id, pending["operation"])).fetchone()
+                approval_state = self._approval_state(decision)
+                if approval_state == "pending":
+                    summary["approval"] = {"name": pending["name"], "operation": pending["operation"]}
+                else:
+                    summary["approval_state"] = approval_state
+            elif state == "FAILED":
+                failure = self._latest_operator_event(db, task_id, "failure")
+                summary["failure"] = failure["code"] if failure is not None else ""
+            elif state == "COMPLETE":
+                answer = self._latest_operator_event(db, task_id, "assistant")
+                if type(answer) is not dict or not isinstance(answer.get("content"), str):
+                    raise ValueError("selected task has no valid terminal answer")
+                summary["answer"] = answer["content"]
+            tail = db.execute("""SELECT seq,kind,created,
+                                CASE WHEN kind=? THEN NULL ELSE payload END AS payload
+                                FROM event WHERE task_id=? ORDER BY seq DESC LIMIT ?""",
+                              (SKILL_EVENT, task_id, TERMINAL_AUDIT_ROWS)).fetchall()
+            return summary, [self._visible_event(event) for event in reversed(tail)]
+
     def audit_page(self, task_id, workspace, after):
         """Read task state and a bounded, redacted suffix in one SQL snapshot."""
         with closing(self.connect()) as db:
@@ -187,6 +240,10 @@ class Ledger:
         with closing(self.connect()) as db:
             row = db.execute("SELECT decision,expires,consumed FROM approval WHERE task_id=? AND operation=?",
                              (task_id, operation)).fetchone()
+        return self._approval_state(row)
+
+    @staticmethod
+    def _approval_state(row):
         if row is None:
             return "missing"
         if row["expires"] <= time() or row["consumed"]:

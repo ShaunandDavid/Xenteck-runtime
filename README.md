@@ -92,7 +92,8 @@ In the terminal cockpit's **Source** tab, select a Python search hit and
 without opening source text or running project code.
 
 In terminal **Audit**, turn on **Tool activity only** for recorded
-requests, dispatches, results, and denials without tool payloads.
+requests, dispatches, results, and denials without tool payloads. The
+terminal refresh reads a bounded audit window, not the full task history.
 
 ## Capability comparison
 

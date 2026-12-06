@@ -1013,3 +1013,11 @@ registration path. Leave the default ceiling and task schema
 unchanged. A saved task cannot raise the ceiling and a provider's
 wire token options must not be derived from the runtime byte count.
 Keep compaction and memory injection on the same byte budget.
+
+### Bound routine terminal audit reads at the database
+
+Read the task row by both ID and workspace, then the one summary
+event needed for its state, the exact approval decision when applicable,
+and at most forty audit rows in one read-only snapshot. Fetch only
+those rows for display. Do not use the cache or snapshot to authorize
+an operation; the explicit review action uses the existing path.

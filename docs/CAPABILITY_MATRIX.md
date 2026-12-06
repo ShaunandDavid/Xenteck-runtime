@@ -469,3 +469,12 @@ SQLite task reopen preserves exact approvals and compacts complete
 recent exchanges for the tighter profile. An unfit prompt fails
 before inference. This does not select a model, count tokens through
 its tokenizer, or change scope.
+
+### Bounded terminal audit refresh
+
+**Fixture-tested on SQLite:** a single scoped read snapshot returns
+the latest forty audit rows and selected task summary. A concurrent
+approval becomes visible in the next snapshot, never halfway through
+one. Existing raw audit and metadata filter remain. PostgreSQL uses
+a read-only repeatable-read transaction; dedicated hosted acceptance
+is separate from the local result.

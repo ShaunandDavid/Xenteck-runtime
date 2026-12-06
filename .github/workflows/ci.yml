@@ -261,6 +261,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_tool_activity.py -v | tee "$scratch/terminal-activity.log"
           grep -Fqx 'Real Textual filtered observed tool activity without a new audit read, payloads, or task changes' "$scratch/terminal-activity.log"
+      - name: Verify bounded read-only terminal refresh on SQLite
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_terminal_snapshot.py -k SQLiteSnapshot -v | tee "$scratch/terminal-snapshot.log"
+          grep -Fqx 'Real SQLite terminal snapshot stayed consistent across a concurrent approval' "$scratch/terminal-snapshot.log"
       - name: Verify exact offline SQLite checkpoint staging
         run: |
           set -euo pipefail
@@ -356,6 +364,14 @@ jobs:
       - run: uv sync --locked --all-extras
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_task_history.py -v
+      - name: Verify bounded read-only terminal refresh on PostgreSQL
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_terminal_snapshot.py -k PostgresSnapshot -v | tee "$scratch/terminal-snapshot.log"
+          grep -Fqx 'Real PostgreSQL terminal snapshot stayed consistent across a concurrent approval' "$scratch/terminal-snapshot.log"
       - name: Verify private terminal task history on PostgreSQL
         run: uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_history.py -k PostgresCockpitHistory -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_vector_memory.py -v

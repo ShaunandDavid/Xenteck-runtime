@@ -1,7 +1,7 @@
 """Closed, payload-free terminal projection of already-loaded audit events."""
 import re
 
-WINDOW = 40
+from .ledger import TERMINAL_AUDIT_ROWS as WINDOW
 _MAX_SEQ = 2**53 - 1
 _NAME = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*", re.ASCII)
 _OPERATION = re.compile(r"[a-f0-9]{64}", re.ASCII)
