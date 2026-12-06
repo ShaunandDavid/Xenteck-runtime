@@ -1440,3 +1440,12 @@ hosted evidence must additionally show a new Docker state volume, the
 same workspace volume, an exact pending review, one consumed approval,
 verified edit, unchanged source ledger and cleanup of all four volumes.
 The portable checks do not substitute for a Docker run.
+
+### Exact private file speech
+
+Six cases cover guarded source selection, wrong hash, public and linked
+paths, FIFOs, same-byte replacement, output collision and replaced output
+directories. Two real FFmpeg CLI cases across stdin and file modes check
+non-silent mono 16 kHz PCM, no text or path in reports, existing-output
+preservation and stale-input refusal. Hosted CI requires real speech
+rather than skipping it when the runner lacks FFmpeg.

@@ -550,3 +550,12 @@ named state volume while retaining the workspace and workflows volumes.
 The binary-transfer path is **integration-tested locally** against real
 SQLite WAL, stale marker, corrupt copy, changed workspace and nonempty
 destination controls. This does not implement host or volume migration.
+
+### Speak one reviewed private file offline
+
+**Integration-tested locally.** An operator can render a short ASCII
+phrase file pinned by SHA-256 into a new private validated WAV, using
+the actual installed FFmpeg/Flite. Local tests confirm change refusal,
+no overwrite and real PCM output via the CLI. The hosted runner now
+requires real synthesis instead of silently skipping unavailable Flite.
+This does not add an audio model, voice download, playback or a broker tool.

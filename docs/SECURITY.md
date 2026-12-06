@@ -934,3 +934,13 @@ separate state volume; no current volume is overwritten and no relative
 workspace path is rebound. The original pending review cannot be
 interpreted as permission to replay the edit after the shared workspace
 has changed. Never pass operator backups or a real deployment to this drill.
+
+### Private text-to-WAV file rendering
+
+The explicit operator file path requires owned 0700 directories and a
+single-link 0600 regular input. Linux descriptor-relative lookups reject
+aliases and special files. A raw SHA-256 pin is verified before rendering;
+source and output directory identities are rechecked before no-replace
+publication. Neither the phrase nor its paths appear in the JSON or the
+synthesizer arguments. Treat the actual WAV as private source contents.
+No credentials, broker grant, or hosted request is involved.

@@ -219,7 +219,23 @@ def main(argv=None):
     speak = commands.add_parser("speak", help="Synthesize stdin text to a new private WAV using a local FFmpeg")
     speak.add_argument("--ffmpeg", required=True, help="Absolute path to a trusted installed FFmpeg with libflite")
     speak.add_argument("destination")
+    speak_file = commands.add_parser("speak-file", help="Synthesize one SHA-256-pinned private text file")
+    speak_file.add_argument("--ffmpeg", required=True, help="Absolute path to a trusted installed FFmpeg with libflite")
+    speak_file.add_argument("--source-sha256", required=True, help="Exact raw phrase file SHA-256")
+    speak_file.add_argument("source")
+    speak_file.add_argument("destination")
     args = cli.parse_args(argv)
+    if args.operation == "speak-file":
+        from .speech import FliteAdapter, SpeechUnavailable
+        from .speech_file import synthesize_file
+        try:
+            result = synthesize_file(FliteAdapter(args.ffmpeg), args.source, args.destination, args.source_sha256)
+        except OSError:
+            cli.exit(2, "Could not verify the selected private phrase or WAV path. Inspect the destination before retrying.\n")
+        except (ValueError, SpeechUnavailable) as exc:
+            cli.exit(2, f"{exc}\n")
+        print(json.dumps(result, ensure_ascii=True))
+        return 0
     if args.operation == "speak":
         from .speech import FliteAdapter, MAX_INPUT_BYTES, SpeechUnavailable, synthesize
         try:

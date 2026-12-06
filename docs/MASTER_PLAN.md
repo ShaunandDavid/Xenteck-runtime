@@ -588,3 +588,7 @@ Let an operator replace a subtree scan with a small, individually pinned source 
 ### Fresh Compose state-volume recovery drill
 
 Restore one generated SQLite checkpoint into an empty named state volume while retaining the generated workspace identity. Verify exact pending review and separate source state, stage with pin and corruption controls, and require real hosted Compose evidence. Do not treat it as production host recovery.
+
+### Qualify private exact-file offline speech
+
+Allow an operator to render a privately selected SHA-256-pinned phrase file into a validated local WAV. Reject stale files and overwrite attempts; report no phrase or path. Require real distro FFmpeg/Flite in hosted CI without adding a runtime dependency.

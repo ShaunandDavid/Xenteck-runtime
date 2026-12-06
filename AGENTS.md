@@ -441,3 +441,7 @@ context for a file outside the selected import root.
 Keep Compose checkpoint recovery on the generated smoke project and its
 new recovery volume. Do not accept operator backup bytes or rebind a
 workspace; never resume the pending review in the retained source ledger.
+
+File-to-WAV speech stays operator-only. Keep text outside argv and
+reports, verify the pinned private input both before synthesis and at
+publication, and do not overwrite or broaden to an agent tool.

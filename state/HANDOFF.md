@@ -588,3 +588,7 @@ Exact push 47705162099 passed all five jobs and all six reverse impact tests. Ex
 ### Synthetic Compose state-volume recovery
 
 Exact push 47707966975 passed all five jobs and all ten Python impact tests. Exact metadata/browser/restart artifacts: 16012777059/16011539844/16012417884. Added the fresh Compose volume recovery drill and three local SQLite transfer tests, with 21 focused passes across checkpoint and restart. Local Docker is absent; verify the required real hosted deployment witness and do not claim host migration.
+
+### Private pinned phrase-to-WAV verification
+
+Exact push 47710743888 passed all five jobs, including actual fresh Compose state-volume recovery and cleanup. Exact metadata/browser/restart artifacts: 16013832412/16012194414/16013528366. Added file-pinned offline speech with no-replace private publication. Local FFmpeg 7.1.5 with Flite exercised both modes; eighteen focused tests passed. Verify the required hosted step and retain existing stdin compatibility.

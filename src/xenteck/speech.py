@@ -91,11 +91,8 @@ class FliteAdapter:
                 raise SpeechUnavailable("local synthesizer did not produce a complete bounded WAV") from None
 
 
-def synthesize(adapter: SpeechAdapter, raw, destination):
+def render_phrase(adapter: SpeechAdapter, raw):
     phrase = validate_phrase(raw)
-    target = Path(destination)
-    if not target.parent.is_dir() or os.path.lexists(target):
-        raise ValueError("choose a new output WAV in an existing private operator directory")
     audio = adapter.render(phrase)
     # Revalidate adapter-provided bytes before writing, not filenames or
     # metadata that the adapter claims. Reject silence or partial snippets.
@@ -107,9 +104,22 @@ def synthesize(adapter: SpeechAdapter, raw, destination):
     if (not isinstance(details, Pcm) or details.channels != 1 or details.rate_hz != 16000
             or details.duration_ms < 100 or details.peak == 0):
         raise SpeechUnavailable("local synthesizer did not produce usable 16 kHz mono speech audio")
+    return verified
+
+
+def describe_audio(adapter, verified):
+    return {"adapter": adapter.name, "type": "audio/wav", "bytes": len(verified.data), "sha256": verified.sha256,
+            "details": asdict(verified.details)}
+
+
+def synthesize(adapter: SpeechAdapter, raw, destination):
+    validate_phrase(raw)
+    target = Path(destination)
+    if not target.parent.is_dir() or os.path.lexists(target):
+        raise ValueError("choose a new output WAV in an existing private operator directory")
+    verified = render_phrase(adapter, raw)
     try:
         publish(target, verified.data)
     except FileExistsError:
         raise ValueError("output already exists; the existing file was left untouched") from None
-    return {"adapter": adapter.name, "type": "audio/wav", "bytes": len(verified.data), "sha256": verified.sha256,
-            "details": asdict(details)}
+    return describe_audio(adapter, verified)

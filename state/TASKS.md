@@ -705,3 +705,11 @@ SQLite checkpoint, a separate empty state volume and an actual
 authenticated restore/approve/resume sequence without modifying the
 original ledger. SQLite portable tests verify bytes, WAL and refusal;
 require the independent hosted Docker witness for the full drill.
+
+### Render private exact phrase files and require real offline speech evidence
+
+Exact push 47710743888 passed all five jobs, including actual Compose
+fresh-volume recovery and cleanup while preserving the source ledger.
+Replace the optional hosted FFmpeg step with an actual distro backend
+check and add an operator-only pinned phrase file path for WAV output.
+Local FFmpeg with Flite exercised both speech entry points.

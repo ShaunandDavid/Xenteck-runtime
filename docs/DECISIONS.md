@@ -1108,3 +1108,11 @@ state volume. Retain the workspace identity and control with a late
 source-only marker. Compare the review card before approving it in the
 restored instance; reopen the original read-only at the API action level
 and never replay its pending review. Clean up only generated volumes.
+
+### Qualify real local speech and require an exact file selection
+
+Use the existing fixed Flite adapter and media validator for both stdin
+and exact file input. Bind raw text and directory identities separately
+from audio bytes. Install the distro package only in ephemeral CI if
+missing, report actual versions and fingerprint, and ship no new
+runtime dependency or voice asset.
