@@ -958,3 +958,13 @@ replay. Selection and lock clear rows and cursor without audit requests.
 Deliberate transport controls feed a mismatched event ID, hold a request
 until lock aborts it, and return HTTP 401 to prove session loss clears
 the panel. No external calls or storage are needed.
+
+## Independent CLI audit continuation
+
+Five real SQLite subprocess cases cover exact resume through committed pause
+and completion, foreground event flush followed by an independently committed
+pause, elapsed empty windows, page-budget exhaustion and later resume, and
+refusal of wrong-workspace, invalid, missing and linked inputs. Stored rows
+and workspace files remain unmodified. Native PostgreSQL CI additionally
+reopens two read-only CLI sessions on a real local Unix socket and verifies
+the wrong-workspace refusal.

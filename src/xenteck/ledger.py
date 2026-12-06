@@ -133,19 +133,23 @@ class Ledger:
 
     def audit_page(self, task_id, workspace, after):
         """Read task state and a bounded, redacted suffix in one SQL snapshot."""
+        with closing(self.connect()) as db:
+            return self.read_audit_page(db, task_id, workspace, after)
+
+    @classmethod
+    def read_audit_page(cls, db, task_id, workspace, after):
         if type(after) is not int or not 0 <= after <= AUDIT_MAX_CURSOR or not workspace:
             raise ValueError("invalid audit page")
         # A left join preserves the scoped task and its state at EOF. The
         # terminal state and its transition are committed together by change().
-        with closing(self.connect()) as db:
-            rows = db.execute("""SELECT t.state, e.seq, e.kind, e.payload, e.created
-                FROM task AS t LEFT JOIN event AS e ON e.task_id=t.id AND e.seq>?
-                WHERE t.id=? AND t.workspace=? ORDER BY e.seq LIMIT ?""",
-                (after, task_id, workspace, AUDIT_PAGE_SIZE + 1)).fetchall()
+        rows = db.execute("""SELECT t.state, e.seq, e.kind, e.payload, e.created
+            FROM task AS t LEFT JOIN event AS e ON e.task_id=t.id AND e.seq>?
+            WHERE t.id=? AND t.workspace=? ORDER BY e.seq LIMIT ?""",
+            (after, task_id, workspace, AUDIT_PAGE_SIZE + 1)).fetchall()
         if not rows:
             raise KeyError(task_id)
         return rows[0]["state"], [
-            self._visible_event(row) for row in rows[:AUDIT_PAGE_SIZE] if row["seq"] is not None
+            cls._visible_event(row) for row in rows[:AUDIT_PAGE_SIZE] if row["seq"] is not None
         ], len(rows) > AUDIT_PAGE_SIZE
 
     def change(self, row, *, target=None, records=(), turn=False, prepare_approval=None, consume=None):

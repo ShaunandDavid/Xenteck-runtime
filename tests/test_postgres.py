@@ -1,7 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import asyncio
+import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -84,6 +87,35 @@ class PostgresTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             reader.audit_page(key, "another-workspace", 0)
         print("Real PostgreSQL audit pages reopened independently through cancellation and preserved workspace scope")
+
+    def test_native_audit_cli_reconnects_to_the_same_read_only_unix_socket(self):
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(temp) / "workspace"
+            work.mkdir()
+            key = self.ledger.create("native audit fixture", workspace=Workspace(work).identity())
+            base = [sys.executable, "-B", "-m", "xenteck.cli", "task-audit", "--postgres",
+                    "--workspace", str(work), key]
+            env = dict(os.environ, XENTECK_POSTGRES_DSN=self.dsn,
+                       PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
+            first = subprocess.run(base, env=env, capture_output=True, timeout=15)
+            self.assertEqual(first.returncode, 0, first.stderr)
+            rows = [json.loads(line) for line in first.stdout.splitlines()]
+            self.assertEqual([e["seq"] for e in rows[:-1]], [1])
+            self.ledger.change(self.ledger.get(key), target="CANCELLED")
+            second = subprocess.run(base + ["--after", str(rows[-1]["after"])], env=env,
+                                    capture_output=True, timeout=15)
+            self.assertEqual(second.returncode, 0, second.stderr)
+            tail = [json.loads(line) for line in second.stdout.splitlines()]
+            self.assertEqual(tail[0]["payload"]["to"], "CANCELLED")
+            self.assertEqual(tail[1]["reason"], "observed_drained")
+            self.assertEqual(rows[:-1] + tail[:-1], [{"type": "audit", **e} for e in self.ledger.events(key)])
+            clone = Path(temp) / "clone"
+            clone.mkdir()
+            failed = subprocess.run([*base[:7], str(clone), key], env=env, capture_output=True, timeout=15)
+            self.assertEqual(failed.returncode, 2)
+            self.assertEqual(failed.stdout, b"")
+            self.assertIn(b"not available in the selected workspace", failed.stderr)
+        print("Native PostgreSQL audit CLI reopened the exact task without replay and refused a different workspace")
 
     def test_worker_lock_and_stale_revision(self):
         k = self.ledger.create("one worker")

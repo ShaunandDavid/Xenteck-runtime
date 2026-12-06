@@ -606,3 +606,11 @@ operator session clears the console. The browser stores neither the token,
 audit rows nor cursor in Web Storage. These are UI privacy controls, not a
 substitute for server authentication or protection against a compromised
 browser.
+
+The task-audit CLI only reads one explicit original workspace and task.
+It requires a private existing SQLite file outside the workspace or a
+local PostgreSQL Unix socket with confirmed read-only transactions. It
+does not create tasks, approve operations, launch workers, or update
+ledger rows. SQLite may manage its ordinary WAL sidecars in the existing
+private store. Output is operator-private and can contain sensitive task
+events; do not redirect it into a shared workspace or publish it.

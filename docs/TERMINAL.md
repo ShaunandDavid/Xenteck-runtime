@@ -168,3 +168,23 @@ The selected directory must be operator-owned, private, and separate from the
 workspace. If it is replaced, restart the cockpit with the intended directory.
 There is no process attachment, command entry, terminal output or approval in
 this view.
+
+## Read one task audit from the command line
+
+```bash
+xenteck task-audit --db /private/xenteck.sqlite --workspace /absolute/project TASK_ID
+xenteck task-audit --db /private/xenteck.sqlite --workspace /absolute/project TASK_ID --after LAST_SEQ --follow-seconds 10
+```
+
+Use the same absolute workspace and exact task ID each time. SQLite requires
+an existing private database outside the workspace. With `--postgres`, use
+an existing migrated database over the operator-configured local Unix
+socket. The legacy `xenteck … events TASK_ID` command is unchanged.
+
+Each output line is one JSON record. Resume with the last audit `seq` you
+fully processed, or the final `audit_end.after` if the read finished and
+you processed every record. The default reads one page of up to 64 events.
+A foreground follow window is optional (up to 30 seconds and eight nonempty
+pages). The final record distinguishes an observed drained state, a
+caught-up snapshot, the elapsed time window and the output page budget.
+This is a private read, not a task runner, approval or delivery receipt.

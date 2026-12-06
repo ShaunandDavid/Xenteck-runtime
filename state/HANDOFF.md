@@ -416,3 +416,7 @@ The corrected recovery CI 47605519671 passed all five jobs, including five exact
 ### Explicit browser audit continuation
 
 Exact API audit CI 47607459394 passed all five jobs, including real PostgreSQL and loopback reconnect. Exact restore/browser artifacts: 15970525714/15969384382. The console now supports explicit Continue audit with bounded rows in memory, abort on lock and cursor invalidation on selection or session loss. All ten local pinned Chromium cases passed. Verify the exact hosted console cases and preserve the independent release gates.
+
+### Foreground task audit CLI
+
+Exact console push 47609167883 passed five jobs and all ten hosted Chromium cases, with exact browser/restore artifacts 15970014260 and 15970084919. The task-audit command reads one original workspace through private read-only SQLite or local Unix-socket PostgreSQL, with ordered JSON Lines, explicit stop reason and no side effects to task rows. Five focused SQLite subprocess cases passed. Confirm the next hosted native PostgreSQL CLI case independently.

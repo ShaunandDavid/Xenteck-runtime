@@ -247,3 +247,5 @@ installation.
 - **Integration-tested locally: resumable operator audit API.** Authenticated loopback clients reconnect by the last processed event ID and receive ordered committed events through approval pause and completion. No automatic console reconnect, remote access or durable delivery acknowledgement is claimed.
 
 - **Integration-tested locally: explicit console audit continuation.** The operator can request newer events for the same task without replay or background traffic. A lock, changed selection or expired session discards the cursor and private rows. Hosted console evidence pending on the exact checkpoint.
+
+- **Integration-tested locally: exact CLI audit continuation.** Independent SQLite readers resume ordered JSON lines from a delivered event, including approval pause and completion. A finite foreground follow distinguishes observed state from time/page exhaustion. Native PostgreSQL CLI qualification awaits the exact hosted run.

@@ -416,3 +416,7 @@ Read exact workspace task state and its next event page together. Verify true cu
 ### Console audit continuation
 
 Let the operator explicitly read newer events in the same selected task. Use the server cursor without automatic polling; retain bounded rows only in the active unlocked tab and discard them on lock, selection change or expired session.
+
+### Bounded foreground task audit
+
+Expose a separate CLI for private ordered event pages and explicitly bounded follow. Preserve the existing event dump. Require an existing read-only store and the exact original workspace; never initialize state or grant authority from an audit cursor.

@@ -746,3 +746,12 @@ read so a long response cannot disable Lock or task selection. Abort and
 discard the session on explicit lock, selection change or rejected operator
 authentication. Keep the existing 200 displayed-event cap. Do not silently
 restart, poll, or infer that a request with no new events confirms task state.
+
+### Separate the bounded CLI audit reader from the legacy event dump
+
+Use the same single workspace-scoped state-and-page query under an explicitly
+read-only SQLite connection or transaction-read-only local PostgreSQL session.
+Do not initialize a database or construct an engine. Preserve the existing
+event dump for established scripts; the new JSON Lines interface has a final
+cursor and explicit stop reason. A default page needs no polling. The
+optional follow mode is foreground only and writes no cursor to disk.

@@ -255,3 +255,5 @@ Keep the portable SQLite restore rehearsal synthetic. Transfer only the separate
 Keep task audit streaming authenticated, no-store and workspace-bound on every page. Observe task state and its ordered event suffix in one ledger snapshot, keep private skill references redacted, and treat a cursor only as a read position.
 
 The web audit reader requires explicit View or Continue. Scope the cursor and rows to the current selected task and unlocked session, abort and discard on scope changes, and never store either in browser storage.
+
+Keep the foreground task audit CLI read-only. Require the exact task and original workspace, reject unselected or remote stores, bind each page to that workspace, and never interpret output cursors as approval or authority.

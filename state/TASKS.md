@@ -315,3 +315,11 @@ PostgreSQL, real loopback reconnect and exact browser/restore artifacts
 15969384382 and 15970525714. Added the explicit Continue audit action to
 the private console. Verify pinned Chromium, lock and selection lifecycle,
 no duplicate events and no background reads on the exact hosted run.
+
+### Foreground CLI task audit
+
+Exact console run 47609167883 passed all five jobs and ten Chromium cases,
+with the browser artifact 15970014260 and recovery artifact 15970084919.
+The new read-only CLI resumes one task from its last visible sequence or
+follows for an explicit bounded time. Focused real SQLite process tests
+passed. Verify all new exact hosted cases, including native PostgreSQL.
