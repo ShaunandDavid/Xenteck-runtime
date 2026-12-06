@@ -460,3 +460,7 @@ Rehearse restart-safe delivery of one exact pending SQLite review notice. Bind i
 ### Observe tool lifecycle from pinned extensions
 
 Allow opt-in, data-only audit labels for one exact tool and phase. Commit them alongside existing dispatch and result transitions, outside model context. Keep approvals, scoped tools, recovery and no-replay unchanged. This adds no executable hooks or external transport.
+
+### Offline failed-job observation
+
+Extend the private CI metadata rehearsal with exact repository, PR, head, run attempt and job fingerprint binding. Emit bounded synthetic stage observations with unknown and incomplete evidence distinguished. Do not expose logs or infer cause, live status or permission to retry.

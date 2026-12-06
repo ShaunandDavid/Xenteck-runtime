@@ -1,4 +1,5 @@
 """Rehearse reviewing synthetic GitHub pull request and workflow metadata offline."""
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -31,6 +32,23 @@ def seed(root, convention=(("completed", "success"), ("queued", None)), total=No
     return bodies
 
 
+def seed_job(root, *, conclusion="failure"):
+    job = {
+        "fixture": "xenteck-ci-job-v1", "id": 200, "pull_number": 1,
+        "repository": REPOSITORY, "run_id": 100, "run_attempt": 1,
+        "head_sha": COMMIT, "head_branch": BRANCH, "status": "completed", "conclusion": conclusion,
+        "steps": [
+            {"number": 1, "name": "fixture setup", "status": "completed", "conclusion": "success"},
+            {"number": 2, "name": "fixture test", "status": "completed", "conclusion": conclusion},
+        ],
+        "total_steps": 2,
+    }
+    path = root / "job.json"
+    path.write_text(json.dumps(job), encoding="utf-8")
+    path.chmod(0o600)
+    return job
+
+
 def rehearsed():
     with tempfile.TemporaryDirectory(prefix="xenteck-github-fixture-") as name:
         root = Path(name)
@@ -50,7 +68,21 @@ def rehearsed():
             statuses[outcome] = True
         stale = subprocess.run([*command, "b" * 40], capture_output=True, text=True, timeout=10)
         assert stale.returncode == 2 and not stale.stdout and "selected repository" in stale.stderr
-        return {"mode": "synthetic_github_metadata_rehearsal", "recorded_cases": statuses, "wrong_head_denied": True}
+        control = subprocess.run([sys.executable, "-c", "raise SystemExit(7)"],
+                                 capture_output=True, timeout=10)
+        assert control.returncode == 7
+        seed(root, (("completed", "failure"),))
+        seed_job(root, conclusion="failure")
+        pin = sha256((root / "job.json").read_bytes()).hexdigest()
+        pinned = [*command, COMMIT, "--run", "100", "--attempt", "1", "--job", "200", "--job-sha256", pin]
+        case = json.loads(subprocess.check_output(pinned, timeout=10))
+        assert case["step_capture_complete"] and case["run_capture_complete"] and not case["cause_established"]
+        assert case["observations"] == [{"number": 2, "stage": "test", "conclusion": "failure"}]
+        assert case["fixture_sha256"]["job"] == pin
+        mismatch = subprocess.run(pinned[:-1] + ["e" * 64], capture_output=True, timeout=10)
+        assert mismatch.returncode == 2 and not mismatch.stdout
+        return {"mode": "synthetic_github_metadata_rehearsal", "recorded_cases": statuses,
+                "wrong_head_denied": True, "exact_failed_job_observed_without_cause": True}
 
 
 if __name__ == "__main__":

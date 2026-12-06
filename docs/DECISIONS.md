@@ -840,3 +840,12 @@ source of truth, not text, callbacks, or separately committed state.
 Do not pass the notices back to models or allow them to alter tool
 arguments, policy, approval, error handling or replay. Reuse the
 workflow's original catalog fingerprint and plugin version checks.
+
+### Bind offline CI job observations to one attempt
+
+An exact run ID alone could conflate retries. Require the selected
+attempt and job, exact PR/head, and independently reviewed job digest.
+Separate an unknown stage, an incomplete capture, and a complete capture
+with no non-success step. Use fixed fixture stage codes rather than
+emitting log text or guessing the cause. Keep the default PR view and
+runtime connector authority unchanged.

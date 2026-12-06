@@ -1071,3 +1071,17 @@ interruption and no replay, and strict declarations. An actual pinned
 workflow CLI scenario crosses process restarts, approval and catalog
 replacement; only exact reselection records one pair. A separate plugin
 CLI case reviews, installs and verifies a tool-notice-only manifest.
+
+**Declarative tool lifecycle notices:** exact push 47635911631 at
+`11b6a8a` passed all five jobs. Actual SQLite and native PostgreSQL
+recorded one dispatch and result only after approval with exact catalog
+pins. Four engine cases and the tool-notice-only plugin case passed;
+retained durable notice and real Chromium/Compose witnesses verified.
+Browser and restart artifacts: 15981563955 and 15982730204.
+
+**Offline exact CI job:** four CLI cases cover the selected failing
+stage, redaction, exact retry attempt and provenance, unknown/incomplete
+capture, malformed ordering, private file bounds and stale digest.
+The synthetic metadata rehearsal maps a deliberate local nonzero
+outcome to one pinned stage and refuses a changed digest. No live or
+root-cause claim.

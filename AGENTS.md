@@ -302,3 +302,8 @@ Tool lifecycle notices are audit data from an exact pinned catalog.
 Record only the committed dispatch marker and ordinary result boundary.
 Do not run a callback, expose raw tool data, change permissions or
 synthesize a completion when recovery finds an unresolved dispatch.
+
+CI job inspection is offline and synthetic. Bind one exact run attempt,
+job, PR and head to a separately pinned private body. Return only
+bounded observed stages, never raw logs, causal claims or authority to
+contact GitHub, retry, or merge.

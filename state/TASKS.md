@@ -431,3 +431,14 @@ Added exact before/after audit notices under an existing workflow
 catalog or plugin pin. Local focused engine, pinned CLI and plugin
 cases passed. Confirm native PostgreSQL and hosted regression checks.
 No callbacks, new grants, payload logging, or synthesized completion.
+
+### Offline exact CI job observation
+
+Exact tool lifecycle push 47635911631 passed all five checks with
+actual SQLite/native PostgreSQL pinned audit, engine and plugin cases.
+Retained browser/restart artifacts 15981563955/15982730204 verified.
+
+Added opt-in exact failed-job inspection in the private metadata CLI.
+Eight offline cases and the synthetic metadata rehearsal passed locally.
+Verify hosted test and metadata artifact without treating a stage
+observation as root cause or live GitHub state.

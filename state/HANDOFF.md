@@ -460,3 +460,7 @@ Exact workflow-batch push 47631844375 passed all five jobs, including the actual
 ### Observe tool lifecycle from pinned extensions
 
 Exact durable-reminder push 47633774380 passed all five jobs with independent SQLite processes deduplicating delivery while preserving signed review. Browser/restart artifacts 15981151732/15981451574. Next candidate adds strict per-tool before/after audit labels in opt-in pinned catalogs. Local focused tests covered waiting/denial, results/errors, context omission, no replay, pin drift and plugin review. Verify native PostgreSQL and exact hosted regressions.
+
+### Offline failed-job observation
+
+Exact tool lifecycle push 47635911631 passed five jobs with SQLite and native PostgreSQL audit witnesses and approval boundaries, four engine and one plugin case. Browser/restart artifacts 15981563955/15982730204. The next candidate adds an optional private pinned non-success job projection. Local eight CLI cases and the synthetic metadata rehearsal passed; verify exact hosted evidence and artifact.

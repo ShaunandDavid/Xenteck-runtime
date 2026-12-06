@@ -319,3 +319,8 @@ installation.
   markers at dispatch and result, no argument or output payloads.
   Waiting, denial and unresolved recovery preserve the existing
   approval and no-replay boundaries. Executable hooks remain missing.
+
+- **Fixture-tested exact CI job observation:** one private pinned job
+  tied to the selected PR/head and run attempt; bounded failure-stage
+  categories and distinct unknown/incomplete output. No raw logs,
+  GitHub access, root-cause conclusion or retry authority.

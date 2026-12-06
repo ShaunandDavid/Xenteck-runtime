@@ -1,6 +1,7 @@
-"""Read-only operator inspection of two offline GitHub-style metadata fixtures."""
+"""Read-only operator inspection of offline GitHub-style metadata fixtures."""
 import argparse
 from hashlib import sha256
+from hmac import compare_digest
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,15 @@ _CONCLUSIONS = {"success", "failure", "cancelled", "timed_out", "action_required
 _FAILURES = {"failure", "cancelled", "timed_out", "action_required", "stale", "startup_failure"}
 _MAX_BODY = 64 * 1024
 _MAX_RUNS = 20
+_MAX_STEPS = 32
+_JOB_DIGEST = re.compile(r"[0-9a-f]{64}")
+_FIXTURE_STAGES = {
+    "fixture checkout": "checkout",
+    "fixture setup": "setup",
+    "fixture build": "build",
+    "fixture test": "test",
+    "fixture artifacts": "artifacts",
+}
 
 
 def _private_root(path):
@@ -140,6 +150,77 @@ def inspect_bodies(pull, runs, repo, number, branch, commit):
             "fixture_sha256": {"pull": pr_digest, "runs": ci_digest}}
 
 
+def inspect_failed_job_fixture(path, repo, number, branch, commit, run_id, attempt, job_id, expect):
+    """Project one separately pinned synthetic job from one exact failed run."""
+    _validate_selection(repo, number, branch, commit)
+    if (not all(_positive(value) for value in (run_id, attempt, job_id))
+            or type(expect) is not str or not _JOB_DIGEST.fullmatch(expect)):
+        raise ValueError("select an exact run, attempt, job and job SHA-256")
+    fd = _private_root(path)
+    try:
+        pr = inspect_bodies(_read(fd, "pull.json"), _read(fd, "runs.json"), repo, number, branch, commit)
+        run = next((row for row in pr["workflow_runs"] if row["id"] == run_id), None)
+        if (run is None or run["run_attempt"] != attempt or run["status"] != "completed"
+                or run["conclusion"] not in _FAILURES):
+            raise ValueError("no matching completed non-success run in the fixture")
+        body, digest = _decode(_read(fd, "job.json"))
+    finally:
+        os.close(fd)
+    if not compare_digest(digest, expect):
+        raise ValueError("job fixture fingerprint changed")
+    return _project_failed_job(body, digest, pr, run, job_id)
+
+
+def _project_failed_job(body, digest, pr, run, job_id):
+    if (body.get("fixture") != "xenteck-ci-job-v1"
+            or body.get("repository") != pr["repository"] or body.get("head_sha") != pr["head_sha"]
+            or body.get("head_branch") != pr["branch"]
+            or any(not _positive(body.get(key)) or body[key] != value for key, value in (
+                ("pull_number", pr["pull"]["number"]), ("run_id", run["id"]),
+                ("run_attempt", run["run_attempt"]), ("id", job_id)))
+            or body.get("status") != "completed"
+            or type(body.get("conclusion")) is not str or body["conclusion"] not in _FAILURES):
+        raise ValueError("job fixture does not match the selected non-success run and job")
+    rows, total = body.get("steps"), body.get("total_steps")
+    if (not isinstance(rows, list) or len(rows) > _MAX_STEPS
+            or type(total) is not int or not len(rows) <= total < 2**63):
+        raise ValueError("invalid or oversized fixture job step capture")
+
+    failed, previous = [], 0
+    for position, step in enumerate(rows, start=1):
+        if not isinstance(step, dict):
+            raise ValueError("invalid fixture job step")
+        ordinal, name, status, conclusion = (step.get(k) for k in ("number", "name", "status", "conclusion"))
+        if (type(ordinal) is not int or not previous < ordinal <= total
+                or (len(rows) == total and ordinal != position)
+                or type(name) is not str or not 0 < len(name) <= 256
+                or status != "completed" or type(conclusion) is not str or conclusion not in _CONCLUSIONS):
+            raise ValueError("invalid, repeated or unordered fixture job step")
+        previous = ordinal
+        if conclusion in _FAILURES:
+            failed.append({"number": ordinal, "stage": _FIXTURE_STAGES.get(name, "unknown"),
+                           "conclusion": conclusion})
+    complete = len(rows) == total
+    if not complete:
+        summary = "incomplete_capture"
+    elif any(item["stage"] == "unknown" for item in failed):
+        summary = "unknown_stage_observed"
+    elif failed:
+        summary = "non_success_steps_observed"
+    else:
+        summary = "no_non_success_step_observed"
+    return {
+        "mode": "offline_github_job_fixture", "repository": pr["repository"], "branch": pr["branch"],
+        "head_sha": pr["head_sha"], "pull_number": pr["pull"]["number"],
+        "run_id": run["id"], "run_attempt": run["run_attempt"], "run_conclusion": run["conclusion"],
+        "job_id": job_id, "job_conclusion": body["conclusion"],
+        "observations": failed, "steps_observed": len(rows), "recorded_total_steps": total,
+        "step_capture_complete": complete, "run_capture_complete": pr["capture_complete"],
+        "summary": summary, "cause_established": False,
+        "fixture_sha256": {**pr["fixture_sha256"], "job": digest},
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="xenteck github-fixture", description=__doc__)
     parser.add_argument("directory", help="Private local pull.json and runs.json fixture directory")
@@ -147,10 +228,21 @@ def main(argv=None):
     parser.add_argument("--pull", required=True, type=int)
     parser.add_argument("--branch", required=True)
     parser.add_argument("--head", required=True)
+    parser.add_argument("--run", type=int, help="Exact non-success fixture run")
+    parser.add_argument("--attempt", type=int, help="Exact recorded run attempt")
+    parser.add_argument("--job", type=int, help="Exact synthetic job ID")
+    parser.add_argument("--job-sha256", help="Expected SHA-256 of the private job.json")
     args = parser.parse_args(argv)
+    selected = (args.run, args.attempt, args.job, args.job_sha256)
+    job_mode = any(value is not None for value in selected)
+    if job_mode and any(value is None for value in selected):
+        parser.error("provide all of --run, --attempt, --job and --job-sha256")
     try:
-        print(json.dumps(inspect_fixture(args.directory, args.repository, args.pull, args.branch, args.head),
-                         sort_keys=True))
-    except (OSError, ValueError) as exc:
+        metadata = (args.directory, args.repository, args.pull, args.branch, args.head)
+        result = (inspect_failed_job_fixture(*metadata, *selected) if job_mode else inspect_fixture(*metadata))
+        print(json.dumps(result, sort_keys=True))
+    except OSError as exc:
+        parser.exit(2, "unavailable private CI job fixture files\n" if job_mode else f"{exc}\n")
+    except ValueError as exc:
         parser.exit(2, f"{exc}\n")
     return 0
