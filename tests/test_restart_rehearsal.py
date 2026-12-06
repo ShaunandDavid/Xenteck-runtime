@@ -9,7 +9,7 @@ import unittest
 
 try:
     from fastapi.testclient import TestClient
-    from scripts.restart_rehearsal import RehearsalError, require_card
+    from scripts.restart_rehearsal import RehearsalError, copy_snapshot, pin, private_bytes, require_card
     from scripts.review_fixture import CASE, TOKEN, fixture_app, reopen_fixture, seed_fixture
 except ImportError:
     TestClient = None
@@ -43,6 +43,38 @@ class RestoreRehearsalTests(unittest.TestCase):
                 self.assertEqual(api.get(f"/tasks/{task}", headers=headers).status_code, 404)
                 self.assertEqual(api.post(f"/tasks/{task}/resume", headers=headers).status_code, 404)
 
+    def test_snapshot_publication_never_replaces_a_destination(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            data = b"SQLite format 3\x00" + b"inert publication test"
+            source, dest = root / "source.sqlite", root / "destination.sqlite"
+            private_bytes(source, data)
+            private_bytes(dest, b"existing destination")
+            with self.assertRaisesRegex(RehearsalError, "new snapshot path"):
+                copy_snapshot(source, dest, pin(data))
+            self.assertEqual(dest.read_bytes(), b"existing destination")
+            self.assertEqual(set(root.iterdir()), {source, dest})
+
+    def test_snapshot_publication_does_not_open_aliased_or_special_sources(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            data = b"SQLite format 3\x00" + b"inert publication test"
+            origin, alias, dest = root / "origin", root / "alias", root / "destination"
+            private_bytes(origin, data)
+            alias.symlink_to(origin)
+            with self.assertRaisesRegex(RehearsalError, "read private snapshot"):
+                copy_snapshot(alias, dest, pin(data))
+            alias.unlink()
+            os.link(origin, alias)
+            with self.assertRaisesRegex(RehearsalError, "bounded private file"):
+                copy_snapshot(alias, dest, pin(data))
+            alias.unlink()
+            os.mkfifo(alias, 0o600)
+            with self.assertRaisesRegex(RehearsalError, "bounded private file"):
+                copy_snapshot(alias, dest, pin(data))
+            self.assertFalse(dest.exists())
+            self.assertEqual(set(root.iterdir()), {origin, alias})
+
     @unittest.skipUnless(os.environ.get("XENTECK_RESTART_SOCKET_TEST") == "1", "requires real loopback service subprocesses")
     def test_actual_process_restore_and_second_restart(self):
         result = subprocess.run([sys.executable, "-m", "scripts.restart_rehearsal"], capture_output=True, timeout=30)
@@ -51,6 +83,10 @@ class RestoreRehearsalTests(unittest.TestCase):
         self.assertEqual(report["api_processes"], 3)
         self.assertTrue(report["restored_sqlite_snapshot"])
         self.assertTrue(report["same_workspace_identity"])
+        self.assertTrue(report["portable_snapshot_verified"])
+        self.assertEqual(report["rejected_snapshots_before_publish"], 2)
+        self.assertEqual(report["workspace_refusals"], 2)
+        self.assertEqual(report["workspace_probe_processes"], 2)
         self.assertEqual(report["identical_reviews_recovered"], 2)
         self.assertEqual(report["reviewed_edits"], 2)
         self.assertEqual(report["completions"], 1)
@@ -58,3 +94,5 @@ class RestoreRehearsalTests(unittest.TestCase):
         self.assertTrue(report["other_files_unchanged"])
         self.assertEqual(report["final_files"], {name: "expected" for name in CASE.changed})
         self.assertNotIn("token", result.stdout.decode())
+        self.assertNotIn("pending.sqlite", result.stdout.decode())
+        print("Portable SQLite snapshot recovered the exact review and refused damaged, stale and foreign-workspace controls")

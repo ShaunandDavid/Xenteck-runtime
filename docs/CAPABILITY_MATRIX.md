@@ -237,3 +237,9 @@ installation.
   host and client keys, unsupported actions, shell and forwarding are
   rejected. The listener and synthetic keys are removed on success or
   interruption. No remote server adapter, provisioning or live credentials.
+
+### Portable recovery
+
+| Capability | XenTeck status | Evidence / remaining boundary |
+| --- | --- | --- |
+| Portable recovery of an interrupted review | **Integration-tested (local fixture)** | Real SQLite transfer across independently created private directories and five actual loopback service processes. Refuses stale or damaged snapshots, cross-workspace review access and a byte-identical replacement at the original path. Not encrypted backup storage, a backup import interface or production disaster recovery. |

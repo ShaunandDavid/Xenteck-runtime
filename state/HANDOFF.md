@@ -400,3 +400,7 @@ Exact previous workflow handoff CI 47597333441 passed all five jobs, six new SQL
 ### Disposable SSH identity and refusal rehearsal
 
 Exact recurrence CI 47599440577 passed all five jobs, including real PostgreSQL poller race and six SQLite cases. System OpenSSH and locked optional AsyncSSH passed four local contract/real cases including interruption cleanup. No live destination or credentials are admitted. Check the new hosted deploy-fixture step at exact head.
+
+### Portable SQLite review recovery
+
+Exact SSH CI 47601014018 passed five jobs, including four actual SSH cases and the real Compose observer. The SQLite rehearsal now transfers a pinned fixture snapshot and tests both stale and damaged bytes before publication. Two separately launched services cannot access the pending review from a different or replaced workspace. The original workspace completes with two exact reviews in three service processes. Five focused local cases passed. Verify the next exact hosted test output and fixture-review-restart artifact.

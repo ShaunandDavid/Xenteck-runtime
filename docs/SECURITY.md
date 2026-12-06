@@ -584,3 +584,11 @@ client key. It ignores SSH user and system configuration, does not use an
 agent, and permits only its fixed status request. Other commands, shell
 and forwarding are rejected without running shell code. Temporary key
 files and listener are removed; there is no live remote access.
+
+The portable SQLite recovery drill uses synthetic state only. Its in-memory
+size and digest pin checks the transferred bytes; it is not an external
+signature, encryption, trust in a new directory or authorization to resume an
+operation. Valid bytes reopen only with existing workspace access controls.
+A different workspace and a byte-identical replacement directory at the same
+path cannot list, approve or resume the pending task. The rehearsal does not
+import an operator's backup or automatically rebind approvals.

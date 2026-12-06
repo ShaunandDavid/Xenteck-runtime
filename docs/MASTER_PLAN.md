@@ -400,3 +400,7 @@ X09: an explicitly started bounded local poll process may advance only one alrea
 ### Local SSH contract qualification
 
 X07/X12: use only an ephemeral loopback listener and synthetic keys to verify one inert status action with real SSH. Require host pin and client authentication, refuse other commands, shells and forwarding, and remove listener and keys. Live remote access and Vault requirements remain open.
+
+### Portable recovery verification
+
+X14: transfer one independently pinned synthetic SQLite backup, reject older valid snapshots and damaged copies before publication, and reopen the pending review only against its original workspace identity. Production backup custody, disaster recovery acceptance and Vault stay open.

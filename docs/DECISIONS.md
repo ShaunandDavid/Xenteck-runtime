@@ -719,3 +719,12 @@ one locked, optional AsyncSSH test dependency. Check real protocol failures
 for both identities and non-status requests. This validates interoperability
 without changing system config, adding a standing key, or taking a remote
 target or arbitrary command as input.
+
+### Preserve workspace identity across a portable SQLite recovery drill
+
+Separate integrity from authority. A source-side size and SHA-256 pin stays in
+the fixture orchestrator. Verify the bounded SQLite bytes before staging and
+publish only to an absent private path. Retain the original runtime's workspace
+binding; do not add a restore-time override or migrate approvals. The positive
+and refusal branches exercise actual loopback service processes with one
+synthetic database, not live state. No new dependency or schema change.

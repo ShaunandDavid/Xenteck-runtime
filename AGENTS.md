@@ -249,3 +249,5 @@ prompts. Preserve the original authorization and skip stale lease replay.
 The SSH rehearsal must stay on synthetic keys and its own literal IPv4
 loopback listener. Do not accept live hosts, account credentials, shell or
 forwarding; do not change the host's SSH service or publish generated keys.
+
+Keep the portable SQLite restore rehearsal synthetic. Transfer only the separately pinned fixture snapshot through private disposable directories. Refuse stale or damaged bytes before publication and prove a valid snapshot cannot move approval authority to another workspace, even a byte-identical replacement at the original path.

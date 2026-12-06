@@ -914,3 +914,15 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   OpenSSH client and AsyncSSH peer verify the fixed status request and wrong
   host/client keys, shell, other actions and forwarding. A separate deliberate
   interruption checks that the real listener and fixture keys are gone.
+
+## X14 portable synthetic SQLite recovery
+
+`XENTECK_RESTART_SOCKET_TEST=1 python -m unittest discover -s tests -p test_restart_rehearsal.py -v`:
+five local cases passed, including one five-process service integration.
+A private snapshot transferred intact; same-size damaged bytes and a genuine
+older snapshot failed before destination publication. A separate workspace and
+a byte-identical replacement at the original path each hid the review and
+refused direct approve/resume without file or task-audit changes. Publication
+preserved an occupied file and refused symbolic links, hard links and special
+files. The original workspace recovered both reviewed operations exactly once.
+The hosted `fixture-review-restart` artifact contains only summarized results.

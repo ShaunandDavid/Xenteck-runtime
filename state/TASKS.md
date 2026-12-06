@@ -283,3 +283,12 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
   its listener and test keys. Verify exact deployment CI; real cloud/SSH
   admission, identity and Vault remain open. Recurrence CI 47599440577 passed
   all five jobs, including the exact PostgreSQL two-poller result.
+
+### X14 portable SQLite recovery qualification
+
+Exact SSH run 47601014018 passed all five jobs, including real OpenSSH and local
+Compose. Extended the SQLite restart fixture with a real portable snapshot,
+pre-publication stale/damage rejection and refusal of pending-review actions
+from two different workspace identities across independent processes. Five
+focused local cases passed. Hosted review artifact verification, independent
+disaster recovery acceptance and production backup custody remain open.
