@@ -102,6 +102,9 @@ To diagnose a workflow without resuming it, [inspect a node’s input
 handoff](docs/WORKFLOWS.md#inspect-a-workflow-input-handoff) against saved
 predecessor artifacts.
 
+Review [staged and unstaged Git changes](docs/REPOSITORY.md#separate-staged-and-unstaged-edits)
+for one tracked file without modifying the checkout.
+
 ## Capability comparison
 
 The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.

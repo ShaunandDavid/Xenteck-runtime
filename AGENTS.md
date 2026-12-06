@@ -414,3 +414,7 @@ or expose input bodies from a cockpit handoff result.
 
 For PostgreSQL handoff reads, require one explicit existing Unix socket.
 Do not inherit endpoint redirects, migrate the store, or expand to TCP.
+
+Keep three-way worktree text review operator-only. Pin HEAD, inspect one
+ordinary tracked path and recheck worktree and index observations; never
+use a preview digest to stage, apply or authorize a patch.

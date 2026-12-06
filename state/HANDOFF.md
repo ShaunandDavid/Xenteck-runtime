@@ -560,3 +560,7 @@ Exact push 47687661125 passed all five jobs and all five standalone handoff case
 ### Read-only PostgreSQL workflow input handoff
 
 Exact push 47689726941 passed all five hosted jobs and the four terminal plus five standalone handoff cases. Exact metadata/browser/restart artifacts: 16005380966/16004184780/16005092266. The CLI and opt-in terminal now accept the explicitly selected native local PostgreSQL socket. Local endpoint controls passed; count native staged-file and transaction evidence only after the dedicated hosted pass.
+
+### Pinned staged and unstaged Git file review
+
+Exact push 47692731671 passed all five jobs including native PostgreSQL staged input and read-only transaction witnesses. Exact metadata/browser/restart artifacts: 16005908773/16005664076/16006062001. The new worktree-file view separates raw staged and unstaged text for one explicit tracked path, handles intent-to-add, and rechecks selected mutable state. Local focused suite: 27 passed. Verify its dedicated hosted CLI witness.

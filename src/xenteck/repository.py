@@ -1,6 +1,7 @@
 """Operator-only, bounded Git views for an explicitly trusted local checkout."""
 import argparse
 import asyncio
+from contextlib import ExitStack
 from difflib import unified_diff
 from hashlib import new as new_hash, sha256
 import json
@@ -10,6 +11,7 @@ import re
 import shutil
 import stat
 
+from .local_paths import _file_stamp, _folder_at, _root, _stamp
 from .policy import ToolSpec
 from .workspace import MAX_FILE, PRIVATE, Workspace
 
@@ -486,17 +488,22 @@ class Repository:
             raise RepositoryError("expected a real local Git directory")
         return info.st_dev, info.st_ino
 
-    async def _branch_text(self, oid, oid_length):
+    async def _branch_text(self, oid, oid_length, *, allow_crlf=False):
         algorithm = "sha1" if oid_length == 40 else "sha256"
         data = await self._git("cat-file", "blob", oid, limit=_BRANCH_TEXT_BYTES, reject_diagnostics=True)
         blob = b"blob " + str(len(data)).encode("ascii") + b"\0" + data
         if new_hash(algorithm, blob).hexdigest() != oid:
             raise RepositoryError("Git blob did not match its recorded identity")
+        return self._preview_lines(data, allow_crlf=allow_crlf)
+
+    @staticmethod
+    def _preview_lines(data, *, allow_crlf=False):
         try:
             text = data.decode("utf-8", "strict")
         except UnicodeDecodeError:
             raise RepositoryError("selected file is not supported UTF-8 text") from None
-        if any(ch not in "\t\n" and not ch.isprintable() for ch in text):
+        visible = text.replace("\r\n", "\n") if allow_crlf else text
+        if any(ch not in "\t\n" and not ch.isprintable() for ch in visible):
             raise RepositoryError("selected file is not supported UTF-8 text")
         lines = text.splitlines(keepends=True)
         if len(lines) > _BRANCH_TEXT_LINES:
@@ -504,11 +511,11 @@ class Repository:
         return lines
 
     @staticmethod
-    def _branch_preview(before, after):
+    def _branch_preview(before, after, *, left="left", right="right"):
         # Native unified_diff omits the final LF for an unterminated source
         # line; keep that distinction explicit and never slice through a row.
         window, size = [], 0
-        for row in unified_diff(before, after, fromfile="left", tofile="right", n=2):
+        for row in unified_diff(before, after, fromfile=left, tofile=right, n=2):
             if not row.endswith("\n"):
                 row += "\n\\ No newline at end of file\n"
             size += len(row.encode("utf-8"))
@@ -551,6 +558,130 @@ class Repository:
                   "mode_changed" if old[1] == new[1] else "modified")
         return {"path": path, "status": status, "left_mode": old[0] if old else None,
                 "right_mode": new[0] if new else None, "preview": preview, "truncated": truncated}
+
+    def _worktree_text_snapshot(self, path):
+        # Walk only the selected path, preserving identities even when absent.
+        # An absent member is distinct from a symlink, directory or unsafe file.
+        with ExitStack() as stack:
+            directory = stack.enter_context(_root(self.root))
+            meta = os.fstat(directory)
+            if self.workspace.identity_for_stat(meta) != self.identity:
+                raise RepositoryError("checkout root changed during worktree review")
+            chain = [_stamp(meta)]
+            parts = path.split("/")
+            try:
+                for component in parts[:-1]:
+                    directory = stack.enter_context(_folder_at(directory, component))
+                    chain.append(_stamp(os.fstat(directory)))
+                named = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
+            except FileNotFoundError:
+                return None, tuple(chain)
+            if not stat.S_ISREG(named.st_mode) or named.st_nlink != 1:
+                raise RepositoryError("worktree path is not one regular file")
+            descriptor = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+            with os.fdopen(descriptor, "rb") as stream:
+                before = _file_stamp(named)
+                if _file_stamp(os.fstat(stream.fileno())) != before:
+                    raise RepositoryError("worktree file changed before reading")
+                data = stream.read(_BRANCH_TEXT_BYTES + 1)
+                if len(data) > _BRANCH_TEXT_BYTES:
+                    raise RepositoryError("worktree file exceeds the preview byte limit")
+                after = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
+                if _file_stamp(os.fstat(stream.fileno())) != before or _file_stamp(after) != before:
+                    raise RepositoryError("worktree file changed during reading")
+            mode = "100755" if named.st_mode & stat.S_IXUSR else "100644"
+            return (data, mode), (*chain, before)
+
+    async def worktree_file(self, head_tip, path):
+        """Read committed, staged and on-disk text for one exact tracked path."""
+        if not _valid_path(path) or not path.isprintable():
+            raise RepositoryError("provide one confined printable repository-relative file path")
+        gitdir = self._gitdir_identity()
+        oid_length = await self._verify_checkout()
+        try:
+            head_pin = self._required_oid(head_tip.encode("ascii"), oid_length)
+        except UnicodeEncodeError:
+            raise RepositoryError("provide one full lowercase Git object ID") from None
+        head = self._read_head()
+        if head.startswith(b"ref: "):
+            self._branch_name(head[5:])
+        else:
+            self._required_oid(head, oid_length)
+
+        async def check_head():
+            raw = await self._git("rev-parse", "--verify", "HEAD^{commit}", limit=256, reject_diagnostics=True)
+            if raw != head_pin.encode("ascii") + b"\n" or self._read_head() != head or self._gitdir_identity() != gitdir:
+                raise RepositoryError("Git HEAD changed or does not match the selected commit")
+
+        async def read_index():
+            return await self._git("ls-files", "--stage", "-z", "--", path, limit=4096, reject_diagnostics=True)
+
+        await check_head()
+        old = self._blob_id(await self._git("ls-tree", "-z", head_pin, "--", path, reject_diagnostics=True), path, True)
+        raw_index = await read_index()
+        index = self._blob_id(raw_index, path, False)
+        if old is None and index is None:
+            raise RepositoryError("selected file is not tracked in HEAD or the index")
+
+        async def intent_to_add():
+            if old is not None or index is None:
+                return False
+            algorithm = "sha1" if oid_length == 40 else "sha256"
+            if index[1] != new_hash(algorithm, b"blob 0\0").hexdigest().encode("ascii"):
+                return False
+            # Git's index uses the empty blob for both an intentionally staged
+            # empty file and an intent-to-add placeholder. Ask Git's cached
+            # comparison for just this exact empty entry and no diff drivers.
+            raw = await self._git("diff-index", "--cached", "--raw", "-z", "--no-renames", "--no-ext-diff",
+                                  "--no-textconv", "--ita-invisible-in-index", "--abbrev=" + str(oid_length),
+                                  head_pin, "--", path, limit=4096, reject_diagnostics=True)
+            expected = b":" + b" ".join((b"000000", index[0], b"0" * oid_length, index[1], b"A"))
+            if raw and raw != expected + b"\0" + path.encode("utf-8") + b"\0":
+                raise RepositoryError("unexpected Git index metadata")
+            return not raw
+
+        intent = await intent_to_add()
+        effective = None if intent else index
+        initial = self._worktree_text_snapshot(path)
+        current = initial[0]
+        texts = {}
+        for entry in (old, effective):
+            if entry is not None and entry[1] not in texts:
+                oid = self._required_oid(entry[1], oid_length)
+                texts[entry[1]] = await self._branch_text(oid, oid_length, allow_crlf=True)
+        before = texts[old[1]] if old else []
+        staged = texts[effective[1]] if effective else []
+        working = self._preview_lines(current[0], allow_crlf=True) if current else []
+        mode_old = old[0].decode("ascii") if old else None
+        mode_index = effective[0].decode("ascii") if effective else None
+        mode_work = current[1] if current else None
+
+        def layer(left, right, modes, labels):
+            if modes[0] is None:
+                status = "added" if modes[1] is not None else "unchanged"
+            elif modes[1] is None:
+                status = "deleted"
+            else:
+                status = ("modified" if left != right else "mode_changed" if modes[0] != modes[1] else "unchanged")
+            diff, truncated = self._branch_preview(left, right, left=labels[0], right=labels[1])
+            return {"status": status, "preview": diff, "truncated": truncated}
+
+        result = {
+            "path": path, "head_commit": head_pin, "index_intent_to_add": intent,
+            "index_oid": effective[1].decode("ascii") if effective else None,
+            "working_sha256": sha256(current[0]).hexdigest() if current else None,
+            "head_mode": mode_old, "index_mode": mode_index, "working_mode": mode_work,
+            "staged": layer(before, staged, (mode_old, mode_index), ("HEAD", "index")),
+            "unstaged": layer(staged, working, (mode_index, mode_work), ("index", "worktree")),
+            "authorizes_mutation": False,
+        }
+        if (await self._verify_checkout() != oid_length or await read_index() != raw_index
+                or await intent_to_add() != intent):
+            raise RepositoryError("Git index changed during worktree review")
+        await check_head()
+        if self._worktree_text_snapshot(path) != initial:
+            raise RepositoryError("worktree file changed during worktree review")
+        return result
 
     async def inspect(self, path):
         if not _valid_path(path):
@@ -620,6 +751,9 @@ def main(argv=None):
     path_history.add_argument("--tip", required=True, metavar="OID")
     path_history.add_argument("--limit", type=int, default=_PATH_HISTORY_LIMIT)
     path_history.add_argument("path")
+    worktree = commands.add_parser("worktree-file", help="Separate staged and unstaged changes for one pinned path")
+    worktree.add_argument("--head", required=True, metavar="OID")
+    worktree.add_argument("path")
     commands.add_parser("inspect").add_argument("path")
     args = parser.parse_args(argv)
     if not args.git:
@@ -630,6 +764,8 @@ def main(argv=None):
             operation = repo.inspect(args.path)
         elif args.command == "branch-file":
             operation = repo.branch_file(args.left, args.right, args.left_tip, args.right_tip, args.path)
+        elif args.command == "worktree-file":
+            operation = repo.worktree_file(args.head, args.path)
         elif args.command == "path-history":
             operation = repo.path_history(args.branch, args.tip, args.path, args.limit)
         elif args.command in {"compare-branches", "changed-paths"}:

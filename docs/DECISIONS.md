@@ -1054,3 +1054,11 @@ verify the schema version, and compare two fresh committed observations
 within one read-only transaction instead of using repeatable read, which
 could conceal a late change from the second check. Keep the existing SQLite
 path and output format. No TCP fallback or live privileged connector.
+
+### Compare separate Git layers for one exact selected path
+
+Keep the existing scoped git.inspect tool unchanged. Add an operator-only
+view of raw HEAD, stage-zero index and worktree bytes, not the output of
+a project diff driver. Interpret Git intent-to-add without mistaking its
+empty index placeholder for an actual staged empty file. Reobserve both
+mutable layers before publishing any text.

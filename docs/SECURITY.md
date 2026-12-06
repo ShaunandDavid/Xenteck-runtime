@@ -878,3 +878,10 @@ refuses TCP or ambient address/service selection. Both observations use
 one connection in a server-enforced read-only, read-committed transaction.
 No migration or worker handle is created. This is local operator access,
 not a production credential or database authorization mechanism.
+
+Pinned worktree review uses the trusted local Git allowlist, one literal
+tracked path and descriptor-relative reads without following links. It
+verifies blob identity and rechecks HEAD, the selected index row and
+worktree bytes; any detected drift refuses the whole display. It does
+not run Git filters or external diffs, refresh the index, or grant a
+new agent tool.

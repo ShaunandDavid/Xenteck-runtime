@@ -652,3 +652,10 @@ tests, and five standalone SQLite handoff tests. Add the same bounded
 operator view over an existing PostgreSQL Unix socket. Verify fresh
 read-only observations and keep local endpoint policy closed; require native
 CI for the server-side refusal and staged byte witnesses.
+
+### Review one pinned staged and unstaged file
+
+Exact push 47692731671 passed all five jobs and native PostgreSQL handoff
+checks. Add a bounded operator-only comparison of HEAD, index and
+worktree for one tracked path, with exact raw bytes, no diff driver and
+late drift refusal. Verify the dedicated real Git CLI fixture in CI.

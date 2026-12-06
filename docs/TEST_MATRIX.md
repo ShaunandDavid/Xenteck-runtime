@@ -1384,3 +1384,9 @@ and non-socket paths before opening a connection. Three disposable native
 PostgreSQL cases cover before/after/tampered input inspection, stale SQL and
 copied scope, and a server-side read-only write refusal. All three are opt-in
 locally and mandatory in the hosted PostgreSQL job.
+
+### Git worktree file review
+Six disposable real Git cases cover two independent text diff layers,
+intent-to-add vs staged empty, deletion, link/secret/binary/stale refusal,
+index and file drift, truncation and SHA-256 mode-only/conflict behavior.
+The dedicated hosted step requires the independent CLI witness.

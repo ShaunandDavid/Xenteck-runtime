@@ -560,3 +560,7 @@ Offer an opt-in Textual view over the exact saved SQLite handoff. The operator m
 ### Read-only PostgreSQL workflow input handoff
 
 Use the same operator-only input verifier for an existing local Unix-socket PostgreSQL deployment. Bind the socket and workspace, enforce read-only fresher observations on one connection, and redact private payloads. Do not fall back to TCP, migrate, or authorize execution from the view.
+
+### Distinguish staged and unstaged changes for an exact file
+
+Provide a bounded operator-only comparison between pinned HEAD, the selected stage-zero index entry and raw worktree bytes. Refuse detected drift, keep the display nonauthorizing, and verify exact outputs on disposable real Git.

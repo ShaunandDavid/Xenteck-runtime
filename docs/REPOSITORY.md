@@ -104,6 +104,29 @@ The standalone command rechecks the branch pin and checkout identity,
 refuses shallow clones, and returns no patch, file text, author or
 commit message. It does not consult the working copy or switch branches.
 
+## Separate staged and unstaged edits
+
+Copy the full local HEAD commit from `branches` and select one tracked path:
+
+```sh
+python -m xenteck.repository --workspace /absolute/checkout \
+  worktree-file --head HEAD_COMMIT -- src/example.py
+```
+
+The JSON shows two separate, bounded previews: HEAD to the Git index
+(staged), and index to the exact bytes on disk (unstaged). It reports the
+base commit, actual index blob, on-disk digest and executable bits, and
+distinguishes a staged empty file from an intent-to-add placeholder.
+Raw CRLF and missing final newlines are retained in the comparisons;
+there is no line-ending conversion, filter or text-conversion driver.
+A clipped preview is not an applicable patch.
+
+This is an explicit, read-only comparison for one ordinary trusted local
+checkout. It refuses stale HEAD, detected index or worktree drift,
+unmerged entries, protected paths, unsafe file types and unsupported
+text. It never stages, writes, commits, executes source or adds agent
+tool authority. Still do not run it concurrently with checkout writers.
+
 ## Work on a separate task copy
 
 Use an exact commit ID from the source checkout's current HEAD and list the selected files:

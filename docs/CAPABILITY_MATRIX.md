@@ -504,3 +504,8 @@ PostgreSQL handoff inspection is implemented for the existing local
 Unix-socket deployment. Local tests cover endpoint refusal and preserve the
 SQLite path; native integration evidence is tracked in hosted CI. This
 does not establish hosted database support or release acceptance.
+
+Pinned staged/unstaged review is fixture-tested with real local Git for
+one explicitly selected regular text path and an exact HEAD commit. The
+preview is read-only, and it does not offer bulk staging, patch applying
+or general support for linked and sparse checkouts.
