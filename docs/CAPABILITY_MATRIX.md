@@ -225,3 +225,9 @@ installation.
   overwriting it, verify the direct predecessor set before resume, and refuse
   missing, changed, linked or unexpected handoff data before a pending write.
   Not a general agent mailbox, live authorization system or machine isolation.
+
+- **Integration-tested locally: bounded recurrence poller.** Separate SQLite
+  CLI processes recover a selected pending slot without replay or consuming
+  jobs from other schedules. Stops at paused, cancelled, expired or exhausted
+  schedule state or a bounded foreground window. PostgreSQL exact hosted
+  evidence pending. Not a general or always-on scheduler.

@@ -241,3 +241,7 @@ to execute another package or accept project build inputs.
 Treat workflow handoff directories as exact private snapshots. Validate the
 direct predecessor set before running or resuming the node; never repair a
 changed or extra member silently, and never infer authorization from content.
+
+A recurrence poller may drive only the explicitly selected finite fixture
+schedule and its exact recorded job, never the whole queue or arbitrary
+prompts. Preserve the original authorization and skip stale lease replay.

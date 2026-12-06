@@ -703,3 +703,11 @@ set. Publish missing initial members without replacing the existing names;
 after seeding, absence is an error, not a cue to republish. Fail the workflow
 node before provider execution when any name or bytes disagree. This requires
 no schema or permission changes and keeps the original task audit intact.
+
+### A foreground recurrence loop must claim only its own persisted job
+
+Reuse the existing finite recurrence cadence and scope-free provider, not
+the workspace-wide worker claim. Match schedule, workspace, job and original
+tick event in the same transaction before starting work. Let the ordinary
+worker settlement logic record the result. Do not retry a stale single-attempt
+lease or use a poll command as fresh authority.

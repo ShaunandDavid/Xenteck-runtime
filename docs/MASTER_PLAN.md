@@ -392,3 +392,7 @@ X05: build a committed multi-module Python archive, reproduce its bytes, smoke-r
 ### Revalidate workflow handoffs after a pause
 
 X09: enforce the exact, bounded set of direct completed predecessor artifacts before a dependent resumes. Finish an exact initial partial publication without overwriting; refuse changed, linked, unexpected or missing seeded members. No new permissions, schema or cross-workflow mailbox.
+
+### Drive one selected recurring fixture
+
+X09: an explicitly started bounded local poll process may advance only one already approved finite recurrence. Validate exact same-schedule provenance and respect expiry, pause, cancellation and single-attempt recovery. General scheduled workloads and production auth remain open.

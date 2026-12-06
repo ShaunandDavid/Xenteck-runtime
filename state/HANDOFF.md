@@ -392,3 +392,7 @@ Contributor MCP example CI 47593179435 passed all five jobs and the three real a
 ### Restart-safe workflow inputs
 
 Exact zipapp CI 47595229565 passed all five jobs, including real Docker repeat build, smoke, missing-entrypoint refusal and cleanup. Workflow handoff revalidation passed real SQLite CLI cases. The optional local PostgreSQL fixture could not initialize its Unix socket under the current environment restrictions; confirm hosted PostgreSQL compatibility and all six new cases at exact head. No new database migration or authority.
+
+### Foreground recurrence polling
+
+Exact previous workflow handoff CI 47597333441 passed all five jobs, six new SQLite cases and the real PostgreSQL workflow suite. A local bounded process can now finish its exact selected fixture slot after restart and leave other schedules untouched. Verify the exact new PostgreSQL two-poller race in hosted CI; no daemon or runtime authority is enabled.

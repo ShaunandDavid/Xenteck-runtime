@@ -570,3 +570,10 @@ never replaces a file, and the exact set is rechecked before starting a
 worker or resuming an approved node. The trusted operator account still owns
 the filesystem and database; this is not live tamper resistance or new agent
 authority.
+
+The foreground recurrence poller is limited to one original local workspace
+and one already approved fixed schedule. The exact job, task fixture and tick
+provenance are checked under the same ledger transaction as the claim; an
+inactive schedule gets no new claims. Results are metadata, not a grant.
+A poll does not install a daemon, expose model/tool authority or claim
+arbitrary work.

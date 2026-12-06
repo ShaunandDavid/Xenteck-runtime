@@ -271,3 +271,9 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
   Local multi-process positive and intentional refusal cases passed. Hosted
   exact-head verification pending. Real offline zipapp CI 47595229565 passed
   all five jobs and observed reproducible build, smoke, rejection and cleanup.
+
+- X09: the foreground CLI can drive one already approved fixed recurrence
+  without manual ticks. Local SQLite process proof passed and a hosted
+  PostgreSQL race test is added. No arbitrary scheduled agents or daemon
+  registration. Exact prior handoff CI 47597333441 passed all five jobs
+  including six SQLite handoff and six PostgreSQL workflow cases.

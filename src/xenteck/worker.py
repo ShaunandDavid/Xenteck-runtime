@@ -15,6 +15,11 @@ async def once(state, engine):
                       profiles=engine.providers.profiles, git_enabled="git.inspect" in engine.broker.specs)
     if not job:
         return {"job": None}
+    return await run_claimed(state, engine, job)
+
+
+async def run_claimed(state, engine, job):
+    """Settle a job already claimed by a narrowly scoped caller."""
     try:
         task = await engine.run(job["task_id"])
     except WorkerBusy:

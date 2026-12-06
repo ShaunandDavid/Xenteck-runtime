@@ -901,3 +901,10 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   after approval suppress that write without task events. Additional cases
   cover wrong workspace root, linked and unexpected entries, invalid stored
   digests, duplicate labels and oversized UTF-8.
+
+- X09: `test_recurrence_poll.py` runs real SQLite CLI processes across enqueue,
+  recovery and restart, with a second pending schedule as a control. Unit
+  cases advance the clock across two due slots, leave ordinary jobs untouched,
+  refuse copied provenance or a foreign workspace, stop on state/window
+  boundaries, and exhaust rather than replay an expired lease. The hosted
+  PostgreSQL suite also races two real poll clients for one selected slot.

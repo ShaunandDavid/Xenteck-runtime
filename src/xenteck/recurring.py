@@ -1,10 +1,13 @@
-"""Operator-ticked local recurrence for one deterministic, scope-free task."""
+"""Local recurrence for one deterministic, scope-free task."""
+import asyncio
 from contextlib import closing
+import json
 import math
 import os
 from pathlib import Path
 import re
 import stat
+from time import monotonic
 from uuid import uuid4
 
 from .engine import Engine
@@ -13,7 +16,7 @@ from .models import ModelEvent, ProviderRegistry, ScriptedProvider
 from .policy import Broker
 from .recurrence_schema import RECURRENCE_SCHEMA
 from .state import State
-from .worker import once
+from .worker import once, run_claimed
 
 PROFILE = "recurrence-fixture-v1"
 PROMPT = "Record the synthetic recurring worker heartbeat."
@@ -34,10 +37,13 @@ async def verify(row, events):
             and not any(e["kind"].startswith("tool_") for e in events))
 
 
+def _engine(state, workspace):
+    return Engine(state.ledger, ProviderRegistry({PROFILE: provider()}), Broker([]),
+                  verifier=verify, workspace=workspace)
+
+
 async def work_once(state, workspace):
-    engine = Engine(state.ledger, ProviderRegistry({PROFILE: provider()}), Broker([]),
-                    verifier=verify, workspace=workspace)
-    return await once(state, engine)
+    return await once(state, _engine(state, workspace))
 
 
 def open_private_state(path, workspace_root):
@@ -159,3 +165,83 @@ class Recurrence:
             db.execute("""UPDATE recurring_fixture_v1 SET task_id=?, job_id=?, slot=?, next_due=?
                        WHERE id=?""", (task, job, slot, slot + row["interval"], key))
             return {**self._view(self._row(db, key), now), "outcome": "enqueued"}
+
+    def claim_selected(self, key, lease_seconds):
+        """Claim only the current exact slot while its own schedule is active."""
+        if type(lease_seconds) is not int or not 1 <= lease_seconds <= 3600:
+            raise ValueError("invalid recurrence job lease")
+        with self.state.ledger.transaction() as db:
+            now = self._now()
+            schedule = self._row(db, key)
+            if self._view(schedule, now)["status"] != "active" or not schedule["job_id"]:
+                return None
+            record = db.execute("""SELECT j.*,t.profile,t.prompt,t.scopes,t.workspace,t.max_turns
+                         FROM job j JOIN task t ON t.id=j.task_id WHERE j.id=? AND t.id=?""",
+                                (schedule["job_id"], schedule["task_id"])).fetchone()
+            if (record is None or record["profile"] != PROFILE or record["prompt"] != PROMPT
+                    or record["scopes"] != "[]" or record["workspace"] != self.workspace
+                    or record["max_turns"] != 1 or record["max_attempts"] != 1):
+                raise Conflict("selected slot no longer matches its fixed recurrence job")
+            events = db.execute("""SELECT payload FROM event WHERE task_id=? AND kind='recurring_fixture_tick'
+                                   ORDER BY seq LIMIT 2""", (schedule["task_id"],)).fetchall()
+            witness = {"schedule": key, "slot": schedule["slot"], "job": schedule["job_id"]}
+            if len(events) != 1 or json.loads(events[0]["payload"]) != witness:
+                raise Conflict("selected slot no longer matches its recorded recurrence provenance")
+            if (record["state"] == "RUNNING" and record["lease_until"] is not None
+                    and record["lease_until"] <= now and record["attempts"] == 1):
+                db.execute("UPDATE job SET state='EXHAUSTED',lease=NULL,lease_until=NULL WHERE id=?",
+                           (record["id"],))
+                return None
+            if record["state"] != "PENDING" or record["due"] > now or record["attempts"] != 0:
+                return None
+            row = db.execute("""UPDATE job SET state='RUNNING',lease=?,lease_until=?,attempts=1
+                                      WHERE id=? RETURNING *""",
+                                   (uuid4().hex, now + lease_seconds, record["id"])).fetchone()
+            return dict(row) | {"slot": schedule["slot"]}
+
+    def settled(self, key):
+        """Distinguish no more slots from an unfinished last slot."""
+        with closing(self.state.ledger.connect()) as db:
+            row = self._row(db, key)
+            if row["next_due"] < row["stops"]:
+                return False
+            if not row["job_id"]:
+                return True
+            job = db.execute("SELECT state FROM job WHERE id=? AND task_id=?",
+                             (row["job_id"], row["task_id"])).fetchone()
+            if job is None:
+                raise Conflict("selected recurrence job is missing")
+            return job["state"] in {"DONE", "FAILED", "EXHAUSTED"}
+
+
+async def poll_selected(repeat, key, *, run_seconds, interval, checked_workspace=lambda: None):
+    if not 1 <= run_seconds <= 300 or not 0.2 <= interval <= 30:
+        raise ValueError("polling requires 1–300 run seconds and a 0.2–30 second interval")
+    engine = _engine(repeat.state, repeat.workspace)
+    deadline = monotonic() + run_seconds
+    worked, enqueued = [], []
+    while True:
+        checked_workspace()
+        selected = repeat.tick(key)
+        if selected["outcome"] == "enqueued":
+            enqueued.append(selected["slot"])
+        if selected["status"] != "active":
+            reason = selected["status"]
+            break
+        job = repeat.claim_selected(key, math.ceil(engine.wall_seconds) + 30)
+        if job:
+            result = await run_claimed(repeat.state, engine, job)
+            worked.append({"slot": job["slot"], "outcome": result["outcome"]})
+        if repeat.settled(key):
+            reason = "slots_exhausted"
+            break
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            reason = "run_window"
+            break
+        await asyncio.sleep(min(interval, remaining))
+        if monotonic() >= deadline:
+            reason = "run_window"
+            break
+    return {"fixture": PROFILE, "schedule": key, "enqueued_slots": enqueued,
+            "work_results": worked, "stopped": reason}

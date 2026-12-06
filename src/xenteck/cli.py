@@ -98,7 +98,7 @@ def status(ledger, task_id):
 
 
 def run_recurrence(args, workspace):
-    from .recurring import Recurrence, open_postgres_state, open_private_state, work_once
+    from .recurring import Recurrence, open_postgres_state, open_private_state, poll_selected, work_once
     if workspace is None or args.local_model or args.git_read:
         raise ValueError("recurring needs an explicit workspace without model or Git options")
     action = args.recurring_action
@@ -115,6 +115,12 @@ def run_recurrence(args, workspace):
             return repeat.tick(args.schedule_id)
         if action == "work-once":
             return asyncio.run(work_once(repeat.state, repeat.workspace))
+        if action == "poll":
+            def check():
+                if workspace.identity() != repeat.workspace:
+                    raise Conflict("recurrence workspace changed while polling")
+            return asyncio.run(poll_selected(repeat, args.schedule_id, run_seconds=args.run_seconds,
+                                             interval=args.poll_seconds, checked_workspace=check))
         return repeat.change(args.schedule_id, action)
 
     if args.postgres:
@@ -285,6 +291,10 @@ def main(argv=None):
     for action in ("inspect", "tick", "pause", "resume", "cancel"):
         recurring.add_parser(action).add_argument("schedule_id")
     recurring.add_parser("work-once", help="Process one due fixed fixture for this workspace")
+    poll = recurring.add_parser("poll", help="Run only one already-approved fixture recurrence for a bounded window")
+    poll.add_argument("schedule_id")
+    poll.add_argument("--run-seconds", type=int, required=True)
+    poll.add_argument("--poll-seconds", type=float, default=1.0)
     sub.add_parser("worker-once")
     sub.add_parser("worker-run").add_argument("--poll-seconds", type=float, default=1.0)
     sub.add_parser("jobs")

@@ -99,6 +99,28 @@ class PostgresRecurrence(unittest.TestCase):
         self.assertEqual(self.sample.read_bytes(), b"unchanged")
         print("Live PostgreSQL v5 migrated; two clients enqueued one slot and a separate worker verified it")
 
+    def test_two_live_polls_share_one_selected_slot_and_leave_other_recurrence_pending(self):
+        from xenteck.postgres import PostgresLedger
+        ledger = PostgresLedger(self.dsn, migrate=True)
+        now = int(time())
+        other = self.cli("recurring", "create", now - 5, now + 35, 60, "--approve-fixture")["id"]
+        untouched = self.cli("recurring", "tick", other)
+        selected = self.cli("recurring", "create", now - 4, now + 36, 60, "--approve-fixture")["id"]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: self.cli("recurring", "poll", selected, "--run-seconds", 3,
+                                                       "--poll-seconds", 0.2), range(2)))
+        self.assertEqual(sum(len(r["enqueued_slots"]) for r in results), 1)
+        self.assertEqual(sum(len(r["work_results"]) for r in results), 1)
+        final = self.cli("recurring", "inspect", selected)
+        self.assertEqual(ledger.get(final["task_id"])["state"], "COMPLETE")
+        self.assertEqual(ledger.get(untouched["task_id"])["state"], "NEW")
+        before = ledger.events(final["task_id"])
+        reopened = self.cli("recurring", "poll", selected, "--run-seconds", 1)
+        self.assertEqual((reopened["stopped"], reopened["enqueued_slots"], reopened["work_results"]),
+                         ("slots_exhausted", [], []))
+        self.assertEqual(ledger.events(final["task_id"]), before)
+        print("Live PostgreSQL pollers consumed one selected interval across processes without touching another schedule")
+
     def test_rejects_nonlocal_and_ambient_connection_overrides(self):
         from xenteck.postgres import PostgresLedger
         ledger = PostgresLedger(self.dsn, migrate=True)

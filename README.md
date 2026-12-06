@@ -284,3 +284,5 @@ To test offline Python packaging without installing dependencies, see the
 [fixed zipapp build and smoke test](docs/ZIPAPP_FIXTURE.md).
 
 Workflow workers [verify predecessor inputs before resuming](docs/WORKFLOWS.md#keep-an-approval-tied-to-its-original-predecessor-inputs), so changed handoff files cannot silently accompany an approved write.
+
+The CLI can [poll one approved recurring fixture](docs/QUEUE.md#run-one-approved-schedule-for-a-bounded-window) for a fixed window, without consuming another schedule's jobs.

@@ -90,3 +90,30 @@ directory or symlinked component is refused. Existing task scope and approval
 checks still apply. This selector also supports `list`, `events`, `approve` and
 `cancel`, but not database-wide inventory, new tasks, workers or Git. The database
 is still selected explicitly, and a profile contains no model or credentials.
+
+### Run one approved schedule for a bounded window
+
+After explicitly creating a finite fixture schedule, the operator can let a
+foreground process drive it without manual ticks:
+
+```sh
+uv run --locked xenteck --db "$db" --workspace "$work" \
+  recurring poll "$schedule_id" --run-seconds 45 --poll-seconds 1
+```
+
+Use the original workspace and existing local SQLite or migrated PostgreSQL
+state. Polling accepts only one existing schedule ID. It uses an explicit
+1–300 second run window and a 0.2–30 second check interval. It reports which
+slots it enqueued and any exact job outcomes observed; another process may
+have enqueued a slot that this one finishes. It stops on pause, cancellation,
+expiry, exhaustion of all slots, or the run window. An already claimed
+scope-free fixture may settle before the loop exits. After an interruption,
+restart the same command rather than creating a duplicate schedule: pending
+slots can be picked up, but expired single-attempt leases are not replayed.
+Missed intervals still coalesce to the most recent due slot.
+
+Unlike the manual workspace-wide `recurring work-once` command, this poller
+checks the selected schedule's persisted job, task and tick provenance
+together before claiming. It does not consume another schedule's pending
+job, ordinary work, or any tools. No OS service, always-on scheduler, custom
+prompt, model configuration or credentials are installed.
