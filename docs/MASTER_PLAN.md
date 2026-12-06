@@ -420,3 +420,7 @@ Let the operator explicitly read newer events in the same selected task. Use the
 ### Bounded foreground task audit
 
 Expose a separate CLI for private ordered event pages and explicitly bounded follow. Preserve the existing event dump. Require an existing read-only store and the exact original workspace; never initialize state or grant authority from an audit cursor.
+
+### Local JS/TS dependency review
+
+Require the exact selected source digest and enrolled syntax-only parser. Report bounded confined relative import candidates without package resolution, config loading, workspace execution or runtime authority.

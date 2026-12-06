@@ -755,3 +755,12 @@ Do not initialize a database or construct an engine. Preserve the existing
 event dump for established scripts; the new JSON Lines interface has a final
 cursor and explicit stop reason. A default page needs no polling. The
 optional follow mode is foreground only and writes no cursor to disk.
+
+### Review JS/TS literal imports without running a resolver
+
+Reuse only syntax observations from the existing enrolled parser. Probe a
+fixed bounded list of ordinary relative files in the operator's workspace
+rather than applying TypeScript or bundler precedence, following package
+metadata or running workspace code. Report candidates and digests, not
+excerpts or authority. Mark the report partial when one of its budgets is
+hit; distinguish a blocked candidate from an absent file.

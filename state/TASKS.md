@@ -323,3 +323,11 @@ with the browser artifact 15970014260 and recovery artifact 15970084919.
 The new read-only CLI resumes one task from its last visible sequence or
 follows for an explicit bounded time. Focused real SQLite process tests
 passed. Verify all new exact hosted cases, including native PostgreSQL.
+
+### JS/TS static relative import candidates
+
+Exact foreground audit run 47610801322 passed all five jobs, including five
+SQLite subprocess cases, native PostgreSQL CLI read-only access, and exact
+browser/recovery artifacts 15971616104 and 15971985276. Added the pinned
+JS/TS import candidate review; local focused cases passed. Verify the
+actual enrolled parser case at the next hosted sandbox checkpoint.

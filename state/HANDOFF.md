@@ -420,3 +420,7 @@ Exact API audit CI 47607459394 passed all five jobs, including real PostgreSQL a
 ### Foreground task audit CLI
 
 Exact console push 47609167883 passed five jobs and all ten hosted Chromium cases, with exact browser/restore artifacts 15970014260 and 15970084919. The task-audit command reads one original workspace through private read-only SQLite or local Unix-socket PostgreSQL, with ordered JSON Lines, explicit stop reason and no side effects to task rows. Five focused SQLite subprocess cases passed. Confirm the next hosted native PostgreSQL CLI case independently.
+
+### Pinned JS/TS relative imports
+
+Exact CLI audit 47610801322 passed all five jobs, with native PostgreSQL and verified browser/recovery artifacts 15971616104 and 15971985276. The new operator JS/TS command inspects literal relative candidate paths and digests for one pinned source; three focused host cases passed, with the added real parser case gated in the existing hosted sandbox step.

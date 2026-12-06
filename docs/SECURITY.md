@@ -614,3 +614,9 @@ does not create tasks, approve operations, launch workers, or update
 ledger rows. SQLite may manage its ordinary WAL sidecars in the existing
 private store. Output is operator-private and can contain sensitive task
 events; do not redirect it into a shared workspace or publish it.
+
+The operator-only JS/TS dependency review requires the source digest and the
+existing pinned isolation policy. It only probes bounded visible relative
+JS/TS paths and uses confined no-follow reads. It does not expose candidate
+source bytes, follow non-relative specifiers, read configs or execute
+workspace code. The report is not an authorization or filesystem snapshot.

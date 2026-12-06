@@ -288,3 +288,5 @@ Workflow workers [verify predecessor inputs before resuming](docs/WORKFLOWS.md#k
 The CLI can [poll one approved recurring fixture](docs/QUEUE.md#run-one-approved-schedule-for-a-bounded-window) for a fixed window, without consuming another schedule's jobs.
 
 The deployment guide includes a [local SSH rehearsal](docs/DEPLOYMENT.md#rehearse-ssh-locally-before-considering-a-remote-host) that checks pinned identity and refusal cases without connecting to a server account.
+
+For code review, [trace local JS/TypeScript import candidates](docs/CODING.md#review-local-jsts-import-candidates) without evaluating the source or resolving packages.

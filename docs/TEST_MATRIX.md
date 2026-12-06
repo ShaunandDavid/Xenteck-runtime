@@ -968,3 +968,12 @@ refusal of wrong-workspace, invalid, missing and linked inputs. Stored rows
 and workspace files remain unmodified. Native PostgreSQL CI additionally
 reopens two read-only CLI sessions on a real local Unix socket and verifies
 the wrong-workspace refusal.
+
+## Local JS/TS import candidate review
+
+Three new focused cases exercise bounded actual host file reads with a
+simulated parser response: same-workspace candidates and ambiguity, links
+and scope denials, changed source or replaced workspace, and truncated
+or syntax-error reports. The sandbox job also exercises the same public
+operator CLI using the real enrolled Docker parser against generated
+sources and confirms candidate digests without evaluation or package resolution.

@@ -297,3 +297,19 @@ import the files or dependencies, execute code, or write bytecode. Exit 0 means
 all selected files compiled, 1 means at least one was rejected by the compiler
 and a JSON report was printed, and 2 means the selection could not be checked.
 It is not type checking, lint, dependency resolution, or a test run.
+
+## Review local JS/TS import candidates
+
+```bash
+xenteck source --workspace /absolute/project js-dependencies src/main.ts   --enrollment /private/parser.json --sha256 EXACT_SOURCE_SHA256
+```
+
+Use the digest from `source syntax` or a pinned source hit. This operator
+command uses the same enrolled isolated parser to identify literal imports
+and re-exports, then checks a bounded set of local relative file locations.
+Explicit supported extensions are checked literally; an extensionless
+specifier checks supported suffixes and `index` files. Nothing is chosen
+when multiple files match. A blocked candidate is not counted as missing.
+Package, alias, URL, and out-of-workspace specifiers are not followed.
+Locations and digests are review aids, not TypeScript's resolved module
+graph. Config files and project code are not loaded or executed.

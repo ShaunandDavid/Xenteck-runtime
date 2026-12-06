@@ -257,3 +257,5 @@ Keep task audit streaming authenticated, no-store and workspace-bound on every p
 The web audit reader requires explicit View or Continue. Scope the cursor and rows to the current selected task and unlocked session, abort and discard on scope changes, and never store either in browser storage.
 
 Keep the foreground task audit CLI read-only. Require the exact task and original workspace, reject unselected or remote stores, bind each page to that workspace, and never interpret output cursors as approval or authority.
+
+Keep JS/TS candidate import review operator-only and digest-bound. Reuse the enrolled syntax-only parser, refuse links and workspace escape, and do not load package metadata, resolve aliases, execute code or treat candidates as module resolution.

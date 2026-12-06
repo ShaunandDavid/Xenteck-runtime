@@ -69,6 +69,10 @@ def main(argv=None):
     syntax.add_argument("path")
     syntax.add_argument("--enrollment", required=True)
     syntax.add_argument("--sha256", help="Require the exact source digest from an earlier search")
+    js_deps = commands.add_parser("js-dependencies", help="Review exact local JS/TS import candidates without resolving packages")
+    js_deps.add_argument("path")
+    js_deps.add_argument("--enrollment", required=True)
+    js_deps.add_argument("--sha256", required=True, help="Exact source digest")
     guidance = commands.add_parser("guidance", help="Preview the bounded AGENTS.md context for one directory")
     guidance.add_argument("--directory", default=".")
     args = parser.parse_args(argv)
@@ -107,6 +111,9 @@ def main(argv=None):
         elif args.command == "syntax":
             from .js_syntax import inspect_source
             result = asyncio.run(inspect_source(workspace, args.path, args.enrollment, args.sha256))
+        elif args.command == "js-dependencies":
+            from .js_dependencies import dependencies
+            result = asyncio.run(dependencies(workspace, args.path, args.enrollment, args.sha256))
         elif args.command == "vector-bind":
             from .source_vectors import bind
             result = asyncio.run(bind(workspace, args.path, args.number))
