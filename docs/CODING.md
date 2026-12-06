@@ -284,6 +284,22 @@ imports and ambiguous or unsupported layout are not followed. The graph
 does not predict runtime execution order. Excess edge, probe, byte or
 output budgets fail without a partial success report.
 
+### Trace dependencies from a terminal search hit
+
+In the terminal cockpit's **Source** tab, search **Python importers** or
+**Ranked source text**. Choose a line-bearing `.py` result, enter its
+workspace-relative **Python import root** (for example `src`, or `.`),
+then activate **Trace dependencies**. This uses the exact file digest
+from that result; a changed file requires a new search.
+
+The view shows bounded paths, depths, import sites, and unexpanded
+edges. It does not show source text, aliases, or dynamic import
+arguments. The maximum depth is two; the view lists up to 16 edges.
+Use the CLI above for configurable depth and the complete bounded
+report. No trace starts on tab open, selection, or refresh. Changing
+the fields, leaving the tab, opening a dialog, or refreshing clears
+the trace. Nothing imports, runs, or changes project files.
+
 ## Compile selected Python files without running them
 
 ```bash

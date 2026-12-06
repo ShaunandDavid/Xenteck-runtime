@@ -230,11 +230,14 @@ def _tree(raw):
 
 
 @contextmanager
-def _snapshot(workspace, import_root, *, byte_limit=None):
+def _snapshot(workspace, import_root, *, byte_limit=None, expected_workspace=None):
     prefix = _parts(import_root, root=True)
     root_path = _path(workspace.root)
     with _root(root_path) as fd:
-        original = _stamp(os.fstat(fd))
+        opened = os.fstat(fd)
+        if expected_workspace is not None and workspace.identity_for_stat(opened) != expected_workspace:
+            raise ValueError("workspace changed before inspection")
+        original = _stamp(opened)
         layout = _Layout(fd, prefix, byte_limit=byte_limit)
         if layout.kind(prefix) != "directory":
             raise ValueError("choose an existing visible import root")
@@ -286,11 +289,13 @@ def _cycle_edges(edges, nodes):
                                   and reaches(target, edge["source"]))
 
 
-def dependency_walk(workspace, path, import_root, expected_sha256, depth, *, allow_standalone_test=False):
+def dependency_walk(workspace, path, import_root, expected_sha256, depth, *, allow_standalone_test=False,
+                    expected_workspace=None):
     """Breadth-first walk of only clear local base candidates, never runtime imports."""
     if type(depth) is not int or not 1 <= depth <= 3:
         raise ValueError("select a dependency depth from 1 to 3")
-    with _snapshot(workspace, import_root, byte_limit=_WALK_BYTES) as (layout, prefix):
+    with _snapshot(workspace, import_root, byte_limit=_WALK_BYTES,
+                   expected_workspace=expected_workspace) as (layout, prefix):
         pending = deque([(path, expected_sha256, 0)])
         selected = {path: expected_sha256}
         nodes, edges = [], []

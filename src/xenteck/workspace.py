@@ -36,7 +36,10 @@ class Workspace:
             raise ValueError("workspace must be an existing directory")
 
     def identity(self):
-        meta = self.root.stat(follow_symlinks=False)
+        return self.identity_for_stat(self.root.stat(follow_symlinks=False))
+
+    def identity_for_stat(self, meta):
+        """Format the scope of an already-open workspace directory."""
         boundary = f"{self.root}:{meta.st_dev}:{meta.st_ino}"
         if self.readonly_prefixes:
             boundary += ":readonly=" + ",".join(sorted(self.readonly_prefixes))

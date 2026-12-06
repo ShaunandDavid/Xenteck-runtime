@@ -1297,3 +1297,15 @@ install: private backup, identical pending review, empty scoped list and
 four cross-workspace refusals, incorrect-operation refusal, unchanged
 files after approval alone, one successful reviewed write, duplicate
 approval refusal, stable terminal events, and the original pending ledger.
+
+**Hosted installed CLI recovery:** exact push 47673440473 at `6495557`
+passed all five jobs. Test 146157679005 ran five dedicated offline package
+cases and both install and separate-process recovery witnesses.
+Metadata/browser/restart: 15997733474/15997547845/15998012074.
+
+**Terminal dependency trace:** three real Textual cases cover explicit
+keyboard activation against an exact search pin, forward depth and
+frontier, private text omission, refresh, changed source and invalid
+root, and navigation during an in-flight result. The backend also
+refuses a same-path workspace replacement before any file read. Hosted
+CI requires a dedicated actual terminal witness.

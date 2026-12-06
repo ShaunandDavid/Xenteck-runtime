@@ -377,3 +377,8 @@ Installed CLI recovery qualification must use separate invocations of
 the exact audited entry point, generated workspaces and disposable
 ledgers. Check private backup, exact pending review and actual bytes.
 An offline recovery witness grants no authority to restore real state.
+
+Terminal Python dependency tracing is an explicit read-only action
+from a selected pinned .py line and operator-chosen import root. Check
+the opened workspace identity before reading. Clear or discard output
+on navigation or stale selection. Do not open excerpts or run source.

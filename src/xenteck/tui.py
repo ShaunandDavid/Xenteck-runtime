@@ -1,5 +1,6 @@
 """Local terminal cockpit over the existing task ledger and approval broker."""
 import argparse
+from asyncio import to_thread
 from difflib import unified_diff
 import json
 import os
@@ -19,6 +20,7 @@ from .cli import build_runtime, status
 from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
 from .pending_panel import PendingReviewPanel, pending_observer
+from .python_dependencies import dependency_walk
 from .python_navigation import python_importers
 from .receipt_panel import ReceiptComparison, ReceiptSearch
 from .recipe_panel import RecipePreview
@@ -159,7 +161,7 @@ class SourceReview(VerticalScroll):
     SourceReview { height: 1fr; padding: 0 1; }
     SourceReview .source-fields { height: auto; }
     SourceReview .source-fields Input, SourceReview .source-fields Select { width: 1fr; }
-    SourceReview #source-line { height: auto; }
+    SourceReview #source-line, SourceReview #source-trace { height: auto; }
     """
 
     def __init__(self, workspace, identity):
@@ -168,6 +170,7 @@ class SourceReview(VerticalScroll):
         self.identity = identity
         self.candidates = []
         self.result_query = None
+        self._trace_generation = 0
 
     def compose(self) -> ComposeResult:
         with Horizontal(classes="source-fields"):
@@ -185,6 +188,10 @@ class SourceReview(VerticalScroll):
         yield Select([], prompt="Choose a candidate", id="import-candidate")
         yield Button("Open exact line", id="open-import", disabled=True)
         yield Static("", id="source-line", markup=False)
+        with Horizontal(classes="source-fields"):
+            yield Input(placeholder="Python import root (e.g. src or .)", max_length=240, id="trace-import-root")
+            yield Button("Trace dependencies", id="trace-source", disabled=True)
+        yield Static("", id="source-trace", markup=False)
 
     def _check_workspace(self):
         if self.workspace.identity() != self.identity:
@@ -203,6 +210,7 @@ class SourceReview(VerticalScroll):
         self.query_one("#import-candidate", Select).set_options([])
         self.query_one("#open-import", Button).disabled = True
         self.query_one("#source-line", Static).update("")
+        self.clear_trace()
 
     @on(Input.Changed, "#import-module, #import-directory")
     @on(Select.Changed, "#source-mode, #source-language")
@@ -227,6 +235,72 @@ class SourceReview(VerticalScroll):
     def candidate_changed(self, event):
         self.query_one("#open-import", Button).disabled = self._selected_line(event.value) is None
         self.query_one("#source-line", Static).update("")
+        self.clear_trace()
+
+    def _trace_selection(self):
+        item = self._selected_line(self.query_one("#import-candidate", Select).value)
+        root = self.query_one("#trace-import-root", Input).value.strip()
+        if item is not None and root and item["path"].endswith(".py"):
+            return item, root
+        return None
+
+    @on(Input.Changed, "#trace-import-root")
+    def clear_trace(self):
+        self._trace_generation += 1
+        self.query_one("#source-trace", Static).update("")
+        self.query_one("#trace-source", Button).disabled = self._trace_selection() is None
+
+    @on(Button.Pressed, "#trace-source")
+    def trace(self, event):
+        event.stop()
+        self.clear_trace()
+        selected = self._trace_selection()
+        if selected is not None and self.app.query_one("#panels", TabbedContent).active == "source-tab":
+            self._run_trace(self._trace_generation, *selected, self.app.screen)
+
+    @work(exclusive=True, group="python-source-trace")
+    async def _run_trace(self, generation, item, root, screen):
+        def current():
+            if (generation != self._trace_generation or self.app.screen is not screen
+                    or screen.query_one("#panels", TabbedContent).active != "source-tab"):
+                return False
+            selection = self._trace_selection()
+            return selection is not None and selection[0] is item and selection[1] == root
+
+        if not current():
+            return
+        try:
+            self._check_workspace()
+            view = self.query_one("#source-trace", Static)
+            view.update("Tracing the pinned file…")
+            report = await to_thread(dependency_walk, self.workspace, item["path"], root, item["sha256"], 2,
+                                     expected_workspace=self.identity)
+            self._check_workspace()
+        except (OSError, ValueError):
+            if current():
+                self.query_one("#source-trace", Static).update(
+                    "Trace unavailable. Check the import root or search again for current source."
+                )
+            return
+        if not current():
+            return
+
+        # Only paths and locations are displayed; never excerpts, aliases, or
+        # dynamic import arguments. JSON quoting escapes control characters.
+        edges = report["imports"]
+        nodes = report["nodes"]
+        lines = [f'Static candidates: {len(nodes)} files, {len(edges)} import sites, '
+                 f'unexpanded edges: {report["frontier"]} (depth limit 2).']
+        for node in nodes:
+            lines.append(f'  Depth {node["depth"]}: {_json(node["path"])} [{node["state"]}]')
+        for edge in edges[:16]:
+            target = f' → {_json(edge["target"]["path"])}' if "target" in edge else ""
+            marker = edge["disposition"] if "target" in edge else edge["state"]
+            cycle = " • observed cycle" if edge["observed_cycle"] else ""
+            lines.append(f'  {_json(edge["source"])}:{edge["line"]}{target} [{marker}]{cycle}')
+        if len(edges) > 16:
+            lines.append("Only the first 16 import sites are shown here. Use dependency-walk for the exact report.")
+        view.update("\n".join(lines))
 
     @on(Button.Pressed, "#find-importers")
     @on(Input.Submitted, "#import-module, #import-directory")
@@ -531,6 +605,7 @@ class Cockpit(App[None]):
                     if not pending:
                         raise Conflict("No pending approval for this task.")
                     diff = await self._preview(pending)
+                    self._clear_source_trace()
                     self.push_screen(ApprovalScreen(task, pending, diff, LIVE_REVIEW_SCOPE in json.loads(row["scopes"])),
                                      lambda choice: self._commit_review(task, pending["operation"], choice))
                     return
@@ -623,11 +698,17 @@ class Cockpit(App[None]):
         for panel in self.query(ReceiptSearch):
             panel.clear_page()
 
+    def _clear_source_trace(self):
+        for panel in self.query(SourceReview):
+            panel.clear_trace()
+
     @on(TabbedContent.TabActivated, "#panels")
     def on_operator_tab(self, event):
         self._clear_recipe()
         self._clear_pty_history()
         self._clear_repository_text()
+        if event.pane.id != "source-tab":
+            self._clear_source_trace()
         if event.pane.id != "receipt-search-tab":
             self._clear_receipt_search()
         if event.pane.id == "receipt-tab":
@@ -637,6 +718,7 @@ class Cockpit(App[None]):
         if isinstance(self.screen, (ApprovalScreen, SlashCommands)):
             return
         tabs = {command for command, pane in _COMMAND_TABS.items() if self.query(f"#{pane}")}
+        self._clear_source_trace()
         self.push_screen(SlashCommands(tabs | set(_COMMAND_FOCUS)), self._navigate_command)
 
     def _navigate_command(self, command):
@@ -682,6 +764,8 @@ class Cockpit(App[None]):
                     self._clear_pty_history()
                 elif active == "recipe-tab":
                     self._clear_recipe()
+                elif active == "source-tab":
+                    self._clear_source_trace()
                 elif active == "repository-tab":
                     self._clear_repository_text()
 

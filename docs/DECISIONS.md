@@ -989,3 +989,11 @@ calling the in-process first-run helpers. Snapshot only a generated
 pending task. Distinguish approval persistence from the subsequent
 write; reconcile exact files and audit records independently of the
 reported task state. Do not add a runtime restore command.
+
+### Carry a source search pin into terminal dependency tracing
+
+Keep existing search scopes unchanged. Trace only a selected .py line
+with an explicitly entered import root, through the existing bounded
+walk. Verify the open directory against the cockpit's workspace scope
+before reading. Project a small metadata view and suppress stale worker
+results. Do not register another agent tool.

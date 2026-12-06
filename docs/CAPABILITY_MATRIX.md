@@ -444,3 +444,11 @@ audited base install also reopens the exact review after backup through
 separate, ordinary CLI invocations. It denies a second workspace and
 writes exactly once after explicit approval and resume. No claim about
 real recovery or a physical device.
+
+### Terminal Python dependency tracing
+
+**Fixture-tested:** a pinned Python search hit feeds a two-level
+static dependency walk only after a separate operator action. The
+terminal projects bounded file paths and edge locations, rejects stale
+source and root selection, and discards a late result after navigation.
+No language server, runtime import resolution or source execution.

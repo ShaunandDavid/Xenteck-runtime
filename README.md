@@ -85,6 +85,10 @@ Operators can [inspect unresolved Git index stages](docs/REPOSITORY.md) without 
 For packaging, a fresh offline install and separate-process CLI recovery, run the
 [wheel rehearsal](docs/DEPLOYMENT.md#qualify-the-exact-offline-wheel).
 
+In the terminal cockpit's **Source** tab, select a Python search hit and
+[trace its pinned local dependencies](docs/CODING.md#trace-dependencies-from-a-terminal-search-hit)
+without opening source text or running project code.
+
 ## Capability comparison
 
 The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.

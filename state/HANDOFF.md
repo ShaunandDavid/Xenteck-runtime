@@ -528,3 +528,7 @@ Exact push 47668304790 passed all five jobs and seven real Git path cases. Metad
 ### Installed CLI recovery qualification
 
 Exact push 47671067285 passed all five jobs and five dedicated real wheel cases. Metadata/browser/restart: 15997601112/15995914933/15997491451. The installed recovery fixture adds real CLI process boundaries, private backup, same review, four wrong-workspace refusals, exact approval, one write and no replay. Verify the additional hosted witness without treating it as a release gate pass.
+
+### Terminal Python dependency tracing
+
+The installed package recovery checkpoint (47673440473) passed all five jobs with both actual package witnesses. Metadata/browser/restart: 15997733474/15997547845/15998012074. The terminal now traces a pinned search hit on a separate action and shows only paths and locations. A replaced workspace is refused before source reads; navigation discards a late result. Verify the dedicated Textual witness.

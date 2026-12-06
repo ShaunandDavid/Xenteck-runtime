@@ -587,3 +587,11 @@ offline wheel cases. Exercise normal CLI commands from the same exact
 base install using separate processes and two disposable workspaces.
 Require actual approval/resume, private backup, isolation and no replay.
 Verify the separate installed recovery witness in hosted CI.
+
+### Trace a selected Python search hit in the terminal
+
+Exact push 47673440473 passed all five hosted jobs, including both
+offline install and CLI recovery witnesses. Let an operator trace an
+existing pinned source hit with a separate action and an explicit
+import root. Confirm stale source, replacement workspace, and late
+results are refused or discarded. Keep the trace read-only.

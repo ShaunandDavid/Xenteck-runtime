@@ -831,3 +831,9 @@ private SQLite paths. It proves selected-workspace denials, a mismatched
 operation refusal, and no replay of its completed fixture. The copied
 database is not a workspace-rebind operation and must not be used as a
 production restore procedure or live authority.
+
+The terminal trace copies the selected source digest and local import
+root into a bounded read-only worker. It checks the already-open
+workspace directory against the original cockpit scope before reading.
+The UI displays paths and location metadata only. A candidate does not
+authorize additional access, imports, changes, or execution.

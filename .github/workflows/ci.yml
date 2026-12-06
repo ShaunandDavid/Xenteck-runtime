@@ -237,6 +237,14 @@ jobs:
           uv run --locked --all-extras python -m unittest discover -s tests -p test_python_dependency_walk.py -v | tee dependency-walk.log
           grep -Fqx 'Real guarded Python dependency walk traced local imports without executing or writing' dependency-walk.log
           rm dependency-walk.log
+      - name: Verify pinned Python dependency tracing in the terminal
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_source_trace.py -v | tee "$scratch/source-trace.log"
+          grep -Fqx 'Real Textual traced one pinned Python selection without running or editing source' "$scratch/source-trace.log"
       - name: Verify exact offline SQLite checkpoint staging
         run: |
           set -euo pipefail

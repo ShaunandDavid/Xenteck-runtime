@@ -111,6 +111,24 @@ class DependencyWalk(unittest.TestCase):
         with patch.object(nav, "_cycle_edges", swap), self.assertRaisesRegex(ValueError, "changed during inspection"):
             self.walk(pin)
 
+    def test_opened_workspace_identity_refuses_identical_replacement_before_reading(self):
+        pin = self.put("src/main.py", "import job\n")
+        self.put("src/job.py", "# original\n")
+        old = self.root / "previous"
+        project = self.root / "project"
+        project.mkdir()
+        (self.root / "src").rename(project / "src")
+        workspace = Workspace(project)
+        current = workspace.identity()
+        project.rename(old)
+        project.mkdir()
+        self.put("project/src/main.py", "import job\n")
+        self.put("project/src/job.py", "# this replacement must not be opened\n")
+        with patch.object(nav._Layout, "read", side_effect=AssertionError("wrong workspace opened")) as reader:
+            with self.assertRaisesRegex(ValueError, "workspace changed before inspection"):
+                nav.dependency_walk(workspace, "src/main.py", "src", pin, 2, expected_workspace=current)
+            reader.assert_not_called()
+
     def test_actual_guarded_walk_never_imports_project_or_writes(self):
         pin = self.put("src/main.py", "import nextfile\n")
         self.put("src/nextfile.py", "raise RuntimeError('never execute')\nimport third\n")

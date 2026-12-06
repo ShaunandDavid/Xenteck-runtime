@@ -528,3 +528,7 @@ From the trusted runtime source and exact offline build wheels, verify two same-
 ### Verify recovery from the installed base package
 
 Run ordinary CLI commands in separate processes against a generated task and two disposable workspaces. Recover the exact pending review from a private backup, check out-of-scope refusals, and verify that only explicit approval followed by resume causes one write. The fixture does not authorize a production restore.
+
+### Trace Python dependencies from a pinned terminal selection
+
+Add an explicit terminal action for an existing Python search pin and operator-selected import root. Use the bounded offline static walk, preserve the exact workspace binding, and display only bounded locations and states. Do not import source or expose this action as agent execution.
