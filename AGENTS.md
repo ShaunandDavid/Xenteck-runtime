@@ -266,3 +266,8 @@ Keep preview link review operator-only, static, and restricted to two exact
 HTML bodies on separate paths of one trusted disposable loopback origin.
 Do not click, run page scripts, relay browser requests, follow redirects,
 or treat a link or digest as permission beyond the selected document pair.
+
+Keep the optional Compose gateway probe operator-only and fixture-only.
+Require the exact published IPv4 loopback port and recheck the same Docker
+service lifetimes around one anonymous health request. Never collect response
+bodies or credentials, follow a redirect, or infer authenticated readiness.

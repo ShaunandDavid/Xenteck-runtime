@@ -432,3 +432,7 @@ Extend static relative import review to a few files under an explicit depth and 
 ### Static preview link review
 
 Inspect a single visible anchor and its destination against two independently selected HTML digests on a trusted literal loopback origin. Use a fresh Chromium browser rendering only the checked bytes, with scripting disabled and without clicking or relaying requests. Keep all other browser modes and privileges separate.
+
+### Disposable Compose gateway reachability
+
+Keep deployment health metadata independent of gateway reachability. Explicitly select the exact published loopback port and distinguish a reachable authentication challenge from unbound, unhealthy, changed or unreachable state. No credential or deployment mutation.

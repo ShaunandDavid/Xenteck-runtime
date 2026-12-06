@@ -537,4 +537,5 @@ jobs:
           set -eo pipefail
           bash scripts/compose_smoke.sh | tee compose-smoke.log
           grep -Fqx 'Real Compose observer saw absent services, then healthy runtime and unprobed gateway before and after recreation' compose-smoke.log
+          grep -Fqx 'Real Compose gateway reached the anonymous auth boundary before and after recreation, while refusing an absent project and wrong port' compose-smoke.log
           rm compose-smoke.log

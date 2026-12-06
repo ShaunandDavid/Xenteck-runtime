@@ -782,3 +782,11 @@ network relay. The operator preselects the anchor label and both HTML pins,
 and direct anonymous GETs go only to those two loopback paths. This can
 check server-rendered route markup without treating handlers, redirects, or
 client routing as authority to navigate.
+
+### Separate gateway reachability from authenticated health
+
+Keep the existing metadata-only Compose command unchanged by default. In
+explicit probe mode, validate the published loopback binding and bracket an
+anonymous health request with matched service observations; report receipt of
+the expected authentication challenge separately from runtime health. Do not
+open a new anonymous route or reuse the operator credential.

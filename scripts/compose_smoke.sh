@@ -18,7 +18,7 @@ trap cleanup EXIT
 docker_bin="$(command -v docker)"
 observe() {
   PYTHONPATH="$repo/src" python -m xenteck.compose_status \
-    --project "$project" --docker "$docker_bin" --socket /var/run/docker.sock
+    --project "$project" --docker "$docker_bin" --socket /var/run/docker.sock "$@"
 }
 assert_observation() {
   python - "$project" "$1" "$2" <<'PYTHON'
@@ -33,10 +33,31 @@ assert data == {
 }, data
 PYTHON
 }
+assert_gateway() {
+  python - "$project" "$1" "$2" <<'PYTHON'
+import json, sys
+project, phase, payload = sys.argv[1:]
+data = json.loads(payload)
+assert data == {
+    "source": "local_compose_gateway", "project": project,
+    "ready": phase == "ready",
+    "services": ({"runtime": "missing", "console-gateway": "missing"} if phase == "absent"
+                 else {"runtime": "healthy", "console-gateway": "running_no_probe"}),
+    "binding": {"ready": "matched", "wrong-port": "mismatch", "absent": "not_checked"}[phase],
+    "reachability": "auth_boundary_observed" if phase == "ready" else "not_checked",
+    "backend": "observed",
+}, data
+PYTHON
+}
+
 rc=0
 absent="$(observe)" || rc=$?
 test "$rc" -eq 2
 assert_observation absent "$absent"
+rc=0
+absent_gateway="$(observe --probe-port 18876)" || rc=$?
+test "$rc" -eq 2
+assert_gateway absent "$absent_gateway"
 export XENTECK_TOKEN_FILE="$scratch/operator-token"
 export XENTECK_PORT=18876
 python -c 'import secrets; print(secrets.token_urlsafe(48))' > "$XENTECK_TOKEN_FILE"
@@ -87,6 +108,11 @@ assert row["state"]=="WAITING_APPROVAL" and row["approval"]["arguments"]["path"]
 print(task)
 PY
 )"
+assert_gateway ready "$(observe --probe-port "$XENTECK_PORT")"
+rc=0
+wrong_port="$(observe --probe-port "$((XENTECK_PORT + 1))")" || rc=$?
+test "$rc" -eq 2
+assert_gateway wrong-port "$wrong_port"
 export XENTECK_WORKFLOW_TEST_ID="$existing"
 docker compose -f "$config" -p "$project" up -d --no-build --force-recreate --wait --wait-timeout 90
 test "$runtime" != "$(docker compose -f "$config" -p "$project" ps -q runtime)"
@@ -123,3 +149,5 @@ with opener.open(resume,timeout=5) as reply:
 assert result["state"]=="COMPLETE" and "checked the result" in result["answer"]
 print("Container recreated, the paused task reopened, and the approved edit completed.")
 PY
+assert_gateway ready "$(observe --probe-port "$XENTECK_PORT")"
+echo 'Real Compose gateway reached the anonymous auth boundary before and after recreation, while refusing an absent project and wrong port'

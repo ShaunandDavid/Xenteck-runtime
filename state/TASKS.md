@@ -351,3 +351,14 @@ only the selected anonymous local document requests. Two focused Node cases
 pass locally; verify the console capability and refusal witness on the next
 exact hosted run. Arbitrary browsing and client-side navigation remain out
 of this capability.
+
+### Compose gateway reachability
+
+Exact static preview run 47616592359 passed all five jobs, both actual link
+cases and ten console tests. Browser and recovery artifacts: 15973951492 and
+15974215976.
+
+Optional `compose-status --probe-port` now checks the selected disposable
+gateway binding and lifetimes around one anonymous request; the authenticated
+API is unchanged. Twelve focused Compose observer tests passed locally. Verify
+the real gateway and both refusal controls in the exact hosted Compose smoke.

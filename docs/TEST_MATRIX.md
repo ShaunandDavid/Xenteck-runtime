@@ -996,3 +996,12 @@ the module report. Source mismatch, ambiguous/hidden anchors, malformed URLs,
 foreign links, active/download/popup attributes and refresh directives refuse
 before the destination GET. Destination drift, redirect and attachment
 refuse after only the selected request. Verify the new console CI step.
+
+## Opt-in Compose gateway reachability
+
+Seven new focused tests combine a synthetic Docker projection with real
+loopback HTTP (one exact request, absent/ambiguous/foreign/unhealthy and
+binding refusal, restart/recreation and socket drift, redirects/wrong results,
+closed socket, and CLI failure). Existing status tests cover unchanged default
+behavior. The hosted Compose smoke also checks real port binding and anonymous
+challenge before/after recreation, plus absent-project and wrong-port refusal.

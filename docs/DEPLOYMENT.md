@@ -64,11 +64,37 @@ reported a healthy runtime and a running gateway. A gateway marked
 HTTP rehearsal separately to establish reachability. Incomplete results or
 other states return exit 2. An older unlabeled deployment is not discovered.
 
-The command does not launch or change services, inspect other projects,
+The default command does not launch or change services, inspect other projects,
 collect logs, read credentials or prove network readiness. Observations are
 point-in-time metadata from the operator's trusted local daemon, not a
 production attestation.
 
+
+## Check the exact gateway without a token
+
+For the same trusted disposable Compose project, supply its expected host
+port explicitly:
+
+```sh
+uv run --offline --locked --no-sync xenteck compose-status \
+  --project xenteck-fixture-demo --docker /usr/bin/docker --socket /var/run/docker.sock \
+  --probe-port 8765
+```
+
+The observer first checks the exact project labels, healthy runtime and running
+gateway, and requires one published `127.0.0.1:PORT` binding for gateway port
+8080. Only then does it send one anonymous GET to the fixed `/health` path, and
+recognizes `401` with the expected Bearer challenge and no-store header. It
+then checks both service identities, lifetimes and the port binding again.
+The command sends no token, follows no redirect, reads no body or log, and
+does not change the app's authentication. It exits 0 only for
+`auth_boundary_observed`; Docker-healthy but unreachable and wrong responses
+remain distinct. An unexpectedly changed service or daemon invalidates the
+observation.
+
+This is a point-in-time transport and authentication-boundary observation plus
+separate Docker health evidence. It does not authenticate the endpoint, prove
+the authenticated route works, or qualify production deployment.
 
 ## Verify the base installation without starting services
 

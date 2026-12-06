@@ -18,7 +18,7 @@ XenTeck is a self-hosted workspace for running and reviewing AI-assisted coding 
 | [Queue](docs/QUEUE.md), [workflows](docs/WORKFLOWS.md), and [memory](docs/MEMORY.md) | Keep durable task state, resume after interruption, run dependent jobs in separate workspaces, and retrieve source-linked notes within an explicitly selected workspace and scope. SQLite and local PostgreSQL support explicit, finite fixture schedules; PostgreSQL leases and synthetic pgvector retrieval have separate integration tests. |
 | [Search](docs/SEARCH.md), [headless preview](docs/PREVIEW.md), and [connectors](docs/CONNECTORS.md) | Use an offline search fixture or a configured local SearXNG instance, inspect or capture a private screenshot of a trusted local app in headless Chromium, enroll and list named connector profiles offline, and call a reviewed local OpenAPI GET with optional response checks. These are operator features, not a blanket grant of internet, shell, or cloud access to the model. |
 | [Local media](docs/MEDIA.md) | Inspect local PNG and PCM WAV files and check delivery to a simulated adapter. A trusted FFmpeg build with Flite can actually synthesize a short phrase into a WAV offline. Transcription and image understanding have not been demonstrated. |
-| [Host preflight and recovery](docs/DEPLOYMENT.md) | Check local rehearsal prerequisites without starting services and run a portable synthetic SQLite restore that preserves workspace binding drill. This is not full host disaster recovery. |
+| [Local deployment](docs/DEPLOYMENT.md) | Disposable Compose deployment, task recovery across recreation, and an optional anonymous loopback readiness check. |
 
 ## What has been verified
 

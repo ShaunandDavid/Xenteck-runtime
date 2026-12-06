@@ -634,3 +634,11 @@ anchor to that canonical route. Chromium receives only verified bytes and has
 no request relay in this mode. It does not click, execute page scripts, carry
 browser headers, or use redirects. Trust the selected loopback app and its
 GET semantics; this is not OS-level network isolation or an agent capability.
+
+The optional disposable Compose gateway observer binds the labeled two-service
+deployment, exact loopback port, local Docker socket and service lifetimes
+around one fixed anonymous health request. It neither sends credentials nor
+changes route authentication. It rejects redirected or mismatched responses
+and retains no response bodies, Docker logs, container IDs, or local socket
+details. A matching response is not endpoint authentication or production
+deployment authority.

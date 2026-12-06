@@ -432,3 +432,7 @@ Exact single-file import review CI 47612657618 passed all five jobs, nine sandbo
 ### Static preview link review
 
 Exact dependency trail run 47614662546 passed five checks, 13 sandbox parser cases and mixed-language navigation. Exact browser and recovery artifacts were 15972394359 and 15973246617. The next candidate adds real pinned Chromium static anchor review over two HTML documents, explicit document hashes, and refusal of foreign and drifted targets. Verify its new hosted Chromium witness before advancing.
+
+### Disposable Compose gateway reachability
+
+Exact static link review run 47616592359 passed five checks, both real Chromium cases, all ten console cases, and exact browser and recovery artifacts 15973951492 and 15974215976. The next candidate adds opt-in loopback gateway readiness verification with one credential-free request through the exact selected gateway, bracketed by matching metadata and lifetimes. Twelve focused cases passed locally. Verify the live generated Compose smoke witness at its exact draft run.

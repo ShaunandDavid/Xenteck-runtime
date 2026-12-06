@@ -262,3 +262,12 @@ installation.
   verifies one visible native link and renders two explicitly selected, SHA-pinned
   HTML snapshots; only two anonymous GETs reach the synthetic origin. Not link
   activation, remote browsing or client-side navigation. Hosted evidence pending.
+
+- **Integration-tested static preview link:** exact run 47616592359 passed all
+  five jobs and both new Chromium cases without skips, plus prior button,
+  table, screenshot and recovery checks.
+- **Fixture-tested local Compose gateway reachability:** fixed anonymous
+  loopback request bracketed by matching service observations. Distinguishes
+  healthy-but-unreachable and unexpected responses from the exact auth
+  challenge without collecting response data or changing route authentication.
+  Real Compose qualification awaits hosted CI. No remote deployment access.
