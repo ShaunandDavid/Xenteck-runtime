@@ -384,3 +384,12 @@ passed four jobs and the retained real Docker lint cases. The format
 fixture refused a nonclean result. The pinned real binary reproduced
 working-directory-dependent parser labels. The formatter now supplies a
 fixed relative label and exact matching; real Docker verification pending.
+
+### Multi-file Python preflight
+
+**Integration-tested:** exact push 47655972079 passed all five jobs,
+including actual isolated Ruff formatting and lint. **Fixture-tested:**
+one exact, bounded file-set preview feeds compile, lint and format.
+Distinguishes findings from unavailability and refuses cross-file drift.
+The actual upstream Ruff binary checked generated cases locally. Real
+Docker preflight remains pending; a clean report is not a test pass.

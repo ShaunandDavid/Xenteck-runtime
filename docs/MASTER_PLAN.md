@@ -500,3 +500,7 @@ Expose a separate check-only formatter option for one exact pinned Python source
 ### Stabilize the formatter's fixed parser label
 
 Preserve exact syntax classification without accepting arbitrary paths. Send a single relative synthetic label to the pinned formatter so changing working directories does not affect its diagnostic spelling. Isolation, no-write behavior and strict projection stay unchanged.
+
+### Preflight one bounded Python file set
+
+Preview and recheck an explicit selection of source files under one workspace and check profile. Use compile, lint, and check-only format on the pinned source. Refuse batch drift and distinguish unavailable from findings. No edit, test execution or other authority follows.

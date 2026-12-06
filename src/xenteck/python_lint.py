@@ -172,11 +172,11 @@ async def _exchange(identity, source):
                 pass
 
 
-async def _run(source, *, mode="lint"):
+async def _run(source, *, mode="lint", expected_endpoint=None):
     if mode not in _FIXED:
         raise ValueError("unknown fixed Ruff operation")
     allowed = (0, 1) if mode == "lint" else (0, 1, 2)
-    endpoint = _endpoint()
+    endpoint = _endpoint(expected_endpoint)
     image_id = _image()
     name = "xenteck-" + mode + "-" + uuid4().hex
     completed_cleanly = False

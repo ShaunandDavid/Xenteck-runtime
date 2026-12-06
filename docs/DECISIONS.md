@@ -930,3 +930,12 @@ absolute error label even when the file alias was under the worker's
 working directory. Use one fixed relative synthetic filename so the label
 agrees inside and outside that directory. Do not accept arbitrary paths
 or fall back to interpreting worker errors as syntax errors.
+
+### Give Python preflight one snapshot
+
+Bind an explicit sorted selection to its workspace, byte hashes and
+fixed check profile. Preview never probes Docker. Hold the confined file
+observations across sequential checks, and verify the same socket and
+image during isolated checks. Keep compilation evidence when Ruff is
+unavailable, but stop dispatching the rest. Return no evidence if the
+selected source changed during the checks.

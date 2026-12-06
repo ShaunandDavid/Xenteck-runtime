@@ -500,3 +500,7 @@ Corrected exact push 47651326318 passed all five jobs; real Docker used exact Ru
 ### Stabilize the formatter's fixed parser label
 
 Exact push 47653560142 passed four jobs and actual Docker lint; format rejected an expected nonclean fixture. The pinned OCI binary independently reproduced working-directory-dependent label spelling. The new fixed relative label passed across two locations, and any unforeseen label is still refused. Verify actual hosted formatting. Exact metadata/browser/restart artifacts: 15989184394/15989800828/15989084854.
+
+### Preflight one bounded Python file set
+
+Exact formatter correction 47655972079 passed all five jobs and real Docker format, lint, composed review and PowerShell. Exact metadata/browser/restart: 15990666443/15989609997/15990566573. Added explicit Python batch preview/check and seven local cases including exact Ruff on generated source; verify the real Docker CLI fixture.

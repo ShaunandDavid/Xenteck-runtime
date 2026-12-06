@@ -1204,3 +1204,16 @@ label difference using the exact pinned OCI binary and generated input.
 The new relative alias reports identical syntax coordinates from two
 different working directories. An unexpected filename remains a refusal.
 The corrected hosted case reports the expected state on any failure.
+
+**Corrected Ruff formatting:** exact push 47655972079 at `38984d4`
+passed all five jobs. Sandbox 146102320152 verified the pinned manifest,
+actual three-state format, lint, composed review and PowerShell. The
+retained browser, PostgreSQL, Compose and receipt witnesses passed.
+Metadata/browser/restart artifacts: 15990666443/15989609997/15990566573.
+
+**Python preflight:** seven local tests verify order-independent preview,
+exact workspace/file pins, compile rejection with per-file skipping, Ruff
+backend outage with no later dispatch, cross-file drift, path/size
+refusal, and a real pinned Ruff binary on generated input. Real Docker
+CI independently uses a three-file CLI preview/check and verifies
+state separation, byte preservation and container cleanup.

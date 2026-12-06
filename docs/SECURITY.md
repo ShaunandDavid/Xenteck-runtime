@@ -769,3 +769,11 @@ is displayed; stale input or an unrecognized result fails closed.
 The check uses a fixed relative synthetic label to avoid Ruff changing
 diagnostic path spelling under its working directory. Arbitrary paths,
 raw parser text, and extra records remain disallowed.
+
+### Snapshot-bound Python preflight
+
+Require explicit selection and a fresh exact pin before dispatching.
+The fixed check plan caps source and output, rechecks the combined set
+before and after isolated work, and treats a changed root or file as a
+whole-report refusal. The same pinned socket and image gates apply.
+No mount, source execution, auto-fix, privilege or connector action.

@@ -531,3 +531,11 @@ nonclean formatting fixture. Reproduced the pinned formatter's working
 directory label change. Use a fixed relative alias and strict matching,
 with the same isolation and no raw diagnostics. Verify exact hosted
 format and lint before proceeding to additional capabilities.
+
+### Check one pinned Python file set
+
+Corrected formatter push 47655972079 passed all five jobs. Add a
+read-only preflight over an explicit bounded file set: compile before
+Ruff, verify exact source and socket across the batch, distinguish
+unavailable versus findings, and refuse drift. Seven local cases passed.
+Verify the hosted real Docker CLI round trip and retained lint/format.

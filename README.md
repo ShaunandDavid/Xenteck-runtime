@@ -101,7 +101,7 @@ An operator can [stage and verify a private JavaScript candidate](docs/SANDBOX.m
 
 The [fixed Node backend enrollment](docs/SANDBOX.md#qualify-the-fixed-node-backend-identity) binds a synthetic-only image to a local Docker endpoint. A [joint binding rehearsal](docs/SANDBOX.md#rehearse-the-review-and-backend-binding) checks that generated candidate and review against the enrolled identity without running it. The [signed receipt rehearsal](docs/SANDBOX.md#rehearse-a-single-signed-fixture-receipt) exercises the separate review decision without running a candidate. The [isolated staged Node rehearsal](docs/SANDBOX.md#test-the-fixed-staged-esm-candidate) connects exact fixture bytes to a pinned Docker worker. It does not accept a project workspace. The [signed staged Node rehearsal](docs/SANDBOX.md#rehearse-an-exact-signed-staged-node-run) ties that exact synthetic image and context to a one-time approval, a reopened worker and an independently observed Docker start.
 
-[Check one pinned Python file with isolated Ruff](docs/CODING.md#check-one-pinned-python-file-with-ruff) without importing it or applying fixes. [Check Python formatting](docs/CODING.md#check-formatting-without-editing) without writing the formatter's output.
+[Check one pinned Python file with isolated Ruff](docs/CODING.md#check-one-pinned-python-file-with-ruff) without importing it or applying fixes. [Check Python formatting](docs/CODING.md#check-formatting-without-editing) without writing the formatter's output. [Preflight several selected files](docs/CODING.md#preflight-a-python-file-set) against one exact snapshot.
 
 For Python tests, [verify a private captured stream against its saved receipt](docs/SANDBOX.md#verify-a-captured-test-stream) without Docker or replaying a run.
 

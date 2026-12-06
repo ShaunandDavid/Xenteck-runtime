@@ -41,6 +41,9 @@ def main(argv=None):
     formatter = commands.add_parser("format-python", help="Check pinned Python formatting without writing")
     formatter.add_argument("path")
     formatter.add_argument("--sha256", required=True, help="Exact source digest from compile-python or source discovery")
+    preflight = commands.add_parser("preflight-python", help="Preview or check up to four exact Python files")
+    preflight.add_argument("paths", nargs="+", help="One to four visible relative .py files")
+    preflight.add_argument("--expect", help="Exact preflight SHA-256; omit to preview without Docker")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
     forward = commands.add_parser("dependencies", help="Trace static local Python candidates from one pinned file")
@@ -111,6 +114,9 @@ def main(argv=None):
         elif args.command == "format-python":
             from .python_lint import format_source
             result = asyncio.run(format_source(workspace, args.path, args.sha256))
+        elif args.command == "preflight-python":
+            from .python_preflight import preflight
+            result = asyncio.run(preflight(workspace, args.paths, args.expect))
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
         elif args.command == "dependencies":
@@ -148,6 +154,8 @@ def main(argv=None):
             from .project_guidance import resolve
             result = resolve(workspace, args.directory)
         print(json.dumps(result, ensure_ascii=True))
+        if args.command == "preflight-python":
+            return {"preview": 0, "clean": 0, "findings": 1, "incomplete": 2}[result["state"]]
         if args.command == "format-python":
             return 0 if result["state"] == "formatted" else 1
         if args.command == "lint-python":

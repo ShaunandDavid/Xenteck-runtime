@@ -343,6 +343,30 @@ project settings. It does not show or apply a diff, emit formatted
 source, run the file, or change the original checkout. The same exact
 source and local image checks apply as for lint.
 
+### Preflight a Python file set
+
+```sh
+xenteck source --workspace /path/to/project preflight-python src/core.py tests/test_core.py
+xenteck source --workspace /path/to/project preflight-python src/core.py tests/test_core.py --expect EXACT_PREFLIGHT_SHA256
+```
+
+Choose one to four relative Python files, at most 48 KiB per file and
+128 KiB total. The first call previews the snapshot without Docker.
+Copy its `snapshot_sha256` into the second call to check the same file
+set. The pin covers the workspace, source bytes, and check profile.
+Paths are sorted consistently. A change to any selected file during
+the checks invalidates the whole report.
+
+The second call compiles without importing, then checks lint and format
+in the same preloaded Ruff image on the same local Docker endpoint.
+A file that fails to compile does not reach Ruff. If Ruff cannot complete
+a check, that check is marked unavailable, the remaining Ruff checks are
+marked not checked, and compile findings still appear in the report.
+Exit 0 means preview or clean, 1 means findings, and 2 means incomplete
+or refused. A clean result covers only these selected files and checks.
+No test execution, fixes, or edit authority.
+
+
 
 
 ## Review local JS/TS import candidates

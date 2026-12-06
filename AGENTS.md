@@ -347,3 +347,8 @@ not a result. Never return formatter text, a diff, or apply changes.
 
 Keep the format parser label fixed and synthetic. Do not accept arbitrary
 paths or broaden error matching to make the fixture pass.
+
+Bind Python preflight to one reviewed, explicit file set and check
+profile. Recheck all selected inputs before and after isolated work.
+Never treat an incomplete report, matching pin, or clean checks as
+permission to edit or proof that tests ran.
