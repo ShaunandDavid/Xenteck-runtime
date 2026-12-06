@@ -864,3 +864,8 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   and no tool refusal treated as system instructions. An independent reopened
   SQLite engine completes one allowed write, blocks replay, and refuses a
   separate denied write after enough history to exceed the budget.
+
+- Compile-only Python: actual independent CLI compiles and then rejects a
+  top-level return that AST parsing accepts. Verify absence of execution,
+  cache/bytecode writes or raw diagnostics, UTF-8 only, protected/linked/missing
+  and oversized path refusals, and rejection of a replaced file mid-batch.

@@ -368,3 +368,7 @@ Two disposable workspaces shared a private SQLite database across independent pr
 ### Model-independent context window
 
 A reopened SQLite workflow resumed after many long tool exchanges, committed one approved write, and refused both replay and a separate denied write. Local focused suite passed 24 with three opt-in PostgreSQL skips. Previous workspace-bound CLI routing passed exact CI 47581920194. Check the matching new CI run before claiming hosted validation. Semantic compaction and independent release gates remain open.
+
+### Compile-only Python batch
+
+Four focused local checks passed, including input that AST parsing accepts but actual CPython compile rejects. The positive source has an observable side effect if executed; it did not occur. Check exact branch CI before claiming hosted validation. Previous context resume CI 47584406124 passed all five jobs. No new agent tools or privileges.

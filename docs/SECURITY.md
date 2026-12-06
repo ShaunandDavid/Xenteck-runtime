@@ -529,3 +529,8 @@ includes only a runtime-derived count; clipped output remains data and raw
 operation IDs stay in the durable ledger. Compaction does not rewrite history
 or transfer grants. The broker, pending operation and durable approval must
 still match separately.
+
+Compile-only Python reads only selected confined UTF-8 file snapshots and
+rechecks their identities. It discards code objects, does not invoke project
+code or load project codecs/dependencies, and publishes no diagnostic source
+excerpts. It adds no agent-facing execution permission.

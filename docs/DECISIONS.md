@@ -662,3 +662,7 @@ Reuse the exact project test path rules and bounded Python walk. Compare only in
   than maintain a separate lossy checkpoint. Keep complete recent exchanges,
   report dropped turns, retain valid JSON wrappers for clipped tool data, and
   reject crossed or incomplete exchanges. No inference call for compaction.
+
+- Add a bounded operator compile-only path separately from source AST
+  navigation and isolated test execution. Return actual compiler state and
+  error location, not compiler text or a claim that imports resolve.

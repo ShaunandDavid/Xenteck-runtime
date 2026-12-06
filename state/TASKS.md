@@ -241,3 +241,7 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
 - X08: bounded history now keeps complete recent call/result pairs and shows
   omissions; a reopened SQLite task retains exact independent review decisions
   under pressure. Semantic summarization and production acceptance remain open.
+
+- X05: compile-only Python batch performs real bounded CPython compilation with
+  actionable locations and no code execution or disk bytecode. Build systems,
+  type checking and generalized lint remain separate.

@@ -217,3 +217,7 @@ to task bodies or decisions, or rebind tasks.
 Treat conversation compaction as a deterministic view of durable events. Keep
 authority and raw approval identifiers out of provider context, retain complete
 tool pairs, and never reinterpret clipped data as policy or rewrite the audit.
+
+Keep compile-only Python limited to selected, bounded UTF-8 files. Never
+execute its compiled objects or present successful compilation as test,
+lint, dependency or approval evidence.

@@ -283,3 +283,17 @@ Member attributes, possible submodules of a `from` import, dynamic
 imports and ambiguous or unsupported layout are not followed. The graph
 does not predict runtime execution order. Excess edge, probe, byte or
 output budgets fail without a partial success report.
+
+## Compile selected Python files without running them
+
+```bash
+uv run --locked xenteck source --workspace /path/to/project compile-python src/core.py tests/test_core.py
+```
+
+This operator command uses the running CPython bytecode compiler, not just AST
+parsing. It accepts up to sixteen explicitly selected visible UTF-8 Python
+files and returns each file's digest and a bounded error location. It does not
+import the files or dependencies, execute code, or write bytecode. Exit 0 means
+all selected files compiled, 1 means at least one was rejected by the compiler
+and a JSON report was printed, and 2 means the selection could not be checked.
+It is not type checking, lint, dependency resolution, or a test run.

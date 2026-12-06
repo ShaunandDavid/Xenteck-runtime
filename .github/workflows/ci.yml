@@ -127,6 +127,12 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_pty_history.py -v | tee terminal-pty-history.log
           grep -Fqx 'Real Textual reviewed saved Bash lifecycle history without contacting or controlling a process' terminal-pty-history.log
           rm terminal-pty-history.log
+      - name: Verify compile-only Python batch
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_python_compile.py -v | tee python-compile.log
+          grep -Fqx 'Real CPython compiler distinguished AST-accepted invalid source without importing executing or writing bytecode' python-compile.log
+          rm python-compile.log
       - name: Verify resumed history under context compaction
         run: |
           set -euo pipefail

@@ -272,3 +272,5 @@ When several workspaces share a task database, pass the original `--workspace`
 to inspect, approve, cancel or resume a task. See [local task routing](docs/QUEUE.md#use-one-task-database-with-separate-workspaces).
 
 Resumed tasks rebuild a [bounded conversation view](docs/MEMORY.md#bounded-conversation-history-on-resume) from durable events without changing their approvals or audit history.
+
+For a fast compile check without executing Python, use [compile-only source selection](docs/CODING.md#compile-selected-python-files-without-running-them).
