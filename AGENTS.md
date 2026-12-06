@@ -297,3 +297,8 @@ Keep durable review notices synthetic and local to the exact enrolled
 SQLite fixture. Stage only one matching pending operation; recheck it
 under the approval transaction before delivery. A receipt must contain
 fixed words only and never be a challenge, approval, or live message.
+
+Tool lifecycle notices are audit data from an exact pinned catalog.
+Record only the committed dispatch marker and ordinary result boundary.
+Do not run a callback, expose raw tool data, change permissions or
+synthesize a completion when recovery finds an unresolved dispatch.

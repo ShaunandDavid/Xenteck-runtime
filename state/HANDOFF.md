@@ -456,3 +456,7 @@ Exact Python-use run 47629727341 passed five jobs, six new cases, and the actual
 ### Durable synthetic review reminders
 
 Exact workflow-batch push 47631844375 passed all five jobs, including the actual SQLite and native PostgreSQL batch contracts, real Chromium and Compose and exact browser/restart artifacts 15980017787/15980282144. The next candidate adds a fixed-text SQLite-only synthetic ledger receipt with explicit enqueue/delivery and four tests. Verify the independent-process single-receipt witness and retained authorization checks. Production transport and Vault acceptance remain gated.
+
+### Observe tool lifecycle from pinned extensions
+
+Exact durable-reminder push 47633774380 passed all five jobs with independent SQLite processes deduplicating delivery while preserving signed review. Browser/restart artifacts 15981151732/15981451574. Next candidate adds strict per-tool before/after audit labels in opt-in pinned catalogs. Local focused tests covered waiting/denial, results/errors, context omission, no replay, pin drift and plugin review. Verify native PostgreSQL and exact hosted regressions.

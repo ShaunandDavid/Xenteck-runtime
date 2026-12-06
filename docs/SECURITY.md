@@ -684,3 +684,13 @@ expired pins; the 32-record workspace/channel quota includes old
 receipts and provides no silent pruning or reset. Only constant text
 leaves the internal correlation view. Receipt history is not proof of
 current pending work, authenticated delivery, human presence or approval.
+
+### Declarative tool lifecycle history
+
+The existing private pinned catalog may label one exact trusted tool at
+each of the committed dispatch and result boundaries. Labels cannot
+register or invoke tools; there is no callback, command or user content.
+Notices exclude arguments, output, operation IDs, private paths,
+approvals and error details. They never enter model context. An
+interruption after the dispatch marker does not create a result notice,
+does not prove whether the side effect occurred, and cannot enable replay.

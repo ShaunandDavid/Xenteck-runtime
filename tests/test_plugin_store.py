@@ -106,6 +106,19 @@ class PluginStoreCLI(unittest.TestCase):
         self.assertEqual(notices, ["Review the fixture result separately."])
         self.assertEqual(self.installed.read_bytes(), BUNDLE)
 
+    def test_tool_notice_only_plugin_can_be_reviewed_and_pinned(self):
+        candidate = BUNDLE.split(b"[skills.review]")[0] + (
+            b'[tool_notices.read_start]\nphase="before_tool"\ntool="file.read"\n'
+        )
+        self.bundle.write_bytes(candidate)
+        digest = sha256(candidate).hexdigest()
+        report = self.okay(self.plugins("review", self.bundle))
+        self.assertEqual(report["tool_notices"], ["read_start"])
+        self.assertEqual(report["skills"], [])
+        self.assertEqual(self.okay(self.install(digest)), report)
+        self.assertEqual(self.okay(self.plugins("pin", "patch-review@1", "--expect", digest)), report)
+        self.assertEqual(self.installed.read_bytes(), candidate)
+
     def test_invalid_stale_shared_and_unsupported_declarations_do_not_install(self):
         cases = (
             (BUNDLE + b"# comment drift\n", self.digest, "fingerprint changed"),

@@ -19,6 +19,14 @@ requires = ["files:read"]
 [notices.done]
 state = "COMPLETE"
 message = "Review the output."
+
+[tool_notices.write_dispatch]
+phase = "before_tool"
+tool = "file.write"
+
+[tool_notices.write_commit]
+phase = "after_tool"
+tool = "file.write"
 """
 
 
@@ -76,6 +84,7 @@ class ProfileCases:
         operation = paused["nodes"][0]["task"]["approval"]["operation"]
         output = self.workspaces / key / "one/output.txt"
         self.assertFalse(output.exists())
+        self.assertFalse(any(e["kind"] == "tool_hook_notice" for e in self.ledger.events(task)))
         self.cli("approve", key, "one", operation, "allow")
         self.catalog.unlink()
         self.assertIn("No such file", self.cli(*self.flags, "run-once", key, ok=False))
@@ -84,6 +93,7 @@ class ProfileCases:
         self.enroll(digest=sha256(self.catalog.read_bytes()).hexdigest(), revision=3)
         self.assertIn("original extension profile", self.cli(*self.flags, "run-once", key, ok=False))
         self.assertFalse(output.exists())
+        self.assertFalse(any(e["kind"] == "tool_hook_notice" for e in self.ledger.events(task)))
         self.assertEqual(self.cli("inspect", key)["nodes"][0]["status"], "PENDING")
         self.catalog.write_bytes(CATALOG)
         self.enroll()
@@ -94,6 +104,15 @@ class ProfileCases:
         self.assertEqual([e["payload"] for e in events if e["kind"] == "hook_notice"],
                          [{"name": "done", "state": "COMPLETE", "message": "Review the output."}])
         self.assertEqual([e["payload"]["to"] for e in events if e["kind"] == "state"].count("COMPLETE"), 1)
+
+        self.assertEqual([e["payload"] for e in events if e["kind"] == "tool_hook_notice"], [
+            {"name": "write_dispatch", "phase": "before_tool", "tool": "file.write"},
+            {"name": "write_commit", "phase": "after_tool", "tool": "file.write", "status": "ok"},
+        ])
+        self.assertTrue(all(e["kind"] != "tool_hook_notice" or events[n - 1]["kind"] in
+                            {"tool_started", "tool_result"} for n, e in enumerate(events)))
+        backend = "PostgreSQL" if self.__class__.__name__.startswith("Postgres") else "SQLite"
+        print(f"{backend} pinned workflow recorded one tool dispatch and result only after approval")
 
 
 class SQLiteProfiles(ProfileCases, unittest.TestCase):

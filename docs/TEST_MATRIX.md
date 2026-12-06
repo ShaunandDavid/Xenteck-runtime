@@ -1057,3 +1057,17 @@ receipt. Approvals/tasks/audit remain unchanged until the separate
 signed flow. Error cases cover absent/foreign/ambiguous/decided rows,
 expiry and revision drift, sink rollback and a bounded inbox. This is
 local fixture evidence, not live notification or authentication.
+
+**Durable synthetic review reminders:** exact push 47633774380 at
+`561d0b2` passed all five jobs. Actual independent SQLite fixture
+processes recovered exactly one redacted notice and still needed
+signed review. Native PostgreSQL signed review and batch, SQLite batch,
+Chromium and Compose passed. Browser and restart artifacts:
+15981151732 and 15981451574.
+
+**Tool lifecycle notices:** four focused engine/manifest cases cover
+wait and denial, exact dispatch plus success/error, context omission,
+interruption and no replay, and strict declarations. An actual pinned
+workflow CLI scenario crosses process restarts, approval and catalog
+replacement; only exact reselection records one pair. A separate plugin
+CLI case reviews, installs and verifies a tool-notice-only manifest.

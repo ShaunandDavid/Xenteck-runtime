@@ -8,6 +8,8 @@ import stat
 import tomllib
 
 LABEL=r"[a-z][a-z0-9_-]{0,31}"
+TOOL_NAME=r"[a-z][a-z0-9_]*(?:[.][a-z][a-z0-9_]*)*"
+TOOL_PHASES=frozenset({"before_tool","after_tool"})
 TOOL_SCOPES=frozenset({"files:read","files:write"})
 STATES=frozenset({"PLANNING","RUNNING","WAITING_APPROVAL","WAITING_CHILD","RETRY_WAIT",
                   "VERIFYING","COMPLETE","FAILED","CANCELLED"})
@@ -29,6 +31,13 @@ class Notice:
 
 
 @dataclass(frozen=True)
+class ToolNotice:
+    name: str
+    phase: str
+    tool: str
+
+
+@dataclass(frozen=True)
 class CatalogPin:
     profile: str
     revision: int
@@ -39,9 +48,10 @@ class CatalogPin:
 
 
 class ExtensionRegistry:
-    def __init__(self, skills=(), notices=(), *, pin=None):
+    def __init__(self, skills=(), notices=(), *, pin=None, tool_notices=()):
         self.skills={skill.name:skill for skill in skills}
         self.notices=tuple(notices)
+        self.tool_notices=tuple(tool_notices)
         self.pin=pin
 
     def activate(self,node,names):
@@ -66,6 +76,18 @@ class ExtensionRegistry:
     def records(self,state):
         return [("hook_notice",{"name":notice.name,"state":state,"message":notice.message})
                 for notice in self.notices if notice.state==state]
+
+    def tool_records(self, phase, tool, *, status=None):
+        if self.pin is None or phase not in TOOL_PHASES:
+            return []
+        if ((phase == "after_tool" and status not in {"ok", "error"})
+                or (phase == "before_tool" and status is not None)):
+            return []
+        payload = {"phase": phase, "tool": tool}
+        if status is not None:
+            payload["status"] = status
+        return [("tool_hook_notice", {"name": item.name, **payload})
+                for item in self.tool_notices if (item.phase, item.tool) == (phase, tool)]
 
 
 def read_manifest(path, *, workspace_root=None, limit=65536):
@@ -96,10 +118,10 @@ def load_extensions(path, *, workspace_root=None, pin=None):
 
 def parse_catalog(catalog, *, filename, pin):
     """Validate nested declarations for both native catalogs and packaged manifests."""
-    if not catalog.keys()<={"skills","notices"}:
+    if not catalog.keys()<={"skills","notices","tool_notices"}:
         raise ValueError("only declarative skill and notice catalogs are supported")
-    skills,notices=[],[]
-    for section,out in (("skills",skills),("notices",notices)):
+    skills,notices,tool_notices=[],[],[]
+    for section,out in (("skills",skills),("notices",notices),("tool_notices",tool_notices)):
         items=catalog.get(section,{})
         if not isinstance(items,dict) or len(items)>16:
             raise ValueError("invalid extension catalog size")
@@ -113,9 +135,18 @@ def parse_catalog(catalog, *, filename, pin):
                     or not all(isinstance(scope,str) and scope in TOOL_SCOPES for scope in entry["requires"])):
                     raise ValueError("skill cannot request a new or unsupported authority")
                 out.append(Skill(name,entry["hint"],filename,frozenset(entry["requires"])))
-            else:
+            elif section=="notices":
                 if (set(entry)!={"state","message"} or not isinstance(entry["state"],str) or entry["state"] not in STATES
                     or not isinstance(entry["message"],str) or not 0<len(entry["message"])<=256):
                     raise ValueError("hooks may only emit a bounded notice on a known state")
                 out.append(Notice(name,entry["state"],entry["message"]))
-    return ExtensionRegistry(skills,notices,pin=pin)
+            else:
+                if (set(entry) != {"phase", "tool"}
+                        or type(entry["phase"]) is not str or entry["phase"] not in TOOL_PHASES
+                        or type(entry["tool"]) is not str or len(entry["tool"]) > 64
+                        or not re.fullmatch(TOOL_NAME, entry["tool"])):
+                    raise ValueError("tool notices require one exact tool and a known lifecycle phase")
+                if any((item.phase, item.tool) == (entry["phase"], entry["tool"]) for item in tool_notices):
+                    raise ValueError("duplicate tool notice selection")
+                out.append(ToolNotice(name, entry["phase"], entry["tool"]))
+    return ExtensionRegistry(skills,notices,pin=pin,tool_notices=tool_notices)

@@ -419,3 +419,15 @@ operation. Four durable cases qualify restart, concurrent duplicates,
 rejection and transactional retry. The visible receipt is fixed text;
 signed review is still required. Await exact hosted verification.
 No live Telegram/MCP route, privileges or production acceptance.
+
+### Declarative tool lifecycle notices
+
+Exact durable reminder run 47633774380 passed all five jobs with four
+new SQLite cases and the independent-process signed-review witness.
+Browser/restart artifacts 15981151732/15981451574 and retained native
+PostgreSQL and Compose evidence verified.
+
+Added exact before/after audit notices under an existing workflow
+catalog or plugin pin. Local focused engine, pinned CLI and plugin
+cases passed. Confirm native PostgreSQL and hosted regression checks.
+No callbacks, new grants, payload logging, or synthesized completion.

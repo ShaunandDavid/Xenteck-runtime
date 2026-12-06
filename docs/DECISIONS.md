@@ -831,3 +831,12 @@ avoids implying an external exactly-once guarantee. Keep correlation
 metadata in private storage, expose only fixed text, and leave the
 existing independent signed-review path unchanged. Do not enroll any
 transport or extrapolate the SQLite result to PostgreSQL delivery.
+
+### Observe tool lifecycle without executing extensions
+
+Add exact opt-in audit declarations for the existing dispatch and
+result commits. Use the tool broker and engine transaction as the
+source of truth, not text, callbacks, or separately committed state.
+Do not pass the notices back to models or allow them to alter tool
+arguments, policy, approval, error handling or replay. Reuse the
+workflow's original catalog fingerprint and plugin version checks.

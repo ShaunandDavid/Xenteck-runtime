@@ -313,3 +313,9 @@ installation.
   transactional retry, bounded capacity, fixed-text-only receipt and
   separate signed approval. No live transport, PostgreSQL durability,
   automatic notification, or production identity claim.
+
+- **Fixture-tested tool lifecycle notices:** opt-in exact tool and phase
+  in a pinned private catalog or declarative plugin, durable audit
+  markers at dispatch and result, no argument or output payloads.
+  Waiting, denial and unresolved recovery preserve the existing
+  approval and no-replay boundaries. Executable hooks remain missing.

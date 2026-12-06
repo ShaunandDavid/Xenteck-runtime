@@ -456,3 +456,7 @@ Offer a single bounded batch of already-ready independent fixture nodes from an 
 ### Durable synthetic review reminders
 
 Rehearse restart-safe delivery of one exact pending SQLite review notice. Bind it to the original workspace and enrolled synthetic channel; keep duplicate/stale checks and the receipt transition in the private approval ledger transaction. No live delivery, identity, or approval authority.
+
+### Observe tool lifecycle from pinned extensions
+
+Allow opt-in, data-only audit labels for one exact tool and phase. Commit them alongside existing dispatch and result transitions, outside model context. Keep approvals, scoped tools, recovery and no-replay unchanged. This adds no executable hooks or external transport.

@@ -80,6 +80,11 @@ class Engine:
         notices=self.extensions.records(target) if self.extensions and target is not None else []
         return self.ledger.change(row,target=target,records=[*records,*notices],**kwargs)
 
+    def _tool_notices(self, phase, tool, *, status=None):
+        if self.extensions is None:
+            return []
+        return self.extensions.tool_records(phase, tool, status=status)
+
     def _fail(self, row, code):
         return self._change(row, target="FAILED", records=[("failure", {"code": code})])
 
@@ -160,7 +165,8 @@ class Engine:
                 if decision.outcome == "ask" and operation != operation_hash(task_id, row["turns"], call, decision.version):
                     return self._fail(row, "approval no longer matches policy")
                 row = self._change(row, target="RUNNING" if state == "WAITING_APPROVAL" else None,
-                                    records=[("tool_started", {"name": call.name, "operation": operation})],
+                                    records=[("tool_started", {"name": call.name, "operation": operation}),
+                                             *self._tool_notices("before_tool", spec.name)],
                                     consume=operation if decision.outcome == "ask" else None)
                 try:
                     async with asyncio.timeout(spec.timeout):
@@ -173,7 +179,8 @@ class Engine:
                     payload = {"name": call.name, "status": "error", "code": type(exc).__name__}
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
-                self._change(row, records=[("tool_result", payload | {"operation": operation})])
+                self._change(row, records=[("tool_result", payload | {"operation": operation}),
+                                           *self._tool_notices("after_tool", spec.name, status=payload["status"])])
                 continue
             if state == "WAITING_APPROVAL":
                 return self._fail(row, "pending approval has no operation")

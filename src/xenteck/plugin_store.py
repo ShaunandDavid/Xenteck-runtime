@@ -75,14 +75,17 @@ def _parse(data, expect=None):
         raise ValueError("invalid plugin name or revision")
     tag = f"{name}@{revision}"
     registry = parse_catalog(document, filename=tag + ".toml", pin=CatalogPin(f"plugin:{name}", revision, actual))
-    if not registry.skills and not registry.notices:
+    if not registry.skills and not registry.notices and not registry.tool_notices:
         raise ValueError("plugin must contain at least one declarative skill or notice")
     return tag, registry
 
 
 def _report(tag, registry):
-    return {"plugin": tag, **registry.pin.metadata(), "schema": 1, "catalog_api": 1,
-            "skills": sorted(registry.skills), "notices": sorted(n.name for n in registry.notices)}
+    report = {"plugin": tag, **registry.pin.metadata(), "schema": 1, "catalog_api": 1,
+              "skills": sorted(registry.skills), "notices": sorted(n.name for n in registry.notices)}
+    if registry.tool_notices:
+        report["tool_notices"] = sorted(n.name for n in registry.tool_notices)
+    return report
 
 
 class PluginStore:

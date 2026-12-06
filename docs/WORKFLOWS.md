@@ -158,3 +158,30 @@ Keep these files private, and do not edit a worker's directories while it
 runs. This check detects stale inputs at the worker boundary; it does not
 protect against concurrent tampering by the owner of the machine or ledger.
 Handoff artifacts remain ordinary untrusted text, not prompts or privileges.
+
+### Record tool lifecycle notices
+
+Select a private pinned catalog (or a pinned declarative local plugin)
+with one declaration per exact tool and phase:
+
+```toml
+[tool_notices.write_dispatch]
+phase = "before_tool"
+tool = "file.write"
+
+[tool_notices.write_result]
+phase = "after_tool"
+tool = "file.write"
+```
+
+There are at most 16 declarations and no wildcard, custom message,
+callback, command or environment setting. A `tool_hook_notice` audit
+event contains only its declaration name, phase, exact tool, and, for
+`after_tool`, `ok` or `error`. It is not extra model context.
+
+`before_tool` is committed alongside the existing dispatch marker only
+after scope and any required approval checks succeed. It identifies a
+committed attempt, not proof the handler entered or completed.
+`after_tool` commits with the actual recorded result. Waiting, denial
+and unresolved recovery cannot produce a false completion. The
+ordinary no-replay policy and exact workflow catalog checks still apply.

@@ -295,3 +295,8 @@ The CLI can [poll one approved recurring fixture](docs/QUEUE.md#run-one-approved
 The deployment guide includes a [local SSH rehearsal](docs/DEPLOYMENT.md#rehearse-ssh-locally-before-considering-a-remote-host) that checks pinned identity and refusal cases without connecting to a server account.
 
 For code review, [trace local JS/TypeScript import candidates](docs/CODING.md#review-local-jsts-import-candidates) or follow a small dependency trail without evaluating the source or resolving packages.
+
+For workflows using a private pinned extension catalog, [tool lifecycle
+notices](docs/WORKFLOWS.md#record-tool-lifecycle-notices) can mark exact
+tools in the audit trail without executing a hook script. Waiting and
+denied operations do not produce a dispatch marker.
