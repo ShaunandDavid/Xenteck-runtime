@@ -29,6 +29,7 @@ from .repository import Repository
 from .repository_panel import RepositoryPanel
 from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
+from .tool_activity import WINDOW as AUDIT_TAIL_SIZE, activity_text
 from .tui_history import TaskHistoryPanel
 from .workspace import Workspace
 from .workflow_panel import WorkflowProgressPanel, workflow_observer
@@ -410,6 +411,7 @@ class Cockpit(App[None]):
         self.selected = None
         self.active = None
         self._task_options = None
+        self._audit_snapshot = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -430,6 +432,7 @@ class Cockpit(App[None]):
                     with VerticalScroll():
                         yield Static("", id="summary", classes="details", markup=False)
                 with TabPane("Audit", id="audit-tab"):
+                    yield Checkbox("Tool activity only", id="filter-tool-activity")
                     with VerticalScroll():
                         yield Static("", id="audit", classes="details", markup=False)
                 with TabPane("Queue", id="queue-tab"):
@@ -490,7 +493,7 @@ class Cockpit(App[None]):
             return
         # An interval may fire while Textual unmounts or remounts the default
         # screen. Do not touch the ledger or partially rendered view then.
-        if len(self.query("#tasks, #summary, #audit, #run, #cancel, #review, #queue-view")) != 7:
+        if len(self.query("#tasks, #summary, #audit, #run, #cancel, #review, #queue-view, #filter-tool-activity")) != 8:
             return
         try:
             tasks = self.ledger.list(workspace=self.engine.workspace)
@@ -508,15 +511,33 @@ class Cockpit(App[None]):
             view = _json(queue) if queue else "No queued jobs in this workspace."
             self.query_one("#queue-view", Static).update(view)
         except (Conflict, KeyError, OSError, ValueError) as exc:
+            self._audit_snapshot = None
+            self._render_audit()
             self._notice(f"Could not refresh: {type(exc).__name__}")
 
+    @on(Checkbox.Changed, "#filter-tool-activity")
+    def _render_audit(self):
+        view = self.query_one("#audit", Static)
+        snapshot = self._audit_snapshot
+        if self.selected is None:
+            view.update("No task selected.")
+        elif snapshot is None or snapshot[0] != self.selected:
+            view.update("The selected task's audit is unavailable.")
+        elif self.query_one("#filter-tool-activity", Checkbox).value:
+            view.update(snapshot[2])
+        else:
+            view.update(snapshot[1])
+
     def refresh_selected(self):
+        self._audit_snapshot = None
         if not self.selected:
             self.query_one("#summary", Static).update("Start or select a task.")
-            self.query_one("#audit", Static).update("No task selected.")
+            self._render_audit()
             for selector in ("#run", "#cancel", "#review"):
                 self.query_one(selector, Button).disabled = True
             return
+        if self.workspace.identity() != self.engine.workspace:
+            raise Conflict("Audit workspace changed.")
         row = self._bound(self.selected)
         task_status = status(self.ledger, self.selected)
         summary = task_status | {"prompt": row["prompt"]}
@@ -524,13 +545,16 @@ class Cockpit(App[None]):
             summary["approval"] = {"tool": pending["name"], "operation": pending["operation"],
                                    "details": "Open Review for the exact arguments."}
         self.query_one("#summary", Static).update(_json(summary))
-        tail = self.ledger.events(self.selected)[-40:]
+        tail = self.ledger.events(self.selected)[-AUDIT_TAIL_SIZE:]
         lines = []
         for event in tail:
             item = json.dumps(event["payload"], ensure_ascii=True)
             preview = item[:1024] + (" …" if len(item) > 1024 else "")
             lines.append(f'{event["seq"]}  {event["kind"]}\n{preview}')
-        self.query_one("#audit", Static).update("\n\n".join(lines))
+        if self.workspace.identity() != self.engine.workspace:
+            raise Conflict("Audit workspace changed.")
+        self._audit_snapshot = (self.selected, "\n\n".join(lines), activity_text(tail))
+        self._render_audit()
         terminal = row["state"] in TERMINAL
         self.query_one("#run", Button).disabled = terminal or bool(self.active)
         self.query_one("#cancel", Button).disabled = terminal
@@ -540,7 +564,11 @@ class Cockpit(App[None]):
     def select_task(self, event):
         if isinstance(event.value, str):
             self.selected = event.value
-            self.refresh_selected()
+            try:
+                self.refresh_selected()
+            except (Conflict, KeyError, OSError, ValueError) as exc:
+                self._render_audit()
+                self._notice(f"Could not refresh: {type(exc).__name__}")
 
     async def _preview(self, pending):
         args = pending["arguments"]

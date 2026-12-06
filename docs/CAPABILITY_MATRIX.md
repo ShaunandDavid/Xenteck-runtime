@@ -452,3 +452,11 @@ static dependency walk only after a separate operator action. The
 terminal projects bounded file paths and edge locations, rejects stale
 source and root selection, and discards a late result after navigation.
 No language server, runtime import resolution or source execution.
+
+### Terminal tool activity
+
+**Fixture-tested:** opt-in Audit filter for ordinary broker request,
+dispatch, result and denial records within the current 40-event
+window. Validates shapes and shows no payloads or approval identifiers.
+Verified with keyboard navigation and an actual fixture task. No
+process polling, result inference, cross-session search or tool action.

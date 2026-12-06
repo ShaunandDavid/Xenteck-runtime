@@ -595,3 +595,11 @@ offline install and CLI recovery witnesses. Let an operator trace an
 existing pinned source hit with a separate action and an explicit
 import root. Confirm stale source, replacement workspace, and late
 results are refused or discarded. Keep the trace read-only.
+
+### Filter terminal tool activity without opening payloads
+
+Exact push 47675683201 passed all five hosted jobs with three actual
+terminal dependency-trace and six backend cases. Add a local Audit
+filter for the selected task's currently loaded broker observations.
+Verify no extra query on filter toggle, payload omission, scope
+replacement refusal, and no task or file mutations.

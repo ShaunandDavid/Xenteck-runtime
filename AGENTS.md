@@ -382,3 +382,8 @@ Terminal Python dependency tracing is an explicit read-only action
 from a selected pinned .py line and operator-chosen import root. Check
 the opened workspace identity before reading. Clear or discard output
 on navigation or stale selection. Do not open excerpts or run source.
+
+The terminal tool activity filter is a projection of the existing
+selected task's bounded audit tail. Keep it payload-free, reject
+wrong schemas, clear the snapshot on scope/read failure, and do not
+infer a result or add a ledger read on filter changes.

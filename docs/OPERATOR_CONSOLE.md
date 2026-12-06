@@ -124,3 +124,19 @@ Once that read finishes or is interrupted after a complete event, choose
 up to 200 displayed events. Switching tasks, locking, encountering an expired
 session or reloading clears the panel and its cursor. No audit requests
 run automatically, and neither the cursor nor the events go into browser storage.
+
+### Read tool activity in terminal Audit
+
+In the local terminal cockpit, select a task, open **Audit**, then
+enable **Tool activity only**. The filter projects the same latest
+40 audit events that the ordinary panel already loaded. It shows
+record numbers, validated tool labels, and recorded requests,
+dispatches, results and denials. If a denial did not record a tool
+name, the view leaves it unnamed. It does not show prompts, tool
+arguments, result bodies, or approval identifiers.
+
+No additional ledger read is triggered by toggling this filter. It
+stays on when you change tasks, but only shows observations from the
+new selection. The ordinary audit is still available by turning it
+off. A request or dispatch does not mean there was a result; an empty
+window does not mean no work happened. This is not live process status.

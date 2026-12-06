@@ -1309,3 +1309,15 @@ frontier, private text omission, refresh, changed source and invalid
 root, and navigation during an in-flight result. The backend also
 refuses a same-path workspace replacement before any file read. Hosted
 CI requires a dedicated actual terminal witness.
+
+**Hosted pinned Python dependency trace:** exact push 47675683201 at
+`2eb0d4d` passed all five jobs. Test 146164809757 ran three actual
+terminal and six backend walk cases including workspace replacement
+refusal. Metadata/browser/restart: 15998699772/15998937226/15998987470.
+
+**Terminal tool activity:** four tests exercise exact broker records,
+bounded window, malformed records and payload omission; two use the
+real Textual cockpit. The keyboard path filters an actual pending
+fixture without a new audit read and preserves the task and source
+bytes. A replaced workspace clears the old view before another audit
+read.

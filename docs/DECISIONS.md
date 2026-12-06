@@ -997,3 +997,11 @@ with an explicitly entered import root, through the existing bounded
 walk. Verify the open directory against the cockpit's workspace scope
 before reading. Project a small metadata view and suppress stale worker
 results. Do not register another agent tool.
+
+### Separate terminal tool observations from raw audit payloads
+
+Use the already-loaded bounded selected-task window. Project only
+validated ordinary broker records to fixed wording; leave optional
+extension notices to the ordinary audit. Keep the filter local and
+preserve the existing raw view and refresh rhythm. Never join a
+dispatch to an inferred result.

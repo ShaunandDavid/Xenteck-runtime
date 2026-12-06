@@ -837,3 +837,9 @@ root into a bounded read-only worker. It checks the already-open
 workspace directory against the original cockpit scope before reading.
 The UI displays paths and location metadata only. A candidate does not
 authorize additional access, imports, changes, or execution.
+
+The terminal tool-only audit projection omits prompts, arguments,
+result and error bodies, reasons, and operation fingerprints. Invalid
+shapes are hidden. No filter interaction requests another ledger
+read or authorizes any action. A scoped read failure clears the cached
+audit; the ordinary operator audit remains unchanged when not filtered.

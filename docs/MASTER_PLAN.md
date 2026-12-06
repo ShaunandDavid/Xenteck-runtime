@@ -532,3 +532,7 @@ Run ordinary CLI commands in separate processes against a generated task and two
 ### Trace Python dependencies from a pinned terminal selection
 
 Add an explicit terminal action for an existing Python search pin and operator-selected import root. Use the bounded offline static walk, preserve the exact workspace binding, and display only bounded locations and states. Do not import source or expose this action as agent execution.
+
+### Offer a metadata-only terminal activity filter
+
+Project existing bounded task-audit observations from the selected workspace. Display recorded requests, dispatches, results, and denials without payloads or operation identifiers, additional fetches, inferred status or authority. Preserve ordinary Audit.

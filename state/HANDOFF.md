@@ -532,3 +532,7 @@ Exact push 47671067285 passed all five jobs and five dedicated real wheel cases.
 ### Terminal Python dependency tracing
 
 The installed package recovery checkpoint (47673440473) passed all five jobs with both actual package witnesses. Metadata/browser/restart: 15997733474/15997547845/15998012074. The terminal now traces a pinned search hit on a separate action and shows only paths and locations. A replaced workspace is refused before source reads; navigation discards a late result. Verify the dedicated Textual witness.
+
+### Terminal tool activity
+
+Exact push 47675683201 passed all five jobs with three real terminal trace tests and six backend walk tests. Metadata/browser/restart: 15998699772/15998937226/15998987470. Terminal Audit now filters ordinary tool observations without an additional read on toggle, payload exposure, or task changes; a replaced workspace clears the view. Verify its separate hosted Textual witness.
