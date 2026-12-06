@@ -33,7 +33,7 @@ services:
   console-gateway:
     labels:
       org.xenteck.deployment: local-compose
-    image: nginx:stable-alpine
+    image: docker.io/library/nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
     entrypoint: ["/usr/sbin/nginx","-g","daemon off;"]
     user: "101:101"
     depends_on:

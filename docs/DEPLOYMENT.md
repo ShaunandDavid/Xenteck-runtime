@@ -14,7 +14,31 @@ docker compose -f infra/compose/compose.yaml up -d --build --wait
 
 The console is local at `http://127.0.0.1:8765/console/`. Supply the token in the console; do not put it in the URL, environment committed to Git, or a chat. The runtime container runs as UID 10001 with a read-only root, no added capabilities and only an internal network. A separate non-root, fixed-upstream Nginx gateway publishes the host loopback-only port and never receives the token file mount. Three named volumes preserve the task database, standalone workspaces and isolated workflow workspaces across recreation. Keep the volumes together for backup and restore. Do not run `docker compose down -v` against data you want to keep.
 
-The CI smoke fixture uses a disposable project and tests boot, auth, console serving and an approval-paused simulated task completing after a container is recreated. A fresh workspace volume is seeded with a harmless fixture input; existing volumes are not reset. Pin base image digests and test off-host backups, optional PostgreSQL deployment, private remote access/TLS and disaster recovery separately before a release.
+The CI smoke fixture uses a disposable project and tests boot, auth, console serving and an approval-paused simulated task completing after a container is recreated. A fresh workspace volume is seeded with a harmless fixture input; existing volumes are not reset. Test off-host backups, optional PostgreSQL deployment, private remote access/TLS and disaster recovery separately before a release.
+
+## Verify the Compose image pins
+
+The Dockerfile pins the Node and Python base image indexes, and the
+gateway pins Nginx. [The lock](../infra/compose/image-lock.json) records
+each reviewed Docker Official Image index, its Linux amd64 and arm64
+manifest and config digests, and the ordered root filesystem layer hashes.
+Docker [uses digests to address immutable image content](https://docs.docker.com/learn/content/prove-where-your-image-came-from/).
+
+Check the declarations without Docker or network access:
+
+```sh
+python scripts/compose_image_pins.py --platform linux/amd64
+```
+
+The smoke drill also pulls the three pinned images against the local
+Docker daemon and checks the actual selected platform and ordered layers.
+It verifies the gateway matches the pinned release and that the exact
+locally built runtime and gateway image IDs survive recreation and control
+state recovery. Replacing a pin requires updating its lock record and the
+deployment declaration together, then repeating the smoke run. Hosted
+tests exercise amd64 unless recorded otherwise. These checks identify
+content; they do not establish a signature, vulnerability-free build,
+independent arm64 acceptance or production deployment approval.
 
 ## Rehearse checkpoint recovery into a fresh Compose state volume
 

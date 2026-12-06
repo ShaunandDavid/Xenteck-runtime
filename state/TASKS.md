@@ -713,3 +713,12 @@ fresh-volume recovery and cleanup while preserving the source ledger.
 Replace the optional hosted FFmpeg step with an actual distro backend
 check and add an operator-only pinned phrase file path for WAV output.
 Local FFmpeg with Flite exercised both speech entry points.
+
+### Pin Compose image inputs and observe the actual selected platform
+
+Exact push 47713058113 passed all five jobs, including actual FFmpeg and
+Flite in both speech modes plus fresh Compose volume recovery. Verify
+official index and manifest bytes by digest, record reviewed platform
+configs/layers, and require real Docker observation of content through
+recreation and recovery. Independent platform and provenance acceptance
+remain separate.

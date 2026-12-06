@@ -592,3 +592,7 @@ Restore one generated SQLite checkpoint into an empty named state volume while r
 ### Qualify private exact-file offline speech
 
 Allow an operator to render a privately selected SHA-256-pinned phrase file into a validated local WAV. Reject stale files and overwrite attempts; report no phrase or path. Require real distro FFmpeg/Flite in hosted CI without adding a runtime dependency.
+
+### Verify immutable Compose deployment image inputs
+
+Pin official Node, Python and Nginx indexes together with verified platform manifest, config and layer records. Require real observation of the selected platform and stable service image IDs across the disposable recovery drill. Retain separate provenance and production deployment gates.

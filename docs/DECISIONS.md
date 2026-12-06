@@ -1116,3 +1116,11 @@ and exact file input. Bind raw text and directory identities separately
 from audio bytes. Install the distro package only in ephemeral CI if
 missing, report actual versions and fingerprint, and ship no new
 runtime dependency or voice asset.
+
+### Pin Compose indexes and independently observe the selected image layers
+
+Keep readable official image tags with exact index digests. Record both
+supported Linux platform variants with config, manifest and ordered root
+filesystem layer hashes. Check engine platform and layers rather than
+assuming all Docker stores expose the same kind of image ID. Reobserve
+the original service image IDs across recreation and volume recovery.

@@ -559,3 +559,11 @@ the actual installed FFmpeg/Flite. Local tests confirm change refusal,
 no overwrite and real PCM output via the CLI. The hosted runner now
 requires real synthesis instead of silently skipping unavailable Flite.
 This does not add an audio model, voice download, playback or a broker tool.
+
+### Pin exact Compose deployment base images
+
+**Fixture-tested locally.** Node, Python and Nginx references use
+immutable official indexes paired with reviewed amd64 and arm64 child
+manifests, config and ordered layer digests. The real hosted smoke must
+verify the selected daemon platform and identical service image IDs
+through backup and recovery. No signature or target arm64 acceptance.

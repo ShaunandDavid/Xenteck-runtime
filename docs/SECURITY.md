@@ -944,3 +944,12 @@ source and output directory identities are rechecked before no-replace
 publication. Neither the phrase nor its paths appear in the JSON or the
 synthesizer arguments. Treat the actual WAV as private source contents.
 No credentials, broker grant, or hosted request is involved.
+
+### Compose image identity in the deployment drill
+
+Only the three checked-in Docker Official Image references are pulled.
+The fixture targets the local Unix daemon rather than ambient Docker
+routing. Each actual platform and ordered root filesystem layer list
+must match independently. The pinned gateway and built runtime identities
+are rechecked after recreation and restore. Content pins are not signatures
+or authorization, and no production image is published.

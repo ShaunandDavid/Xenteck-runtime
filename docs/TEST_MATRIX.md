@@ -1449,3 +1449,12 @@ directories. Two real FFmpeg CLI cases across stdin and file modes check
 non-silent mono 16 kHz PCM, no text or path in reports, existing-output
 preservation and stale-input refusal. Hosted CI requires real speech
 rather than skipping it when the runner lacks FFmpeg.
+
+### Compose immutable image inputs
+
+Six local cases validate both supported Linux architecture records, actual
+offline CLI behavior, declared Dockerfile and gateway drift, malformed or
+substituted locks, and ordered platform layer/identity checks. Hosted
+deployment must pull and observe the exact selected platform for all
+three official inputs and check the same service image identities across
+boot, recreation and recovery.
