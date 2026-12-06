@@ -936,3 +936,15 @@ the same timing control. Wait for the button
 to become enabled and inactive before clicking, then assert the exact
 filename-only match and disabled line open. No runtime behavior changed.
 The recovery-specific hosted steps did not run on that push.
+
+## Task audit streaming
+
+Two API cases prove 64-event paging, ordered reconnect, private skill
+redaction, exact workspace routing and rejected cursors, and inject a
+commit just after a nonterminal empty snapshot to prove the new pause is
+still delivered. A real disposable loopback process and independent HTTP
+connections resume from the exact last event and observe both committed
+pause and completion, with neither gaps nor replay. This case runs in the
+existing opt-in restart test set. The native PostgreSQL job additionally
+checks ordered pages reopened in an independent client after cancellation,
+the final empty page, and a foreign workspace refusal.

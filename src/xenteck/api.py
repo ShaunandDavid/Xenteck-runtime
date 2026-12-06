@@ -179,23 +179,33 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
         return status(ledger, key)
 
     @app.get("/tasks/{key}/events")
-    async def event_stream(key: str, request: Request, after: int = 0):
+    async def event_stream(key: str, request: Request):
         task(key)
-        current = request.headers.get("last-event-id", str(after))
-        if not current.isascii() or not current.isdecimal() or len(current) > 11:
+        offsets = request.query_params.getlist("after")
+        cursors = request.headers.getlist("last-event-id")
+        if len(offsets) > 1 or len(cursors) > 1:
             raise HTTPException(422, "invalid event offset")
+        for cursor in offsets + cursors:
+            if not cursor.isascii() or not cursor.isdecimal() or len(cursor) > 11:
+                raise HTTPException(422, "invalid event offset")
+        after = int((cursors or offsets or ["0"])[0])
 
         async def frames():
-            last = int(current)
+            last = after
             for _ in range(50):
                 if await request.is_disconnected():
                     return
-                for event in ledger.events(key, last):
+                try:
+                    observed, events, more = await asyncio.to_thread(ledger.audit_page, key, engine.workspace, last)
+                except KeyError:
+                    return
+                for event in events:
                     last = event["seq"]
                     yield f"id: {last}\nevent: audit\ndata: {json.dumps(event, ensure_ascii=True)}\n\n"
-                if ledger.get(key)["state"] in TERMINAL | {"WAITING_APPROVAL", "NEW"}:
-                    break
-                await asyncio.sleep(0.2)
+                if not more and observed in TERMINAL | {"WAITING_APPROVAL", "NEW"}:
+                    return
+                if not more:
+                    await asyncio.sleep(0.2)
 
         return StreamingResponse(frames(), media_type="text/event-stream")
 

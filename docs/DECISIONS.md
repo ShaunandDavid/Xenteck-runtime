@@ -728,3 +728,12 @@ publish only to an absent private path. Retain the original runtime's workspace
 binding; do not add a restore-time override or migrate approvals. The positive
 and refusal branches exercise actual loopback service processes with one
 synthetic database, not live state. No new dependency or schema change.
+
+### Observe audit state and events together
+
+A separately read task state can become paused or terminal after reading an
+older event page. Use a single workspace-scoped, indexed ledger query for
+the state and the next page in both SQLite and PostgreSQL. One extra row
+signals another page without decoding it. Preserve existing SSE frames,
+bounded reads, no-store/authentication and skill redaction. Last-Event-ID
+advances a read only, never an approval or durable acknowledgement.

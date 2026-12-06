@@ -9,6 +9,8 @@ from .skill_context import EVENT as SKILL_EVENT, PROFILE as SKILL_PROFILE, paylo
 
 TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
 LIVE_REVIEW_SCOPE = "review:live"
+AUDIT_PAGE_SIZE = 64
+AUDIT_MAX_CURSOR = 99_999_999_999
 HISTORY_INDEX = """CREATE INDEX IF NOT EXISTS task_workspace_history
                    ON task(workspace, created DESC, id DESC)"""
 TRANSITIONS = {
@@ -116,15 +118,35 @@ class Ledger:
                                   ORDER BY created DESC LIMIT 200""",(workspace,))
             return [dict(row) for row in rows]
 
+    @staticmethod
+    def _visible_event(row, *, include_private_skill=False):
+        return {"seq": row["seq"], "kind": row["kind"], "created": row["created"],
+                "payload": ({"private": True} if row["kind"] == SKILL_EVENT and not include_private_skill
+                            else json.loads(row["payload"]))}
+
     def events(self, task_id, after=0, *, include_private_skill=False):
         self.get(task_id)
         with closing(self.connect()) as db:
-            return [dict(row) | {"payload": (
-                {"private": True} if row["kind"] == SKILL_EVENT and not include_private_skill
-                else json.loads(row["payload"])
-            )} for row in db.execute(
+            return [self._visible_event(row, include_private_skill=include_private_skill) for row in db.execute(
                 "SELECT seq,kind,payload,created FROM event WHERE task_id=? AND seq>? ORDER BY seq", (task_id, after)
             )]
+
+    def audit_page(self, task_id, workspace, after):
+        """Read task state and a bounded, redacted suffix in one SQL snapshot."""
+        if type(after) is not int or not 0 <= after <= AUDIT_MAX_CURSOR or not workspace:
+            raise ValueError("invalid audit page")
+        # A left join preserves the scoped task and its state at EOF. The
+        # terminal state and its transition are committed together by change().
+        with closing(self.connect()) as db:
+            rows = db.execute("""SELECT t.state, e.seq, e.kind, e.payload, e.created
+                FROM task AS t LEFT JOIN event AS e ON e.task_id=t.id AND e.seq>?
+                WHERE t.id=? AND t.workspace=? ORDER BY e.seq LIMIT ?""",
+                (after, task_id, workspace, AUDIT_PAGE_SIZE + 1)).fetchall()
+        if not rows:
+            raise KeyError(task_id)
+        return rows[0]["state"], [
+            self._visible_event(row) for row in rows[:AUDIT_PAGE_SIZE] if row["seq"] is not None
+        ], len(rows) > AUDIT_PAGE_SIZE
 
     def change(self, row, *, target=None, records=(), turn=False, prepare_approval=None, consume=None):
         old = row["state"]

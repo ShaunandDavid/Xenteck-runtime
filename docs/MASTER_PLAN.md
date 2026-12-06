@@ -408,3 +408,7 @@ X14: transfer one independently pinned synthetic SQLite backup, reject older val
 ### Terminal qualification stability
 
 Require deterministic terminal input synchronization in source-review coverage before using the hosted suite as evidence. Retain all source boundaries and runtime behavior.
+
+### Resumable local task audit
+
+Read exact workspace task state and its next event page together. Verify true cursor reconnect, concurrent committed pause/completion, bounded pages and scope refusals. Keep the operator API private; no remote access or background polling.

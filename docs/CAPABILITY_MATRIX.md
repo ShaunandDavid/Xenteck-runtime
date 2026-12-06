@@ -243,3 +243,5 @@ installation.
 | Capability | XenTeck status | Evidence / remaining boundary |
 | --- | --- | --- |
 | Portable recovery of an interrupted review | **Integration-tested (local fixture)** | Real SQLite transfer across independently created private directories and five actual loopback service processes. Refuses stale or damaged snapshots, cross-workspace review access and a byte-identical replacement at the original path. Not encrypted backup storage, a backup import interface or production disaster recovery. |
+
+- **Integration-tested locally: resumable operator audit API.** Authenticated loopback clients reconnect by the last processed event ID and receive ordered committed events through approval pause and completion. No automatic console reconnect, remote access or durable delivery acknowledgement is claimed.

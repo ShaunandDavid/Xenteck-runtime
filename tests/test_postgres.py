@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from xenteck.engine import Engine
-from xenteck.ledger import Conflict
+from xenteck.ledger import AUDIT_PAGE_SIZE, Conflict
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import Broker
 from xenteck.state import State
@@ -61,6 +61,29 @@ class PostgresTests(unittest.TestCase):
             self.assertEqual((Path(temp) / "verified").read_text(), "fixture")
             with self.assertRaises(Conflict):
                 db.approve(task, operation, "allow", "operator")
+
+    def test_audit_page_reopens_postgres_snapshot_without_cross_workspace_events(self):
+        scope = "postgres-audit-fixture"
+        key = self.ledger.create("old history", workspace=scope)
+        self.ledger.change(self.ledger.get(key), target="PLANNING")
+        count = AUDIT_PAGE_SIZE + 1
+        self.ledger.change(self.ledger.get(key), target="RUNNING",
+                           records=[("fixture", {"n": n}) for n in range(count)])
+        reader = PostgresLedger(self.dsn)
+        state, page, more = reader.audit_page(key, scope, 0)
+        self.assertEqual(state, "RUNNING")
+        self.assertEqual(len(page), AUDIT_PAGE_SIZE)
+        self.assertTrue(more)
+        self.ledger.change(self.ledger.get(key), target="CANCELLED")
+        state, tail, more = reader.audit_page(key, scope, page[-1]["seq"])
+        self.assertEqual(state, "CANCELLED")
+        self.assertFalse(more)
+        self.assertEqual(page + tail, self.ledger.events(key))
+        self.assertEqual(tail[-1]["payload"]["to"], "CANCELLED")
+        self.assertEqual(reader.audit_page(key, scope, tail[-1]["seq"]), ("CANCELLED", [], False))
+        with self.assertRaises(KeyError):
+            reader.audit_page(key, "another-workspace", 0)
+        print("Real PostgreSQL audit pages reopened independently through cancellation and preserved workspace scope")
 
     def test_worker_lock_and_stale_revision(self):
         k = self.ledger.create("one worker")

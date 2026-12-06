@@ -408,3 +408,7 @@ Exact SSH CI 47601014018 passed five jobs, including four actual SSH cases and t
 ### Source-review CI correction
 
 Recovery push 47603306027 passed sandbox, PostgreSQL, console and deploy-fixture. The general test stopped before the hosted recovery step on a dropped second Source test click. An extended Textual button-active effect reproduced the old empty-result failure; condition-based click readiness passed under the same control. No runtime change. Verify both exact recovery and browser artifacts at the corrected head.
+
+### Audit cursor and terminal transition delivery
+
+The corrected recovery CI 47605519671 passed all five jobs, including five exact recovery cases, with verified restore/browser artifacts 15968609257 and 15969131899. Resumable audit pages now use one workspace-scoped ledger query; focused local tests passed, including a real loopback disconnect/reconnect and concurrent state transitions. The next hosted run should verify that socket case and a separate native PostgreSQL read.

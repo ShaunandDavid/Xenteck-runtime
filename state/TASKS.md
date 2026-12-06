@@ -298,3 +298,12 @@ stopped at the terminal source-review interaction before hosted recovery
 qualification. Corrected test synchronization and reproduced the old
 failure under a prolonged button-active control. Verify the new hosted
 test job and both browser and recovery artifacts before moving on.
+
+### Authenticated task audit reconnect
+
+Recovery checkpoint 47605519671 passed all five jobs with five hosted
+recovery cases and exact recovery/browser artifacts 15968609257 and
+15969131899. The operator audit stream now observes state and events in one
+workspace-scoped snapshot; synthetic clients resumed across a real socket,
+saw both pause and completion, and did not repeat seen events. Verify the
+new exact hosted loopback and PostgreSQL witnesses.

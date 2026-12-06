@@ -1,6 +1,12 @@
+import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+
+from xenteck.ledger import AUDIT_PAGE_SIZE, Ledger
+from xenteck.skill_context import EVENT as SKILL_EVENT
+from xenteck.workspace import Workspace
 
 try:
     from fastapi.testclient import TestClient
@@ -19,7 +25,8 @@ class ApiTests(unittest.TestCase):
         self.work.mkdir()
         (self.work / "input.txt").write_text("fixture input")
         self.token = "fixture-token-" * 4
-        self.client = TestClient(create_app(root / "state.sqlite", self.work, self.token,
+        self.db = root / "state.sqlite"
+        self.client = TestClient(create_app(self.db, self.work, self.token,
                                             allowed_hosts=("testserver",)))
         self.headers = {"Authorization": f"Bearer {self.token}"}
 
@@ -50,6 +57,63 @@ class ApiTests(unittest.TestCase):
         self.assertIn("COMPLETE", audit.text)
         self.assertEqual(audit.headers["cache-control"], "no-store")
         self.assertEqual(self.client.get(url + "/events", headers=self.headers | {"Last-Event-ID": "9999"}).text, "")
+
+
+    def test_event_cursor_paging_redaction_and_workspace_refusal(self):
+        store = Ledger(self.db)
+        workspace = Workspace(self.work).identity()
+        task = store.create("audit fixture", workspace=workspace)
+        foreign = store.create("foreign fixture", workspace="other-workspace")
+        with store.transaction() as db:
+            store._append(db, task, SKILL_EVENT, {"excerpt": "PRIVATE_AUDIT_CONTEXT"})
+            for number in range(AUDIT_PAGE_SIZE * 2):
+                store._append(db, task, "fixture", {"n": number})
+        endpoint = f"/tasks/{task}/events"
+        first = self.client.get(endpoint, headers=self.headers)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.headers["cache-control"], "no-store")
+        events = [json.loads(line[6:]) for line in first.text.splitlines() if line.startswith("data: ")]
+        self.assertEqual([e["seq"] for e in events], list(range(1, AUDIT_PAGE_SIZE * 2 + 3)))
+        self.assertEqual(events[1]["payload"], {"private": True})
+        self.assertNotIn("PRIVATE_AUDIT_CONTEXT", first.text)
+        resume = self.client.get(endpoint + "?after=1", headers=self.headers | {"Last-Event-ID": "128"})
+        self.assertEqual([line for line in resume.text.splitlines() if line.startswith("id: ")],
+                         ["id: 129", "id: 130"])
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        self.assertEqual(self.client.get(f"/tasks/{foreign}/events", headers=self.headers).status_code, 404)
+        for suffix in ("?after=-1", "?after=1&after=2", "?after=%2B1", "?after=100000000000"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(self.client.get(endpoint + suffix, headers=self.headers).status_code, 422)
+        duplicates = [("Authorization", "Bearer " + self.token), ("Last-Event-ID", "1"), ("Last-Event-ID", "2")]
+        self.assertEqual(self.client.get(endpoint, headers=duplicates).status_code, 422)
+
+    def test_audit_snapshot_does_not_drop_a_concurrently_committed_pause(self):
+        writer = Ledger(self.db)
+        workspace = Workspace(self.work).identity()
+        key = writer.create("pause after read", workspace=workspace)
+        writer.change(writer.get(key), target="PLANNING")
+        writer.change(writer.get(key), target="RUNNING")
+        last = writer.events(key)[-1]["seq"]
+        read_page = Ledger.audit_page
+        before_commit = []
+
+        def interleave(reader, task_id, scope, after):
+            observed = read_page(reader, task_id, scope, after)
+            if not before_commit:
+                # A split follow-up state read would see this newly committed
+                # pause while still holding the earlier empty event page.
+                before_commit.append(observed)
+                writer.change(writer.get(key), target="WAITING_APPROVAL")
+                self.assertEqual(writer.get(key)["state"], "WAITING_APPROVAL")
+            return observed
+
+        with patch.object(Ledger, "audit_page", interleave):
+            response = self.client.get(f"/tasks/{key}/events", headers=self.headers | {"Last-Event-ID": str(last)})
+        self.assertEqual(before_commit, [("RUNNING", [], False)])
+        self.assertEqual(response.status_code, 200)
+        events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+        self.assertEqual(events, writer.events(key, after=last))
+        self.assertEqual(events[0]["payload"]["to"], "WAITING_APPROVAL")
 
 
 @unittest.skipIf(TestClient is None, "optional API dependencies not installed")

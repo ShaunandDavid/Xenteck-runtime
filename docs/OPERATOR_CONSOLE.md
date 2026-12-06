@@ -89,3 +89,17 @@ request, malformed table or failed page stops extraction without partial rows.
 Dynamically fetched documents are unsupported in this mode. Use only trusted
 local preview code: neither a digest nor headless rendering authenticates the
 source, and this is not a general browser sandbox or scraping interface.
+
+### Resume a task audit stream
+
+An authenticated local API client can reconnect to `GET /tasks/{key}/events`
+with `Last-Event-ID` set to the last `id:` value it fully processed. The
+`?after=` cursor is an alternative; a valid header takes precedence. A stream
+returns ascending events strictly after the cursor. It drains committed events
+from a new, paused-for-approval or finished task before closing. Each page contains
+up to 64 events, and each connection is capped at 50 page reads; a client can reconnect
+after that budget or a disconnect. An empty response means no newer visible
+events were delivered, not that the task ran or received approval.
+
+This applies to the existing private loopback API. The web console still opens
+audit only on request; it does not auto-reconnect or poll in the background.

@@ -592,3 +592,9 @@ operation. Valid bytes reopen only with existing workspace access controls.
 A different workspace and a byte-identical replacement directory at the same
 path cannot list, approve or resume the pending task. The rehearsal does not
 import an operator's backup or automatically rebind approvals.
+
+The local audit stream checks operator authentication and exact workspace
+binding, including on each bounded ledger page. The cursor strictly selects
+later events and conveys no authority. Malformed or repeated cursor fields
+are refused. Private skill attachment content stays redacted; other audit
+content remains sensitive. Do not expose this loopback endpoint publicly.
