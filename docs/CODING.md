@@ -313,3 +313,17 @@ when multiple files match. A blocked candidate is not counted as missing.
 Package, alias, URL, and out-of-workspace specifiers are not followed.
 Locations and digests are review aids, not TypeScript's resolved module
 graph. Config files and project code are not loaded or executed.
+
+### Follow a bounded local JS/TS trail
+
+```bash
+xenteck source --workspace /absolute/project js-dependency-trail src/main.ts   --enrollment /private/parser.json --sha256 EXACT_SOURCE_SHA256 --depth 2 --max-files 4
+```
+
+The starting file counts toward the file budget. The command follows only
+single unblocked candidates, breadth-first, and inspects a shared
+dependency just once. It identifies cycle edges among the inspected
+files. A graph stopped by either limit is marked truncated, with the
+reason on each unvisited candidate. Inspect the per-file parse status
+before using the graph: a syntax-error node has no known outgoing edges.
+This is not the language runtime's resolution order or a complete graph.

@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from xenteck.js_dependencies import dependencies
+from xenteck.js_dependencies import dependencies, dependency_trail
 from xenteck.js_syntax import _exchange, inspect_source, isolated_request
 from xenteck.workspace import Workspace
 
@@ -154,7 +154,7 @@ class SourceSyntax(unittest.IsolatedAsyncioTestCase):
         digest, _ = self.write_import_fixture()
         selected = self.root / "src/main.ts"
 
-        async def replace_source(*args):
+        async def replace_source(*args, **kwargs):
             selected.write_text("export {};")
             return {"status": "ok", "imports": []}
 
@@ -165,7 +165,7 @@ class SourceSyntax(unittest.IsolatedAsyncioTestCase):
             probe.assert_not_called()
 
         held = self.root.with_name("held-work")
-        async def replace_root(*args):
+        async def replace_root(*args, **kwargs):
             self.root.rename(held)
             self.root.mkdir()
             return {"status": "ok", "imports": []}
@@ -187,6 +187,119 @@ class SourceSyntax(unittest.IsolatedAsyncioTestCase):
             parse.return_value = {"status": "syntax_error"}
             self.assertEqual((await dependencies(self.workspace, "src/main.ts", self.enrollment, digest))["status"],
                              "syntax_error")
+
+    def write_trail_fixture(self):
+        structure = {
+            "start.ts": ("./left.ts", "./right.ts", "./ambiguous", "../outside.ts", "external"),
+            "left.ts": ("./leaf.ts",),
+            "right.ts": ("./leaf.ts",),
+            "leaf.ts": ("./left.ts", "./tail.ts"),
+            "tail.ts": (),
+            "ambiguous.ts": (),
+            "ambiguous.js": (),
+        }
+        replies = {}
+        for name, imports in structure.items():
+            source = f"// {name}: no evaluation\n" + "".join(f'export * from "{ref}";\n' for ref in imports)
+            self.root.joinpath(name).write_text(source)
+            replies[source] = [{"kind": "reexport", "text": ref, "line": i, "column_utf16": 15}
+                               for i, ref in enumerate(imports, 2)]
+        self.base.joinpath("outside.ts").write_text("const outside = 'private outside marker';")
+        digest = sha256(self.root.joinpath("start.ts").read_bytes()).hexdigest()
+        return digest, replies
+
+    @staticmethod
+    def trail_parser(replies):
+        async def respond(_enrollment, _selection, wire):
+            source = json.loads(wire)["source"]
+            return {"status": "ok", "imports": replies[source], "declarations": [], "truncated": False}
+        return respond
+
+    def assert_trail(self, result):
+        self.assertEqual([row["source"] for row in result["files"]], ["start.ts", "left.ts", "right.ts", "leaf.ts"])
+        self.assertEqual([row["depth"] for row in result["files"]], [0, 1, 1, 2])
+        self.assertEqual(result["cycle_edges"], [{"from": "left.ts", "to": "leaf.ts"},
+                                                 {"from": "leaf.ts", "to": "left.ts"}])
+        self.assertEqual(result["files"][2]["imports"][0]["visit"], "already_selected")
+        self.assertEqual([i["status"] for i in result["files"][0]["imports"]], [
+            "candidate", "candidate", "ambiguous", "outside_workspace", "not_relative"])
+        self.assertEqual(result["files"][-1]["imports"][-1]["visit"], "depth_limit")
+        self.assertTrue(result["truncated"])
+        self.assertNotIn("private outside marker", repr(result))
+
+    async def test_trail_visits_diamond_once_reports_cycles_and_respects_depth_and_file_budgets(self):
+        digest, replies = self.write_trail_fixture()
+        with patch("xenteck.js_syntax.verify_enrollment", return_value={"fixture": True}), patch(
+                "xenteck.js_syntax.isolated_request", side_effect=self.trail_parser(replies)) as parse:
+            result = await dependency_trail(self.workspace, "start.ts", self.enrollment, digest, 2, 6)
+            self.assert_trail(result)
+            self.assertEqual(parse.await_count, 4)
+            self.assertTrue(all("ambiguous.ts:" not in call.args[-1].decode() for call in parse.await_args_list))
+            parse.reset_mock()
+            bounded = await dependency_trail(self.workspace, "start.ts", self.enrollment, digest, 3, 2)
+            self.assertEqual([f["source"] for f in bounded["files"]], ["start.ts", "left.ts"])
+            self.assertEqual(bounded["files"][0]["imports"][1]["visit"], "file_limit")
+            self.assertEqual(parse.await_count, 2)
+
+    async def test_trail_refuses_earlier_source_drift_foreign_root_and_changed_backend(self):
+        digest, replies = self.write_trail_fixture()
+        reply = self.trail_parser(replies)
+        root_file = self.root / "start.ts"
+        original = root_file.read_bytes()
+
+        async def mutate_parent(*args):
+            if json.loads(args[-1])["source"].startswith("// right.ts"):
+                root_file.write_text("export const changed = 1;")
+            return await reply(*args)
+
+        with patch("xenteck.js_syntax.verify_enrollment", return_value={}), patch(
+                "xenteck.js_syntax.isolated_request", side_effect=mutate_parent) as parse:
+            with self.assertRaisesRegex(ValueError, "source changed during dependency trail"):
+                await dependency_trail(self.workspace, "start.ts", self.enrollment, digest, 2, 6)
+            self.assertEqual(parse.await_count, 4)
+        root_file.write_bytes(original)
+
+        with patch("xenteck.js_syntax.verify_enrollment", side_effect=[{"pin": 1}, {"pin": 2}]), patch(
+                "xenteck.js_syntax.isolated_request", side_effect=reply) as parse:
+            with self.assertRaisesRegex(ValueError, "enrolled parser changed"):
+                await dependency_trail(self.workspace, "start.ts", self.enrollment, digest, 2, 6)
+            self.assertEqual(parse.await_count, 1)
+
+        alternate = self.base / "separate"
+        alternate.mkdir()
+        alternate.joinpath("start.ts").symlink_to(root_file)
+        with patch("xenteck.js_syntax.isolated_request") as parse:
+            with self.assertRaises(OSError):
+                await dependency_trail(Workspace(alternate), "start.ts", self.enrollment, digest, 2, 6)
+            parse.assert_not_called()
+
+    async def test_trail_refuses_a_descendant_changed_after_its_initial_pin(self):
+        digest, replies = self.write_trail_fixture()
+        original = dependencies
+
+        async def wrap(*args, **kwargs):
+            report = await original(*args, **kwargs)
+            if args[1] == "start.ts":
+                (self.root / "left.ts").write_text("export {};")
+            return report
+
+        with patch("xenteck.js_dependencies.dependencies", side_effect=wrap), patch(
+                "xenteck.js_syntax.verify_enrollment", return_value={}), patch(
+                "xenteck.js_syntax.isolated_request", side_effect=self.trail_parser(replies)) as parse:
+            with self.assertRaisesRegex(ValueError, "source changed"):
+                await dependency_trail(self.workspace, "start.ts", self.enrollment, digest, 2, 6)
+            self.assertEqual(parse.await_count, 1)
+
+    @unittest.skipUnless(os.environ.get("XENTECK_JS_PARSE_ENROLLMENT"), "requires enrolled Docker parser")
+    def test_enrolled_parser_cli_traverses_a_confined_diamond_and_cycle_once(self):
+        digest, _ = self.write_trail_fixture()
+        result = subprocess.run([sys.executable, "-m", "xenteck.cli", "source", "--workspace", str(self.root),
+                                 "js-dependency-trail", "start.ts", "--sha256", digest, "--depth", "2",
+                                 "--max-files", "6", "--enrollment", os.environ["XENTECK_JS_PARSE_ENROLLMENT"]],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_trail(json.loads(result.stdout))
+        print("Real isolated JS parser traced a pinned diamond and cycle without selecting ambiguous or foreign imports")
 
     @unittest.skipUnless(os.environ.get("XENTECK_JS_PARSE_ENROLLMENT"), "requires enrolled Docker parser")
     def test_enrolled_parser_cli_reviews_relative_import_candidates_without_resolving_packages(self):

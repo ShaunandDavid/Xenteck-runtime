@@ -251,3 +251,5 @@ installation.
 - **Integration-tested locally: exact CLI audit continuation.** Independent SQLite readers resume ordered JSON lines from a delivered event, including approval pause and completion. A finite foreground follow distinguishes observed state from time/page exhaustion. Native PostgreSQL CLI qualification awaits the exact hosted run.
 
 - **Fixture-tested locally: confined JS/TS import candidates.** One pinned source reports local candidate paths and digests, ambiguity, absence, blocked files and out-of-scope imports without loading project code. Full module resolution, type checking and a language server are not claimed; the exact enrolled Docker case awaits hosted verification.
+
+- **Fixture-tested locally: JS/TS bounded dependency trail.** The operator can trace one digest-pinned file into a small confined graph, identify shared nodes and cycles, and see depth/file omissions. Source or parser changes refuse the trail. Native module resolution and language-server parity remain open.

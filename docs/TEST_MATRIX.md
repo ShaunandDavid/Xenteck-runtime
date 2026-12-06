@@ -977,3 +977,12 @@ and scope denials, changed source or replaced workspace, and truncated
 or syntax-error reports. The sandbox job also exercises the same public
 operator CLI using the real enrolled Docker parser against generated
 sources and confirms candidate digests without evaluation or package resolution.
+
+## JS/TS dependency trail
+
+Three focused host cases verify breadth-first traversal, a shared child
+visited once, cycle edges, depth and file omissions, refusal of changed
+parents and descendants, parser drift before another backend call, and a
+linked out-of-workspace source that reaches no parser. The existing hosted
+sandbox job also runs the real CLI against the pinned isolated parser with
+the synthetic diamond and cycle.

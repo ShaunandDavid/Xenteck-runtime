@@ -331,3 +331,11 @@ SQLite subprocess cases, native PostgreSQL CLI read-only access, and exact
 browser/recovery artifacts 15971616104 and 15971985276. Added the pinned
 JS/TS import candidate review; local focused cases passed. Verify the
 actual enrolled parser case at the next hosted sandbox checkpoint.
+
+### Bounded JS/TS dependency trail
+
+Exact 47612657618 passed five jobs and nine sandbox parser cases with no
+skips; retained fixtures include mixed-language navigation and exact browser
+and recovery artifacts 15971649021 and 15972650675. The new trail follows
+only unambiguous pinned relative files. Three focused host cases passed;
+verify the additional enrolled-Docker trail case on the exact next run.

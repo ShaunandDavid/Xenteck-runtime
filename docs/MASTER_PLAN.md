@@ -424,3 +424,7 @@ Expose a separate CLI for private ordered event pages and explicitly bounded fol
 ### Local JS/TS dependency review
 
 Require the exact selected source digest and enrolled syntax-only parser. Report bounded confined relative import candidates without package resolution, config loading, workspace execution or runtime authority.
+
+### Bounded JS/TS dependency trail
+
+Extend static relative import review to a few files under an explicit depth and file budget. Keep one enrolled parser and workspace identity, follow only single confined candidate pins and report omissions and cycles without executing anything.

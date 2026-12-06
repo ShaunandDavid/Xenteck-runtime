@@ -164,7 +164,7 @@ def _validate_result(value):
     return value
 
 
-async def inspect_source(workspace, path, private_enrollment, expected_sha256=None):
+async def inspect_source(workspace, path, private_enrollment, expected_sha256=None, *, check_backend=None):
     if expected_sha256 is not None and not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
         raise ValueError("provide the lowercase SHA-256 of the source snapshot")
     kind = _KINDS.get(PurePosixPath(path).suffix.lower().removeprefix("."))
@@ -185,5 +185,7 @@ async def inspect_source(workspace, path, private_enrollment, expected_sha256=No
     if len(payload) > _WIRE_LIMIT:
         raise ValueError("encoded source exceeds the parser request limit")
     selected = verify_enrollment(target)
+    if check_backend is not None:
+        check_backend(selected)
     result = _validate_result(await isolated_request(target, selected, payload))
     return {"path": path, "sha256": digest, "kind": kind, **result}

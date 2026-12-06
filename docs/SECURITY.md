@@ -620,3 +620,9 @@ existing pinned isolation policy. It only probes bounded visible relative
 JS/TS paths and uses confined no-follow reads. It does not expose candidate
 source bytes, follow non-relative specifiers, read configs or execute
 workspace code. The report is not an authorization or filesystem snapshot.
+
+The JS/TS dependency trail does not add an execution capability. It follows
+only single confined candidates pinned by the previous observation, keeps
+the same inspected parser identity and checks the workspace and visited
+source bytes again before returning. It does not read package metadata,
+infer alias targets or load project configuration.

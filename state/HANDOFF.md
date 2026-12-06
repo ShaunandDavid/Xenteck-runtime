@@ -424,3 +424,7 @@ Exact console push 47609167883 passed five jobs and all ten hosted Chromium case
 ### Pinned JS/TS relative imports
 
 Exact CLI audit 47610801322 passed all five jobs, with native PostgreSQL and verified browser/recovery artifacts 15971616104 and 15971985276. The new operator JS/TS command inspects literal relative candidate paths and digests for one pinned source; three focused host cases passed, with the added real parser case gated in the existing hosted sandbox step.
+
+### Bounded dependency trail
+
+Exact single-file import review CI 47612657618 passed all five jobs, nine sandbox parser cases and mixed-language navigation, with exact browser/recovery artifacts 15971649021 and 15972650675. The new CLI follows single pinned relative candidates, distinguishes limit omissions and cycles, and rechecks visited sources. Three focused trail cases passed locally. Verify the next hosted enrolled parser trail case.

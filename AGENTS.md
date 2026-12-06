@@ -259,3 +259,5 @@ The web audit reader requires explicit View or Continue. Scope the cursor and ro
 Keep the foreground task audit CLI read-only. Require the exact task and original workspace, reject unselected or remote stores, bind each page to that workspace, and never interpret output cursors as approval or authority.
 
 Keep JS/TS candidate import review operator-only and digest-bound. Reuse the enrolled syntax-only parser, refuse links and workspace escape, and do not load package metadata, resolve aliases, execute code or treat candidates as module resolution.
+
+A JS/TS dependency trail must keep the original workspace and enrolled parser identity for the whole traversal. Follow only single unblocked candidate pins, recheck visited source bytes before returning and preserve explicit omissions at the depth/file budget.

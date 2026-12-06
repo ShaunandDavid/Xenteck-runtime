@@ -764,3 +764,12 @@ rather than applying TypeScript or bundler precedence, following package
 metadata or running workspace code. Report candidates and digests, not
 excerpts or authority. Mark the report partial when one of its budgets is
 hit; distinguish a blocked candidate from an absent file.
+
+### Recheck a bounded JS/TS trail before showing it
+
+Reuse the verified single-file syntax reader with the same enrolled parser
+identity across the traversal. Inspect breadth-first, count the root in
+the file budget, and de-duplicate paths by their exact digest. Follow only
+single unblocked candidates. Recheck each visited source before reporting;
+record explicit budget omissions and graph cycles without claiming a
+complete or resolver-ordered graph.

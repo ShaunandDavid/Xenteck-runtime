@@ -73,6 +73,12 @@ def main(argv=None):
     js_deps.add_argument("path")
     js_deps.add_argument("--enrollment", required=True)
     js_deps.add_argument("--sha256", required=True, help="Exact source digest")
+    js_trail = commands.add_parser("js-dependency-trail", help="Trace a bounded trail of pinned local JS/TS candidates")
+    js_trail.add_argument("path")
+    js_trail.add_argument("--enrollment", required=True)
+    js_trail.add_argument("--sha256", required=True, help="Exact starting source digest")
+    js_trail.add_argument("--depth", type=int, choices=(1, 2, 3), required=True)
+    js_trail.add_argument("--max-files", type=int, choices=range(1, 7), default=4)
     guidance = commands.add_parser("guidance", help="Preview the bounded AGENTS.md context for one directory")
     guidance.add_argument("--directory", default=".")
     args = parser.parse_args(argv)
@@ -114,6 +120,10 @@ def main(argv=None):
         elif args.command == "js-dependencies":
             from .js_dependencies import dependencies
             result = asyncio.run(dependencies(workspace, args.path, args.enrollment, args.sha256))
+        elif args.command == "js-dependency-trail":
+            from .js_dependencies import dependency_trail
+            result = asyncio.run(dependency_trail(workspace, args.path, args.enrollment, args.sha256,
+                                                  args.depth, args.max_files))
         elif args.command == "vector-bind":
             from .source_vectors import bind
             result = asyncio.run(bind(workspace, args.path, args.number))
