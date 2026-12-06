@@ -859,3 +859,9 @@ nonregular and multiply linked files. An optional sidecar seen with
 zero links is not accepted as a file: it is observed again at the
 same path with a fixed attempt limit. The main database does not
 get that exception.
+
+Workflow handoff inspection uses an existing operator-owned private
+SQLite store with read-only queries and binds graph and node to their
+original directories. It only compares the bounded direct input set.
+Artifact bodies, absolute paths and task identifiers are not reported.
+A match is not permission to seed, resume or execute.

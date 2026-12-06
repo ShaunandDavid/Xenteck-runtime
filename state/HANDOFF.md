@@ -548,3 +548,7 @@ Exact push 47680424626 passed all five hosted jobs, including four provider limi
 ### SQLite recurrence sidecar cleanup
 
 Exact push 47682733172 passed four native PostgreSQL snapshot cases and four SQLite cases in the general suite, but that suite failed a concurrent recurrence client at its private-file guard. The browser artifact was 16000784874; general post-test artifacts were not created. Native sampling observed a private zero-link WAL inode during close. The deterministic pre-fix failure now passes with bounded re-observation; unsafe replacements and the main database still fail as before. Verify the new recurrence witness and both retained snapshot witnesses.
+
+### Read-only workflow handoff inspection
+
+Exact push 47684768246 passed all five jobs, including nine recurrence and both four-case terminal snapshots. Metadata/browser/restart: 16003001804/16002845220/16003127083. The new SQLite CLI verifies one original node before and after staging and returns input names, size, digest, and matching observations only. It refuses stale rows and replaced directories and does not run anything. Verify its hosted CLI witness.

@@ -1030,3 +1030,11 @@ inode after its link count fell to zero. Retry only that observation
 at the current optional path, at most three total observations.
 Reapply all checks to a replacement; keep the main database check
 strict. Do not change SQLite scheduling or introduce an outer lock.
+
+### Inspect workflow handoffs without reopening the coordinator
+
+Use a private SQLite store and one exact graph/node identity. Read only
+direct predecessor artifact records and compare them against the
+original confined inputs directory. Independently reobserve the saved
+rows and staged bytes, then return only metadata. Do not invoke the
+worker’s repair or write operations, or infer authorization.

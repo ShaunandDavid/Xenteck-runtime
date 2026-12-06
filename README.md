@@ -98,6 +98,10 @@ terminal refresh reads a bounded audit window, not the full task history.
 For local scheduled work, the [operator-ticked recurrence fixture](docs/QUEUE.md#operator-ticked-recurrence-fixture-only)
 keeps a private SQLite store and deduplicates concurrent ticks.
 
+To diagnose a workflow without resuming it, [inspect a node’s input
+handoff](docs/WORKFLOWS.md#inspect-a-workflow-input-handoff) against saved
+predecessor artifacts.
+
 ## Capability comparison
 
 The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.

@@ -486,3 +486,11 @@ only one due slot. The private-file guard rechecks an optional
 SQLite sidecar if it is already unlinked at the moment its metadata
 is sampled. An unsafe replacement or repeated instability still
 refuses startup. No general scheduler or job execution scope was added.
+
+### Read-only workflow handoff inspection
+
+**Fixture-tested on SQLite:** the operator can compare one selected
+node’s staged inputs against the exact saved direct predecessor
+artifacts without starting a worker. Reports digests, sizes and
+matched/absent observations; refuses inconsistent or replaced inputs
+and emits no artifact text. No live integration or cross-host import.

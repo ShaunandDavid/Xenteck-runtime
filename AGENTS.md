@@ -402,3 +402,8 @@ Private SQLite recurrence may recheck an observed unlink only for a
 private regular optional sidecar. Keep retries bounded; do not accept
 a multiply linked, public, foreign-owned or nonregular replacement,
 or relax the main database check.
+
+Workflow handoff inspection is read-only SQL and descriptor-bound
+workspace inspection. Select one exact graph and node; verify private
+store, original scope and exact predecessor bytes. Return metadata
+only. Never seed, repair, retry or authorize a job from this view.

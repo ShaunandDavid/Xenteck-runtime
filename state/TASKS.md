@@ -628,3 +628,11 @@ file guard. Native sampling observed a disappearing private WAL;
 deterministically exercise the zero-link observation and keep every
 unsafe replacement refused. Verify the original real two-client race
 and both retained database snapshot witnesses in hosted CI.
+
+### Inspect one saved workflow handoff without running it
+
+Exact push 47684768246 passed all hosted jobs with the recurrence
+repair and both terminal snapshot witnesses. Add a standalone,
+read-only CLI for one private SQLite node handoff. Compare exact
+direct predecessor bytes, report bounded metadata, refuse drift,
+and exercise the real inspection before and after staging.

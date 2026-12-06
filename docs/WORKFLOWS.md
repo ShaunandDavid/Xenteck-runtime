@@ -195,3 +195,24 @@ markers or guess the missing outcome of a dispatch. An empty view
 doesn't establish that no tools ran. **Continue audit** remains the
 deliberate way to read newer events. Opening a fresh audit, switching
 tasks, or locking the console clears the filter.
+
+### Inspect a workflow input handoff
+
+```sh
+xenteck workflow-handoff WORKFLOW_ID NODE_LABEL \
+  --db /private/workflow.sqlite --workspaces /private/workflows
+```
+
+Run this against the original absolute workflow root and existing
+private SQLite store. The command reports the direct predecessors’
+recorded states, whether the receiving node has a saved staging
+record, and each expected input’s name, size, digest and observed
+presence. An absent input may be normal before the first worker
+stages it; a missing input after staging is recorded fails the check.
+Changed, linked, unexpected, or replaced inputs are refused.
+
+This is a point-in-time comparison, not live worker status or
+permission to run. It does not return artifact text, seed files,
+change the workflow, approve anything or contact a service. Do not
+use the check as a lock against concurrent writers. PostgreSQL is not
+accepted by this standalone inspection command.

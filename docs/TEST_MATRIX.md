@@ -1360,3 +1360,14 @@ regression of that condition failed on the old guard and passes with
 the bounded recheck. Controls cover persistent churn, public/linked
 replacements, and no retry for the main database. CI also requires the
 actual two-client, one-slot, separate-worker witness.
+
+**Hosted recurrence repair and terminal snapshots:** exact push
+47684768246 passed all five jobs. Test 146193704895 ran nine recurrence
+and four SQLite snapshot cases; PostgreSQL 146193704845 ran four native
+snapshot cases. Metadata/browser/restart: 16003001804/16002845220/16003127083.
+
+**Workflow handoff CLI:** five SQLite cases cover real approved
+predecessor outputs, absent-before-staging and exact-after-staging,
+changed/missing/unknown or linked files, foreign/copied scope, unprivate
+store, and late stored or directory changes. A dedicated hosted
+witness checks that inspection did not seed or run a node.

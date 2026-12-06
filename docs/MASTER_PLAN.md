@@ -548,3 +548,7 @@ Fetch the selected workspace task summary and latest forty audit rows without op
 ### Keep SQLite recurrence startup stable during sidecar cleanup
 
 Bound the same-path recheck for a private optional SQLite sidecar observed while already unlinked. Keep all replacement checks and the main database rule intact. Prove one recurring slot with independent clients and a separate worker, without widening scheduling authority.
+
+### Inspect saved workflow input handoffs without execution
+
+Provide one standalone read-only SQLite operator view that binds a workflow and node to their original directories. Reconcile staged input bytes against exact direct predecessor artifacts and report bounded metadata only. The view never seeds, resumes, or authorizes a worker.
