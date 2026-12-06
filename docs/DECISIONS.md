@@ -790,3 +790,11 @@ explicit probe mode, validate the published loopback binding and bracket an
 anonymous health request with matched service observations; report receipt of
 the expected authentication challenge separately from runtime health. Do not
 open a new anonymous route or reuse the operator credential.
+
+### Share selected Git review history without copying original history
+
+Represent the approved selection as a disconnected two-commit Git bundle:
+one root with the selected old bytes and a child with the reviewed new
+bytes. Reopen in a new empty Git store, compare every indexed object to
+the reachable graph and check the exact trees and file bytes. This preserves
+a useful diff while omitting unselected project history and write authority.

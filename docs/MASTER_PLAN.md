@@ -436,3 +436,7 @@ Inspect a single visible anchor and its destination against two independently se
 ### Disposable Compose gateway reachability
 
 Keep deployment health metadata independent of gateway reachability. Explicitly select the exact published loopback port and distinguish a reachable authentication challenge from unbound, unhealthy, changed or unreachable state. No credential or deployment mutation.
+
+### Transfer exact selected code review history privately
+
+Allow one explicitly pinned review to be exported as a self-contained disconnected Git bundle. Verify only the selected baseline and reviewed replacement in a new empty Git store before no-overwrite publication. Do not import project history or write to its index, refs or worktree.

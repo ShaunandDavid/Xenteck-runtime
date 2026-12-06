@@ -1005,3 +1005,12 @@ binding refusal, restart/recreation and socket drift, redirects/wrong results,
 closed socket, and CLI failure). Existing status tests cover unchanged default
 behavior. The hosted Compose smoke also checks real port binding and anonymous
 challenge before/after recreation, plus absent-project and wrong-port refusal.
+
+## Disconnected Git review transfer
+
+Six focused cases use disposable Git and actual operator export. A separate
+Git consumer imports the bundle without any original object and verifies
+only the selected before/after trees, two changed files, private mode and
+untouched source checkout/index/refs. Stale review, late source change,
+packed-byte drift, incompatible paths, an unsafe directory and publication
+collision are refused. Repeated exports preserve both snapshot commit IDs.

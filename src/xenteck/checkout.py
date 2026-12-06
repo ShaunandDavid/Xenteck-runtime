@@ -436,6 +436,9 @@ def main(argv=None):
     material = commands.add_parser("materialize", help="Publish an approved review in a new candidate folder")
     material.add_argument("artifact")
     material.add_argument("--approve", required=True, metavar="BUNDLE_SHA256")
+    git_bundle = commands.add_parser("export-git-bundle", help="Export disconnected Git history for selected reviewed files")
+    git_bundle.add_argument("artifact")
+    git_bundle.add_argument("--expect", required=True, metavar="REVIEW_SHA256")
     apply_parser = commands.add_parser("apply")
     apply_parser.add_argument("--approve", required=True, metavar="PROPOSAL_SHA256")
     apply_parser.add_argument("path")
@@ -459,6 +462,9 @@ def main(argv=None):
                                              args.paths, args.image, args.timeout)
         elif args.command == "materialize":
             action = materialize(repo, args.artifact, args.destination, args.approve)
+        elif args.command == "export-git-bundle":
+            from .review_git_bundle import export_git_bundle
+            action = export_git_bundle(repo, args.artifact, args.destination, args.expect)
         elif args.command == "apply":
             action = apply(repo, args.destination, args.path, args.approve)
         else:

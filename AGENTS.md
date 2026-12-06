@@ -271,3 +271,9 @@ Keep the optional Compose gateway probe operator-only and fixture-only.
 Require the exact published IPv4 loopback port and recheck the same Docker
 service lifetimes around one anonymous health request. Never collect response
 bodies or credentials, follow a redirect, or infer authenticated readiness.
+
+Keep Git review bundle export private and explicitly tied to an exact
+source review. Include only the selected regular text before and after
+snapshots and verify the entire pack in a separate empty Git store. Do not
+copy original history, configure remotes, run hooks or change original Git
+state. The disconnected ref is not a branch to promote or deploy.

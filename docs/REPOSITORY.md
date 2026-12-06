@@ -147,6 +147,37 @@ Use its `workspace` with the [isolated Python test runner](SANDBOX.md). Include 
 
 Choose a new destination in an existing private operator directory. A running command stages the files privately, then publishes the `workspace/` in one rename; no existing destination is reused. A handled failure removes the incomplete directory. If the process or host stops uncleanly before publication, discard the unused directory manually or retry with another new path. Do not use an output without a completed `workspace/` and `candidate.json`, or claim crash-durable writes from the rename alone.
 
+## Transfer selected review history as a private Git bundle
+
+Use an already reviewed canonical JSON artifact and its exact SHA-256, with
+the same trusted original checkout still at its reviewed state. Choose a new
+absolute `.bundle` path in an existing operator-owned mode 0700 directory,
+outside the original checkout and any agent workspace:
+
+```bash
+uv run --locked python -m xenteck.checkout --source /path/to/reviewer-checkout \
+  --destination /path/to/private-reviews/selected.bundle export-git-bundle \
+  /path/to/private-reviews/approved.json --expect REVIEW_SHA256
+```
+
+The command produces a mode 0600, self-contained bundle with one ref,
+`refs/heads/review-snapshot`, and two synthetic commits: the selected baseline
+followed by its reviewed replacement. Unchanged selected files appear in
+both versions; unselected files, original history, original refs and Git
+configuration are not copied. Git reopens the bundle in a separate empty
+store; the command checks every packed object belongs to the snapshot
+history and verifies both file trees and exact selected bytes before
+publishing. It refuses stale reviews, unportable paths, Git control files
+and existing output. It does not run hooks, check out files, or use remotes.
+
+To inspect, verify the output's reported SHA-256 separately and fetch only
+the snapshot ref into a fresh private Git repository. Its two-commit diff
+is a review handoff, **not** a branch to merge, a ready-to-apply patch, a
+signature, or permission to execute the source. Export does not read
+unselected content or alter the original checkout, index or refs.
+Normal failure removes temporary stores; interrupted processes may leave
+them in the private parent for operator inspection and cleanup.
+
 ## Rehearse a real Git review against a disposable remote
 
 ```bash

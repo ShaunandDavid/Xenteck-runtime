@@ -642,3 +642,11 @@ changes route authentication. It rejects redirected or mismatched responses
 and retains no response bodies, Docker logs, container IDs, or local socket
 details. A matching response is not endpoint authentication or production
 deployment authority.
+
+Git review export publishes one private, non-overwriting bundle after
+reconstructing the exact pinned review against the selected original state.
+Its root and child contain only the approved selection; Git independently
+reopens and checks all packed objects, paths and bytes in an empty private
+store. It copies no refs, config, remotes or originals' commit objects and
+does not run hooks or check out content. Bundles contain private before/after
+source and must not leave operator storage without deliberate review.

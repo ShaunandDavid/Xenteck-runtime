@@ -362,3 +362,15 @@ Optional `compose-status --probe-port` now checks the selected disposable
 gateway binding and lifetimes around one anonymous request; the authenticated
 API is unchanged. Twelve focused Compose observer tests passed locally. Verify
 the real gateway and both refusal controls in the exact hosted Compose smoke.
+
+### Private Git review transfer
+
+Exact Compose checkpoint 47618568895 passed all five jobs, real anonymous
+gateway checks before/after recreation, and absent/wrong-port controls.
+Exact browser and recovery artifacts: 15974142898 and 15974288182.
+
+The operator can export an exact selected review as a standalone two-commit
+Git bundle. A separate Git consumer reopens both trees without the original
+history. Six focused cases cover successful transfer and deliberate refusal;
+verify them on the exact hosted checkpoint. Branch promotion and application
+to an existing checkout remain separate unsatisfied capabilities.

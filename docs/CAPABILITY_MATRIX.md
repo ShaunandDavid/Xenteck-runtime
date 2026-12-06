@@ -271,3 +271,11 @@ installation.
   healthy-but-unreachable and unexpected responses from the exact auth
   challenge without collecting response data or changing route authentication.
   Real Compose qualification awaits hosted CI. No remote deployment access.
+
+- **Integration-tested disposable Compose gateway:** exact run 47618568895
+  passed all five jobs, seven new cases and the actual Compose before/after
+  recreation witness. Both absent-project and wrong-port controls refused.
+- **Integration-tested locally: portable Git review bundle.** A separate
+  Git consumer reopens exact selected before/after bytes in two disconnected
+  commits, without original Git objects, refs, remotes or workspace mutation.
+  Hosted evidence pending. Not branch promotion or multi-file source apply.
