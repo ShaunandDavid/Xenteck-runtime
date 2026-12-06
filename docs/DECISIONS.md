@@ -876,3 +876,11 @@ the hash or invalidate existing pins. Use matching explicit CLI
 arguments and compare preview outputs across independent processes.
 Only print the success witness after all cases pass without a
 subtest swallowing a failure.
+
+### Filter the audit view without reconstructing tool outcomes
+
+Use only the already loaded selected task's bounded audit window and
+closed notice schema. A marker may be the only part of an attempt in
+the window. Render dispatch and result separately rather than pairing
+by tool name. Reject extra fields and unknown states, hide declaration
+names, and reuse the existing continuation and lock clearing paths.

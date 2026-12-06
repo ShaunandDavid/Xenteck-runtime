@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {reasons,workflowProgress} from './workflow-progress.mjs';
+import {toolActivity} from './tool-activity.mjs';
 import './styles.css';
 
 const STARTER=JSON.stringify([
@@ -17,6 +18,20 @@ const taskName=state=>state?.toLowerCase().replaceAll('_',' ')||'unknown';
 function Badge({state}) {
   const tone=state==='COMPLETE'?'green':state==='WAITING_APPROVAL'||state==='WAITING'?'amber':state==='FAILED'||state==='BLOCKED'?'red':'quiet';
   return <span className={'badge '+tone}><i aria-hidden="true" />{taskName(state)}</span>;
+}
+
+function ToolActivity({events}){
+  const {markers,invalid}=toolActivity(events);
+  return <section aria-label="Observed tool activity">
+    <p className="muted">Only markers in the loaded audit window are shown. A dispatch marker alone does not establish a result.</p>
+    {!markers.length&&<p>No valid tool activity markers in this audit window.</p>}
+    {!!invalid&&<p className="muted">Unrecognized tool activity markers were hidden.</p>}
+    {!!markers.length&&<ol className="tool-markers">
+      {markers.map(marker=><li key={marker.seq}>
+        <span className="muted">#{marker.seq}</span>{' '}<code>{marker.tool}</code>{' · '}{marker.state}
+      </li>)}
+    </ol>}
+  </section>;
 }
 
 function ConsoleJump({taskMode,prompt,plan,historyInput,historyHeading,inspector}){
@@ -68,6 +83,7 @@ function App(){
   const [audit,setAudit]=useState([]);
   const [auditTitle,setAuditTitle]=useState('');
   const [auditRead,setAuditRead]=useState(null);
+  const [showToolActivity,setShowToolActivity]=useState(false);
   const taskAudit=useRef(null);
   const workflowRead=useRef(null);
   const [progress,setProgress]=useState(null);
@@ -110,6 +126,7 @@ function App(){
   function clearAudit(){
     abortAudit();
     setAudit([]);setAuditTitle('');setAuditRead(null);
+    setShowToolActivity(false);
   }
   function abortWorkflowProgress(){
     const previous=workflowRead.current;
@@ -429,7 +446,10 @@ function App(){
           {auditTitle&&<section className="panel audit" aria-label={auditTitle}><p className="eyebrow">EVENT LEDGER</p><h2>{auditTitle}</h2>
             {auditRead&&<p className="muted" role="status">{auditRead.message}</p>}
             {!audit.length&&!auditRead&&<p className="muted">No audit events returned.</p>}
-            {audit.map(event=><details key={event.seq}><summary><span>#{event.seq}</span> {event.kind}</summary>
+            {auditRead&&<button type="button" aria-pressed={showToolActivity}
+              onClick={()=>setShowToolActivity(value=>!value)}>Tool activity only</button>}
+            {auditRead&&showToolActivity?<ToolActivity events={audit}/>:audit.map(event=><details key={event.seq}>
+              <summary><span>#{event.seq}</span> {event.kind}</summary>
               <pre>{JSON.stringify(event.payload,null,2)}</pre></details>)}</section>}
         </div>
       </div>

@@ -306,3 +306,6 @@ into one private review without modifying either candidate or the source checkou
 
 The [two-review test rehearsal](docs/REPOSITORY.md#test-the-combined-review)
 checks whether the combined candidate fixes failures that neither review fixes alone.
+
+In the web console, open **View task audit**, then **Tool activity only**
+to see recorded dispatches and results without opening raw event details.

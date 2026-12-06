@@ -473,3 +473,14 @@ paths now receive the same explicit flag and local tests compare all
 three independently computed pins. Remove the misleading witness
 after recorded subtest failures. Approval, snapshot format, and
 runtime authority remain unchanged. Verify the corrected hosted run.
+
+### Read tool activity in the task console
+
+Corrected composed-review run 47643256206 passed all five jobs and
+actual real-Docker controls and combined pass. Retained evidence
+includes native PostgreSQL, Chromium, Compose and exact artifacts.
+
+Added **Tool activity only** under the existing selected task audit.
+The filter makes no request, uses only validated loaded markers, and
+shows no raw payload or inferred completion. Confirm exact hosted
+Chromium alongside existing audit, review and recovery checks.

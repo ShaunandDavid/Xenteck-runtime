@@ -322,3 +322,8 @@ For test rehearsals crossing CLI processes, use the same explicit
 arguments in preview and execution and assert the independently
 recomputed snapshot before counting a container result. A failed case
 must never print a success witness.
+
+The console's tool activity filter uses only the selected task's already
+loaded audit window. Do not fetch, store or execute anything from the
+filter; validate exact markers, clear it with the audit, and never infer
+completion from a dispatch or from missing events.

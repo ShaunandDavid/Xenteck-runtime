@@ -185,3 +185,13 @@ committed attempt, not proof the handler entered or completed.
 `after_tool` commits with the actual recorded result. Waiting, denial
 and unresolved recovery cannot produce a false completion. The
 ordinary no-replay policy and exact workflow catalog checks still apply.
+
+For an explicitly selected task, the web console's **View task audit**
+panel has a **Tool activity only** filter. It renders validated markers
+from the already loaded audit window with labels for committed dispatch,
+recorded success, or recorded error. It makes no additional request,
+doesn't display declaration names or raw details, and doesn't pair
+markers or guess the missing outcome of a dispatch. An empty view
+doesn't establish that no tools ran. **Continue audit** remains the
+deliberate way to read newer events. Opening a fresh audit, switching
+tasks, or locking the console clears the filter.

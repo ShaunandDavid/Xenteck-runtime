@@ -721,3 +721,13 @@ The test runner receives an independently selected exact approved
 snapshot for each candidate. Reusing a control's snapshot on the
 combined candidate fails before backend access. Composition, candidate
 materialization, and preview remain separate from execution authority.
+
+### Console tool activity filter
+
+A read-only presentation of already loaded task audit records, not a
+new endpoint or a change to the raw audit API. Validate the exact closed
+marker schema and omit names of declarations, output bodies, arguments,
+challenge material and identifiers beyond the audit position. Malformed
+markers produce only a fixed notice. Selection, refresh and lock clear
+this view with the existing audit state. No background requests, browser
+storage, model context or implicit action.

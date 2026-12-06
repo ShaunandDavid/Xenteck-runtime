@@ -337,3 +337,9 @@ installation.
   pins; a control's approved snapshot cannot run the composition.
   Hosted Docker qualification is required for both control failures and
   the combined pass. No change to the runtime test authority.
+
+- **Browser-tested locally: tool activity audit filter.** The authenticated
+  task console filters already loaded audit rows to validated dispatch
+  and result markers, without fetching again, showing raw details or
+  inferring outcomes. Continued reads, selection and lock retain their
+  existing boundaries. No new endpoint or replay capability.

@@ -476,3 +476,7 @@ Exact composition push 47639811783 passed five jobs with four actual Git cases. 
 ### Verify the composed snapshot handoff across processes
 
 Exact 47641761152 passed four jobs; sandbox rejected all new controls before Docker because the fixture used a different numeric encoding for timeout than the CLI. Ignore success text emitted after failed unittest subtests. Both preview and runner now receive the same explicit CLI timeout; local regression compares exact snapshot output from each process. Verify the corrected sandbox and real two-failure/one-pass witness.
+
+### Read recorded tool activity in the selected task audit
+
+Corrected exact push 47643256206 passed all five jobs. Real Docker confirmed the composed candidate passed both tests after each one-review control failed in the expected way. Exact metadata/browser/restart: 15984893977/15985051458/15985331798. Next console candidate filters existing authenticated audit markers without a new request or raw payload display. Local Vite and 13 Chromium cases passed; verify exact hosted console and retained backend evidence.

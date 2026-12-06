@@ -116,3 +116,62 @@ test('an expired audit session relocks the console and clears visible history',a
   await openTask(page,key);
   await expect(continueAudit(page)).toHaveCount(0);
 });
+
+test('tool activity shows only validated markers in the selected audit window',async({page,request})=>{
+  const key=await task(request), second=await task(request);
+  const requests=[], allRequests=[];
+  page.on('request',item=>{allRequests.push(item);if(item.url().endsWith('/events'))requests.push(item);});
+  const event=(seq,kind,payload)=>`id: ${seq}\nevent: audit\ndata: ${JSON.stringify({seq,kind,payload})}\n\n`;
+  const notice=(seq,payload)=>event(seq,'tool_hook_notice',payload);
+  const button=page.getByRole('button',{name:'Tool activity only'});
+  const activity=page.getByRole('region',{name:'Observed tool activity'});
+  await page.route('**'+auditURL(key),route=>route.fulfill({contentType:'text/event-stream',body:
+    event(1,'tool_pending',{secret:'fixture protected payload'})+
+    notice(2,{name:'private_label',phase:'before_tool',tool:'file.write'})+
+    notice(3,{name:'result_only',phase:'after_tool',tool:'file.read',status:'ok'})+
+    notice(4,{name:'error_only',phase:'after_tool',tool:'file.line',status:'error'})+
+    notice(5,{name:'bad_payload',phase:'after_tool',tool:'file.write',status:'ok',output:'fixture hidden detail'})+
+    notice(6,{name:'bad_tool',phase:'before_tool',tool:'../../unexpected'})
+  }),{times:1});
+
+  await page.goto('/console/');
+  await unlock(page);
+  await openTask(page,key);
+  await expect(button).toHaveCount(0);
+  expect(requests).toHaveLength(0);
+  await openAudit(page).click();
+  await expect(status(page)).toHaveText('Audit read finished.');
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  const beforeToggle=allRequests.length;
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  await expect(activity.getByRole('listitem')).toHaveText([
+    '#2 file.write · Dispatch recorded','#3 file.read · Result recorded: OK','#4 file.line · Result recorded: error',
+  ]);
+  await expect(activity).toContainText('A dispatch marker alone does not establish a result.');
+  await expect(activity).toContainText('Unrecognized tool activity markers were hidden.');
+  for(const privateText of ['private_label','fixture protected payload','fixture hidden detail','../../unexpected']){
+    await expect(page.getByText(privateText,{exact:false})).toHaveCount(0);
+  }
+  expect(requests).toHaveLength(1);
+  expect(allRequests).toHaveLength(beforeToggle);
+
+  await page.route('**'+auditURL(key),route=>route.fulfill({contentType:'text/event-stream',
+    body:notice(7,{name:'continued_result',phase:'after_tool',tool:'file.write',status:'ok'})
+  }),{times:1});
+  await continueAudit(page).click();
+  await expect(activity.getByRole('listitem').last()).toHaveText('#7 file.write · Result recorded: OK');
+  expect(await requests[1].headerValue('Last-Event-ID')).toBe('6');
+  await openTask(page,second);
+  await expect(activity).toHaveCount(0);
+  await expect(button).toHaveCount(0);
+  await openAudit(page).click();
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  await button.click();
+  await expect(activity).toContainText('No valid tool activity markers in this audit window.');
+  await page.getByRole('button',{name:'Lock console'}).click();
+  await expect(activity).toHaveCount(0);
+  expect(requests).toHaveLength(3);
+  expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length])).toEqual([0,0]);
+  console.log('Chromium filtered explicit task audit markers without new requests, payloads, or inferred completion');
+});

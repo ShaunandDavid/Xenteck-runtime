@@ -64,3 +64,5 @@ footer{padding:4px 1px}
 .console-jump[open] .actions{margin:6px 0 12px}
 h2[tabindex="-1"]:focus{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
 h2.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-size:.69rem;margin-bottom:7px}
+.tool-markers{padding-left:1.35rem;overflow-wrap:anywhere}
+.tool-markers li{border-bottom:1px solid var(--line);padding:.4rem 0}

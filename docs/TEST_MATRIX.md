@@ -1121,3 +1121,17 @@ success text emitted after a failing subtest was not evidence.
 The corrected test uses the same explicit CLI timeout on both sides
 and compares all three snapshots locally without Docker. Actual
 container results remain pending on the corrected commit.
+
+**Composed-review Docker correction:** exact push 47643256206 at
+`57340a3` passed all five jobs. Actual sandbox job 146062239467
+ran both independent controls, observed the complementary failures,
+and passed two tests on the composition, with cleanup. The older
+exact-candidate Docker witness also passed. Metadata/browser/restart
+artifacts: 15984893977, 15985051458, 15985331798.
+
+**Tool activity console filter:** a Chromium case injects exact and
+malformed SSE markers into one selected authenticated task audit. It
+checks separate dispatch/result labels, no extra requests, no raw
+details, scope and lock clearing, no storage, and explicit continuation
+with the last accepted ID. Browser fixture only; no physical device or
+live service acceptance.
