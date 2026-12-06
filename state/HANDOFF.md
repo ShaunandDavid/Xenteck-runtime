@@ -440,3 +440,7 @@ Exact static link review run 47616592359 passed five checks, both real Chromium 
 ### Disconnected Git review transfer
 
 Exact Compose run 47618568895 passed all five checks and seven actual gateway cases. Real Compose confirmed the anonymous challenge before/after recreation and refused an absent project and wrong port. Browser and recovery artifacts: 15974142898/15974288182. The next candidate adds a private Git handoff for the reviewed selection only. Separate Git independently fetched and rechecked both commits; six focused transfer cases passed locally. Verify that exact hosted witness before advancing.
+
+### Responsive workflow progress
+
+Exact private Git export run 47620721258 passed all five checks and six Git transfer cases with real separate-reader evidence. Browser and recovery artifacts: 15975810366/15975038987. The new console view requests one redacted workflow snapshot explicitly, reuses the original workspace/store projection and drops stale responses. Verify both hosted Chromium cases and the SQLite and native PostgreSQL API controls.

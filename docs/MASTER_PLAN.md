@@ -440,3 +440,7 @@ Keep deployment health metadata independent of gateway reachability. Explicitly 
 ### Transfer exact selected code review history privately
 
 Allow one explicitly pinned review to be exported as a self-contained disconnected Git bundle. Verify only the selected baseline and reviewed replacement in a new empty Git store before no-overwrite publication. Do not import project history or write to its index, refs or worktree.
+
+### Explicit workflow progress in the operator console
+
+Show blocked, eligible or paused node reasons in the responsive authenticated console from the same read-only bound projection as the workflow CLI. Require a deliberate inspection, clear on refresh, workflow change or lock, and keep it separate from execution, approvals and delivery of audit bodies.

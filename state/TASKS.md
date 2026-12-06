@@ -374,3 +374,14 @@ Git bundle. A separate Git consumer reopens both trees without the original
 history. Six focused cases cover successful transfer and deliberate refusal;
 verify them on the exact hosted checkpoint. Branch promotion and application
 to an existing checkout remain separate unsatisfied capabilities.
+
+### Responsive workflow progress
+
+Exact Git review bundle run 47620721258 passed all five jobs, six real transfer
+cases and retained Compose gateway evidence. Browser and recovery artifacts:
+15975810366 and 15975038987.
+
+The console now explains one selected workflow's progress without running it,
+using the same redacted snapshot as the CLI. Confirm both actual Chromium
+cases, SQLite and native PostgreSQL API checks and existing recovery on the
+exact hosted checkpoint.

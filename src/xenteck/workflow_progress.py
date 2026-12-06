@@ -105,8 +105,11 @@ def progress(key, workspaces, *, db_path=None, postgres_dsn=None, clock=time):
     now = clock()
     rows = (_postgres(key, binding, now, postgres_dsn) if db_path is None
             else _sqlite(db_path, root, key, binding, now))
-    if not rows:
-        raise ValueError("workflow not found in the selected workspace and store")
+    try:
+        if not rows or Workspace(root / key).identity() != binding:
+            raise ValueError
+    except (OSError, ValueError, RuntimeError):
+        raise ValueError("workflow not found in the selected workspace and store") from None
     first = rows[0]
     due, parallel, cancelled = first["due"], first["max_parallel"], first["cancelled"]
     if (len(rows) > 400 or type(due) not in (int, float) or not 0 <= due < 253402300800

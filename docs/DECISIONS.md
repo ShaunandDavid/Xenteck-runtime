@@ -798,3 +798,10 @@ one root with the selected old bytes and a child with the reviewed new
 bytes. Reopen in a new empty Git store, compare every indexed object to
 the reachable graph and check the exact trees and file bytes. This preserves
 a useful diff while omitting unselected project history and write authority.
+
+### Expose the same read-only workflow explanation on mobile-width web
+
+Use the existing bounded CLI projection through an authenticated GET tied to
+the server's configured original graph root and store. Keep scheduling and
+authorization separate; the web client requests progress explicitly, does
+not poll it, and drops the snapshot when its scope changes.

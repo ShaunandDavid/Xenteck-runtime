@@ -1014,3 +1014,13 @@ only the selected before/after trees, two changed files, private mode and
 untouched source checkout/index/refs. Stale review, late source change,
 packed-byte drift, incompatible paths, an unsafe directory and publication
 collision are refused. Repeated exports preserve both snapshot commit IDs.
+
+## Responsive workflow progress
+
+SQLite API tests verify authentication, original identity, replacement and
+symlink refusal, redaction, and unchanged tasks and audit. The native
+PostgreSQL fixture independently checks the same API binding and no mutation.
+Two real Chromium cases check an actual pending approval and unmet dependency,
+no implicit progress requests, user refresh and reviewed mutation boundaries,
+discarding delayed results, malformed response refusal, and session expiry.
+Phone-width Chromium is not a physical mobile device test.

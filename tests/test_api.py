@@ -163,3 +163,62 @@ class WorkflowApiTests(unittest.TestCase):
             audit=client.get(route+"/nodes/part-a/events",headers=headers)
             self.assertTrue(any(e["kind"]=="approval" for e in audit.json()))
             self.assertEqual(client.post(route+"/cancel",headers=headers).json()["nodes"][1]["status"],"CANCELLED")
+
+    def test_workflow_progress_is_explicit_bound_read_only_and_redacted(self):
+        from xenteck.profiles import load_profiles
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            work, graphs = root/"work", root/"graphs"
+            work.mkdir()
+            graphs.mkdir()
+            db = root/"state.sqlite"
+            token = "private-workflow-progress-fixture-only"
+            headers = {"Authorization":"Bearer "+token}
+            profiles = load_profiles(Path(__file__).resolve().parents[1]/"examples/workflow-profiles.json")
+            client = TestClient(create_app(db, work, token, allowed_hosts=("testserver",),
+                                          workflow_root=graphs, workflow_profiles=profiles))
+            nodes = [
+                {"label":"part-a","prompt":"PRIVATE_PROGRESS_PROMPT","profile":"worker",
+                 "scopes":["files:write"],"output":"output.txt"},
+                {"label":"later","prompt":"PRIVATE_PROGRESS_DEPENDENT","profile":"summarizer",
+                 "depends_on":["part-a"]},
+            ]
+            created = client.post("/workflows", headers=headers, json={"nodes":nodes,"parallel":2})
+            self.assertEqual(created.status_code,201,created.text)
+            key = created.json()["id"]
+            workflow = f"/workflows/{key}"
+            route = workflow+"/progress"
+            self.assertEqual(client.get(route).status_code,401)
+            empty = TestClient(create_app(root/"empty.sqlite",work,token,allowed_hosts=("testserver",)))
+            self.assertEqual(empty.get(route,headers=headers).status_code,404)
+            self.assertEqual(client.get("/workflows/not-a-workflow/progress",headers=headers).status_code,404)
+            pre = client.get(route,headers=headers)
+            self.assertEqual(pre.headers["cache-control"],"no-store")
+            self.assertEqual({n["label"]:n["reason"] for n in pre.json()["nodes"]},
+                             {"later":"waiting_for_prerequisite","part-a":"eligible_on_next_valid_tick"})
+            self.assertEqual(client.post(workflow+"/run",headers=headers).json()["executed"]["status"],"WAITING")
+            state = client.get(workflow,headers=headers).json()
+            ledger = Ledger(db)
+            ids = [row["task_id"] for row in state["nodes"]]
+            events = {task_id:ledger.events(task_id) for task_id in ids}
+            marked = client.get(route,headers=headers)
+            self.assertEqual(marked.status_code,200)
+            data = marked.json()
+            self.assertEqual(set(data),{"mode","authorizes_execution","observed_at","due","max_parallel",
+                                       "active_nodes","cancelled","nodes"})
+            self.assertIs(data["authorizes_execution"],False)
+            self.assertEqual({n["label"]:n["reason"] for n in data["nodes"]},
+                             {"later":"waiting_for_prerequisite","part-a":"waiting_approval_state"})
+            for value in (*ids,key,token,"PRIVATE_PROGRESS","output.txt","operation"):
+                self.assertNotIn(value,marked.text)
+            self.assertEqual(client.get(workflow,headers=headers).json(),state)
+            self.assertEqual({task_id:ledger.events(task_id) for task_id in ids},events)
+
+            original = graphs/key
+            held = graphs/"held"
+            original.rename(held)
+            original.mkdir()
+            self.assertEqual(client.get(route,headers=headers).status_code,404)
+            original.rmdir()
+            original.symlink_to(held,target_is_directory=True)
+            self.assertEqual(client.get(route,headers=headers).status_code,404)

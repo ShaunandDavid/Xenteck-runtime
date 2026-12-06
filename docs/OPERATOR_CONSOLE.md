@@ -56,6 +56,23 @@ The [terminal cockpit History tab](TERMINAL.md#search-task-history) also support
 explicit task ID, profile and state filters over the same workspace-scoped query.
 Its cursor is local to that cockpit; it does not select or resume tasks.
 
+## Explain what a workflow is waiting for
+
+Open **Workflows**, select a saved workflow, then choose **Explain progress**.
+The snapshot shows each node's recorded status through its scheduling reason
+and lists prerequisite states. It distinguishes a dependency wait, an
+approval pause, a future due time, at-capacity work, and a node eligible on
+the next valid tick. Eligibility does not promise the worker will select it
+or that a fresh policy or approval check will pass.
+
+The authenticated `GET /workflows/{id}/progress` uses the same bounded
+workspace-bound projection as the [workflow CLI](WORKFLOWS.md#explain-what-a-saved-workflow-is-waiting-for)
+and does not accept a different workspace or database. The snapshot omits
+task identifiers, prompts, file names, audit bodies and approval data. It does
+not run, resume, or approve anything and is not polled. Refresh, switching
+workflows or tabs, and locking clear the snapshot; choose **Explain progress**
+again to read current state. There is no browser persistence.
+
 ## Jump to a section
 
 While unlocked, open **Jump to section** beneath the tabs. With a keyboard,

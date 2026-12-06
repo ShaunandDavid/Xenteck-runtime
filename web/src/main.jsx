@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import {reasons,workflowProgress} from './workflow-progress.mjs';
 import './styles.css';
 
 const STARTER=JSON.stringify([
@@ -68,6 +69,8 @@ function App(){
   const [auditTitle,setAuditTitle]=useState('');
   const [auditRead,setAuditRead]=useState(null);
   const taskAudit=useRef(null);
+  const workflowRead=useRef(null);
+  const [progress,setProgress]=useState(null);
   const [confirm,setConfirm]=useState('');
   const promptField=useRef(null), planField=useRef(null), historyInput=useRef(null);
   const historyHeading=useRef(null), inspectorHeading=useRef(null);
@@ -108,8 +111,16 @@ function App(){
     abortAudit();
     setAudit([]);setAuditTitle('');setAuditRead(null);
   }
+  function abortWorkflowProgress(){
+    const previous=workflowRead.current;
+    workflowRead.current=null;
+    previous?.controller?.abort();
+  }
+  function clearWorkflowProgress(){
+    abortWorkflowProgress();setProgress(null);
+  }
   function switchTab(next){
-    clearAudit();
+    clearAudit();clearWorkflowProgress();
     setTab(next);setSelection(null);setView(null);setConfirm('');
   }
   function historyPage(selected,cursor=''){
@@ -137,6 +148,7 @@ function App(){
     });
   }
   async function show(category,key,reset=true){
+    clearWorkflowProgress();
     if(reset)clearAudit();
     const value=await json(url(category,key));
     setSelection({category,key});setView(value);setConfirm('');
@@ -163,7 +175,26 @@ function App(){
     });
   }
   function act(endpoint,body){
-    void execute(async()=>{await json(endpoint,{method:'POST',body});await updateCurrent()});
+    void execute(async()=>{
+      clearWorkflowProgress();
+      await json(endpoint,{method:'POST',body});await updateCurrent();
+    });
+  }
+  async function readWorkflowProgress(){
+    if(!token||busy||selection?.category!=='workflows'||selection.key!==view?.id||workflowRead.current)return;
+    const request={controller:new AbortController(),key:selection.key};
+    workflowRead.current=request;
+    setProgress({reading:true,message:'Checking this workflow…'});
+    try{
+      const result=workflowProgress(await json(url('workflows',request.key)+'/progress',{signal:request.controller.signal}));
+      if(workflowRead.current===request)setProgress({data:result});
+    }catch(e){
+      if(workflowRead.current!==request)return;
+      if(e.status===401){logout();setError('Console locked. Unlock to continue.');}
+      else setProgress({message:'Could not check progress for this workflow.'});
+    }finally{
+      if(workflowRead.current===request)workflowRead.current=null;
+    }
   }
   function readNodeAudit(path,title){
     void execute(async()=>{
@@ -238,7 +269,7 @@ function App(){
   }
   useEffect(()=>{
     document.title='XenTeck · Operator Console';
-    return abortAudit;
+    return ()=>{abortAudit();abortWorkflowProgress();};
   },[]);
   function approval(card,endpoint,heading){
     if(!card)return null;
@@ -323,7 +354,7 @@ function App(){
             </form>}
             {(tab==='tasks'?(history?.items??items):workflows.items).map(item=><button key={item.id}
               className={'row '+(selection?.key===item.id?'current':'')} disabled={busy}
-              aria-label={tab==='tasks'?'Open task '+item.id:undefined}
+              aria-label={(tab==='tasks'?'Open task ':'Open workflow ')+item.id}
               onClick={()=>execute(()=>show(tab,item.id))}>
               <span className="history-label"><code>{short(item.id)}</code>
                 {tab==='tasks'&&history&&<>
@@ -365,7 +396,23 @@ function App(){
                     onClick={()=>act(url('workflows',view.id)+'/run')}>Run next node</button>
                   <button disabled={busy||view.cancelled||view.nodes.every(n=>FINAL.has(n.status))}
                     onClick={()=>act(url('workflows',view.id)+'/cancel')}>Cancel workflow</button>
+                  <button disabled={busy||progress?.reading} onClick={readWorkflowProgress}>Explain progress</button>
                 </div>
+                {progress&&<section className="node" aria-label="Workflow progress">
+                  <h3>Workflow progress</h3>
+                  {progress.message?<p className="muted" role="status">{progress.message}</p>:<>
+                    <p className="muted">Snapshot at {new Date(progress.data.observed_at*1000).toLocaleTimeString()}.
+                      {' '}{progress.data.active_nodes} active · {progress.data.max_parallel} slots.
+                      This check does not run or approve nodes.</p>
+                    {progress.data.nodes.some(node=>node.reason==='not_due')&&<p className="muted">
+                      Due {new Date(progress.data.due*1000).toLocaleString()}.</p>}
+                    <ul>{progress.data.nodes.map(node=><li key={node.label}>
+                      <strong>{node.label}</strong>: {reasons[node.reason]}
+                      {!!node.prerequisites.length&&<small className="wrap"> · Prerequisites:{' '}
+                        {node.prerequisites.map(parent=>parent.label+' ('+taskName(parent.status)+')').join(', ')}</small>}
+                    </li>)}</ul>
+                  </>}
+                </section>}
                 <div className="nodes">{view.nodes.map(n=>{
                   const base=url('workflows',view.id)+'/nodes/'+encodeURIComponent(n.label);
                   return <section className="node" key={n.label}><div className="headline">

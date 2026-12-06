@@ -281,6 +281,47 @@ class PostgresWorkflowTests(WorkflowContract,unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
 
+    def test_bound_workflow_progress_api_reads_native_postgres_without_mutation(self):
+        try:
+            from fastapi.testclient import TestClient
+            from xenteck.api import create_app
+        except ImportError:
+            self.skipTest("requires API test dependencies")
+        graph = self.build()
+        root = Path(self.temp.name)
+        work = root/"standalone"
+        work.mkdir()
+        token = "synthetic-postgres-progress-api-token"
+        client = TestClient(create_app(root/"must-not-create.sqlite",work,token,
+                                       allowed_hosts=("testserver",),postgres_dsn=self.progress_dsn,
+                                       workflow_root=graph.root,workflow_profiles=graph.profiles))
+        key = graph.create((
+            Node("first","PRIVATE_POSTGRES_EDIT",scopes=("files:write",), output="result.txt"),
+            Node("later","PRIVATE_POSTGRES_DEPENDENT",depends_on=("first",)),
+        ))
+        self.assertEqual(asyncio.run(graph.run_once(key)),{"label":"first","status":"WAITING"})
+        before = graph.inspect(key)
+        tasks = [node["task_id"] for node in before["nodes"]]
+        events = [self.ledger.events(task) for task in tasks]
+        route = f"/workflows/{key}/progress"
+        headers = {"Authorization":"Bearer "+token}
+        reply = client.get(route,headers=headers)
+        self.assertEqual(reply.status_code,200,reply.text)
+        self.assertEqual({row["label"]:row["reason"] for row in reply.json()["nodes"]},
+                         {"first":"waiting_approval_state","later":"waiting_for_prerequisite"})
+        self.assertNotIn("PRIVATE_POSTGRES",reply.text)
+        self.assertEqual(graph.inspect(key),before)
+        self.assertEqual([self.ledger.events(task) for task in tasks],events)
+        self.assertFalse((root/"must-not-create.sqlite").exists())
+        foreign = root/"foreign"
+        foreign.mkdir()
+        (foreign/key).mkdir()
+        other = TestClient(create_app(root/"never.sqlite",work,token,allowed_hosts=("testserver",),
+                                      postgres_dsn=self.progress_dsn,workflow_root=foreign,
+                                      workflow_profiles=graph.profiles))
+        self.assertEqual(other.get(route,headers=headers).status_code,404)
+        print("Native PostgreSQL workflow progress API preserved task history and refused a foreign graph root")
+
     def test_migration_reopens_without_losing_existing_tasks(self):
         # Construct an actual v1 PostgreSQL schema, insert a legacy ledger task, and upgrade it.
         import pgserver

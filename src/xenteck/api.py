@@ -3,6 +3,7 @@ import asyncio
 import hmac
 import json
 import os
+import sqlite3
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -18,6 +19,7 @@ from .state import State
 from .task_history import page as task_history_page
 from .workspace import Workspace
 from .workflow import Node, Workflow
+from .workflow_progress import progress as workflow_progress
 
 
 class Start(BaseModel):
@@ -246,6 +248,18 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
             if node["status"] in {"WAITING","COMPLETE","FAILED"}:
                 node["task"]=status(ledger,node["task_id"])
         return result
+
+    @app.get("/workflows/{key}/progress")
+    def inspect_workflow_progress(key: str):
+        if graph is None:
+            raise HTTPException(404, "workflows are not configured")
+        try:
+            return workflow_progress(key, graph.root, db_path=None if postgres_dsn else ledger.path,
+                                     postgres_dsn=postgres_dsn)
+        except ValueError:
+            raise HTTPException(404, "workflow progress not found") from None
+        except (OSError, sqlite3.Error, RuntimeError):
+            raise HTTPException(503, "workflow progress is unavailable") from None
 
     @app.post("/workflows/{key}/run")
     async def run_workflow(key: str):

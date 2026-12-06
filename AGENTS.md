@@ -277,3 +277,8 @@ source review. Include only the selected regular text before and after
 snapshots and verify the entire pack in a separate empty Git store. Do not
 copy original history, configure remotes, run hooks or change original Git
 state. The disconnected ref is not a branch to promote or deploy.
+
+Web workflow progress reads only the selected workflow in the authenticated
+server's original workspace. Request it only from Explain progress. Abort
+and clear it on refresh, scope change or lock, and keep it separate from
+task bodies, audit data, approvals and run/cancel actions.

@@ -279,3 +279,12 @@ installation.
   Git consumer reopens exact selected before/after bytes in two disconnected
   commits, without original Git objects, refs, remotes or workspace mutation.
   Hosted evidence pending. Not branch promotion or multi-file source apply.
+
+- **Integration-tested Git review export:** exact 47620721258 passed all five
+  jobs and six real Git transfer cases. A separate Git consumer verified
+  the two selected snapshots while source state stayed untouched.
+- **Integration-tested locally: explicit web workflow progress.** The
+  authenticated loopback operator sees a redacted, read-only explanation of
+  prerequisites, eligibility and approval pauses. Real phone-width Chromium
+  observes unchanged state and discards stale snapshots. Native PostgreSQL
+  API evidence awaits hosted CI. No authority or physical-device claim.

@@ -650,3 +650,9 @@ reopens and checks all packed objects, paths and bytes in an empty private
 store. It copies no refs, config, remotes or originals' commit objects and
 does not run hooks or check out content. Bundles contain private before/after
 source and must not leave operator storage without deliberate review.
+
+The console workflow progress GET uses only the configured store and exact
+original graph directory identity. Its no-store response is a bounded
+read-only projection without task IDs, prompts, approval or audit material.
+The web view starts only on explicit inspection and aborts and discards
+obsolete requests without storing them or altering scheduling state.
