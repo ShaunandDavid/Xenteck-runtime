@@ -86,3 +86,29 @@ denial evidence. Both controls preserve their pending source ledgers and check
 that running an already finished task does not replay a write. This is an
 in-process SQLite restore check, not the separate three-service-process API
 rehearsal or physical device acceptance.
+
+## Rehearse SSH locally before considering a remote host
+
+From a trusted Linux checkout with the system OpenSSH client:
+
+```sh
+uv run --locked --extra test-ssh xenteck ssh-rehearsal
+```
+
+The optional fixture starts a temporary **IPv4 loopback-only** AsyncSSH
+listener, generates synthetic Ed25519 host/client keys, and runs the system
+OpenSSH client without ambient SSH config, agent identities, or an external
+target. It allows only a fixed inert status response, with no shell or
+forwarding. Its negative cases exercise a mismatched pinned host key, the
+wrong client key, another request, an interactive shell request and forwarding.
+The fixture verifies listener closure, discards its private key directory,
+and prints only outcome flags.
+
+AsyncSSH 2.24.2 is an optional test dependency (EPL-2.0 or GPL-2.0-or-later,
+per its distribution metadata); base runtime dependencies are unchanged.
+Its import can emit a DSA deprecation warning from Cryptography even though
+this fixture generates and selects Ed25519 keys only. See the
+[AsyncSSH server documentation](https://asyncssh.readthedocs.io/en/stable/#server-examples)
+for the test peer's API. No system SSH configuration or daemon is changed.
+This validates a local SSH contract, not production human authentication,
+a vault, a remote shell or any DigitalOcean deployment.

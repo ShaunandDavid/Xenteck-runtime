@@ -245,3 +245,7 @@ changed or extra member silently, and never infer authorization from content.
 A recurrence poller may drive only the explicitly selected finite fixture
 schedule and its exact recorded job, never the whole queue or arbitrary
 prompts. Preserve the original authorization and skip stale lease replay.
+
+The SSH rehearsal must stay on synthetic keys and its own literal IPv4
+loopback listener. Do not accept live hosts, account credentials, shell or
+forwarding; do not change the host's SSH service or publish generated keys.

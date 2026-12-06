@@ -711,3 +711,11 @@ the workspace-wide worker claim. Match schedule, workspace, job and original
 tick event in the same transaction before starting work. Let the ordinary
 worker settlement logic record the result. Do not retry a stale single-attempt
 lease or use a poll command as fresh authority.
+
+### Exercise SSH without setting up a remote account
+
+Use the system OpenSSH client and a temporary loopback-only peer built with
+one locked, optional AsyncSSH test dependency. Check real protocol failures
+for both identities and non-status requests. This validates interoperability
+without changing system config, adding a standing key, or taking a remote
+target or arbitrary command as input.

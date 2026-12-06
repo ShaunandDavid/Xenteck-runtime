@@ -195,6 +195,9 @@ def main(argv=None):
     if argv and argv[0] == "dependency-rehearsal":
         from .dependency_rehearsal import main as dependency_rehearsal_main
         return dependency_rehearsal_main(argv[1:])
+    if argv and argv[0] == "ssh-rehearsal":
+        from .ssh_rehearsal import main as ssh_main
+        return ssh_main(argv[1:])
     if argv and argv[0] == "zipapp-rehearsal":
         from .zipapp_rehearsal import main as zipapp_main
         return zipapp_main(argv[1:])
@@ -217,7 +220,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-rehearsal, project-tests, release-evidence, skills, source, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
+        prog="xenteck", epilog="See also: ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-rehearsal, project-tests, release-evidence, skills, source, ssh-rehearsal, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

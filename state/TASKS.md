@@ -277,3 +277,9 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
   PostgreSQL race test is added. No arbitrary scheduled agents or daemon
   registration. Exact prior handoff CI 47597333441 passed all five jobs
   including six SQLite handoff and six PostgreSQL workflow cases.
+
+- X07/X12: real disposable loopback SSH rehearsal passed local matching and
+  negative identity checks, denied other actions and forwarding, and removed
+  its listener and test keys. Verify exact deployment CI; real cloud/SSH
+  admission, identity and Vault remain open. Recurrence CI 47599440577 passed
+  all five jobs, including the exact PostgreSQL two-poller result.

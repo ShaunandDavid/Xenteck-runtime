@@ -396,3 +396,7 @@ Exact zipapp CI 47595229565 passed all five jobs, including real Docker repeat b
 ### Foreground recurrence polling
 
 Exact previous workflow handoff CI 47597333441 passed all five jobs, six new SQLite cases and the real PostgreSQL workflow suite. A local bounded process can now finish its exact selected fixture slot after restart and leave other schedules untouched. Verify the exact new PostgreSQL two-poller race in hosted CI; no daemon or runtime authority is enabled.
+
+### Disposable SSH identity and refusal rehearsal
+
+Exact recurrence CI 47599440577 passed all five jobs, including real PostgreSQL poller race and six SQLite cases. System OpenSSH and locked optional AsyncSSH passed four local contract/real cases including interruption cleanup. No live destination or credentials are admitted. Check the new hosted deploy-fixture step at exact head.

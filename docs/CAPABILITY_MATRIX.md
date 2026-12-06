@@ -231,3 +231,9 @@ installation.
   jobs from other schedules. Stops at paused, cancelled, expired or exhausted
   schedule state or a bounded foreground window. PostgreSQL exact hosted
   evidence pending. Not a general or always-on scheduler.
+
+- **Integration-tested locally: real SSH protocol against a disposable
+  loopback peer.** OpenSSH accepts one key-pinned status request; mismatched
+  host and client keys, unsupported actions, shell and forwarding are
+  rejected. The listener and synthetic keys are removed on success or
+  interruption. No remote server adapter, provisioning or live credentials.

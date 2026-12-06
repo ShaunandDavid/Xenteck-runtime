@@ -286,3 +286,5 @@ To test offline Python packaging without installing dependencies, see the
 Workflow workers [verify predecessor inputs before resuming](docs/WORKFLOWS.md#keep-an-approval-tied-to-its-original-predecessor-inputs), so changed handoff files cannot silently accompany an approved write.
 
 The CLI can [poll one approved recurring fixture](docs/QUEUE.md#run-one-approved-schedule-for-a-bounded-window) for a fixed window, without consuming another schedule's jobs.
+
+The deployment guide includes a [local SSH rehearsal](docs/DEPLOYMENT.md#rehearse-ssh-locally-before-considering-a-remote-host) that checks pinned identity and refusal cases without connecting to a server account.

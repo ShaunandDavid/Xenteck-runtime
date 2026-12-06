@@ -908,3 +908,9 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   refuse copied provenance or a foreign workspace, stop on state/window
   boundaries, and exhaust rather than replay an expired lease. The hosted
   PostgreSQL suite also races two real poll clients for one selected slot.
+
+- X07/X12: `test_ssh_rehearsal.py` covers closed client arguments and refuses
+  unsupported target input. With `XENTECK_SSH_LOOPBACK_TEST=1`, the real
+  OpenSSH client and AsyncSSH peer verify the fixed status request and wrong
+  host/client keys, shell, other actions and forwarding. A separate deliberate
+  interruption checks that the real listener and fixture keys are gone.

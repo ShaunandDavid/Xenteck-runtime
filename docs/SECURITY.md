@@ -577,3 +577,10 @@ provenance are checked under the same ledger transaction as the claim; an
 inactive schedule gets no new claims. Results are metadata, not a grant.
 A poll does not install a daemon, expose model/tool authority or claim
 arbitrary work.
+
+The SSH rehearsal generates only synthetic Ed25519 keys, binds a fresh port
+on literal IPv4 loopback, and requires a matching pinned host key and one
+client key. It ignores SSH user and system configuration, does not use an
+agent, and permits only its fixed status request. Other commands, shell
+and forwarding are rejected without running shell code. Temporary key
+files and listener are removed; there is no live remote access.

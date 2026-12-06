@@ -396,3 +396,7 @@ X09: enforce the exact, bounded set of direct completed predecessor artifacts be
 ### Drive one selected recurring fixture
 
 X09: an explicitly started bounded local poll process may advance only one already approved finite recurrence. Validate exact same-schedule provenance and respect expiry, pause, cancellation and single-attempt recovery. General scheduled workloads and production auth remain open.
+
+### Local SSH contract qualification
+
+X07/X12: use only an ephemeral loopback listener and synthetic keys to verify one inert status action with real SSH. Require host pin and client authentication, refuse other commands, shells and forwarding, and remove listener and keys. Live remote access and Vault requirements remain open.
