@@ -246,16 +246,40 @@ async def _prepared_composition(root):
     return repo, head, cases, snapshots
 
 
+_COMPOSE_TIMEOUT = "20"
+
+
+def _composed_preview_cli(repo, bundle, candidate, pin, image):
+    return subprocess.run([
+        sys.executable, "-m", "xenteck.checkout", "--source", str(repo.root),
+        "--destination", str(candidate), "candidate-test-preview",
+        "--expect", pin, "--image", image, "--timeout", _COMPOSE_TIMEOUT, str(bundle), *_COMPOSE_PATHS,
+    ], capture_output=True, timeout=12)
+
+
+def _composed_runner_cli(workspace, image, *flags):
+    return subprocess.run([
+        sys.executable, "-m", "xenteck.project_tests", "--workspace", str(workspace),
+        "--image", image, "--timeout", _COMPOSE_TIMEOUT, *flags, *_COMPOSE_PATHS,
+    ], capture_output=True, timeout=45)
+
+
 @unittest.skipUnless(GIT, "requires trusted local Git")
 class ComposedCandidateTests(unittest.IsolatedAsyncioTestCase):
     async def test_previews_bind_the_two_controls_and_combined_case_without_docker(self):
         with tempfile.TemporaryDirectory() as temp:
             repo, head, cases, snapshots = await _prepared_composition(Path(temp))
             pins = {}
-            runner = ProjectTests("/not-a-docker", "/not-a-socket", IMAGE, timeout=20)
+            runner = ProjectTests("/not-a-docker", "/not-a-socket", IMAGE, timeout=float(_COMPOSE_TIMEOUT))
             with patch.object(ProjectTests, "_run_approved", new_callable=AsyncMock) as backend:
                 for case, (bundle, candidate, pin) in cases.items():
-                    preview = await preview_candidate_tests(repo, bundle, candidate, pin, _COMPOSE_PATHS, IMAGE)
+                    result = _composed_preview_cli(repo, bundle, candidate, pin, IMAGE)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    preview = json.loads(result.stdout)
+                    project = _composed_runner_cli(candidate / "workspace", IMAGE,
+                                                   "--docker", "/not-a-docker", "--socket", "/not-a-socket")
+                    self.assertEqual(project.returncode, 0, project.stderr)
+                    self.assertEqual(json.loads(project.stdout)["snapshot"], preview["snapshot"])
                     self.assertFalse(preview["authorizes_execution"])
                     self.assertEqual(preview["commit"], head)
                     self.assertEqual(preview["bundle_sha256"], pin)
@@ -264,6 +288,8 @@ class ComposedCandidateTests(unittest.IsolatedAsyncioTestCase):
                     pins[case] = preview["snapshot"]
                 self.assertEqual(len(set(pins.values())), 3)
                 workspace = Workspace(cases["combined"][1] / "workspace")
+                _, current_pin, _ = await runner.snapshot(workspace, _COMPOSE_PATHS)
+                self.assertEqual(current_pin, pins["combined"])
                 for old in ("subtotal", "tax"):
                     with self.assertRaisesRegex(ValueError, "approval does not match this input snapshot"):
                         await runner.run_tests(workspace, _COMPOSE_PATHS, pins[old])
@@ -284,28 +310,26 @@ class ComposedCandidateTests(unittest.IsolatedAsyncioTestCase):
 
             self.assertEqual(remaining(), [])
             for label, expected in (("subtotal", (0, 1)), ("tax", (1, 0)), ("combined", (0, 0))):
-                with self.subTest(case=label):
-                    bundle, candidate, pin = cases[label]
-                    preview = await preview_candidate_tests(repo, bundle, candidate, pin, _COMPOSE_PATHS, image)
-                    self.assertFalse(preview["authorizes_execution"])
-                    workspace = Workspace(candidate / "workspace")
-                    # Separate, explicit synthetic operator selection of this exact test snapshot.
-                    call = subprocess.run([
-                        sys.executable, "-m", "xenteck.project_tests", "--workspace", str(workspace.root),
-                        "--image", image, "--timeout", "20", "--approve", preview["snapshot"], *_COMPOSE_PATHS,
-                    ], capture_output=True, timeout=45)
-                    self.assertEqual(call.returncode, int(any(expected)), (call.stdout, call.stderr))
-                    report = json.loads(call.stdout)
-                    self.assertEqual(report["snapshot"], preview["snapshot"])
-                    self.assertEqual(report["exit_code"], int(any(expected)))
-                    self.assertRegex(report["output"], r"(?m)^Ran 2 tests in ")
-                    for stage, failure in zip(("subtotal", "tax"), expected, strict=True):
-                        status = "FAIL" if failure else "ok"
-                        self.assertRegex(report["output"], rf"(?m)^test_{stage} \([^)]+\) \.\.\. {status}$")
-                    self.assertEqual(remaining(), [])
-                    self.assertEqual(sha256(bundle.read_bytes()).hexdigest(), pin)
-                    self.assertEqual({path: (workspace.root / path).read_bytes() for path in _COMPOSE_PATHS},
-                                     snapshots[label])
+                bundle, candidate, pin = cases[label]
+                qualified = _composed_preview_cli(repo, bundle, candidate, pin, image)
+                self.assertEqual(qualified.returncode, 0, (label, qualified.stderr))
+                preview = json.loads(qualified.stdout)
+                self.assertFalse(preview["authorizes_execution"])
+                workspace = candidate / "workspace"
+                # Separate, explicit synthetic operator selection of this exact test snapshot.
+                call = _composed_runner_cli(workspace, image, "--approve", preview["snapshot"])
+                self.assertEqual(call.returncode, int(any(expected)), (label, call.stdout, call.stderr))
+                report = json.loads(call.stdout)
+                self.assertEqual(report["snapshot"], preview["snapshot"])
+                self.assertEqual(report["exit_code"], int(any(expected)))
+                self.assertRegex(report["output"], r"(?m)^Ran 2 tests in ")
+                for stage, failure in zip(("subtotal", "tax"), expected, strict=True):
+                    status = "FAIL" if failure else "ok"
+                    self.assertRegex(report["output"], rf"(?m)^test_{stage} \([^)]+\) \.\.\. {status}$")
+                self.assertEqual(remaining(), [])
+                self.assertEqual(sha256(bundle.read_bytes()).hexdigest(), pin)
+                self.assertEqual({path: (workspace / path).read_bytes() for path in _COMPOSE_PATHS},
+                                 snapshots[label])
             self.assertEqual(git(source, "rev-parse", "HEAD").strip().decode(), head)
             self.assertEqual((source / ".git/index").read_bytes(), index)
             self.assertEqual({path: (source / path).read_bytes() for path in _COMPOSE_PATHS}, _COMPOSE_BASE)

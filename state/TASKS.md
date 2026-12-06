@@ -463,3 +463,13 @@ Added the subtotal/tax composition fixture. Local test previews proved
 three exact snapshot selections and refused both crossed approvals
 before touching a backend. Confirm both one-review failures and the
 combined two-test pass with the actual hosted pinned Docker job.
+
+### Correct the composed-review test handoff
+
+Run 47641761152: four jobs green; sandbox rejected the three new
+requests before Docker due to mismatched harness timeout encoding.
+The older exact-candidate Docker case still passed. Both new CLI
+paths now receive the same explicit flag and local tests compare all
+three independently computed pins. Remove the misleading witness
+after recorded subtest failures. Approval, snapshot format, and
+runtime authority remain unchanged. Verify the corrected hosted run.

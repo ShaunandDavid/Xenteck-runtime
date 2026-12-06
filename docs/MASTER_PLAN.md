@@ -472,3 +472,7 @@ Compose exact private reviews only across disjoint replacements from one clean s
 ### Verify composed reviews with independent failure controls
 
 Run separately approved synthetic test snapshots in the existing pinned Docker runner. Require each single review to fix only its own named check, the composition to pass both, and the original selected source and candidates to stay unchanged. The offline path validates distinct snapshots and refuses crossed approval.
+
+### Verify the composed snapshot handoff across processes
+
+Use identical explicit preview and run test arguments. The qualification must locally prove all three cross-process pins agree and only report the real Docker witness after every named case and cleanup passes. Preserve the existing exact approval digest contract.

@@ -317,3 +317,8 @@ The two-review test rehearsal uses only generated fixed code and an
 existing pinned isolated runner. Require three separate snapshot
 selections, prove both single-review controls fail, and never treat
 review composition or a preview as execution authority.
+
+For test rehearsals crossing CLI processes, use the same explicit
+arguments in preview and execution and assert the independently
+recomputed snapshot before counting a container result. A failed case
+must never print a success witness.

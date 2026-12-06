@@ -867,3 +867,12 @@ corrections with named tests and require the complementary failure in
 each control. The existing preview and isolated runner bind and
 authorize each test input separately; this qualification adds no tool,
 Docker exception or model authority.
+
+### Preserve exact snapshot encoding across test CLIs
+
+The composed review fixture exposed a boundary between a Python
+default integer and an explicitly parsed CLI float. Do not weaken
+the hash or invalidate existing pins. Use matching explicit CLI
+arguments and compare preview outputs across independent processes.
+Only print the success witness after all cases pass without a
+subtest swallowing a failure.

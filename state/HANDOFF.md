@@ -472,3 +472,7 @@ Exact offline CI job push 47637921773 passed five jobs with the stage-without-ca
 ### Verify composed reviews with independent failure controls
 
 Exact composition push 47639811783 passed five jobs with four actual Git cases. Metadata/browser/restart artifacts 15983023700/15983148850/15984070807. The next candidate builds two independent test controls and one composed candidate using existing snapshots and runner. Local preview distinctness and crossed approval refusal passed. Verify hosted Docker both single failures, combined pass and cleanup; do not count opt-in local skips as execution.
+
+### Verify the composed snapshot handoff across processes
+
+Exact 47641761152 passed four jobs; sandbox rejected all new controls before Docker because the fixture used a different numeric encoding for timeout than the CLI. Ignore success text emitted after failed unittest subtests. Both preview and runner now receive the same explicit CLI timeout; local regression compares exact snapshot output from each process. Verify the corrected sandbox and real two-failure/one-pass witness.

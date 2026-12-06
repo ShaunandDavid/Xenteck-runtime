@@ -1111,3 +1111,13 @@ The pinned sandbox job also qualifies two complementary one-review
 failures and an actual two-test pass on the combined candidate, with
 cleanup and unchanged Git and candidate bytes. The sandbox result is
 not established by the offline case.
+
+**Composed test handoff correction:** exact run 47641761152 at
+`9939a62` passed four jobs; sandbox job 146057507135 rejected all
+three new starts before Docker. The fixture generated previews with
+an integer timeout but passed the explicit decimal-parsed flag to
+the runner; the exact snapshot contract refused the mismatch. The
+success text emitted after a failing subtest was not evidence.
+The corrected test uses the same explicit CLI timeout on both sides
+and compares all three snapshots locally without Docker. Actual
+container results remain pending on the corrected commit.
