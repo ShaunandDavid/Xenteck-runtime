@@ -327,6 +327,23 @@ See the [0.17.6 license](https://github.com/astral-sh/ruff/blob/0.17.6/LICENSE)
 and [official CLI configuration](https://docs.astral.sh/ruff/configuration/).
 This is not type checking, general build execution, or a model tool.
 
+### Check formatting without editing
+
+Use the same preloaded pinned Ruff image and a fresh source hash:
+
+```sh
+xenteck source --workspace /path/to/project format-python src/core.py --sha256 EXACT_SOURCE_SHA256
+```
+
+The check reports `formatted` (exit 0), `would_change` or
+`syntax_error` (exit 1), or an unavailable/unrecognized check (exit 2).
+A recognized parser error includes its line and column only. The
+formatter uses the fixed Ruff defaults for Python 3.12 and does not read
+project settings. It does not show or apply a diff, emit formatted
+source, run the file, or change the original checkout. The same exact
+source and local image checks apply as for lint.
+
+
 
 ## Review local JS/TS import candidates
 

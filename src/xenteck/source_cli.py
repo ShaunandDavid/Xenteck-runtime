@@ -38,6 +38,9 @@ def main(argv=None):
     lint = commands.add_parser("lint-python", help="Check one pinned Python source file with isolated Ruff")
     lint.add_argument("path")
     lint.add_argument("--sha256", required=True, help="Exact source digest from compile-python or source discovery")
+    formatter = commands.add_parser("format-python", help="Check pinned Python formatting without writing")
+    formatter.add_argument("path")
+    formatter.add_argument("--sha256", required=True, help="Exact source digest from compile-python or source discovery")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
     forward = commands.add_parser("dependencies", help="Trace static local Python candidates from one pinned file")
@@ -105,6 +108,9 @@ def main(argv=None):
         elif args.command == "lint-python":
             from .python_lint import lint_source
             result = asyncio.run(lint_source(workspace, args.path, args.sha256))
+        elif args.command == "format-python":
+            from .python_lint import format_source
+            result = asyncio.run(format_source(workspace, args.path, args.sha256))
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
         elif args.command == "dependencies":
@@ -142,6 +148,8 @@ def main(argv=None):
             from .project_guidance import resolve
             result = resolve(workspace, args.directory)
         print(json.dumps(result, ensure_ascii=True))
+        if args.command == "format-python":
+            return 0 if result["state"] == "formatted" else 1
         if args.command == "lint-python":
             return 0 if result["state"] == "clean" else 1
         return 1 if args.command == "compile-python" and result["state"] == "rejected" else 0

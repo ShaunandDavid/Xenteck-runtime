@@ -492,3 +492,7 @@ Exact receipt-search push 47647063438 passed all five jobs. Dedicated CLI search
 ### Qualify exact Ruff identity across Docker stores
 
 Exact push 47648844543 passed four jobs. Sandbox 146079992706 pulled the pinned manifest but refused image metadata before running. Added focused controls for both identities and crossed descriptors/layers, plus post-run refusal and cleanup. Exact hosted Docker still needs to pass. Other artifacts matched: 15987786076/15986943198/15986819457.
+
+### Verify formatting without edits
+
+Corrected exact push 47651326318 passed all five jobs; real Docker used exact Ruff manifest and verified lint states and cleanup. Exact metadata/browser/restart: 15988777648/15988283272/15988732885. Added check-only formatting with six local cases including exact upstream OCI binary. Dedicated real Docker format evidence is still required.

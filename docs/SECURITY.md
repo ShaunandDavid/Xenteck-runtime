@@ -757,3 +757,11 @@ the same release. The manifest representation requires the exact OCI
 descriptor, not a registry alias. Image inspection also binds the ordered
 root layer hashes. A crossed identity or descriptor suppresses evidence,
 even after container exit.
+
+### Check-only formatting
+
+The same verified isolated image runs a separately allowlisted check-only
+format command. Bound both output streams and treat them as untrusted.
+For syntax errors, project only a recognized line and column associated
+with the synthetic filename. No raw stderr, replacement bytes or diff
+is displayed; stale input or an unrecognized result fails closed.

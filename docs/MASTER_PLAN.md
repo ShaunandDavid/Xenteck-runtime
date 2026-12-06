@@ -492,3 +492,7 @@ Add an operator-only lint check with official digest-pinned Ruff in a disposable
 ### Qualify exact Ruff identity across Docker stores
 
 The same pinned upstream release may appear as its config or manifest identity. Verify the exact registry reference, OCI descriptor when applicable, ordered layer identifiers and the exact container before and after execution. No fallback, mutable tags, or weaker isolation.
+
+### Verify formatting without edits
+
+Expose a separate check-only formatter option for one exact pinned Python source file. Use the existing verified Ruff image and local containment; report already formatted, would change, or recognized syntax error. Never return or apply formatter output.

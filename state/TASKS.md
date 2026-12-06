@@ -515,3 +515,11 @@ Docker-store identity distinction from the PowerShell fixture. Pin the
 ordered layers and OCI descriptor, and verify the same identity before
 and after the exact container. Three new focused cases passed. Wait for
 the corrected Docker witness before extending this feature.
+
+### Check Python formatting without applying it
+
+Corrected push 47651326318 passed all five jobs and real Ruff lint on
+the pinned manifest. Add a separately fixed check-only formatter,
+reusing the same container and source identities. Return only a state
+and optional syntax coordinates, never formatter source or fixes. Six
+local cases passed; verify actual hosted format and retained lint.

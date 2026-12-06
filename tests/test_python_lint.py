@@ -78,7 +78,7 @@ class LintReview(unittest.TestCase):
         async def changed(data):
             self.assertEqual(data, b"value = 3\n")
             self.fixture(b"value = 4\n")
-            return 0, b"[]"
+            return 0, b"[]", b""
 
         with patch.object(lint, "_run", side_effect=changed), self.assertRaisesRegex(ValueError, "changed"):
             self.call(digest)
@@ -145,7 +145,7 @@ class LintReview(unittest.TestCase):
                 lint, "local_docker", side_effect=control), patch.object(
                 lint, "_container", side_effect=[
                     {"State": {"Status": "created", "Running": False}}, ValueError("crossed container"),
-                ]) as inspect, patch.object(lint, "_exchange", new_callable=AsyncMock, return_value=(0, b"[]")):
+                ]) as inspect, patch.object(lint, "_exchange", new_callable=AsyncMock, return_value=(0, b"[]", b"")):
             with self.assertRaisesRegex(ValueError, "crossed container"):
                 self.call(digest)
         self.assertIn(lint.IMAGE, calls[0])
@@ -166,7 +166,7 @@ class LintReview(unittest.TestCase):
             self.assertEqual(data, source)
             proc = subprocess.run([str(binary), *lint._ARGS], cwd=self.root,
                                   env={"PATH": "/usr/bin:/bin"}, input=data, capture_output=True, timeout=5)
-            return proc.returncode, proc.stdout
+            return proc.returncode, proc.stdout, proc.stderr
 
         with patch.object(lint, "_run", side_effect=fixture_check):
             result = self.call(digest)

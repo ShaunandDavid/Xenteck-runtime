@@ -1177,3 +1177,17 @@ identity encodings, altered platform/layers/descriptors/reference, and
 post-run rejection and cleanup for a crossed container. The next
 hosted check prints one recognized identity class before the real
 clean/findings/syntax round trip. Do not count a mere image pull.
+
+**Corrected hosted Ruff:** exact push 47651326318 at `d8ae7bd` passed
+all five jobs. Sandbox 146087820423 observed the manifest identity, checked
+clean/findings/syntax in real Docker, and verified no remaining container.
+Retained PowerShell, Docker composition, 13 Chromium, PostgreSQL,
+Compose, and CLI receipt search passed. Exact metadata/browser/restart:
+15988777648/15988283272/15988732885.
+
+**Isolated Ruff formatting:** six local cases include exact OCI binary
+checks on generated formatted, would-change and invalid files. Also
+verify bounded stderr, unknown failures, stale or replaced input, and a
+missing backend. Hosted real Docker fixture uses independent CLI
+invocations and checks original source/config bytes and no leftover
+container. Do not claim hosted qualification until the actual witness.

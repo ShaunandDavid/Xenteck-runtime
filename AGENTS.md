@@ -340,3 +340,7 @@ For a pinned OCI image, accept only the exact config or exact manifest
 identity for the observed Docker store, and pin the descriptor and layer
 ordering where required. Never accept a mutable tag or a missing
 descriptor for a manifest-based identity.
+
+Use the fixed Ruff format check only for inspection. Distinguish unchanged,
+would change, and recognized syntax error; unexpected worker output is
+not a result. Never return formatter text, a diff, or apply changes.

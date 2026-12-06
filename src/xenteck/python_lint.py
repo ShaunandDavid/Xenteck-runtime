@@ -1,4 +1,4 @@
-"""Operator-only Python lint on exact source bytes in a pinned local container."""
+"""Operator-only Python lint and format checks in a pinned local container."""
 import asyncio
 from hashlib import sha256
 import json
@@ -25,10 +25,15 @@ VERSION = "0.17.6"
 _RULES = ("F401", "F821")
 _SOURCE = 48 * 1024
 _OUTPUT = 128 * 1024
+_ERRORS = 8192
 _ROWS = 32
 _FILENAME = "/io/selected.py"
 _ARGS = ["check", "--isolated", "--no-cache", "--no-fix", "--ignore-noqa", "--output-format", "json",
          "--target-version", "py312", "--select", ",".join(_RULES), "--stdin-filename", _FILENAME, "-"]
+_FORMAT_ARGS = ["format", "--check", "--isolated", "--no-cache", "--output-format", "json",
+                "--target-version", "py312", "--stdin-filename", _FILENAME, "-"]
+_FIXED = {"lint": _ARGS, "format": _FORMAT_ARGS}
+_SYNTAX = re.compile(rb"error: Failed to parse /io/selected[.]py:([1-9][0-9]{0,4}):([1-9][0-9]{0,4}): [^\r\n]+\n")
 _ID = re.compile("[0-9a-f]{64}")
 
 
@@ -79,7 +84,7 @@ def _container_image(row, image_id):
             or (image_id in (IMAGE_ID, MANIFEST_DIGEST) and _exact_manifest(descriptor)))
 
 
-def _container(identity, name, image_id):
+def _container(identity, name, image_id, *, mode="lint"):
     row = _inspect("container", "inspect", identity)
     try:
         p, c = row["HostConfig"], row["Config"]
@@ -92,7 +97,7 @@ def _container(identity, name, image_id):
                  and p["Memory"] == p["MemorySwap"] == 128 * 1024 * 1024 and p["LogConfig"]["Type"] == "none"
                  and p["SecurityOpt"] in (["no-new-privileges"], ["no-new-privileges:true"])
                  and c["Image"] == IMAGE and c["User"] == "65534:65534" and c["Entrypoint"] == ["/ruff"]
-                 and c["Cmd"] == _ARGS and c["WorkingDir"] == "/io"
+                 and c["Cmd"] == _FIXED[mode] and c["WorkingDir"] == "/io"
                  and c["OpenStdin"] is True and c["Tty"] is False)
     except (KeyError, TypeError):
         valid = False
@@ -115,7 +120,7 @@ async def _exchange(identity, source):
     try:
         proc = await asyncio.create_subprocess_exec(
             "docker", "--host=unix://" + SOCKET, "start", "--attach", "--interactive", identity,
-            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             env={"PATH": "/usr/local/bin:/usr/bin:/bin"}, limit=8192)
     except OSError:
         raise ValueError("local Docker client is unavailable for Ruff") from None
@@ -129,19 +134,20 @@ async def _exchange(identity, source):
         finally:
             proc.stdin.close()
 
-    async def receive():
+    async def receive(stream, maximum):
         data = bytearray()
-        while chunk := await proc.stdout.read(4096):
-            if len(data) + len(chunk) > _OUTPUT:
+        while chunk := await stream.read(4096):
+            if len(data) + len(chunk) > maximum:
                 raise ValueError("Ruff output exceeded its byte limit")
             data.extend(chunk)
         return bytes(data)
 
-    work = [asyncio.create_task(send()), asyncio.create_task(receive())]
+    work = [asyncio.create_task(send()), asyncio.create_task(receive(proc.stdout, _OUTPUT)),
+            asyncio.create_task(receive(proc.stderr, _ERRORS))]
     try:
         async with asyncio.timeout(10):
-            _, raw = await asyncio.gather(*work)
-            return await proc.wait(), raw
+            _, raw, errors = await asyncio.gather(*work)
+            return await proc.wait(), raw, errors
     except TimeoutError:
         raise ValueError("isolated Ruff check timed out") from None
     finally:
@@ -154,18 +160,22 @@ async def _exchange(identity, source):
             except ProcessLookupError:
                 pass
             try:
-                async with asyncio.timeout(2):
-                    while await proc.stdout.read(4096):
+                async def drain(stream):
+                    while await stream.read(4096):
                         pass
-                    await proc.wait()
+                async with asyncio.timeout(2):
+                    await asyncio.gather(drain(proc.stdout), drain(proc.stderr), proc.wait())
             except TimeoutError:
                 pass
 
 
-async def _run(source):
+async def _run(source, *, mode="lint"):
+    if mode not in _FIXED:
+        raise ValueError("unknown fixed Ruff operation")
+    allowed = (0, 1) if mode == "lint" else (0, 1, 2)
     endpoint = _endpoint()
     image_id = _image()
-    name = "xenteck-lint-" + uuid4().hex
+    name = "xenteck-" + mode + "-" + uuid4().hex
     completed_cleanly = False
     try:
         _endpoint(endpoint)
@@ -174,25 +184,25 @@ async def _run(source):
                 "create", "--name", name, "--pull", "never", "--interactive", "--network", "none", "--read-only",
                 "--user", "65534:65534", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--pids-limit", "32", "--cpus", "0.5", "--memory", "128m", "--memory-swap", "128m",
-                "--ipc", "none", "--ulimit", "core=0:0", "--log-driver", "none", IMAGE, *_ARGS,
+                "--ipc", "none", "--ulimit", "core=0:0", "--log-driver", "none", IMAGE, *_FIXED[mode],
                 timeout=6).decode("ascii").strip()
         except (ValueError, UnicodeError):
             raise ValueError("could not create the fixed Ruff container") from None
         if not _ID.fullmatch(identity):
             raise ValueError("unexpected initial Ruff container identity")
-        state = _container(identity, name, image_id).get("State")
+        state = _container(identity, name, image_id, mode=mode).get("State")
         if not isinstance(state, dict) or state.get("Status") != "created" or state.get("Running") is not False:
             raise ValueError("unexpected initial Ruff container state")
         _endpoint(endpoint)
-        client, raw = await _exchange(identity, source)
+        client, raw, errors = await _exchange(identity, source)
         _endpoint(endpoint)
-        completed = _container(identity, name, image_id).get("State")
+        completed = _container(identity, name, image_id, mode=mode).get("State")
         if (not isinstance(completed, dict) or completed.get("Status") != "exited" or completed.get("Error")
                 or completed.get("OOMKilled") is not False or type(completed.get("ExitCode")) is not int
-                or completed["ExitCode"] not in (0, 1) or client not in (0, completed["ExitCode"])):
-            raise ValueError("isolated Ruff did not complete its lint check")
+                or completed["ExitCode"] not in allowed or client not in (0, completed["ExitCode"])):
+            raise ValueError("isolated Ruff did not complete its check")
         completed_cleanly = True
-        return completed["ExitCode"], raw
+        return completed["ExitCode"], raw, errors
     finally:
         try:
             _endpoint(endpoint)
@@ -223,7 +233,28 @@ def _project(exit_code, raw):
     return {"state": state, "diagnostics": findings[:_ROWS], "truncated": len(findings) > _ROWS}
 
 
+def _project_format(code, output, errors):
+    if type(code) is not int or output or len(errors) > _ERRORS:
+        raise ValueError("invalid isolated Ruff format result")
+    if code in (0, 1) and not errors:
+        return {"state": "formatted" if code == 0 else "would_change"}
+    syntax = _SYNTAX.fullmatch(errors) if code == 2 else None
+    if syntax is not None:
+        line, column = map(int, syntax.groups())
+        if line <= _SOURCE + 1 and column <= _SOURCE + 1:
+            return {"state": "syntax_error", "line": line, "column": column}
+    raise ValueError("isolated Ruff format check failed without a recognized syntax result")
+
+
 async def lint_source(workspace, path, digest):
+    return await _checked_source(workspace, path, digest, "lint")
+
+
+async def format_source(workspace, path, digest):
+    return await _checked_source(workspace, path, digest, "format")
+
+
+async def _checked_source(workspace, path, digest, mode):
     """Only the separately pinned bytes are passed to the no-network parser."""
     if not isinstance(digest, str) or not _ID.fullmatch(digest):
         raise ValueError("provide the exact lowercase source SHA-256")
@@ -239,10 +270,14 @@ async def lint_source(workspace, path, digest):
         layout.unchanged()
         with _root(root) as current:
             if _stamp(os.fstat(current)) != original:
-                raise ValueError("original workspace changed before the lint check")
-        result = _project(*await _run(source))
+                raise ValueError("original workspace changed before the Ruff check")
+        if mode == "lint":
+            code, raw, _ = await _run(source)
+            result = _project(code, raw)
+        else:
+            result = _project_format(*await _run(source, mode="format"))
         layout.unchanged()
         with _root(root) as current:
             if _stamp(os.fstat(current)) != original:
-                raise ValueError("original workspace changed during the lint check")
-    return {"basis": "isolated_ruff", "ruff": VERSION, "path": path, "sha256": digest, **result}
+                raise ValueError("original workspace changed during the Ruff check")
+    return {"basis": "isolated_ruff" if mode == "lint" else "isolated_ruff_format_check", "ruff": VERSION, "path": path, "sha256": digest, **result}

@@ -912,3 +912,12 @@ identity, require its digest, OCI media type and exact descriptor size.
 Create from the immutable reference, then check the same image and
 descriptor before and after execution. Report the observed identity
 class in hosted CI without exposing inspect output.
+
+### Report formatting separately from lint
+
+On the pinned Ruff executable, check-only formatting over stdin
+returns empty output for successful style checks and known exit codes
+for formatted or would-change. Recognize only its fixed parse-error form
+for the selected synthetic filename. Return a fixed state and optional
+location; distinguish other failures instead of relabeling them as
+syntax problems. Reuse the closed container policy, not a shell or fix.

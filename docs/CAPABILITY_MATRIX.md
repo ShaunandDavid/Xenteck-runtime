@@ -368,3 +368,13 @@ four jobs. The sandbox pulled the exact image but rejected the observed
 metadata before lint ran. **Fixture-tested correction:** retain exact
 layer and OCI manifest checks while supporting both Docker identity
 representations. Actual container qualification is still required.
+
+### Read-only Python formatting check
+
+**Integration-tested:** corrected Ruff push 47651326318 passed all five
+jobs. Real Docker matched the pinned manifest and successfully checked
+lint baseline, findings, syntax rejection, and teardown. **Fixture-tested
+locally:** the exact upstream OCI formatter distinguishes already
+formatted, would change and invalid syntax. This check-only path returns
+no replacement text and does not apply formatting. Real Docker formatting
+qualification is pending. [Formatting](CODING.md#check-formatting-without-editing)
