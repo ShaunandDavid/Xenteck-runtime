@@ -404,3 +404,7 @@ Exact recurrence CI 47599440577 passed all five jobs, including real PostgreSQL 
 ### Portable SQLite review recovery
 
 Exact SSH CI 47601014018 passed five jobs, including four actual SSH cases and the real Compose observer. The SQLite rehearsal now transfers a pinned fixture snapshot and tests both stale and damaged bytes before publication. Two separately launched services cannot access the pending review from a different or replaced workspace. The original workspace completes with two exact reviews in three service processes. Five focused local cases passed. Verify the next exact hosted test output and fixture-review-restart artifact.
+
+### Source-review CI correction
+
+Recovery push 47603306027 passed sandbox, PostgreSQL, console and deploy-fixture. The general test stopped before the hosted recovery step on a dropped second Source test click. An extended Textual button-active effect reproduced the old empty-result failure; condition-based click readiness passed under the same control. No runtime change. Verify both exact recovery and browser artifacts at the corrected head.

@@ -292,3 +292,9 @@ pre-publication stale/damage rejection and refusal of pending-review actions
 from two different workspace identities across independent processes. Five
 focused local cases passed. Hosted review artifact verification, independent
 disaster recovery acceptance and production backup custody remain open.
+
+Exact recovery push 47603306027 passed four jobs. Its general test job
+stopped at the terminal source-review interaction before hosted recovery
+qualification. Corrected test synchronization and reproduced the old
+failure under a prolonged button-active control. Verify the new hosted
+test job and both browser and recovery artifacts before moving on.

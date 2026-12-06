@@ -57,6 +57,18 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
                 await pilot.pause(0.02)
         self.assertTrue(await pilot.click("#workflow-inspect"))
 
+    async def click_source_action(self, app, pilot, selector):
+        # Let reactive input changes settle and do not dispatch a click while
+        # Textual's previous press is still active. A pilot hit alone does not
+        # prove Button._on_click accepted the click.
+        await pilot.pause()
+        button = app.query_one(selector, Button)
+        async with asyncio.timeout(4):
+            while button.disabled or button.has_class("-active"):
+                await pilot.pause(0.02)
+        self.assertTrue(await pilot.click(selector))
+        await pilot.pause()
+
     def workflow_fixture(self):
         root = self.db.parent / "graphs"
         root.mkdir()
@@ -376,19 +388,12 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
                 await pilot.pause()
                 search.assert_not_awaited()
             self.app.query_one("#import-module", Input).value = "billing.rates"
-            await pilot.click("#find-importers")
-            await pilot.pause()
+            await self.click_source_action(self.app, pilot, "#find-importers")
             message = self.app.query_one("#source-message", Static)
             self.assertIn("0 candidates", str(message.render()))
             directory = self.app.query_one("#import-directory", Input)
             directory.value = ".."
-            # Textual suppresses a repeated click during the button's active effect.
-            find = self.app.query_one("#find-importers", Button)
-            async with asyncio.timeout(2):
-                while find.has_class("-active"):
-                    await pilot.pause(0.02)
-            await pilot.click("#find-importers")
-            await pilot.pause()
+            await self.click_source_action(self.app, pilot, "#find-importers")
             self.assertIn("confined workspace directory", str(message.render()))
             self.assertNotIn("outside source", str(self.app.query_one("#source-line", Static).render()))
 
@@ -399,8 +404,7 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             await pilot.click("#--content-tab-source-tab")
             field = self.app.query_one("#import-module", Input)
             field.value = "billing.rates"
-            await pilot.click("#find-importers")
-            await pilot.pause()
+            await self.click_source_action(self.app, pilot, "#find-importers")
             message = self.app.query_one("#source-message", Static)
             self.assertIn("Results limited", str(message.render()))
             self.assertIn("could not be read or parsed", str(message.render()))
@@ -437,8 +441,7 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             picker.value = 0
             await pilot.pause()
             self.assertNotIn("Python proof", str(view.render()))
-            await pilot.click("#open-import")
-            await pilot.pause()
+            await self.click_source_action(self.app, pilot, "#open-import")
             self.assertIn("[red] Python proof", str(view.render()))
             self.assertIn('"line": 2', str(view.render()))
 
@@ -448,8 +451,7 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(review.candidates, [])
             self.assertTrue(self.app.query_one("#open-import", Button).disabled)
             self.assertNotIn("Python proof", str(view.render()))
-            await pilot.click("#find-importers")
-            await pilot.pause()
+            await self.click_source_action(self.app, pilot, "#find-importers")
             self.assertEqual([item["path"] for item in review.candidates], ["pricing.ts"])
             self.assertEqual(self.ledger.list(workspace=self.engine.workspace), [])
 
@@ -474,13 +476,12 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             app.query_one("#import-module", Input).value = "budget"
             directory = app.query_one("#import-directory", Input)
             directory.value = ".."
-            await pilot.click("#find-importers")
-            await pilot.pause()
+            await self.click_source_action(app, pilot, "#find-importers")
             message = app.query_one("#source-message", Static)
             self.assertIn("confined workspace directory", str(message.render()))
             directory.value = "."
-            await pilot.click("#find-importers")
-            await pilot.pause()
+            await self.click_source_action(app, pilot, "#find-importers")
+            self.assertIn("1 match;", str(message.render()))
             review = app.query_one(SourceReview)
             self.assertEqual([(item["path"], item["line"]) for item in review.candidates], [("budget.ts", None)])
             app.query_one("#import-candidate", Select).value = 0
@@ -496,20 +497,17 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             mode = self.app.query_one("#source-mode", Select)
             mode.value = "rank"
             self.app.query_one("#import-module", Input).value = "subtotal"
-            await pilot.click("#find-importers")
-            await pilot.pause()
+            await self.click_source_action(self.app, pilot, "#find-importers")
             picker = self.app.query_one("#import-candidate", Select)
             picker.value = 0
             await pilot.pause()
             path.write_text("const subtotal = 8; // newly written\n")
-            await pilot.click("#open-import")
-            await pilot.pause()
+            await self.click_source_action(self.app, pilot, "#open-import")
             view = self.app.query_one("#source-line", Static)
             self.assertNotIn("newly written", str(view.render()))
             self.assertNotIn("review anchor", str(view.render()))
             self.assertIn("Source changed", str(self.app.query_one("#source-message", Static).render()))
-            await pilot.click("#find-importers")
-            await pilot.pause()
+            await self.click_source_action(self.app, pilot, "#find-importers")
             picker.value = 0
             await pilot.pause()
             mode.value = "imports"

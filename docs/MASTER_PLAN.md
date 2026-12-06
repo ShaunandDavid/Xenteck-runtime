@@ -404,3 +404,7 @@ X07/X12: use only an ephemeral loopback listener and synthetic keys to verify on
 ### Portable recovery verification
 
 X14: transfer one independently pinned synthetic SQLite backup, reject older valid snapshots and damaged copies before publication, and reopen the pending review only against its original workspace identity. Production backup custody, disaster recovery acceptance and Vault stay open.
+
+### Terminal qualification stability
+
+Require deterministic terminal input synchronization in source-review coverage before using the hosted suite as evidence. Retain all source boundaries and runtime behavior.

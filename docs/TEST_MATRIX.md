@@ -926,3 +926,13 @@ refused direct approve/resume without file or task-audit changes. Publication
 preserved an occupied file and refused symbolic links, hard links and special
 files. The original workspace recovered both reviewed operations exactly once.
 The hosted `fixture-review-restart` artifact contains only summarized results.
+
+### Terminal source-review test timing correction
+
+Push 47603306027 stopped in the general suite when the second Search
+click left the result empty. Extending Textual's prior button-active
+effect reproduced the same assertion; the updated test passed under
+the same timing control. Wait for the button
+to become enabled and inactive before clicking, then assert the exact
+filename-only match and disabled line open. No runtime behavior changed.
+The recovery-specific hosted steps did not run on that push.
