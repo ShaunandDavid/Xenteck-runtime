@@ -378,3 +378,9 @@ locally:** the exact upstream OCI formatter distinguishes already
 formatted, would change and invalid syntax. This check-only path returns
 no replacement text and does not apply formatting. Real Docker formatting
 qualification is pending. [Formatting](CODING.md#check-formatting-without-editing)
+
+**Hosted format check pending correction:** exact push 47653560142
+passed four jobs and the retained real Docker lint cases. The format
+fixture refused a nonclean result. The pinned real binary reproduced
+working-directory-dependent parser labels. The formatter now supplies a
+fixed relative label and exact matching; real Docker verification pending.

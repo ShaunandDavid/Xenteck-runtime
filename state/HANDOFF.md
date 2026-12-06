@@ -496,3 +496,7 @@ Exact push 47648844543 passed four jobs. Sandbox 146079992706 pulled the pinned 
 ### Verify formatting without edits
 
 Corrected exact push 47651326318 passed all five jobs; real Docker used exact Ruff manifest and verified lint states and cleanup. Exact metadata/browser/restart: 15988777648/15988283272/15988732885. Added check-only formatting with six local cases including exact upstream OCI binary. Dedicated real Docker format evidence is still required.
+
+### Stabilize the formatter's fixed parser label
+
+Exact push 47653560142 passed four jobs and actual Docker lint; format rejected an expected nonclean fixture. The pinned OCI binary independently reproduced working-directory-dependent label spelling. The new fixed relative label passed across two locations, and any unforeseen label is still refused. Verify actual hosted formatting. Exact metadata/browser/restart artifacts: 15989184394/15989800828/15989084854.

@@ -523,3 +523,11 @@ the pinned manifest. Add a separately fixed check-only formatter,
 reusing the same container and source identities. Return only a state
 and optional syntax coordinates, never formatter source or fixes. Six
 local cases passed; verify actual hosted format and retained lint.
+
+### Stabilize the hosted formatter's syntax label
+
+Push 47653560142 passed four jobs and actual Ruff lint but refused a
+nonclean formatting fixture. Reproduced the pinned formatter's working
+directory label change. Use a fixed relative alias and strict matching,
+with the same isolation and no raw diagnostics. Verify exact hosted
+format and lint before proceeding to additional capabilities.

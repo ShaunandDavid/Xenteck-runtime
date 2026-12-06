@@ -37,14 +37,15 @@ class PythonFormat(unittest.TestCase):
     def test_format_result_distinguishes_three_states_and_never_leaks_error_text(self):
         self.assertEqual(ruff._project_format(0, b"", b""), {"state": "formatted"})
         self.assertEqual(ruff._project_format(1, b"", b""), {"state": "would_change"})
-        err = b"error: Failed to parse /io/selected.py:7:1: PRIVATE source detail\n"
+        err = b"error: Failed to parse selected.py:7:1: PRIVATE source detail\n"
         data = ruff._project_format(2, b"", err)
         self.assertEqual(data, {"state": "syntax_error", "line": 7, "column": 1})
         self.assertNotIn("PRIVATE", json.dumps(data))
         for outcome in ((2, b"", b"error: Docker unavailable\n"), (1, b"replacement", b""),
                         (0, b"", b"warning: unsafe cache"), (2, b"", b"x" * (ruff._ERRORS + 1)),
                         (2, b"", err.replace(b":7:", b":99999:")),
-                        (2, b"", err.replace(b"/io/selected.py", b"/different.py")),
+                        (2, b"", err.replace(b"selected.py", b"/different.py")),
+                        (2, b"", err.replace(b"selected.py", b"/io/selected.py")),
                         (2, b"", err + b"unexpected record\n")):
             with self.subTest(code=outcome[0], sizes=tuple(map(len, outcome[1:]))):
                 with self.assertRaises(ValueError):
@@ -61,6 +62,7 @@ class PythonFormat(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), source)
         self.assertNotEqual(ruff._FORMAT_ARGS, ruff._ARGS)
         self.assertIn("--check", ruff._FORMAT_ARGS)
+        self.assertEqual(ruff._FORMAT_ARGS[ruff._FORMAT_ARGS.index("--stdin-filename") + 1], "selected.py")
 
     def test_refuses_stale_input_and_handles_backend_absence(self):
         original = self.source(b"foo=1\n")
@@ -108,6 +110,30 @@ class PythonFormat(unittest.TestCase):
             self.assertEqual(ruff._project_format(out.returncode, out.stdout, out.stderr)["state"], expected)
         self.assertEqual(list(self.root.iterdir()), [])
 
+    @unittest.skipUnless(os.environ.get("XENTECK_RUFF_FORMAT_FIXTURE"), "no verified Ruff OCI binary")
+    def test_real_parser_label_is_stable_from_both_working_directories(self):
+        binary = Path(os.environ["XENTECK_RUFF_FORMAT_FIXTURE"]).resolve(strict=True)
+        self.assertEqual(sha256(binary.read_bytes()).hexdigest(),
+                         "025f4fb898089322c4046a46e5309559023063a058939bc101d687ac92ff4cb6")
+        nested = self.root / "child"
+        nested.mkdir()
+        malformed = b"def PRIVATE_FUNC(:\n"
+
+        def check(args, cwd):
+            return subprocess.run([str(binary), *args], cwd=cwd, env={"PATH": "/usr/bin:/bin"},
+                                  input=malformed, capture_output=True, timeout=5)
+
+        old_args = list(ruff._FORMAT_ARGS)
+        old_args[old_args.index("--stdin-filename") + 1] = str(nested / "selected.py")
+        self.assertTrue(check(old_args, nested).stderr.startswith(b"error: Failed to parse selected.py:"))
+        self.assertTrue(check(old_args, self.root).stderr.startswith(
+            ("error: Failed to parse "+str(nested / "selected.py")+":").encode())
+            or check(old_args, self.root).stderr.startswith(b"error: Failed to parse child/selected.py:"))
+        for cwd in (self.root, nested):
+            out = check(ruff._FORMAT_ARGS, cwd)
+            self.assertEqual(ruff._project_format(out.returncode, out.stdout, out.stderr),
+                             {"state": "syntax_error", "line": 1, "column": 18})
+
     @unittest.skipUnless(os.environ.get("XENTECK_RUFF_DOCKER") == "1", "no pinned Docker Ruff fixture")
     def test_real_docker_formatter_keeps_exact_source_bytes(self):
         def containers():
@@ -125,7 +151,7 @@ class PythonFormat(unittest.TestCase):
                                     (invalid, "syntax_error", 1)):
             sha = self.source(source)
             response = self.cli(sha)
-            self.assertEqual(response.returncode, code, response.stderr)
+            self.assertEqual(response.returncode, code, f"{state}: {response.stderr}")
             self.assertEqual(response.stderr, "")
             payload = json.loads(response.stdout)
             self.assertEqual((payload["state"], payload["sha256"]), (state, sha))

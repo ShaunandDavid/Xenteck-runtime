@@ -1191,3 +1191,16 @@ verify bounded stderr, unknown failures, stale or replaced input, and a
 missing backend. Hosted real Docker fixture uses independent CLI
 invocations and checks original source/config bytes and no leftover
 container. Do not claim hosted qualification until the actual witness.
+
+**Initial hosted format refusal:** exact push 47653560142 at `a4f1ce7`
+passed four jobs. Sandbox 146094772134 identified the pinned Ruff
+manifest and passed actual isolated lint. The actual formatting case
+returned exit 2 for an expected nonclean fixture; no format pass
+was recorded. Exact metadata/browser/restart artifacts:
+15989184394/15989800828/15989084854.
+
+**Formatter label correction:** reproduced the old absolute/relative
+label difference using the exact pinned OCI binary and generated input.
+The new relative alias reports identical syntax coordinates from two
+different working directories. An unexpected filename remains a refusal.
+The corrected hosted case reports the expected state on any failure.

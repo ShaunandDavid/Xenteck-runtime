@@ -765,3 +765,7 @@ format command. Bound both output streams and treat them as untrusted.
 For syntax errors, project only a recognized line and column associated
 with the synthetic filename. No raw stderr, replacement bytes or diff
 is displayed; stale input or an unrecognized result fails closed.
+
+The check uses a fixed relative synthetic label to avoid Ruff changing
+diagnostic path spelling under its working directory. Arbitrary paths,
+raw parser text, and extra records remain disallowed.

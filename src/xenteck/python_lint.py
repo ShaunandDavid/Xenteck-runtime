@@ -30,10 +30,13 @@ _ROWS = 32
 _FILENAME = "/io/selected.py"
 _ARGS = ["check", "--isolated", "--no-cache", "--no-fix", "--ignore-noqa", "--output-format", "json",
          "--target-version", "py312", "--select", ",".join(_RULES), "--stdin-filename", _FILENAME, "-"]
+# A relative synthetic name keeps Ruff's parser label identical inside
+# /io and in an independent fixture's working directory.
+_FORMAT_FILENAME = "selected.py"
 _FORMAT_ARGS = ["format", "--check", "--isolated", "--no-cache", "--output-format", "json",
-                "--target-version", "py312", "--stdin-filename", _FILENAME, "-"]
+                "--target-version", "py312", "--stdin-filename", _FORMAT_FILENAME, "-"]
 _FIXED = {"lint": _ARGS, "format": _FORMAT_ARGS}
-_SYNTAX = re.compile(rb"error: Failed to parse /io/selected[.]py:([1-9][0-9]{0,4}):([1-9][0-9]{0,4}): [^\r\n]+\n")
+_SYNTAX = re.compile(rb"error: Failed to parse selected[.]py:([1-9][0-9]{0,4}):([1-9][0-9]{0,4}): [^\r\n]+\n")
 _ID = re.compile("[0-9a-f]{64}")
 
 

@@ -344,3 +344,6 @@ descriptor for a manifest-based identity.
 Use the fixed Ruff format check only for inspection. Distinguish unchanged,
 would change, and recognized syntax error; unexpected worker output is
 not a result. Never return formatter text, a diff, or apply changes.
+
+Keep the format parser label fixed and synthetic. Do not accept arbitrary
+paths or broaden error matching to make the fixture pass.

@@ -921,3 +921,12 @@ for formatted or would-change. Recognize only its fixed parse-error form
 for the selected synthetic filename. Return a fixed state and optional
 location; distinguish other failures instead of relabeling them as
 syntax problems. Reuse the closed container policy, not a shell or fix.
+
+### Stabilize the formatter's synthetic parser label
+
+Ruff displays a target relative to its working directory when possible.
+The format check set an absolute synthetic filename but expected an
+absolute error label even when the file alias was under the worker's
+working directory. Use one fixed relative synthetic filename so the label
+agrees inside and outside that directory. Do not accept arbitrary paths
+or fall back to interpreting worker errors as syntax errors.
