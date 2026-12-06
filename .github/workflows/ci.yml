@@ -373,6 +373,7 @@ jobs:
           set -euo pipefail
           ruff_image="$(PYTHONPATH=src python -c 'from xenteck.python_lint import IMAGE; print(IMAGE)')"
           docker pull --platform linux/amd64 "$ruff_image"
+          PYTHONPATH=src python -c 'from xenteck import python_lint as p; i=p._image(); print("Verified Ruff image identity:", "manifest digest" if i == p.MANIFEST_DIGEST else "config digest")'
           XENTECK_RUFF_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_python_lint.py -v | tee python-lint.log
           grep -Fqx 'Real Docker Ruff checked exact Python bytes without execution, fixes, or leftover containers' python-lint.log
           rm python-lint.log

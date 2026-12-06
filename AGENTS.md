@@ -335,3 +335,8 @@ bodies, infer live status, or derive authority from a match.
 Lint only exact pinned Python input in the fixed operator-only Ruff
 container. Never mount the workspace, consult project settings, run the
 source, expose raw diagnostics, or apply fixes from this path.
+
+For a pinned OCI image, accept only the exact config or exact manifest
+identity for the observed Docker store, and pin the descriptor and layer
+ordering where required. Never accept a mutable tag or a missing
+descriptor for a manifest-based identity.

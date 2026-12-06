@@ -95,6 +95,65 @@ class LintReview(unittest.TestCase):
                 self.call(digest)
             wire.assert_not_called()
 
+    @staticmethod
+    def release_descriptor():
+        return {"mediaType": lint._MANIFEST_TYPE, "digest": lint.MANIFEST_DIGEST,
+                "size": lint._MANIFEST_BYTES}
+
+    def test_image_identity_requires_same_exact_layers_and_registry_in_both_stores(self):
+        base = {"Os": "linux", "Architecture": "amd64", "RepoDigests": [lint.IMAGE],
+                "RootFS": {"Type": "layers", "Layers": list(lint._ROOT_LAYERS)},
+                "Config": {"Entrypoint": ["/ruff"], "WorkingDir": "/io"}}
+        self.assertEqual(lint._local_image_id(base | {"Id": lint.IMAGE_ID}), lint.IMAGE_ID)
+        desc = self.release_descriptor()
+        modern = base | {"Id": lint.MANIFEST_DIGEST, "Descriptor": desc}
+        self.assertEqual(lint._local_image_id(modern), lint.MANIFEST_DIGEST)
+        for wrong in (
+            modern | {"Descriptor": None},
+            modern | {"Descriptor": desc | {"size": lint._MANIFEST_BYTES + 1}},
+            modern | {"Descriptor": desc | {"mediaType": "application/vnd.oci.image.index.v1+json"}},
+            modern | {"Descriptor": desc | {"digest": lint.IMAGE_ID}},
+            modern | {"RootFS": {"Type": "layers", "Layers": lint._ROOT_LAYERS[::-1]}},
+            modern | {"Architecture": "arm64"}, modern | {"RepoDigests": []},
+            base | {"Id": lint.IMAGE_ID, "Descriptor": desc | {"size": 0}},
+        ):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, "exact release"):
+                lint._local_image_id(wrong)
+
+    def test_container_identity_refuses_missing_or_crossed_manifest(self):
+        desc = self.release_descriptor()
+        self.assertTrue(lint._container_image({"Image": lint.IMAGE_ID}, lint.IMAGE_ID))
+        modern = {"Image": lint.MANIFEST_DIGEST, "ImageManifestDescriptor": desc}
+        self.assertTrue(lint._container_image(modern, lint.MANIFEST_DIGEST))
+        self.assertFalse(lint._container_image(modern, lint.IMAGE_ID))
+        self.assertFalse(lint._container_image({"Image": lint.MANIFEST_DIGEST}, lint.MANIFEST_DIGEST))
+        self.assertFalse(lint._container_image(
+            modern | {"ImageManifestDescriptor": desc | {"digest": lint.IMAGE_ID}},
+            lint.MANIFEST_DIGEST))
+
+    def test_create_uses_exact_reference_and_crossed_post_run_identity_is_not_reported(self):
+        digest = self.fixture(b"print(1)\n")
+        container_id = "1" * 64
+        calls = []
+
+        def control(*args, timeout):
+            calls.append(args)
+            return container_id.encode() if args[0] == "create" else b""
+
+        with patch.object(lint, "socket_identity", return_value="a" * 64), patch.object(
+                lint, "_image", return_value=lint.MANIFEST_DIGEST), patch.object(
+                lint, "local_docker", side_effect=control), patch.object(
+                lint, "_container", side_effect=[
+                    {"State": {"Status": "created", "Running": False}}, ValueError("crossed container"),
+                ]) as inspect, patch.object(lint, "_exchange", new_callable=AsyncMock, return_value=(0, b"[]")):
+            with self.assertRaisesRegex(ValueError, "crossed container"):
+                self.call(digest)
+        self.assertIn(lint.IMAGE, calls[0])
+        self.assertNotIn(lint.IMAGE_ID, calls[0])
+        self.assertEqual(calls[0][calls[0].index("--pull") + 1], "never")
+        self.assertEqual(calls[-1], ("rm", "--force", calls[0][calls[0].index("--name") + 1]))
+        self.assertEqual([row.args[-1] for row in inspect.call_args_list], [lint.MANIFEST_DIGEST] * 2)
+
     @unittest.skipUnless(os.environ.get("XENTECK_RUFF_FIXTURE_BINARY"), "no pinned local Ruff fixture binary")
     def test_real_ruff_for_generated_source_projection_without_docker(self):
         binary = Path(os.environ["XENTECK_RUFF_FIXTURE_BINARY"]).resolve(strict=True)

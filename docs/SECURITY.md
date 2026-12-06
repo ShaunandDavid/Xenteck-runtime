@@ -751,3 +751,9 @@ command override, has bounded stdout and time, checks recorded exit state,
 requests container cleanup, and rejects source/workspace drift. Only
 known rule codes and positions cross the output boundary; this is not
 an execution approval or a way to run project code.
+
+Ruff recognizes only two immutable identity representations belonging to
+the same release. The manifest representation requires the exact OCI
+descriptor, not a registry alias. Image inspection also binds the ordered
+root layer hashes. A crossed identity or descriptor suppresses evidence,
+even after container exit.

@@ -902,3 +902,13 @@ for 0.17.6 (MIT). Separate preloading from a no-pull lint run; send just
 the reviewed bytes to a fixed, networkless, read-only worker. Discard
 raw diagnostic messages and fix bodies. No dependency in the base
 installation, recommended fixes, model tool, or hidden policy change.
+
+### Verify Ruff identity across Docker image stores
+
+Classic Docker resolves a config ID; a containerd-backed store can use
+the exact manifest instead. Retain the registry digest and ordered
+uncompressed layer hashes for image inspection. If the manifest is the
+identity, require its digest, OCI media type and exact descriptor size.
+Create from the immutable reference, then check the same image and
+descriptor before and after execution. Report the observed identity
+class in hosted CI without exposing inspect output.

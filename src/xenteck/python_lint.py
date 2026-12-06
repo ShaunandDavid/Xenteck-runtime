@@ -12,8 +12,15 @@ from .local_paths import _path, _root, _stamp
 from .python_compile import _decode, _selection
 from .python_dependencies import _Layout
 
-IMAGE = "ghcr.io/astral-sh/ruff@sha256:490cc9769d2e70e18697032110766f8a2da4568efb307cc389dd3b0982f059c3"
+MANIFEST_DIGEST = "sha256:490cc9769d2e70e18697032110766f8a2da4568efb307cc389dd3b0982f059c3"
+IMAGE = "ghcr.io/astral-sh/ruff@" + MANIFEST_DIGEST
 IMAGE_ID = "sha256:7a778088b150253e386ac594a4e1a106e7f1c77afc190161a6dd2d22e2ff0cb3"
+_MANIFEST_BYTES = 669
+_MANIFEST_TYPE = "application/vnd.oci.image.manifest.v1+json"
+_ROOT_LAYERS = [
+    "sha256:d712225f3a90920791090c48b5fae21a9af8a7b145b80bc3522d84552763b2f9",
+    "sha256:81d58b6a9d1bc04002118effdd30669cb9d17efcbdb59f366c01a1735f13122f",
+]
 VERSION = "0.17.6"
 _RULES = ("F401", "F821")
 _SOURCE = 48 * 1024
@@ -35,30 +42,56 @@ def _inspect(*args):
     raise ValueError("pinned local Ruff backend is not available")
 
 
-def _image():
-    row = _inspect("image", "inspect", IMAGE)
-    config = row.get("Config")
-    if (row.get("Id") != IMAGE_ID or row.get("Os") != "linux" or row.get("Architecture") != "amd64"
-            or not isinstance(row.get("RepoDigests"), list) or IMAGE not in row["RepoDigests"]
-            or not isinstance(config, dict) or config.get("Entrypoint") != ["/ruff"]
+def _exact_manifest(descriptor):
+    return (isinstance(descriptor, dict) and descriptor.get("digest") == MANIFEST_DIGEST
+            and descriptor.get("mediaType") == _MANIFEST_TYPE
+            and type(descriptor.get("size")) is int and descriptor["size"] == _MANIFEST_BYTES)
+
+
+def _local_image_id(row):
+    if (row.get("Os"), row.get("Architecture")) != ("linux", "amd64"):
+        raise ValueError("local Ruff image does not match its exact release: platform")
+    if not isinstance(row.get("RepoDigests"), list) or IMAGE not in row["RepoDigests"]:
+        raise ValueError("local Ruff image does not match its exact release: registry reference")
+    identifier, descriptor = row.get("Id"), row.get("Descriptor")
+    # The classic store reports the config; the containerd store can report its target manifest.
+    if not ((identifier == IMAGE_ID and descriptor is None)
+            or (identifier in (IMAGE_ID, MANIFEST_DIGEST) and _exact_manifest(descriptor))):
+        raise ValueError("local Ruff image does not match its exact release: content identity")
+    config, root = row.get("Config"), row.get("RootFS")
+    if (not isinstance(config, dict) or config.get("Entrypoint") != ["/ruff"]
             or config.get("WorkingDir") != "/io" or config.get("Volumes") or config.get("Healthcheck")
-            or config.get("OnBuild")):
-        raise ValueError("local Ruff image does not match its exact release")
+            or config.get("OnBuild") or not isinstance(root, dict) or root.get("Type") != "layers"
+            or root.get("Layers") != _ROOT_LAYERS):
+        raise ValueError("local Ruff image does not match its exact release: image configuration")
+    return identifier
 
 
-def _container(identity, name):
+def _image():
+    return _local_image_id(_inspect("image", "inspect", IMAGE))
+
+
+def _container_image(row, image_id):
+    if row.get("Image") != image_id:
+        return False
+    descriptor = row.get("ImageManifestDescriptor")
+    return ((image_id == IMAGE_ID and descriptor is None)
+            or (image_id in (IMAGE_ID, MANIFEST_DIGEST) and _exact_manifest(descriptor)))
+
+
+def _container(identity, name, image_id):
     row = _inspect("container", "inspect", identity)
     try:
         p, c = row["HostConfig"], row["Config"]
-        valid = (row["Id"] == identity and row["Name"] == "/" + name and row["Image"] == IMAGE_ID
-                 and row["Mounts"] == [] and not p["Binds"] and not p["PortBindings"]
+        valid = (row["Id"] == identity and row["Name"] == "/" + name and _container_image(row, image_id)
+                 and row["Mounts"] in (None, []) and not p["Binds"] and not p["PortBindings"]
                  and not p["Devices"] and not p["DeviceRequests"] and not p["CapAdd"]
                  and p["NetworkMode"] == "none" and p["ReadonlyRootfs"] is True and p["Privileged"] is False
                  and p["CapDrop"] == ["ALL"] and p["IpcMode"] == "none" and not p["PidMode"]
                  and p["PidsLimit"] == 32 and p["NanoCpus"] == 500_000_000
                  and p["Memory"] == p["MemorySwap"] == 128 * 1024 * 1024 and p["LogConfig"]["Type"] == "none"
                  and p["SecurityOpt"] in (["no-new-privileges"], ["no-new-privileges:true"])
-                 and c["User"] == "65534:65534" and c["Entrypoint"] == ["/ruff"]
+                 and c["Image"] == IMAGE and c["User"] == "65534:65534" and c["Entrypoint"] == ["/ruff"]
                  and c["Cmd"] == _ARGS and c["WorkingDir"] == "/io"
                  and c["OpenStdin"] is True and c["Tty"] is False)
     except (KeyError, TypeError):
@@ -131,7 +164,7 @@ async def _exchange(identity, source):
 
 async def _run(source):
     endpoint = _endpoint()
-    _image()
+    image_id = _image()
     name = "xenteck-lint-" + uuid4().hex
     completed_cleanly = False
     try:
@@ -141,16 +174,19 @@ async def _run(source):
                 "create", "--name", name, "--pull", "never", "--interactive", "--network", "none", "--read-only",
                 "--user", "65534:65534", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--pids-limit", "32", "--cpus", "0.5", "--memory", "128m", "--memory-swap", "128m",
-                "--ipc", "none", "--ulimit", "core=0:0", "--log-driver", "none", IMAGE_ID, *_ARGS,
+                "--ipc", "none", "--ulimit", "core=0:0", "--log-driver", "none", IMAGE, *_ARGS,
                 timeout=6).decode("ascii").strip()
         except (ValueError, UnicodeError):
             raise ValueError("could not create the fixed Ruff container") from None
-        if not _ID.fullmatch(identity) or _container(identity, name).get("State", {}).get("Status") != "created":
+        if not _ID.fullmatch(identity):
+            raise ValueError("unexpected initial Ruff container identity")
+        state = _container(identity, name, image_id).get("State")
+        if not isinstance(state, dict) or state.get("Status") != "created" or state.get("Running") is not False:
             raise ValueError("unexpected initial Ruff container state")
         _endpoint(endpoint)
         client, raw = await _exchange(identity, source)
         _endpoint(endpoint)
-        completed = _container(identity, name).get("State")
+        completed = _container(identity, name, image_id).get("State")
         if (not isinstance(completed, dict) or completed.get("Status") != "exited" or completed.get("Error")
                 or completed.get("OOMKilled") is not False or type(completed.get("ExitCode")) is not int
                 or completed["ExitCode"] not in (0, 1) or client not in (0, completed["ExitCode"])):

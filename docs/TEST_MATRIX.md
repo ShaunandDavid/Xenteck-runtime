@@ -1164,3 +1164,16 @@ source confirms both codes with exact coordinates; no host fallback is
 part of the CLI. Hosted Docker test independently checks clean,
 intentional findings, syntax error, unchanged source/config and no
 leftover container. Do not count it until actual hosted evidence arrives.
+
+**Initial hosted Ruff refusal:** exact push 47648844543 at `b1e3b2a`
+passed four jobs. Sandbox 146079992706 pulled the exact manifest, then
+the real lint test failed at image verification (exit 2); the job did not
+log a safe identity class or container start. Chromium ran 13 cases;
+native PostgreSQL, Compose and receipt search also passed. Exact
+metadata/browser/restart artifacts: 15987786076/15986943198/15986819457.
+
+**Ruff identity correction:** three focused cases exercise both exact
+identity encodings, altered platform/layers/descriptors/reference, and
+post-run rejection and cleanup for a crossed container. The next
+hosted check prints one recognized identity class before the real
+clean/findings/syntax round trip. Do not count a mere image pull.

@@ -362,3 +362,9 @@ locally:** real Ruff confirms projected unused-import and undefined-name
 locations on generated input; stale or unavailable inputs fail closed.
 Hosted Docker qualification is pending. Type checking, automatic
 formatting and general build pipelines remain open.
+
+**Hosted Ruff check refused before launch:** push 47648844543 passed
+four jobs. The sandbox pulled the exact image but rejected the observed
+metadata before lint ran. **Fixture-tested correction:** retain exact
+layer and OCI manifest checks while supporting both Docker identity
+representations. Actual container qualification is still required.

@@ -488,3 +488,7 @@ Exact push 47645047070 passed all five jobs, including all 13 Chromium cases and
 ### Check pinned Python source without executing it
 
 Exact receipt-search push 47647063438 passed all five jobs. Dedicated CLI search ran five cases; retained Chromium, real Docker, PostgreSQL and Compose passed. Artifacts: 15986892300/15986323760/15986484190. Added a fixed Ruff operator profile with real pinned binary evidence on generated source. Actual isolated Docker witness remains required.
+
+### Qualify exact Ruff identity across Docker stores
+
+Exact push 47648844543 passed four jobs. Sandbox 146079992706 pulled the pinned manifest but refused image metadata before running. Added focused controls for both identities and crossed descriptors/layers, plus post-run refusal and cleanup. Exact hosted Docker still needs to pass. Other artifacts matched: 15987786076/15986943198/15986819457.

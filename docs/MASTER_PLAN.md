@@ -488,3 +488,7 @@ Provide an operator-only CLI for bounded receipt metadata from one explicitly se
 ### Check pinned Python source without executing it
 
 Add an operator-only lint check with official digest-pinned Ruff in a disposable networkless container. Submit one exact confined source file, ignore project configuration, and report only bounded rule codes and locations. Keep check and edit authority separate.
+
+### Qualify exact Ruff identity across Docker stores
+
+The same pinned upstream release may appear as its config or manifest identity. Verify the exact registry reference, OCI descriptor when applicable, ordered layer identifiers and the exact container before and after execution. No fallback, mutable tags, or weaker isolation.

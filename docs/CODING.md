@@ -312,7 +312,9 @@ Use the literal digest from `compile-python` even when that command reports a
 syntax error. The lint command never pulls images. It checks one visible
 UTF-8 Python file of at most 48 KiB. The exact image and local container
 policy are checked before source is sent on stdin, without mounting the
-workspace. This fixed profile checks unused imports (F401) and undefined
+workspace. Classic Docker reports the pinned config digest; when the
+containerd store reports the pinned manifest digest, its exact descriptor
+is required as well. This fixed profile checks unused imports (F401) and undefined
 names (F821), and distinguishes syntax errors. It ignores local Ruff
 settings and inline `noqa`, turns off caching, and never applies fixes.
 Output includes up to 32 rule codes and coordinates, not source, error

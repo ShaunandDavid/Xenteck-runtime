@@ -506,3 +506,12 @@ diagnostics are F401/F821 and syntax errors. Refuse stale source or an
 absent backend; no project execution, fixes, configuration, or mounted
 workspace. Local generated-source and failure controls passed. Verify
 the actual Docker CLI test and clean resource teardown before promotion.
+
+### Correct Ruff identity checks across Docker stores
+
+Exact push 47648844543: four jobs passed; the pinned Ruff image pulled,
+but sandbox rejected image metadata before lint. Reuse the established
+Docker-store identity distinction from the PowerShell fixture. Pin the
+ordered layers and OCI descriptor, and verify the same identity before
+and after the exact container. Three new focused cases passed. Wait for
+the corrected Docker witness before extending this feature.
