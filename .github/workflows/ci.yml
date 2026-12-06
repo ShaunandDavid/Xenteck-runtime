@@ -35,6 +35,25 @@ jobs:
                  .denied_edits_applied == 0 and .same_review_after_restore == true and
                  .release_authorized == false' result.json
           test -z "$(ls -A "$scratch/check")"
+      - name: Qualify byte-reproducible offline wheel and fresh base install
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          # Stage the official build inputs only. The rehearsal checks every
+          # digest, starts with an empty cache, and makes no index requests.
+          curl --proto '=https' --fail --silent --show-error --max-time 30 --retry 2 --max-filesize 4194304 \
+            'https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl' \
+            -o "$scratch/setuptools-84.2.1-py3-none-any.whl"
+          curl --proto '=https' --fail --silent --show-error --max-time 30 --retry 2 --max-filesize 4194304 \
+            'https://files.pythonhosted.org/packages/2e/29/69cfbb602cd91690c55d38ba9fe53e6a7e76a6fa647bf38f19c138d25449/wheel-0.48.0-py3-none-any.whl' \
+            -o "$scratch/wheel-0.48.0-py3-none-any.whl"
+          curl --proto '=https' --fail --silent --show-error --max-time 30 --retry 2 --max-filesize 4194304 \
+            'https://files.pythonhosted.org/packages/b7/b9/c538f279a4e237a006a2c98387d081e9eb060d203d8ed34467cc0f0b9b53/packaging-26.0-py3-none-any.whl' \
+            -o "$scratch/packaging-26.0-py3-none-any.whl"
+          XENTECK_BUILD_WHEELHOUSE="$scratch" uv run --offline --locked --no-sync --all-extras python \
+            -m unittest discover -s tests -p test_wheel_rehearsal.py -v | tee "$scratch/qualification.log"
+          grep -Fqx 'Real offline wheel built identically twice, refused the wrong hash, and ran the installed CLI' "$scratch/qualification.log"
       - name: Verify the model-independent provider boundary
         run: |
           set -euo pipefail

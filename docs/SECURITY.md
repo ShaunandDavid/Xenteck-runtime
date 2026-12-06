@@ -816,3 +816,12 @@ conversion, no lazy fetch or rename traversal. Project only the
 expected path's validated commits, times and change kinds. A drifted
 branch, changed checkout, Git diagnostic or unexpected record refuses
 the whole result. Do not add this path to the model's tool registry.
+
+### Offline wheel acceptance
+
+The trusted-checkout-only rehearsal stages an explicit bounded package
+inventory and verifies each build wheel before use. No repository
+state, private artifacts or source outside the package enters the wheel.
+Build and install have no index access, no optional dependencies in
+the installed environment, and no publication or live connector runs.
+The report does not attest cross-host reproducibility or release approval.

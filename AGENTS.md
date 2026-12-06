@@ -368,3 +368,7 @@ from a checkpoint inspection or staging result.
 Keep Git path history operator-only on one literal path and exact
 local branch tip. Do not follow renames, read text or include commit
 authors/messages. Refuse moved tips, shallow history or broken framing.
+
+Run package qualification only on the trusted runtime checkout and
+pinned free build wheels. Keep built distributions temporary, use an
+empty offline environment and never publish from the rehearsal.

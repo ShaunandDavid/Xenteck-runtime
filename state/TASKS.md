@@ -571,3 +571,11 @@ SQLite checkpoint cases. Add exact read-only history of a literal
 path on one local branch. Verify merge/deletion behavior and no
 partial result on shallow history or branch drift. Require the real
 Git witness in hosted CI.
+
+### Qualify the package from an empty offline environment
+
+Exact push 47668304790 passed all five hosted jobs, including all seven
+Git path-history cases. Add a same-host wheel reproducibility check,
+independent content inventory, wrong-hash refusal and actual pinned
+base-only install in a fresh environment. Verify the hosted witness.
+Do not publish or tag a release.

@@ -520,3 +520,7 @@ Validate one exact bounded trusted private SQLite backup before a restore drill.
 ### Inspect first-parent Git history for one literal path
 
 Provide bounded local change history for a single path selected by exact branch tip. Return only matching commit IDs, times and change statuses. Do not follow renames, reveal content or change repository state.
+
+### Qualify the offline base wheel
+
+From the trusted runtime source and exact offline build wheels, verify two same-host builds byte for byte, independently inspect package contents and RECORD, and run the pinned installed base runtime from a fresh unrelated directory. This supplies local fixture evidence, not publication or production authorization.

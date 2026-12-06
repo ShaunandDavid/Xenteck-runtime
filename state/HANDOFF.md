@@ -520,3 +520,7 @@ Exact push 47663154781 passed all five jobs, including the actual keyboard recip
 ### Inspect first-parent Git history for one literal path
 
 Exact run 47665517235 passed all five jobs including seven offline SQLite checkpoint cases and independent restart. Metadata/browser/restart: 15995305697/15994890428/15995046413. Added seven path-history cases; check the real Git witness for an exact merge and literal path.
+
+### Qualify the offline base wheel
+
+Exact push 47668304790 passed all five jobs and seven real Git path cases. Metadata/browser/restart: 15996011723/15995438821/15995966936. Locally reproduced byte-identical wheels, actual wrong digest refusal, installed base-only first-run pass and temporary cleanup using the three exact official build wheels; verify the hosted witness.

@@ -972,3 +972,12 @@ name/status records, and project only exact matching path changes.
 Bound work and output; include one lookahead for truncation. No
 rename heuristics, blame or side-branch attribution. Recheck pins and
 repository binding before returning the projection.
+
+### Qualify the actual offline wheel
+
+Use two clean source copies, a fixed build timestamp and an empty
+offline cache with three content-pinned official build wheels.
+Independently check the archive inventory, source bytes, RECORD,
+optional dependency declarations and entry point. Verify wrong-hash
+refusal before installing the exact base wheel and running it from
+an unrelated directory. Report only fixture evidence.

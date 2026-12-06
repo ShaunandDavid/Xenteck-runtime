@@ -428,3 +428,12 @@ offline SQLite checkpoint inspection/staging and separate restart.
 including merge introduction, deletion and bounded truncation, without
 returning repository text. No rename following, blame, or remote lookup.
 [History guide](REPOSITORY.md#trace-one-file-on-a-pinned-branch)
+
+### Clean offline wheel acceptance
+
+**Integration-tested:** exact push 47668304790 passed all five jobs,
+including seven real Git path-history cases. **Fixture-tested locally:**
+two byte-identical offline XenTeck wheels, independent RECORD and
+inventory verification, wrong-digest refusal and real base-only CLI
+from another directory. No distribution was published and cross-host
+or physical-device acceptance remains open. [Wheel rehearsal](DEPLOYMENT.md#qualify-the-exact-offline-wheel)

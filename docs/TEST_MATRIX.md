@@ -1270,3 +1270,17 @@ merge, ignored staged/working changes, literal path magic, deletion and
 no rename following, limit, protected/unsupported paths, shallow clone,
 stale ref, strict framing, and real SHA-256 Git where available.
 Hosted CI requires the actual CLI witness and byte-preserved checkout.
+
+**Hosted Git path history:** exact push 47668304790 at `bc18ff0`
+passed all five jobs. Test 146141275880 ran seven actual Git cases,
+including SHA-256, plus offline SQLite and independent restart.
+Retained Docker preflight, Chromium (13), PostgreSQL and Compose passed.
+Metadata/browser/restart artifacts: 15996011723/15995438821/15995966936.
+
+**Offline wheel acceptance:** five tested cases cover an exact inventory
+and RECORD, repacked source, extra contents, wrong/missing RECORD rows,
+mandatory dependency drift, wrong build-dependency bytes, and the actual
+two-build/clean-install path with three pinned build wheels. The
+opt-in test requires trusted uv plus those exact local inputs. Hosted
+CI stages only official pinned build files before starting the offline
+dedicated test.

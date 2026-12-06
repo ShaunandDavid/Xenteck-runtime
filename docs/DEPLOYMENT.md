@@ -147,6 +147,33 @@ that running an already finished task does not replay a write. This is an
 in-process SQLite restore check, not the separate three-service-process API
 rehearsal or physical device acceptance.
 
+## Qualify the exact offline wheel
+
+Run this from the trusted checkout on Linux/WSL2 with Python 3.12+
+and the pinned uv used by CI. Put the official
+[setuptools 84.2.1 wheel](https://pypi.org/project/setuptools/84.2.1/#files),
+[wheel 0.48.0 wheel](https://pypi.org/project/wheel/0.48.0/#files), and
+[packaging 26.0 wheel](https://pypi.org/project/packaging/26.0/#files)
+in an existing local directory. The rehearsal verifies the exact filenames
+and SHA-256 digests before giving those files to the build frontend.
+
+```sh
+python -m scripts.wheel_rehearsal --build-wheels /private/build-wheels
+```
+
+Starting with an empty cache and no registry access, the rehearsal builds
+two separate copies of the same source. It compares the wheel bytes,
+independently verifies the [wheel RECORD](https://packaging.python.org/en/latest/specifications/binary-distribution-format/),
+and checks that all packaged source and data match the input. The wrong
+wheel digest must fail with nothing installed. With the exact digest, a
+fresh environment must contain only XenTeck, and the installed command
+must pass the real first-run fixture from an unrelated directory.
+
+Only an evidence report is printed; the wheels and environment are
+temporary. Reproducibility is checked on the current machine and Python
+version, not asserted across machines. No package, release or model is
+published, and no actual project or production service is opened.
+
 ## Rehearse SSH locally before considering a remote host
 
 From a trusted Linux checkout with the system OpenSSH client:
