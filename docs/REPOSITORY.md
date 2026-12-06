@@ -289,3 +289,21 @@ Keep the new bundle private: it contains reviewed file text. Use
 `verify-bundle` and deliberate `materialize --approve COMBINED_SHA256`
 into a new candidate to open or test the combined view separately.
 The anchor and output digest do not authorize execution or deployment.
+
+### Test the combined review
+
+After deliberately materializing the combined digest into a new private
+candidate, run `candidate-test-preview` with that bundle, exact digest,
+selected Python files and the pinned local test image. The preview
+checks source bytes, review bytes and candidate identity and returns a
+snapshot, but does not run anything. Review that snapshot before using
+the separate `project-tests --approve` command for the same files,
+candidate, image and timeout.
+
+The synthetic [composition test](../tests/test_candidate_test_preview.py)
+uses two small independently reviewed files and one unchanged test
+module. One candidate fixes subtotal only, one fixes tax only, and the
+combined candidate fixes both. Its Docker qualification uses one exact
+snapshot per candidate and verifies cleanup and unchanged inputs. The
+non-Docker case verifies three distinct pins and refuses borrowing a
+single-review approval for the combined candidate.

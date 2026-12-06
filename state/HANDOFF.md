@@ -468,3 +468,7 @@ Exact tool lifecycle push 47635911631 passed five jobs with SQLite and native Po
 ### Disjoint multi-file review composition
 
 Exact offline CI job push 47637921773 passed five jobs with the stage-without-cause witness and metadata artifact 15982682815. Browser/restart artifacts 15982389239/15982233907. The next candidate adds disjoint private review composition with a selected candidate anchor. Local independent Git commands composed and materialized three reviewed replacements and preserved both inputs; stale, overlapping, replaced and publish-fault cases refused. Verify the exact hosted witness and retained regressions.
+
+### Verify composed reviews with independent failure controls
+
+Exact composition push 47639811783 passed five jobs with four actual Git cases. Metadata/browser/restart artifacts 15983023700/15983148850/15984070807. The next candidate builds two independent test controls and one composed candidate using existing snapshots and runner. Local preview distinctness and crossed approval refusal passed. Verify hosted Docker both single failures, combined pass and cleanup; do not count opt-in local skips as execution.

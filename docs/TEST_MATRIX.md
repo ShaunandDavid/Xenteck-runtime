@@ -1098,3 +1098,16 @@ overlap and collision refusal, nonprivate/drifted inputs, a byte-identical
 candidate replacement at the same path, and publication failure followed
 by retry. HEAD, index, original checkout bytes, both input artifacts and
 original candidate files are checked unchanged.
+
+**Disjoint review composition:** exact push 47639811783 at `ecd5c7a`
+passed all five jobs with four Git cases and independent three-file
+materialization. Exact metadata/browser/restart artifacts:
+15983023700, 15983148850, 15984070807. Retained native PostgreSQL,
+review, Chromium and Compose evidence verified.
+
+**Composed test handoff:** one local case binds three distinct candidate
+test snapshots and denies both crossed approvals before backend access.
+The pinned sandbox job also qualifies two complementary one-review
+failures and an actual two-test pass on the combined candidate, with
+cleanup and unchanged Git and candidate bytes. The sandbox result is
+not established by the offline case.

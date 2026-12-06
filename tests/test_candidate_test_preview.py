@@ -1,7 +1,9 @@
-"""Connect real disposable Git review bytes to a non-executing test preview."""
+"""Qualify exact Git review snapshots and the existing isolated test handoff."""
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,8 +11,9 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from test_repository import GIT, git, initialize
-from xenteck.checkout import export_bundle, materialize, prepare, preview_candidate_tests
-from xenteck.project_tests import ProjectTests
+from xenteck.checkout import (check_candidate, compose_reviews, export_bundle, materialize,
+                              prepare, preview_candidate_tests)
+from xenteck.project_tests import LABEL, ProjectTests
 from xenteck.repository import Repository, RepositoryError
 from xenteck.workspace import Workspace
 
@@ -187,3 +190,123 @@ class CandidateTestDocker(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((source / name).read_bytes(), body)
 
         print("Real Docker passed one exact reviewed Git candidate test; stale approval refused before backend")
+
+
+_COMPOSE_PATHS = ["src/subtotal.py", "src/tax.py", "tests/test_composition.py"]
+_COMPOSE_TEST = b"""import unittest
+from src.subtotal import subtotal
+from src.tax import tax
+
+class ComposedReviewTest(unittest.TestCase):
+    def test_subtotal(self):
+        self.assertEqual(subtotal(), 12)
+
+    def test_tax(self):
+        self.assertEqual(tax(), 3)
+"""
+_COMPOSE_BASE = dict(zip(_COMPOSE_PATHS, (
+    b"def subtotal(): return 10\n", b"def tax(): return 0\n", _COMPOSE_TEST,
+), strict=True))
+_COMPOSE_FIXED = {
+    _COMPOSE_PATHS[0]: b"def subtotal(): return 12\n",
+    _COMPOSE_PATHS[1]: b"def tax(): return 3\n",
+}
+
+
+async def _prepared_composition(root):
+    """Only fixed, generated fixture files; no operator project or external Git."""
+    source = root / "source"
+    source.mkdir()
+    for name, body in _COMPOSE_BASE.items():
+        (source / name).parent.mkdir(exist_ok=True)
+        (source / name).write_bytes(body)
+    initialize(source)
+    head = git(source, "rev-parse", "HEAD").strip().decode()
+    repo = Repository(Workspace(source), GIT)
+    cases = {}
+    snapshots = {}
+    for label, (changed, replacement) in zip(("subtotal", "tax"), _COMPOSE_FIXED.items(), strict=True):
+        source_copy, bundle, candidate = (root / f"{label}-{part}" for part in ("task", "review.json", "candidate"))
+        await prepare(repo, source_copy, head, _COMPOSE_PATHS)
+        (source_copy / "workspace" / changed).write_bytes(replacement)
+        pin = (await export_bundle(repo, source_copy, bundle))["bundle_sha256"]
+        await materialize(repo, bundle, candidate, pin)
+        cases[label] = (bundle, candidate, pin)
+        snapshots[label] = _COMPOSE_BASE | {changed: replacement}
+    primary, first, first_pin = cases["subtotal"]
+    additional, _, additional_pin = cases["tax"]
+    anchor = (await check_candidate(repo, primary, first, first_pin))["candidate_anchor"]
+    combined, result = root / "combined-review.json", root / "combined-candidate"
+    composed = await compose_reviews(repo, first, primary, first_pin, additional, additional_pin,
+                                     anchor, combined)
+    combined_pin = composed["bundle_sha256"]
+    await materialize(repo, combined, result, combined_pin)
+    cases["combined"] = (combined, result, combined_pin)
+    snapshots["combined"] = _COMPOSE_BASE | _COMPOSE_FIXED
+    return repo, head, cases, snapshots
+
+
+@unittest.skipUnless(GIT, "requires trusted local Git")
+class ComposedCandidateTests(unittest.IsolatedAsyncioTestCase):
+    async def test_previews_bind_the_two_controls_and_combined_case_without_docker(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo, head, cases, snapshots = await _prepared_composition(Path(temp))
+            pins = {}
+            runner = ProjectTests("/not-a-docker", "/not-a-socket", IMAGE, timeout=20)
+            with patch.object(ProjectTests, "_run_approved", new_callable=AsyncMock) as backend:
+                for case, (bundle, candidate, pin) in cases.items():
+                    preview = await preview_candidate_tests(repo, bundle, candidate, pin, _COMPOSE_PATHS, IMAGE)
+                    self.assertFalse(preview["authorizes_execution"])
+                    self.assertEqual(preview["commit"], head)
+                    self.assertEqual(preview["bundle_sha256"], pin)
+                    self.assertEqual(preview["files"], {path: sha256(data).hexdigest()
+                                                       for path, data in snapshots[case].items()})
+                    pins[case] = preview["snapshot"]
+                self.assertEqual(len(set(pins.values())), 3)
+                workspace = Workspace(cases["combined"][1] / "workspace")
+                for old in ("subtotal", "tax"):
+                    with self.assertRaisesRegex(ValueError, "approval does not match this input snapshot"):
+                        await runner.run_tests(workspace, _COMPOSE_PATHS, pins[old])
+                backend.assert_not_awaited()
+
+    @unittest.skipUnless(os.environ.get("XENTECK_TEST_SANDBOX_IMAGE"), "requires opt-in pinned Docker image")
+    async def test_isolated_composition_passes_only_with_both_reviewed_replacements(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo, head, cases, snapshots = await _prepared_composition(Path(temp))
+            source = repo.root
+            index = (source / ".git/index").read_bytes()
+            image = os.environ["XENTECK_TEST_SANDBOX_IMAGE"]
+            runner = ProjectTests(shutil.which("docker"), "/var/run/docker.sock", image, timeout=20)
+
+            def remaining():
+                return subprocess.check_output(runner.base() + [
+                    "ps", "--all", "--quiet", "--filter", f"label={LABEL}"], timeout=5).splitlines()
+
+            self.assertEqual(remaining(), [])
+            for label, expected in (("subtotal", (0, 1)), ("tax", (1, 0)), ("combined", (0, 0))):
+                with self.subTest(case=label):
+                    bundle, candidate, pin = cases[label]
+                    preview = await preview_candidate_tests(repo, bundle, candidate, pin, _COMPOSE_PATHS, image)
+                    self.assertFalse(preview["authorizes_execution"])
+                    workspace = Workspace(candidate / "workspace")
+                    # Separate, explicit synthetic operator selection of this exact test snapshot.
+                    call = subprocess.run([
+                        sys.executable, "-m", "xenteck.project_tests", "--workspace", str(workspace.root),
+                        "--image", image, "--timeout", "20", "--approve", preview["snapshot"], *_COMPOSE_PATHS,
+                    ], capture_output=True, timeout=45)
+                    self.assertEqual(call.returncode, int(any(expected)), (call.stdout, call.stderr))
+                    report = json.loads(call.stdout)
+                    self.assertEqual(report["snapshot"], preview["snapshot"])
+                    self.assertEqual(report["exit_code"], int(any(expected)))
+                    self.assertRegex(report["output"], r"(?m)^Ran 2 tests in ")
+                    for stage, failure in zip(("subtotal", "tax"), expected, strict=True):
+                        status = "FAIL" if failure else "ok"
+                        self.assertRegex(report["output"], rf"(?m)^test_{stage} \([^)]+\) \.\.\. {status}$")
+                    self.assertEqual(remaining(), [])
+                    self.assertEqual(sha256(bundle.read_bytes()).hexdigest(), pin)
+                    self.assertEqual({path: (workspace.root / path).read_bytes() for path in _COMPOSE_PATHS},
+                                     snapshots[label])
+            self.assertEqual(git(source, "rev-parse", "HEAD").strip().decode(), head)
+            self.assertEqual((source / ".git/index").read_bytes(), index)
+            self.assertEqual({path: (source / path).read_bytes() for path in _COMPOSE_PATHS}, _COMPOSE_BASE)
+        print("Real Docker failed each single-review control and passed both tests on the composed review")

@@ -453,3 +453,13 @@ Added private composition of two disjoint pinned review sets with an
 original materialized candidate anchor. Four focused Git cases passed,
 including independently reopening and materializing three reviewed
 replacements. Await exact hosted evidence; no in-place batch apply.
+
+### Qualify composed reviews with independent test controls
+
+Exact composition push 47639811783 passed five jobs, with independent
+three-file verification and exact metadata/browser/restart artifacts.
+
+Added the subtotal/tax composition fixture. Local test previews proved
+three exact snapshot selections and refused both crossed approvals
+before touching a backend. Confirm both one-review failures and the
+combined two-test pass with the actual hosted pinned Docker job.

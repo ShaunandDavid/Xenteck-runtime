@@ -331,3 +331,9 @@ installation.
   Independent commands reopen and materialize all three selected edits;
   the source, index and existing candidate stay unchanged. Overlapping
   replacements and in-place batch application are not supported.
+
+- **Fixture-tested composed-review verification:** two independent
+  control candidates and one combined candidate preview have distinct
+  pins; a control's approved snapshot cannot run the composition.
+  Hosted Docker qualification is required for both control failures and
+  the combined pass. No change to the runtime test authority.

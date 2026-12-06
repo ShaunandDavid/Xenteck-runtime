@@ -312,3 +312,8 @@ Compose reviewed edits only from two exact private bundles on the same
 clean selected Git baseline and an anchored existing candidate. Reject
 overlap and publish a separate private review, never overlay either
 input, change Git state, or authorize execution.
+
+The two-review test rehearsal uses only generated fixed code and an
+existing pinned isolated runner. Require three separate snapshot
+selections, prove both single-review controls fail, and never treat
+review composition or a preview as execution authority.

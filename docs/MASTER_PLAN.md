@@ -468,3 +468,7 @@ Extend the private CI metadata rehearsal with exact repository, PR, head, run at
 ### Disjoint multi-file review composition
 
 Compose exact private reviews only across disjoint replacements from one clean selected Git baseline and an already checked private candidate. Publish a separate canonical review, no source or candidate overlay and no execution authority. Reuse deliberate verification and materialization of the combined digest.
+
+### Verify composed reviews with independent failure controls
+
+Run separately approved synthetic test snapshots in the existing pinned Docker runner. Require each single review to fix only its own named check, the composition to pass both, and the original selected source and candidates to stay unchanged. The offline path validates distinct snapshots and refuses crossed approval.

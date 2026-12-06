@@ -303,3 +303,6 @@ denied operations do not produce a dispatch marker.
 
 [Combine two disjoint reviewed edit sets](docs/REPOSITORY.md#combine-two-reviewed-edit-sets)
 into one private review without modifying either candidate or the source checkout.
+
+The [two-review test rehearsal](docs/REPOSITORY.md#test-the-combined-review)
+checks whether the combined candidate fixes failures that neither review fixes alone.

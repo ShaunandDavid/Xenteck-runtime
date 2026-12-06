@@ -859,3 +859,11 @@ Publish one private canonical review using the existing no-overwrite
 file writer. Existing verification and explicit materialization take
 the combined digest; no second staging system or cross-directory
 transaction is implied.
+
+### Test review composition with two necessary fixes
+
+Keep composition and execution separate. Use two generated independent
+corrections with named tests and require the complementary failure in
+each control. The existing preview and isolated runner bind and
+authorize each test input separately; this qualification adds no tool,
+Docker exception or model authority.

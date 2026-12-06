@@ -713,3 +713,11 @@ stale, crossed or overlapping edits and output collisions. The new
 bundle contains private text and goes only to a separate private
 operator directory. No worktree or index mutation, execution, merge or
 lock across independently writable inputs is claimed.
+
+### Composed review test qualification
+
+Only the fixed generated test fixture uses the three-run qualification.
+The test runner receives an independently selected exact approved
+snapshot for each candidate. Reusing a control's snapshot on the
+combined candidate fails before backend access. Composition, candidate
+materialization, and preview remain separate from execution authority.
