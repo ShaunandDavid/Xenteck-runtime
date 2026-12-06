@@ -644,3 +644,11 @@ standalone handoff cases. Add an optional terminal view for the exact
 workflow and node, including the difference between expected and staged
 bytes. Keep startup pinned to the original private SQLite state and hide
 stale results. Verify the dedicated Textual witness.
+
+### Inspect saved input handoffs in an existing PostgreSQL workflow
+
+Exact push 47689726941 passed all five hosted jobs, four terminal handoff
+tests, and five standalone SQLite handoff tests. Add the same bounded
+operator view over an existing PostgreSQL Unix socket. Verify fresh
+read-only observations and keep local endpoint policy closed; require native
+CI for the server-side refusal and staged byte witnesses.

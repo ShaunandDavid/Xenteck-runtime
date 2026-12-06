@@ -870,4 +870,11 @@ The optional terminal Workflow inputs panel binds the original graph root
 and private SQLite file at startup and rechecks both surrounding each
 explicit observation. It discards late results across selector and tab
 changes. It does not enroll a store, authorize a worker or export artifact
-contents; PostgreSQL is not offered by this view.
+contents; the PostgreSQL option is restricted to the local socket below.
+
+PostgreSQL handoff inspection also supports a preselected local Unix
+socket outside graph workspaces. The reader pins the socket identity and
+refuses TCP or ambient address/service selection. Both observations use
+one connection in a server-enforced read-only, read-committed transaction.
+No migration or worker handle is created. This is local operator access,
+not a production credential or database authorization mechanism.

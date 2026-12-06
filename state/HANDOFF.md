@@ -556,3 +556,7 @@ Exact push 47684768246 passed all five jobs, including nine recurrence and both 
 ### Terminal workflow input handoff review
 
 Exact push 47687661125 passed all five jobs and all five standalone handoff cases. Exact metadata/browser/restart artifacts: 16004445669/16004100908/16003834135. An operator can now inspect one SQLite handoff in Textual before or after staging; no content, worker execution or approvals. Four focused Textual cases passed locally. Require the separate exact hosted terminal witness.
+
+### Read-only PostgreSQL workflow input handoff
+
+Exact push 47689726941 passed all five hosted jobs and the four terminal plus five standalone handoff cases. Exact metadata/browser/restart artifacts: 16005380966/16004184780/16005092266. The CLI and opt-in terminal now accept the explicitly selected native local PostgreSQL socket. Local endpoint controls passed; count native staged-file and transaction evidence only after the dedicated hosted pass.

@@ -222,7 +222,7 @@ This is a private read, not a task runner, approval or delivery receipt.
 
 ## Inspect saved workflow inputs
 
-For an existing private SQLite store and original workflow root, add
+For an existing private SQLite or local Unix-socket PostgreSQL store and original workflow root, add
 `--workflow-root /absolute/graphs --show-workflow-handoff` to your terminal
 cockpit command. In **Workflow inputs**, enter the full workflow ID and
 exact node label, then select **Check inputs**. This does not run the node.
@@ -233,5 +233,6 @@ and whether seeding was recorded, not artifact contents or paths. A
 changed store, scope or staged input makes the check unavailable. Changing
 either selector or leaving the tab discards the display and any pending
 result. Run **Check inputs** again to refresh; a match is not a decision or
-execution permission. This addition is SQLite-only; the separate workflow
-progress view is unchanged.
+execution permission. PostgreSQL requires `--postgres` and an explicitly
+configured Unix-socket DSN in `XENTECK_POSTGRES_DSN`; it never falls back
+to TCP. The separate workflow progress view is unchanged.

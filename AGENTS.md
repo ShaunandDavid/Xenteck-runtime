@@ -408,6 +408,9 @@ workspace inspection. Select one exact graph and node; verify private
 store, original scope and exact predecessor bytes. Return metadata
 only. Never seed, repair, retry or authorize a job from this view.
 
-Keep terminal workflow input checks opt-in for one exact SQLite node. Clear
+Keep terminal workflow input checks opt-in for one exact workflow node. Clear
 old and in-flight results on selector or tab changes; never infer approval
 or expose input bodies from a cockpit handoff result.
+
+For PostgreSQL handoff reads, require one explicit existing Unix socket.
+Do not inherit endpoint redirects, migrate the store, or expand to TCP.

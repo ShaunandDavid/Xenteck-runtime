@@ -556,3 +556,7 @@ Provide one standalone read-only SQLite operator view that binds a workflow and 
 ### Terminal workflow input handoff review
 
 Offer an opt-in Textual view over the exact saved SQLite handoff. The operator must choose an exact workflow and node and explicitly inspect, with no automatic observation or action. Compare bounded predecessor input metadata and reject a replaced store or late selection result.
+
+### Read-only PostgreSQL workflow input handoff
+
+Use the same operator-only input verifier for an existing local Unix-socket PostgreSQL deployment. Bind the socket and workspace, enforce read-only fresher observations on one connection, and redact private payloads. Do not fall back to TCP, migrate, or authorize execution from the view.

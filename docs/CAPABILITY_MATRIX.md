@@ -499,3 +499,8 @@ Workflow input review in the Textual cockpit is fixture-tested locally
 against an existing SQLite workflow using explicit keyboard checks before
 and after staging. This covers the exact reviewed input handoff only, not
 cross-device, independently verified or PostgreSQL input review.
+
+PostgreSQL handoff inspection is implemented for the existing local
+Unix-socket deployment. Local tests cover endpoint refusal and preserve the
+SQLite path; native integration evidence is tracked in hosted CI. This
+does not establish hosted database support or release acceptance.

@@ -198,6 +198,15 @@ tasks, or locking the console clears the filter.
 
 ### Inspect a workflow input handoff
 
+For an existing PostgreSQL deployment, use `--postgres` in place of
+`--db` and configure the existing server’s Unix-socket directory and
+database through `XENTECK_POSTGRES_DSN`. This command excludes TCP and
+does not start, migrate, lock or authorize a worker. It observes the
+same scoped rows twice under read-only, read-committed access and
+rechecks the pinned socket and workspace. A mismatch is a refusal, not
+a repair. The same backend can be selected from the opt-in terminal
+Workflow inputs view.
+
 ```sh
 xenteck workflow-handoff WORKFLOW_ID NODE_LABEL \
   --db /private/workflow.sqlite --workspaces /private/workflows
@@ -213,6 +222,5 @@ Changed, linked, unexpected, or replaced inputs are refused.
 
 This is a point-in-time comparison, not live worker status or
 permission to run. It does not return artifact text, seed files,
-change the workflow, approve anything or contact a service. Do not
-use the check as a lock against concurrent writers. PostgreSQL is not
-accepted by this standalone inspection command.
+change the workflow, approve anything or contact a remote service. Do
+not use the check as a lock against concurrent writers.

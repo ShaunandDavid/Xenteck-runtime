@@ -1046,3 +1046,11 @@ Bind the selected store and graph root at setup, and require a complete ID
 and node label plus a separate operator action. Report only bounded input
 metadata and invalidate results on selection changes. Do not add inference,
 an approval path or automatic observation.
+
+### Keep PostgreSQL handoff checks on an explicitly selected socket
+
+Use the existing schema and no mutable ledger. Pin one Unix endpoint,
+verify the schema version, and compare two fresh committed observations
+within one read-only transaction instead of using repeatable read, which
+could conceal a late change from the second check. Keep the existing SQLite
+path and output format. No TCP fallback or live privileged connector.

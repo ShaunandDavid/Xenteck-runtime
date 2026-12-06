@@ -825,7 +825,7 @@ def main(argv=None):
     parser.add_argument("--receipt-store", help="Opt into offline test receipts from an absolute private directory")
     parser.add_argument("--workflow-root", help="Opt into progress for an existing original graph root")
     parser.add_argument("--show-workflow-handoff", action="store_true",
-                        help="Opt into explicit workflow input review for an existing private SQLite store")
+                        help="Opt into explicit workflow input review for an existing local workflow store")
     parser.add_argument("--show-pending-review", action="store_true",
                         help="Opt into explicit pending review observations for an existing private SQLite store")
     parser.add_argument("--show-repository", action="store_true",
@@ -837,8 +837,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.show_repository_text and not args.show_repository:
         parser.error("--show-repository-text requires --show-repository")
-    if args.show_workflow_handoff and (args.postgres or args.workflow_root is None):
-        parser.error("--show-workflow-handoff requires --workflow-root and an existing private --db")
+    if args.show_workflow_handoff and args.workflow_root is None:
+        parser.error("--show-workflow-handoff requires --workflow-root and an existing local store")
     if args.show_pending_review and args.postgres:
         parser.error("--show-pending-review currently requires an existing SQLite store")
     try:
@@ -848,7 +848,12 @@ def main(argv=None):
             raise ValueError("XENTECK_POSTGRES_DSN is required")
         observe = (workflow_observer(args.workflow_root, db_path=args.db, postgres_dsn=dsn)
                    if args.workflow_root is not None else None)
-        inspect_handoff = (bound_inspector(args.workflow_root, args.db) if args.show_workflow_handoff else None)
+        inspect_handoff = None
+        if args.show_workflow_handoff:
+            try:
+                inspect_handoff = bound_inspector(args.workflow_root, args.db, postgres_dsn=dsn)
+            except (OSError, ValueError):
+                raise ValueError("select an existing local workflow handoff store and original graph root") from None
         inspect_pending = (pending_observer(workspace, db_path=args.db) if args.show_pending_review else None)
         git = shutil.which("git") if args.show_repository else None
         if args.show_repository and not git:

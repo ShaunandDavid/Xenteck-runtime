@@ -19,15 +19,16 @@ from xenteck import workflow_handoff as handoff
 
 
 class WorkflowHandoff(unittest.TestCase):
-    def setUp(self):
+    def setUp(self, *, ledger=None):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.graphs = self.root / "graphs"
         self.graphs.mkdir(mode=0o700)
         private = self.root / "private"
         private.mkdir(mode=0o700)
         self.db = private / "graph.sqlite"
-        self.ledger = Ledger(self.db)
-        self.db.chmod(0o600)
+        self.ledger = Ledger(self.db) if ledger is None else ledger
+        if ledger is None:
+            self.db.chmod(0o600)
         self.data = "Private synthetic predecessor evidence — exact."
         profiles = {
             "writer": ScriptedProvider({

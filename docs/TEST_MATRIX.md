@@ -1377,3 +1377,10 @@ Four real Textual/SQLite cases cover explicit keyboard verification before
 and after staging, tamper refusal without repair, invalidated tab/selection
 results, store replacement and startup controls. Dedicated hosted CI
 requires the before/after witness; the five existing CLI cases are retained.
+
+### PostgreSQL workflow input handoff
+Local endpoint controls refuse TCP, ambient alternate services/addresses,
+and non-socket paths before opening a connection. Three disposable native
+PostgreSQL cases cover before/after/tampered input inspection, stale SQL and
+copied scope, and a server-side read-only write refusal. All three are opt-in
+locally and mandatory in the hosted PostgreSQL job.
