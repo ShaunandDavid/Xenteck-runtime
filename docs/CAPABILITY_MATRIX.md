@@ -535,3 +535,9 @@ file, show shortest distances and observed cycle sites, and refuse stale
 rechecks. Only an explicitly selected conventional subtree is inspected.
 Uncertain imported members are displayed separately, not followed.
 No language-server, general package resolution or runtime import claims.
+
+**Integration-tested locally: exact Python impact selection.** Up to
+sixteen pinned files replace subtree enumeration for large flat packages.
+An explicitly selected test outside the import root can join the local
+impact trail through an absolute import. No inferred package context,
+whole-project coverage or test execution. [Example](CODING.md#pin-a-few-files-in-a-large-package)

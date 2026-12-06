@@ -13,6 +13,7 @@ from .python_dependencies import (
 )
 
 _FILE_LIMIT = 36
+_PICK_LIMIT = 16
 _ENTRY_LIMIT = 128
 _SITE_LIMIT = 256
 _REVIEW = "bounded_static_local_python_impact_v1"
@@ -115,42 +116,89 @@ def _impact_view(path, candidate_edges, depth, files):
             "beyond_depth": len(distances) - len(included)}
 
 
-def review_impact(workspace, path, import_root, scan, expected_sha256, depth, *, expect=None):
+def _file_parts(path):
+    parts = _parts(path)
+    return (*parts[:-1], parts[-1] + ".py")
+
+
+def _selections(selected):
+    if not isinstance(selected, (list, tuple)) or not 1 <= len(selected) <= _PICK_LIMIT:
+        raise ValueError("choose between one and sixteen exact Python files")
+    picked = {}
+    for item in selected:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            raise ValueError("supply a path and digest for each Python file")
+        path, pin = item
+        parts = _file_parts(path)
+        if parts in picked:
+            raise ValueError("do not repeat an exact Python file")
+        if not isinstance(pin, str) or not _PIN.fullmatch(pin):
+            raise ValueError("provide an exact SHA-256 for every selected Python file")
+        picked[parts] = pin
+    return dict(sorted(picked.items()))
+
+
+def _read_selected(layout, parts, prefix):
+    if parts[:len(prefix)] != prefix:
+        # An operator may pin a script or test anywhere in the same
+        # workspace. An external-to-root script has no inferred package.
+        return layout.read(parts), ()
+    if not _layout_path(layout, parts, prefix):
+        raise ValueError("selected Python source has ambiguous or unsupported package layout")
+    return layout.read(parts), parts[len(prefix):-1]
+
+
+def review_impact(workspace, path, import_root, scan, expected_sha256, depth, *, expect=None, selected=None):
     if type(depth) is not int or not 1 <= depth <= 3:
         raise ValueError("select a Python impact depth from 1 to 3")
     if expect is not None and (not isinstance(expect, str) or not _PIN.fullmatch(expect)):
         raise ValueError("provide an exact Python impact review SHA-256")
-    scan_parts = _parts(scan, root=True)
+    if (scan is None) == (selected is None):
+        raise ValueError("choose an impact subtree or exact files, not both")
+    picked = _selections(selected) if selected is not None else None
+    scan_parts = _parts(scan, root=True) if scan is not None else None
     with _snapshot(workspace, import_root, byte_limit=_WALK_BYTES) as (layout, prefix):
-        if scan_parts[:len(prefix)] != prefix:
+        if scan_parts is not None and scan_parts[:len(prefix)] != prefix:
             raise ValueError("impact scan must stay inside the selected import root")
-        target = _parts(path)
-        target_parts = (*target[:-1], target[-1] + ".py")
+        target_parts = _file_parts(path)
         raw, _ = _source_bytes(layout, path, prefix, expected_sha256)
         if not _layout_path(layout, target_parts, prefix):
             raise ValueError("selected Python target is ambiguous or unsupported")
         # Confirm the target parses even if it is not in the selected scan.
         _tree(raw)
-        seen, directories, omissions = _inventory(layout, scan_parts)
+        if picked is None:
+            seen, directories, omissions = _inventory(layout, scan_parts)
+        else:
+            seen, directories, omissions = picked, {}, Counter()
+            for candidate, expected in picked.items():
+                # Validate the complete exact selection before graph construction.
+                if not hmac.compare_digest(sha256(layout.read(candidate)).hexdigest(), expected):
+                    raise ValueError("selected Python source changed since review")
         sources = {path: expected_sha256}
         edges = []
         sites = 0
         for parts in seen:
             name = "/".join(parts)
-            kind = layout.kind(parts)
-            if kind == "blocked":
-                omissions["unsupported_source_entries"] += 1
-                continue
-            if kind != "regular":
-                raise ValueError("Python impact inventory changed before inspection")
-            if not _layout_path(layout, parts, prefix):
-                omissions["namespace_or_ambiguous_source"] += 1
-                continue
-            digest = sha256(layout.read(parts)).hexdigest()
-            raw, declaring = _source_bytes(layout, name, prefix, digest)
+            if picked is not None:
+                raw, declaring = _read_selected(layout, parts, prefix)
+                digest = picked[parts]
+            else:
+                kind = layout.kind(parts)
+                if kind == "blocked":
+                    omissions["unsupported_source_entries"] += 1
+                    continue
+                if kind != "regular":
+                    raise ValueError("Python impact inventory changed before inspection")
+                if not _layout_path(layout, parts, prefix):
+                    omissions["namespace_or_ambiguous_source"] += 1
+                    continue
+                digest = sha256(layout.read(parts)).hexdigest()
+                raw, declaring = _source_bytes(layout, name, prefix, digest)
             try:
                 tree = _tree(raw)
             except ValueError:
+                if picked is not None:
+                    raise
                 omissions["unsupported_source_syntax"] += 1
                 continue
             sources[name] = digest
@@ -165,6 +213,8 @@ def review_impact(workspace, path, import_root, scan, expected_sha256, depth, *,
                   "scan": scan, "depth": depth, "resolution": _REVIEW, "inspected_files": len(sources),
                   "omitted_or_unresolved": dict(sorted(omissions.items())),
                   **_impact_view(path, edges, depth, sources)}
+        if picked is not None:
+            result["selection"] = [{"path": "/".join(parts), "sha256": digest} for parts, digest in picked.items()]
         # Recheck the whole parsed selection, including files with no matching
         # import site: a later reread must not claim the same review if they changed.
         binding = {"report": result, "edges": edges,

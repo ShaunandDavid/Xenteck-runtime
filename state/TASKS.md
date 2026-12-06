@@ -689,3 +689,10 @@ cases. Add bounded reverse Python impact review over one operator-selected
 source subtree using exact local source pins and unambiguous static base
 edges. Verify the real guarded CLI and keep uncertainty, depth, races
 and omitted layouts visible without inferring runtime impact.
+
+### Review a few exact Python files without scanning a large package
+
+Exact push 47705162099 passed all five jobs and six dedicated reverse
+impact tests. Add optional pinned file selection, support an explicitly
+chosen test outside the import root, preserve the existing subtree review
+and verify both actual guarded CLI witnesses.

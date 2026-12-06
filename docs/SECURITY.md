@@ -918,3 +918,9 @@ entries, source bytes, probes, import sites and output, and reobserve the
 inventory and inspected files. The report does not show source bodies.
 There is no runtime inference, project execution, dependency loading,
 network, writes, agent permission or authorization to edit.
+
+The Python impact command's exact-file mode never scans directories.
+It accepts only a bounded list of separately pinned, visible workspace
+files and validates every selected source without following links. The
+target and conventional import probes remain bound to one import root.
+It infers no package context outside that root and grants no authority.

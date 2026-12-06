@@ -433,3 +433,7 @@ from matching history, records or backup digests.
 Keep reverse Python impact review static and operator-only. An uncertain
 from-import member is not an edge, and a bounded empty result is not
 proof that a change is safe or unused.
+
+An explicit Python impact review is not a directory scan: keep the
+operator's exact pinned source/test selection and do not guess package
+context for a file outside the selected import root.

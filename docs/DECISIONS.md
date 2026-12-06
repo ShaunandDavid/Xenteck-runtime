@@ -1093,3 +1093,10 @@ subtree. Show possible from-import members without including them in
 reverse reachability. Include source and site digests, cycle evidence,
 distance limits and omissions. Bind repeat reviews to all privately read
 bytes and the original workspace without treating a digest as authority.
+
+### Offer exact source selection when a bounded scan would be too broad
+
+Bind each operator-selected source or test file independently to its
+expected digest. Do not expand the selection or infer a relative package
+context outside the import root. Preserve the scan option and its existing
+results. Reordering the same explicit file list must not change the review.

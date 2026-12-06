@@ -580,3 +580,7 @@ Exact push 47700135965 passed all five jobs, including all six offline connector
 ### Bounded reverse Python impact review
 
 Exact push 47702658179 passed all five jobs, including twelve SQLite backup comparison and staging tests. Exact metadata/browser/restart artifacts: 16010740369/16009153488/16010910062. Added operator-only reverse Python impact inspection with explicit scope, exact file and review pins, static distances/cycles, and independent guarded CLI witnesses. Eighteen focused cases passed across reverse and forward suites. Verify the dedicated hosted witness.
+
+### Explicit Python impact review without directory enumeration
+
+Exact push 47705162099 passed all five jobs and all six reverse impact tests. Exact metadata/browser/restart artifacts: 16011351775/16010872663/16011301324. Added explicit path and digest selection. A guarded CLI followed an absolute import from a test outside the import root and an ordinary relative import inside it. The actual checkout also reported one direct SQLite consumer and its indirect test. Verify both exact hosted impact witnesses.

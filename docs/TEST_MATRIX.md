@@ -1420,3 +1420,13 @@ links and ambiguous layouts, bounds, and concurrent inventory drift.
 Independent CLI processes run under a guard that blocks project imports,
 filesystem writes, process and network activity. Dedicated CI requires
 the actual guarded witness alongside the forward dependency suites.
+
+### Explicit Python impact file selection
+
+Four added tests verify selection across a large flat package and an
+explicit external-to-import-root test, stable reordered selection,
+refusal of stale, duplicate, hidden/escaping, linked, ambiguous,
+malformed or excess inputs, and drift in an unrelated selected file.
+A real CLI audit guard rejects directory enumeration, writes, networking,
+subprocesses and project imports while tracing pinned source to test.
+The six existing reverse and twelve forward tests are retained.

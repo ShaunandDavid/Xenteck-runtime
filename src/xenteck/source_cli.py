@@ -58,7 +58,10 @@ def main(argv=None):
     impact = commands.add_parser("impact-python", help="Trace who imports one pinned Python file")
     impact.add_argument("path")
     impact.add_argument("--import-root", required=True)
-    impact.add_argument("--scan", required=True, help="Visible subtree under the import root, or .")
+    impact_scope = impact.add_mutually_exclusive_group(required=True)
+    impact_scope.add_argument("--scan", help="Visible subtree under the import root, or .")
+    impact_scope.add_argument("--file", action="append", nargs=2, metavar=("PATH", "SHA256"),
+                              help="Exactly pinned workspace file; repeat up to sixteen times")
     impact.add_argument("--sha256", required=True, help="Exact target file digest")
     impact.add_argument("--depth", type=int, choices=(1, 2, 3), default=2)
     impact.add_argument("--expect", help="Recheck a previous exact impact review digest")
@@ -135,7 +138,7 @@ def main(argv=None):
         elif args.command == "impact-python":
             from .python_impact import review_impact
             result = review_impact(workspace, args.path, args.import_root, args.scan, args.sha256,
-                                   args.depth, expect=args.expect)
+                                   args.depth, expect=args.expect, selected=args.file)
         elif args.command == "importers":
             from .python_navigation import python_importers
             result = asyncio.run(python_importers(workspace, args.directory, args.module))

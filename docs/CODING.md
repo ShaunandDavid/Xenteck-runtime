@@ -317,6 +317,29 @@ not an exhaustive call graph, package initializer trace, test selector
 or runtime import resolver. It never imports project code, uses a package
 manager or executes a suggested change.
 
+#### Pin a few files in a large package
+
+Replace `--scan` with up to sixteen `--file PATH SHA256` selections if
+you already know which callers or tests you want to check. This does not
+enumerate the directory. Include the intermediate caller if you want to
+see a downstream test as an indirect importer. For example:
+
+```sh
+xenteck source --workspace /absolute/project impact-python src/pkg/job.py \
+  --import-root src --sha256 TARGET_SHA256 \
+  --file src/pkg/pipeline.py PIPELINE_SHA256 \
+  --file tests/test_pipeline.py TEST_SHA256
+```
+
+Paths may include a test outside the import root but must still be inside
+the workspace. Such a file gets no guessed package context. The command
+considers its absolute imports against the selected root and does not
+resolve its relative imports. It returns the canonical pinned selection.
+An unreadable, stale, unparseable or ambiguous selected file fails the
+whole review; no partial result is printed. A passing review is evidence
+about the selected files only, not a test-coverage claim or an instruction
+to run anything.
+
 ### Trace dependencies from a terminal search hit
 
 In the terminal cockpit's **Source** tab, search **Python importers** or

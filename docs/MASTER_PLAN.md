@@ -580,3 +580,7 @@ Provide operator-only comparison for one workspace-bound SQLite task across two 
 ### Reverse Python import impact review
 
 Let an operator choose one pinned local target and a bounded subtree. Identify direct and indirect clear base import candidates, with shortest distance, cycle sites, omissions and separate uncertain members. Never execute source, imply full package resolution or grant editing authority.
+
+### Exact source selections for large Python packages
+
+Let an operator replace a subtree scan with a small, individually pinned source and test selection. Trace only independently supplied files, resolve external-to-root script imports conservatively and refuse stale selections.
