@@ -277,3 +277,5 @@ Resumed tasks rebuild a [bounded conversation view](docs/MEMORY.md#bounded-conve
 For a fast compile check without executing Python, use [compile-only source selection](docs/CODING.md#compile-selected-python-files-without-running-them).
 
 Trusted loopback previews can [extract a JavaScript-rendered table](docs/OPERATOR_CONSOLE.md#extract-one-table-from-a-trusted-local-preview) with per-row provenance.
+
+Connector authors can [run a dependency-free MCP stdio example](docs/CONNECTORS.md#build-and-try-a-connector-locally) and see why a changed tool schema blocks a previously reviewed call.

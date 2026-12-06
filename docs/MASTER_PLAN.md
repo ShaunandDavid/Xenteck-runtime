@@ -380,3 +380,7 @@ X07/X11: extract one bounded rectangular table by exact ID after trusted local J
 ### Named operator workspace selection
 
 X05/X11: use an explicitly selected private profile for an existing task, preserving its workspace binding and original review. Local path convenience grants no tools or credentials and does not replace Vault or environment isolation.
+
+### Contribution path for MCP authors
+
+X06/X10: implement and try a small dependency-free stdio peer with a separately reviewed contract. Existing SDK checks must prevent dispatch if the observed input shape changes; general connector installation, permissions and independent release qualification remain open.

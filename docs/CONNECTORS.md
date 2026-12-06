@@ -119,3 +119,41 @@ previews one explicitly enrolled tool's advertised input schema and rechecks
 its pin without issuing a tool call. It does not change connector profiles or
 add an HTTP review command. Existing SDK
 read clients can [check an independently reviewed schema pin before a permitted read](MCP.md#use-a-separately-approved-read-with-a-reviewed-input-schema).
+
+## Build and try a connector locally
+
+The [author example](../examples/mcp_connector/catalog_peer.py) is a small
+dependency-free Python MCP server that sends newline-delimited JSON-RPC over
+stdio, following the [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+and [initialization lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle).
+It serves two virtual manuals entirely from constants. It never opens a
+requested file, starts another process, or uses a network service. You can
+read and adapt the boundary between discovery and the one allowed handler
+without changing XenTeck's core.
+
+From the trusted checkout on Linux/WSL2, the separate
+[exercise runner](../examples/mcp_connector/exercise.py) uses XenTeck's locked
+optional MCP client and existing contract checks against that fixed example:
+
+```sh
+uv run --locked --extra mcp python examples/mcp_connector/exercise.py review
+# Inspect the displayed input fields and paste the reviewed input_schema_sha256:
+reviewed_sha='PASTE_REVIEWED_DIGEST'
+uv run --locked --extra mcp python examples/mcp_connector/exercise.py read starter.txt --expect "$reviewed_sha"
+# Negative control: the revised server advertises a different length bound.
+uv run --locked --extra mcp python examples/mcp_connector/exercise.py --revision revised read starter.txt --expect "$reviewed_sha"
+```
+
+The first command only lists the tool. The second explicitly selects a
+virtual manual and checks the reviewed digest again in the same session before
+calling it. The third exits 2 and returns no tool data. When adapting an
+example, keep the handler limited to your intended data and put the caller's
+allowlist and reviewed digest in the operator's configuration, not in server
+advertisements. A schema digest describes the input shape; it does not prove
+what a handler does or give it authority.
+
+The runner selects only committed fixture code, starts it with a cleared
+environment and a fresh temporary working directory, and keeps the tool off
+the model, API and scheduler. It is a contributor exercise, **not** an OS
+sandbox, generic installer or runner for untrusted connectors. Don't replace
+the fixture with downloaded code or give it live credentials.

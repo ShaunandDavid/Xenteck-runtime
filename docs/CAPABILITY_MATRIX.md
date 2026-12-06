@@ -205,3 +205,10 @@ installation.
   working tree path or gaining authority. Crossed reviews, replacements and
   linked paths are refused. No global profile selection, environment
   provisioning, remote sessions or tenant isolation is claimed.
+
+- **Integration-tested locally: contributor MCP connector example.** A
+  dependency-free, separate stdio peer serves fixed synthetic records to the
+  locked SDK. Deliberate review, schema drift refusal before dispatch, raw
+  protocol rejection for unsupported calls, and empty child environment are
+  tested. Not dynamic plugin installation, generalized execution or live
+  connector certification.

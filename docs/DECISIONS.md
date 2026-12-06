@@ -680,3 +680,10 @@ selector to existing task commands; retain the original identity on the ledger
 check and validate the actual directory descriptor on every workspace file-tool
 open. If a workspace moves or is replaced, make the operator select it again;
 never reconnect old tasks to a new directory automatically.
+
+### Connector authoring starts with a working, independently implemented peer
+
+Provide a small raw stdio fixture and a separate SDK client exercise. Reuse
+the runtime's schema review and pre-authorized call helpers rather than
+creating another connector loader. The fixed fixture and cleared environment
+make the example reproducible; neither displaces isolation for external code.

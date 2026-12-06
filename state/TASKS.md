@@ -254,3 +254,8 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
   local checks passed for scoped approval and resume, stale root refusal, and
   inability to smuggle authority into a profile. Hosted exact-head proof
   pending; no model, remote workspace or Vault dependency was added.
+
+- X06/X10: verified named workspace profile CI 47591060823 (all five jobs).
+  Added a runnable connector-author example with real protocol negotiation,
+  pinned dispatch and a deliberately incompatible contract. No generic
+  executable registration or live auth yet. Verify exact example CI.

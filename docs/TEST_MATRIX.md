@@ -881,3 +881,9 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   cover replaced roots before database creation, swapped roots after selection,
   symlinked ancestors/profiles, public mode, unknown fields, overwrite and
   forbidden command combinations. Existing workspace routing tests still run.
+
+- X06/X10: `test_mcp_connector_author_example.py` exercises the shipped
+  dependency-free peer using real stdio through the locked MCP SDK and a raw
+  client. It verifies exact virtual text, missing approval and path refusal,
+  pre-initialization rejection, unsupported calls, no dispatch after real
+  schema drift, and clean child startup with synthetic parent variables.

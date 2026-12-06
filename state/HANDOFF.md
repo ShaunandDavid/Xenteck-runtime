@@ -380,3 +380,7 @@ Pinned Chromium ran all fifteen local preview checks including real rendered tab
 ### Named CLI workspace profiles
 
 Exact Chromium table CI 47588615726 passed all five jobs and four actual table checks with zero skips. Two real CLI profiles now reopen the exact task and review, refuse crossed and stale roots, and do not grant new authority. Verify hosted CI on this exact revision before claiming hosted coverage.
+
+### Executable connector author example
+
+Exact named workspace CI 47591060823 passed all five jobs, all four scope cases and retained browser/Bash/queue evidence. Real stdio discovery and exact reviewed reads work against the shipped virtual manual peer. Drift and unsupported actions are refused. The clean fixture does not provide third-party executable isolation. Inspect exact example CI before claiming hosted qualification.

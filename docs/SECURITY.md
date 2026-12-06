@@ -549,3 +549,9 @@ workspace roots use no-follow descriptor traversal; the root descriptor must
 match the saved device/inode when preparing a task and when opening its files.
 Keep profiles outside Git and tool workspaces. This is not protection against
 the operator's own OS account and does not provide durable tenant identity.
+
+The contributor stdio exercise launches only trusted checkout fixture code in a
+temporary directory with no inherited caller variables. A fixture-side check
+also rejects unexpected environment variables. This is not an OS sandbox.
+The virtual catalog never reads selected filesystem names; advertised tool
+metadata grants nothing. No model, scheduler or credentials are connected.
