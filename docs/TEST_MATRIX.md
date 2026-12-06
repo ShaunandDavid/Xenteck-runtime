@@ -1390,3 +1390,9 @@ Six disposable real Git cases cover two independent text diff layers,
 intent-to-add vs staged empty, deletion, link/secret/binary/stale refusal,
 index and file drift, truncation and SHA-256 mode-only/conflict behavior.
 The dedicated hosted step requires the independent CLI witness.
+
+### Terminal worktree file review
+Four real Textual/Git cases cover two distinct diff layers and literal
+rendering; stale HEAD and protected paths; late results after path,
+tab and command-dialog changes; and opt-in independence. Dedicated CI
+requires actual keyboard and unchanged checkout/task evidence.

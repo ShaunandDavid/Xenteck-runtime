@@ -564,3 +564,7 @@ Exact push 47689726941 passed all five hosted jobs and the four terminal plus fi
 ### Pinned staged and unstaged Git file review
 
 Exact push 47692731671 passed all five jobs including native PostgreSQL staged input and read-only transaction witnesses. Exact metadata/browser/restart artifacts: 16005908773/16005664076/16006062001. The new worktree-file view separates raw staged and unstaged text for one explicit tracked path, handles intent-to-add, and rechecks selected mutable state. Local focused suite: 27 passed. Verify its dedicated hosted CLI witness.
+
+### Terminal staged and unstaged Git review
+
+Exact push 47695224729 passed all five jobs and six real Git worktree cases. Metadata/browser/restart artifacts: 16007381130/16006852500/16007336160. The Worktree tab requires independent opt-in and deliberate HEAD pin plus an exact tracked path. It shows separate bounded text layers, marks CRLF visibly, and clears late or hidden text. Require the dedicated hosted Textual witness.

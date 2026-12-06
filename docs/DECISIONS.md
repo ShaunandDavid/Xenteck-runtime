@@ -1062,3 +1062,11 @@ view of raw HEAD, stage-zero index and worktree bytes, not the output of
 a project diff driver. Interpret Git intent-to-add without mistaking its
 empty index placeholder for an actual staged empty file. Reobserve both
 mutable layers before publishing any text.
+
+### Keep private worktree text separate in the terminal
+
+The existing Repository and committed-text opt-ins retain their meanings.
+Use a separate operator pane, explicit HEAD pin, and one typed path for
+the already bounded worktree verifier. Do not scan dirty files or refresh
+private text automatically. Render line endings visibly and clear stale
+or hidden selections.

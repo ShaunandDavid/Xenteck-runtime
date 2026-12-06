@@ -31,6 +31,7 @@ from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
 from .tool_activity import activity_text
 from .tui_history import TaskHistoryPanel
+from .worktree_panel import WorktreePanel
 from .workspace import Workspace
 from .workflow_handoff import bound_inspector
 from .workflow_panel import WorkflowHandoffPanel, WorkflowProgressPanel, workflow_observer
@@ -86,18 +87,19 @@ _COMMAND_TABS = {
     "/task": "task-tab", "/audit": "audit-tab", "/queue": "queue-tab",
     "/history": "history-tab", "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
     "/repo": "repository-tab", "/test-recipe": "recipe-tab", "/pty-history": "pty-history-tab",
-    "/find-receipts": "receipt-search-tab",
+    "/find-receipts": "receipt-search-tab", "/worktree": "worktree-tab",
 }
 _PANE_INPUTS = {
     "/history": "#history-prefix", "/source": "#import-module",
     "/workflows": "#workflow-id", "/pending": "#pending-task-id",
-    "/find-receipts": "#receipt-search-snapshot",
+    "/find-receipts": "#receipt-search-snapshot", "/worktree": "#worktree-path",
 }
 _COMMAND_FOCUS = {"/prompt": "#prompt", "/select": "#tasks", "/review": "#review"}
 _OPTIONAL_GUIDE = {
     "/workflows": "Workflows is not enabled. Start the cockpit with --workflow-root.",
     "/pending": "Pending review is not enabled. Start with --show-pending-review on private SQLite.",
     "/repo": "Repository is not enabled. Start with --show-repository in a trusted checkout.",
+    "/worktree": "Worktree review is not enabled. Start with --show-repository --show-worktree-review.",
     "/pty-history": "Terminal history is not enabled. Start with --pty-history for one private fixture record.",
     "/test-recipe": "Test recipe is not enabled. Start with --test-recipe for one private saved file.",
     "/find-receipts": "Receipt search is not enabled. Start with --receipt-store for one private directory.",
@@ -393,7 +395,8 @@ class Cockpit(App[None]):
     """
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
                  receipt_store=None, observe_workflow=None, observe_pending=None, repository=None,
-                 test_recipe=None, show_repository_text=False, pty_history=None, observe_handoff=None):
+                 test_recipe=None, show_repository_text=False, pty_history=None, observe_handoff=None,
+                 show_worktree_review=False):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
@@ -406,7 +409,10 @@ class Cockpit(App[None]):
             raise ValueError("Repository view requires the original cockpit workspace")
         if show_repository_text and repository is None:
             raise ValueError("Committed text preview requires the Repository view")
+        if show_worktree_review and repository is None:
+            raise ValueError("Worktree review requires the Repository view")
         self.repository = repository
+        self.show_worktree_review = show_worktree_review
         self.show_repository_text = show_repository_text
         self.test_recipe = Path(test_recipe) if test_recipe is not None else None
         self.pty_history = Path(pty_history) if pty_history is not None else None
@@ -463,6 +469,9 @@ class Cockpit(App[None]):
                 if self.repository is not None:
                     with TabPane("Repository", id="repository-tab"):
                         yield RepositoryPanel(self.repository, show_file_text=self.show_repository_text)
+                if self.show_worktree_review:
+                    with TabPane("Worktree", id="worktree-tab"):
+                        yield WorktreePanel(self.repository)
                 if self.test_recipe is not None:
                     with TabPane("Test recipe", id="recipe-tab"):
                         yield RecipePreview(self.test_recipe, self.workspace, self.engine.workspace,
@@ -640,6 +649,7 @@ class Cockpit(App[None]):
                         raise Conflict("No pending approval for this task.")
                     diff = await self._preview(pending)
                     self._clear_source_trace()
+                    self._clear_worktree_review()
                     self.push_screen(ApprovalScreen(task, pending, diff, LIVE_REVIEW_SCOPE in json.loads(row["scopes"])),
                                      lambda choice: self._commit_review(task, pending["operation"], choice))
                     return
@@ -728,6 +738,10 @@ class Cockpit(App[None]):
         if len(panels) == 1:
             panels.first(RepositoryPanel).clear_file_review()
 
+    def _clear_worktree_review(self):
+        for panel in self.query(WorktreePanel):
+            panel.clear_review()
+
     def _clear_receipt_search(self):
         for panel in self.query(ReceiptSearch):
             panel.clear_page()
@@ -741,6 +755,8 @@ class Cockpit(App[None]):
         self._clear_recipe()
         self._clear_pty_history()
         self._clear_repository_text()
+        if event.pane.id != "worktree-tab":
+            self._clear_worktree_review()
         if event.pane.id != "handoff-tab":
             for panel in self.query(WorkflowHandoffPanel):
                 panel.clear_selection()
@@ -756,6 +772,7 @@ class Cockpit(App[None]):
             return
         tabs = {command for command, pane in _COMMAND_TABS.items() if self.query(f"#{pane}")}
         self._clear_source_trace()
+        self._clear_worktree_review()
         self.push_screen(SlashCommands(tabs | set(_COMMAND_FOCUS)), self._navigate_command)
 
     def _navigate_command(self, command):
@@ -803,6 +820,8 @@ class Cockpit(App[None]):
                     self._clear_recipe()
                 elif active == "source-tab":
                     self._clear_source_trace()
+                elif active == "worktree-tab":
+                    self._clear_worktree_review()
                 elif active == "repository-tab":
                     self._clear_repository_text()
 
@@ -832,11 +851,15 @@ def main(argv=None):
                         help="Opt into read-only Git metadata for this explicitly trusted checkout")
     parser.add_argument("--show-repository-text", action="store_true",
                         help="Also allow an explicit committed text preview for a listed path")
+    parser.add_argument("--show-worktree-review", action="store_true",
+                        help="Allow explicit staged and unstaged text review for one tracked path")
     parser.add_argument("--test-recipe", help="Opt into previewing one absolute private saved test recipe")
     parser.add_argument("--pty-history", help="Opt into one absolute private Bash rehearsal history directory")
     args = parser.parse_args(argv)
     if args.show_repository_text and not args.show_repository:
         parser.error("--show-repository-text requires --show-repository")
+    if args.show_worktree_review and not args.show_repository:
+        parser.error("--show-worktree-review requires --show-repository")
     if args.show_workflow_handoff and args.workflow_root is None:
         parser.error("--show-workflow-handoff requires --workflow-root and an existing local store")
     if args.show_pending_review and args.postgres:
@@ -864,7 +887,8 @@ def main(argv=None):
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
                 test_recipe=args.test_recipe, show_repository_text=args.show_repository_text,
-                pty_history=args.pty_history, observe_handoff=inspect_handoff).run()
+                pty_history=args.pty_history, observe_handoff=inspect_handoff,
+                show_worktree_review=args.show_worktree_review).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

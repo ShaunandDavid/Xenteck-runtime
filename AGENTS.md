@@ -418,3 +418,7 @@ Do not inherit endpoint redirects, migrate the store, or expand to TCP.
 Keep three-way worktree text review operator-only. Pin HEAD, inspect one
 ordinary tracked path and recheck worktree and index observations; never
 use a preview digest to stage, apply or authorize a patch.
+
+The terminal Worktree view requires a distinct explicit opt-in and action.
+Do not enable it via committed-text permission or retain its preview across
+navigation, reload, dialogs or selector changes.

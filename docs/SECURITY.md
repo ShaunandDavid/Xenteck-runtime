@@ -885,3 +885,9 @@ verifies blob identity and rechecks HEAD, the selected index row and
 worktree bytes; any detected drift refuses the whole display. It does
 not run Git filters or external diffs, refresh the index, or grant a
 new agent tool.
+
+The terminal Worktree pane requires its own operator opt-in in the same
+trusted checkout. Pinning reads HEAD metadata only; comparing one exact
+path is separate. Text is rendered without markup and discarded on
+selection and view changes, including late results. No stage, apply,
+approval or agent tool is exposed.

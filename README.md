@@ -103,7 +103,7 @@ handoff](docs/WORKFLOWS.md#inspect-a-workflow-input-handoff) against saved
 predecessor artifacts.
 
 Review [staged and unstaged Git changes](docs/REPOSITORY.md#separate-staged-and-unstaged-edits)
-for one tracked file without modifying the checkout.
+for one tracked file from the CLI or the optional [Worktree tab](docs/TERMINAL.md#review-staged-and-unstaged-text) without modifying the checkout.
 
 ## Capability comparison
 

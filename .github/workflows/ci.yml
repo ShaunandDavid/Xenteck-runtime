@@ -126,6 +126,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_git_worktree_file.py -v | tee "$scratch/git-worktree.log"
           grep -Fqx 'Real Git separated staged and unstaged text against one pinned HEAD without changing the checkout' "$scratch/git-worktree.log"
+      - name: Verify separate terminal staged and unstaged Git review
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_worktree_review.py -v | tee "$scratch/terminal-worktree.log"
+          grep -Fqx 'Real Textual showed separate staged and unstaged text for one pinned path without changing Git or tasks' "$scratch/terminal-worktree.log"
       - name: Verify explicit terminal repository review over real Git
         run: |
           set -euo pipefail

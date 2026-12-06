@@ -564,3 +564,7 @@ Use the same operator-only input verifier for an existing local Unix-socket Post
 ### Distinguish staged and unstaged changes for an exact file
 
 Provide a bounded operator-only comparison between pinned HEAD, the selected stage-zero index entry and raw worktree bytes. Refuse detected drift, keep the display nonauthorizing, and verify exact outputs on disposable real Git.
+
+### Use the pinned Git worktree review in the terminal
+
+Give the local operator a distinct opt-in view that pins HEAD without scanning source. Compare just one explicitly entered path and keep staged and unstaged layers separate. Never inherit committed-text permission or grant patch authority. Discard late results after the selection, tab or dialog changes.

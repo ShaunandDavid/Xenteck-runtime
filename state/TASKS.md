@@ -659,3 +659,10 @@ Exact push 47692731671 passed all five jobs and native PostgreSQL handoff
 checks. Add a bounded operator-only comparison of HEAD, index and
 worktree for one tracked path, with exact raw bytes, no diff driver and
 late drift refusal. Verify the dedicated real Git CLI fixture in CI.
+
+### Inspect staged and unstaged changes from the terminal
+
+Exact push 47695224729 passed all five hosted jobs and six real Git cases.
+Add a separate opt-in Worktree pane with a metadata-only HEAD pin, one
+explicit path and separate Git text layers. Keep committed-only permission
+unchanged, clear stale results, and require the real Textual CI witness.

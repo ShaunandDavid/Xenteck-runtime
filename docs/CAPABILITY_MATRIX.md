@@ -509,3 +509,8 @@ Pinned staged/unstaged review is fixture-tested with real local Git for
 one explicitly selected regular text path and an exact HEAD commit. The
 preview is read-only, and it does not offer bulk staging, patch applying
 or general support for linked and sparse checkouts.
+
+Terminal worktree review is fixture-tested via real Textual keyboard
+actions and real Git. The separate opt-in shows two text layers only for
+one exact selected path. This is not a remote, bulk, apply or physical
+Windows terminal capability.

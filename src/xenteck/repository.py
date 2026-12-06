@@ -228,6 +228,28 @@ class Repository:
             raise RepositoryError("unexpected Git HEAD format")
         return raw[:-1]
 
+    async def head_pin(self):
+        """Observe one exact current HEAD without listing branches or reading source."""
+        marker = self._gitdir_identity()
+        oid_length = await self._verify_checkout()
+        head = self._read_head()
+        if head.startswith(b"ref: "):
+            self._branch_name(head[5:])
+        else:
+            self._required_oid(head, oid_length)
+
+        async def resolve():
+            raw = await self._git("rev-parse", "--verify", "HEAD^{commit}", limit=256, reject_diagnostics=True)
+            if not raw.endswith(b"\n"):
+                raise RepositoryError("unexpected local HEAD commit")
+            return self._required_oid(raw[:-1], oid_length)
+
+        commit = await resolve()
+        if (await self._verify_checkout() != oid_length or await resolve() != commit
+                or self._read_head() != head or self._gitdir_identity() != marker):
+            raise RepositoryError("Git HEAD changed during observation")
+        return commit
+
     async def branches(self):
         """Operator-only local branch tips; never switch HEAD or consult a remote."""
         oid_length = await self._verify_checkout()

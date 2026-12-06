@@ -26,6 +26,7 @@ stays separate, including any unfinished text.
 - `/task`, `/audit` and `/queue` show the corresponding tab and focus
   its scroll area. `/source` focuses the source search field.
 - `/history` focuses the task ID filter without querying the history.
+- `/worktree` focuses the exact file field when the separate Worktree view is enabled.
 - `/prompt` and `/select` focus the existing prompt and task selector.
 - `/review` focuses **Review** when it is available. A separate Enter opens
   the proposal; decisions still require their own action in the review screen.
@@ -86,6 +87,24 @@ private committed source. Changing branches or the file clears the preview;
 F5 or leaving the tab also clears the file selection, requiring a fresh
 explicit changed-path inspection. No action applies a patch or grants an
 agent Git access.
+
+### Review staged and unstaged text
+
+Start with `--show-repository --show-worktree-review` in the original
+trusted checkout. This is a separate opt-in; `--show-repository-text`
+still allows committed text only.
+
+Open **Worktree** or use **F2** and `/worktree`. Select **Pin HEAD**, enter
+one exact tracked path, then select **Compare file**. The panel shows
+**Staged** (HEAD to index) and **Unstaged** (index to file) separately.
+An intent-to-add placeholder is not presented as staged. A visible
+`␍` marks an actual CRLF line ending, and clipped previews are labeled.
+
+Navigation, typing and F5 never read Git. Changing the path discards the
+old and pending diff; leaving the tab, F5 or opening a command or review
+dialog clears the pin and preview. If the checkout changes, repin and
+request the comparison explicitly. This is private read-only review,
+not staging, patch application or agent access.
 
 ## Review isolated test runs
 
