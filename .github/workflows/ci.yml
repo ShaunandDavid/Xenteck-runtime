@@ -269,6 +269,14 @@ jobs:
           uv run --locked --all-extras python -m unittest discover -s tests -p test_python_dependency_walk.py -v | tee dependency-walk.log
           grep -Fqx 'Real guarded Python dependency walk traced local imports without executing or writing' dependency-walk.log
           rm dependency-walk.log
+      - name: Verify bounded Python reverse impact review
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_python_impact.py -v | tee "$scratch/python-impact.log"
+          grep -Fqx 'Real guarded Python impact CLI traced direct and indirect importers and refused a stale review' "$scratch/python-impact.log"
       - name: Verify pinned Python dependency tracing in the terminal
         run: |
           set -euo pipefail

@@ -429,3 +429,7 @@ Never resolve credential values or overwrite a profile during import.
 Keep two-checkpoint recovery comparisons operator-only and bound to one
 exact saved task in its original workspace. Do not infer replay authority
 from matching history, records or backup digests.
+
+Keep reverse Python impact review static and operator-only. An uncertain
+from-import member is not an edge, and a bounded empty result is not
+proof that a change is safe or unused.

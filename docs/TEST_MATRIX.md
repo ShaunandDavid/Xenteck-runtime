@@ -1410,3 +1410,13 @@ ledger decision extending the history, queue-only differences, a divergent
 event, missing and cross-workspace cases, wrong pins, same-byte replacement
 and noncontiguous event history. The existing checkpoint staging cases must
 also pass. Dedicated CI requires the actual independent CLI witness.
+
+### Bounded reverse Python impact review
+
+Six tests cover pinned direct and indirect import locations, shortest
+distances, a diamond and real cycle, a depth frontier, refusal of stale
+or copied inspections, uncertain member separation, scoped subtrees,
+links and ambiguous layouts, bounds, and concurrent inventory drift.
+Independent CLI processes run under a guard that blocks project imports,
+filesystem writes, process and network activity. Dedicated CI requires
+the actual guarded witness alongside the forward dependency suites.

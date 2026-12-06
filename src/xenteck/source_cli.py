@@ -55,6 +55,13 @@ def main(argv=None):
     walk.add_argument("--import-root", required=True)
     walk.add_argument("--sha256", required=True)
     walk.add_argument("--depth", type=int, choices=(1, 2, 3), required=True)
+    impact = commands.add_parser("impact-python", help="Trace who imports one pinned Python file")
+    impact.add_argument("path")
+    impact.add_argument("--import-root", required=True)
+    impact.add_argument("--scan", required=True, help="Visible subtree under the import root, or .")
+    impact.add_argument("--sha256", required=True, help="Exact target file digest")
+    impact.add_argument("--depth", type=int, choices=(1, 2, 3), default=2)
+    impact.add_argument("--expect", help="Recheck a previous exact impact review digest")
     importers = commands.add_parser("importers", help="Find unresolved absolute imports of a Python module")
     importers.add_argument("module")
     importers.add_argument("--directory", default=".")
@@ -125,6 +132,10 @@ def main(argv=None):
         elif args.command == "dependency-walk":
             from .python_dependencies import dependency_walk
             result = dependency_walk(workspace, args.path, args.import_root, args.sha256, args.depth)
+        elif args.command == "impact-python":
+            from .python_impact import review_impact
+            result = review_impact(workspace, args.path, args.import_root, args.scan, args.sha256,
+                                   args.depth, expect=args.expect)
         elif args.command == "importers":
             from .python_navigation import python_importers
             result = asyncio.run(python_importers(workspace, args.directory, args.module))

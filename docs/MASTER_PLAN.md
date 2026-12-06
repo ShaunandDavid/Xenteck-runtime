@@ -576,3 +576,7 @@ Provide one private offline export, independent review and exact-digest import f
 ### Compare two exact offline recovery points
 
 Provide operator-only comparison for one workspace-bound SQLite task across two separately pinned protected backups. Distinguish identical, shorter, extended and divergent histories and changes to saved task, approval or job records. Do not disclose record contents or infer permission to resume.
+
+### Reverse Python import impact review
+
+Let an operator choose one pinned local target and a bounded subtree. Identify direct and indirect clear base import candidates, with shortest distance, cycle sites, omissions and separate uncertain members. Never execute source, imply full package resolution or grant editing authority.

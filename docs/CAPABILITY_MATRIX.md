@@ -526,3 +526,12 @@ workspace-bound records from two SQLite backups across independent process
 launches. It distinguishes an exact event prefix from divergent history
 and shows separate task, approval and job equality. This is not production
 disaster recovery, evidence of live state, or approval to resume.
+
+### Check reverse Python dependency impact
+
+**Integration-tested locally.** Independent guarded CLI invocations trace
+direct and indirect local import candidates into one digest-pinned Python
+file, show shortest distances and observed cycle sites, and refuse stale
+rechecks. Only an explicitly selected conventional subtree is inspected.
+Uncertain imported members are displayed separately, not followed.
+No language-server, general package resolution or runtime import claims.

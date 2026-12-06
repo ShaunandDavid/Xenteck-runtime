@@ -1085,3 +1085,11 @@ and compare task, approval and queue records independently rather than
 assuming they track the same changes. Use independently pinned copies
 within the original workspace scope, never a live database or timestamps
 as proof of order. Expose no private record contents or replay decision.
+
+### Trace reverse Python candidates without guessing resolution
+
+Invert only unambiguous local base candidates in an operator-selected
+subtree. Show possible from-import members without including them in
+reverse reachability. Include source and site digests, cycle evidence,
+distance limits and omissions. Bind repeat reviews to all privately read
+bytes and the original workspace without treating a digest as authority.

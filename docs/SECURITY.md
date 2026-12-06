@@ -908,3 +908,13 @@ identity are rechecked before reporting. Event content and the selected
 records are compared privately; output is relationship and equality flags.
 The command starts no worker, grants no authority, and does not infer that
 a duplicated or missing recorded action is safe to repeat.
+
+### Operator reverse Python impact review
+
+The explicit scope is one conventional Python subtree and one pinned
+target inside the same configured import root. Read with descriptor
+relative no-follow paths, hold the workspace identity, bound directory
+entries, source bytes, probes, import sites and output, and reobserve the
+inventory and inspected files. The report does not show source bodies.
+There is no runtime inference, project execution, dependency loading,
+network, writes, agent permission or authorization to edit.

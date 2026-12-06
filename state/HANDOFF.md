@@ -576,3 +576,7 @@ Exact push 47697514297 passed all five hosted jobs, including four Textual Workt
 ### Private SQLite recovery-point comparison
 
 Exact push 47700135965 passed all five jobs, including all six offline connector transfer tests. Exact metadata/browser/restart artifacts: 16009630496/16009395324/16008849496. The SQLite checkpoint tool now compares one saved task in two exact backups without publishing a replacement or granting any authority. Twelve focused cases passed locally, including divergent history and stale pins; verify the dedicated hosted witness.
+
+### Bounded reverse Python impact review
+
+Exact push 47702658179 passed all five jobs, including twelve SQLite backup comparison and staging tests. Exact metadata/browser/restart artifacts: 16010740369/16009153488/16010910062. Added operator-only reverse Python impact inspection with explicit scope, exact file and review pins, static distances/cycles, and independent guarded CLI witnesses. Eighteen focused cases passed across reverse and forward suites. Verify the dedicated hosted witness.

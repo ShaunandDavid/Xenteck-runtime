@@ -284,6 +284,39 @@ imports and ambiguous or unsupported layout are not followed. The graph
 does not predict runtime execution order. Excess edge, probe, byte or
 output budgets fail without a partial success report.
 
+### Find who imports a pinned Python file
+
+Use this reverse view before editing a shared module. It searches one
+visible subtree within a single explicitly selected import root. The
+target can be elsewhere in that import root. Use the exact source digest
+from source search, or calculate it on the file you intend to review:
+
+```sh
+xenteck source --workspace /absolute/project impact-python src/pkg/job.py \
+  --import-root src --scan src/pkg --sha256 EXACT_SOURCE_SHA256 --depth 2
+```
+
+The result shows direct importers at distance 1 and indirect importers at
+the shortest observed distance, followed by exact source paths, lines,
+UTF-8 columns and digests. If a cycle is visible in the included edges,
+the affected sites are marked. `beyond_depth` counts additional reachable
+files in the **same** scan; it is not a count for the entire project.
+Most `from package import name` statements establish only the base
+package; a matching local member is shown separately as possible and is
+never followed as a dependency. Ambiguous layouts, namespaces, invalid
+syntax and recognized dynamic import spellings are not resolved. Look
+at the omissions before interpreting an empty result.
+
+Add `--expect REVIEW_SHA256` to recheck the exact review. The command
+recaptures the selected subtree and refuses changed evidence, including
+an otherwise unrelated inspected file or a copied workspace. It refuses
+rather than silently truncating when strict scan, source-byte, import,
+probe or output limits are exceeded. Start with a narrow subtree for a
+large repository. This is static review for conventional project layout,
+not an exhaustive call graph, package initializer trace, test selector
+or runtime import resolver. It never imports project code, uses a package
+manager or executes a suggested change.
+
 ### Trace dependencies from a terminal search hit
 
 In the terminal cockpit's **Source** tab, search **Python importers** or

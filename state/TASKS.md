@@ -681,3 +681,11 @@ transfer cases. Preserve the existing checkpoint inspection and staging,
 and compare one exact workspace-bound task in two pinned offline backups.
 Report event-prefix and saved-record differences without disclosing the
 records or starting work. Require the dedicated real CI witness.
+
+### Find direct and indirect importers before changing a shared Python file
+
+Exact push 47702658179 passed all five jobs and twelve SQLite checkpoint
+cases. Add bounded reverse Python impact review over one operator-selected
+source subtree using exact local source pins and unambiguous static base
+edges. Verify the real guarded CLI and keep uncertainty, depth, races
+and omitted layouts visible without inferring runtime impact.
