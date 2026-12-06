@@ -317,11 +317,12 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_tui_workflow_handoff.py -v | tee "$scratch/terminal-handoff.log"
           grep -Fqx 'Real Textual checked saved workflow inputs without seeding, editing or running a node' "$scratch/terminal-handoff.log"
-      - name: Verify exact offline SQLite checkpoint staging
+      - name: Verify exact offline SQLite checkpoint staging and comparison
         run: |
           set -euo pipefail
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_sqlite_checkpoint.py -v | tee sqlite-checkpoint.log
           grep -Fqx 'Independent SQLite CLI inspected and staged an exact private backup without resuming a worker' sqlite-checkpoint.log
+          grep -Fqx 'Independent SQLite CLI compared two pinned recovery points without disclosing history or granting resume' sqlite-checkpoint.log
           rm sqlite-checkpoint.log
       - run: XENTECK_RESTART_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_restart_rehearsal.py -v
       - run: uv run --locked --all-extras python -m scripts.restart_rehearsal > review-restart.json

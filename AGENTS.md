@@ -425,3 +425,7 @@ navigation, reload, dialogs or selector changes.
 
 Keep connector profile transfer private, exact-digest checked and offline.
 Never resolve credential values or overwrite a profile during import.
+
+Keep two-checkpoint recovery comparisons operator-only and bound to one
+exact saved task in its original workspace. Do not infer replay authority
+from matching history, records or backup digests.

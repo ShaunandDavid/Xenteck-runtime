@@ -518,3 +518,11 @@ Windows terminal capability.
 Portable local connector setup is fixture-tested: an operator can export,
 review and import one exact profile between private stores. No credential
 transfer, automated peer enrollment or hosted connector is implied.
+
+### Compare SQLite recovery points for one exact task
+
+**Integration-tested locally.** The private operator CLI compares pinned
+workspace-bound records from two SQLite backups across independent process
+launches. It distinguishes an exact event prefix from divergent history
+and shows separate task, approval and job equality. This is not production
+disaster recovery, evidence of live state, or approval to resume.

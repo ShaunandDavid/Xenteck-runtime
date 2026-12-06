@@ -1077,3 +1077,11 @@ Use a canonical single-profile bundle, separate from the active store.
 Review validated configuration offline; compare exact input bytes again
 before importing under a new name. Keep catalog and credential values out
 of the bundle. Refuse existing destinations rather than merge or overwrite.
+
+### Compare recorded recovery evidence before selecting a checkpoint
+
+Distinguish exact historical event prefixes from divergent event histories,
+and compare task, approval and queue records independently rather than
+assuming they track the same changes. Use independently pinned copies
+within the original workspace scope, never a live database or timestamps
+as proof of order. Expose no private record contents or replay decision.

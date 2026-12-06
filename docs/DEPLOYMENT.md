@@ -62,6 +62,35 @@ database, rebind tasks, grant approval, start workers, or establish that
 an uncertain action is safe to retry. If staging reports a failure,
 check the destination before trying again.
 
+## Compare two exact recovery points for one task
+
+Inspect each trusted offline backup separately and retain its exact SHA-256.
+Compare a known reference with a candidate before choosing which recovery
+point to stage. Use a previously recorded task ID and the original workspace
+directory:
+
+```sh
+xenteck sqlite-checkpoint compare-task /private/backups/reference.db /private/backups/candidate.db \
+  --workspace /projects/my-project --task EXACT_TASK_ID \
+  --reference-sha256 REFERENCE_HASH --candidate-sha256 CANDIDATE_HASH
+```
+
+The report says whether the task is saved in both, only one, or neither.
+For a task saved in both, it distinguishes identical, strictly extended,
+strictly shorter and divergent event histories. It also reports whether
+the saved task, approval and job records separately match. For example,
+identical events with different job records are not interchangeable recovery
+evidence. A shorter or divergent candidate warrants checking which backup
+you selected. Missing and cross-workspace tasks are not distinguishable.
+
+The command returns only digests, presence, a history relationship and
+equality flags, not event text, task IDs, prompts, actors, operations, paths
+or leases. An exit code of 0 means the comparison ran, not that the two
+records match. Compare only trusted protected backups. Equal task evidence
+does not compare files, workspace state, memory, other tasks or the entire
+database, prove which backup was taken later, establish whether a side
+effect occurred, or grant permission to approve or resume anything.
+
 ## Rehearse local database restore at a pending review
 
 From the repository root with the locked API/test extras already synced:

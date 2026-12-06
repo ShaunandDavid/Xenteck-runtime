@@ -898,3 +898,13 @@ review shows only validated configuration, and import requires the exact
 bundle SHA-256. Export, review and import neither resolve credentials nor
 contact a provider. An imported profile is local configuration, not an
 approval, proof of peer safety or capability granted to an agent.
+
+### Compare two private SQLite recovery points
+
+The operator supplies two independently retained SHA-256 pins and one
+exact task in its original workspace. Only trusted bounded offline copies
+reach SQLite's immutable reader. Both original files and the workspace
+identity are rechecked before reporting. Event content and the selected
+records are compared privately; output is relationship and equality flags.
+The command starts no worker, grants no authority, and does not infer that
+a duplicated or missing recorded action is safe to repeat.

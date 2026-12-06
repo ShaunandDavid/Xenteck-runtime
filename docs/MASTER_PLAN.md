@@ -572,3 +572,7 @@ Give the local operator a distinct opt-in view that pins HEAD without scanning s
 ### Portable local connector configuration
 
 Provide one private offline export, independent review and exact-digest import for a named closed connector profile. Do not transfer secrets, enable service contact or replace a destination. Keep future live connector and Vault gates separate.
+
+### Compare two exact offline recovery points
+
+Provide operator-only comparison for one workspace-bound SQLite task across two separately pinned protected backups. Distinguish identical, shorter, extended and divergent histories and changes to saved task, approval or job records. Do not disclose record contents or infer permission to resume.

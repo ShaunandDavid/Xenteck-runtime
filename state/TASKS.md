@@ -673,3 +673,11 @@ Exact push 47697514297 passed all five jobs and verified terminal Worktree
 and standalone Git review. Add simple private export/review/import for
 one exact connector profile. Verify reviewed digest, no service contact,
 no token access, no overwrite and reuse of the transferred local fixture.
+
+### Compare exact recovery points before choosing a backup
+
+Exact push 47700135965 passed all five hosted jobs and all six offline
+transfer cases. Preserve the existing checkpoint inspection and staging,
+and compare one exact workspace-bound task in two pinned offline backups.
+Report event-prefix and saved-record differences without disclosing the
+records or starting work. Require the dedicated real CI witness.

@@ -1402,3 +1402,11 @@ Six tests cover independent guarded CLI processes, no token resolution or
 network use, reuse of an imported deterministic fixture, malformed/digest
 refusal, private scope and link refusal, and concurrent no-overwrite
 publication. Exact hosted CI requires the independent CLI witness.
+
+### Exact SQLite recovery-point comparison
+
+Five added cases cover independent staged-copy equality and an actual
+ledger decision extending the history, queue-only differences, a divergent
+event, missing and cross-workspace cases, wrong pins, same-byte replacement
+and noncontiguous event history. The existing checkpoint staging cases must
+also pass. Dedicated CI requires the actual independent CLI witness.

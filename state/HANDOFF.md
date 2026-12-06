@@ -572,3 +572,7 @@ Exact push 47695224729 passed all five jobs and six real Git worktree cases. Met
 ### Exact offline connector profile transfer
 
 Exact push 47697514297 passed all five hosted jobs, including four Textual Worktree cases and six standalone Git cases. Exact metadata/browser/restart artifacts: 16006994806/16008215155/16008061537. Added private single-profile export, review and exact-digest import with no credential reads, network, service contact or overwrite. Guarded local CLI and concurrent publication exercised. Verify the dedicated hosted witness.
+
+### Private SQLite recovery-point comparison
+
+Exact push 47700135965 passed all five jobs, including all six offline connector transfer tests. Exact metadata/browser/restart artifacts: 16009630496/16009395324/16008849496. The SQLite checkpoint tool now compares one saved task in two exact backups without publishing a replacement or granting any authority. Twelve focused cases passed locally, including divergent history and stale pins; verify the dedicated hosted witness.

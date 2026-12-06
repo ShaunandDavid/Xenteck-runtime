@@ -8,6 +8,7 @@ import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from time import time
 import unittest
 from unittest.mock import patch
 
@@ -41,7 +42,7 @@ class SQLiteCheckpoint(unittest.TestCase):
             db.execute("UPDATE job SET state='RUNNING', lease=?, lease_until=101 WHERE task_id=?",
                        ("private lease", self.task))
             db.execute("INSERT INTO approval(task_id,operation,expires) VALUES (?,?,?)",
-                       (self.task, "private operation", 101))
+                       (self.task, "private operation", time() + 300))
         state.backup(self.source)
 
     def cli(self, *args, workspace=None):
@@ -168,5 +169,101 @@ class SQLiteCheckpoint(unittest.TestCase):
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
             self.assertIsNotNone(db.execute("PRAGMA foreign_key_check").fetchone())
         result = self.cli("inspect", self.source)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def compare(self, candidate=None, *, task=None, workspace=None, expected=None, reference=None):
+        reference = reference or self.source
+        candidate = candidate or self.target
+        return self.cli("compare-task", reference, candidate, "--task", task or self.task,
+                        "--reference-sha256", sha256(reference.read_bytes()).hexdigest(),
+                        "--candidate-sha256", expected or sha256(candidate.read_bytes()).hexdigest(),
+                        workspace=workspace)
+
+    def verdict(self, result):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertFalse(report["worker_started"])
+        self.assertFalse(report["authorizes_resume"])
+        for secret in (str(self.root), self.task, "private prompt", "private operation", "private lease"):
+            self.assertNotIn(secret, result.stdout)
+        return report["comparison"]
+
+    def test_independent_cli_compares_exact_recovery_points_without_granting_resume(self):
+        pin = sha256(self.source.read_bytes()).hexdigest()
+        stage = self.cli("stage", self.source, "--expect", pin, "--destination", self.target)
+        self.assertEqual(stage.returncode, 0, stage.stderr)
+        before = self.file_state(self.source), self.file_state(self.target)
+        self.assertEqual(self.verdict(self.compare()), {
+            "presence": "both", "event_history": "identical", "same_task_record": True,
+            "same_approval_records": True, "same_job_records": True,
+        })
+        self.assertEqual((self.file_state(self.source), self.file_state(self.target)), before)
+        later = self.stage / "after-review.db"
+        self.ledger.approve(self.task, "private operation", "deny", "private operator")
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE job SET state='PENDING', lease=NULL WHERE task_id=?", (self.task,))
+        State(self.ledger).backup(later)
+        self.assertEqual(self.verdict(self.compare(later)), {
+            "presence": "both", "event_history": "candidate_extends_reference", "same_task_record": True,
+            "same_approval_records": False, "same_job_records": False,
+        })
+        self.assertEqual(self.verdict(self.compare(self.source, reference=later))["event_history"],
+                         "reference_extends_candidate")
+        print("Independent SQLite CLI compared two pinned recovery points without disclosing history or granting resume")
+
+    def test_compare_distinguishes_divergent_history_from_same_history_with_queue_change(self):
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE job SET state='PENDING' WHERE task_id=?", (self.task,))
+        State(self.ledger).backup(self.target)
+        queue_only = self.verdict(self.compare())
+        self.assertEqual(queue_only["event_history"], "identical")
+        self.assertFalse(queue_only["same_job_records"])
+        divergent = self.stage / "diverged.db"
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE event SET payload=? WHERE task_id=? AND seq=1",
+                       ('{"different":"private data"}', self.task))
+        State(self.ledger).backup(divergent)
+        self.assertEqual(self.verdict(self.compare(divergent))["event_history"], "diverged")
+
+    def test_comparison_refuses_stale_pins_and_does_not_expose_other_workspaces(self):
+        fresh = self.ledger.create("new task", workspace=self.identity)
+        State(self.ledger).backup(self.target)
+        candidate_only = self.verdict(self.compare(task=fresh))
+        self.assertEqual(candidate_only, {"presence": "candidate_only", "event_history": None,
+                                          "same_task_record": None, "same_approval_records": None,
+                                          "same_job_records": None})
+        self.assertEqual(self.verdict(self.compare(self.source, task=fresh,
+                                                   reference=self.target))["presence"], "reference_only")
+        self.assertEqual(self.verdict(self.compare(task=fresh, workspace=self.other))["presence"], "neither")
+        for bad in (self.compare(expected="e" * 64), self.compare(task="prefix")):
+            self.assertEqual(bad.returncode, 2, bad.stderr)
+            self.assertEqual(bad.stdout, "")
+
+    def test_compare_refuses_replacement_after_read_even_when_bytes_match(self):
+        from xenteck.sqlite_checkpoint import _event_prefix, compare_task
+
+        data = self.source.read_bytes()
+        self.target.write_bytes(data)
+        self.target.chmod(0o600)
+        pin = sha256(data).hexdigest()
+
+        def exchange(*args):
+            copy = self.stage / "replacement.db"
+            copy.write_bytes(data)
+            copy.chmod(0o600)
+            copy.replace(self.target)
+            return _event_prefix(*args)
+
+        with patch("xenteck.sqlite_checkpoint._event_prefix", side_effect=exchange):
+            with self.assertRaisesRegex(ValueError, "changed"):
+                compare_task(self.source, self.target, self.work, task_id=self.task,
+                             reference_sha256=pin, candidate_sha256=pin)
+
+    def test_compare_rejects_a_sequence_gap_in_integrity_valid_database(self):
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE event SET seq=2 WHERE task_id=? AND seq=1", (self.task,))
+        State(self.ledger).backup(self.target)
+        result = self.compare()
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertEqual(result.stdout, "")
