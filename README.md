@@ -82,7 +82,7 @@ Keep the database outside the tool workspace and use synthetic data in demos. Fo
 
 Operators can [inspect unresolved Git index stages](docs/REPOSITORY.md) without changing the checkout. The [Git conflict rehearsal](docs/REPOSITORY.md#rehearse-a-git-conflict) verifies abort, retry, and exact resolution using real Git in disposable worktrees. It never opens an operator repository or contacts GitHub.
 
-For packaging and a fresh offline install, run the
+For packaging, a fresh offline install and separate-process CLI recovery, run the
 [wheel rehearsal](docs/DEPLOYMENT.md#qualify-the-exact-offline-wheel).
 
 ## Capability comparison

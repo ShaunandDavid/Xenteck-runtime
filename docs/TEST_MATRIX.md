@@ -1284,3 +1284,16 @@ two-build/clean-install path with three pinned build wheels. The
 opt-in test requires trusted uv plus those exact local inputs. Hosted
 CI stages only official pinned build files before starting the offline
 dedicated test.
+
+**Hosted offline wheel acceptance:** push 47671067285 at `a7cbce8`
+passed all five jobs. Test 146150048390 ran five actual dedicated
+package cases, retained Git and SQLite, and a real process restart.
+Chromium passed 13 tests; Docker, PostgreSQL, and Compose also passed.
+Metadata/browser/restart artifacts: 15997601112/15995914933/15997491451.
+
+**Installed CLI recovery:** the dedicated package case also requires a
+second witness for ordinary subprocess commands from the exact base
+install: private backup, identical pending review, empty scoped list and
+four cross-workspace refusals, incorrect-operation refusal, unchanged
+files after approval alone, one successful reviewed write, duplicate
+approval refusal, stable terminal events, and the original pending ledger.

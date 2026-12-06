@@ -524,3 +524,7 @@ Provide bounded local change history for a single path selected by exact branch 
 ### Qualify the offline base wheel
 
 From the trusted runtime source and exact offline build wheels, verify two same-host builds byte for byte, independently inspect package contents and RECORD, and run the pinned installed base runtime from a fresh unrelated directory. This supplies local fixture evidence, not publication or production authorization.
+
+### Verify recovery from the installed base package
+
+Run ordinary CLI commands in separate processes against a generated task and two disposable workspaces. Recover the exact pending review from a private backup, check out-of-scope refusals, and verify that only explicit approval followed by resume causes one write. The fixture does not authorize a production restore.

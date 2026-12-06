@@ -437,3 +437,10 @@ two byte-identical offline XenTeck wheels, independent RECORD and
 inventory verification, wrong-digest refusal and real base-only CLI
 from another directory. No distribution was published and cross-host
 or physical-device acceptance remains open. [Wheel rehearsal](DEPLOYMENT.md#qualify-the-exact-offline-wheel)
+
+**Integration-tested:** push 47671067285 passed all five jobs, including
+five dedicated offline package cases. **Fixture-tested locally:** the
+audited base install also reopens the exact review after backup through
+separate, ordinary CLI invocations. It denies a second workspace and
+writes exactly once after explicit approval and resume. No claim about
+real recovery or a physical device.

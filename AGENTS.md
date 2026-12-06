@@ -372,3 +372,8 @@ authors/messages. Refuse moved tips, shallow history or broken framing.
 Run package qualification only on the trusted runtime checkout and
 pinned free build wheels. Keep built distributions temporary, use an
 empty offline environment and never publish from the rehearsal.
+
+Installed CLI recovery qualification must use separate invocations of
+the exact audited entry point, generated workspaces and disposable
+ledgers. Check private backup, exact pending review and actual bytes.
+An offline recovery witness grants no authority to restore real state.

@@ -981,3 +981,11 @@ Independently check the archive inventory, source bytes, RECORD,
 optional dependency declarations and entry point. Verify wrong-hash
 refusal before installing the exact base wheel and running it from
 an unrelated directory. Report only fixture evidence.
+
+### Verify ordinary CLI recovery after installation
+
+Run the actual installed entry point for each operation rather than
+calling the in-process first-run helpers. Snapshot only a generated
+pending task. Distinguish approval persistence from the subsequent
+write; reconcile exact files and audit records independently of the
+reported task state. Do not add a runtime restore command.

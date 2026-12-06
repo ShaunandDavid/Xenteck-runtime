@@ -54,6 +54,7 @@ jobs:
           XENTECK_BUILD_WHEELHOUSE="$scratch" uv run --offline --locked --no-sync --all-extras python \
             -m unittest discover -s tests -p test_wheel_rehearsal.py -v | tee "$scratch/qualification.log"
           grep -Fqx 'Real offline wheel built identically twice, refused the wrong hash, and ran the installed CLI' "$scratch/qualification.log"
+          grep -Fqx 'Installed CLI restored an exact review across processes and refused cross-workspace access and replay' "$scratch/qualification.log"
       - name: Verify the model-independent provider boundary
         run: |
           set -euo pipefail

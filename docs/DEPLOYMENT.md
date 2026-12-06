@@ -168,6 +168,14 @@ and checks that all packaged source and data match the input. The wrong
 wheel digest must fail with nothing installed. With the exact digest, a
 fresh environment must contain only XenTeck, and the installed command
 must pass the real first-run fixture from an unrelated directory.
+The same installed entry point then starts a separate disposable task.
+It backs up the pending review and opens it in a new CLI process.
+A second workspace cannot see, approve or resume the task. A mismatched
+operation is refused; an exact approval does not write the file until
+resume. The rehearsal checks the actual file bytes, confirms a duplicate
+approval is refused and a completed resume does not replay, and verifies
+that the original ledger still shows the pending review. No real state is
+restored or migrated.
 
 Only an evidence report is printed; the wheels and environment are
 temporary. Reproducibility is checked on the current machine and Python

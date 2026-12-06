@@ -94,8 +94,16 @@ class WheelRehearsal(unittest.TestCase):
         self.assertTrue(out["first_run"]["original_ledger_pending"])
         self.assertEqual(out["first_run"]["approved_edits"], 2)
         self.assertEqual(out["first_run"]["denied_edits_applied"], 0)
+        self.assertEqual(out["installed_recovery"], {
+            "same_review_after_backup": True, "cross_workspace_refusals": 4,
+            "mismatched_approval_refused": True, "approval_wrote_no_files": True,
+            "reviewed_writes": 1, "duplicate_approval_refused": True,
+            "terminal_resume_did_not_replay": True, "original_ledger_pending": True,
+        })
+        self.assertEqual(type(out["installed_recovery"]["reviewed_writes"]), int)
         self.assertFalse(out["published"])
         self.assertFalse(out["release_authorized"])
         self.assertRegex(out["wheel_sha256"], "^[a-f0-9]{64}$")
         self.assertNotIn(str(rehearsal._ROOT), result.stdout)
         print("Real offline wheel built identically twice, refused the wrong hash, and ran the installed CLI")
+        print("Installed CLI restored an exact review across processes and refused cross-workspace access and replay")

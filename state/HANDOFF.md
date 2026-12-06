@@ -524,3 +524,7 @@ Exact run 47665517235 passed all five jobs including seven offline SQLite checkp
 ### Qualify the offline base wheel
 
 Exact push 47668304790 passed all five jobs and seven real Git path cases. Metadata/browser/restart: 15996011723/15995438821/15995966936. Locally reproduced byte-identical wheels, actual wrong digest refusal, installed base-only first-run pass and temporary cleanup using the three exact official build wheels; verify the hosted witness.
+
+### Installed CLI recovery qualification
+
+Exact push 47671067285 passed all five jobs and five dedicated real wheel cases. Metadata/browser/restart: 15997601112/15995914933/15997491451. The installed recovery fixture adds real CLI process boundaries, private backup, same review, four wrong-workspace refusals, exact approval, one write and no replay. Verify the additional hosted witness without treating it as a release gate pass.

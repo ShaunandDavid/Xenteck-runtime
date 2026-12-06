@@ -825,3 +825,9 @@ state, private artifacts or source outside the package enters the wheel.
 Build and install have no index access, no optional dependencies in
 the installed environment, and no publication or live connector runs.
 The report does not attest cross-host reproducibility or release approval.
+
+The installed recovery case uses two synthetic workspaces and new
+private SQLite paths. It proves selected-workspace denials, a mismatched
+operation refusal, and no replay of its completed fixture. The copied
+database is not a workspace-rebind operation and must not be used as a
+production restore procedure or live authority.

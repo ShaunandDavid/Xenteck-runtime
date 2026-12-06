@@ -579,3 +579,11 @@ Git path-history cases. Add a same-host wheel reproducibility check,
 independent content inventory, wrong-hash refusal and actual pinned
 base-only install in a fresh environment. Verify the hosted witness.
 Do not publish or tag a release.
+
+### Qualify ordinary CLI recovery from the offline install
+
+Exact push 47671067285 passed all five hosted jobs with five actual
+offline wheel cases. Exercise normal CLI commands from the same exact
+base install using separate processes and two disposable workspaces.
+Require actual approval/resume, private backup, isolation and no replay.
+Verify the separate installed recovery witness in hosted CI.

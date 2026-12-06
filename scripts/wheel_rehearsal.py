@@ -132,6 +132,88 @@ def _run(args, cwd, env, phase, *, reject=False):
     return result.stdout
 
 
+def _installed_recovery(root, executable, launch, env):
+    """Exercise ordinary operator commands solely against disposable state."""
+    workspace, other = root / "workspace", root / "other"
+    original, restored = root / "original.sqlite", root / "restored.sqlite"
+    baseline, output = b"offline CLI fixture input\n", b"fixture complete\n"
+    for path in (workspace, other):
+        path.mkdir(mode=0o700)
+        (path / "input.txt").write_bytes(baseline)
+
+    def cli(*args, db=original, work=workspace, refusal=None):
+        command = [executable, "--db", db, "--workspace", work, *args]
+        if refusal is not None:
+            result = subprocess.run([str(arg) for arg in command], cwd=launch, env=env,
+                                    stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+            _require((result.returncode, result.stdout, result.stderr) == (2, b"", refusal),
+                     "installed CLI did not enforce the expected refusal")
+            return None
+        return json.loads(_run(command, launch, env, "installed recovery CLI command"))
+
+    def check_disk(path, applied=False):
+        expected = {"input.txt": baseline}
+        if applied:
+            expected["result.txt"] = output
+        _require({p.name: _source_file(p, 1024) for p in path.iterdir()} == expected,
+                 "installed CLI changed unexpected fixture bytes")
+
+    started = cli("start", "Installed offline CLI recovery fixture", "--allow-file-write")
+    task = started.get("id", "")
+    pending = started.get("approval", {})
+    operation = pending.get("operation", "")
+    _require(started["state"] == "WAITING_APPROVAL" and started["profile"] == "fixture"
+             and re.fullmatch(r"[a-f0-9]{32}", task) and re.fullmatch(r"[a-f0-9]{64}", operation)
+             and pending["name"] == "file.write"
+             and pending["arguments"] == {"path": "result.txt", "text": output.decode()},
+             "installed CLI pending review mismatch")
+    check_disk(workspace)
+    before = cli("events", task)
+    _require(cli("backup", restored) == {"backup": str(restored)}
+             and stat.S_IMODE(restored.lstat().st_mode) == 0o600,
+             "installed CLI private backup mismatch")
+    _require(cli("status", task, db=restored) == started, "installed CLI changed the restored review")
+    _require(cli("list", db=restored, work=other) == [], "installed CLI exposed tasks across workspaces")
+    hidden = b"task is not available in the selected workspace\n"
+    for args in (("status", task), ("events", task), ("approve", task, operation, "allow"), ("resume", task)):
+        cli(*args, db=restored, work=other, refusal=hidden)
+    wrong = ("0" if operation[0] != "0" else "1") + operation[1:]
+    not_pending = b"no matching pending approval\n"
+    cli("approve", task, wrong, "allow", db=restored, refusal=not_pending)
+    _require(cli("events", task, db=restored) == before, "installed CLI refusal changed the task audit")
+    check_disk(workspace)
+    check_disk(other)
+    decision = cli("approve", task, operation, "allow", db=restored)
+    _require(decision["state"] == "WAITING_APPROVAL" and decision.get("approval_state") == "allow",
+             "installed CLI approval did not persist separately from dispatch")
+    check_disk(workspace)
+    final = cli("resume", task, db=restored)
+    _require(final["state"] == "COMPLETE", "installed CLI failed to resume the reviewed task")
+    check_disk(workspace, applied=True)
+    check_disk(other)
+    after = cli("events", task, db=restored)
+    writes = [e["payload"]["operation"] for e in after if e["kind"] == "tool_started"
+              and e["payload"]["name"] == "file.write"]
+    decisions = [(e["payload"]["operation"], e["payload"]["decision"])
+                 for e in after if e["kind"] == "approval"]
+    results = [(e["payload"]["operation"], e["payload"]["status"])
+               for e in after if e["kind"] == "tool_result" and e["payload"]["name"] == "file.write"]
+    _require(after[:len(before)] == before and decisions == [(operation, "allow")]
+             and writes == [operation] and results == [(operation, "ok")]
+             and sum(e["kind"] == "state" and e["payload"]["to"] == "COMPLETE" for e in after) == 1,
+             "installed CLI did not record exactly one reviewed write and completion")
+    cli("approve", task, operation, "allow", db=restored, refusal=not_pending)
+    _require(cli("resume", task, db=restored) == final and cli("events", task, db=restored) == after,
+             "installed CLI replay changed terminal evidence")
+    check_disk(workspace, applied=True)
+    _require(cli("status", task) == started and cli("events", task) == before,
+             "installed CLI changed the original pending ledger")
+    return {"same_review_after_backup": True, "cross_workspace_refusals": 4,
+            "mismatched_approval_refused": True, "approval_wrote_no_files": True,
+            "reviewed_writes": 1, "duplicate_approval_refused": True, "terminal_resume_did_not_replay": True,
+            "original_ledger_pending": True}
+
+
 def _work(root, uv, build_wheels, source):
     project, meta, files = source
     home = root / "home"
@@ -200,7 +282,8 @@ def _work(root, uv, build_wheels, source):
     report = json.loads(raw)
     _require(report == _EXPECTED and all(type(report[k]) is type(v) for k, v in _EXPECTED.items())
              and not any(parent.iterdir()), "installed first-run fixture or cleanup mismatch")
-    return {"wheel_sha256": fingerprint, "package_files": len(files), "two_builds_identical": True,
+    recovery = _installed_recovery(root, venv / "bin" / "xenteck", launch, env)
+    return {"installed_recovery": recovery, "wheel_sha256": fingerprint, "package_files": len(files), "two_builds_identical": True,
             "record_verified": True, "wrong_hash_rejected": True, "installed_base_only": True,
             "first_run": report, "published": False, "release_authorized": False}
 
@@ -219,7 +302,7 @@ def main(argv=None):
         with TemporaryDirectory(prefix="xenteck-wheel-rehearsal-", dir="/tmp") as directory:
             result = _work(Path(directory), Path(uv).resolve(strict=True), build_wheels, source)
         _require(_source(_ROOT) == source, "trusted source changed during rehearsal")
-    except (BadZipFile, OSError, RuntimeError, subprocess.SubprocessError, UnicodeError, ValueError) as exc:
+    except (BadZipFile, KeyError, OSError, RuntimeError, subprocess.SubprocessError, UnicodeError, ValueError) as exc:
         phase = exc.args[0] if type(exc) is ValueError else "build or verification error"
         parser.exit(2, f"Wheel rehearsal failed: {phase}. No distribution was published.\n")
     print(json.dumps(result, sort_keys=True))
