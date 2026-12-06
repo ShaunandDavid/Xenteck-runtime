@@ -484,3 +484,7 @@ Corrected exact push 47643256206 passed all five jobs. Real Docker confirmed the
 ### Search locally recorded test outcomes
 
 Exact push 47645047070 passed all five jobs, including all 13 Chromium cases and actual Docker, PostgreSQL and Compose checks. Exact metadata/browser/restart artifacts: 15986111408/15985523719/15986081513. Added explicit private receipt search and five local cases; verify the hosted CLI witness and retained checks. No change to the single-release acceptance gate.
+
+### Check pinned Python source without executing it
+
+Exact receipt-search push 47647063438 passed all five jobs. Dedicated CLI search ran five cases; retained Chromium, real Docker, PostgreSQL and Compose passed. Artifacts: 15986892300/15986323760/15986484190. Added a fixed Ruff operator profile with real pinned binary evidence on generated source. Actual isolated Docker witness remains required.

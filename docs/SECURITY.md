@@ -741,3 +741,13 @@ receipt; reject observable root changes. Project recognized timestamps,
 outcomes and exit codes only. Invalid metadata is unknown and cannot
 match a snapshot. No raw metadata, run or backend identifiers, output,
 automatic lookups, live status checks, or replay crosses this surface.
+
+### Read-only isolated lint
+
+The fixed operator CLI verifies the same local socket and exact Ruff
+image, then inspects a nonroot read-only, no-network, no-mount container
+before sending up to 48 KiB of pinned input. It accepts no backend or
+command override, has bounded stdout and time, checks recorded exit state,
+requests container cleanup, and rejects source/workspace drift. Only
+known rule codes and positions cross the output boundary; this is not
+an execution approval or a way to run project code.

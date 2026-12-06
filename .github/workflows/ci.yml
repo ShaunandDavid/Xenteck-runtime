@@ -367,6 +367,15 @@ jobs:
           XENTECK_RUN_POWERSHELL_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_powershell_rehearsal.py -v | tee powershell-fixture.log
           grep -Fqx 'Real Docker PowerShell Core verified pipeline output, stop error exit, nonroot kernel policy, and cleanup' powershell-fixture.log
           rm powershell-fixture.log
+      - name: Qualify read-only Python lint in real Docker
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          ruff_image="$(PYTHONPATH=src python -c 'from xenteck.python_lint import IMAGE; print(IMAGE)')"
+          docker pull --platform linux/amd64 "$ruff_image"
+          XENTECK_RUFF_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_python_lint.py -v | tee python-lint.log
+          grep -Fqx 'Real Docker Ruff checked exact Python bytes without execution, fixes, or leftover containers' python-lint.log
+          rm python-lint.log
       - name: Qualify the pinned syntax-only JS/TS fixture
         timeout-minutes: 6
         run: |

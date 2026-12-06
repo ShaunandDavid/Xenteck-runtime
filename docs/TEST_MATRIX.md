@@ -1150,3 +1150,17 @@ concurrent root change, and private-store bounds. The separate CLI
 processes leave receipt bytes intact. Direct read instrumentation
 checks that only start/result are opened. Dedicated CI step expects
 the successful independent CLI witness.
+
+**Offline receipt search:** exact push 47647063438 at `ae52b31`
+passed all five jobs. Dedicated test job 146074312159 ran all five
+search cases and the independent CLI witness. Chromium (13 cases),
+real Docker composition, native PostgreSQL and Compose passed.
+Metadata/browser/restart artifacts: 15986892300/15986323760/15986484190.
+
+**Read-only Ruff profile:** assertion-based tests check closed output
+projection, caps, changed source before/after dispatch, links, missing
+socket and image mismatch. The pinned upstream binary on generated
+source confirms both codes with exact coordinates; no host fallback is
+part of the CLI. Hosted Docker test independently checks clean,
+intentional findings, syntax error, unchanged source/config and no
+leftover container. Do not count it until actual hosted evidence arrives.

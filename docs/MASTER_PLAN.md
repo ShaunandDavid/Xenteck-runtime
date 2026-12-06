@@ -484,3 +484,7 @@ Add a read-only view of exact opted-in dispatch and result markers already loade
 ### Search locally recorded test outcomes
 
 Provide an operator-only CLI for bounded receipt metadata from one explicitly selected private store. Filter by exact recorded snapshot and state, and page only an unchanged projected view. Distinguish saved incomplete runs from unknown records. No log, backend, approval or replay paths.
+
+### Check pinned Python source without executing it
+
+Add an operator-only lint check with official digest-pinned Ruff in a disposable networkless container. Submit one exact confined source file, ignore project configuration, and report only bounded rule codes and locations. Keep check and edit authority separate.

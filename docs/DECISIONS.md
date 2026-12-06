@@ -893,3 +893,12 @@ private operator-selected root. Bind the cursor to the store identity,
 normalized filters, page size and projected inventory; reject a changed
 view instead of silently repeating or dropping rows. The cursor is
 neither authorization nor a transactional snapshot.
+
+### Keep checks separate from edits
+
+Use the official Ruff program for real lint instead of treating AST or
+bytecode compilation as lint. Pin the Linux/amd64 manifest and config ID
+for 0.17.6 (MIT). Separate preloading from a no-pull lint run; send just
+the reviewed bytes to a fixed, networkless, read-only worker. Discard
+raw diagnostic messages and fix bodies. No dependency in the base
+installation, recommended fixes, model tool, or hidden policy change.

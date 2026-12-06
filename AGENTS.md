@@ -331,3 +331,7 @@ completion from a dispatch or from missing events.
 Search receipts only in an explicitly selected private store. Bind page
 cursors to the store and the same filtered view; never show receipt
 bodies, infer live status, or derive authority from a match.
+
+Lint only exact pinned Python input in the fixed operator-only Ruff
+container. Never mount the workspace, consult project settings, run the
+source, expose raw diagnostics, or apply fixes from this path.

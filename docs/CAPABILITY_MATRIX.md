@@ -352,3 +352,13 @@ filter. **Fixture-tested:** offline receipt search selects one explicitly
 chosen store, filters exact snapshot and recorded state, pages stable
 summaries, and distinguishes incomplete and unknown records. It does not
 search raw logs or unselected stores. [Receipt search](SANDBOX.md#search-saved-test-outcomes)
+
+### Read-only Python lint
+
+**Fixture-tested:** exact draft 47647063438 passed all five jobs and
+the five CLI receipt search cases. **Implemented:** check one pinned
+Python file with a fixed Ruff profile in isolated Docker. **Fixture-tested
+locally:** real Ruff confirms projected unused-import and undefined-name
+locations on generated input; stale or unavailable inputs fail closed.
+Hosted Docker qualification is pending. Type checking, automatic
+formatting and general build pipelines remain open.

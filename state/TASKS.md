@@ -495,3 +495,14 @@ exact snapshot/state filters and stale-safe page cursors. Keep unknown
 records unattributed and exclude logs, live process state and
 authority. Five focused cases passed locally. Verify the dedicated
 hosted CLI witness and retained integration checks.
+
+### Qualify operator-only Python lint
+
+Offline receipt-search push 47647063438 passed all five jobs including
+five dedicated CLI cases and retained native backend checks.
+
+Add fixed-profile Ruff with exact source and image pins. Applicable
+diagnostics are F401/F821 and syntax errors. Refuse stale source or an
+absent backend; no project execution, fixes, configuration, or mounted
+workspace. Local generated-source and failure controls passed. Verify
+the actual Docker CLI test and clean resource teardown before promotion.

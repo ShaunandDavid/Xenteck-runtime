@@ -35,6 +35,9 @@ def main(argv=None):
     move_candidate.add_argument("--expect", help="Enact only the exact candidate transition review SHA-256")
     build = commands.add_parser("compile-python", help="Compile explicit Python files without importing or executing")
     build.add_argument("paths", nargs="+", help="One to sixteen visible relative .py files")
+    lint = commands.add_parser("lint-python", help="Check one pinned Python source file with isolated Ruff")
+    lint.add_argument("path")
+    lint.add_argument("--sha256", required=True, help="Exact source digest from compile-python or source discovery")
     imports = commands.add_parser("imports", help="List a Python file's static imports")
     imports.add_argument("path")
     forward = commands.add_parser("dependencies", help="Trace static local Python candidates from one pinned file")
@@ -99,6 +102,9 @@ def main(argv=None):
         elif args.command == "compile-python":
             from .python_compile import compile_selected
             result = compile_selected(workspace, args.paths)
+        elif args.command == "lint-python":
+            from .python_lint import lint_source
+            result = asyncio.run(lint_source(workspace, args.path, args.sha256))
         elif args.command == "imports":
             result = asyncio.run(workspace.python_imports(args.path))
         elif args.command == "dependencies":
@@ -136,6 +142,8 @@ def main(argv=None):
             from .project_guidance import resolve
             result = resolve(workspace, args.directory)
         print(json.dumps(result, ensure_ascii=True))
+        if args.command == "lint-python":
+            return 0 if result["state"] == "clean" else 1
         return 1 if args.command == "compile-python" and result["state"] == "rejected" else 0
     except (ValueError, OSError) as exc:
         parser.exit(2, f"{exc}\n")

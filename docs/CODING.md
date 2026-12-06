@@ -298,6 +298,34 @@ all selected files compiled, 1 means at least one was rejected by the compiler
 and a JSON report was printed, and 2 means the selection could not be checked.
 It is not type checking, lint, dependency resolution, or a test run.
 
+### Check one pinned Python file with Ruff
+
+An operator can explicitly preload the official Linux/amd64 Ruff 0.17.6 image:
+
+```sh
+docker pull --platform linux/amd64 ghcr.io/astral-sh/ruff@sha256:490cc9769d2e70e18697032110766f8a2da4568efb307cc389dd3b0982f059c3
+xenteck source --workspace /path/to/project compile-python src/core.py
+xenteck source --workspace /path/to/project lint-python src/core.py --sha256 EXACT_SOURCE_SHA256
+```
+
+Use the literal digest from `compile-python` even when that command reports a
+syntax error. The lint command never pulls images. It checks one visible
+UTF-8 Python file of at most 48 KiB. The exact image and local container
+policy are checked before source is sent on stdin, without mounting the
+workspace. This fixed profile checks unused imports (F401) and undefined
+names (F821), and distinguishes syntax errors. It ignores local Ruff
+settings and inline `noqa`, turns off caching, and never applies fixes.
+Output includes up to 32 rule codes and coordinates, not source, error
+messages, or suggested edits. Exit 0 means clean for this profile only,
+1 means findings or syntax rejection, and 2 means the check could not be
+completed. If the source changed, get a fresh pin. No host fallback.
+
+Ruff is MIT-licensed. XenTeck invokes the upstream image, not copied code.
+See the [0.17.6 license](https://github.com/astral-sh/ruff/blob/0.17.6/LICENSE)
+and [official CLI configuration](https://docs.astral.sh/ruff/configuration/).
+This is not type checking, general build execution, or a model tool.
+
+
 ## Review local JS/TS import candidates
 
 ```bash
