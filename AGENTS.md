@@ -449,3 +449,8 @@ publication, and do not overwrite or broaden to an agent tool.
 Keep Compose base and gateway image pins paired with the reviewed OCI
 records. Verify concrete layers against the selected local platform and
 retain exact service identities during recovery, not only tag names.
+
+A committed Git test snapshot reads only the explicit pinned tree and
+selected blob bytes. Never include worktree or index content, copy Git
+control files, publish over an existing destination, or grant execution
+from the materialization digest.

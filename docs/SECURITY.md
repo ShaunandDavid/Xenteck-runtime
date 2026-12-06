@@ -953,3 +953,13 @@ routing. Each actual platform and ordered root filesystem layer list
 must match independently. The pinned gateway and built runtime identities
 are rechecked after recreation and restore. Content pins are not signatures
 or authorization, and no production image is published.
+
+### Operator-only committed Git baseline staging
+
+Git metadata validation precedes exact committed path lookup. Source
+checkout and Git directory identities plus current HEAD are rechecked.
+Selected committed blob IDs are verified; linked files, submodules,
+binary content, known protected names and conflicting path spellings
+are refused. The private candidate omits executable bits and Git metadata.
+No branch mutation, host execution, credential access, or execution
+authority follows from the saved review digest.

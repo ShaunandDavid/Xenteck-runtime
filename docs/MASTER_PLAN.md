@@ -596,3 +596,7 @@ Allow an operator to render a privately selected SHA-256-pinned phrase file into
 ### Verify immutable Compose deployment image inputs
 
 Pin official Node, Python and Nginx indexes together with verified platform manifest, config and layer records. Require real observation of the selected platform and stable service image IDs across the disposable recovery drill. Retain separate provenance and production deployment gates.
+
+### Stage a pinned committed Git test baseline
+
+Let the operator stage selected committed text for testing without consulting staged or unstaged file contents. Verify current HEAD and raw blob IDs, require exact snapshot review and publish a data-only candidate outside the source checkout. Preserve separately approved isolation for running tests.

@@ -596,3 +596,7 @@ Exact push 47710743888 passed all five jobs, including actual fresh Compose stat
 ### Compose deployment image pins
 
 Exact push 47713058113 passed all five jobs, including the twelve cases in required real FFmpeg/Flite verification and actual Compose volume recovery. Exact metadata/browser/restart artifacts: 16014642223/16013463075/16014303170. Fetched official index, platform manifest and config bytes and independently matched their digests before recording layer lists. Fourteen focused local checks passed; local Docker is absent. Require actual hosted platform and recovery witness.
+
+### Committed Git baseline from a dirty checkout
+
+Exact push 47715573304 passed all five jobs, including real pinned Compose layers and identical service images through recovery. Exact metadata/browser/restart artifacts: 16015930750/16015282497/16015548124. Added operator-only selected committed baseline staging. Local real Git checks cover dirty controls, exact SHA-256 Git, private no-overwrite and refusal. Require the real Docker sandbox handoff and candidate-only regression witness.

@@ -567,3 +567,12 @@ immutable official indexes paired with reviewed amd64 and arm64 child
 manifests, config and ordered layer digests. The real hosted smoke must
 verify the selected daemon platform and identical service image IDs
 through backup and recovery. No signature or target arm64 acceptance.
+
+### Prepare a selected committed Git test baseline from a dirty checkout
+
+**Integration-tested locally.** Independent Git CLI processes stage
+pinned committed raw text into a new private workspace without copying
+working edits, staged changes, Git metadata or executable modes. An
+isolated Python test workflow is required in hosted CI with a separate
+runner approval and stale-review refusal. No native linked worktree,
+full-repository cloning or agent Git mutation.

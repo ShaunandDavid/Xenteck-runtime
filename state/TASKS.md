@@ -722,3 +722,11 @@ official index and manifest bytes by digest, record reviewed platform
 configs/layers, and require real Docker observation of content through
 recreation and recovery. Independent platform and provenance acceptance
 remain separate.
+
+### Test an exact committed baseline while leaving dirty checkout edits untouched
+
+Exact push 47715573304 passed all five jobs, including actual pinned
+Compose images through volume recovery. Add an operator-only selected Git
+baseline staging command that reads only pinned commit blobs, leaves the
+worktree and index unchanged, and produces a new candidate which can be
+reviewed separately by the existing isolated test runner.

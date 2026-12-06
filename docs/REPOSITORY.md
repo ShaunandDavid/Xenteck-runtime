@@ -156,6 +156,39 @@ uv run --locked python -m xenteck.checkout --source /path/to/checkout \
 
 This writes only the source working copy, with an atomic old-content check. It does not stage, commit, merge, or push. Multiple-file apply, native Git worktrees, and Git mutation remain unavailable through this path. Do not run parallel Git or OS writers during reconciliation.
 
+## Prepare a committed baseline from a dirty checkout
+
+Use the exact current full HEAD commit you intend to test. Select only the
+committed text files needed, including the tests:
+
+```sh
+python -m xenteck.repository --workspace /absolute/project snapshot-files \
+  --head FULL_HEAD_OID -- src/calc.py tests/test_calc.py
+
+python -m xenteck.repository --workspace /absolute/project snapshot-files \
+  --head FULL_HEAD_OID --expect REVIEW_SHA256 --output /private/candidates/baseline \
+  -- src/calc.py tests/test_calc.py
+```
+
+The first command reports exact object IDs, hashes, sizes and modes without
+printing source. The second repeats that review, then atomically stages
+the raw committed bytes in a new `workspace/` with a separate
+`snapshot.json` receipt. The destination parent must be owned and mode
+0700, outside the original checkout. Snapshot files are mode 0600 even if
+the original is marked executable. No Git configuration, object database,
+unselected file, staged edit or unstaged edit is copied. A changed HEAD,
+copied checkout, existing destination, protected name or nonregular
+Git entry is refused. Up to 16 files, 32 KiB and 800 lines each, and 256 KiB
+total are supported. Use Linux or WSL2 on a filesystem that supports an
+atomic no-overwrite rename.
+
+This is useful when a failing dirty checkout needs to be compared against
+a known committed baseline. It does not register a worktree or launch
+tests. Point [the existing isolated runner](SANDBOX.md#run-actual-python-unit-tests)
+at `/private/candidates/baseline/workspace`. Approve the runner's own
+fresh snapshot separately; the Git materialization fingerprint does not
+authorize execution.
+
 ## Share a multi-file review without touching the source
 
 Export the selected changes as a single content-addressed review artifact:

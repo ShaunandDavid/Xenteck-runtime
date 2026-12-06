@@ -1458,3 +1458,12 @@ substituted locks, and ordered platform layer/identity checks. Hosted
 deployment must pull and observe the exact selected platform for all
 three official inputs and check the same service image identities across
 boot, recreation and recovery.
+
+### Committed Git test baseline staging
+
+Five local Git cases check raw committed bytes from a checkout with both
+staged and unstaged variants, exact pins and receipt, protected and
+aliased path refusal, no-overwrite under collision, and true SHA-256 Git
+objects. Hosted Docker additionally runs the separately approved committed
+candidate, rejects the stale model-independent test snapshot after a
+candidate-only edit, then observes the deliberate regression and cleanup.

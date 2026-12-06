@@ -776,6 +776,11 @@ def main(argv=None):
     worktree = commands.add_parser("worktree-file", help="Separate staged and unstaged changes for one pinned path")
     worktree.add_argument("--head", required=True, metavar="OID")
     worktree.add_argument("path")
+    snap = commands.add_parser("snapshot-files", help="Preview or stage exact committed text, ignoring local edits")
+    snap.add_argument("--head", required=True, metavar="OID")
+    snap.add_argument("--output", help="New private candidate directory outside the checkout")
+    snap.add_argument("--expect", help="Exact earlier snapshot review SHA-256")
+    snap.add_argument("paths", nargs="+")
     commands.add_parser("inspect").add_argument("path")
     args = parser.parse_args(argv)
     if not args.git:
@@ -788,6 +793,9 @@ def main(argv=None):
             operation = repo.branch_file(args.left, args.right, args.left_tip, args.right_tip, args.path)
         elif args.command == "worktree-file":
             operation = repo.worktree_file(args.head, args.path)
+        elif args.command == "snapshot-files":
+            from .git_snapshot import snapshot_files
+            operation = snapshot_files(repo, args.head, args.paths, output=args.output, expect=args.expect)
         elif args.command == "path-history":
             operation = repo.path_history(args.branch, args.tip, args.path, args.limit)
         elif args.command in {"compare-branches", "changed-paths"}:

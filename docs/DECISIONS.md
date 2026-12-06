@@ -1124,3 +1124,11 @@ supported Linux platform variants with config, manifest and ordered root
 filesystem layer hashes. Check engine platform and layers rather than
 assuming all Docker stores expose the same kind of image ID. Reobserve
 the original service image IDs across recreation and volume recovery.
+
+### Separate committed baselines from dirty worktree candidate reviews
+
+Read a pinned current commit with trusted Git plumbing. Reuse strict
+blob verification, retain CRLF and terminal-LF distinctions, and never
+consult staged or working-file bytes. Publish an independently reviewed
+data-only candidate outside the checkout with atomic no-overwrite rename.
+Test approval belongs to the existing isolated runner.
