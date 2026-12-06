@@ -3,6 +3,7 @@ import http from 'node:http';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
+import { digest, formatTable, readTable, tableId } from './preview-table.mjs';
 import { selectCapture } from './private-preview-capture.mjs';
 import { activateButton, interactionFence, PreviewButtonError, selectButton } from './preview-button.mjs';
 
@@ -58,11 +59,15 @@ function localGet(url, signal, consume) {
 const clean = (text, limit) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim().slice(0, limit);
 
 export async function inspectPreview(raw, {
-  waitFor, timeout = 7000, screenshot, workspace, width, height, clickButton, expectVisible,
+  waitFor, timeout = 7000, screenshot, workspace, width, height, clickButton, expectVisible, extractTable,
 } = {}) {
   const target = localPreview(raw);
   const selection = selectButton(clickButton, expectVisible);
   const fence = interactionFence();
+  const table = tableId(extractTable);
+  if (table && (selection || screenshot !== undefined || target.search)) {
+    throw new Error('Table extraction needs a query-free preview and cannot click or capture screenshots.');
+  }
   if (!Number.isInteger(timeout) || timeout < 500 || timeout > 12000) {
     throw new Error('Choose a timeout from 500 to 12000 milliseconds.');
   }
@@ -76,6 +81,7 @@ export async function inspectPreview(raw, {
   const capture = screenshot === undefined ? null : await selectCapture(screenshot,workspace,width,height);
   let png;
   let inspected;
+  let documentHash, navigations = 0, tableEscape = false;
   const browser = await chromium.launch({
     headless: true, timeout,
     // Defense in depth, not a host-level network boundary. The actual allowed
@@ -107,7 +113,10 @@ export async function inspectPreview(raw, {
       attempted += 1;
       const request = route.request();
       const url = new URL(request.url());
-      if (fence.refuse() || attempted > MAX_REQUESTS || request.method() !== 'GET' ||
+      const tableBlocked = table && (
+        request.isNavigationRequest() ? Boolean(documentHash) || request.frame() !== page.mainFrame() :
+          !['script', 'stylesheet'].includes(request.resourceType()));
+      if (tableBlocked || fence.refuse() || attempted > MAX_REQUESTS || request.method() !== 'GET' ||
           url.origin !== target.origin || url.username || url.password ||
           (request.isNavigationRequest() && url.href !== target.href)) {
         blocked += 1;
@@ -119,6 +128,12 @@ export async function inspectPreview(raw, {
           totalBytes += amount;
           return totalBytes <= SESSION_LIMIT;
         });
+        if (table && request.isNavigationRequest()) {
+          if (response.status !== 200 || !/^text\/html(?:\s*;|$)/i.test(response.contentType)) {
+            throw new Error('Table extraction requires the selected HTML document.');
+          }
+          documentHash = digest(response.body);
+        }
         if (response.status >= 400) rememberError('http', `${response.status} ${url.pathname}`);
         await route.fulfill(response);
       } catch {
@@ -130,6 +145,7 @@ export async function inspectPreview(raw, {
     context.on('page', other => {
       if (other !== page) {
         fence.refuse();
+        if (table) tableEscape = true;
         void other.close().catch(() => {});
       }
     });
@@ -138,6 +154,14 @@ export async function inspectPreview(raw, {
       page.on('download', download => { fence.refuse(); void download.cancel().catch(() => {}); });
       page.on('filechooser', () => { fence.refuse(); });
       page.on('dialog', dialog => { fence.refuse(); void dialog.dismiss().catch(() => {}); });
+    }
+    if (table) {
+      page.on('framenavigated', frame => {
+        if (frame === page.mainFrame()) navigations += 1;
+        else tableEscape = true;
+      });
+      page.on('download', download => { tableEscape = true; void download.cancel().catch(() => {}); });
+      page.on('dialog', dialog => { tableEscape = true; void dialog.dismiss().catch(() => {}); });
     }
     page.on('pageerror', error => rememberError('page', error.message));
     page.on('console', message => {
@@ -157,28 +181,37 @@ export async function inspectPreview(raw, {
         throw new PreviewButtonError('The selected preview changed during button activation.');
       }
     }
-    const snapshot = await page.evaluate(() => ({
-      title: document.title.slice(0, 160),
-      headings: Array.from(document.querySelectorAll('h1,h2,h3')).slice(0, 12)
-        .map(node => (node.innerText || '').slice(0, 160)),
-      text: (document.body?.innerText || '').slice(0, 1800),
-    }));
-    if (capture) {
-      if (response.status() < 200 || response.status() >= 300 || page.url() !== target.href) {
-        throw new Error('Screenshot requires the selected successful preview.');
+    if (table) {
+      const rows = await readTable(page, table, remaining());
+      if (!documentHash || navigations !== 1 || tableEscape || blocked || failures || errors.length ||
+          page.url() !== target.href || controller.signal.aborted) throw new Error('Unexpected browser activity.');
+      inspected = formatTable(rows, {origin: target.origin, path: target.pathname, tableId: table,
+                                    documentSha256: documentHash});
+    } else {
+      const snapshot = await page.evaluate(() => ({
+        title: document.title.slice(0, 160),
+        headings: Array.from(document.querySelectorAll('h1,h2,h3')).slice(0, 12)
+          .map(node => (node.innerText || '').slice(0, 160)),
+        text: (document.body?.innerText || '').slice(0, 1800),
+      }));
+      if (capture) {
+        if (response.status() < 200 || response.status() >= 300 || page.url() !== target.href) {
+          throw new Error('Screenshot requires the selected successful preview.');
+        }
+        png = await page.screenshot({type:'png',fullPage:false,timeout:remaining()});
+        if (page.url() !== target.href || controller.signal.aborted) throw new Error('Screenshot preview changed.');
       }
-      png = await page.screenshot({type:'png',fullPage:false,timeout:remaining()});
-      if (page.url() !== target.href || controller.signal.aborted) throw new Error('Screenshot preview changed.');
+      inspected = {
+        origin: target.origin, path: target.pathname, status: response.status(), untrusted: true,
+        title: clean(snapshot.title, 160), headings: snapshot.headings.map(value => clean(value, 160)),
+        text: clean(snapshot.text, 1800), errors, requests: {attempted, blocked, failures},
+        ...(interaction ? {interaction} : {}),
+      };
     }
-    inspected = {
-      origin: target.origin, path: target.pathname, status: response.status(), untrusted: true,
-      title: clean(snapshot.title, 160), headings: snapshot.headings.map(value => clean(value, 160)),
-      text: clean(snapshot.text, 1800), errors, requests: {attempted, blocked, failures},
-      ...(interaction ? {interaction} : {}),
-    };
   } catch (error) {
     fence.check();
     if (error instanceof PreviewButtonError) throw error;
+    if (table) throw new Error('Table extraction refused: check the exact preview, table shape, or page activity.');
     throw new Error('Preview inspection did not complete; check the local URL, response type, or visible text cue.');
   } finally {
     clearTimeout(alarm);
@@ -186,6 +219,9 @@ export async function inspectPreview(raw, {
     await browser.close();
   }
   fence.check();
+  if (table && (navigations !== 1 || tableEscape || blocked || failures || errors.length)) {
+    throw new Error('Table extraction refused: unexpected page activity.');
+  }
   if (capture) inspected.screenshot = await capture.publish(png);
   return inspected;
 }
@@ -194,16 +230,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const {values, positionals} = parseArgs({
       allowPositionals: true, options: {'wait-for': {type: 'string'}, timeout: {type: 'string'}, help: {type:'boolean'},
-        'click-button': {type:'string'}, 'expect-visible': {type:'string'},
+        'click-button': {type:'string'}, 'expect-visible': {type:'string'}, 'extract-table': {type:'string'},
         screenshot: {type:'string'}, workspace: {type:'string'}, width: {type:'string'}, height: {type:'string'}},
     });
     if (values.help) {
-      console.log('Usage: npm run preview:inspect -- http://127.0.0.1:PORT/PATH [--wait-for TEXT] [--click-button NAME --expect-visible TEXT] [--timeout MS] [--screenshot ABS.png --workspace ABS_DIR [--width PX --height PX]]');
+      console.log('Usage: npm run preview:inspect -- http://127.0.0.1:PORT/PATH [--wait-for TEXT] [--extract-table ID] [--click-button NAME --expect-visible TEXT] [--timeout MS] [--screenshot ABS.png --workspace ABS_DIR [--width PX --height PX]]');
     } else {
       if (positionals.length !== 1) throw new Error('Specify exactly one trusted local preview URL.');
       const result = await inspectPreview(positionals[0], {
         waitFor: values['wait-for'], timeout: values.timeout === undefined ? undefined : Number(values.timeout),
-        clickButton: values['click-button'], expectVisible: values['expect-visible'],
+        extractTable: values['extract-table'], clickButton: values['click-button'], expectVisible: values['expect-visible'],
         screenshot:values.screenshot, workspace:values.workspace,
         width:values.width === undefined ? undefined : Number(values.width),
         height:values.height === undefined ? undefined : Number(values.height),

@@ -534,3 +534,10 @@ Compile-only Python reads only selected confined UTF-8 file snapshots and
 rechecks their identities. It discards code objects, does not invoke project
 code or load project codecs/dependencies, and publishes no diagnostic source
 excerpts. It adds no agent-facing execution permission.
+
+Structured preview extraction inherits the explicit trusted literal loopback
+preview boundary and further narrows its relay to the selected HTML document
+and same-origin scripts/stylesheets. It refuses unexpected browser activity
+and does not collect surrounding page text, links or form values. Browser
+output is untrusted data. Digests bind observed content, not site identity,
+permission or host isolation.

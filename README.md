@@ -274,3 +274,5 @@ to inspect, approve, cancel or resume a task. See [local task routing](docs/QUEU
 Resumed tasks rebuild a [bounded conversation view](docs/MEMORY.md#bounded-conversation-history-on-resume) from durable events without changing their approvals or audit history.
 
 For a fast compile check without executing Python, use [compile-only source selection](docs/CODING.md#compile-selected-python-files-without-running-them).
+
+Trusted loopback previews can [extract a JavaScript-rendered table](docs/OPERATOR_CONSOLE.md#extract-one-table-from-a-trusted-local-preview) with per-row provenance.

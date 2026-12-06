@@ -245,3 +245,7 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
 - X05: compile-only Python batch performs real bounded CPython compilation with
   actionable locations and no code execution or disk bytecode. Build systems,
   type checking and generalized lint remain separate.
+
+- X07/X11: read one bounded visible table from a trusted local Chromium preview
+  even when JavaScript generates the rows. Reject ambiguous shape and unexpected
+  requests. Remote browsing and physical-device acceptance remain separate.

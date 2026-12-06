@@ -372,3 +372,7 @@ A reopened SQLite workflow resumed after many long tool exchanges, committed one
 ### Compile-only Python batch
 
 Four focused local checks passed, including input that AST parsing accepts but actual CPython compile rejects. The positive source has an observable side effect if executed; it did not occur. Check exact branch CI before claiming hosted validation. Previous context resume CI 47584406124 passed all five jobs. No new agent tools or privileges.
+
+### Trusted browser table extraction
+
+Pinned Chromium ran all fifteen local preview checks including real rendered table extraction and negative cases for requests, redirects and unsupported shapes. Previous compile-only CI 47586142810 passed all five jobs. Check this exact checkpoint in hosted CI before claiming hosted verification. No new dependencies, agent permissions or remote targets.

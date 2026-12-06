@@ -666,3 +666,8 @@ Reuse the exact project test path rules and bounded Python walk. Compare only in
 - Add a bounded operator compile-only path separately from source AST
   navigation and isolated test execution. Return actual compiler state and
   error location, not compiler text or a claim that imports resolve.
+
+- Add explicit fixed-shape table extraction alongside trusted local preview,
+  rather than accepting arbitrary browser JavaScript or selectors. Return
+  bounded visible cell text with selected-source provenance and fail closed
+  on unexpected requests or unsupported structure.

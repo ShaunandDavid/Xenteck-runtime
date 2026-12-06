@@ -494,6 +494,13 @@ jobs:
           XENTECK_PREVIEW_CAPTURE_TEST=1 node --test scripts/private-preview-capture.test.mjs | tee private-capture.log
           grep -Fq 'Chromium captured two distinct JavaScript-rendered private viewport PNGs and refused redirect' private-capture.log
           rm private-capture.log
+      - name: Verify structured table extraction from a trusted preview
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_TABLE_TEST=1 node --test scripts/preview-table.test.mjs | tee preview-table.log
+          grep -Fq 'Pinned Chromium extracted rendered table rows with source digests and without importing surrounding page text' preview-table.log
+          rm preview-table.log
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-browser-review

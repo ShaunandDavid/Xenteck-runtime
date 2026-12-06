@@ -67,3 +67,25 @@ inspector heading. Escape closes the chooser and returns focus to its summary.
 A jump only moves focus. Searching, listing a task's details, and making
 approval decisions still require their own actions. Draft input, history
 filters and the review checkbox stay as they were.
+
+### Extract one table from a trusted local preview
+
+From `web`, with the locked Playwright Chromium already installed:
+
+```bash
+npm run preview:inspect -- http://127.0.0.1:3000/docs --extract-table reference --wait-for "Table ready"
+```
+
+Select one visible table by its literal lowercase HTML ID. The page must expose
+one header row, a rectangular body, and no merged or hidden cells. The command
+returns up to 24 rows and six columns, with the preview origin/path, document
+digest, table ID, and an integrity digest for each numbered row. JavaScript can
+render the rows before capture; `--wait-for` specifies a visible readiness cue.
+Surrounding prose, HTML, links and form values are not collected.
+
+This mode accepts no query string, redirects, clicks or screenshots. It allows
+only the selected document and same-origin scripts/stylesheets. A denied
+request, malformed table or failed page stops extraction without partial rows.
+Dynamically fetched documents are unsupported in this mode. Use only trusted
+local preview code: neither a digest nor headless rendering authenticates the
+source, and this is not a general browser sandbox or scraping interface.

@@ -372,3 +372,7 @@ X08: rebuild a bounded provider view on every turn from durable events. Keep the
 ### Compile-only Python developer check
 
 X05: let the operator compile selected confined Python files in memory and identify syntax and compilation errors without importing, executing or writing bytecode. Keep lint, type checks, dependencies and executable builds separately qualified.
+
+### Structured local preview extraction
+
+X07/X11: extract one bounded rectangular table by exact ID after trusted local JavaScript rendering, preserving document and row provenance. Reject redirects and unexpected requests without collecting unrelated page data. General remote browser and physical-device requirements remain open.

@@ -869,3 +869,8 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   top-level return that AST parsing accepts. Verify absence of execution,
   cache/bytecode writes or raw diagnostics, UTF-8 only, protected/linked/missing
   and oversized path refusals, and rejection of a replaced file mid-batch.
+
+- Trusted Chromium table extraction: actual asynchronous JavaScript populates
+  the visible HTML table. Check exact rows and provenance, no surrounding text,
+  early budgets and shape checks, no relay of cross-origin or dynamic fetch
+  attempts, and no output on redirect, hidden cells or malformed tables.
