@@ -821,3 +821,13 @@ a bounded ready set for one explicit operation. Run those independent
 fixture nodes without refilling on completion. Preserve per-node workspace
 and approval enforcement and leave expired-lease recovery to the existing
 single-node path.
+
+### Keep the first durable reminder sink inside the SQLite fixture
+
+A notice has one exact pending pin and one locally committed receipt.
+Use the same lock as SQLite approval and task writers to prevent a
+check-then-send race against those writers. A single state transition
+avoids implying an external exactly-once guarantee. Keep correlation
+metadata in private storage, expose only fixed text, and leave the
+existing independent signed-review path unchanged. Do not enroll any
+transport or extrapolate the SQLite result to PostgreSQL delivery.

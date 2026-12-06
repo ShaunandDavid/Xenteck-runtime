@@ -1042,3 +1042,18 @@ no automatic refill, other graph isolation, failures, interruptions,
 nonfixture refusal and no expired lease reclaim. A separate CLI process
 requires an explicit limit and refuses live-model enablement before opening
 state.
+
+**Bounded workflow batch:** exact push 47631844375 at `f5cd321` passed
+all five jobs. SQLite and native PostgreSQL each executed four batch
+contract cases and printed their overlap/isolation witnesses; the
+explicit foreground CLI case, 12 Chromium tests, and real Compose
+gateway check passed. Exact browser and restart artifacts:
+15980017787 and 15980282144.
+
+**Durable synthetic reminders:** `test_human_review.SQLiteReview`
+includes four durable cases. Independent interpreters enqueue on the
+original ledger, retry, race to deliver once, and reopen a fixed-text
+receipt. Approvals/tasks/audit remain unchanged until the separate
+signed flow. Error cases cover absent/foreign/ambiguous/decided rows,
+expiry and revision drift, sink rollback and a bounded inbox. This is
+local fixture evidence, not live notification or authentication.

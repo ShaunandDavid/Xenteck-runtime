@@ -292,3 +292,8 @@ Foreground workflow batches are an explicit CLI action for one exact graph
 and built-in fixtures only. Reserve a single bounded set of ready nodes
 using existing ledger limits. Do not refill, reclaim expired leases through
 batch mode, auto-approve, or give peers each other's workspaces.
+
+Keep durable review notices synthetic and local to the exact enrolled
+SQLite fixture. Stage only one matching pending operation; recheck it
+under the approval transaction before delivery. A receipt must contain
+fixed words only and never be a challenge, approval, or live message.

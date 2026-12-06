@@ -236,6 +236,11 @@ Opening the tab or pressing F5 does not refresh this panel. It never
 opens a proposal or grants an approval. Use the CLI above for local
 PostgreSQL lookup.
 
+The [human-review fixture](docs/HUMAN_REVIEW.md) also rehearses a
+durable SQLite reminder: two local processes can retry one queued
+notice without duplicating its synthetic receipt. It sends nothing
+to Telegram or MCP and never replaces a signed decision.
+
 ### Capture a local documentation page as inert text
 
 Use an existing private directory (mode `0700`) and an operator-reviewed

@@ -452,3 +452,7 @@ Offer the bounded parse-only Python reference view to tasks only with explicitly
 ### Explicit foreground workflow batches
 
 Offer a single bounded batch of already-ready independent fixture nodes from an operator-selected workflow. Reserve once using the existing lease cap, preserve approval and workspace enforcement, and prove concurrent progress with durable state and isolated output. No daemon, auto refill or new permissions.
+
+### Durable synthetic review reminders
+
+Rehearse restart-safe delivery of one exact pending SQLite review notice. Bind it to the original workspace and enrolled synthetic channel; keep duplicate/stale checks and the receipt transition in the private approval ledger transaction. No live delivery, identity, or approval authority.

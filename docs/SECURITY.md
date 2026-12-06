@@ -671,3 +671,16 @@ root, eligibility, extension binding, and capacity. Each reserved node goes
 through its ordinary task and approval boundaries in its own workspace; no
 new credentials, tools or peers are exposed. There is no auto-refill or
 automatic reclaim. Asynchronous overlap is not a stronger isolation boundary.
+
+### Durable synthetic review reminders
+
+The explicitly invoked SQLite fixture stores only the workspace/channel,
+task/operation, original revision/deadline and a delivery bit in its
+private ledger. It opens no network or route and has no approval or task
+mutation API. The approval ledger's existing write transaction makes
+the exact pending check and synthetic receipt atomic with respect to
+decisions and task changes. Refuse foreign, ambiguous, stale and
+expired pins; the 32-record workspace/channel quota includes old
+receipts and provides no silent pruning or reset. Only constant text
+leaves the internal correlation view. Receipt history is not proof of
+current pending work, authenticated delivery, human presence or approval.

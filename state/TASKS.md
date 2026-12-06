@@ -407,3 +407,15 @@ The CLI can reserve and run one bounded set of independent fixture nodes
 without refilling the batch. Local SQLite proves overlap and exact approval
 and output isolation. Verify all native PostgreSQL batch controls and exact
 retained recovery evidence on the next hosted run.
+
+### Durable synthetic review reminder
+
+Exact batch run 47631844375 passed all five jobs, including actual
+SQLite/native PostgreSQL overlap and the explicit CLI case. Retained
+Chromium, Compose and browser/restart artifact evidence.
+
+Added an explicit SQLite fixture outbox/receipt for a single pending
+operation. Four durable cases qualify restart, concurrent duplicates,
+rejection and transactional retry. The visible receipt is fixed text;
+signed review is still required. Await exact hosted verification.
+No live Telegram/MCP route, privileges or production acceptance.

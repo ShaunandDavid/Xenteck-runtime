@@ -452,3 +452,7 @@ Exact workflow progress run 47622490606 passed five checks on the same commit af
 ### Explicit foreground workflow batch
 
 Exact Python-use run 47629727341 passed five jobs, six new cases, and the actual confined-use/stale-line witness. Browser and recovery artifacts 15978814168/15978943351. The next candidate adds explicit fixture-only batch execution with an atomic bounded reservation, real overlapping SQLite nodes, no refill and existing approval paths. Verify exact native PostgreSQL and retained host/browser/recovery evidence.
+
+### Durable synthetic review reminders
+
+Exact workflow-batch push 47631844375 passed all five jobs, including the actual SQLite and native PostgreSQL batch contracts, real Chromium and Compose and exact browser/restart artifacts 15980017787/15980282144. The next candidate adds a fixed-text SQLite-only synthetic ledger receipt with explicit enqueue/delivery and four tests. Verify the independent-process single-receipt witness and retained authorization checks. Production transport and Vault acceptance remain gated.

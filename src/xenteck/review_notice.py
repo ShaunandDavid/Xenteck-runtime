@@ -1,4 +1,4 @@
-"""Private in-process review reminders for synthetic enrolled surfaces only."""
+"""Private review reminders for synthetic enrolled surfaces only."""
 
 from contextlib import closing
 from dataclasses import dataclass
@@ -7,6 +7,7 @@ import re
 from threading import Lock
 
 from .human_review import HumanReview, ReviewDenied
+from .ledger import Ledger
 
 _TASK = re.compile(r"[0-9a-f]{32}", re.ASCII)
 _OPERATION = re.compile(r"[0-9a-f]{64}", re.ASCII)
@@ -118,3 +119,108 @@ class FixtureReviewNotices:
                 raise NoticeUnavailable("synthetic review inbox is unavailable")
             inbox._delivered[key] = DeliveredNotice()
         return {"status": "delivered_to_fixture", "authorizes": False}
+
+
+class DurableFixtureReviewNotices:
+    """One closed SQLite outbox and sink; never used by runtime dispatch."""
+
+    def __init__(self, review, *, channel, workspace):
+        if (type(review) is not HumanReview or type(review._ledger) is not Ledger
+                or type(channel) is not str or channel not in _CHANNELS):
+            raise ValueError("durable review reminders require the closed SQLite fixture")
+        self._review, self._ledger = review, review._ledger
+        self._channel, self._workspace = channel, workspace
+        self._check_binding()
+
+    def _check_binding(self):
+        member = self._review._members.get((self._channel, _SUBJECT))
+        if type(self._workspace) is not str or not self._workspace or not member or member[0] != self._workspace:
+            raise ReviewDenied("review reminder is not enrolled for this workspace")
+
+    def _snapshot(self, db, task, operation):
+        self._check_binding()
+        if (type(task) is not str or not _TASK.fullmatch(task)
+                or type(operation) is not str or not _OPERATION.fullmatch(operation)):
+            raise ReviewDenied("select an exact task and operation")
+        now = self._review._clock()
+        if type(now) not in (float, int) or not math.isfinite(now):
+            raise ReviewDenied("review reminder clock is unavailable")
+        rows = db.execute("""
+            SELECT t.revision, a.expires, a.operation
+            FROM task t JOIN approval a ON a.task_id=t.id
+            WHERE t.id=? AND t.workspace=? AND t.state='WAITING_APPROVAL'
+                AND a.decision IS NULL AND a.consumed=0 AND a.expires>?
+            LIMIT 2
+        """, (task, self._workspace, now)).fetchall()
+        if len(rows) == 1:
+            row = rows[0]
+            rev, deadline = row["revision"], row["expires"]
+            if (row["operation"] == operation and type(rev) is int and rev >= 0
+                    and type(deadline) in (int, float) and math.isfinite(deadline)):
+                return rev, deadline
+        raise ReviewDenied("review reminder has no current unambiguous pending operation")
+
+    def _key(self, task, operation):
+        return self._workspace, self._channel, task, operation
+
+    @staticmethod
+    def _stored(db, key):
+        return db.execute("""
+            SELECT revision, deadline, delivered FROM fixture_review_notice
+            WHERE workspace=? AND channel=? AND task_id=? AND operation=?
+        """, key).fetchone()
+
+    @staticmethod
+    def _check_snapshot(stored, snapshot):
+        if (stored["revision"], stored["deadline"]) != snapshot:
+            raise ReviewDenied("queued review reminder is stale")
+
+    def enqueue(self, task, operation):
+        """Pin exactly one live operation. Re-enqueue cannot replace a stale pin."""
+        with self._ledger.transaction() as db:
+            snapshot = self._snapshot(db, task, operation)
+            key = self._key(task, operation)
+            stored = self._stored(db, key)
+            if stored is not None:
+                self._check_snapshot(stored, snapshot)
+                status = "already_delivered_in_fixture" if stored["delivered"] else "already_queued_in_fixture"
+            else:
+                count = db.execute("""
+                    SELECT count(*) FROM fixture_review_notice WHERE workspace=? AND channel=?
+                """, key[:2]).fetchone()[0]
+                if count >= _CAPACITY:
+                    raise NoticeUnavailable("synthetic review outbox is full")
+                db.execute("""
+                    INSERT INTO fixture_review_notice(workspace,channel,task_id,operation,revision,deadline)
+                    VALUES(?,?,?,?,?,?)
+                """, (*key, *snapshot))
+                status = "queued_in_fixture"
+        return {"status": status, "authorizes": False}
+
+    def deliver(self, task, operation):
+        """Commit to the synthetic sink under the approval ledger's write lock."""
+        with self._ledger.transaction() as db:
+            snapshot = self._snapshot(db, task, operation)
+            key = self._key(task, operation)
+            stored = self._stored(db, key)
+            if stored is None:
+                raise ReviewDenied("review reminder was not queued for this recipient")
+            self._check_snapshot(stored, snapshot)
+            if stored["delivered"]:
+                status = "already_delivered_in_fixture"
+            else:
+                db.execute("""
+                    UPDATE fixture_review_notice SET delivered=1
+                    WHERE workspace=? AND channel=? AND task_id=? AND operation=?
+                """, key)
+                status = "delivered_to_fixture"
+        return {"status": status, "authorizes": False}
+
+    def messages(self):
+        """Fixed-text receipt history, not a view of current pending work."""
+        self._check_binding()
+        with closing(self._ledger.connect()) as db:
+            rows = db.execute("""
+                SELECT 1 FROM fixture_review_notice WHERE workspace=? AND channel=? AND delivered=1 LIMIT ?
+            """, (self._workspace, self._channel, _CAPACITY)).fetchall()
+        return tuple(DeliveredNotice() for _ in rows)

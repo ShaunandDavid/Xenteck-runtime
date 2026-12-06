@@ -306,3 +306,10 @@ installation.
   capacity, separate approvals and workspace outputs. It is deliberately
   finite and opt-in, not a scheduler or model-selected team. Native
   PostgreSQL evidence pending on the exact hosted run.
+
+- **Fixture-tested durable synthetic review reminders (SQLite only):**
+  stage and deliver one exact enrolled pending pin across independent
+  processes. Verify idempotence, expiry/revision/ambiguity refusal,
+  transactional retry, bounded capacity, fixed-text-only receipt and
+  separate signed approval. No live transport, PostgreSQL durability,
+  automatic notification, or production identity claim.

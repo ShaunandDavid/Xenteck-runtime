@@ -1,17 +1,22 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import asdict
+import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 from threading import Barrier
 import time
 import unittest
+from unittest.mock import patch
 
 try:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from xenteck.human_review import Enrollment, HumanReview, ReviewDenied, VerifiedActor
-    from xenteck.review_notice import FixtureReviewInbox, FixtureReviewNotices, NoticeUnavailable
+    from xenteck.review_notice import (DurableFixtureReviewNotices, FixtureReviewInbox,
+                                       FixtureReviewNotices, NoticeUnavailable)
 except ImportError:
     Ed25519PrivateKey = None
 
@@ -277,6 +282,149 @@ class SQLiteReview(ReviewScenarios, unittest.IsolatedAsyncioTestCase):
 
     def reopen(self):
         return Ledger(self.ledger.path)
+
+    def durable(self, *, channel="telegram", workspace=None, review=None):
+        return DurableFixtureReviewNotices(
+            review or self.review, channel=channel, workspace=workspace or self.identity
+        )
+
+    async def test_durable_notice_survives_process_exit_and_deduplicates_concurrent_delivery(self):
+        await self.pending(protected=True)
+        pending_before = self.ledger.get(self.task), self.ledger.events(self.task)
+        request = json.dumps([self.ledger.path, self.identity, self.task, self.operation,
+                              self.enrollment[0].verification_key.hex()])
+        child = """
+import json, sys
+from dataclasses import asdict
+from xenteck.human_review import Enrollment, HumanReview
+from xenteck.ledger import Ledger
+from xenteck.review_notice import DurableFixtureReviewNotices
+path, workspace, task, operation, public_key = json.loads(sys.stdin.readline())
+review = HumanReview(Ledger(path), [
+    Enrollment("telegram", "fixture-local-user", workspace, bytes.fromhex(public_key))
+])
+port = DurableFixtureReviewNotices(review, workspace=workspace, channel="telegram")
+cmd = sys.stdin.readline().strip()
+result = {
+    "enqueue": lambda: port.enqueue(task, operation),
+    "deliver": lambda: port.deliver(task, operation),
+    "messages": lambda: [asdict(message) for message in port.messages()]
+}[cmd]()
+print(json.dumps(result))
+"""
+
+        def invoke(cmd):
+            process = subprocess.run(
+                [sys.executable, "-c", child], input=request + "\n" + cmd + "\n",
+                capture_output=True, text=True, timeout=20
+            )
+            self.assertEqual(process.returncode, 0, process.stderr)
+            return json.loads(process.stdout)
+
+        self.assertEqual(invoke("enqueue"), {"status": "queued_in_fixture", "authorizes": False})
+        self.assertEqual(invoke("enqueue"), {"status": "already_queued_in_fixture", "authorizes": False})
+        self.assertEqual(invoke("messages"), [])
+
+        # Start two independent interpreters and release their delivery calls
+        # together. The ledger lock, not a shared Python lock, arbitrates.
+        def send(command):
+            barrier.wait(timeout=5)
+            return invoke(command)
+
+        barrier = Barrier(2)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            sent = list(pool.map(send, ("deliver", "deliver")))
+        self.assertCountEqual(sent, [
+            {"status": "delivered_to_fixture", "authorizes": False},
+            {"status": "already_delivered_in_fixture", "authorizes": False}
+        ])
+        message, = invoke("messages")
+        self.assertEqual(message, {
+            "kind": "review_pending", "authorizes": False,
+            "text": "A XenTeck operation is waiting for review. Open your trusted XenTeck review surface separately."
+        })
+        for private in (self.task, self.operation, self.identity, "fixture-local-user",
+                        "change.txt", "file.write", "nonce", "https:"):
+            self.assertNotIn(private, json.dumps(message))
+        self.assertEqual(self.durable(channel="mcp-brain").messages(), ())
+        self.assertEqual((self.ledger.get(self.task), self.ledger.events(self.task)), pending_before)
+        self.assertEqual(self.review._pending, {})
+        self.assertEqual(await once(self.queue, self.engine), {"job": None})
+        with self.assertRaisesRegex(Conflict, "fresh signed human"):
+            self.ledger.approve(self.task, self.operation, "allow", "telegram:fixture-local-user")
+        challenge, _ = self.review.issue(self.brain.principal, self.task, self.operation)
+        self.review.submit(self.brain.principal, challenge.nonce, "allow", self.brain.sign(challenge, "allow"))
+        self.assertEqual((await once(self.queue, self.engine))["outcome"], "DONE")
+        self.assertEqual((self.workspace.root / "change.txt").read_text(), "reviewed")
+        print("Independent SQLite fixture processes recovered one redacted notice and still required signed review")
+
+    async def test_durable_notice_refuses_unqueued_crossed_ambiguous_and_decided(self):
+        await self.pending(protected=True)
+        port, other = self.durable(), self.durable(channel="mcp-brain")
+        with self.assertRaises(ReviewDenied):
+            port.deliver(self.task, self.operation)
+        with self.assertRaises(ReviewDenied):
+            self.durable(workspace=self.identity + ":foreign")
+        with self.assertRaises(ReviewDenied):
+            port.enqueue(self.task, "invalid")
+        with self.assertRaises(ReviewDenied):
+            port.enqueue(self.task, "f" * 64)
+        port.enqueue(self.task, self.operation)
+        with self.assertRaises(ReviewDenied):
+            other.deliver(self.task, self.operation)
+        with self.ledger.transaction() as db:
+            db.execute("INSERT INTO approval(task_id,operation,expires) VALUES(?,?,?)",
+                       (self.task, "f" * 64, time.time() + 100))
+        with self.assertRaisesRegex(ReviewDenied, "unambiguous"):
+            self.durable().deliver(self.task, self.operation)
+        self.ledger.approve(self.task, self.operation, "deny", "synthetic-local-operator")
+        with self.assertRaises(ReviewDenied):
+            self.durable().deliver(self.task, self.operation)
+        self.assertEqual(port.messages(), ())
+        self.assertEqual(other.messages(), ())
+
+    async def test_durable_notice_rejects_stale_revision_and_expiry_after_reopen(self):
+        await self.pending(protected=True)
+        self.durable().enqueue(self.task, self.operation)
+        self.ledger.change(self.ledger.get(self.task))
+        reopened = HumanReview(self.reopen(), self.enrollment)
+        with self.assertRaisesRegex(ReviewDenied, "stale"):
+            self.durable(review=reopened).deliver(self.task, self.operation)
+        with self.assertRaisesRegex(ReviewDenied, "stale"):
+            self.durable(review=reopened).enqueue(self.task, self.operation)
+        self.durable(channel="mcp-brain").enqueue(self.task, self.operation)
+        expired = HumanReview(self.reopen(), self.enrollment, clock=lambda: time.time() + 901)
+        with self.assertRaises(ReviewDenied):
+            self.durable(channel="mcp-brain", review=expired).deliver(self.task, self.operation)
+        self.assertEqual(self.durable().messages(), ())
+        self.assertEqual(self.durable(channel="mcp-brain").messages(), ())
+        self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
+
+    async def test_durable_notice_retry_keeps_a_committed_intent_and_capacity(self):
+        await self.pending(protected=True)
+        port = self.durable()
+        port.enqueue(self.task, self.operation)
+        # Fail exactly at the synthetic sink. Transaction rollback must retain
+        # the queued pin, not publish the message or mutate any approval.
+        with self.ledger.transaction() as db:
+            db.execute("""CREATE TRIGGER test_sink_failure BEFORE UPDATE ON fixture_review_notice
+                          BEGIN SELECT RAISE(ABORT,'fixture sink closed'); END""")
+        from sqlite3 import IntegrityError
+        with self.assertRaises(IntegrityError):
+            port.deliver(self.task, self.operation)
+        self.assertEqual(port.messages(), ())
+        self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
+        with self.ledger.transaction() as db:
+            db.execute("DROP TRIGGER test_sink_failure")
+        first_task, first_operation = self.task, self.operation
+        await self.pending(protected=True)
+        with patch("xenteck.review_notice._CAPACITY", 1):
+            with self.assertRaises(NoticeUnavailable):
+                self.durable().enqueue(self.task, self.operation)
+            self.assertEqual(self.durable().deliver(first_task, first_operation)["status"], "delivered_to_fixture")
+            self.assertEqual(len(self.durable().messages()), 1)
+            self.assertEqual(self.durable(channel="mcp-brain").enqueue(self.task, self.operation)["status"],
+                             "queued_in_fixture")
 
 
 @unittest.skipUnless(Ed25519PrivateKey and os.environ.get("XENTECK_RUN_POSTGRES_TESTS") == "1",
