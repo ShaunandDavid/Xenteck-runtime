@@ -259,3 +259,9 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
   Added a runnable connector-author example with real protocol negotiation,
   pinned dispatch and a deliberately incompatible contract. No generic
   executable registration or live auth yet. Verify exact example CI.
+
+- X05: added a fixed offline zipapp build and smoke fixture under the existing
+  inspected Python container policy. Real CPython build and side-by-side
+  negative control passed locally; verify the dedicated hosted Docker witness
+  before claiming isolation. Contributor MCP example CI 47593179435 passed
+  all five jobs. Arbitrary project build input is still not enabled.

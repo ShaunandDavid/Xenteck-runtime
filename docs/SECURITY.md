@@ -555,3 +555,10 @@ temporary directory with no inherited caller variables. A fixture-side check
 also rejects unexpected environment variables. This is not an OS sandbox.
 The virtual catalog never reads selected filesystem names; advertised tool
 metadata grants nothing. No model, scheduler or credentials are connected.
+
+The zipapp rehearsal accepts no project-controlled input. The daemon
+configuration and created container must match the closed Python policy,
+with non-root UID/GID, no network or host mounts, no new privileges, resource
+limits and non-executable scratch storage. Only fixed source bytes execute
+inside the fixture. Archive bytes returned to the host are checked and
+discarded, not extracted, executed, or treated as approval.

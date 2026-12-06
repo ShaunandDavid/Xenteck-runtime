@@ -687,3 +687,11 @@ Provide a small raw stdio fixture and a separate SDK client exercise. Reuse
 the runtime's schema review and pre-authorized call helpers rather than
 creating another connector loader. The fixed fixture and cleared environment
 make the example reproducible; neither displaces isolation for external code.
+
+### Qualify an offline build before accepting project input
+
+Build the fixed standard-library zipapp twice and smoke-run one result in the
+existing closed Python container policy. Require the builder itself to reject
+a known incomplete package. Validate the returned archive on the host as data
+and retain only a compact report. Do not turn this fixture into a workspace or
+model-facing build tool.

@@ -384,3 +384,7 @@ X05/X11: use an explicitly selected private profile for an existing task, preser
 ### Contribution path for MCP authors
 
 X06/X10: implement and try a small dependency-free stdio peer with a separately reviewed contract. Existing SDK checks must prevent dispatch if the observed input shape changes; general connector installation, permissions and independent release qualification remain open.
+
+### Offline application build qualification
+
+X05: build a committed multi-module Python archive, reproduce its bytes, smoke-run it and fail a real missing-entrypoint case. Validate complete returned archive bytes independently under the fixed isolated Docker contract. This does not enable workspace builds.

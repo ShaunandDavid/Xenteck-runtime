@@ -279,3 +279,6 @@ For a fast compile check without executing Python, use [compile-only source sele
 Trusted loopback previews can [extract a JavaScript-rendered table](docs/OPERATOR_CONSOLE.md#extract-one-table-from-a-trusted-local-preview) with per-row provenance.
 
 Connector authors can [run a dependency-free MCP stdio example](docs/CONNECTORS.md#build-and-try-a-connector-locally) and see why a changed tool schema blocks a previously reviewed call.
+
+To test offline Python packaging without installing dependencies, see the
+[fixed zipapp build and smoke test](docs/ZIPAPP_FIXTURE.md).

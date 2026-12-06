@@ -384,3 +384,7 @@ Exact Chromium table CI 47588615726 passed all five jobs and four actual table c
 ### Executable connector author example
 
 Exact named workspace CI 47591060823 passed all five jobs, all four scope cases and retained browser/Bash/queue evidence. Real stdio discovery and exact reviewed reads work against the shipped virtual manual peer. Drift and unsupported actions are refused. The clean fixture does not provide third-party executable isolation. Inspect exact example CI before claiming hosted qualification.
+
+### Fixed Python zipapp build
+
+Contributor MCP example CI 47593179435 passed all five jobs and the three real author-example cases. Actual stdlib zipapp construction, repeated output, smoke and missing-entrypoint refusal passed on fixed local inputs. No local Docker binary was available; use the exact hosted sandbox job for real isolation and cleanup evidence. No working-tree code or new execution authority is admitted.

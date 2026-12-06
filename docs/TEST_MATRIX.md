@@ -887,3 +887,10 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   client. It verifies exact virtual text, missing approval and path refusal,
   pre-initialization rejection, unsupported calls, no dispatch after real
   schema drift, and clean child startup with synthetic parent variables.
+
+- X05: `test_zipapp_rehearsal.py` runs the real fixed Python builder and smoke
+  process locally without asserting Docker isolation there. Tests reject
+  altered content, forged digests, extra members, mutable images and project
+  options. The sandbox job separately requires an actual Docker witness for
+  byte-for-byte repeated builds, the successful smoke run, missing-entrypoint
+  refusal with no artifact, and exit/cleanup.

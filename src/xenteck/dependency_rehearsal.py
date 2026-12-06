@@ -17,9 +17,8 @@ from .wheel_fixture import EXPECTED_SHA256, MODULE, NAME, PROJECT, VALUE, VERSIO
 
 _IMAGE = re.compile(r"(?:docker\.io/library/)?python@sha256:[0-9a-f]{64}")
 _ID = re.compile(r"[0-9a-f]{64}")
-_NAME = re.compile(r"xenteck-wheel-[0-9a-f]{32}")
+_PURPOSES = {"offline-wheel-fixture": "xenteck-wheel-", "offline-zipapp-fixture": "xenteck-zipapp-"}
 _SOCKET = "/var/run/docker.sock"
-_LABEL = "org.xenteck.purpose=offline-wheel-fixture"
 _ROOT = "/run/xt-wheel"
 _TMPFS = "rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=65534,gid=65534"
 _MEMORY = 128 * 1024 * 1024
@@ -30,9 +29,8 @@ _PROJECT_OUTCOMES = {"missing": (2, "missing_dependency"), "pass": (0, "passed")
                      "regression": (1, "assertion_failed")}
 _ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent",
         "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
-_SCRIPT = r"""
-import base64, errno, hashlib, importlib, importlib.metadata, importlib.util
-import os, pathlib, re, subprocess, sys
+_KERNEL_CHECK = r"""
+import errno, os, pathlib
 
 stage = "isolation"
 
@@ -59,6 +57,11 @@ for path in ("/tmp/xt-wheel-probe", "/run/xt-wheel-probe"):
 with open("/proc/self/status") as stream:
     fields = dict(line.split(":", 1) for line in stream if ":" in line)
 require(not int(fields["CapEff"], 16) and fields["NoNewPrivs"].strip() == "1")
+"""
+_SCRIPT = _KERNEL_CHECK + r"""
+import base64, hashlib, importlib, importlib.metadata, importlib.util
+import re, subprocess, sys
+
 stage = "clean-input"
 require(importlib.util.find_spec(MODULE) is None and not list(root.iterdir()))
 wheel = base64.b64decode(WHEEL, validate=True)
@@ -144,11 +147,12 @@ def _command(case, wheel):
     return ["-I", "-B", "-u", "-c", "".join(f"{key} = {value!r}\n" for key, value in values.items()) + _SCRIPT]
 
 
-def _create(base, name, image, args):
-    if not _NAME.fullmatch(name) or not _IMAGE.fullmatch(image):
+def _create(base, name, image, args, *, purpose="offline-wheel-fixture"):
+    if (purpose not in _PURPOSES or not re.fullmatch(_PURPOSES[purpose] + "[0-9a-f]{32}", name)
+            or not _IMAGE.fullmatch(image)):
         raise ValueError("use only a generated fixture name and digest-pinned Python image")
     env = [piece for k, v in _ENV.items() for piece in ("--env", f"{k}={v}")]
-    return [*base, "create", "--name", name, "--pull=never", "--label", _LABEL,
+    return [*base, "create", "--name", name, "--pull=never", "--label", f"org.xenteck.purpose={purpose}",
             "--network=none", "--ipc=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "--pids-limit=32", "--memory=128m", "--memory-swap=128m", "--cpus=0.5", "--user=65534:65534",
             "--log-driver=none", "--no-healthcheck", "--ulimit", "cpu=9:10", "--ulimit", "nofile=128:128",
@@ -156,7 +160,7 @@ def _create(base, name, image, args):
             *env, image, *args]
 
 
-def _verify(doc, identity, name, image_id, args):
+def _verify(doc, identity, name, image_id, args, *, purpose="offline-wheel-fixture"):
     try:
         host, cfg, state = (doc[k] for k in ("HostConfig", "Config", "State"))
         config_env = dict(item.split("=", 1) for item in cfg["Env"])
@@ -167,7 +171,7 @@ def _verify(doc, identity, name, image_id, args):
         valid = (doc["Id"] == identity and doc["Image"] == image_id and doc["Name"] == "/" + name
                  and state["Status"] == "created" and cfg["User"] == "65534:65534" and cfg["WorkingDir"] == "/"
                  and cfg["Entrypoint"] == [_ENTRY] and cfg["Cmd"] == args and not cfg.get("OpenStdin")
-                 and cfg["Labels"].get("org.xenteck.purpose") == "offline-wheel-fixture"
+                 and cfg["Labels"].get("org.xenteck.purpose") == purpose
                  and config_env.keys() <= admitted and len(config_env) == len(cfg["Env"])
                  and all(config_env.get(k) == v for k, v in _ENV.items())
                  and not any(cfg.get(k) for k in ("Volumes", "ExposedPorts", "Tty"))

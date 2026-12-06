@@ -212,3 +212,10 @@ installation.
   protocol rejection for unsupported calls, and empty child environment are
   tested. Not dynamic plugin installation, generalized execution or live
   connector certification.
+
+- **Integration-tested locally: fixed Python zipapp build.** Actual CPython
+  creates and smoke-runs a multi-module archive, reproduces its bytes and
+  rejects missing entrypoint. Independent host validation checks member bytes
+  and archive digest, with simulated backend refusal/cleanup locally. Exact
+  Docker isolation still requires hosted CI proof. No generic project builds
+  or dependency installation are granted.

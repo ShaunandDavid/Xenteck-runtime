@@ -233,3 +233,7 @@ task, or place a profile inside a tool workspace.
 Keep the contributor MCP exercise on its committed synthetic peer. Neither
 an advertised schema nor a fixture result authorizes an installed connector,
 arbitrary process, credential, filesystem target or new tool grant.
+
+Keep the zipapp rehearsal limited to its exact committed synthetic package and
+preloaded Python image. An archive digest proves checked bytes, not permission
+to execute another package or accept project build inputs.
