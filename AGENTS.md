@@ -359,3 +359,8 @@ after navigation or refresh, and never turn a saved result into a run.
 
 Revalidate the exact recipe preview before filling a terminal receipt
 filter. Keep the handoff explicit and separate from searching or running.
+
+Treat SQLite checkpoints as private full-database data. Verify trusted
+backup bytes with a separate disposable copy and stage only at a new
+private path. Never rebind workspaces, infer live state, or resume jobs
+from a checkpoint inspection or staging result.

@@ -955,3 +955,12 @@ successful preview and copy exactly its snapshot into a fresh search.
 Reset the stale outcome and cursor, preserve the original workspace
 binding, and wait for a new Search action. Do not infer any freshness
 or authority from a matching prior receipt.
+
+### Verify and stage a private SQLite checkpoint offline
+
+Capture one bounded trusted single-file backup through a private
+descriptor, verify the exact captured database in disposable scratch,
+and show aggregate saved rows for the original workspace. Require an
+exact fingerprint and a distinct private staging parent before
+publishing the same bytes without replacement. Never open the source
+in SQLite or switch the running runtime to the staged copy.

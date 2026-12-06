@@ -512,3 +512,7 @@ Provide explicit offline filtering by snapshot and outcome with stable private r
 ### Hand a current recipe preview to saved-outcome search
 
 Explicitly revalidate one selected private recipe and workspace snapshot, then fill only the digest in the opt-in terminal receipt search. Refuse stale input or lost focus to another view. Search and execution stay separate actions.
+
+### Inspect and stage offline SQLite checkpoints
+
+Validate one exact bounded trusted private SQLite backup before a restore drill. Show only saved counts for the original workspace and stage by fingerprint to a new private file. Keep worker activation, external effects and cross-host recovery outside this step.

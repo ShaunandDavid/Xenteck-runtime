@@ -1244,3 +1244,17 @@ unrelated receipt, changed source, navigating during revalidation,
 an open command dialog, and absence without an opt-in store. The positive case checks
 unchanged workspace and recipe bytes, receipt files and task audit.
 Hosted CI requires the real handoff witness in the terminal recipe step.
+
+**Hosted recipe handoff:** exact push 47663154781 at `83f21a2`
+passed all five jobs. Dedicated test job 146125053590 ran ten recipe
+cases and six retained receipt-search cases. Docker preflight and
+Ruff, real Chromium (13), native PostgreSQL and Compose passed.
+Metadata/browser/restart artifacts: 15993811854/15993706545/15994245397.
+
+**SQLite checkpoint:** seven tests use real private SQLite backups
+and independent CLI processes. Verify scoped historical counts, full
+byte-equal staging at a new destination, no ledger/worker changes, and
+refusal for alias, public mode, stale hash, workspace replacement, size,
+sidecars, unrelated/corrupt schema, foreign-key violation, and capture
+replacement. Hosted CI requires the actual witness alongside the
+existing separate restore rehearsal.

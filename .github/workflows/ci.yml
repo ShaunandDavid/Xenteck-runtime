@@ -211,6 +211,12 @@ jobs:
           uv run --locked --all-extras python -m unittest discover -s tests -p test_python_dependency_walk.py -v | tee dependency-walk.log
           grep -Fqx 'Real guarded Python dependency walk traced local imports without executing or writing' dependency-walk.log
           rm dependency-walk.log
+      - name: Verify exact offline SQLite checkpoint staging
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_sqlite_checkpoint.py -v | tee sqlite-checkpoint.log
+          grep -Fqx 'Independent SQLite CLI inspected and staged an exact private backup without resuming a worker' sqlite-checkpoint.log
+          rm sqlite-checkpoint.log
       - run: XENTECK_RESTART_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_restart_rehearsal.py -v
       - run: uv run --locked --all-extras python -m scripts.restart_rehearsal > review-restart.json
       - uses: actions/upload-artifact@v4

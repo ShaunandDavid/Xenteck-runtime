@@ -410,3 +410,12 @@ including all six Textual search cases. **Fixture-tested:** in the
 cockpit, revalidate the recipe and move its exact snapshot into an
 explicit saved-outcome lookup, rejecting changed inputs and delayed
 navigation. [Recipe handoff](TERMINAL.md#look-up-results-from-a-recipe)
+
+### Offline SQLite checkpoint verification and staging
+
+**Integration-tested:** exact push 47663154781 passed all five jobs,
+including the Textual recipe handoff. **Fixture-tested:** independently
+inspect and stage an exact bounded private SQLite backup, with
+original-workspace historical task/job counts and no worker activity.
+This does not activate the copy or verify heterogeneous host recovery.
+[Checkpoint guide](DEPLOYMENT.md#inspect-and-stage-a-private-sqlite-checkpoint)

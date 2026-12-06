@@ -512,3 +512,7 @@ Exact push 47658168020 passed all five jobs; the hosted Docker fixture checked o
 ### Hand a current recipe preview to saved-outcome search
 
 Exact push 47660891493 passed all five jobs; dedicated Textual verified six private receipt-search cases. Metadata/browser/restart: 15993356388/15992388217/15992697030. Added recipe-to-receipt handoff with five keyboard controls; verify the actual hosted witness. No direct receipt read from the handoff.
+
+### Inspect and stage offline SQLite checkpoints
+
+Exact push 47663154781 passed all five jobs, including the actual keyboard recipe handoff and retained preflight. Metadata/browser/restart: 15993811854/15993706545/15994245397. Added independent CLI validation and exact staging of one trusted private SQLite backup. Seven dedicated cases; verify the actual hosted witness. No automatic database activation or workspace rebind.

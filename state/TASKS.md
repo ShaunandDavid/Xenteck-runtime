@@ -555,3 +555,11 @@ terminal search cases. Bridge the recipe preview and receipt filter
 without asking the operator to retype a digest. Recheck the exact
 snapshot, reject stale input, and require a separate Search action.
 Verify the hosted keyboard witness.
+
+### Verify one exact private SQLite checkpoint
+
+Exact push 47663154781 passed all five hosted jobs, including actual
+Textual recipe and receipt flows. Add a read-only first recovery check
+against the original workspace, then exact byte staging only at a new
+private target. Test corruption, wrong fingerprints, copied scope,
+private path controls, and ordinary CLI success. No runtime activation.

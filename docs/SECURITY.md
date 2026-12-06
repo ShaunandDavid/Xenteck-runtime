@@ -795,3 +795,15 @@ again before moving only the exact snapshot digest into the local
 search field. A changed input, refresh or navigation invalidates the
 transfer. Filling the filter does not open a receipt, call Docker or
 grant test approval.
+
+### Private SQLite checkpoint verification
+
+Accept only trusted local backup files with private ownership/mode,
+one hard link and no sibling SQLite sidecars. Bound capture to 16 MiB,
+inspect only the captured disposable read-only copy, disable trusted
+schema execution, and require ordinary runtime tables, SQLite integrity
+and foreign-key checks. Project counts only for the selected original
+workspace. Stage the full private copy only with an exact digest, a
+distinct private destination and no overwrite. This cannot attest the
+backup origin, prove a worker is alive, grant approval or activate the
+saved database. Never publish its contents.

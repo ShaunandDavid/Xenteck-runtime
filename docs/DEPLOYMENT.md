@@ -30,6 +30,38 @@ Use an already synced locked Python environment. The report checks Python/API av
 
 If the report is clear, follow the [two-file browser commands](OPERATOR_CONSOLE.md#rehearse-the-two-file-approval-path). If using a custom scratch location for the actual browser run, set `TMPDIR` to that private directory for the test processes. A clear report means ready to attempt the local rehearsal, not that browser libraries, private TLS/routing, or physical devices have been validated. Keep Android/Windows and off-network checks separate; do not expose the test fixture beyond loopback.
 
+## Inspect and stage a private SQLite checkpoint
+
+Start with trusted output from `xenteck ... backup`, not a raw copy of
+a running database or a download. Keep the backup (0600) and both
+operator-owned directories (0700) outside the original workspace. The
+input must be a single SQLite file at most 16 MiB, with no WAL, SHM,
+or journal beside it. Keep a separate private staging directory.
+
+```sh
+xenteck sqlite-checkpoint inspect /private/backups/checkpoint.db \
+  --workspace /projects/my-project
+
+xenteck sqlite-checkpoint stage /private/backups/checkpoint.db \
+  --workspace /projects/my-project --expect SHA_FROM_INSPECTION \
+  --destination /private/rehearsal/candidate.db
+```
+
+Inspection verifies a disposable captured copy via SQLite's
+[read-only immutable URI](https://sqlite.org/uri.html#uriimmutable)
+and checks database and foreign-key integrity. It prints a fingerprint
+and saved task/job counts only for the original workspace. A saved
+running row does not mean a worker is still alive.
+
+Staging requires an exact fingerprint and at least one row bound to the
+selected workspace. It copies the full database byte for byte to a new
+0600 file, including any other workspaces it records, so keep it
+private. It never overwrites a database or adopts its sidecars. This is
+not a restore into a running service. It does not select a new active
+database, rebind tasks, grant approval, start workers, or establish that
+an uncertain action is safe to retry. If staging reports a failure,
+check the destination before trying again.
+
 ## Rehearse local database restore at a pending review
 
 From the repository root with the locked API/test extras already synced:
