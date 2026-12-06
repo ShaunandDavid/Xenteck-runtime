@@ -544,3 +544,7 @@ Exact push 47677788436 passed all five hosted jobs including four dedicated term
 ### Bounded terminal status and audit snapshots
 
 Exact push 47680424626 passed all five hosted jobs, including four provider limits cases. Metadata/browser/restart: 16001011569/16000382516/16001395379. The new terminal read is bounded at SQL and holds one selected workspace snapshot across all display queries. Local SQLite demonstrated a concurrent approval and no mid-read state mix. Local PostgreSQL startup was blocked before tests by restricted Unix sockets; verify the dedicated hosted PostgreSQL and SQLite witnesses.
+
+### SQLite recurrence sidecar cleanup
+
+Exact push 47682733172 passed four native PostgreSQL snapshot cases and four SQLite cases in the general suite, but that suite failed a concurrent recurrence client at its private-file guard. The browser artifact was 16000784874; general post-test artifacts were not created. Native sampling observed a private zero-link WAL inode during close. The deterministic pre-fix failure now passes with bounded re-observation; unsafe replacements and the main database still fail as before. Verify the new recurrence witness and both retained snapshot witnesses.

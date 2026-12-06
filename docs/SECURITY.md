@@ -853,3 +853,9 @@ Routine terminal display reads the selected task by ID and workspace
 in a read-only transaction. It redacts private skill payloads in SQL
 before decoding a bounded audit tail. A display snapshot is not
 permission, is not used to approve, and clears if the workspace changes.
+
+SQLite recurrence startup still rejects public, foreign-owned,
+nonregular and multiply linked files. An optional sidecar seen with
+zero links is not accepted as a file: it is observed again at the
+same path with a fixed attempt limit. The main database does not
+get that exception.

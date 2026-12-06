@@ -46,6 +46,26 @@ async def work_once(state, workspace):
     return await once(state, _engine(state, workspace))
 
 
+def _check_state_file(path, *, sidecar=False):
+    # SQLite may unlink a WAL/SHM file while another process observes its
+    # metadata. A private regular inode with zero links is not a usable
+    # path: discard that observation and check the current path again.
+    error = "recurrence state requires private, non-linked regular files"
+    for _ in range(3 if sidecar else 1):
+        try:
+            meta = path.lstat()
+        except FileNotFoundError:
+            return
+        if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid()
+                or stat.S_IMODE(meta.st_mode) & 0o077):
+            raise ValueError(error)
+        if meta.st_nlink == 1:
+            return
+        if not sidecar or meta.st_nlink != 0:
+            raise ValueError(error)
+    raise ValueError(error)
+
+
 def open_private_state(path, workspace_root):
     db = Path(path).absolute()
     if db.resolve() != db or db.is_relative_to(workspace_root.resolve()):
@@ -54,14 +74,9 @@ def open_private_state(path, workspace_root):
     if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.geteuid()
             or stat.S_IMODE(parent.st_mode) & 0o077):
         raise ValueError("recurrence database directory must be private and operator-owned")
-    for file in (db, *(db.with_name(db.name + suffix) for suffix in ("-wal", "-shm", "-journal"))):
-        try:
-            meta = file.lstat()
-        except FileNotFoundError:
-            continue
-        if (not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1 or meta.st_uid != os.geteuid()
-                or stat.S_IMODE(meta.st_mode) & 0o077):
-            raise ValueError("recurrence state requires private, non-linked regular files")
+    _check_state_file(db)
+    for suffix in ("-wal", "-shm", "-journal"):
+        _check_state_file(db.with_name(db.name + suffix), sidecar=True)
     return State(Ledger(db))
 
 

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from xenteck.ledger import Conflict, Ledger
-from xenteck.recurring import ANSWER, PROFILE, Recurrence
+from xenteck.recurring import ANSWER, PROFILE, Recurrence, open_private_state
 from xenteck.state import State
 from xenteck.workspace import Workspace
 
@@ -153,6 +153,81 @@ class RecurringFixture(unittest.TestCase):
         self.assertFalse(any(e["kind"].startswith("tool_") for e in events))
         self.assertEqual(list(self.workspace.iterdir()), [self.sample])
         self.assertEqual(self.sample.read_bytes(), b"keep me")
+        print("Real SQLite recurrence clients queued one slot and a separate worker ran it once")
+
+    def test_disappearing_private_sidecar_gets_one_fresh_observation(self):
+        sidecar = self.path.with_name(self.path.name + "-wal")
+        sidecar.touch(mode=0o600)
+        lstat = Path.lstat
+        observations = []
+
+        def disappeared(path):
+            if path == sidecar:
+                observations.append(path.name)
+                if len(observations) == 1:
+                    fields = list(lstat(path))
+                    path.unlink()
+                    fields[3] = 0  # The sampled inode lost its final directory entry.
+                    return os.stat_result(fields)
+            return lstat(path)
+
+        with patch.object(Path, "lstat", disappeared):
+            reopened = open_private_state(self.path, self.workspace)
+        self.assertEqual(observations, [sidecar.name, sidecar.name])
+        self.assertEqual(reopened.ledger.list(self.identity), [])
+
+    def test_sidecar_retry_refuses_persistent_churn_and_unsafe_replacement(self):
+        sidecar = self.path.with_name(self.path.name + "-wal")
+        lstat = Path.lstat
+        for replacement in (None, "public", "symlink", "hardlink"):
+            with self.subTest(replacement=replacement):
+                sidecar.touch(mode=0o600)
+                fields = list(lstat(sidecar))
+                fields[3] = 0
+                observations = []
+
+                def sample(path):
+                    if path != sidecar:
+                        return lstat(path)
+                    observations.append(path.name)
+                    if len(observations) == 1 and replacement is not None:
+                        path.unlink()
+                        if replacement == "public":
+                            path.touch(mode=0o600)
+                            path.chmod(0o644)
+                        elif replacement == "symlink":
+                            path.symlink_to(self.path)
+                        else:
+                            os.link(self.path, path)
+                    if len(observations) == 1 or replacement is None:
+                        return os.stat_result(fields)
+                    return lstat(path)
+
+                with patch.object(Path, "lstat", sample), patch("xenteck.recurring.Ledger") as ledger:
+                    with self.assertRaisesRegex(ValueError, "private, non-linked regular files"):
+                        open_private_state(self.path, self.workspace)
+                    ledger.assert_not_called()
+                self.assertEqual(len(observations), 3 if replacement is None else 2)
+                sidecar.unlink()
+
+    def test_main_database_never_gets_the_sidecar_retry(self):
+        lstat = Path.lstat
+        observed = []
+
+        def sample(path):
+            meta = lstat(path)
+            if path == self.path:
+                observed.append(path.name)
+                fields = list(meta)
+                fields[3] = 0
+                return os.stat_result(fields)
+            return meta
+
+        with patch.object(Path, "lstat", sample), patch("xenteck.recurring.Ledger") as ledger:
+            with self.assertRaisesRegex(ValueError, "private, non-linked regular files"):
+                open_private_state(self.path, self.workspace)
+            ledger.assert_not_called()
+        self.assertEqual(observed, [self.path.name])
 
     def test_refuses_invalid_operator_bounds_backends_and_storage(self):
         for inputs in ((1000, 2000, 59), (1000, 2000, 86401),

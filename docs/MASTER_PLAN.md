@@ -544,3 +544,7 @@ Allow trusted SDK configuration to tighten a registered profile’s serialized m
 ### Bound terminal refresh to one read-only snapshot
 
 Fetch the selected workspace task summary and latest forty audit rows without opening its complete history. Keep private skill bodies out of the projection, and preserve a consistent state and approval view during concurrent updates. The display is separate from authorization.
+
+### Keep SQLite recurrence startup stable during sidecar cleanup
+
+Bound the same-path recheck for a private optional SQLite sidecar observed while already unlinked. Keep all replacement checks and the main database rule intact. Prove one recurring slot with independent clients and a separate worker, without widening scheduling authority.

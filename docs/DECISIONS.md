@@ -1021,3 +1021,12 @@ event needed for its state, the exact approval decision when applicable,
 and at most forty audit rows in one read-only snapshot. Fetch only
 those rows for display. Do not use the cache or snapshot to authorize
 an operation; the explicit review action uses the existing path.
+
+### Recheck a disappearing SQLite recurrence sidecar
+
+SQLite can remove its [WAL and shared-memory sidecars on close](https://sqlite.org/wal.html).
+A concurrent Linux metadata observation can describe the private
+inode after its link count fell to zero. Retry only that observation
+at the current optional path, at most three total observations.
+Reapply all checks to a replacement; keep the main database check
+strict. Do not change SQLite scheduling or introduce an outer lock.

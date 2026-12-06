@@ -619,3 +619,12 @@ provider-ceiling cases. Replace repeated full audit reads with one
 selected workspace snapshot. Verify bounded rows, skill redaction,
 concurrent approvals and unchanged explicit review behavior. Require
 both SQLite and native hosted PostgreSQL witnesses.
+
+### Keep recurrence startup valid during ordinary sidecar cleanup
+
+Exact push 47682733172 passed SQLite/PostgreSQL snapshot cases but
+the hosted general suite failed a recurrence client at its private
+file guard. Native sampling observed a disappearing private WAL;
+deterministically exercise the zero-link observation and keep every
+unsafe replacement refused. Verify the original real two-client race
+and both retained database snapshot witnesses in hosted CI.

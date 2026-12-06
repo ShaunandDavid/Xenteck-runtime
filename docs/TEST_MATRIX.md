@@ -1346,3 +1346,17 @@ a distant terminal answer without opening older audit rows. The same
 suite is run against disposable PostgreSQL in its hosted job. Local
 PostgreSQL execution could not start because this workspace denied
 Unix-socket creation; that is not a hosted or native acceptance result.
+
+**Hosted bounded terminal snapshot:** exact push 47682733172 passed
+all four native PostgreSQL cases, including a concurrent approval
+(146187276934), and four SQLite cases in the general suite. The same
+suite got a separate recurrence CLI failure on its file guard
+(146187277264), so dedicated SQLite and later artifact steps did not
+run. The matching browser artifact is 16000784874.
+
+**Recurrence sidecar cleanup:** native SQLite sampling observed a
+private WAL inode with zero links during close. A deterministic
+regression of that condition failed on the old guard and passes with
+the bounded recheck. Controls cover persistent churn, public/linked
+replacements, and no retry for the main database. CI also requires the
+actual two-client, one-slot, separate-worker witness.

@@ -95,6 +95,9 @@ In terminal **Audit**, turn on **Tool activity only** for recorded
 requests, dispatches, results, and denials without tool payloads. The
 terminal refresh reads a bounded audit window, not the full task history.
 
+For local scheduled work, the [operator-ticked recurrence fixture](docs/QUEUE.md#operator-ticked-recurrence-fixture-only)
+keeps a private SQLite store and deduplicates concurrent ticks.
+
 ## Capability comparison
 
 The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.

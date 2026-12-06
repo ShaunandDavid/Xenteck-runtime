@@ -478,3 +478,11 @@ approval becomes visible in the next snapshot, never halfway through
 one. Existing raw audit and metadata filter remain. PostgreSQL uses
 a read-only repeatable-read transaction; dedicated hosted acceptance
 is separate from the local result.
+
+### Concurrent SQLite recurrence startup
+
+**Fixture-tested:** two independent recurrence clients can enqueue
+only one due slot. The private-file guard rechecks an optional
+SQLite sidecar if it is already unlinked at the moment its metadata
+is sampled. An unsafe replacement or repeated instability still
+refuses startup. No general scheduler or job execution scope was added.

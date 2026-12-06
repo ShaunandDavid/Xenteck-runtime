@@ -397,3 +397,8 @@ Terminal summary and the latest audit window use one read-only,
 workspace-scoped snapshot. Fetch no more than forty audit rows and
 only the separate summary record required by the selected state.
 Keep display snapshots separate from the explicit approval action.
+
+Private SQLite recurrence may recheck an observed unlink only for a
+private regular optional sidecar. Keep retries bounded; do not accept
+a multiply linked, public, foreign-owned or nonregular replacement,
+or relax the main database check.

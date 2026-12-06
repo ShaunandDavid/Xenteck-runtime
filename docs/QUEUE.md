@@ -117,3 +117,9 @@ checks the selected schedule's persisted job, task and tick provenance
 together before claiming. It does not consume another schedule's pending
 job, ordinary work, or any tools. No OS service, always-on scheduler, custom
 prompt, model configuration or credentials are installed.
+
+A transient SQLite sidecar can disappear between concurrent fixture
+clients. The guard rechecks only a private regular sidecar observed
+with zero links. If a replacement is present it must pass the same
+checks, and persistent instability is refused. The main database
+is never treated as a disposable sidecar.
