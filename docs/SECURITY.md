@@ -541,3 +541,11 @@ and same-origin scripts/stylesheets. It refuses unexpected browser activity
 and does not collect surrounding page text, links or form values. Browser
 output is untrusted data. Digests bind observed content, not site identity,
 permission or host isolation.
+
+Named task workspace profiles are local operator data, not credentials or an
+authorization source. Profiles are single-link 0600 files created without
+overwrite in a separate operator-owned private directory. Profile paths and
+workspace roots use no-follow descriptor traversal; the root descriptor must
+match the saved device/inode when preparing a task and when opening its files.
+Keep profiles outside Git and tool workspaces. This is not protection against
+the operator's own OS account and does not provide durable tenant identity.

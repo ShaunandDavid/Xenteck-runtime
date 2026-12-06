@@ -135,6 +135,9 @@ def run_recurrence(args, workspace):
 def main(argv=None):
     os.umask(0o077)
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "workspace-profile":
+        from .workspace_profile import main as profile_main
+        return profile_main(argv[1:])
     if argv and argv[0] == "plugins":
         from .plugin_store import main as plugins_main
         return plugins_main(argv[1:])
@@ -205,11 +208,14 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-rehearsal, project-tests, release-evidence, skills, source, workflow-preview, workflow-progress.")
+        prog="xenteck", epilog="See also: ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-rehearsal, project-tests, release-evidence, skills, source, workflow-preview, workflow-progress, workspace-profile.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")
-    parser.add_argument("--workspace")
+    location = parser.add_mutually_exclusive_group()
+    location.add_argument("--workspace")
+    location.add_argument("--workspace-profile", metavar="ABS_FILE",
+                          help="Select a pinned private workspace for existing tasks")
     parser.add_argument("--git-read", action="store_true",
                         help="Opt into scoped read-only Git for an explicitly trusted checkout")
     parser.add_argument("--local-model", help="Use only an operator-selected, already installed Ollama model")
@@ -282,7 +288,15 @@ def main(argv=None):
     sub.add_parser("backup").add_argument("destination")
     args = parser.parse_args(argv)
     try:
-        workspace = Workspace(args.workspace) if args.workspace else None
+        if args.workspace_profile is not None:
+            if args.git_read:
+                raise ValueError("Git requires an explicit --workspace, not a workspace profile")
+            if args.command not in {"status", "events", "resume", "approve", "cancel", "list"}:
+                raise ValueError("workspace profiles only select existing task commands")
+            from .workspace_profile import load
+            workspace = load(args.workspace_profile)
+        else:
+            workspace = Workspace(args.workspace) if args.workspace else None
         if args.command == "list" and args.all_workspaces and workspace is not None:
             raise ValueError("choose either --workspace or --all-workspaces")
         skill = None

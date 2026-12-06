@@ -376,3 +376,7 @@ Four focused local checks passed, including input that AST parsing accepts but a
 ### Trusted browser table extraction
 
 Pinned Chromium ran all fifteen local preview checks including real rendered table extraction and negative cases for requests, redirects and unsupported shapes. Previous compile-only CI 47586142810 passed all five jobs. Check this exact checkpoint in hosted CI before claiming hosted verification. No new dependencies, agent permissions or remote targets.
+
+### Named CLI workspace profiles
+
+Exact Chromium table CI 47588615726 passed all five jobs and four actual table checks with zero skips. Two real CLI profiles now reopen the exact task and review, refuse crossed and stale roots, and do not grant new authority. Verify hosted CI on this exact revision before claiming hosted coverage.

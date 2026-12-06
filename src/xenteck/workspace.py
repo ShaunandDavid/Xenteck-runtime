@@ -42,11 +42,14 @@ class Workspace:
             boundary += ":readonly=" + ",".join(sorted(self.readonly_prefixes))
         return boundary
 
+    def open_root(self):
+        return os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
     @contextmanager
     def entry(self, path):
         parts = workspace_path_parts(path)
         flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-        fd = os.open(self.root, flags)
+        fd = self.open_root()
         try:
             for part in parts[:-1]:
                 nxt = os.open(part, flags, dir_fd=fd)

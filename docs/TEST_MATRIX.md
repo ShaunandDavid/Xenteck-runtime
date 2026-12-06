@@ -874,3 +874,10 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   the visible HTML table. Check exact rows and provenance, no surrounding text,
   early budgets and shape checks, no relay of cross-origin or dynamic fetch
   attempts, and no output on redirect, hidden cells or malformed tables.
+
+- X05/X11: `test_cli_workspace_profile.py` creates two private names, reopens two
+  existing CLI review states in separate processes, rejects crossed requests,
+  and writes only the task whose exact operation was approved. Negative cases
+  cover replaced roots before database creation, swapped roots after selection,
+  symlinked ancestors/profiles, public mode, unknown fields, overwrite and
+  forbidden command combinations. Existing workspace routing tests still run.

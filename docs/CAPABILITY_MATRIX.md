@@ -199,3 +199,9 @@ installation.
 - **Integration-tested bounded context resume:** exact CI 47584406124 passed all five jobs and four focused cases. **Integration-tested locally: Python compile-only batch.** Actual CPython bytecode compilation distinguishes source accepted by AST parsing but rejected by the compiler, without executing it. Full lint, dependency-aware builds and type checking remain separate capabilities.
 
 - **Integration-tested Python compile-only batch:** exact CI 47586142810 passed all five jobs and four compiler cases. **Integration-tested locally: structured trusted local preview extraction.** pinned Chromium renders and extracts one bounded JavaScript-populated table with document and row digests. Deliberate denial cases cover unexpected network, redirects and malformed structure. Not remote scraping, general JavaScript isolation, or physical Android acceptance.
+
+- **Integration-tested locally: named CLI workspace profiles.** Separate CLI
+  invocations reopen the exact task and pending review without retyping the
+  working tree path or gaining authority. Crossed reviews, replacements and
+  linked paths are refused. No global profile selection, environment
+  provisioning, remote sessions or tenant isolation is claimed.

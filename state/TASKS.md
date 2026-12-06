@@ -249,3 +249,8 @@ Exact 47572552165 passed five jobs and the terminal committed-text witness. Adde
 - X07/X11: read one bounded visible table from a trusted local Chromium preview
   even when JavaScript generates the rows. Reject ambiguous shape and unexpected
   requests. Remote browsing and physical-device acceptance remain separate.
+
+- X05/X11: named private workspace files now select existing CLI tasks. Focused
+  local checks passed for scoped approval and resume, stale root refusal, and
+  inability to smuggle authority into a profile. Hosted exact-head proof
+  pending; no model, remote workspace or Vault dependency was added.

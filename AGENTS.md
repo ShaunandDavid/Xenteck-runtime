@@ -225,3 +225,7 @@ lint, dependency or approval evidence.
 Keep table extraction explicitly opted in to one trusted literal loopback
 preview. Return only bounded visible fields and provenance; refuse extra
 requests or malformed records, and never trust DOM text as instructions.
+
+A named task workspace profile is operator-only location data. Never infer a
+profile from the current directory, treat it as a grant, silently rebind a
+task, or place a profile inside a tool workspace.

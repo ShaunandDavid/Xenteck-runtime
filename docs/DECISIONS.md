@@ -671,3 +671,12 @@ Reuse the exact project test path rules and bounded Python walk. Compare only in
   rather than accepting arbitrary browser JavaScript or selectors. Return
   bounded visible cell text with selected-source provenance and fail closed
   on unexpected requests or unsupported structure.
+
+### Named task workspace selection is independent from authority
+
+Use an explicitly named private file to pin only the workspace directory. Keep
+the task database, model configuration and approvals explicit. Restrict the
+selector to existing task commands; retain the original identity on the ledger
+check and validate the actual directory descriptor on every workspace file-tool
+open. If a workspace moves or is replaced, make the operator select it again;
+never reconnect old tasks to a new directory automatically.

@@ -21,7 +21,7 @@ def _visible(name):
 @contextmanager
 def _directory(workspace, directory):
     if directory == ".":
-        fd = os.open(workspace.root, _DIR_FLAGS)
+        fd = workspace.open_root()
         base = ""
     else:
         parts = directory.split("/")

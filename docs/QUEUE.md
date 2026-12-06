@@ -66,3 +66,27 @@ previous database-wide metadata inventory deliberately, use
 task state, turn counts and creation times, without prompts, approval details
 or authority to act. This is a local operator safeguard, not tenant isolation
 for someone who can open the database.
+
+### Reopen an existing task from a named workspace
+
+On Linux/WSL, put profiles in an operator-owned directory that is not inside
+the tool workspace. Replace the sample absolute paths and the task ID:
+
+```sh
+install -d -m 700 /absolute/operator/profiles
+xenteck workspace-profile create --file /absolute/operator/profiles/demo.json \
+  --workspace /absolute/disposable/checkout
+xenteck --db /absolute/operator/tasks.sqlite \
+  --workspace-profile /absolute/operator/profiles/demo.json status TASK_ID
+xenteck --db /absolute/operator/tasks.sqlite \
+  --workspace-profile /absolute/operator/profiles/demo.json resume TASK_ID
+```
+
+The filename is the operator's name for this workspace. The command records its
+absolute path and directory identity without copying source or task content; it
+never overwrites a profile. Use shell completion for the file path. There is no
+default profile, implicit lookup or automatic rebinding. A moved/replaced
+directory or symlinked component is refused. Existing task scope and approval
+checks still apply. This selector also supports `list`, `events`, `approve` and
+`cancel`, but not database-wide inventory, new tasks, workers or Git. The database
+is still selected explicitly, and a profile contains no model or credentials.
