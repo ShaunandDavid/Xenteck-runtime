@@ -51,6 +51,8 @@ Operators can [review a trusted local MCP tool input schema](docs/MCP.md#review-
 The [provider contract](docs/CONTRACTS.md) is shared by direct simulation and the optional local wire adapter. Both use the same tool validation, approval and resume path. The optional
 local connection closes on cancellation or timeout; the tests use a synthetic
 peer, not an LLM.
+SDK integrators can [set a smaller context ceiling per provider
+profile](docs/CONTRACTS.md#configure-provider-context-ceilings).
 
 For the broader coding rehearsal (requires local Git):
 

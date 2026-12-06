@@ -460,3 +460,12 @@ dispatch, result and denial records within the current 40-event
 window. Validates shapes and shows no payloads or approval identifiers.
 Verified with keyboard navigation and an actual fixture task. No
 process polling, result inference, cross-session search or tool action.
+
+### Per-profile message context ceilings
+
+**Fixture-tested:** an SDK runner can tighten one provider profile's
+serialized-message byte limit while others keep the default. Real
+SQLite task reopen preserves exact approvals and compacts complete
+recent exchanges for the tighter profile. An unfit prompt fails
+before inference. This does not select a model, count tokens through
+its tokenizer, or change scope.

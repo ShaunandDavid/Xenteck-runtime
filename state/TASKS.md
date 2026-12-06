@@ -603,3 +603,11 @@ terminal dependency-trace and six backend cases. Add a local Audit
 filter for the selected task's currently loaded broker observations.
 Verify no extra query on filter toggle, payload omission, scope
 replacement refusal, and no task or file mutations.
+
+### Configure trusted per-profile context ceilings
+
+Exact push 47677788436 passed all five hosted jobs with four dedicated
+terminal tool activity cases. Add SDK ceilings that can tighten one
+profile's serialized message view without increasing authority.
+Exercise two profiles, real reopen, unfit prompt refusal and the
+separate wire token options using only synthetic providers.

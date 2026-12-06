@@ -843,3 +843,8 @@ result and error bodies, reasons, and operation fingerprints. Invalid
 shapes are hidden. No filter interaction requests another ledger
 read or authorizes any action. A scoped read failure clears the cached
 audit; the ordinary operator audit remains unchanged when not filtered.
+
+Per-profile message ceilings are trusted runner configuration, not
+data read from tasks, workspaces, model frames or memory. They only
+tighten an existing limit and do not grant permission or change an
+approval. An oversized prompt is refused before a provider receives it.

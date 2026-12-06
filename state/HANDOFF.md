@@ -536,3 +536,7 @@ The installed package recovery checkpoint (47673440473) passed all five jobs wit
 ### Terminal tool activity
 
 Exact push 47675683201 passed all five jobs with three real terminal trace tests and six backend walk tests. Metadata/browser/restart: 15998699772/15998937226/15998987470. Terminal Audit now filters ordinary tool observations without an additional read on toggle, payload exposure, or task changes; a replaced workspace clears the view. Verify its separate hosted Textual witness.
+
+### Trusted provider context ceilings
+
+Exact push 47677788436 passed all five hosted jobs including four dedicated terminal activity cases. Metadata/browser/restart: 15999763469/15999911643/15999902150. Per-profile ceilings now go through registry and engine to the deterministic fixtures. Same-config SQLite reopen retains exact approvals and scope while fitting the smaller message window; adapter token options remain separate. Verify the dedicated hosted witness.

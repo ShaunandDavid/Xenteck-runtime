@@ -18,6 +18,8 @@ class ModelEvent:
     call: ToolCall | None = None
 
 
+DEFAULT_CONTEXT_BYTES = 8_000
+MIN_CONTEXT_BYTES = 512
 _MAX_ARGUMENT_BYTES = 1_048_576
 _MAX_ARGUMENT_NODES = 4096
 _MAX_ARGUMENT_DEPTH = 8
@@ -75,7 +77,7 @@ def checked_event(event):
 @dataclass(frozen=True)
 class Settings:
     profile: str = "fixture"
-    context_units: int = 8_000
+    context_units: int = DEFAULT_CONTEXT_BYTES
     output_units: int = 2_000
     prior_turns: int = 0
 
@@ -99,8 +101,16 @@ class ScriptedProvider:
 
 
 class ProviderRegistry:
-    def __init__(self, providers: Mapping[str, ModelProvider]):
+    def __init__(self, providers: Mapping[str, ModelProvider], *, context_bytes: Mapping[str, int] | None = None):
         self._providers = dict(providers)
+        if context_bytes is not None and not isinstance(context_bytes, Mapping):
+            raise ValueError("provide per-profile context byte ceilings as a mapping")
+        limits = dict(context_bytes) if context_bytes is not None else {}
+        if any(profile not in self._providers or type(ceiling) is not int
+               or not MIN_CONTEXT_BYTES <= ceiling <= DEFAULT_CONTEXT_BYTES for profile, ceiling in limits.items()):
+            raise ValueError("context ceiling must name a registered profile and be 512–8000 bytes")
+        self._context_bytes = limits
+
 
     @property
     def profiles(self):
@@ -110,3 +120,10 @@ class ProviderRegistry:
         if profile not in self._providers:
             raise ValueError("unknown model profile")
         return self._providers[profile]
+
+    def settings_for(self, profile: str, *, prior_turns: int) -> Settings:
+        """Build trusted runtime settings, not provider- or task-supplied limits."""
+        if profile not in self._providers:
+            raise ValueError("unknown model profile")
+        return Settings(profile=profile, context_units=self._context_bytes.get(profile, DEFAULT_CONTEXT_BYTES),
+                        prior_turns=prior_turns)

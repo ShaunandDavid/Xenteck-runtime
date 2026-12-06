@@ -1321,3 +1321,15 @@ real Textual cockpit. The keyboard path filters an actual pending
 fixture without a new audit read and preserves the task and source
 bytes. A replaced workspace clears the old view before another audit
 read.
+
+**Hosted terminal tool activity:** exact push 47677788436 at `e18415c`
+passed all five jobs. Test 146171491769 ran four dedicated cases,
+including real keyboard filtering and workspace replacement refusal.
+Metadata/browser/restart: 15999763469/15999911643/15999902150.
+
+**Provider context ceilings:** four cases cover copied and validated
+profile settings, default/short independent views, real SQLite reopen
+and no replay, optional memory staying within the selected budget,
+oversized prompt refusal before provider entry, and independent token
+options for an injected local wire fixture. Hosted CI requires an
+actual SQLite witness.

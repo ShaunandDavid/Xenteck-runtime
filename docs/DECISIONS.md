@@ -1005,3 +1005,11 @@ validated ordinary broker records to fixed wording; leave optional
 extension notices to the ordinary audit. Keep the filter local and
 preserve the existing raw view and refresh rhythm. Never join a
 dispatch to an inferred result.
+
+### Put message ceilings in the trusted provider registry
+
+Copy and validate optional per-profile limits in the existing SDK
+registration path. Leave the default ceiling and task schema
+unchanged. A saved task cannot raise the ceiling and a provider's
+wire token options must not be derived from the runtime byte count.
+Keep compaction and memory injection on the same byte budget.

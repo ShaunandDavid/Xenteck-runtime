@@ -387,3 +387,8 @@ The terminal tool activity filter is a projection of the existing
 selected task's bounded audit tail. Keep it payload-free, reject
 wrong schemas, clear the snapshot on scope/read failure, and do not
 infer a result or add a ledger read on filter changes.
+
+Profile context ceilings come only from the trusted provider registry.
+They can tighten the serialized message byte budget, not alter scopes,
+approvals, the durable ledger, or provider-specific token options.
+Reject an unfit prompt before sending it to the provider.

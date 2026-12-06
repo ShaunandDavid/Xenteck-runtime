@@ -47,3 +47,8 @@ On restart this view is rebuilt deterministically from the same durable events.
 It never rewrites those events, summarizes their semantics with another model,
 or decides whether a tool is approved. An exact review and its consumption
 remain part of the separate durable execution path.
+
+An SDK runner may [tighten a single profile's message byte ceiling](CONTRACTS.md#configure-provider-context-ceilings)
+without changing memory scopes. Memory excerpts still use only spare
+space after the task prompt and retained exchanges. The configured
+ceiling is not serialized into memory or the task ledger.

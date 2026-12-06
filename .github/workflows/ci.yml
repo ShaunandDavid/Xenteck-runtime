@@ -61,6 +61,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_provider_boundary.py -v | tee provider-boundary.log
           grep -Fqx 'Real SQLite provider boundary matched synthetic wire and direct approval and resume' provider-boundary.log
           rm provider-boundary.log
+      - name: Verify trusted provider context ceilings across restart
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_provider_context_limits.py -v | tee "$scratch/profile-budget.log"
+          grep -Fqx 'Real SQLite re-opened a reviewed task under its profile context ceiling without replay or scope drift' "$scratch/profile-budget.log"
       - name: Verify cancellable local inference against an anonymous synthetic peer
         run: |
           set -euo pipefail

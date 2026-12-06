@@ -8,7 +8,7 @@ from dataclasses import asdict
 
 from .context_window import compact
 from .ledger import Conflict, TERMINAL, WorkerBusy
-from .models import ScriptedProvider, Settings, ToolCall, checked_event
+from .models import ScriptedProvider, ToolCall, checked_event
 from .policy import operation_hash
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
@@ -186,9 +186,9 @@ class Engine:
                 return self._fail(row, "pending approval has no operation")
             if row["turns"] >= row["max_turns"]:
                 return self._fail(row, "turn budget exhausted")
-            settings = Settings(profile=row["profile"], prior_turns=row["turns"])
             try:
                 provider = self.providers.resolve(row["profile"])
+                settings = self.providers.settings_for(row["profile"], prior_turns=row["turns"])
                 if row["profile"] == SKILL_PROFILE and type(provider) is not ScriptedProvider:
                     raise ValueError("reviewed skills require the built-in simulation")
                 messages = self.context(row, events, settings.context_units)

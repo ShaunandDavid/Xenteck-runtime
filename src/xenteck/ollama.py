@@ -11,6 +11,9 @@ from .models import ModelEvent, ToolCall
 MAX_LINE = 262_144
 MAX_RESPONSE = 1_048_576
 MAX_FRAMES = 4096
+# Local adapter token options are not the runtime UTF-8 byte ceilings.
+_WIRE_CONTEXT_TOKENS = 8_000
+_WIRE_PREDICTION_TOKENS = 2_000
 
 
 def _wire_name(name):
@@ -186,7 +189,7 @@ class OllamaProvider:
             history.append(wire)
         body = {"model": self.model, "messages": history, "stream": True, "think": False,
                 "tools": [{"type": "function", "function": tool | {"name": _wire_name(tool["name"])}} for tool in tools],
-                "options": {"num_ctx": settings.context_units, "num_predict": settings.output_units}}
+                "options": {"num_ctx": _WIRE_CONTEXT_TOKENS, "num_predict": _WIRE_PREDICTION_TOKENS}}
         lines = (await asyncio.to_thread(self.transport, body) if self.transport is not None
                  else await self._local_chat(body))
         for event in parse(lines, names):

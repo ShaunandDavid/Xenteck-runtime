@@ -14,3 +14,29 @@ complete response, not only idle reads. Cancellation or deadline shuts down
 the socket even while the standard-library HTTP reader is busy. Fixed-length
 and chunked bodies are consumed before provider events are offered to the
 engine. This proves client closure, not that a server stopped generating.
+
+## Configure provider context ceilings
+
+SDK integrators can set a byte ceiling for each registered profile:
+
+```python
+registry = ProviderRegistry(
+    {"short": short_provider, "usual": usual_provider},
+    context_bytes={"short": 1300},
+)
+```
+
+An omitted profile keeps the 8,000-byte default. Overrides must be
+integers from 512 through 8,000 bytes for profiles the registry
+actually contains. This is trusted runner configuration, not a
+prompt parameter, a persistent task field, or a CLI/API toggle.
+Supply the same configuration when reopening a worker to reproduce
+the same context selection.
+
+The ceiling covers the serialized message view, including optional
+memory excerpts, not the tool schema, transport envelope, or a
+provider's tokenizer. Compaction preserves the original prompt,
+then fits complete recent exchanges as a suffix; an unfit prompt
+fails before sending to the provider. Scopes, approvals and the
+durable ledger stay outside this setting. The local wire adapter
+keeps its separate fixed token options.

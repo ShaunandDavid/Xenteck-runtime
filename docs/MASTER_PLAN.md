@@ -536,3 +536,7 @@ Add an explicit terminal action for an existing Python search pin and operator-s
 ### Offer a metadata-only terminal activity filter
 
 Project existing bounded task-audit observations from the selected workspace. Display recorded requests, dispatches, results, and denials without payloads or operation identifiers, additional fetches, inferred status or authority. Preserve ordinary Audit.
+
+### Configure provider-specific context byte ceilings
+
+Allow trusted SDK configuration to tighten a registered profile’s serialized message budget. Retain prompt priority and complete exchanges, bound memory within the same ceiling, and refuse an unfit prompt before inference. Do not change approval identity, task persistence, model selection, or count vendor tokens as bytes.
