@@ -504,6 +504,13 @@ jobs:
           XENTECK_PREVIEW_TABLE_TEST=1 node --test scripts/preview-table.test.mjs | tee preview-table.log
           grep -Fq 'Pinned Chromium extracted rendered table rows with source digests and without importing surrounding page text' preview-table.log
           rm preview-table.log
+      - name: Verify one pinned local preview link with real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_LINK_TEST=1 node --test scripts/preview-link.test.mjs | tee preview-link.log
+          grep -Fq 'Pinned Chromium reviewed one exact local link with only the two selected anonymous document GETs' preview-link.log
+          rm preview-link.log
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-browser-review

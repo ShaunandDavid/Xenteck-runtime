@@ -253,3 +253,12 @@ installation.
 - **Fixture-tested locally: confined JS/TS import candidates.** One pinned source reports local candidate paths and digests, ambiguity, absence, blocked files and out-of-scope imports without loading project code. Full module resolution, type checking and a language server are not claimed; the exact enrolled Docker case awaits hosted verification.
 
 - **Fixture-tested locally: JS/TS bounded dependency trail.** The operator can trace one digest-pinned file into a small confined graph, identify shared nodes and cycles, and see depth/file omissions. Source or parser changes refuse the trail. Native module resolution and language-server parity remain open.
+
+- **Integration-tested JS/TS dependency trail:** exact run 47614662546 passed all
+  five jobs and all 13 enrolled parser cases. Pinned unique relative candidates,
+  limited breadth-first traversal, deduplication and cycles are observed without
+  consulting a module resolver or evaluating source.
+- **Integration-tested locally: exact static preview link review.** Pinned Chromium
+  verifies one visible native link and renders two explicitly selected, SHA-pinned
+  HTML snapshots; only two anonymous GETs reach the synthetic origin. Not link
+  activation, remote browsing or client-side navigation. Hosted evidence pending.

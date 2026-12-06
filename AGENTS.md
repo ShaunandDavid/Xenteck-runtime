@@ -261,3 +261,8 @@ Keep the foreground task audit CLI read-only. Require the exact task and origina
 Keep JS/TS candidate import review operator-only and digest-bound. Reuse the enrolled syntax-only parser, refuse links and workspace escape, and do not load package metadata, resolve aliases, execute code or treat candidates as module resolution.
 
 A JS/TS dependency trail must keep the original workspace and enrolled parser identity for the whole traversal. Follow only single unblocked candidate pins, recheck visited source bytes before returning and preserve explicit omissions at the depth/file budget.
+
+Keep preview link review operator-only, static, and restricted to two exact
+HTML bodies on separate paths of one trusted disposable loopback origin.
+Do not click, run page scripts, relay browser requests, follow redirects,
+or treat a link or digest as permission beyond the selected document pair.

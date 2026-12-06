@@ -428,3 +428,7 @@ Require the exact selected source digest and enrolled syntax-only parser. Report
 ### Bounded JS/TS dependency trail
 
 Extend static relative import review to a few files under an explicit depth and file budget. Keep one enrolled parser and workspace identity, follow only single confined candidate pins and report omissions and cycles without executing anything.
+
+### Static preview link review
+
+Inspect a single visible anchor and its destination against two independently selected HTML digests on a trusted literal loopback origin. Use a fresh Chromium browser rendering only the checked bytes, with scripting disabled and without clicking or relaying requests. Keep all other browser modes and privileges separate.

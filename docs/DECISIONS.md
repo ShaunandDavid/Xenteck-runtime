@@ -773,3 +773,12 @@ the file budget, and de-duplicate paths by their exact digest. Follow only
 single unblocked candidates. Recheck each visited source before reporting;
 record explicit budget omissions and graph cycles without claiming a
 complete or resolver-ordered graph.
+
+### Inspect a pinned preview link without clicking it
+
+Separate static destination review from interactive preview. Render exact
+verified bytes in fresh Chromium with JavaScript disabled and no browser
+network relay. The operator preselects the anchor label and both HTML pins,
+and direct anonymous GETs go only to those two loopback paths. This can
+check server-rendered route markup without treating handlers, redirects, or
+client routing as authority to navigate.

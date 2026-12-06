@@ -61,3 +61,31 @@ There is no typing, arbitrary selector, form submission or persistent session.
 This deliberately only supports local UI changes that need no new network I/O.
 Do not use against untrusted pages or applications with real side effects; this
 is not an OS sandbox or a production browser automation API.
+
+## Review one static link and its destination
+
+For a trusted disposable app you control, review both exact HTML documents
+beforehand and record their SHA-256 digests from those reviewed bytes. Name the
+exact rendered link text and supply both absolute URLs and both document pins:
+
+```sh
+npm run preview:inspect -- http://127.0.0.1:3000/start \
+  --follow-link "Details" --destination http://127.0.0.1:3000/details \
+  --source-sha256 "$REVIEWED_START_SHA" --destination-sha256 "$REVIEWED_DETAILS_SHA"
+```
+
+Use canonical, query-free paths on the same literal loopback origin. The
+command makes one anonymous GET for the source, then checks one visible native
+anchor against the exact destination before fetching it. The destination GET
+still occurs if its returned bytes fail their pin; no browser report is
+published in that case. Redirects, attachments, base tags, refresh directives,
+embedded frames and ambiguous anchors are refused.
+
+Chromium renders only the two verified HTML bodies with JavaScript disabled
+and without relaying any browser request to the app. It never clicks the
+anchor, sends a referrer or cookie, or depends on event handlers or client
+routing. The report contains both paths and hashes and the bounded destination
+title, which is still private untrusted text. The command is separate from
+button activation, screenshot, cue and table modes. This is not a network
+sandbox or a way to test real application actions: only use routes on a
+trusted disposable app whose GETs you know are safe.

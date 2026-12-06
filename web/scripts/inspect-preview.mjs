@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { digest, formatTable, readTable, tableId } from './preview-table.mjs';
+import { reviewLink, selectLink } from './preview-link.mjs';
 import { selectCapture } from './private-preview-capture.mjs';
 import { activateButton, interactionFence, PreviewButtonError, selectButton } from './preview-button.mjs';
 
@@ -60,6 +61,7 @@ const clean = (text, limit) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' '
 
 export async function inspectPreview(raw, {
   waitFor, timeout = 7000, screenshot, workspace, width, height, clickButton, expectVisible, extractTable,
+  followLink, destination, sourceSha256, destinationSha256,
 } = {}) {
   const target = localPreview(raw);
   const selection = selectButton(clickButton, expectVisible);
@@ -70,6 +72,13 @@ export async function inspectPreview(raw, {
   }
   if (!Number.isInteger(timeout) || timeout < 500 || timeout > 12000) {
     throw new Error('Choose a timeout from 500 to 12000 milliseconds.');
+  }
+  const link = selectLink(raw, target, {followLink, destination, sourceSha256, destinationSha256}, localPreview);
+  if (link) {
+    if (selection || table || [waitFor,screenshot,workspace,width,height].some(v => v !== undefined)) {
+      throw new Error('Link review is a separate mode and cannot wait, click, extract, or capture.');
+    }
+    return reviewLink(link, timeout, localGet);
   }
   if (waitFor != null && (typeof waitFor !== 'string' || !waitFor.trim() || waitFor.length > 120)) {
     throw new Error('Provide a nonempty visible text cue of at most 120 characters.');
@@ -231,15 +240,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const {values, positionals} = parseArgs({
       allowPositionals: true, options: {'wait-for': {type: 'string'}, timeout: {type: 'string'}, help: {type:'boolean'},
         'click-button': {type:'string'}, 'expect-visible': {type:'string'}, 'extract-table': {type:'string'},
+        'follow-link': {type:'string'}, 'destination': {type:'string'},
+        'source-sha256': {type:'string'}, 'destination-sha256': {type:'string'},
         screenshot: {type:'string'}, workspace: {type:'string'}, width: {type:'string'}, height: {type:'string'}},
     });
     if (values.help) {
+      console.log('Link review: npm run preview:inspect -- SOURCE_URL --follow-link LABEL --destination URL --source-sha256 SHA --destination-sha256 SHA');
       console.log('Usage: npm run preview:inspect -- http://127.0.0.1:PORT/PATH [--wait-for TEXT] [--extract-table ID] [--click-button NAME --expect-visible TEXT] [--timeout MS] [--screenshot ABS.png --workspace ABS_DIR [--width PX --height PX]]');
     } else {
       if (positionals.length !== 1) throw new Error('Specify exactly one trusted local preview URL.');
       const result = await inspectPreview(positionals[0], {
         waitFor: values['wait-for'], timeout: values.timeout === undefined ? undefined : Number(values.timeout),
         extractTable: values['extract-table'], clickButton: values['click-button'], expectVisible: values['expect-visible'],
+        followLink:values['follow-link'], destination:values.destination,
+        sourceSha256:values['source-sha256'], destinationSha256:values['destination-sha256'],
         screenshot:values.screenshot, workspace:values.workspace,
         width:values.width === undefined ? undefined : Number(values.width),
         height:values.height === undefined ? undefined : Number(values.height),

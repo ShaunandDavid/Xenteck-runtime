@@ -986,3 +986,13 @@ parents and descendants, parser drift before another backend call, and a
 linked out-of-workspace source that reaches no parser. The existing hosted
 sandbox job also runs the real CLI against the pinned isolated parser with
 the synthetic diamond and cycle.
+
+## Exact static local preview link
+
+Two focused Node tests cover validation and real pinned Chromium.
+The disposable origin observes exactly two anonymous document GETs on
+success, and a second listener observes none. A CLI subprocess agrees with
+the module report. Source mismatch, ambiguous/hidden anchors, malformed URLs,
+foreign links, active/download/popup attributes and refresh directives refuse
+before the destination GET. Destination drift, redirect and attachment
+refuse after only the selected request. Verify the new console CI step.

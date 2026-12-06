@@ -626,3 +626,11 @@ only single confined candidates pinned by the previous observation, keeps
 the same inspected parser identity and checks the workspace and visited
 source bytes again before returning. It does not read package metadata,
 infer alias targets or load project configuration.
+
+Static preview link review takes two operator-selected document addresses and
+independent SHA-256 pins. A bounded anonymous Node GET checks the source; the
+destination is fetched only after Chromium sees one exact visible native
+anchor to that canonical route. Chromium receives only verified bytes and has
+no request relay in this mode. It does not click, execute page scripts, carry
+browser headers, or use redirects. Trust the selected loopback app and its
+GET semantics; this is not OS-level network isolation or an agent capability.

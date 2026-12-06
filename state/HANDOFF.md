@@ -428,3 +428,7 @@ Exact CLI audit 47610801322 passed all five jobs, with native PostgreSQL and ver
 ### Bounded dependency trail
 
 Exact single-file import review CI 47612657618 passed all five jobs, nine sandbox parser cases and mixed-language navigation, with exact browser/recovery artifacts 15971649021 and 15972650675. The new CLI follows single pinned relative candidates, distinguishes limit omissions and cycles, and rechecks visited sources. Three focused trail cases passed locally. Verify the next hosted enrolled parser trail case.
+
+### Static preview link review
+
+Exact dependency trail run 47614662546 passed five checks, 13 sandbox parser cases and mixed-language navigation. Exact browser and recovery artifacts were 15972394359 and 15973246617. The next candidate adds real pinned Chromium static anchor review over two HTML documents, explicit document hashes, and refusal of foreign and drifted targets. Verify its new hosted Chromium witness before advancing.

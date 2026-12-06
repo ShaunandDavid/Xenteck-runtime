@@ -339,3 +339,15 @@ skips; retained fixtures include mixed-language navigation and exact browser
 and recovery artifacts 15971649021 and 15972650675. The new trail follows
 only unambiguous pinned relative files. Three focused host cases passed;
 verify the additional enrolled-Docker trail case on the exact next run.
+
+### Static local preview link
+
+Exact JS/TS trail run 47614662546 passed all five jobs, including all 13
+parser cases and mixed-language navigation. Exact browser and recovery
+artifact IDs: 15972394359 and 15973246617.
+
+An explicit link review checks both page pins in real Chromium and makes
+only the selected anonymous local document requests. Two focused Node cases
+pass locally; verify the console capability and refusal witness on the next
+exact hosted run. Arbitrary browsing and client-side navigation remain out
+of this capability.
