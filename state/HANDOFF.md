@@ -516,3 +516,7 @@ Exact push 47660891493 passed all five jobs; dedicated Textual verified six priv
 ### Inspect and stage offline SQLite checkpoints
 
 Exact push 47663154781 passed all five jobs, including the actual keyboard recipe handoff and retained preflight. Metadata/browser/restart: 15993811854/15993706545/15994245397. Added independent CLI validation and exact staging of one trusted private SQLite backup. Seven dedicated cases; verify the actual hosted witness. No automatic database activation or workspace rebind.
+
+### Inspect first-parent Git history for one literal path
+
+Exact run 47665517235 passed all five jobs including seven offline SQLite checkpoint cases and independent restart. Metadata/browser/restart: 15995305697/15994890428/15995046413. Added seven path-history cases; check the real Git witness for an exact merge and literal path.

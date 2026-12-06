@@ -82,6 +82,28 @@ accepted. Preview rows are capped at 12 KiB of UTF-8 text before JSON escaping;
 `truncated` marks a partial preview. It is private review output, never an
 applyable patch or an instruction, and does not extend agent Git tools.
 
+## Trace one file on a pinned branch
+
+Use `branches` to find the current full commit ID for a local branch.
+Then ask for at most 16 committed changes to exactly one literal path:
+
+```sh
+uv run --offline --locked python -m xenteck.repository --workspace /projects/my-project \
+  path-history main --tip "$TIP_OID" --limit 8 -- src/prices.py
+```
+
+This lists commit IDs, commit times and path change statuses along the
+selected branch's [first-parent history](https://git-scm.com/docs/git-log#_history_simplification).
+A merge can appear when it brought a change to that branch. Individual
+side-branch commits are not listed. Following renames is
+deliberately disabled, so the old spelling reports a deletion and the
+new spelling an addition. A path can be absent at the tip but still
+have history. The result says when the requested limit omitted rows.
+
+The standalone command rechecks the branch pin and checkout identity,
+refuses shallow clones, and returns no patch, file text, author or
+commit message. It does not consult the working copy or switch branches.
+
 ## Work on a separate task copy
 
 Use an exact commit ID from the source checkout's current HEAD and list the selected files:

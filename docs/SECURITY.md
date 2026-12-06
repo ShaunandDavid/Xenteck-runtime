@@ -807,3 +807,12 @@ workspace. Stage the full private copy only with an exact digest, a
 distinct private destination and no overwrite. This cannot attest the
 backup origin, prove a worker is alive, grant approval or activate the
 saved database. Never publish its contents.
+
+### Exact local Git path history
+
+Use the trusted local repository reader with a full branch pin,
+literal protected-path validation, no external diffs, no text
+conversion, no lazy fetch or rename traversal. Project only the
+expected path's validated commits, times and change kinds. A drifted
+branch, changed checkout, Git diagnostic or unexpected record refuses
+the whole result. Do not add this path to the model's tool registry.

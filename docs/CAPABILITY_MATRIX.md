@@ -419,3 +419,12 @@ inspect and stage an exact bounded private SQLite backup, with
 original-workspace historical task/job counts and no worker activity.
 This does not activate the copy or verify heterogeneous host recovery.
 [Checkpoint guide](DEPLOYMENT.md#inspect-and-stage-a-private-sqlite-checkpoint)
+
+### Exact local Git path history
+
+**Integration-tested:** push 47665517235 passed all five jobs including
+offline SQLite checkpoint inspection/staging and separate restart.
+**Fixture-tested:** trace one literal path on a pinned local branch,
+including merge introduction, deletion and bounded truncation, without
+returning repository text. No rename following, blame, or remote lookup.
+[History guide](REPOSITORY.md#trace-one-file-on-a-pinned-branch)

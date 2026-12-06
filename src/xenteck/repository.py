@@ -19,6 +19,7 @@ _CONFLICT_PATH_LIMIT = 64
 _BRANCH_LIMIT = 64
 _COMPARE_LIMIT = 512
 _CHANGED_PATH_LIMIT = 128
+_PATH_HISTORY_LIMIT = 16
 _BRANCH_TEXT_BYTES = 32_768
 _BRANCH_TEXT_LINES = 800
 _BRANCH_DIFF_BYTES = 12_288
@@ -353,6 +354,72 @@ class Repository:
                 "right": {"name": right, "commit": right_tip},
                 "paths": paths, "omitted_path_count": omitted}
 
+    @classmethod
+    def _path_history_rows(cls, raw, oid_length, path, limit):
+        if raw and not raw.endswith(b"\0"):
+            raise RepositoryError("unexpected Git path history framing")
+        fields = raw.split(b"\0")[:-1]
+        if len(fields) % 3 or len(fields) // 3 > limit + 1:
+            raise RepositoryError("unexpected Git path history framing")
+        name = path.encode("utf-8")
+        rows, seen = [], set()
+        for header, status, file in zip(fields[::3], fields[1::3], fields[2::3], strict=True):
+            oid, sep, timestamp = header.partition(b" ")
+            if (not sep or not re.fullmatch(rb"[0-9]{1,12}", timestamp)
+                    or int(timestamp) >= 253402300800 or file != name
+                    or status[:1] != b"\n" or status[1:] not in _PATH_STATUS):
+                raise RepositoryError("unexpected Git path history entry")
+            commit = cls._required_oid(oid, oid_length)
+            if commit in seen:
+                raise RepositoryError("duplicate Git path history commit")
+            seen.add(commit)
+            rows.append({"commit": commit, "committed_at_unix": int(timestamp),
+                         "status": _PATH_STATUS[status[1:]]})
+        return rows[:limit], len(rows) > limit
+
+    async def path_history(self, branch, tip, path, limit=_PATH_HISTORY_LIMIT):
+        """Operator-only first-parent history of one literal path on a pinned local branch."""
+        if not _valid_path(path) or not path.isprintable():
+            raise RepositoryError("provide one confined printable repository-relative file path")
+        if type(limit) is not int or not 1 <= limit <= _PATH_HISTORY_LIMIT:
+            raise RepositoryError("choose a history limit from 1 to 16")
+        try:
+            branch = self._branch_name(_LOCAL_HEADS + branch.encode("utf-8"))
+            tip_bytes = tip.encode("ascii")
+        except UnicodeEncodeError:
+            raise RepositoryError("invalid path history selection") from None
+        gitdir = self._gitdir_identity()
+        oid_length = await self._verify_checkout()
+        tip = self._required_oid(tip_bytes, oid_length)
+
+        async def check_selection():
+            if self._gitdir_identity() != gitdir or self.workspace.identity() != self.identity:
+                raise RepositoryError("checkout changed during path history review")
+            if os.path.lexists(self.gitdir / "shallow"):
+                raise RepositoryError("path history requires a non-shallow local checkout")
+            if (await self._local_branch_tips(oid_length)).get(branch) != tip:
+                raise RepositoryError("selected branch tip is stale or missing; list branches again")
+            if (self._gitdir_identity() != gitdir or self.workspace.identity() != self.identity
+                    or os.path.lexists(self.gitdir / "shallow")):
+                raise RepositoryError("checkout changed during path history review")
+
+        await check_selection()
+        at_tip = self._blob_id(await self._git("ls-tree", "-z", tip, "--", path,
+                                               reject_diagnostics=True), path, True)
+        if at_tip is not None:
+            self._required_oid(at_tip[1], oid_length)
+        raw = await self._git("log", "--first-parent", "--diff-merges=first-parent", "--root",
+                              "--no-notes", "--no-decorate", "--no-show-signature", "--no-renames",
+                              "--no-ext-diff", "--no-textconv", "--no-relative", "--name-status", "-z",
+                              "--format=%H %ct", f"--max-count={limit + 1}", tip, "--", path,
+                              limit=16_384, reject_diagnostics=True)
+        rows, truncated = self._path_history_rows(raw, oid_length, path, limit)
+        if await self._verify_checkout() != oid_length:
+            raise RepositoryError("checkout changed during path history review")
+        await check_selection()
+        return {"branch": branch, "tip": tip, "path": path, "basis": "first_parent_literal_path",
+                "present_at_tip": at_tip is not None, "commits": rows, "truncated": truncated}
+
     @staticmethod
     def _conflict_index(raw, oid_length):
         if raw and not raw.endswith(b"\0"):
@@ -548,6 +615,11 @@ def main(argv=None):
         if command == "branch-file":
             compare.add_argument("path")
     commands.add_parser("conflicts", help="List unmerged index paths and stages without reading file contents")
+    path_history = commands.add_parser("path-history", help="List local first-parent changes for one exact path")
+    path_history.add_argument("branch")
+    path_history.add_argument("--tip", required=True, metavar="OID")
+    path_history.add_argument("--limit", type=int, default=_PATH_HISTORY_LIMIT)
+    path_history.add_argument("path")
     commands.add_parser("inspect").add_argument("path")
     args = parser.parse_args(argv)
     if not args.git:
@@ -558,6 +630,8 @@ def main(argv=None):
             operation = repo.inspect(args.path)
         elif args.command == "branch-file":
             operation = repo.branch_file(args.left, args.right, args.left_tip, args.right_tip, args.path)
+        elif args.command == "path-history":
+            operation = repo.path_history(args.branch, args.tip, args.path, args.limit)
         elif args.command in {"compare-branches", "changed-paths"}:
             read_pair = repo.compare_branches if args.command == "compare-branches" else repo.changed_paths
             operation = read_pair(args.left, args.right, args.left_tip, args.right_tip)

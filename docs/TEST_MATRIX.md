@@ -1258,3 +1258,15 @@ refusal for alias, public mode, stale hash, workspace replacement, size,
 sidecars, unrelated/corrupt schema, foreign-key violation, and capture
 replacement. Hosted CI requires the actual witness alongside the
 existing separate restore rehearsal.
+
+**Hosted SQLite checkpoints:** exact push 47665517235 at `64ef096`
+passed all five jobs. Test job 146132453424 ran seven real backup
+cases and the retained independent restore rehearsal. Docker preflight,
+Chromium (13), native PostgreSQL and Compose passed.
+Metadata/browser/restart: 15995305697/15994890428/15995046413.
+
+**Git path history:** seven focused cases cover real first-parent
+merge, ignored staged/working changes, literal path magic, deletion and
+no rename following, limit, protected/unsupported paths, shallow clone,
+stale ref, strict framing, and real SHA-256 Git where available.
+Hosted CI requires the actual CLI witness and byte-preserved checkout.

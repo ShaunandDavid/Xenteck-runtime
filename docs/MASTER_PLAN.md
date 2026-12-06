@@ -516,3 +516,7 @@ Explicitly revalidate one selected private recipe and workspace snapshot, then f
 ### Inspect and stage offline SQLite checkpoints
 
 Validate one exact bounded trusted private SQLite backup before a restore drill. Show only saved counts for the original workspace and stage by fingerprint to a new private file. Keep worker activation, external effects and cross-host recovery outside this step.
+
+### Inspect first-parent Git history for one literal path
+
+Provide bounded local change history for a single path selected by exact branch tip. Return only matching commit IDs, times and change statuses. Do not follow renames, reveal content or change repository state.

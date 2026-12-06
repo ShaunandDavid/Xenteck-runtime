@@ -364,3 +364,7 @@ Treat SQLite checkpoints as private full-database data. Verify trusted
 backup bytes with a separate disposable copy and stage only at a new
 private path. Never rebind workspaces, infer live state, or resume jobs
 from a checkpoint inspection or staging result.
+
+Keep Git path history operator-only on one literal path and exact
+local branch tip. Do not follow renames, read text or include commit
+authors/messages. Refuse moved tips, shallow history or broken framing.

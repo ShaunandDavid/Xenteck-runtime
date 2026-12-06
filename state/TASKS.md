@@ -563,3 +563,11 @@ Textual recipe and receipt flows. Add a read-only first recovery check
 against the original workspace, then exact byte staging only at a new
 private target. Test corruption, wrong fingerprints, copied scope,
 private path controls, and ordinary CLI success. No runtime activation.
+
+### Inspect first-parent history for one committed path
+
+Exact push 47665517235 passed all five hosted jobs including seven
+SQLite checkpoint cases. Add exact read-only history of a literal
+path on one local branch. Verify merge/deletion behavior and no
+partial result on shallow history or branch drift. Require the real
+Git witness in hosted CI.

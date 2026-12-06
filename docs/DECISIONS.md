@@ -964,3 +964,11 @@ and show aggregate saved rows for the original workspace. Require an
 exact fingerprint and a distinct private staging parent before
 publishing the same bytes without replacement. Never open the source
 in SQLite or switch the running runtime to the staged copy.
+
+### Trace first-parent history for one literal Git path
+
+Pin a local branch tip, compare along its first parent using Git's
+name/status records, and project only exact matching path changes.
+Bound work and output; include one lookahead for truncation. No
+rename heuristics, blame or side-branch attribution. Recheck pins and
+repository binding before returning the projection.

@@ -84,6 +84,12 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_branch_file.py -v | tee git-branch-file.log
           grep -Fqx 'Real Git previewed one pinned branch file without reading uncommitted content or changing the checkout' git-branch-file.log
           rm git-branch-file.log
+      - name: Verify exact first-parent Git path history
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_path_history.py -v | tee git-path-history.log
+          grep -Fqx 'Real Git traced one exact first-parent path without revealing text or changing the checkout' git-path-history.log
+          rm git-path-history.log
       - name: Verify explicit terminal repository review over real Git
         run: |
           set -euo pipefail
