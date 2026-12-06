@@ -402,3 +402,11 @@ editing or running it. **Fixture-tested:** the terminal cockpit uses
 the same offline receipt search as the CLI with exact snapshot/outcome
 filters, explicit paging and invalidation when the saved history changes.
 [Terminal guide](TERMINAL.md#find-saved-test-outcomes)
+
+### Recipe-to-receipt handoff
+
+**Integration-tested:** exact push 47660891493 passed all five jobs,
+including all six Textual search cases. **Fixture-tested:** in the
+cockpit, revalidate the recipe and move its exact snapshot into an
+explicit saved-outcome lookup, rejecting changed inputs and delayed
+navigation. [Recipe handoff](TERMINAL.md#look-up-results-from-a-recipe)

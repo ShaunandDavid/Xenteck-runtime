@@ -947,3 +947,11 @@ search explicitly selects the existing private receipt store, an exact
 snapshot and/or an outcome. Invalidate visible results when filters or
 tabs change. A changed inventory during paging requires a fresh search,
 not automatic retries or filtering a previously cached page.
+
+### Hand a reviewed recipe snapshot to terminal receipt search
+
+When both private surfaces are enabled, let the operator recheck a
+successful preview and copy exactly its snapshot into a fresh search.
+Reset the stale outcome and cursor, preserve the original workspace
+binding, and wait for a new Search action. Do not infer any freshness
+or authority from a matching prior receipt.

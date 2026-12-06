@@ -152,6 +152,19 @@ Navigation and F5 do not open the recipe. Changing tabs or pressing F5 clears
 the display and discards an in-flight result. A displayed fingerprint is
 review information, not approval or proof that the recipe ran.
 
+### Look up results from a recipe
+
+Start the cockpit with both `--test-recipe` and `--receipt-store`.
+After **Preview recipe**, choose **Use snapshot in receipt search**.
+The cockpit recomputes the snapshot and stops if the selected inputs
+have changed. If the preview still matches, it opens **Find receipts**
+with that exact snapshot and resets the old outcome filter.
+
+Press **Search** (or Enter) to actually read the saved receipts. The
+handoff itself reads no receipts, does not approve or run tests, and
+does not change the workspace. A matching saved result describes a
+prior run, not the current state of the workspace.
+
 ## Inspect saved workflow progress
 
 Opt into **Workflows** with the same local store used to create the graph and

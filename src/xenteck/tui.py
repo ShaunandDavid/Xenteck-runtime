@@ -383,7 +383,8 @@ class Cockpit(App[None]):
                         yield RepositoryPanel(self.repository, show_file_text=self.show_repository_text)
                 if self.test_recipe is not None:
                     with TabPane("Test recipe", id="recipe-tab"):
-                        yield RecipePreview(self.test_recipe, self.workspace, self.engine.workspace)
+                        yield RecipePreview(self.test_recipe, self.workspace, self.engine.workspace,
+                                            receipt_search=self._open_recipe_receipts if self.receipt_store else None)
                 if self.pty_history is not None:
                     with TabPane("Terminal history", id="pty-history-tab"):
                         yield PtyHistory(self.pty_history, self.workspace, self.engine.workspace)
@@ -596,6 +597,18 @@ class Cockpit(App[None]):
         panels = self.query(RecipePreview)
         if len(panels) == 1:
             panels.first(RecipePreview).clear_preview()
+
+    def _open_recipe_receipts(self, snapshot):
+        if isinstance(self.screen, (ApprovalScreen, SlashCommands)):
+            return False
+        tabs = self.query_one("#panels", TabbedContent)
+        if tabs.active != "recipe-tab":
+            return False
+        field = self.query_one(ReceiptSearch).load_recipe_snapshot(snapshot)
+        self.screen.set_focus(None)
+        tabs.active = "receipt-search-tab"
+        self.screen.set_focus(field)
+        return True
 
     def _clear_pty_history(self):
         for panel in self.query(PtyHistory):

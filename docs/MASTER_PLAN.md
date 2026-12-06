@@ -508,3 +508,7 @@ Preview and recheck an explicit selection of source files under one workspace an
 ### Search exact saved test outcomes in the terminal
 
 Provide explicit offline filtering by snapshot and outcome with stable private receipt pagination. Reject changed input before reusing a continuation. Preserve the separation between observation, approval and execution.
+
+### Hand a current recipe preview to saved-outcome search
+
+Explicitly revalidate one selected private recipe and workspace snapshot, then fill only the digest in the opt-in terminal receipt search. Refuse stale input or lost focus to another view. Search and execution stay separate actions.

@@ -216,6 +216,18 @@ class ReceiptSearch(VerticalScroll):
         self._message(self.GUIDE)
         self._sync()
 
+    def load_recipe_snapshot(self, snapshot):
+        """Carry a verified preview into a new manual search; do not read the store."""
+        if not re.fullmatch(r"[0-9a-f]{64}", snapshot):
+            raise ValueError("invalid recipe snapshot")
+        field = self.query_one("#receipt-search-snapshot", Input)
+        field.value = snapshot
+        self.query_one("#receipt-search-outcome", Select).value = ""
+        self._last_filters = (snapshot, None)
+        self.clear_page()
+        self._message("Recipe snapshot selected. Press Search to find saved outcomes, or choose an outcome first.")
+        return field
+
     @on(Input.Changed, "#receipt-search-snapshot")
     @on(Select.Changed, "#receipt-search-outcome")
     def change_filters(self):

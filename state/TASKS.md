@@ -547,3 +547,11 @@ multi-file preflight. Close the gap between the CLI receipt search and
 the terminal cockpit: explicit snapshot/outcome filtering and private
 pagination, with no replay or backend contact. Verify the real keyboard
 fixture in hosted CI; this does not close the independent release gate.
+
+### Open saved outcomes from a reviewed recipe
+
+Exact push 47660891493 passed all five hosted jobs and six actual
+terminal search cases. Bridge the recipe preview and receipt filter
+without asking the operator to retype a digest. Recheck the exact
+snapshot, reject stale input, and require a separate Search action.
+Verify the hosted keyboard witness.

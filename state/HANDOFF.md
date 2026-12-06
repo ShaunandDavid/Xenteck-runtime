@@ -508,3 +508,7 @@ Exact formatter correction 47655972079 passed all five jobs and real Docker form
 ### Search exact saved test outcomes in the terminal
 
 Exact push 47658168020 passed all five jobs; the hosted Docker fixture checked one three-file Python snapshot with actual Ruff and no source writes. Metadata/browser/restart: 15991397130/15991371302/15990439939. The new terminal search shares the offline CLI projection and exposes no execution controls. Verify the dedicated Textual witness.
+
+### Hand a current recipe preview to saved-outcome search
+
+Exact push 47660891493 passed all five jobs; dedicated Textual verified six private receipt-search cases. Metadata/browser/restart: 15993356388/15992388217/15992697030. Added recipe-to-receipt handoff with five keyboard controls; verify the actual hosted witness. No direct receipt read from the handoff.

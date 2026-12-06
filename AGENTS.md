@@ -356,3 +356,6 @@ permission to edit or proof that tests ran.
 Search receipts in the terminal only on explicit operator intent. Bind
 continuation to the selected private store and filters, discard results
 after navigation or refresh, and never turn a saved result into a run.
+
+Revalidate the exact recipe preview before filling a terminal receipt
+filter. Keep the handoff explicit and separate from searching or running.

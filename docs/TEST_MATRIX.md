@@ -1231,3 +1231,16 @@ inputs, unknowns, staleness and store/workspace replacement. Assert
 unchanged receipt bytes, modification times and task list; bootstrap,
 filter changes, refresh and tab changes never launch a search. The
 dedicated hosted step requires the actual Textual witness.
+
+**Hosted terminal saved outcomes:** exact push 47660891493 at
+`baa7817` passed all five jobs. Test job 146117918115 ran all six
+Textual cases and emitted the exact offline search witness. Retained
+Docker preflight, Chromium (13), native PostgreSQL and Compose passed.
+Metadata/browser/restart artifacts: 15993356388/15992388217/15992697030.
+
+**Terminal recipe handoff:** five generated-workspace tests cover
+keyboard transfer, explicit search against one matching and one
+unrelated receipt, changed source, navigating during revalidation,
+an open command dialog, and absence without an opt-in store. The positive case checks
+unchanged workspace and recipe bytes, receipt files and task audit.
+Hosted CI requires the real handoff witness in the terminal recipe step.

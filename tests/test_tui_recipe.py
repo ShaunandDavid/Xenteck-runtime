@@ -10,12 +10,13 @@ import unittest
 from unittest.mock import patch
 
 from xenteck.cli import build_runtime
+from xenteck.execution_receipt import ExecutionReceipt, search_receipts
 from xenteck.project_tests import ProjectTests
 from xenteck.test_recipe import preview_bound_recipe
 from xenteck.workspace import Workspace
 
 try:
-    from textual.widgets import Button, Input, Static, TabbedContent
+    from textual.widgets import Button, Input, Select, Static, TabbedContent
     from xenteck.recipe_panel import RecipePreview
     from xenteck.tui import Cockpit, SlashCommands
 except ImportError:
@@ -174,3 +175,136 @@ class TerminalRecipePreview(unittest.IsolatedAsyncioTestCase):
                 self.assertIsInstance(app.screen, SlashCommands)
                 guide = str(app.screen.query_one("#command-guide", Static).render())
                 self.assertIn("--test-recipe", guide)
+
+    def enable_receipt_search(self):
+        store = self.root / "receipt-store"
+        store.mkdir(mode=0o700)
+        self.app = Cockpit(self.ledger, self.engine, self.workspace,
+                           test_recipe=self.recipe, receipt_store=store)
+        return store
+
+    async def transfer(self, pilot, *, wait=True):
+        control = self.app.query_one("#recipe-to-receipts", Button)
+        self.assertFalse(control.disabled)
+        control.focus()
+        await pilot.pause()
+        await pilot.press("enter")
+        if wait:
+            await self.app.workers.wait_for_complete()
+        await pilot.pause()
+
+    async def test_keyboard_recipe_handoff_does_not_search_until_operator_submits(self):
+        store = self.enable_receipt_search()
+        expected = (await preview_bound_recipe(self.recipe, self.workspace, self.engine.workspace))["snapshot"]
+        for name, pin, state in (("exact-saved-run", expected, "passed"), ("unrelated-run", "b" * 64, "failed")):
+            receipt = ExecutionReceipt(store / name, self.workspace, pin)
+            receipt.observe("hidden test output")
+            receipt.finish(state)
+        before = self.snapshot()
+        rows = self.ledger.events(self.task)
+        receipts = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in store.glob("*/*.json")}
+        with (patch("xenteck.receipt_panel.search_receipts", wraps=search_receipts) as search,
+              patch("asyncio.create_subprocess_exec", side_effect=AssertionError("unexpected Docker or shell"))):
+            async with self.app.run_test(size=(108, 34)) as pilot:
+                await self.navigate(pilot, "/find-receipts")
+                self.app.query_one("#receipt-search-snapshot", Input).value = "b" * 64
+                self.app.query_one("#receipt-search-outcome", Select).value = "failed"
+                await self.navigate(pilot)
+                self.assertTrue(self.app.query_one("#recipe-to-receipts", Button).disabled)
+                await self.preview(pilot)
+                await self.transfer(pilot)
+                self.assertEqual(self.app.query_one("#panels", TabbedContent).active, "receipt-search-tab")
+                field = self.app.query_one("#receipt-search-snapshot", Input)
+                self.assertIs(self.app.focused, field)
+                self.assertEqual(field.value, expected)
+                self.assertEqual(self.app.query_one("#receipt-search-outcome", Select).value, "")
+                self.assertIn("Recipe snapshot selected", self.text("#receipt-search-message"))
+                self.assertEqual(self.text("#receipt-search-result"), "")
+                search.assert_not_called()
+                await pilot.press("enter")
+                await self.app.workers.wait_for_complete()
+                await pilot.pause()
+                search.assert_called_once()
+                self.assertIn("exact-saved-run • Passed", self.text("#receipt-search-result"))
+                self.assertNotIn("unrelated-run", self.text("#receipt-search-result"))
+                self.assertNotIn("hidden test output", self.text("#receipt-search-result"))
+        self.assertEqual(before, self.snapshot())
+        self.assertEqual(rows, self.ledger.events(self.task))
+        self.assertEqual(receipts, {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in store.glob("*/*.json")})
+        print("Real Textual carried one rechecked recipe snapshot into an explicit offline receipt search")
+
+    async def test_changed_source_never_copies_old_recipe_snapshot(self):
+        self.enable_receipt_search()
+        async with self.app.run_test(size=(108, 34)) as pilot:
+            await self.navigate(pilot)
+            await self.preview(pilot)
+            self.source.write_text("selected_value = 2\n")
+            await self.transfer(pilot)
+            self.assertEqual(self.app.query_one("#panels", TabbedContent).active, "recipe-tab")
+            self.assertIn("Inputs changed", self.text("#recipe-message"))
+            self.assertTrue(self.app.query_one("#recipe-to-receipts", Button).disabled)
+            self.assertEqual(self.text("#recipe-result"), "")
+            self.assertEqual(self.app.query_one("#receipt-search-snapshot", Input).value, "")
+
+    async def test_late_recipe_handoff_cannot_navigate_or_fill_a_different_tab(self):
+        self.enable_receipt_search()
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def delayed(*args):
+            summary = await preview_bound_recipe(*args)
+            started.set()
+            await release.wait()
+            return summary
+
+        async with self.app.run_test(size=(108, 34)) as pilot:
+            await self.navigate(pilot)
+            await self.preview(pilot)
+            with patch("xenteck.recipe_panel.preview_bound_recipe", side_effect=delayed):
+                await self.transfer(pilot, wait=False)
+                try:
+                    async with asyncio.timeout(5):
+                        await started.wait()
+                    await self.navigate(pilot, "/task")
+                finally:
+                    release.set()
+                await self.app.workers.wait_for_complete()
+                await pilot.pause()
+                self.assertEqual(self.app.query_one("#panels", TabbedContent).active, "task-tab")
+                self.assertEqual(self.app.query_one("#receipt-search-snapshot", Input).value, "")
+
+    async def test_recipe_only_has_no_receipt_handoff(self):
+        async with self.app.run_test(size=(108, 34)) as pilot:
+            await self.navigate(pilot)
+            await self.preview(pilot)
+            self.assertFalse(self.app.query("#recipe-to-receipts"))
+
+    async def test_recipe_handoff_cannot_interrupt_open_command_dialog(self):
+        self.enable_receipt_search()
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def delayed(*args):
+            summary = await preview_bound_recipe(*args)
+            started.set()
+            await release.wait()
+            return summary
+
+        async with self.app.run_test(size=(108, 34)) as pilot:
+            await self.navigate(pilot)
+            await self.preview(pilot)
+            with patch("xenteck.recipe_panel.preview_bound_recipe", side_effect=delayed):
+                await self.transfer(pilot, wait=False)
+                try:
+                    async with asyncio.timeout(5):
+                        await started.wait()
+                    await pilot.press("f2")
+                    await pilot.pause()
+                    self.assertIsInstance(self.app.screen, SlashCommands)
+                finally:
+                    release.set()
+                await self.app.workers.wait_for_complete()
+                self.assertIsInstance(self.app.screen, SlashCommands)
+                await pilot.press("escape")
+                await pilot.pause()
+                self.assertEqual(self.app.query_one("#panels", TabbedContent).active, "recipe-tab")
+                self.assertIn("handoff cancelled", self.text("#recipe-message"))
+                self.assertEqual(self.app.query_one("#receipt-search-snapshot", Input).value, "")

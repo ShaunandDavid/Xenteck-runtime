@@ -787,3 +787,11 @@ before opening must not expose the new directory. Discard stale UI
 results on view or filter changes. Unknown entries are not attributed to
 a snapshot. Do not display raw logs, run IDs or backend bindings, and do
 not authorize actions from saved receipts.
+
+### Recipe-to-search handoff
+
+The opt-in handoff checks the original private recipe and workspace
+again before moving only the exact snapshot digest into the local
+search field. A changed input, refresh or navigation invalidates the
+transfer. Filling the filter does not open a receipt, call Docker or
+grant test approval.
