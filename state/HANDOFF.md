@@ -660,3 +660,7 @@ Hosted browser artifact run 47753216280 passed all five jobs, including the four
 ### Verify saved Bash recipes against actual Docker
 
 Hosted run 47755808000 passed all five jobs; actual offline Node package closure and cleanup passed. Exact metadata, browser and restart artifacts: 16032702312/16031792245/16032776272. Saved Bash recipes rebind current selected bytes and can publish and reopen a private redacted completed receipt. Require the new native Bash witness for stream output, nonzero completion, deadline without receipt, and independent cleanup.
+
+### Verify the named Vercel fixture on hosted loopback
+
+Hosted run 47758312095 passed all five jobs with actual saved Bash recipe receipts and deadline cleanup. Exact metadata, browser and restart artifacts: 16032698567/16032852728/16032444155. A named local Vercel fixture now correlates a pinned synthetic team/project/deployment and reports only bounded state; verify both real loopback peers and retain generic OpenAPI and profile transfer checks. No provider calls were made.

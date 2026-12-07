@@ -505,3 +505,9 @@ permissions. Always recapture current script and input bytes before
 checking the composite recipe-run pin. Publish optional receipts only
 after actual exit and container removal; preserve unknown outcomes and
 never store raw output, overwrite a receipt or infer replay authority.
+
+Vercel fixture profiles are synthetic only. Bind one literal loopback
+origin and exact selected team, project and deployment together. Only
+the explicit reviewed GET may contact the peer. Correlate the response,
+omit raw metadata, and never resolve credentials, follow URLs or report
+fixture observation as live deployment or reachability evidence.

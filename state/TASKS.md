@@ -852,3 +852,11 @@ closure and cleanup. Bash now saves a reusable exact input selection
 and, optionally, a redacted completed receipt after verified removal.
 Require the new hosted witness; the existing policy and direct job path
 stay the same.
+
+### Prove one named simulated deployment adapter
+
+Saved Bash recipe CI 47758312095 passed all five jobs with exact
+receipt and no-deadline-receipt witnesses. Added an enrolled Vercel
+fixture for one exact read-only deployment observation. Require
+native hosted loopback verification; no cloud credentials, external
+delivery, provisioning or provider mutations are enabled.

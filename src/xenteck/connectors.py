@@ -10,6 +10,7 @@ import re
 import stat
 
 from . import openapi_connector as openapi
+from . import vercel_fixture
 from .private_artifact import publish
 from .search import FixtureSearch, SearchUnavailable, SearxngSearch, search
 
@@ -18,7 +19,8 @@ _MCP_ENDPOINT = re.compile(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})/mcp")
 _TOKEN_ENV = re.compile(r"XENTECK_MCP_[A-Z][A-Z0-9_]{0,39}")
 _LIMIT = 8192
 _INVENTORY_ENTRIES = 256
-_EXTRA = {"fixture-search": (), "searxng": ("httpx",), "mcp-reference": ("httpx", "mcp"), "openapi-read": ("httpx",)}
+_EXTRA = {"fixture-search": (), "searxng": ("httpx",), "mcp-reference": ("httpx", "mcp"), "openapi-read": ("httpx",),
+          "vercel-fixture": ("httpx",)}
 
 
 class ConnectorUnavailable(RuntimeError):
@@ -30,6 +32,9 @@ def profile(body):
         raise ValueError("invalid connector profile version")
     kind = body.get("kind")
     keys = {"version", "kind"}
+    if kind == "vercel-fixture":
+        vercel_fixture.validate(body)
+        return body
     if kind == "fixture-search" and set(body) == keys:
         return body
     if kind == "searxng" and set(body) == keys | {"origin"} and isinstance(body["origin"], str):
@@ -97,7 +102,7 @@ def _read_profile(fd, *, expected=None):
     if len(data) > _LIMIT:
         raise ValueError("connector file exceeds its byte limit")
     try:
-        return profile(json.loads(data))
+        return profile(openapi._read_json(data))
     except (ValueError, RecursionError):
         raise ValueError("invalid stored connector profile") from None
 
@@ -176,6 +181,9 @@ def _status(name, body):
     if kind == "openapi-read":
         result.update(operation=body["operation"], catalog_sha256=body["catalog_sha256"],
                       route=body["route"], method="GET")
+    if kind == "vercel-fixture":
+        result.update(profile_sha256=vercel_fixture.fingerprint(body), simulated=True,
+                      operation="deployment_observe", method="GET")
     if kind == "mcp-reference":
         result["allowed"] = {key: sorted(body[key]) for key in ("resources", "prompts")}
         result["credential_env"] = body["credential_env"]
@@ -222,6 +230,12 @@ async def _mcp(body, args):
 
 async def _operate(body, args):
     kind = body["kind"]
+    if kind == "vercel-fixture":
+        if args.action != "deployment-observe":
+            raise ValueError("use deployment-observe with the exact reviewed Vercel fixture profile digest")
+        return await vercel_fixture.observe(body, args.expect)
+    if args.action == "deployment-observe":
+        raise ValueError("choose a vercel-fixture connector profile")
     if kind == "openapi-read":
         if args.action != "openapi-get":
             raise ValueError("use openapi-get with the reviewed catalog and explicit query")
@@ -268,6 +282,14 @@ def main(argv=None):
     local.add_argument("operation")
     local.add_argument("catalog")
     local.add_argument("--expect", required=True, help="Reviewed catalog SHA-256")
+    vercel = variants.add_parser("vercel-fixture", help="Enroll one simulated Vercel deployment")
+    vercel.add_argument("origin")
+    vercel.add_argument("--team", required=True)
+    vercel.add_argument("--project", required=True)
+    vercel.add_argument("--deployment", required=True)
+    deployment_observe = sub.add_parser("deployment-observe", help="Observe one exactly reviewed local deployment fixture")
+    deployment_observe.add_argument("name")
+    deployment_observe.add_argument("--expect", required=True, help="Exact profile SHA-256 from offline status")
     preview = sub.add_parser("openapi-preview", help="Validate catalog and show one operation without HTTP")
     preview.add_argument("origin")
     preview.add_argument("operation")
@@ -322,6 +344,8 @@ def main(argv=None):
             elif args.kind == "openapi-read":
                 checked = openapi.catalog(args.catalog, args.origin, args.operation, expected=args.expect)
                 body.update({key: checked[key] for key in ("origin", "operation", "catalog_sha256", "route")})
+            elif args.kind == "vercel-fixture":
+                body.update(origin=args.origin, team=args.team, project=args.project, deployment=args.deployment)
             elif args.kind == "mcp-reference":
                 body.update(endpoint=args.endpoint, resources=args.resource, prompts=args.prompt,
                             credential_env=args.credential_env)

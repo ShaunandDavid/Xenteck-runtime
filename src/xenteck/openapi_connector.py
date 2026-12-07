@@ -250,13 +250,14 @@ def arguments(raw, reviewed):
     return query
 
 
-async def fetch(reviewed, query, *, _transport=None):
-    binding(reviewed["origin"], reviewed["operation"], reviewed["catalog_sha256"], reviewed["route"])
+async def _loopback_json(origin, route, query, *, _transport=None):
+    """Fixed GET transport shared by explicit operator-reviewed local adapters."""
+    binding(origin, "localJson", None, route)
     import httpx
     try:
         async with asyncio.timeout(5), httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=4.0,
                                                          transport=_transport) as client:
-            async with client.stream("GET", reviewed["origin"] + reviewed["route"], params=query,
+            async with client.stream("GET", origin + route, params=query,
                                      headers={"Accept": "application/json", "Accept-Encoding": "identity"}) as response:
                 if (response.status_code != 200
                         or response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json"
@@ -281,6 +282,12 @@ async def fetch(reviewed, query, *, _transport=None):
         json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
     except (httpx.HTTPError, TimeoutError, ValueError, RecursionError, UnicodeError):
         raise OpenAPIUnavailable("local operation failed or returned malformed JSON") from None
+    return data
+
+
+async def fetch(reviewed, query, *, _transport=None):
+    binding(reviewed["origin"], reviewed["operation"], reviewed["catalog_sha256"], reviewed["route"])
+    data = await _loopback_json(reviewed["origin"], reviewed["route"], query, _transport=_transport)
     contract = reviewed.get("response_contract")
     if contract is not None and not _matches_response(data, contract):
         raise OpenAPIUnavailable("local response does not match the reviewed response contract")

@@ -1262,3 +1262,11 @@ keep the existing standalone Bash pin unchanged. Add an optional
 write-once redacted exit receipt only after the existing Docker lifecycle
 confirms removal. A failed receipt publication does not undo the run
 or grant permission to retry it.
+
+### Correlate a simulated deployment before exposing status
+
+Reuse the existing bounded anonymous transport under a distinct named
+Vercel fixture profile. Require a fresh profile pin for one deployment
+GET and correlate the fixture response's three synthetic identifiers.
+Return only normalized state and target. Do not equate fixture readiness
+with application reachability or use it to authorize a deployment.

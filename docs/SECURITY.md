@@ -1103,3 +1103,12 @@ checks the exact previously observed digest, not signer identity or
 live backend status. Only the completed process and removal can produce
 a receipt; unfinished work is not replayed. The native container policy
 does not change.
+
+### Named simulated deployment inspection
+
+Only an exact operator-selected, locally enrolled Vercel fixture profile
+can make the fixed anonymous GET. The transport has no environment
+proxy, redirects, credentials or request body. It enforces bounded JSON;
+the adapter refuses crossed identities and applies a closed projection.
+The synthetic peer may still lie, so its result is untrusted and no
+status or profile digest grants mutation or live cloud access.

@@ -1625,3 +1625,16 @@ layer count before requiring the complete real Bash witness.
   evidence, and exact receipt hash reopen. Native Docker CI now checks
   success and streamed output, a separately reviewed exit 7, a deadline
   with no receipt, and independent removal.
+
+### Hosted Bash recipe receipts and simulated deployment status
+
+- Hosted [47758312095](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47758312095)
+  passed all five jobs. Sandbox job 146426640209 ran six Bash recipe
+  tests and the actual Docker stream, independent receipt reopen,
+  nonzero exit, deadline and removal witness. Exact metadata/browser/
+  restart artifacts: 16032698567/16032852728/16032444155.
+- Local synthetic Vercel tests exercise offline transfer and pin
+  review, real anonymous scoped GETs, response drift, redirects,
+  malformed and over-limit responses, redaction, and the bundled peer's
+  refusal of POST. Hosted fixture verification is pending. Neither
+  socket contacts the provider.

@@ -288,3 +288,11 @@ this fixture generates and selects Ed25519 keys only. See the
 for the test peer's API. No system SSH configuration or daemon is changed.
 This validates a local SSH contract, not production human authentication,
 a vault, a remote shell or any DigitalOcean deployment.
+
+## Inspect a named simulated Vercel deployment
+
+The [local Vercel fixture](CONNECTORS.md#observe-one-simulated-vercel-deployment)
+runs the named enrollment-to-observation flow on a private loopback
+socket with a pinned synthetic team, project and deployment. It reports
+only a bounded status projection. It does not inspect any live deployment,
+prove application health or act on a cloud account.

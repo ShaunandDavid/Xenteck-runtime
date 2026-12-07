@@ -660,3 +660,7 @@ Operator Node tests can stage the exact declared local closure from independentl
 ### Saved Bash jobs with private completion evidence
 
 Keep reusable operator selections separate from authority and record an optional redacted receipt only after a recognized process exit and verified cleanup. Do not store raw output or infer replay permission. Interactive sessions, unattended execution and production Vault acceptance remain distinct requirements.
+
+### Named simulated Vercel deployment inspection
+
+Add the read-only operator profile and bundled loopback fixture for one exactly scoped deployment. Preserve separate acceptance gates for live provider identity, credentials, logs, provisioning, mutations and production Vault.

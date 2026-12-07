@@ -708,3 +708,16 @@ not infer real-world effects or grant retry authority.
   a completed redacted receipt offline. Wrong workspace, changed
   descriptor, prior pin, deadline and competing receipt are distinct.
   Native Docker confirmation of the new recipe/receipt loop is pending.
+
+### Simulated Vercel deployment inspection
+
+- **Integration-tested in hosted run 47758312095:** all five jobs passed.
+  Native Docker ran six saved Bash recipe tests with exact receipt
+  reopen, separate nonzero completion, deadline without receipt and
+  independent cleanup. The original direct Bash and Node closure,
+  browser artifact, Python, Git, Compose and PostgreSQL remained green.
+- **Integration-tested locally against synthetic services:** one named
+  private Vercel fixture profile yields a redacted read-only deployment
+  result over real loopback HTTP. The selected tenant/project/deployment
+  triplet must match. No provider endpoint, account credentials, active
+  health probe, logs or deployment operations are integrated.

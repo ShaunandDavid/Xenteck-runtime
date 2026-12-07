@@ -181,3 +181,39 @@ environment and a fresh temporary working directory, and keeps the tool off
 the model, API and scheduler. It is a contributor exercise, **not** an OS
 sandbox, generic installer or runner for untrusted connectors. Don't replace
 the fixture with downloaded code or give it live credentials.
+
+## Observe one simulated Vercel deployment
+
+Use the bundled read-only fixture, not a Vercel account. In one terminal
+from the checkout:
+
+```sh
+python -m scripts.vercel_fixture_service --port 8879 --state READY
+```
+
+In a second terminal, enroll its synthetic team, project and deployment.
+Use the `search` optional dependency for the existing HTTP transport.
+
+```sh
+xenteck connectors --store "$private/profiles" enroll storefront vercel-fixture \
+  http://127.0.0.1:8879 --team team_fixture_alpha \
+  --project prj_fixture_store --deployment dpl_fixture_revone
+xenteck connectors --store "$private/profiles" status storefront
+xenteck connectors --store "$private/profiles" deployment-observe storefront --expect "$REVIEWED_PROFILE_SHA256"
+```
+
+Enrollment, inventory, status and profile transfer do not connect to the
+fixture. Take the expected `profile_sha256` from offline status after
+reviewing the selection. The only network action is the explicit observe
+command: one anonymous literal-loopback GET to one fixed deployment ID
+with the enrolled team query. It borrows Vercel's [deployment lookup URL
+shape](https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url)
+and a small state/target vocabulary. The mock also supplies synthetic
+team and project IDs to verify response correlation. This is **not** the
+authenticated Vercel API or validation of its full response schema.
+
+The result omits deployment URLs, build logs, errors, account identifiers
+and response bodies. A reported state such as `ready` says nothing about
+whether an app is reachable. Redirects, proxies, tokens, public hosts,
+unrecognized scopes and mutations are refused. No live Vercel access,
+provisioning or connector tools are enabled.
