@@ -583,3 +583,6 @@ Do not relay browser requests, run page scripts, or return surrounding HTML.
 
 Treat imported Git patches as data. Read exact selected baselines, reject
 fuzzy or unsupported hunks, and produce only a private review artifact.
+
+Terminal patch review must be opt-in and read-only. Reverify every
+explicit page and discard private results after a focus or view change.

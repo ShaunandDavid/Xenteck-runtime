@@ -1255,3 +1255,8 @@ Patch intake reads only exact operator-selected committed, indexed, and
 working files and a pinned private patch. The patch cannot select new
 paths or execute a program. Intake publishes one private, no-overwrite
 review, never a Git or source change. Review hashes do not grant authority.
+
+The opt-in terminal patch view rechecks the private exact bundle and all
+selected clean baseline files for each explicit page. It renders escaped
+text only for the chosen change and drops it on blur, reload or tab/task
+change. It exposes no approval, apply, file write, or Git mutation control.

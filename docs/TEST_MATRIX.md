@@ -1831,3 +1831,10 @@ separate `git apply --index` oracle on disposable data. Check multi-hunk
 context, line endings, missing final LF, no source/index change, stale
 input and selected baselines, bad offsets/blob pins, protected file
 shape, unsafe links, and no-overwrite publication.
+
+### Explicit terminal pages of a private patch review
+
+Four real Textual/Git cases exercise explicit metadata-only verification,
+one selected diff with escaped text and bounded paging, stale bytes,
+another baseline file drifting, stale in-flight result suppression,
+default absence, and unchanged Git and task state.

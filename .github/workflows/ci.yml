@@ -398,6 +398,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_patch_import.py -v | tee "$scratch/patch-import.log"
           grep -Fqx 'Real Git CLI verified the exact multi-file patch review and materialization without changing the source' "$scratch/patch-import.log"
+      - name: Page one exact Git patch review in the terminal cockpit
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_patch_review.py -v | tee "$scratch/terminal-patch.log"
+          grep -Fqx 'Real Textual opened only explicitly selected pages of an exact Git patch review without changing Git or tasks' "$scratch/terminal-patch.log"
       - name: Admit and reopen one exact scope-free candidate DAG
         run: |
           set -euo pipefail

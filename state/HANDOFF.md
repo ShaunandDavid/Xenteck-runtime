@@ -720,3 +720,7 @@ Hosted 47809888497 passed all five checks; the workflow intake witness reported 
 ### Qualify exact multi-file Git patch intake
 
 Hosted 47812553161 passed all five jobs, including both real Chromium field checks without skips. New patch intake verifies exact hunks and writes only a private review; real local Git verifies the materialized result separately. Confirm the hosted four-case Git witness.
+
+### Qualify exact terminal patch pages
+
+Hosted 47817584270 passed all five jobs including real Git reconciliation of the multi-file patch. The terminal cockpit can now reopen a pinned review into metadata and one selected diff page at a time. Verify four actual Textual/Git cases and their exact marker in the draft run.

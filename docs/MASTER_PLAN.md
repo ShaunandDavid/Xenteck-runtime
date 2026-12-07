@@ -720,3 +720,7 @@ Read a bounded exact HTML response on trusted literal loopback. Return only call
 ### Import exact multi-file text changes into private review
 
 Admit a closed Git diff format bound to exact patch bytes and selected clean tracked files. Produce an ordinary canonical review for separate materialization; never modify the original Git checkout or index.
+
+### Inspect exact patch reviews in the terminal
+
+Add an opt-in view for one private canonical review in the original trusted checkout. Separate changed-file metadata from explicitly requested escaped pages. Every page re-verifies its binding and cannot grant apply or review authority.

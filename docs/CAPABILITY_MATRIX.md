@@ -794,3 +794,8 @@ not infer real-world effects or grant retry authority.
   commands import, verify, and materialize a reviewed tracked-file diff.
   A real Git oracle matches the exact result; original HEAD, index,
   and source files remain unchanged. No live branch apply.
+
+- **Integration-tested terminal review of a multi-file patch:** real
+  Textual and local Git enumerate reviewed changed paths, then verify
+  and page an explicitly selected escaped diff. No automatic reads,
+  patch application, Git mutation, or task approval.

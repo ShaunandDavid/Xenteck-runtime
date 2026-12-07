@@ -20,6 +20,7 @@ from .bash_transcript_panel import BashTranscriptPanel, TranscriptSelection
 from .cli import build_runtime, status
 from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
+from .patch_panel import PatchPanel
 from .pending_panel import PendingReviewPanel, pending_observer
 from .python_dependencies import dependency_walk
 from .python_navigation import python_importers
@@ -28,6 +29,7 @@ from .recipe_panel import RecipePreview
 from .pty_panel import PtyHistory
 from .repository import Repository
 from .repository_panel import RepositoryPanel
+from .review_view import ReviewSelection
 from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
 from .tool_activity import activity_text
@@ -89,7 +91,7 @@ _COMMAND_TABS = {
     "/history": "history-tab", "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
     "/repo": "repository-tab", "/test-recipe": "recipe-tab", "/pty-history": "pty-history-tab",
     "/find-receipts": "receipt-search-tab", "/worktree": "worktree-tab",
-    "/bash-transcript": "bash-transcript-tab",
+    "/bash-transcript": "bash-transcript-tab", "/patch-review": "patch-tab",
 }
 _PANE_INPUTS = {
     "/history": "#history-prefix", "/source": "#import-module",
@@ -399,7 +401,7 @@ class Cockpit(App[None]):
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
                  receipt_store=None, observe_workflow=None, observe_pending=None, repository=None,
                  test_recipe=None, show_repository_text=False, pty_history=None, observe_handoff=None,
-                 show_worktree_review=False, bash_transcript=None):
+                 show_worktree_review=False, bash_transcript=None, patch_review=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
@@ -414,6 +416,9 @@ class Cockpit(App[None]):
             raise ValueError("Committed text preview requires the Repository view")
         if show_worktree_review and repository is None:
             raise ValueError("Worktree review requires the Repository view")
+        if patch_review is not None and repository is None:
+            raise ValueError("Patch review requires the original trusted checkout")
+        self.patch_review = patch_review
         self.repository = repository
         self.show_worktree_review = show_worktree_review
         self.show_repository_text = show_repository_text
@@ -483,6 +488,9 @@ class Cockpit(App[None]):
                 if self.pty_history is not None:
                     with TabPane("Terminal history", id="pty-history-tab"):
                         yield PtyHistory(self.pty_history, self.workspace, self.engine.workspace)
+                if self.patch_review is not None:
+                    with TabPane("Patch review", id="patch-tab"):
+                        yield PatchPanel(self.repository, self.patch_review)
                 if self.bash_transcript is not None:
                     with TabPane("Bash transcript", id="bash-transcript-tab"):
                         yield BashTranscriptPanel(self.bash_transcript, self.workspace, self.engine.workspace)
@@ -584,7 +592,7 @@ class Cockpit(App[None]):
 
     @on(Select.Changed, "#tasks")
     def select_task(self, event):
-        self._clear_bash_transcript()
+        self._clear_private_pages()
         if isinstance(event.value, str):
             self.selected = event.value
             try:
@@ -658,7 +666,7 @@ class Cockpit(App[None]):
                     diff = await self._preview(pending)
                     self._clear_source_trace()
                     self._clear_worktree_review()
-                    self._clear_bash_transcript()
+                    self._clear_private_pages()
                     self.push_screen(ApprovalScreen(task, pending, diff, LIVE_REVIEW_SCOPE in json.loads(row["scopes"])),
                                      lambda choice: self._commit_review(task, pending["operation"], choice))
                     return
@@ -738,13 +746,15 @@ class Cockpit(App[None]):
         self.screen.set_focus(field)
         return True
 
-    def _clear_bash_transcript(self):
+    def _clear_private_pages(self):
         for panel in self.query(BashTranscriptPanel):
             panel.clear_page()
+        for panel in self.query(PatchPanel):
+            panel.clear_review()
 
     @on(events.AppBlur)
-    def _hide_transcript_on_app_blur(self):
-        self._clear_bash_transcript()
+    def _hide_private_pages_on_app_blur(self):
+        self._clear_private_pages()
 
     def _clear_pty_history(self):
         for panel in self.query(PtyHistory):
@@ -775,7 +785,7 @@ class Cockpit(App[None]):
     def on_operator_tab(self, event):
         self._clear_recipe()
         self._clear_pty_history()
-        self._clear_bash_transcript()
+        self._clear_private_pages()
         self._clear_repository_text()
         if event.pane.id != "worktree-tab":
             self._clear_worktree_review()
@@ -798,7 +808,7 @@ class Cockpit(App[None]):
         self._clear_source_trace()
         self._clear_pending_observation()
         self._clear_worktree_review()
-        self._clear_bash_transcript()
+        self._clear_private_pages()
         self.push_screen(SlashCommands(tabs | set(_COMMAND_FOCUS)), self._navigate_command)
 
     def _navigate_command(self, command):
@@ -831,7 +841,7 @@ class Cockpit(App[None]):
                 self._notice("Review is focused. Press Enter to open it; no decision has been recorded.")
 
     def action_reload_view(self):
-        self._clear_bash_transcript()
+        self._clear_private_pages()
         self.refresh_views()
         if not isinstance(self.screen, (ApprovalScreen, SlashCommands)):
             panels = self.query("#panels")
@@ -886,7 +896,11 @@ def main(argv=None):
     parser.add_argument("--pty-history", help="Opt into one absolute private Bash rehearsal history directory")
     parser.add_argument("--bash-transcript", nargs=4, metavar=("RECEIPT", "CAPTURE", "RECEIPT_SHA", "CAPTURE_SHA"),
                         help="Opt into one exact private completed Bash transcript")
+    parser.add_argument("--patch-review", nargs=2, metavar=("PRIVATE_REVIEW_JSON", "REVIEW_SHA"),
+                        help="Opt into one exact private Git review in the original checkout")
     args = parser.parse_args(argv)
+    if args.patch_review and not args.show_repository:
+        parser.error("--patch-review requires --show-repository")
     if args.show_repository_text and not args.show_repository:
         parser.error("--show-repository-text requires --show-repository")
     if args.show_worktree_review and not args.show_repository:
@@ -894,6 +908,7 @@ def main(argv=None):
     if args.show_workflow_handoff and args.workflow_root is None:
         parser.error("--show-workflow-handoff requires --workflow-root and an existing local store")
     try:
+        patch_review = ReviewSelection(*args.patch_review) if args.patch_review else None
         transcript = TranscriptSelection(*args.bash_transcript) if args.bash_transcript is not None else None
         workspace = Workspace(args.workspace)
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
@@ -919,7 +934,7 @@ def main(argv=None):
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
                 test_recipe=args.test_recipe, show_repository_text=args.show_repository_text,
                 pty_history=args.pty_history, observe_handoff=inspect_handoff,
-                show_worktree_review=args.show_worktree_review, bash_transcript=transcript).run()
+                show_worktree_review=args.show_worktree_review, bash_transcript=transcript, patch_review=patch_review).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

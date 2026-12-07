@@ -1385,3 +1385,10 @@ Implement a bounded tracked-file-only Git text parser for patch intake.
 Verify hunk positions, context, removed bytes and any supplied Git blob
 IDs against the trusted selected checkout. Publish the existing canonical
 review format rather than introducing a second apply mechanism.
+
+### Separate terminal patch metadata from diff pages
+
+Use the original trusted local checkout and the existing canonical review
+verification. The cockpit lists changed paths only on explicit request.
+A second action re-verifies and shows a bounded escaped diff page for
+one selected path without enabling patch application or task approvals.

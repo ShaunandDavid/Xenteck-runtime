@@ -978,3 +978,7 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Verify exact pinned Chromium field extraction in hosted CI 47812553161.
 - [x] Import selected exact Git text patches as private canonical review bundles.
 - [ ] Verify the exact hosted independent Git patch witness.
+
+- [x] Verify exact multi-file patch intake in hosted CI 47817584270.
+- [x] Page explicitly selected patch reviews in the terminal without writes.
+- [ ] Verify the exact hosted terminal patch review witness.

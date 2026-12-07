@@ -367,3 +367,6 @@ fields and never runs the page's scripts.
 [Import a pinned multi-file Git text patch](docs/REPOSITORY.md#import-a-reviewed-git-text-patch)
 as a private review. Verify and materialize it separately without changing
 the original checkout.
+
+[Page an exact patch review in the terminal cockpit](docs/TERMINAL.md#page-one-exact-private-git-patch-review)
+with an explicit file selection and no apply or approval action.

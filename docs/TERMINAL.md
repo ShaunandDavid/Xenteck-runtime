@@ -283,3 +283,27 @@ back to an older page.
 This is a local viewer, not a terminal attachment. Keep the saved files
 and your terminal private. It cannot rerun a recipe, access a process, or
 send output to the ledger, audit, model, or web console.
+
+## Page one exact private Git patch review
+
+Open a private canonical review from [patch import](REPOSITORY.md#import-a-reviewed-git-text-patch)
+or bundle export in its trusted original checkout:
+
+```sh
+xenteck-tui --workspace /trusted/checkout --db /private/state.sqlite \
+  --show-repository --patch-review /private/reviews/imported.json "$REVIEW_SHA256"
+```
+
+Press **F2** and choose `/patch-review`. **Verify review** rechecks the
+bundle, original HEAD, index and selected files, then lists only the
+changed paths. Choosing a path does not read a page. Press **Read first**,
+**Next** or **Previous** to deliberately recheck and show one bounded
+escaped diff page for the selected path. No candidate body, other diff,
+or file content appears automatically. Moving focus out of the pane,
+leaving the tab, switching tasks, or refreshing clears review state.
+An old response cannot restore it after clearing.
+
+The pane invokes local Git for explicit verification, not mutations.
+It cannot run a task or apply or approve a patch. Review text is private
+and untrusted. If either the bundle or a selected baseline changes,
+reopen with a fresh review instead of relying on the old page.
