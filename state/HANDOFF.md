@@ -736,3 +736,7 @@ Hosted 47825742663 passed all five jobs, including five read-only startup doctor
 ### Verify the exact selected handoff witness
 
 Hosted 47829891950 passed all five jobs, including exact loopback simulated Railway deployment status and redacted log paging. Reopen the new private SQLite handoff through distinct CLI processes and confirm the exact dedicated witness. PostgreSQL and other interfaces do not yet have this handoff path.
+
+### Verify the one-shot Bash fixture continuation
+
+Hosted 47835298701 passed all five, including four dedicated task-handoff checks. The new Bash fixture continuation is one fixed one-use request confined to a private local directory, not a Docker handle or restartable shell. Verify the dedicated real Docker marker and preservation of previous PTY witnesses.

@@ -1417,3 +1417,13 @@ observation, including also hidden revision and queue timing anchors,
 not the underlying event stream. Avoid importing a handoff, persisting
 a session file, or attaching one to an agent. PostgreSQL, terminal and
 web surfaces are not part of this CLI path.
+
+### Keep the existing PTY owner during a one-shot client handoff
+
+The second local process can submit one fixed action, not a general
+terminal connection. The mailbox pins the fresh private directory
+and deadline; the original process keeps its exact Bash terminal and
+validates the same Docker identity again before sending its second
+generated record. No claim of recovery after the owner exits. Keep
+generic attach, arbitrary input, network routing, and credentials out
+of this fixture.

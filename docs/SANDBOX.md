@@ -437,6 +437,38 @@ prove the session completed. A changed socket, replacement, malformed result
 or failed query returns `unknown`. The observation file does not confer Docker
 access. No attach, signal, command or live remote support is added.
 
+### Continue one fixed Bash turn from another local client
+
+The operator process keeps ownership of the attached PTY and holds
+one fixed two-turn Bash session open after its first acknowledgement.
+Use the same trusted, preloaded digest-pinned Python image as the
+other rehearsals and a fresh directory under an existing private
+operator folder:
+
+```sh
+python -m xenteck.pty_rehearsal --image PINNED_IMAGE \
+  --handoff-directory /absolute/private/new-handoff
+```
+
+When it prints `waiting_for_fixture_continuation`, copy the
+`continuation_sha256` to a second local terminal. Submit within
+the reported 26-second window:
+
+```sh
+python -m xenteck.pty_rehearsal --continue-turn /absolute/private/new-handoff \
+  --expect CONTINUATION_SHA256
+```
+
+The second client only submits one fixed request. It cannot start,
+attach to, signal, or send commands to Docker. A submission is not a
+successful outcome; check the original process for
+`continuation_consumed` and `container_removed`. The owner rechecks
+the same container before its second generated record and refuses
+stale, conflicting, or expired continuations. The original process
+must remain up; this is not session reattachment or recovery after a
+crash. Keep the generated directory and pin private and use a new
+directory for each run.
+
 ### Reopen private Bash fixture history offline
 
 Use the same fixture with `--evidence-directory /private-parent/new-run`.

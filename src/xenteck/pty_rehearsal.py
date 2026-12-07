@@ -17,6 +17,7 @@ from uuid import uuid4
 from .execution_receipt import _private_dir, _read, _write, socket_identity
 from .project_tests import ProjectTests
 from .pty_evidence import LifecycleEvidence, read_evidence
+from .pty_handoff import Continuation, WINDOW, submit
 from .sandbox import SandboxUnavailable
 
 _LIMIT = 4_096
@@ -422,10 +423,10 @@ class _Pair:
 
 
 async def _rehearse(base, socket, endpoint, image, image_id, scenario, observation_dir=None, evidence=None,
-                    *, pair=None, slot=""):
+                    *, pair=None, slot="", handoff=None, announce=None):
     name = "xenteck-pty-" + uuid4().hex
     identity = None
-    pair_verified = False
+    container_verified = False
     states = []
     background = scenario in _BACKGROUND_CASES
 
@@ -440,18 +441,26 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
         if evidence is not None:
             evidence.observed(state)
 
-    async def overlap(state):
+    async def verify_running(state):
         code, raw = await call("inspect", "--type=container", identity)
         if code:
-            raise SandboxUnavailable("paired PTY was not inspectable at the barrier")
+            raise SandboxUnavailable("fixture PTY was not inspectable at the barrier")
         doc = _inspect_object(raw)
         _verified(doc, identity, name, image_id, completed=True)
         if state != "running" or doc["State"].get("Status") != "running" or doc["State"].get("Running") is not True:
-            raise SandboxUnavailable("paired PTY did not reach its running barrier")
+            raise SandboxUnavailable("fixture PTY did not reach its running barrier")
+
+    async def overlap(state):
+        await verify_running(state)
         await pair.reached(slot)
 
+    async def pause(state):
+        await verify_running(state)
+        await handoff.wait(announce)
+        await verify_running(state)
+
     try:
-        async with asyncio.timeout(12):
+        async with asyncio.timeout(WINDOW + 12 if handoff is not None else 12):
             code, out = await call(*_create([], name, image, background=background))
             if code or not re.fullmatch(rb"[0-9a-f]{64}", out.strip()):
                 raise SandboxUnavailable("Docker refused the pinned PTY container")
@@ -462,14 +471,15 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
             _verified(_inspect_object(raw), identity, name, image_id, background=background)
             if pair is not None:
                 pair.claim(slot, identity)
-                pair_verified = True
+            container_verified = True
             if observation_dir is not None:
                 _write(observation_dir, _BINDING, {"name": name, "container_id": identity,
                                                   "image_id": image_id, "endpoint_sha256": endpoint})
                 await observe("created")
             if socket_identity(socket) != endpoint:
                 raise SandboxUnavailable("local Docker socket changed before PTY attach")
-            callback = overlap if pair is not None else observe if observation_dir is not None else None
+            callback = overlap if pair is not None else pause if handoff is not None else (
+                observe if observation_dir is not None else None)
             summary = await _attached(base, identity, scenario, callback, prefix=slot)
             if scenario != "deadline":
                 code, raw = await call("inspect", "--type=container", identity)
@@ -489,13 +499,13 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     finally:
         try:
             async with asyncio.timeout(5):
-                if pair is not None:
-                    if pair_verified:
+                if pair is not None or handoff is not None:
+                    if container_verified:
                         await call("rm", "--force", identity)
                 elif identity or not background:
                     await call("rm", "--force", identity or name)
                 subjects = [f"name=^/{name}$"]
-                if (background and identity) or pair_verified:
+                if (background and identity) or ((pair is not None or handoff is not None) and container_verified):
                     subjects.append(f"id={identity}")
                 for subject in subjects:
                     code, remaining = await call("ps", "--all", "--quiet", "--filter", subject)
@@ -509,6 +519,8 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     result = summary | {"container_removed": True}
     if evidence is not None:
         evidence.finish(result)
+    if handoff is not None:
+        result["continuation_consumed"] = True
     return result
 
 
@@ -526,9 +538,13 @@ async def _qualify_pair(base, socket, endpoint, image, image_id):
 
 
 async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False, evidence_directory=None,
-                  background_jobs=False, paired_sessions=False):
+                  background_jobs=False, paired_sessions=False, handoff_directory=None, announce=None):
     if not re.fullmatch(_IMAGE, image) or not Path(executable).is_absolute() or not Path(socket).is_absolute():
         raise ValueError("use a locally preloaded digest-pinned Python image and absolute Docker paths")
+    if handoff_directory is not None and (observe_lifecycle or evidence_directory is not None
+                                          or paired_sessions or background_jobs or socket != _SOCKET
+                                          or not callable(announce)):
+        raise ValueError("handoff requires the standard local Docker socket and its own fixture mode")
     if evidence_directory is not None:
         observe_lifecycle = True
     if paired_sessions and (background_jobs or observe_lifecycle or socket != _SOCKET):
@@ -548,6 +564,11 @@ async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False,
         image_id = raw.strip().decode("ascii", errors="replace")
         if code or not _IMAGE_ID.fullmatch(image_id):
             raise SandboxUnavailable("approved Python image is not available locally")
+        if handoff_directory is not None:
+            handoff = Continuation(handoff_directory)
+            outcome = await _rehearse(base, socket, endpoint, image, image_id, "two_turns",
+                                      handoff=handoff, announce=announce)
+            return {"status": "isolated_bash_pty_handoff_fixture", "operator_shell_enabled": False, **outcome}
         if paired_sessions:
             return await _qualify_pair(base, socket, endpoint, image, image_id)
         cases = {}
@@ -568,11 +589,19 @@ def main(argv=None):
     mode.add_argument("--image")
     mode.add_argument("--observe-session", help="Read private known fixture status with no process control")
     mode.add_argument("--read-evidence", help="Reopen historical PTY evidence without Docker")
+    mode.add_argument("--continue-turn", help="Submit the one fixed continuation in an existing private handoff")
+    parser.add_argument("--expect", help="Exact private continuation pin from the waiting owner")
+    parser.add_argument("--handoff-directory", help="Pause one fixed session for a second local CLI client")
     parser.add_argument("--evidence-directory", help="Write two-turn evidence to a fresh directory inside a private parent")
     parser.add_argument("--observe-lifecycle", action="store_true", help="Use a separate read-only fixture observer")
     parser.add_argument("--background-jobs", action="store_true", help="Run only the three fixed background PTY cases")
     parser.add_argument("--paired-sessions", action="store_true", help="Run two fixed concurrent PTY fixtures")
     args = parser.parse_args(argv)
+    if args.handoff_directory and (not args.image or args.paired_sessions or args.background_jobs
+                                   or args.evidence_directory or args.observe_lifecycle):
+        parser.error("--handoff-directory requires --image and its own fixture mode")
+    if (args.continue_turn is None) != (args.expect is None):
+        parser.error("--continue-turn and --expect are required together")
     if args.paired_sessions and (not args.image or args.background_jobs or args.observe_lifecycle
                                  or args.evidence_directory is not None):
         parser.error("--paired-sessions requires --image and cannot be combined with other fixture modes")
@@ -587,6 +616,13 @@ def main(argv=None):
             parser.exit(2, "Invalid or inaccessible private PTY lifecycle evidence.\n")
         print(json.dumps(result, sort_keys=True))
         return 0
+    if args.continue_turn:
+        try:
+            result = submit(args.continue_turn, args.expect)
+        except (OSError, ValueError, RecursionError):
+            parser.exit(2, "Invalid, unavailable, or already submitted private continuation.\n")
+        print(json.dumps(result, sort_keys=True))
+        return 0
     docker = shutil.which("docker")
     if not docker:
         parser.exit(2, "Local Docker is required for the fixed Bash PTY fixture.\n")
@@ -594,8 +630,9 @@ def main(argv=None):
         result = ({"observed": asyncio.run(observe_session(args.observe_session, docker))}
                   if args.observe_session else asyncio.run(qualify(args.image, docker, observe_lifecycle=args.observe_lifecycle,
                                        evidence_directory=args.evidence_directory, background_jobs=args.background_jobs,
-                                       paired_sessions=args.paired_sessions)))
-    except (SandboxUnavailable, OSError, TimeoutError, ValueError) as exc:
+                                       paired_sessions=args.paired_sessions, handoff_directory=args.handoff_directory,
+                                       announce=lambda record: print(json.dumps(record, sort_keys=True), flush=True))))
+    except (SandboxUnavailable, OSError, TimeoutError, ValueError, RecursionError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result, sort_keys=True))
     return 0

@@ -171,7 +171,7 @@ Press **F2** in the terminal cockpit to [jump to a view with slash commands](doc
 
 The [two-file coding rehearsal](docs/CODING.md#inspect-the-source-to-test-rehearsal-evidence) records the exact source sites and checks that isolated tests use the reviewed candidate.
 
-The [fixed Bash PTY rehearsal](docs/SANDBOX.md#observe-the-fixed-bash-session-from-a-second-process) can verify session status from a separate process without reconnecting or sending commands.
+The [fixed Bash PTY rehearsal](docs/SANDBOX.md#observe-the-fixed-bash-session-from-a-second-process) can verify session status from a separate process without reconnecting or sending commands. A separate [one-shot continuation fixture](docs/SANDBOX.md#continue-one-fixed-bash-turn-from-another-local-client) lets a second local client request the next fixed turn while the original operator process stays attached.
 
 The Bash fixture can also [save a private, offline-readable lifecycle history](docs/SANDBOX.md#reopen-private-bash-fixture-history-offline) without saving terminal output.
 

@@ -994,3 +994,7 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Confirm the exact Railway log and prior status witnesses in hosted CI 47829891950.
 - [x] Recheck an ordered private SQLite coding-session handoff across CLI processes.
 - [ ] Verify the exact hosted task handoff witness.
+
+- [x] Verify the exact hosted private task handoff witness in CI 47835298701.
+- [x] Resume a second fixed Bash record through a separate private local client.
+- [ ] Verify the fixed PTY continuation and exact cleanup on the hosted real backend.

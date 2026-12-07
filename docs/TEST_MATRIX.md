@@ -1867,3 +1867,16 @@ selection; refusal of links, a crossed store and malformed metadata;
 and no task content or ledger changes. Combined focused regression: 18
 discovered, 12 passed, six optional PostgreSQL skips (2.058s).
 Dedicated hosted witness pending.
+
+**Selected coding-session handoff, hosted:** exact push 47835298701
+passed all five jobs. The dedicated CLI step passed all four cases in 1.927s;
+projected task metadata and its comparison pin reconcile without
+granting authority or returning private task text.
+
+**Fixed terminal continuation:** focused PTY regression discovered 23
+tests, 19 passed and four requires-Docker cases skipped (0.793s).
+Actual later clients submitted from an empty PATH; concurrent replay,
+copied and expired tickets, and a crossed or changed backend were
+refused. The mock daemon exercise checks the owner's second policy
+validation and separate identity/name cleanup. Dedicated real Docker
+witness pending.

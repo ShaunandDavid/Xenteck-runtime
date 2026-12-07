@@ -646,6 +646,9 @@ jobs:
           PYTHONPATH=src python -m unittest discover -s tests -p test_pty_pair.py -v | tee bash-pty-pair.log
           grep -Fqx 'Real isolated Bash PTY pair overlapped and independently verified completion refusal and cleanup' bash-pty-pair.log
           rm bash-pty-pair.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_pty_handoff.py -v | tee bash-pty-handoff.log
+          grep -Fqx 'Real isolated Bash PTY paused for one later local client, retained the same Bash, and verified cleanup' bash-pty-handoff.log
+          rm bash-pty-handoff.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_project_tests.py -v | tee python-test-qualification.log
           grep -Fqx 'Real Python streams matched durable passed/failed receipts; stale approval and crossed stream refused' python-test-qualification.log
           grep -Fqx 'Independent client observed and cancelled one exact Docker session; replay refused and cleanup verified' python-test-qualification.log

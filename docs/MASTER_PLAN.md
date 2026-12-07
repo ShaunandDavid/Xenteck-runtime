@@ -736,3 +736,7 @@ Extend the synthetic Railway peer with an explicitly reviewed cursor and bounded
 ### Reopen an explicitly selected local task handoff
 
 Give operators a read-only SQLite observation for a small ordered set of task IDs. Compare a separately retained digest on return without reading prompts or events, and direct the operator to existing inspection views without starting or approving work.
+
+### Continue one fixed Bash terminal turn from another local client
+
+Keep the verified networkless fixture and PTY owned by the original operator process. Let a later local CLI submit one fixed private continuation after a fresh pin, and recheck the same container before observing the second generated record and cleanup. Do not route general input, attach or restart operations.

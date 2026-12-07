@@ -597,3 +597,8 @@ Exact task handoffs are operator-only read-only SQLite observations.
 Bind full ordered task IDs to the configured workspace and private
 store, project only approved metadata, and never use matching digests
 or suggested views to authorize or resume tasks.
+
+One-shot PTY continuation is for the fixed disposable Bash fixture only.
+The original process retains the attachment and rechecks isolation;
+a separate client may submit one exact private continuation record
+but must not receive or control a Docker or terminal handle.

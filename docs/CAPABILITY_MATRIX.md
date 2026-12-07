@@ -47,6 +47,7 @@ Public docs and source inform these design choices. No competitor code was copie
 - **Fixture-tested source-to-test trace:** the existing two-file coding rehearsal binds observed source sites to reviewed edits and exact test input. Drift and candidate tampering are denied before execution; Python use sites remain unresolved and no new tool authority is exposed. [Coding](CODING.md#inspect-the-source-to-test-rehearsal-evidence)
 
 - **Fixture-tested PTY status observer:** a fresh operator process checks a fixed Bash fixture on the bound local Docker endpoint without attaching. It distinguishes observed states, an empty listing, and unknown. **Missing:** independently authorized reconnect, durable general terminal sessions, and native Windows acceptance.
+- **Fixture-tested PTY continuation:** one later local client submits a one-use, deadline-bound request without Docker access. The original fixture owner retains the PTY and rechecks the exact running container before sending the second generated record. Real Docker witness pending. Not PTY reattachment, owner restart, or a general command channel.
 
 - **Fixture-tested private terminal lifecycle history:** offline reopen distinguishes incomplete observed steps from an owner-confirmed fixture result. No terminal output is retained and the record cannot reconnect or control processes.
 

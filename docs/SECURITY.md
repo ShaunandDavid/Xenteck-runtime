@@ -1283,3 +1283,15 @@ bindings before returning output. Missing or foreign IDs reject the
 whole report. The private comparison digest is not authentication,
 does not attest to events or effects, and cannot resume or authorize a
 task. A read-only connection may still use SQLite WAL sidecars.
+
+### One-shot fixed PTY continuation
+
+The original operator process owns the attachment and the container
+identity throughout one bounded two-turn fixture. The later client
+uses only private files in a new owner-controlled directory: a fresh
+nonce and window bind the exact pin to that directory, and atomic
+no-overwrite publication prevents replay. The client cannot submit
+command text, attach to Docker, or infer an outcome from submission.
+The original owner revalidates the pinned running container and
+fixed isolation after the wait, then checks the continuation and
+cleanup. This is neither remote authentication nor generic reconnect.
