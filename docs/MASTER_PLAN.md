@@ -672,3 +672,7 @@ Use a vendor-neutral, bounded candidate DAG and an explicit operator review befo
 ### Receive exact disconnected Git review history
 
 Reopen a trusted own export in a new private bare repository only after separately validating its byte and destination review pins. Verify the complete synthetic history without opening an original checkout. Keep live GitHub mutations and Vault acceptance separate.
+
+### Reviewed TypeScript check mode
+
+Use a pinned no-emit compiler with a closed virtual input set and separate offline enrollment. Preserve existing syntax analysis and keep full project configuration and dependency resolution separate.

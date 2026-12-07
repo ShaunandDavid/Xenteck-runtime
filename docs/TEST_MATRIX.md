@@ -1663,3 +1663,20 @@ layer count before requiring the complete real Bash witness.
   the original checkout moved away. Wrong pack bytes, wrong base or tip,
   linked/private input violations, stale destination pin, occupied target
   and later collision were refused, with staging cleanup checked.
+
+### Hosted Git receive and exact TypeScript checking
+
+- Hosted [47768201120](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47768201120)
+  passed five jobs. Test job 146458188783 ran the ten native Git cases
+  and both exact transfer witnesses. Metadata/browser/restart artifacts:
+  16038390628/16037007762/16037419487.
+- Focused TypeScript and syntax: 19 discovered, 15 passed, four optional
+  Docker skips locally. Native Node 24.22.3 and the hash-pinned TypeScript
+  worker reported a clean selection, omitted dependency, incompatible
+  assignment and capped numeric diagnostics. Contract cases tested stale
+  source, separation from syntax enrollment and unselected result refusal.
+  Required hosted witness checks native Docker admission and cleanup.
+- The first full regression caught the fixed Node fixture's expected
+  host-bridge pin mismatch. Moved the new enrollment into its own module,
+  preserving the existing Docker bridge byte-for-byte. Replayed the
+  original enrollment, joint binding and signed-stage checks separately.

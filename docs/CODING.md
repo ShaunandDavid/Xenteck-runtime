@@ -497,3 +497,37 @@ same-path replacement does not silently inherit the tool. Directory links,
 protected paths and linked source files are not inspected. The lookup does
 not import, evaluate, or resolve names or aliases, and never inspects other
 languages. The web and workflow broker catalogs are unchanged.
+
+### Type-check an exact TypeScript selection
+
+For trusted disposable sources, this checks one to eight named `.ts` files
+using strict TypeScript 5.9.3 and its bundled ES2022 library subset. It uses
+the [TypeScript Compiler API](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API)
+and [noEmit](https://www.typescriptlang.org/tsconfig/noEmit), with a virtual
+compiler host. Select local imports explicitly: omitted files, packages,
+ambient type packages and arbitrary external paths are not available. It
+does not read `tsconfig.json`, find tests, run transpiled JavaScript, install
+packages, write output or use a host compiler as a fallback.
+
+Prepare a separate private local Docker enrollment from the trusted XenTeck
+checkout (this setup may fetch the already pinned TypeScript archive and
+base image). The operation itself uses the exact already enrolled image
+with no network. Keep the enrollment outside the disposable workspace:
+
+```bash
+controls="$(mktemp -d)"
+uv run --locked python -m scripts.prepare_js_parser --typecheck --output "$controls/checker.json"
+check=(uv run --locked xenteck source --workspace "$disposable_workspace" typecheck-ts src/app.ts src/rates.ts)
+"${check[@]}" # Preview local digests and the exact review_sha256 without contacting Docker.
+"${check[@]}" --expect "$review_sha" --enrollment "$controls/checker.json"
+```
+
+Each file fits in 16 KiB; combined source fits in 48 KiB. Exit 0 means a
+preview or no reported compiler errors under this fixed mode, 1 means
+diagnostics, and 2 means the check could not be completed or was refused.
+Results include selected paths, compiler diagnostic codes and one-based
+line/UTF-16 columns (maximum 12 diagnostics, with truncation indicated).
+The compiler's normal source-level type directives still apply. A clean
+result is not a project build, a runtime test, or proof that omitted
+dependencies are safe. JSX, framework configuration, external declarations
+and project-wide resolution require other tooling.

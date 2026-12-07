@@ -523,3 +523,9 @@ with separately obtained export hashes and exact base and tip IDs. Preview
 must not run Git. Verify the exact closed history before atomically
 publishing a new private bare repository; never check out or run its content,
 add a remote, or treat synthetic history as a project branch.
+
+TypeScript checks use an explicitly selected, byte-pinned disposable snapshot
+and a distinct immutable checker enrollment. Keep compiler reads virtual
+except for the bundled ES library, use no project config or plugins, and
+report only selected diagnostic locations and codes. Never emit, execute,
+install dependencies, reuse syntax enrollment or fall back to the host.

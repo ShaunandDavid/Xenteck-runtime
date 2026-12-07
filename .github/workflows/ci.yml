@@ -645,6 +645,16 @@ jobs:
           XENTECK_JS_PARSE_ENROLLMENT="$scratch/parser.json" PYTHONPATH=src python -m unittest discover -s tests -p test_js_syntax.py -v
           PYTHONPATH=src python -m scripts.polyglot_rehearsal --enrollment "$scratch/parser.json" > polyglot-navigation.json
           python -c 'import json; d=json.load(open("polyglot-navigation.json")); assert d["sources"]["typescript"]["parser"] == "enrolled_isolated_docker"; print("Mixed-language navigation rehearsal passed")'
+      - name: Type-check exact reviewed TypeScript sources in real Docker
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          PYTHONPATH=src python -m scripts.prepare_js_parser --typecheck --output "$scratch/checker.json"
+          XENTECK_TS_DOCKER_ENROLLMENT="$scratch/checker.json" PYTHONPATH=src python -m unittest discover \
+            -s tests -p test_typescript_check.py -v | tee "$scratch/typescript-check.log"
+          grep -Fqx 'Real Docker TypeScript checked exact virtual sources without executing or reading unselected files' "$scratch/typescript-check.log"
       - name: Run fixed Node tests in real disposable containers
         timeout-minutes: 6
         run: |

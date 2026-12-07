@@ -118,6 +118,8 @@ without copying credentials or checking a live service.
 
 [Receive a trusted review Git bundle](docs/REPOSITORY.md#receive-a-trusted-xenteck-git-bundle-without-the-source-checkout) into a new private bare repository without the original checkout.
 
+[Review and type-check exact TypeScript files](docs/CODING.md#type-check-an-exact-typescript-selection) with a separate offline checker.
+
 The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.
 
 ## Before v1.0

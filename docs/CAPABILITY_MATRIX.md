@@ -745,3 +745,15 @@ not infer real-world effects or grant retry authority.
   and keeps the existing source offline and unchanged. Existing or crossed
   destinations are refused. General Git bundle ingestion, live GitHub
   mutation, merging and worktree management remain separate.
+
+### Reviewed TypeScript checks
+
+- **Integration-tested in hosted run 47768201120:** all five jobs passed.
+  Real Git reopened the verified disconnected private transfer without its
+  original checkout. All ten native export and receiver cases passed.
+- **Integration-tested locally against pinned TypeScript:** exact selected
+  sources are analyzed in a virtual project. Native checks confirmed
+  clean, wrong type, omitted import and bounded diagnostics, without
+  execution or printing source. Separate immutable Docker integration
+  awaits hosted evidence. Full project type checking and external
+  declaration resolution remain open.

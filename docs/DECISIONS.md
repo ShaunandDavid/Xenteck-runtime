@@ -1290,3 +1290,12 @@ the transfer hash, synthetic base/tip and private destination in a fresh
 review; independently reconstruct canonical commit bytes from the selected
 trees before publishing a bare repository. Keep source-side export behavior
 and provenance limitations unchanged.
+
+### Keep TypeScript type checking distinct from syntax navigation
+
+Reuse the currently pinned TypeScript distribution and isolated transport,
+but separate its immutable entrypoint and enrollment. The operator selects
+and digests the complete compiler input set. The worker's virtual compiler
+host has no project filesystem, config, modules outside the selection or
+arbitrary type paths. A numerical diagnostic is not evidence of executing
+any checked code. Existing parser image and enrollment remain unchanged.

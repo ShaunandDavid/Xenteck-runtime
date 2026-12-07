@@ -672,3 +672,7 @@ Hosted 47761528583 passed all five jobs with the scoped Vercel loopback witness.
 ### Verify hosted private Git transfer receipt
 
 Hosted 47764356609 passed all five jobs and the exact scope-free candidate DAG witness. Exact metadata/browser/restart artifacts: 16036091809/16035646611/16035959608. The operator Git receiver stages and validates trusted reviewed exports before creating a disconnected repository; verify the hosted native receipt, refusal and cleanup cases. No checkout, remote, merge or source project write.
+
+### Verify hosted reviewed TypeScript checks
+
+Hosted 47768201120 passed five jobs and ten native Git transfer cases. Exact metadata/browser/restart artifacts: 16038390628/16037007762/16037419487. The separate TypeScript checker now supports pinned selected files and numeric diagnostic locations; require the hosted isolated compile witness and cleanup. No project execution, config, plugins or host fallback.

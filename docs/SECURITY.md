@@ -1138,3 +1138,17 @@ paths and reachable objects. Review and stage outside existing projects,
 recheck the original private bytes and destination binding, then publish only
 with atomic no-overwrite. This preserves disconnected review history and
 does not grant write or execution authority elsewhere.
+
+### Reviewed TypeScript no-emit checker
+
+The type checker is operator-only on trusted disposable files. Preview
+contacts no backend, and a stale source/destination selection fails before
+sending source. The exact dedicated enrollment and runtime inspect enforce
+the fixed Node entrypoint, no mounts, no network, read-only root, CPU,
+memory and process bounds; the worker uses Node's permission model and
+a controlled compiler host. No project module, config, plugin or ambient
+package is read or executed. The operations return only selected paths,
+hashes and numeric diagnostic locations, not compiler messages or source.
+The driver confirms cleanup before returning status, and refuses late
+source drift. This is not a general untrusted compiler service or sandbox
+certification.

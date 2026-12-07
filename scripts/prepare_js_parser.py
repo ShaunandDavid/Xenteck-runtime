@@ -8,15 +8,17 @@ import tempfile
 
 from xenteck.execution_receipt import socket_identity
 from xenteck.js_parser_image import INPUT_SHA256, SOCKET, enrollment_path, local_docker, write_enrollment
+from xenteck.typescript_image import TYPECHECK_SHA256, write_enrollment as write_checker_enrollment
 
 
-def prepare(output):
+def prepare(output, *, typecheck=False):
     target = enrollment_path(output)
     repository = Path(__file__).resolve().parent.parent
     if target.is_relative_to(repository) or target.exists():
         raise ValueError("choose a new private enrollment file outside the trusted checkout")
     sources = repository / "scripts/js-parse"
-    for name, expected in INPUT_SHA256.items():
+    inputs = INPUT_SHA256 | TYPECHECK_SHA256 if typecheck else INPUT_SHA256
+    for name, expected in inputs.items():
         if sha256((sources / name).read_bytes()).hexdigest() != expected:
             raise ValueError("parser preparation inputs changed; review and update the pinned hashes")
     endpoint = socket_identity(SOCKET)
@@ -30,19 +32,31 @@ def prepare(output):
         for name in ("Dockerfile", "analyze.cjs"):
             if sha256((build / name).read_bytes()).hexdigest() != INPUT_SHA256[name]:
                 raise ValueError("staged parser input does not match pinned preparation")
+        if typecheck:
+            (build / "analyze.cjs").unlink()
+            for original, staged in (("typecheck.Dockerfile", "Dockerfile"), ("check-types.cjs", "check-types.cjs")):
+                data = (sources / original).read_bytes()
+                if sha256(data).hexdigest() != TYPECHECK_SHA256[original]:
+                    raise ValueError("staged type checker input does not match pinned preparation")
+                (build / staged).write_bytes(data)
+                (build / staged).chmod(0o644)
         iid = root / "image-id"
         local_docker("build", "--network=none", "--iidfile", str(iid), str(build), timeout=180, config=config)
         image_id = iid.read_text(encoding="ascii").strip()
-        write_enrollment(target, image_id, endpoint)
+        if typecheck:
+            write_checker_enrollment(target, image_id, endpoint)
+        else:
+            write_enrollment(target, image_id, endpoint)
     return {"status": "enrolled", "image_id": image_id}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, help="New absolute .json file in a private directory")
+    parser.add_argument("--typecheck", action="store_true", help="Build the separate TypeScript checker image")
     args = parser.parse_args()
     try:
-        print(json.dumps(prepare(args.output), sort_keys=True))
+        print(json.dumps(prepare(args.output, typecheck=args.typecheck), sort_keys=True))
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(2, f"{exc}\n")
 

@@ -876,3 +876,12 @@ now has an exact private receiver for its own trusted Git review exports.
 Verify native hosted receipt evidence before promotion. General live
 GitHub and project writes, production Vault and independent release
 acceptance remain open.
+
+### Reviewed TypeScript checking
+
+Exact Git receive CI 47768201120 passed all five jobs and ten native Git
+cases. X05 now has an operator-reviewed TypeScript check on explicitly
+selected files with a pinned offline compiler and numeric diagnostics.
+Verify the hosted Docker witness. General type dependencies, complete
+project builds, production Vault and independent release acceptance remain
+open.

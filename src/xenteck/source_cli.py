@@ -88,6 +88,10 @@ def main(argv=None):
     syntax.add_argument("path")
     syntax.add_argument("--enrollment", required=True)
     syntax.add_argument("--sha256", help="Require the exact source digest from an earlier search")
+    typecheck = commands.add_parser("typecheck-ts", help="Review or type-check up to eight selected TypeScript files")
+    typecheck.add_argument("paths", nargs="+", help="Explicit relative .ts files, including selected local dependencies")
+    typecheck.add_argument("--expect", help="Exact TypeScript snapshot SHA-256; omit to preview")
+    typecheck.add_argument("--enrollment", help="Private separate no-emit type-checker enrollment")
     js_deps = commands.add_parser("js-dependencies", help="Review exact local JS/TS import candidates without resolving packages")
     js_deps.add_argument("path")
     js_deps.add_argument("--enrollment", required=True)
@@ -149,6 +153,9 @@ def main(argv=None):
         elif args.command == "syntax":
             from .js_syntax import inspect_source
             result = asyncio.run(inspect_source(workspace, args.path, args.enrollment, args.sha256))
+        elif args.command == "typecheck-ts":
+            from .typescript_check import check
+            result = asyncio.run(check(workspace, args.paths, expect=args.expect, enrollment=args.enrollment))
         elif args.command == "js-dependencies":
             from .js_dependencies import dependencies
             result = asyncio.run(dependencies(workspace, args.path, args.enrollment, args.sha256))
@@ -168,6 +175,8 @@ def main(argv=None):
             from .project_guidance import resolve
             result = resolve(workspace, args.directory)
         print(json.dumps(result, ensure_ascii=True))
+        if args.command == "typecheck-ts":
+            return {"preview_no_docker": 0, "clean": 0, "type_errors": 1, "unsupported_diagnostic": 2}[result["status"]]
         if args.command == "preflight-python":
             return {"preview": 0, "clean": 0, "findings": 1, "incomplete": 2}[result["state"]]
         if args.command == "format-python":

@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from .execution_receipt import socket_identity
 from .js_parser_image import ENTRYPOINT, SOCKET, enrollment_path, local_docker, verify_enrollment
+from .typescript_image import TYPECHECK_ENTRYPOINT, verify_enrollment as verify_typecheck_enrollment
 from .source_discovery import _visible
 
 _SOURCE_LIMIT = 48 * 1024
@@ -26,7 +27,7 @@ def _same_endpoint(selected):
         raise ValueError("local Docker endpoint changed; re-prepare the parser")
 
 
-def _check_container(observed, image):
+def _check_container(observed, image, entrypoint=ENTRYPOINT):
     try:
         p, c = observed["HostConfig"], observed["Config"]
         good = (p["NetworkMode"] == "none" and p["ReadonlyRootfs"] is True and p["Privileged"] is False
@@ -36,7 +37,7 @@ def _check_container(observed, image):
                 and p["PidsLimit"] == 64 and p["NanoCpus"] == 1_000_000_000
                 and p["Memory"] == p["MemorySwap"] == 256 * 1024 * 1024 and p["IpcMode"] == "none"
                 and p["LogConfig"]["Type"] == "none"
-                and c["User"] == "65534:65534" and c["Entrypoint"] == ENTRYPOINT
+                and c["User"] == "65534:65534" and c["Entrypoint"] == entrypoint
                 and c["Cmd"] in (None, []) and observed["Image"] == image)
     except (AttributeError, KeyError, TypeError):
         good = False
@@ -99,11 +100,12 @@ async def _exchange(identity, payload):
                 pass  # Container removal below is still attempted.
 
 
-async def isolated_request(enrollment, selected, payload):
+async def isolated_request(enrollment, selected, payload, *, typecheck=False):
     # Allow the synthetic qualification to exercise the worker's 72 KiB rejection.
     if len(payload) > 80 * 1024:
         raise ValueError("parser transport input exceeds its size limit")
-    if verify_enrollment(enrollment) != selected:
+    enrolled = verify_typecheck_enrollment(enrollment) if typecheck else verify_enrollment(enrollment)
+    if enrolled != selected:
         raise ValueError("parser enrollment changed")
     image = selected["image_id"]
     name = "xenteck-parse-" + uuid4().hex
@@ -120,7 +122,10 @@ async def isolated_request(enrollment, selected, payload):
         if (not isinstance(observed, list) or len(observed) != 1 or not isinstance(observed[0], dict)
                 or observed[0].get("Id") != identity or observed[0].get("Name") != "/" + name):
             raise ValueError("local syntax container no longer matches")
-        _check_container(observed[0], image)
+        if typecheck:
+            _check_container(observed[0], image, TYPECHECK_ENTRYPOINT)
+        else:
+            _check_container(observed[0], image)
         _same_endpoint(selected)
         raw = await _exchange(identity, payload)
         _same_endpoint(selected)
@@ -134,7 +139,16 @@ async def isolated_request(enrollment, selected, payload):
             _same_endpoint(selected)
             local_docker("rm", "--force", name, timeout=4)
         except (OSError, ValueError):
-            pass
+            if typecheck:
+                # If create was inconclusive, an independently empty exact name is enough.
+                _same_endpoint(selected)
+                if local_docker("ps", "--all", "--quiet", "--filter", f"name=^/{name}$", timeout=4).strip():
+                    raise ValueError("TypeScript checker removal was not confirmed") from None
+        else:
+            if typecheck:
+                _same_endpoint(selected)
+                if local_docker("ps", "--all", "--quiet", "--filter", f"name=^/{name}$", timeout=4).strip():
+                    raise ValueError("TypeScript checker removal was not confirmed")
 
 
 def _validate_result(value):
