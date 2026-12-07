@@ -143,6 +143,87 @@ class GitSnapshot(unittest.TestCase):
         self.assertFalse((self.work / "hook-ran").exists())
         print("Real Git made an independent local commit from an exact disposable workspace without touching its source")
 
+    def test_linked_worktree_reopens_after_atomic_publication_and_commits_separately(self):
+        self.git.call(self.work, "remote", "add", "origin", (self.root / "unused-remote").as_uri())
+        self.put("src/quote.py", b"STAGED_ONLY\n")
+        self.git.call(self.work, "add", "--", "src/quote.py")
+        self.put("src/quote.py", b"UNSTAGED_ONLY\n")
+        originals = {p: p.read_bytes() for p in (
+            self.work / ".git/index", self.work / ".git/config", self.work / "src/quote.py",
+        )}
+        standalone = self.result(self.cli("--with-git"))
+        preview = self.result(self.cli("--with-worktree"))
+        self.assertEqual(preview["destination_kind"], "linked-git-worktree")
+        self.assertNotEqual(preview["review_sha256"], standalone["review_sha256"])
+        bad = self.cli("--with-worktree", "--output", self.out, "--expect", standalone["review_sha256"])
+        self.assertEqual((bad.returncode, bad.stdout), (2, ""))
+        self.assertEqual(list(self.private.iterdir()), [])
+        result = self.result(self.cli("--with-worktree", "--output", self.out, "--expect", preview["review_sha256"]))
+        primary, candidate = self.out / "workspace", self.out / "candidate"
+        commit = result["local_git"]["commit"]
+        self.assertEqual(result["local_worktree"], {
+            "path": "candidate", "branch": "xenteck-candidate", "commit": commit,
+            "tree": result["local_git"]["tree"], "common_scope": "new_snapshot_only",
+        })
+        self.assertEqual((candidate / ".git").read_text(), "gitdir: ../workspace/.git/worktrees/candidate\n")
+        listing = self.git.call(primary, "worktree", "list", "--porcelain")
+        self.assertIn(("worktree " + str(candidate) + "\n").encode(), listing)
+        self.assertIn(b"branch refs/heads/xenteck-candidate\n", listing)
+        self.assertEqual(self.git.call(candidate, "rev-parse", "--path-format=absolute", "--git-common-dir").strip(),
+                         os.fsencode(primary / ".git"))
+        self.assertEqual(self.git.call(candidate, "ls-files"), b"src/quote.py\ntests/test_example.py\n")
+        self.assertEqual((candidate / "tests/test_example.py").read_bytes(), self.expected)
+        self.assertEqual(stat.S_IMODE((candidate / "tests/test_example.py").stat().st_mode), 0o600)
+        self.assertFalse((candidate / "src/excluded.py").exists())
+        self.assertEqual(self.git.call(candidate, "remote"), b"")
+        (candidate / "src/quote.py").write_bytes(b"def run():\n    return 43\n")
+        local = self.git.commit(candidate, ["src/quote.py"], "Candidate-only change")
+        self.assertNotEqual(local, commit)
+        self.assertEqual(self.git.oid(candidate, "HEAD^"), commit)
+        self.assertEqual(self.git.oid(primary, "HEAD"), commit)
+        self.assertEqual(self.git.call(primary, "status", "--porcelain"), b"")
+        self.assertEqual(self.git.oid(self.work, "HEAD"), self.head)
+        self.assertEqual(originals, {p: p.read_bytes() for p in originals})
+        self.assertFalse((self.work / ".git/worktrees").exists())
+        print("Real Git reopened the atomically published relative worktree and committed only in the disposable candidate")
+
+    def test_linked_worktree_failure_before_publication_preserves_source_and_empty_parent(self):
+        repo = Repository(Workspace(self.work), GIT)
+        paths = ["src/quote.py"]
+        pins = asyncio.run(snapshot_files(repo, self.head, paths, with_worktree=True))
+        before = (self.work / ".git/index").read_bytes()
+        with patch("xenteck.git_snapshot._verify_worktree", side_effect=ValueError("link refused")):
+            with self.assertRaisesRegex(ValueError, "link refused"):
+                asyncio.run(snapshot_files(repo, self.head, paths, with_worktree=True, output=self.out,
+                                           expect=pins["review_sha256"]))
+        self.assertEqual(list(self.private.iterdir()), [])
+        self.assertEqual((self.work / ".git/index").read_bytes(), before)
+        self.assertFalse((self.work / ".git/worktrees").exists())
+        conflict = self.cli("--with-git", "--with-worktree")
+        self.assertEqual((conflict.returncode, conflict.stdout), (2, ""))
+
+    def test_failed_worktree_readback_keeps_published_candidate_for_inspection(self):
+        from xenteck.git_snapshot import _verify_worktree
+        repo = Repository(Workspace(self.work), GIT)
+        paths = ["src/quote.py"]
+        pins = asyncio.run(snapshot_files(repo, self.head, paths, with_worktree=True))
+        calls = 0
+
+        def verify(*args):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise ValueError("post-publication refusal")
+            return _verify_worktree(*args)
+
+        with patch("xenteck.git_snapshot._verify_worktree", side_effect=verify):
+            with self.assertRaisesRegex(ValueError, "inspect it before retrying"):
+                asyncio.run(snapshot_files(repo, self.head, paths, with_worktree=True, output=self.out,
+                                           expect=pins["review_sha256"]))
+        self.assertTrue((self.out / "candidate/.git").is_file())
+        self.assertEqual(list(self.private.iterdir()), [self.out])
+        self.assertEqual(self.git.oid(self.work, "HEAD"), self.head)
+
     def test_failed_seed_is_removed_without_publication(self):
         repo = Repository(Workspace(self.work), GIT)
         paths = ["src/quote.py"]

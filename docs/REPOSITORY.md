@@ -483,3 +483,32 @@ execution. Its only write is a private review artifact. Use
 then `materialize --approve BUNDLE_SHA256` in a new private candidate
 for testing. The review contains source text and grants no permission
 to change a live checkout. Keep other writers closed during review.
+
+## Create a linked worktree in a disposable snapshot
+
+```sh
+python -m xenteck.repository --workspace "$project" snapshot-files \
+  --head "$HEAD_OID" --with-worktree -- src/file.py tests/test_file.py
+python -m xenteck.repository --workspace "$project" snapshot-files \
+  --head "$HEAD_OID" --with-worktree --output "$private/new-review" \
+  --expect "$WORKTREE_REVIEW_SHA256" -- src/file.py tests/test_file.py
+```
+
+The first command previews the exact committed file selection. The second
+makes a new private snapshot bundle with primary `workspace/` on
+`xenteck-review` and a linked `candidate/` worktree on
+`xenteck-candidate`. The two local branches share only the new snapshot's
+Git storage, initially on the same synthetic root commit. They do not
+share history, config, remotes, hooks or Git storage with the original
+project, and source staged and unstaged changes are not copied. A commit
+made manually in the candidate advances only the candidate branch.
+
+Relative worktree links survive atomic publication of the entire bundle.
+Keep the two directories together. This option requires trusted Git with
+`worktree add --relative-paths` support. Use a fresh destination in an
+operator-owned 0700 directory. The Git worktree mode has its own review
+digest, separate from `--with-git`; do not reuse the standalone digest.
+Before publication, a failure removes only the new unpublished scratch.
+If final reopening fails after publication, inspect the saved path rather
+than rerunning or deleting it automatically. This does not manage source
+worktrees, run tests, or apply or publish changes.

@@ -97,30 +97,36 @@ def _encoded(value):
     return (json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":")) + "\n").encode()
 
 
-def _seed_git(executable, workspace, data, assets, object_format):
-    """Only fixed plumbing on a new private repo, with reviewed bytes on stdin."""
+def _local_git(executable, workspace, *args, stdin=b"", explicit=True):
+    """Run only caller-fixed Git plumbing in a freshly built private repo."""
     env = {
         "PATH": os.defpath, "HOME": "/dev/null", "XDG_CONFIG_HOME": "/dev/null",
         "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
         "GIT_ATTR_NOSYSTEM": "1", "GIT_ALLOW_PROTOCOL": "", "GIT_TERMINAL_PROMPT": "0",
+        "GIT_OPTIONAL_LOCKS": "0",
         "GIT_AUTHOR_NAME": "XenTeck Snapshot", "GIT_COMMITTER_NAME": "XenTeck Snapshot",
         "GIT_AUTHOR_EMAIL": "snapshot@example.invalid", "GIT_COMMITTER_EMAIL": "snapshot@example.invalid",
         "GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2000-01-01T00:00:00Z",
     }
+    scope = ["--git-dir=.git", "--work-tree=."] if explicit else []
+    try:
+        run = subprocess.run(
+            [executable, "--no-pager", *scope, "-c", "core.hooksPath=/dev/null",
+             "-c", "core.autocrlf=false", "-c", "commit.gpgSign=false", "-c", "gc.auto=0",
+             "-c", "maintenance.auto=false", "-c", "submodule.recurse=false", *args],
+            cwd=f"/proc/self/fd/{workspace}", pass_fds=(workspace,), umask=0o077,
+            input=stdin, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        raise ValueError("could not prepare the private disposable Git workspace") from None
+    if run.returncode:
+        raise ValueError("could not prepare the private disposable Git workspace")
+    return run.stdout
 
+
+def _seed_git(executable, workspace, data, assets, object_format):
+    """Only fixed plumbing on a new private repo, with reviewed bytes on stdin."""
     def git(*args, stdin=b""):
-        try:
-            run = subprocess.run(
-                [executable, "--no-pager", "--git-dir=.git", "--work-tree=.",
-                 "-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false",
-                 "-c", "commit.gpgSign=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args],
-                cwd=f"/proc/self/fd/{workspace}", pass_fds=(workspace,),
-                input=stdin, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=3)
-        except (OSError, subprocess.TimeoutExpired):
-            raise ValueError("could not seed the private disposable Git workspace") from None
-        if run.returncode:
-            raise ValueError("could not seed the private disposable Git workspace")
-        return run.stdout
+        return _local_git(executable, workspace, *args, stdin=stdin)
 
     def parse_oid(raw):
         oid = raw.rstrip(b"\n")
@@ -152,7 +158,59 @@ def _seed_git(executable, workspace, data, assets, object_format):
     return {"branch": "xenteck-review", "commit": commit, "tree": tree}
 
 
-async def snapshot_files(repo, head, paths, *, output=None, expect=None, with_git=False):
+def _exact_link(directory, name, expected):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(name, flags, dir_fd=directory), "rb") as stream:
+        meta = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1
+                or stream.read(len(expected) + 1) != expected):
+            raise ValueError("disposable Git worktree links do not match the candidate")
+
+
+def _verify_worktree_bytes(root, asset):
+    *parents, name = asset["path"].split("/")
+    with ExitStack() as owned:
+        fd = root
+        for parent in parents:
+            fd = owned.enter_context(_folder_at(fd, parent))
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        with os.fdopen(os.open(name, flags, dir_fd=fd), "rb") as stream:
+            meta = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1 or meta.st_mode & 0o111
+                    or meta.st_size != asset["bytes"]
+                    or sha256(stream.read(asset["bytes"] + 1)).hexdigest() != asset["sha256"]):
+                raise ValueError("disposable worktree files differ from the reviewed bytes")
+
+
+def _verify_worktree(executable, bundle, baseline, assets):
+    with ExitStack() as owned:
+        primary = owned.enter_context(_folder_at(bundle, "workspace"))
+        candidate = owned.enter_context(_folder_at(bundle, "candidate"))
+        gitdir = owned.enter_context(_folder_at(primary, ".git"))
+        worktrees = owned.enter_context(_folder_at(gitdir, "worktrees"))
+        admin = owned.enter_context(_folder_at(worktrees, "candidate"))
+        _exact_link(candidate, ".git", b"gitdir: ../workspace/.git/worktrees/candidate\n")
+        _exact_link(admin, "gitdir", b"../../../../candidate/.git\n")
+        _exact_link(admin, "commondir", b"../..\n")
+        commit = baseline["commit"].encode("ascii") + b"\n"
+        files = sorted(asset["path"].encode("ascii") for asset in assets)
+        for directory, branch in ((primary, "xenteck-review"), (candidate, "xenteck-candidate")):
+            def git(*args):
+                return _local_git(executable, directory, *args, explicit=False)
+            if (git("symbolic-ref", "HEAD") != f"refs/heads/{branch}\n".encode("ascii")
+                    or git("rev-parse", "HEAD") != commit or git("remote")
+                    or git("status", "--porcelain=v1", "--untracked-files=all")
+                    or git("ls-files", "-z") != b"\0".join([*files, b""])):
+                raise ValueError("disposable linked worktree does not match the reviewed baseline")
+            for asset in assets:
+                _verify_worktree_bytes(directory, asset)
+        return {"path": "candidate", "branch": "xenteck-candidate", "commit": baseline["commit"],
+                "tree": baseline["tree"], "common_scope": "new_snapshot_only"}
+
+
+async def snapshot_files(repo, head, paths, *, output=None, expect=None, with_git=False, with_worktree=False):
+    if with_git and with_worktree:
+        raise ValueError("choose standalone Git or a linked worktree, not both flags")
     paths = _selection(paths)
     if (output is None) != (expect is None) or (expect is not None and (not isinstance(expect, str) or not _PIN.fullmatch(expect))):
         raise ValueError("staging requires both a fresh output path and an exact review SHA-256")
@@ -181,8 +239,9 @@ async def snapshot_files(repo, head, paths, *, output=None, expect=None, with_gi
         assets.append({"path": path, "git_mode": mode.decode("ascii"), "git_oid": oid,
                        "sha256": sha256(contents).hexdigest(), "bytes": len(contents)})
     manifest = {"version": 1, "head": base_tip, "files": assets}
-    if with_git:
-        manifest |= {"version": 2, "destination_kind": "standalone-git",
+    if with_git or with_worktree:
+        manifest |= {"version": 3 if with_worktree else 2,
+                     "destination_kind": "linked-git-worktree" if with_worktree else "standalone-git",
                      "object_format": "sha1" if len(base_tip) == 40 else "sha256"}
     digest = sha256(_encoded(manifest | {"checkout": repo.identity, "git_directory": identity})).hexdigest()
     review = manifest | {"review_sha256": digest}
@@ -209,9 +268,13 @@ async def snapshot_files(repo, head, paths, *, output=None, expect=None, with_gi
                 with _folder_at(stage, "workspace") as workspace:
                     for path in paths:
                         _stage_file(workspace, path, data[path])
-                    if with_git:
+                    if with_git or with_worktree:
                         result = _seed_git(repo.executable, workspace, data, assets, manifest["object_format"])
                         review = review | {"local_git": result}
+                    if with_worktree:
+                        _local_git(repo.executable, workspace, "worktree", "add", "--quiet", "--relative-paths",
+                                   "-b", "xenteck-candidate", "../candidate", result["commit"], explicit=False)
+                        review["local_worktree"] = _verify_worktree(repo.executable, stage, result, assets)
                     os.fsync(workspace)
                 _write(stage, "snapshot.json", _encoded(review))
                 os.fsync(stage)
@@ -225,6 +288,11 @@ async def snapshot_files(repo, head, paths, *, output=None, expect=None, with_gi
             with _root(output.parent) as current, _folder_at(current, output.name) as visible:
                 if _private(current) != anchor or _private(visible) != staged:
                     raise ValueError("could not verify published snapshot; inspect the destination before retrying")
+                if with_worktree:
+                    try:
+                        _verify_worktree(repo.executable, visible, result, assets)
+                    except (OSError, ValueError) as exc:
+                        raise ValueError("published worktree could not be reopened; inspect it before retrying") from exc
         finally:
             if not published:
                 shutil.rmtree(temp, dir_fd=parent)

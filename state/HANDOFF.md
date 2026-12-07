@@ -768,3 +768,7 @@ The terminal Bash preview passed all five hosted jobs in 47868442586. Verify rea
 ### Verify offline npm lock review
 
 Actual offline npm CI 47873731106 passed all five jobs. Verify the separate read-only CLI workflow: exact declarations, verified private artifact identity, stale and unsupported controls, no install.
+
+### Verify disposable linked Git worktree
+
+The offline npm lock review passed all five hosted jobs in 47879426078. Check the new native Git witness for relative links, exact clean files, independently committed candidate, and safe early and late failure.

@@ -827,3 +827,7 @@ not infer real-world effects or grant retry authority.
 ### Offline npm lock operator review
 
 **Integration-tested locally:** explicit CLI reads one minimal npm v3 flat local closure, then separate exact manifest/lock pins enable verification of private selected archive SHA-512 integrity and package metadata. Not a general resolver, installer or vulnerability scanner. Separate prior native Docker fixture passed all five jobs in 47873731106, including all three actual npm scenarios.
+
+### Exact linked worktree in a disposable Git snapshot
+
+**Integration-tested locally:** real Git creates a fixed candidate branch linked to the new snapshot only. It reopens after atomic publication, and committing in the candidate leaves the source and primary branch unchanged. Not a general Git worktree manager, live source mutation or push.

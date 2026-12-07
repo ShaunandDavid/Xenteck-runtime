@@ -1344,3 +1344,7 @@ Hash-check the generated fixture inputs before Docker. Use the exact preloaded N
 ### Operator npm lock metadata and archive review
 
 Read fixed metadata names via directory descriptors; reject links, duplicate keys and unsupported schema. After verifying both SHA-256 pins, map only closed local archive names into an explicitly selected separate private directory. Match SHA-512 before interpreting bounded script-free package manifests in memory, and recheck metadata and archive identities before returning. No network, subprocess, install, extraction, mutable output or new permission.
+
+### Disposable linked worktree publication
+
+Apply the reviewed source blob selection only to a fresh private local repository. Run fixed Git commands with stripped ambient environment, disabled hooks and network protocols. Recheck exact relative administrative pointers, branch/HEAD, staged selection, and committed file bytes before and after the no-overwrite rename. Never write the source repository. A late readback failure preserves the visible candidate for inspection instead of deleting it or retrying.

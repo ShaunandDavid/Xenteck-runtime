@@ -1475,3 +1475,7 @@ The existing offline Node runner stages reviewed archive contents without npm. A
 ### Separate lock metadata review from package installation
 
 Validate the strictly bounded flat closure first, then require independently supplied metadata pins before reading a separately selected private archive directory. Reuse the existing read-only script-free archive decoder. Return declarations or verified archive metadata, never an install command or authority.
+
+### Keep a linked candidate worktree inside the disposable copy
+
+Seed one empty-history primary Git snapshot, then create a fixed relative linked worktree on its own branch. Use the original selection protections, distinct review digest, private staging and atomic no-overwrite publication. Reject unsupported Git without falling back to absolute links or source-shared Git storage.

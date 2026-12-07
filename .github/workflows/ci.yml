@@ -127,6 +127,14 @@ jobs:
             -s tests -p test_git_snapshot.py -v | tee "$scratch/git-snapshot.log"
           grep -Fqx 'Real Git staged exact committed text for isolated testing without reading staged or unstaged edits' "$scratch/git-snapshot.log"
           grep -Fqx 'Real Git made an independent local commit from an exact disposable workspace without touching its source' "$scratch/git-snapshot.log"
+      - name: Reopen a relative linked Git worktree after private publication
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_git_snapshot.py -k worktree -v | tee "$scratch/linked-worktree.log"
+          grep -Fqx 'Real Git reopened the atomically published relative worktree and committed only in the disposable candidate' "$scratch/linked-worktree.log"
       - name: Verify pinned staged and unstaged Git file review
         run: |
           set -euo pipefail

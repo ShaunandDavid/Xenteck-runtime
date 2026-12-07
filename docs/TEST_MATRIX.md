@@ -1933,3 +1933,7 @@ and unreadable inputs. Dedicated hosted witness pending.
 ### Offline npm lock operator review
 
 `test_npm_lock_review.py` covers independent CLI inspection and pinned reopening, actual artifact hashes and metadata, no file changes, stale controls before archive IO, stale changes during verification, malformed references/graphs, links, shared files and script-bearing archives. A separate local witness generated a compatible one-package lock with installed npm in a disposable synthetic directory. The isolated npm installer remains a separate hosted fixture.
+
+### Native Git linked candidate review
+
+Three dedicated `test_git_snapshot.py -k worktree` cases verify private relative worktree publication, isolated commit, source preservation, prepublish cleanup and postpublish readback refusal. Native local Git 2.56.1; hosted witness checks the real Git stdout separately from earlier standalone snapshots.

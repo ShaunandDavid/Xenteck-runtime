@@ -625,3 +625,5 @@ Keep the Bash recipe cockpit opt-in and read-only. Verify the selected recipe by
 Keep npm qualification on the exact built-in synthetic lock, archives and worker. Run it only in the pinned disposable Docker backend with offline mode and lifecycle scripts disabled; do not turn it into a project installer or a host fallback.
 
 Keep local npm lock review offline and read-only. Match both exact metadata pins before accessing separately selected private archives. No URL resolution, lifecycle scripts, archive extraction, npm invocation, package installation or permission follows from this report.
+
+Create a linked worktree only inside the same newly built private snapshot bundle, with verified relative links and separate fixed candidate branch. Never add linked worktrees to the source project or reuse a standalone snapshot pin for this mode.

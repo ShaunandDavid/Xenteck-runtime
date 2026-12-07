@@ -768,3 +768,7 @@ Exercise real offline package installation inside pinned isolation on a fixed re
 ### Review bounded local npm locks without installing
 
 Separate declarations from optional archive verification after exact metadata pins. Restrict the review to a small flat local closure and script-free in-memory archive metadata, leave input bytes untouched, and give neither package installation nor execution authority.
+
+### Create a relative linked Git worktree in a disposable snapshot
+
+Make the independent candidate branch and relative worktree inside the already selected private Git copy. Reopen it after atomic publication and verify source history, config, index and working files remain untouched.

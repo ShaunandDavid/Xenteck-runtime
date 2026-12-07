@@ -390,3 +390,5 @@ following the next cursor.
 [Qualify offline npm lock installation](docs/SANDBOX.md#qualify-an-offline-npm-lock) on the fixed synthetic fixture, including missing and integrity-failing archives.
 
 [Review a local npm v3 lock](docs/SANDBOX.md#review-a-local-npm-lock-without-installing) and optionally verify its exact private archives without invoking npm.
+
+[Create a linked worktree in a disposable Git snapshot](docs/REPOSITORY.md#create-a-linked-worktree-in-a-disposable-snapshot) without writing to the original checkout.
