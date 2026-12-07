@@ -6,6 +6,7 @@ import { chromium } from '@playwright/test';
 import { digest, formatTable, readTable, tableId } from './preview-table.mjs';
 import { reviewLink, selectLink } from './preview-link.mjs';
 import { readArtifact, selectArtifact } from './preview-artifact.mjs';
+import { reviewFields, selectFields } from './preview-fields.mjs';
 import { selectCapture } from './private-preview-capture.mjs';
 import { activateButton, interactionFence, PreviewButtonError, selectButton } from './preview-button.mjs';
 
@@ -62,7 +63,7 @@ const clean = (text, limit) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' '
 
 export async function inspectPreview(raw, {
   waitFor, timeout = 7000, screenshot, workspace, width, height, clickButton, expectVisible, extractTable,
-  followLink, downloadLink, artifact, destination, sourceSha256, destinationSha256,
+  followLink, downloadLink, artifact, destination, sourceSha256, destinationSha256, extractFields,
 } = {}) {
   const target = localPreview(raw);
   const selection = selectButton(clickButton, expectVisible);
@@ -73,6 +74,13 @@ export async function inspectPreview(raw, {
   }
   if (!Number.isInteger(timeout) || timeout < 500 || timeout > 12000) {
     throw new Error('Choose a timeout from 500 to 12000 milliseconds.');
+  }
+  if (extractFields !== undefined) {
+    if (selection || table || [waitFor, screenshot, workspace, width, height, followLink, downloadLink,
+      artifact, destination, destinationSha256].some(v => v !== undefined)) {
+      throw new Error('Field review is a separate mode and cannot wait, click, follow, download, or capture.');
+    }
+    return reviewFields(selectFields(raw, target, extractFields, sourceSha256), timeout, localGet);
   }
   if (downloadLink !== undefined || artifact !== undefined) {
     if (downloadLink === undefined || artifact === undefined || workspace === undefined ||
@@ -252,13 +260,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const {values, positionals} = parseArgs({
       allowPositionals: true, options: {'wait-for': {type: 'string'}, timeout: {type: 'string'}, help: {type:'boolean'},
-        'click-button': {type:'string'}, 'expect-visible': {type:'string'}, 'extract-table': {type:'string'},
+        'click-button': {type:'string'}, 'expect-visible': {type:'string'}, 'extract-table': {type:'string'}, 'extract-fields': {type:'string'},
         'follow-link': {type:'string'}, 'download-link': {type:'string'}, artifact: {type:'string'},
         'destination': {type:'string'},
         'source-sha256': {type:'string'}, 'destination-sha256': {type:'string'},
         screenshot: {type:'string'}, workspace: {type:'string'}, width: {type:'string'}, height: {type:'string'}},
     });
     if (values.help) {
+      console.log('Field review: npm run preview:inspect -- SOURCE_URL --extract-fields ID[,ID] --source-sha256 SHA');
       console.log('Artifact: npm run preview:inspect -- SOURCE_URL --download-link LABEL --destination URL --source-sha256 SHA --destination-sha256 SHA --workspace ABS_DIR --artifact ABS.bin');
       console.log('Link review: npm run preview:inspect -- SOURCE_URL --follow-link LABEL --destination URL --source-sha256 SHA --destination-sha256 SHA');
       console.log('Usage: npm run preview:inspect -- http://127.0.0.1:PORT/PATH [--wait-for TEXT] [--extract-table ID] [--click-button NAME --expect-visible TEXT] [--timeout MS] [--screenshot ABS.png --workspace ABS_DIR [--width PX --height PX]]');
@@ -266,7 +275,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       if (positionals.length !== 1) throw new Error('Specify exactly one trusted local preview URL.');
       const result = await inspectPreview(positionals[0], {
         waitFor: values['wait-for'], timeout: values.timeout === undefined ? undefined : Number(values.timeout),
-        extractTable: values['extract-table'], clickButton: values['click-button'], expectVisible: values['expect-visible'],
+        extractTable: values['extract-table'], extractFields: values['extract-fields'], clickButton: values['click-button'], expectVisible: values['expect-visible'],
         followLink:values['follow-link'], downloadLink:values['download-link'], artifact:values.artifact,
         destination:values.destination,
         sourceSha256:values['source-sha256'], destinationSha256:values['destination-sha256'],

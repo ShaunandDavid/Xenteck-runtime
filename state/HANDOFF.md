@@ -712,3 +712,7 @@ Hosted 47801346992 passed all five jobs and five MCP shared-brain cases, retaini
 ### Qualify exact per-node fixture identities
 
 Hosted 47805621146 passed all five jobs and both actual PostgreSQL identity cases; separate CLI workers verified standalone identity revisions. Candidate DAG v2 adds per-node revisions, metadata-only preview and transactional refusal of crossed snapshots before leasing. Check both exact candidate witnesses in the next hosted run.
+
+### Verify exact local Chromium field inspection
+
+Hosted 47809888497 passed all five checks; the workflow intake witness reported all eight cases, with both CLI markers. The new static inspection mode returns only selected visible fields from pinned local UTF-8 HTML, with no browser relay. Verify its real Chromium receipt in hosted CI.

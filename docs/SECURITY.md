@@ -1244,3 +1244,9 @@ Preview reveals ID, revision and role, not advice. Foreground claims
 compare scoped-off task settings and exact workspace-bound identity events
 before leasing any selected node. Private candidate files and database
 backups remain sensitive. This is not principal enrollment or authentication.
+
+Static field review pins exact bounded HTML from a trusted canonical
+loopback route. It never relays Chromium traffic and refuses unsupported
+or ambiguous field shape as a whole. The one selected GET comes before
+byte validation and may reach the trusted app even when review refuses.
+These restrictions are not OS-level containment of hostile documents.

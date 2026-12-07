@@ -712,3 +712,7 @@ Bind an exact private workspace identity manifest to a dedicated tool-free simul
 ### Bind simulated identities to candidate DAG nodes
 
 Extend candidate intake with a distinct exact v2 schema. Bind each selected inline identity to its task workspace at admission, and require the exact approved plan for scoped-off foreground workers. No live identities or tools.
+
+### Extract approved static local document fields
+
+Read a bounded exact HTML response on trusted literal loopback. Return only caller-selected visible text fields and document provenance after script-disabled Chromium rendering. Keep ordinary dynamic preview and privileged browser work separate.

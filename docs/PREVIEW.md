@@ -121,3 +121,28 @@ It reports the origin, selected paths, hashes and byte count, not the
 local filename or body. These bind the result to selected bytes, not a
 trusted server identity. This is a separate operator-only mode, not a
 general download manager, browser sandbox or autonomous agent tool.
+
+## Extract exact fields from reviewed HTML
+
+For a trusted local route whose GET you know is safe, review the original
+HTML response bytes and pin their SHA-256. Choose one to eight literal
+IDs of visible text-only elements, in output order:
+
+```sh
+npm run preview:inspect -- http://127.0.0.1:3000/build   --extract-fields build-version,build-status --source-sha256 "$REVIEWED_HTML_SHA"
+```
+
+One anonymous GET retrieves at most 256 KiB of UTF-8 HTML. After it
+matches the pin, Chromium renders those exact bytes with scripts
+disabled and with no browser request relayed to the app. Browser
+headers and the server's cookies are not forwarded. The command
+returns only the selected IDs, their rendered text (up to 256 UTF-8
+bytes each), the document path, and its SHA-256. Missing, duplicate,
+hidden, nested, form, empty, or oversized fields refuse the entire
+result. No redirects, frames, download, screenshot, click, or arbitrary
+selector. The initial GET still occurs if the response fails review.
+
+This mode is separate from dynamic table extraction. It cannot extract
+values that require scripts to execute. Returned text remains private
+untrusted data. The browser protections are not an OS sandbox or
+authorization to use arbitrary external sites.

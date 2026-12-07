@@ -970,3 +970,7 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Bind reviewed simulated identity revisions to optional v2 candidate
   nodes and reopen across foreground SQLite CLI processes.
 - [ ] Confirm exact hosted workflow witness and record its run.
+
+- [x] Verify v2 candidate identity workflows in hosted CI 47809888497, all five jobs.
+- [x] Extract reviewed visible static HTML fields with real local Chromium.
+- [ ] Verify precise hosted Chromium field extraction on the draft.

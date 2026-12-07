@@ -577,3 +577,6 @@ record in audits, or use identity labels as human approval.
 Keep optional identities in candidate DAG v2 closed and reviewed as
 part of the exact candidate. Bind snapshots to individual task workspaces
 inside admission; never route this path to a live provider or tool scopes.
+
+Keep pinned local HTML field reads separate from dynamic preview modes.
+Do not relay browser requests, run page scripts, or return surrounding HTML.

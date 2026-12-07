@@ -894,6 +894,13 @@ jobs:
           XENTECK_PREVIEW_ARTIFACT_TEST=1 node --test scripts/preview-artifact.test.mjs | tee preview-artifact.log
           grep -Fq 'Pinned Chromium gated one private exact-byte artifact via only two selected anonymous GETs' preview-artifact.log
           rm preview-artifact.log
+      - name: Extract reviewed local HTML fields in real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_FIELDS_TEST=1 node --test --test-reporter=tap scripts/preview-fields.test.mjs | tee preview-fields.log
+          grep -Fqx '# Pinned Chromium extracted only two exact visible local fields after one anonymous document GET' preview-fields.log
+          rm preview-fields.log
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-browser-review

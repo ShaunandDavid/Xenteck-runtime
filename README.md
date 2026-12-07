@@ -359,3 +359,7 @@ to see recorded dispatches and results without opening raw event details.
 [Candidate DAGs can pin simulated identities per node](docs/WORKFLOWS.md#select-simulated-agent-identities-per-candidate-node).
 The preview exposes identity metadata only; explicit batches reopen the
 reviewed revisions without tools or live credentials.
+
+[Extract selected static HTML fields](docs/PREVIEW.md#extract-exact-fields-from-reviewed-html)
+from a pinned trusted local page. Chromium reports only those visible
+fields and never runs the page's scripts.

@@ -1370,3 +1370,11 @@ Use the existing private candidate capsule instead of adding an identity
 registry or mutable manifest path lookup. Keep the v1 digest and behavior
 unchanged. The v2 review covers exact bytes, destination and fixture response
 sets; admission persists workspace-bound identity events transactionally.
+
+### Read visible fields from exact static HTML
+
+Use one bounded anonymous loopback GET, then render pinned UTF-8 bytes
+with fresh Chromium and scripts disabled. Select exact literal element
+IDs instead of exposing selectors or evaluation to operators. Keep the
+static mode separate from dynamic table, capture, click, link, and
+artifact commands.

@@ -1815,3 +1815,11 @@ then run parallel-ready and dependent nodes in separate foreground batches.
 Checks cover private history, dependency order, no tools or approvals,
 v1 compatibility, denied direct Engine execution, changed candidate bytes, rejected schema and crossed
 snapshot refusal before leasing the selected batch.
+
+### Exact static Chromium field extraction
+
+Two Node cases include actual CLI/Chromium against a disposable local app
+and a separate zero-traffic peer. Controls cover one anonymous GET, stale
+pin, distinct fields in caller order, omitted page text and script
+effects, hidden/nested/duplicate fields, unsafe document structures,
+malformed UTF-8, wrong MIME, attachments, and overlarge content.

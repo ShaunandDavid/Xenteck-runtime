@@ -784,3 +784,8 @@ not infer real-world effects or grant retry authority.
 - **Per-node simulated agent identities:** integration-tested with separate
   SQLite CLI processes; an exact reviewed candidate assigns revisions to
   named nodes. No live identity enrollment, provider assignment, or tools.
+
+- **Integration-tested pinned static HTML fields:** real Chromium CLI
+  returns only explicitly selected visible text from exact reviewed
+  loopback HTML. One anonymous document GET, no network relay from
+  Chromium, page scripts, dynamic field evaluation, or external browsing.
