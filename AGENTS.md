@@ -476,3 +476,5 @@ and refuse a stale case pin before starting Docker.
 Queue recovery observation is read-only and exact-job/workspace scoped.
 Never treat an expired lease, a bounded audit, or a recorded result as
 permission to retry an uncertain effect.
+
+Run Node project tests only on trusted disposable selections after the operator supplies the exact run digest. Keep the Docker image, CLI, local socket, read-only staging and process limits fixed. Never register this command as an agent tool or interpret captured output as authority.

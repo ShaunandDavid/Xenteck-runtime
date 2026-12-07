@@ -783,3 +783,12 @@ withheld private payloads and did not replay. Add an offline comparison of
 one exact installed plugin baseline to one pinned candidate revision:
 distinguish changed requirements and declarations without changing existing
 workflows. Executable extension isolation and production Vault stay open.
+
+### Execute operator-reviewed Node tests without project discovery
+
+Exact push 47733700685 passed all five jobs, including ten declarative plugin
+checks and the actual no-install/no-rebind CLI witness. Add a separate approved
+Node run digest for an explicit disposable module selection. Locally verify
+the contract; demand a native Docker witness for actual pass, failure, child
+process denial, stale refusal and cleanup. Keep packages, remote execution,
+agent registration and production Vault outside this change.

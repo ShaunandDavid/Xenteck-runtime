@@ -1179,3 +1179,12 @@ plugin. Separate declaration differences from TOML formatting and revision
 identity. Report names, changed field labels and differences in existing
 scope requirements without exposing advisory text. Do not create a default
 version, mutate or enumerate the store, or rebind an existing workflow.
+
+### Separate actual Node test execution from candidate review
+
+Keep previews and candidate archive review nonauthorizing. Add a distinct
+operator-only run pin for the same captured-file selection, exact test arguments,
+fixed immutable image, isolation policy and timeout. Supply only the captured
+bytes, not the checkout or a ZIP extractor. Treat the actual test process exit
+as observed data rather than parsing arbitrary TAP as an approval or assertion
+attestation.

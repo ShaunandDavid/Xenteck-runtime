@@ -622,3 +622,10 @@ not infer real-world effects or grant retry authority.
   pinned candidate and resume the existing workflow under its original pin.
   Changed skill requirements and notice declarations are reported without
   private text. No auto-upgrade, rebinding or executable extension support.
+
+- **Implemented with local contract tests: exact Node project test execution.**
+  Explicit Node source and test files use a separately reviewed run digest
+  with a fixed offline Docker policy and bounded output. Native Docker
+  pass/failure, child-process denial, stale refusal and cleanup evidence
+  are tracked separately. No package installation, general Node terminal
+  or agent-executable tool is introduced.

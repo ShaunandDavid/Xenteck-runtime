@@ -1520,3 +1520,14 @@ a newer candidate without modifying either manifest or touching the existing
 workflow; stale pins, foreign identity, same revision and a dangling occupied
 slot; formatting-only differences; and candidate drift on the second read.
 Hosted CI requires the real CLI witness and existing plugin lifecycle tests.
+
+### Exact Node project test execution
+
+Five local checks cover deterministic selection and separate run pins, stale
+workspaces/files/policies before backend access, exact bytes handed to the
+backend, immutable image identity, and inspection drift without attachment
+with cleanup confirmed by the mock. The opt-in native Docker case reviews
+and executes actual Node ESM tests, excludes an unselected module, observes
+Node denying a harmless child-process request, refuses stale approval after a
+source edit, and separately approves and observes the deliberate regression.
+The native check requires the dedicated CI witness before it is counted.

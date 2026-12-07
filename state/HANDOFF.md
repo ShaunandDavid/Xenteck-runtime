@@ -624,3 +624,7 @@ Exact push 47729287632 passed all five jobs, including hosted terminal and real 
 ### Review a declarative plugin upgrade without installing
 
 Exact push 47731590964 passed all five jobs. Both databases passed the eight queue recovery cases, including real PostgreSQL write refusal. Exact metadata/browser/restart artifacts: 16022890174/16021029500/16021379302. The new offline preview reports declaration changes before install; the ten local plugin tests passed, including real CLI processes. Hosted validation still required.
+
+### Validate exact reviewed Node tests on the real local backend
+
+Exact push 47733700685 passed all five jobs and ten plugin tests. Exact metadata/browser/restart artifacts: 16022653710/16022771860/16022463745. The new Node project command uses a separate run digest, selected read-only staging and immutable preloaded networkless Docker. Five local focused checks passed; the real opt-in Docker case must still pass in hosted CI.

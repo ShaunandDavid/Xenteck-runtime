@@ -81,7 +81,7 @@ async def observe(workspace, sources, tests, expected=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="xenteck node-tests", description=__doc__)
-    parser.add_argument("--workspace", help="Explicit workspace (preview, verify and stage only)")
+    parser.add_argument("--workspace", help="Explicit workspace for file selection and project tests")
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("preview", "verify", "stage"):
         sub = commands.add_parser(command)
@@ -104,6 +104,13 @@ def main(argv=None):
     check.add_argument("--archive", required=True, metavar="PRIVATE_ZIP")
     check.add_argument("--review", required=True, metavar="PRIVATE_JSON")
     check.add_argument("--expect-review", required=True, metavar="SHA256")
+    for command in ("project-preview", "project-run"):
+        sub = commands.add_parser(command)
+        sub.add_argument("--source", action="append", default=[], metavar="FILE")
+        sub.add_argument("--test", action="append", required=True, metavar="FILE")
+        sub.add_argument("--timeout", type=int, default=15, metavar="SECONDS")
+        if command == "project-run":
+            sub.add_argument("--approve", required=True, metavar="RUN_SHA256")
     args = parser.parse_args(argv)
     try:
         if args.command in {"review-run", "inspect-run-review"}:
@@ -119,6 +126,20 @@ def main(argv=None):
                 parser.error("inspect-candidate does not open a workspace")
             from .node_candidate import inspect_candidate
             report = inspect_candidate(args.archive, args.expect_archive, args.expect_snapshot)
+        elif args.command in {"project-preview", "project-run"}:
+            if args.workspace is None:
+                parser.error("--workspace is required for project tests")
+            from . import node_project
+            from .sandbox import SandboxUnavailable
+            workspace = Workspace(args.workspace)
+            try:
+                if args.command == "project-preview":
+                    report = asyncio.run(node_project.preview(workspace, args.source, args.test, args.timeout))
+                else:
+                    report = asyncio.run(node_project.run(workspace, args.source, args.test, args.timeout,
+                                                          args.approve))
+            except (SandboxUnavailable, OSError, TimeoutError):
+                parser.exit(2, "Node project backend failed, exceeded its limits or did not confirm cleanup\n")
         else:
             if args.workspace is None:
                 parser.error("--workspace is required for preview, verify and stage")
@@ -138,7 +159,7 @@ def main(argv=None):
     except ValueError as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(report, sort_keys=True))
-    return 0
+    return report["exit_code"] if args.command == "project-run" else 0
 
 
 if __name__ == "__main__":

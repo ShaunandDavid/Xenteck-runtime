@@ -624,3 +624,7 @@ Expose one exact workspace-bound job, task state and bounded tool lifecycle evid
 ### Compare declarative plugin revisions offline
 
 Compare one installed manifest and one newer candidate with exact independent pins, reporting changed declarations and requirements before installation. Preserve the existing workflow binding and provide no authority to install, rebind or execute anything.
+
+### Run an exact Node project test input set
+
+Ship a separate explicit operator run digest across selected modules and fixed local Docker policy. Recheck bytes before contacting Docker, stage no other project material, verify container policy before attach, observe the exit and confirm removal. Keep the earlier data-only reviews unchanged.

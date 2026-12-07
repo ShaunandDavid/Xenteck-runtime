@@ -1019,3 +1019,15 @@ lock, and refuses an occupied revision slot. It prints no manifest bodies,
 hints, notice messages or hook destinations. Neither matching pins nor an
 unoccupied slot authorize installing, activating or rebinding anything.
 A later install independently rechecks its manifest and acquires its own lock.
+
+### Exact Node test execution
+
+Only an explicit trusted disposable project and a preloaded published Node
+digest are supported. Use a single local Unix Docker endpoint and a blank
+client configuration; do not inherit proxy or credential variables. One
+read-only bind contains only the captured and reviewed modules. The container
+has no network, runs nonroot with dropped privileges and bounded resources,
+and cannot reach the Docker socket. Check the actual configuration before
+attaching; require inspection after exit and verified removal before reporting
+success or test failure. This is neither untrusted-code isolation certification
+nor production authorization. Raw process output stays with the operator.

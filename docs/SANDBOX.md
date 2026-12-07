@@ -580,3 +580,35 @@ One must return its original state and complete; the other must refuse the
 deliberate invalid input. Both exit codes and absence by name and ID must
 be observed before success. The JSON reports only these synthetic outcomes.
 It does not expose a shell, accept terminal text, or attach to user processes.
+
+## Run an exact reviewed Node project selection
+
+Use a trusted, disposable Linux project with explicit `.mjs` or `.cjs`
+source files and explicitly selected `.test.mjs` or `.test.cjs` test files.
+No dependency installation, workspace mounts, test discovery or host Node
+fallback are available. A trusted local Docker daemon must have the exact
+published Node image already loaded; the runner never pulls it.
+
+```sh
+xenteck node-tests --workspace "$project" project-preview \
+  --source src/sum.mjs --test test/sum.test.mjs
+# Review the selected files, image and run policy before copying run_sha256.
+xenteck node-tests --workspace "$project" project-run \
+  --source src/sum.mjs --test test/sum.test.mjs --approve "$run_sha256"
+```
+
+The new run digest covers the workspace-bound input snapshot, exact test
+arguments, published image, container policy and timeout. It is distinct
+from a legacy preview digest or the offline review of a ZIP candidate. The
+operator supplies it separately; it is not live Vault authorization. A stale
+pin exits 3 before Docker. A completed command returns 0 or 1 using the
+observed test process exit and reports bounded private output. Exit 2
+indicates invalid inputs or an unconfirmed backend result, not a test failure.
+
+Only captured files reach a read-only staging mount. XenTeck verifies the
+fresh nonroot, networkless container before starting it, rechecks its
+configuration and completed state afterwards, and confirms removal. The
+[Node 24 CLI permission and test flags](https://nodejs.org/download/release/v24.12.0/docs/api/cli.html)
+keep the selected tests in one process without granting child-process access.
+Use trusted test code only. Process output and exit status are observations,
+not attestation of the assertions or proof of safety for hostile programs.
