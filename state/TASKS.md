@@ -820,3 +820,11 @@ baseline at metadata verification. Reuse the lock’s exact Linux amd64
 config, manifest and layer digests rather than a config-ID-only assumption.
 Do not count Bash execution, streaming or cleanup until a fresh hosted run
 passes. The new review schema requires a fresh run digest.
+
+### Build an independent Git workspace from selected committed files
+
+Reviewed Bash CI 47747702340 passed all five jobs with actual Docker
+streaming, failure, deadline and cleanup. The selected-content Git
+workspace now supports a separate local commit without a remote or any
+source history. Require the hosted Git witness and retain the original
+text-only snapshot path. Live privileged access remains disabled.

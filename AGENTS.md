@@ -482,3 +482,8 @@ Run Node project tests only on trusted disposable selections after the operator 
 Treat the optional Node package archive as private reviewed data. Decode only bounded closed members for a newly staged node_modules directory. Never run npm scripts, expand dependencies, or derive authority from the archive.
 
 Run operator Bash batches only on separately reviewed trusted disposable files. Keep stdin closed, the local pinned Docker image and policy fixed, the project read-only, writable scratch ephemeral, and uploads, external networking and agent tool registration out of this path.
+
+Standalone disposable Git snapshots are operator-only. Seed only exact
+reviewed committed blobs into a private fresh repository. Do not copy source
+history, refs, config, hooks, remotes or alternates, and do not treat the
+snapshot as authority to run code, publish changes or modify the source.

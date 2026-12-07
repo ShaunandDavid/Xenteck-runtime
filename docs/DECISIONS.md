@@ -1227,3 +1227,12 @@ schema so earlier approvals cannot cross this policy change.
 reports a target descriptor as the image ID and can preserve a tag on
 an already digested repository reference. Accept the exact published tag
 in that representation, never a tag-only reference or an unrelated tag.
+
+### Seed an independent local Git baseline rather than inheriting a checkout
+
+Keep data-only snapshots compatible. For operator Git mode, bind the
+destination type into a fresh review digest and construct a private,
+parentless branch from the already validated blob bytes. This enables
+ordinary local Git experiments without transferring source history,
+remotes or workspace authority. Native linked worktree management for
+operator checkouts and live GitHub mutation require separate review.

@@ -644,3 +644,7 @@ Bind a script and explicit input files to a fresh run digest and an immutable ne
 ### Check the exact Bash image across Docker image stores
 
 Use the closed approved index, architecture-specific manifest and config descriptor set with exact repository provenance and ordered platform layers. Bind the representation-independent platform pins into the Bash run digest.
+
+### Standalone disposable Git development
+
+The reviewed file snapshot can seed a fresh repository for local commits, with no inherited history, remotes, hooks or source writes. The existing text-only form remains distinct. Live GitHub operations, linked worktree management for operator projects and production Vault acceptance remain in the single release.

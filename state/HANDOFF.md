@@ -644,3 +644,7 @@ Exact push 47741625453 passed all five jobs, including all seven offline Node pa
 ### Requalify Bash after image metadata correction
 
 Hosted run 47744888568 passed four jobs, but the sandbox stopped before Bash container creation at local image metadata verification. The exact pinned image pull succeeded. Accept only the three known Docker descriptor projections and require all reviewed filesystem layers in order. Exact first-run metadata/browser/restart artifacts: 16027946684/16026668882/16028036226. The complete real Bash witness remains required.
+
+### Standalone Git workspace and observed Bash execution
+
+Hosted Bash run 47747702340 passed all five jobs, including the real Bash batch and both reviewed Node controls. Metadata, browser and restart artifacts: 16029403178/16029006213/16028609492. Local Git confirmed an independent commit in a reviewed standalone baseline, unchanged source Git state, crossed-mode refusal and failure cleanup. Require the hosted standalone Git witness before adding another workflow.

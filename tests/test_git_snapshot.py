@@ -88,6 +88,71 @@ class GitSnapshot(unittest.TestCase):
         self.assertEqual(self.git.oid(self.work, "HEAD"), self.head)
         print("Real Git staged exact committed text for isolated testing without reading staged or unstaged edits")
 
+    def test_standalone_git_contains_only_reviewed_files_and_can_commit_independently(self):
+        self.git.call(self.work, "remote", "add", "origin", (self.root / "unused-remote").as_uri())
+        hook = self.work / ".git/hooks/post-checkout"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho unexpected > hook-ran\n")
+        hook.chmod(0o700)
+        self.put("src/quote.py", b"STAGED_ONLY\n")
+        self.git.call(self.work, "add", "--", "src/quote.py")
+        self.put("src/quote.py", b"UNSTAGED_ONLY\n")
+        source_index = (self.work / ".git/index").read_bytes()
+        source_repo_config = (self.work / ".git/config").read_bytes()
+
+        plain = self.result(self.cli())
+        preview = self.result(self.cli("--with-git"))
+        self.assertEqual(preview["destination_kind"], "standalone-git")
+        self.assertEqual(preview["object_format"], "sha1")
+        self.assertNotEqual(plain["review_sha256"], preview["review_sha256"])
+        for flags, pin in (((), preview["review_sha256"]), (("--with-git",), plain["review_sha256"])):
+            rejected = self.cli(*flags, "--output", self.out, "--expect", pin)
+            self.assertEqual((rejected.returncode, rejected.stdout), (2, ""))
+        self.assertEqual(list(self.private.iterdir()), [])
+
+        result = self.result(self.cli("--with-git", "--output", self.out, "--expect", preview["review_sha256"]))
+        target = self.out / "workspace"
+        commit = result["local_git"]["commit"]
+        self.assertEqual(self.git.call(target, "branch", "--show-current"), b"xenteck-review\n")
+        self.assertEqual(self.git.call(target, "rev-list", "--parents", "HEAD"), (commit + "\n").encode())
+        self.assertEqual(result["local_git"]["tree"], self.git.oid(target, "HEAD^{tree}"))
+        self.assertEqual(self.git.call(target, "status", "--porcelain"), b"")
+        self.assertEqual(self.git.call(target, "remote"), b"")
+        self.assertFalse((target / ".git/hooks/post-checkout").exists())
+        self.assertFalse((target / ".git/objects/info/alternates").exists())
+        self.assertFalse((target / "hook-ran").exists())
+        self.assertFalse((target / "snapshot.json").exists())
+        self.assertEqual(self.git.call(target, "ls-files"), b"src/quote.py\ntests/test_example.py\n")
+        self.assertEqual(self.git.call(target, "show", "HEAD:tests/test_example.py"), self.expected)
+        self.assertNotIn(b"100755", self.git.call(target, "ls-tree", "-r", "HEAD"))
+        self.assertEqual(stat.S_IMODE((target / "tests/test_example.py").stat().st_mode), 0o600)
+        self.assertFalse((target / "src/excluded.py").exists())
+        self.assertNotEqual(
+            subprocess.run([GIT, "-C", target, "cat-file", "-e", self.head],
+                           capture_output=True, timeout=3).returncode, 0)
+        metadata = json.loads((self.out / "snapshot.json").read_bytes())
+        self.assertEqual(metadata, {k: v for k, v in result.items() if k != "status"})
+        (target / "src/quote.py").write_bytes(b"def run():\n    return 43\n")
+        local = self.git.commit(target, ["src/quote.py"], "Local-only change")
+        self.assertNotEqual(local, commit)
+        self.assertEqual(self.git.oid(target, "HEAD^"), commit)
+        self.assertEqual((self.work / "src/quote.py").read_bytes(), b"UNSTAGED_ONLY\n")
+        self.assertEqual((self.work / ".git/index").read_bytes(), source_index)
+        self.assertEqual((self.work / ".git/config").read_bytes(), source_repo_config)
+        self.assertEqual(self.git.oid(self.work, "HEAD"), self.head)
+        self.assertFalse((self.work / "hook-ran").exists())
+        print("Real Git made an independent local commit from an exact disposable workspace without touching its source")
+
+    def test_failed_seed_is_removed_without_publication(self):
+        repo = Repository(Workspace(self.work), GIT)
+        paths = ["src/quote.py"]
+        preview = asyncio.run(snapshot_files(repo, self.head, paths, with_git=True))
+        with patch("xenteck.git_snapshot._seed_git", side_effect=ValueError("seed refused")):
+            with self.assertRaisesRegex(ValueError, "seed refused"):
+                asyncio.run(snapshot_files(repo, self.head, paths, with_git=True, output=self.out,
+                                           expect=preview["review_sha256"]))
+        self.assertEqual(list(self.private.iterdir()), [])
+
     def test_copied_checkout_stale_head_and_wrong_review_are_refused(self):
         preview = self.result(self.cli())
         clone = self.root / "copy"
@@ -154,6 +219,10 @@ class GitSnapshot(unittest.TestCase):
             review = asyncio.run(snapshot_files(repo, self.head, ["a.py"]))
         self.assertEqual(set(calls), {"rev-parse", "ls-tree", "cat-file"})
         self.assertEqual(len(review["files"][0]["git_oid"]), 64)
+        preview = self.result(self.cli("--with-git", paths=("a.py",)))
+        result = self.result(self.cli("--with-git", "--output", self.out, "--expect",
+                                      preview["review_sha256"], paths=("a.py",)))
+        self.assertEqual(len(result["local_git"]["commit"]), 64)
 
     @unittest.skipUnless(os.environ.get("XENTECK_TEST_SANDBOX_IMAGE"), "requires a preloaded fixture Docker image")
     def test_real_docker_runs_only_approved_committed_candidate_then_detects_regression(self):

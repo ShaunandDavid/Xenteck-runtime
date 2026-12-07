@@ -780,6 +780,7 @@ def main(argv=None):
     snap.add_argument("--head", required=True, metavar="OID")
     snap.add_argument("--output", help="New private candidate directory outside the checkout")
     snap.add_argument("--expect", help="Exact earlier snapshot review SHA-256")
+    snap.add_argument("--with-git", action="store_true", help="Seed a standalone disposable Git workspace")
     snap.add_argument("paths", nargs="+")
     commands.add_parser("inspect").add_argument("path")
     args = parser.parse_args(argv)
@@ -795,7 +796,8 @@ def main(argv=None):
             operation = repo.worktree_file(args.head, args.path)
         elif args.command == "snapshot-files":
             from .git_snapshot import snapshot_files
-            operation = snapshot_files(repo, args.head, args.paths, output=args.output, expect=args.expect)
+            operation = snapshot_files(repo, args.head, args.paths, output=args.output, expect=args.expect,
+                                       with_git=args.with_git)
         elif args.command == "path-history":
             operation = repo.path_history(args.branch, args.tip, args.path, args.limit)
         elif args.command in {"compare-branches", "changed-paths"}:

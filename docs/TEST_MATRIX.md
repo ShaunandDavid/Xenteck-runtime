@@ -1564,3 +1564,19 @@ specific descriptor projections while rejecting crossed platform, wrong
 repository, unknown ID and reordered layers. The next hosted job prints
 only the selected image ID, OS, architecture, repository digests and
 layer count before requiring the complete real Bash witness.
+
+### Reviewed Bash CI and disposable Git checks
+
+- Hosted run [47747702340](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47747702340)
+  passed all five jobs. Sandbox job 146393192204 reported seven Bash tests
+  green and ran the actual batch witness. Image inspection returned the
+  index ID, Linux amd64 and four layers. The native witness proved selected
+  read-only inputs, scratch, streamed output, exact nonzero exit, timeout,
+  stale refusal and cleanup. Node and the offline Node package both
+  passed their native markers. Chromium: 13 passed. Hosted metadata,
+  browser and restart artifacts: 16029403178, 16029006213, 16028609492.
+- Real local Git independently seeded a disposable branch and recorded a
+  local commit; the source HEAD, index bytes, checkout bytes and config
+  stayed unchanged. Git SHA-256 also seeded successfully. Crossed-mode
+  approvals and a failed seed left no output. Focused: 22 discovered,
+  21 passed, 1 opt-in Docker case skipped. Hosted Git mode witness pending.

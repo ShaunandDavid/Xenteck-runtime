@@ -651,3 +651,17 @@ not infer real-world effects or grant retry authority.
   in the immutable networkless Linux amd64 backend, with private bounded
   scratch, optional streamed output and no host fallback. Native Docker
   evidence is tracked separately from the already verified fixed PTY.
+
+### Disposable local Git work
+
+- **Integration-tested locally:** reviewed committed file selection seeds an
+  independent Git branch. A real follow-up commit leaves the original
+  commit, index, worktree bytes and config unchanged. Ordinary text-only
+  stage pins cannot cross into Git mode. Existing linked worktree/remote
+  workflows are fixture-only; live GitHub writes and general worktree
+  management remain open.
+- **Integration-tested in GitHub Actions 47747702340:** all five jobs passed.
+  The Bash witness observed the exact official Linux amd64 image's index
+  ID and four pinned layers, actual streaming and scratch access, stale
+  refusal, exit 7, a deadline and container cleanup. This is batch
+  execution, not an interactive or model-dispatched terminal.

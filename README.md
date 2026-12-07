@@ -127,6 +127,8 @@ The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documen
 
 See the [public master plan](docs/MASTER_PLAN.md), [security boundaries](docs/SECURITY.md), and [work queue](state/TASKS.md) for the single integrated release.
 
+[Create a disposable Git workspace](docs/REPOSITORY.md#create-a-disposable-git-workspace) from exact committed files to make and review local commits without inheriting project history, remotes, or hooks.
+
 The [reviewed Bash batch](docs/SANDBOX.md#run-an-exact-reviewed-bash-job) runs one exact script with selected inputs, disposable scratch and optional streamed output on a pinned local Docker backend.
 
 The [fixed JavaScript test qualification](docs/SANDBOX.md#qualify-fixed-javascript-tests) exercises a passing `node:test` suite and an intentional regression in disposable Docker. It does not run JavaScript from your project. You can [preview and verify an exact project selection](docs/SANDBOX.md#preview-a-projects-javascript-test-selection) without running it. A separate operator command can [run an exact reviewed Node project selection](docs/SANDBOX.md#run-an-exact-reviewed-node-project-selection) in a disposable, networkless container. The same review can bind [one exact offline package](docs/SANDBOX.md#add-one-exact-offline-node-package) without running npm.

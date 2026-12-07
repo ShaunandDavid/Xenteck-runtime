@@ -189,6 +189,35 @@ at `/private/candidates/baseline/workspace`. Approve the runner's own
 fresh snapshot separately; the Git materialization fingerprint does not
 authorize execution.
 
+## Create a disposable Git workspace
+
+For a trusted ordinary local checkout on Linux, review an exact committed
+file selection, then build a **new standalone Git repository** from it. Use
+the full current commit ID and repeat the same file selection in both
+commands. The output parent must already be operator-owned and mode 0700.
+
+```bash
+python -m xenteck.repository --workspace /absolute/project snapshot-files \
+  --with-git --head COMMIT_ID -- src/example.py tests/test_example.py
+python -m xenteck.repository --workspace /absolute/project snapshot-files \
+  --with-git --head COMMIT_ID --output /absolute/private-parent/experiment \
+  --expect REVIEW_SHA256 -- src/example.py tests/test_example.py
+git -C /absolute/private-parent/experiment/workspace status
+```
+
+Read the exact SHA-256 from the preview's `review_sha256` field. The new
+`xenteck-review` branch starts at a single parentless commit; its ID and
+tree are returned separately from the original source commit. Selected files
+start as nonexecutable data, even if the source marked them executable.
+The manifest stays beside the repository, not in it. This uses Git's
+[documented index staging format](https://git-scm.com/docs/git-update-index)
+to seed the selected blob objects without a checkout or filters.
+
+Make ordinary local edits or commits inside the disposable workspace.
+There is no source history, linked worktree, remote, hook, alternates,
+or authority to apply anything back to the source. Plain text-only
+snapshot pins cannot be used for a Git workspace, or vice versa.
+
 ## Share a multi-file review without touching the source
 
 Export the selected changes as a single content-addressed review artifact:

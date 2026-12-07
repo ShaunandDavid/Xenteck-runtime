@@ -1057,3 +1057,14 @@ immutable descriptor IDs for the same exact image. Accept only the
 closed reviewed set and require the repository digest, platform and exact
 ordered filesystem layers as separate checks. A matching tag, image ID
 alone or a different layer order is insufficient.
+
+### Standalone Git snapshots
+
+An explicit new snapshot mode produces a private repository with one
+parentless commit; it does not clone or attach to the source. The trusted
+Git binary runs fixed, local plumbing with no templates, hooks, signing,
+ambient Git config or allowed Git transport. Only explicitly selected
+committed text is hashed into the index. Candidate files are nonexecutable
+and metadata outside the workspace stays private. Subsequent manual
+actions are the operator's responsibility; no runtime Git write grant is
+created, and the OS account must control the private destination.

@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 from uuid import uuid4
 
 from .local_paths import _folder_at, _path, _root, _stamp
@@ -96,7 +97,62 @@ def _encoded(value):
     return (json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":")) + "\n").encode()
 
 
-async def snapshot_files(repo, head, paths, *, output=None, expect=None):
+def _seed_git(executable, workspace, data, assets, object_format):
+    """Only fixed plumbing on a new private repo, with reviewed bytes on stdin."""
+    env = {
+        "PATH": os.defpath, "HOME": "/dev/null", "XDG_CONFIG_HOME": "/dev/null",
+        "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_ATTR_NOSYSTEM": "1", "GIT_ALLOW_PROTOCOL": "", "GIT_TERMINAL_PROMPT": "0",
+        "GIT_AUTHOR_NAME": "XenTeck Snapshot", "GIT_COMMITTER_NAME": "XenTeck Snapshot",
+        "GIT_AUTHOR_EMAIL": "snapshot@example.invalid", "GIT_COMMITTER_EMAIL": "snapshot@example.invalid",
+        "GIT_AUTHOR_DATE": "2000-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2000-01-01T00:00:00Z",
+    }
+
+    def git(*args, stdin=b""):
+        try:
+            run = subprocess.run(
+                [executable, "--no-pager", "--git-dir=.git", "--work-tree=.",
+                 "-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false",
+                 "-c", "commit.gpgSign=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args],
+                cwd=f"/proc/self/fd/{workspace}", pass_fds=(workspace,),
+                input=stdin, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            raise ValueError("could not seed the private disposable Git workspace") from None
+        if run.returncode:
+            raise ValueError("could not seed the private disposable Git workspace")
+        return run.stdout
+
+    def parse_oid(raw):
+        oid = raw.rstrip(b"\n")
+        length = 40 if object_format == "sha1" else 64
+        if len(oid) != length or not re.fullmatch(rb"[0-9a-f]+", oid):
+            raise ValueError("disposable Git returned an unexpected object ID")
+        return oid.decode("ascii")
+
+    git("init", "--quiet", "--template=", "--initial-branch=xenteck-review",
+        "--object-format=" + object_format)
+    index, expected_tree = [], []
+    for asset in assets:
+        path = asset["path"]
+        oid = parse_oid(git("hash-object", "-w", "--stdin", "--no-filters", stdin=data[path]))
+        if oid != asset["git_oid"]:
+            raise ValueError("disposable Git blob disagrees with reviewed bytes")
+        # Raw data stays non-executable even when the source marked it executable.
+        index.append(f"100644 {oid}\t{path}\0".encode("ascii"))
+        expected_tree.append(f"100644 blob {oid}\t{path}".encode("ascii"))
+    git("update-index", "-z", "--index-info", stdin=b"".join(index))
+    tree = parse_oid(git("write-tree"))
+    commit = parse_oid(git("commit-tree", tree, "-m", "Reviewed XenTeck snapshot"))
+    git("update-ref", "refs/heads/xenteck-review", commit, "0" * len(commit))
+    descriptor = git("rev-list", "--parents", "--max-count=1", "HEAD")
+    observed = git("ls-tree", "-r", "-z", "HEAD").split(b"\0")
+    if (descriptor != (commit + "\n").encode("ascii") or not observed or observed[-1] != b""
+            or sorted(observed[:-1]) != sorted(expected_tree) or git("remote")):
+        raise ValueError("disposable Git baseline disagrees with reviewed selection")
+    return {"branch": "xenteck-review", "commit": commit, "tree": tree}
+
+
+async def snapshot_files(repo, head, paths, *, output=None, expect=None, with_git=False):
     paths = _selection(paths)
     if (output is None) != (expect is None) or (expect is not None and (not isinstance(expect, str) or not _PIN.fullmatch(expect))):
         raise ValueError("staging requires both a fresh output path and an exact review SHA-256")
@@ -125,6 +181,9 @@ async def snapshot_files(repo, head, paths, *, output=None, expect=None):
         assets.append({"path": path, "git_mode": mode.decode("ascii"), "git_oid": oid,
                        "sha256": sha256(contents).hexdigest(), "bytes": len(contents)})
     manifest = {"version": 1, "head": base_tip, "files": assets}
+    if with_git:
+        manifest |= {"version": 2, "destination_kind": "standalone-git",
+                     "object_format": "sha1" if len(base_tip) == 40 else "sha256"}
     digest = sha256(_encoded(manifest | {"checkout": repo.identity, "git_directory": identity})).hexdigest()
     review = manifest | {"review_sha256": digest}
     await recheck()
@@ -150,6 +209,9 @@ async def snapshot_files(repo, head, paths, *, output=None, expect=None):
                 with _folder_at(stage, "workspace") as workspace:
                     for path in paths:
                         _stage_file(workspace, path, data[path])
+                    if with_git:
+                        result = _seed_git(repo.executable, workspace, data, assets, manifest["object_format"])
+                        review = review | {"local_git": result}
                     os.fsync(workspace)
                 _write(stage, "snapshot.json", _encoded(review))
                 os.fsync(stage)
