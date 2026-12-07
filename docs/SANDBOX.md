@@ -884,3 +884,24 @@ in JSON, with CLI status 1. Invalid, unavailable, or timed-out work returns
 CLI status 2 without a completion result. Output is not saved by default
 and should be treated as untrusted data. This is not source validation,
 Windows integration, a model tool, or an interactive shell.
+
+## Qualify an offline npm lock
+
+```sh
+xenteck npm-rehearsal --check-fixture
+xenteck npm-rehearsal
+```
+
+The first command checks the committed fixture byte pins offline without
+contacting Docker or running npm. The second requires the preloaded pinned
+Linux amd64 Node image used by the reviewed Node tests. It runs real
+`npm ci --offline --ignore-scripts` in three separate networkless,
+non-root, read-only containers with bounded disposable scratch. The
+synthetic root declares one local package, and the version-3 lock binds
+both that package and its transitive dependency to local tarballs using
+SHA-512 integrity. The worker distinguishes the absent archive, a valid
+but differently hashed archive, and successful import of both exact
+versions. Benign failing postinstall hooks prove scripts did not run in
+the complete case. Only fixed status markers are returned, and each
+container's removal is verified. No project files, registry, config,
+generic installer or host fallback are accepted.

@@ -386,3 +386,5 @@ without starting a service or creating state.
 [Inspect one reviewed simulated Railway log page](docs/CONNECTORS.md#read-one-reviewed-page-of-simulated-railway-logs)
 over anonymous loopback, without disclosing messages or automatically
 following the next cursor.
+
+[Qualify offline npm lock installation](docs/SANDBOX.md#qualify-an-offline-npm-lock) on the fixed synthetic fixture, including missing and integrity-failing archives.

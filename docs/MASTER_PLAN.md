@@ -760,3 +760,7 @@ Reuse the operator CLI scan in the terminal Source tab. Show only locations befo
 ### Terminal inspection of one exact Bash recipe
 
 Use independently pinned recipe bytes and the current reviewed file metadata to preview a saved run selection. Keep execution and approval separate; no daemon or launcher access in the view.
+
+### Native npm lock qualification
+
+Exercise real offline package installation inside pinned isolation on a fixed reviewed synthetic transitive lock. Separate missing and wrong-integrity controls, verify imports and cleanup, and keep arbitrary package work outside this fixture.

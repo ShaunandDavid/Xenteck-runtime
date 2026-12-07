@@ -819,3 +819,7 @@ not infer real-world effects or grant retry authority.
 ### Exact saved Bash recipe in the terminal
 
 **Integration-tested locally:** real Textual navigation previews only a selected private file pinned by its recipe digest. Reports confined file names and hashes, timeout and pinned image without a launcher, daemon or Git/GitHub access. Does not imply general interactive shell sessions.
+
+### Actual offline npm package installation
+
+**Fixture-tested:** pinned two-package synthetic v3 lock and local archives, including absent-transitive and wrong-integrity controls verified against real local npm on temporary generated inputs for development. **Hosted evidence pending:** actual three-scenario Docker execution, no lifecycle hooks, imports, and verified removal. No project installer, remote registry, npm resolver parity, or runtime tool registration.

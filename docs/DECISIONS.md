@@ -1467,3 +1467,7 @@ Use the same bounded scan as the CLI rather than an index. Carry the reported of
 ### Preview a pinned Bash recipe without a launcher
 
 Reuse the existing Bash review computation and composite digest from one explicitly selected descriptor. Check its independent recipe SHA before reading selected workspace files. Display only the current file metadata and reviewed run reference. Keep all execution and approval actions in separate flows.
+
+### Exercise the package manager rather than hand-assemble node_modules
+
+The existing offline Node runner stages reviewed archive contents without npm. Add a separate fixed native npm qualification with a single direct local archive and a hash-locked transitive leaf. Compare missing and integrity-refused negative cases with the complete closure on fresh scratch. Preserve the existing reviewed project path; do not accept arbitrary package metadata or activate scripts.

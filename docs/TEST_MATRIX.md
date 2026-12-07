@@ -1925,3 +1925,7 @@ and unreadable inputs. Dedicated hosted witness pending.
 ### Terminal pinned Bash recipe review
 
 `test_tui_bash_recipe.py` covers no startup or refresh scan, exact metadata versus the independent CLI review computation, changed-input digest, changed recipe and public storage rejection before workspace reads, no process or network, no ledger or recipe write, and invalidation across modal focus.
+
+### Native npm fixture test matrix
+
+`test_npm_rehearsal.py` verifies lock and transitive package SRI, byte drift refusal before backend access, altered isolation refusal, missing or inconsistent outcome refusal and separately invoked CLI preflight. The Docker-only case requires all three actual npm results: missing leaf, wrong SRI and exact install/import with scripts disabled and cleanup. Host development used Node 24.22.3 / npm 11.19.1 on generated disposable data; this is not sandbox evidence.

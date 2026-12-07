@@ -1014,3 +1014,5 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Exact literal Source tab with metadata-only continuation, exact line open and stale/partial controls. Earlier CLI checkpoint `5a9620f` passed all five jobs in run `47856527588`; the dedicated CLI step ran 5 cases with no skips. Hosted terminal interaction evidence is tracked separately from that CLI result.
 
 - [x] Preview one pinned private Bash recipe in the terminal. Exact Source tab CI `47862351247` passed all five jobs, including four real Textual literal paging tests in 8.013s. The Bash recipe view has a separate hosted witness; it is not shell-session or release acceptance.
+
+- [x] Add fixed npm ci qualification for one exact offline transitive lock. Pinned terminal Bash preview passed all five hosted jobs in `47868442586`, including four actual terminal tests in 7.835s. Native npm Docker evidence is separately pending; production package installation, external privilege and final Vault acceptance remain open.

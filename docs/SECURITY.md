@@ -1336,3 +1336,7 @@ This local-only Source mode wraps the existing bounded, descriptor-confined scan
 ### Terminal review of one private Bash recipe
 
 Startup remembers the explicit path and digest without opening the file. Preview rechecks private, descriptor-bound storage and compares the recipe pin before capturing any selected source bytes. It uses the existing read-only confined review, renders allowlisted metadata only and discards delayed output on focus change, refresh or navigation. No subprocess, Docker, network, persisted review or new authority is added.
+
+### Fixed npm install rehearsal
+
+Hash-check the generated fixture inputs before Docker. Use the exact preloaded Node image, read-only stage, closed environment, disposable cache, no network, unprivileged uid and disabled lifecycle hooks. The worker may read only the built-in scenario inputs; no operator archive, shell argument, project config or package registry is exposed. Treat its outcome markers as fixture evidence, not installation authority.

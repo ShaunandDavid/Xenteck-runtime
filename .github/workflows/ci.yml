@@ -833,6 +833,15 @@ jobs:
           trap 'rm -rf "$scratch"' EXIT
           XENTECK_NODE_PROJECT_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_node_package_set.py -v | tee "$scratch/node-package-set.log"
           grep -Fqx 'Real Docker resolved a reviewed two-package Node closure offline and removed both outcomes' "$scratch/node-package-set.log"
+      - name: Verify real offline npm lock installation and refusal controls
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_NPM_FIXTURE_DOCKER=1 PYTHONPATH=src python -m unittest discover \
+            -s tests -p test_npm_rehearsal.py -v | tee "$scratch/npm-lock.log"
+          grep -Fqx 'Real Docker npm ci refused a missing transitive archive and wrong integrity, then resolved both pinned packages offline without lifecycle scripts' "$scratch/npm-lock.log"
       - name: Run the exact staged ESM fixture through the pinned Node worker
         timeout-minutes: 8
         run: |
