@@ -1212,3 +1212,18 @@ only the bounded local Docker transport, staged-file copy, pre-start and
 post-exit verification sequence, and cleanup. The Bash adapter accepts a
 reviewed file instead of interpolating command text, and adds a fixed
 small writable scratch directory but no host workspace writeback.
+
+### Verify the Bash image without relying on one Docker image store
+
+The first hosted Bash run pulled the exact official index but stopped at
+image verification before starting a container. Match the existing Compose
+qualification: allow only the exact published index, platform manifest or
+config ID to represent the local image; also require the approved Python
+repository digest, Linux amd64, and the complete ordered layer chain.
+Put the config, platform manifest and layer pins in the new run review
+schema so earlier approvals cannot cross this policy change.
+
+[Moby's containerd inspection path](https://github.com/moby/moby/blob/master/daemon/containerd/image_inspect.go)
+reports a target descriptor as the image ID and can preserve a tag on
+an already digested repository reference. Accept the exact published tag
+in that representation, never a tag-only reference or an unrelated tag.

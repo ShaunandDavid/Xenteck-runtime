@@ -102,9 +102,17 @@ class BashJob(unittest.TestCase):
 
     def test_exact_amd64_metadata_only(self):
         img = {"Id": job._AMD64, "Os": "linux", "Architecture": "amd64",
-               "RepoDigests": ["python@" + job._BASE]}
-        self.assertEqual(job._image_identity(img), job._AMD64)
-        for change in ({"Architecture": "arm64"}, {"RepoDigests": []}, {"Id": "sha256:" + "2" * 64}):
+               "RepoDigests": ["python@" + job._BASE],
+               "RootFS": {"Type": "layers", "Layers": list(job._LAYERS)}}
+        for observed in (job._AMD64, job._MANIFEST, job._BASE):
+            self.assertEqual(job._image_identity(img | {"Id": observed}), observed)
+        for ref in ("docker.io/library/python@" + job._MANIFEST,
+                    "python:3.12-slim-bookworm@" + job._BASE):
+            self.assertEqual(job._image_identity(img | {"RepoDigests": [ref]}), job._AMD64)
+        for change in ({"Architecture": "arm64"}, {"RepoDigests": []},
+                       {"RepoDigests": ["unrelated@" + job._BASE]},
+                       {"RepoDigests": ["python:unrelated@" + job._BASE]}, {"Id": "sha256:" + "2" * 64},
+                       {"RootFS": {"Type": "layers", "Layers": list(reversed(job._LAYERS))}}):
             with self.assertRaises(ValueError):
                 job._image_identity(img | change)
 
@@ -117,7 +125,8 @@ class BashJob(unittest.TestCase):
             calls.append(args[4:])
             if args[4] == "image":
                 return 0, json.dumps([{"Id": job._AMD64, "Architecture": "amd64", "Os": "linux",
-                                       "RepoDigests": ["python@" + job._BASE]}]).encode()
+                                       "RepoDigests": ["python@" + job._BASE],
+                                       "RootFS": {"Type": "layers", "Layers": list(job._LAYERS)}}]).encode()
             if args[4] == "create":
                 return 0, ident.encode()
             if args[4] == "container":

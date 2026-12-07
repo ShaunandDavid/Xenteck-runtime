@@ -597,6 +597,7 @@ jobs:
           trap 'rm -rf "$scratch"' EXIT
           image="$(PYTHONPATH=src python -c 'from xenteck.bash_job import IMAGE; print(IMAGE)')"
           docker pull --platform linux/amd64 "$image"
+          docker image inspect --format '{"id":{{json .Id}},"os":{{json .Os}},"arch":{{json .Architecture}},"repos":{{json .RepoDigests}},"layer_count":{{len .RootFS.Layers}}}' "$image"
           XENTECK_BASH_JOB_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_bash_job.py -v | tee "$scratch/bash-job.log"
           grep -Fqx 'Real Docker ran reviewed Bash with streamed scratch output, distinct failure, deadline and cleanup' "$scratch/bash-job.log"
       - name: Qualify the pinned syntax-only JS/TS fixture

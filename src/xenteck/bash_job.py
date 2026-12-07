@@ -15,6 +15,14 @@ from .workspace import Workspace
 
 _BASE = "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64"
 _AMD64 = "sha256:f4a31709c79ea38eafccf1234211e87d36625b5f9752d3df28319b43b48c0f23"
+_MANIFEST = "sha256:1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d"
+_LAYERS = (
+    "sha256:606229031e76a82c486df00d2565c45a89bb848a4df0fb315d9c4c47b3682530",
+    "sha256:72848163ac6321aa287995de02fb1e92c4e0ebe0e614914a12032aee5cd7788c",
+    "sha256:1883e6af60b2a609c53a242bb4a3f8e9ebe1712093e5f204824b6b7b2c506fba",
+    "sha256:084d83421e337facb6bb8c3089fbf43b92b89646a7ce31a2ee98f3193c89b739",
+)
+_DOCKER_IMAGE_IDS = (_BASE, _MANIFEST, _AMD64)
 IMAGE = "python:3.12-slim-bookworm@" + _BASE
 _PATH = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_-]{0,39}/){0,5}[A-Za-z_][A-Za-z0-9_.-]{0,79}")
 _SHA = re.compile(r"[a-f0-9]{64}")
@@ -63,7 +71,8 @@ async def _review(workspace, script, inputs, timeout):
     if root.resolve(strict=True) != root or workspace.identity() != identity:
         raise ValueError("workspace changed during Bash review")
     contract = {
-        "schema": 1, "purpose": "operator_bash_batch", "image": IMAGE, "image_id": _AMD64,
+        "schema": 2, "purpose": "operator_bash_batch", "image": IMAGE, "image_config_sha256": _AMD64,
+        "platform_manifest_sha256": _MANIFEST, "rootfs_layer_sha256": list(_LAYERS),
         "workspace_sha256": sha256(identity.encode()).hexdigest(), "script": script,
         "files": [{"path": p, "bytes": len(b), "sha256": sha256(b).hexdigest()} for p, b in files.items()],
         "argv": ["--noprofile", "--norc", "-e", "-u", "-o", "pipefail", "--", "/reviewed/" + script],
@@ -75,11 +84,19 @@ async def _review(workspace, script, inputs, timeout):
 
 
 def _image_identity(doc):
-    if (doc.get("Id") != _AMD64 or doc.get("Architecture") != "amd64" or doc.get("Os") != "linux"
-            or type(doc.get("RepoDigests")) is not list
-            or not any(repo + "@" + _BASE in doc["RepoDigests"] for repo in ("python", "docker.io/library/python"))):
-        raise ValueError("the exact preloaded Linux amd64 Bash image was not found")
-    return _AMD64
+    ident = doc.get("Id")
+    if (type(ident) is not str or ident not in _DOCKER_IMAGE_IDS
+            or doc.get("Architecture") != "amd64" or doc.get("Os") != "linux"):
+        raise ValueError("preloaded Bash image has an unexpected immutable ID or platform")
+    digests = doc.get("RepoDigests")
+    if type(digests) is not list or not any(
+            repo + tag + "@" + digest in digests
+            for repo in ("python", "docker.io/library/python") for tag in ("", ":3.12-slim-bookworm")
+            for digest in (_BASE, _MANIFEST)):
+        raise ValueError("preloaded Bash image lacks the exact published repository digest")
+    if doc.get("RootFS") != {"Type": "layers", "Layers": list(_LAYERS)}:
+        raise ValueError("preloaded Bash image differs from the exact ordered Linux amd64 layers")
+    return ident
 
 
 def _verify(doc, identity, name, image, stage, argv):

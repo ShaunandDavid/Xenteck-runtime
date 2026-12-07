@@ -1051,3 +1051,9 @@ is configured. One exact bounded tmpfs scratch directory is ephemeral.
 The lifecycle checks the exact image/configuration and verifies that the
 container was removed before reporting completion. Do not pass untrusted
 scripts or treat partial output as a verified result. This stays operator-only.
+
+For the Bash image, different Docker image stores may report different
+immutable descriptor IDs for the same exact image. Accept only the
+closed reviewed set and require the repository digest, platform and exact
+ordered filesystem layers as separate checks. A matching tag, image ID
+alone or a different layer order is insufficient.

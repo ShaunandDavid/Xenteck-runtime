@@ -814,3 +814,9 @@ package checks, including actual Docker resolution, absence, stale refusal,
 approved regression and cleanup. Add selected Bash script and input
 review, read-only stage, bounded tmpfs, streamed observations and exact
 exit/cleanup handling. Native Docker run still needs its own witness.
+
+The first hosted Bash job pulled the pinned image, then failed its native
+baseline at metadata verification. Reuse the lock’s exact Linux amd64
+config, manifest and layer digests rather than a config-ID-only assumption.
+Do not count Bash execution, streaming or cleanup until a fresh hosted run
+passes. The new review schema requires a fresh run digest.

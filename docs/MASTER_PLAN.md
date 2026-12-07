@@ -640,3 +640,7 @@ Add one closed, script-free local archive to the existing reviewed Node test sel
 ### Run a reviewed Bash batch on the local isolated backend
 
 Bind a script and explicit input files to a fresh run digest and an immutable networkless Linux container. Preserve read-only staging, one bounded disposable scratch directory, exact shell status, optional streamed output and verified cleanup. Keep operator batch execution separate from PTY automation and model tools.
+
+### Check the exact Bash image across Docker image stores
+
+Use the closed approved index, architecture-specific manifest and config descriptor set with exact repository provenance and ordered platform layers. Bind the representation-independent platform pins into the Bash run digest.

@@ -640,3 +640,7 @@ Exact run 47739063609 passed all five jobs, including the real Node baseline, st
 ### Validate reviewed Bash batches in real Docker
 
 Exact push 47741625453 passed all five jobs, including all seven offline Node package cases and the native resolved-package witness. Exact metadata/browser/restart artifacts: 16026791002/16025872526/16026860958. New reviewed Bash batch reuses only the observed local container lifecycle with its own policy and scope. Six local Bash checks passed and the dedicated Docker witness still needs real validation.
+
+### Requalify Bash after image metadata correction
+
+Hosted run 47744888568 passed four jobs, but the sandbox stopped before Bash container creation at local image metadata verification. The exact pinned image pull succeeded. Accept only the three known Docker descriptor projections and require all reviewed filesystem layers in order. Exact first-run metadata/browser/restart artifacts: 16027946684/16026668882/16028036226. The complete real Bash witness remains required.

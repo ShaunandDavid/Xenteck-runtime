@@ -1556,3 +1556,11 @@ observe a networkless nonroot script, a refused staged write, private
 scratch read/write, streamed output, stale refusal, an exact exit 7,
 then partial output and cleanup when a different approved job times out.
 The refactor retains the existing real Node and offline package witnesses.
+
+Hosted run 47744888568 passed four jobs but stopped before Bash container
+creation: the exact official pull succeeded and the original image
+metadata check refused it. The local replay controls now accept the three
+specific descriptor projections while rejecting crossed platform, wrong
+repository, unknown ID and reordered layers. The next hosted job prints
+only the selected image ID, OS, architecture, repository digests and
+layer count before requiring the complete real Bash witness.
