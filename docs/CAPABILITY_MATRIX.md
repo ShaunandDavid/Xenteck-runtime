@@ -733,3 +733,15 @@ not infer real-world effects or grant retry authority.
   verified distinct task workspaces and fixed role responses with no tool
   event. Candidate text does not select providers or permissions. General
   model-driven delegation, live planning and automatic retries remain open.
+
+### Disconnected private Git receipt
+
+- **Integration-tested in hosted run 47764356609:** all five jobs passed.
+  Real SQLite admitted one exact workflow candidate and reopened separate,
+  scope-free dependency batches. No tool invocation or approval rows were
+  generated. The prior native witnesses remained green.
+- **Integration-tested locally with trusted generated Git input:** the
+  receiver creates a new bare repository, verifies both synthetic commits
+  and keeps the existing source offline and unchanged. Existing or crossed
+  destinations are refused. General Git bundle ingestion, live GitHub
+  mutation, merging and worktree management remain separate.

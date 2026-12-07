@@ -61,8 +61,12 @@ def _object(directory, kind, data):
     return oid
 
 
-def _tree(directory, files):
-    leaves = {path: _object(directory, b"blob", data) for path, data in files.items()}
+def _tree(directory, files, *, store=None):
+    if store is None:
+        def store(kind, data):
+            return _object(directory, kind, data)
+
+    leaves = {path: store(b"blob", data) for path, data in files.items()}
     root = {}
     for path, oid in leaves.items():
         *parts, name = path.split("/")
@@ -76,20 +80,24 @@ def _tree(directory, files):
         for name, node in sorted(fields.items(), key=lambda item: item[0] + (b"/" if isinstance(item[1], dict) else b"")):
             mode, oid = (b"40000", emit(node)) if isinstance(node, dict) else (b"100644", node)
             rows.append(mode + b" " + name + b"\0" + bytes.fromhex(oid))
-        return _object(directory, b"tree", b"".join(rows))
+        return store(b"tree", b"".join(rows))
 
     return emit(root), leaves
 
 
-def _commit(directory, tree, parent=None):
+def _commit_bytes(tree, parent=None):
     header = b"tree " + tree.encode("ascii") + b"\n"
     if parent:
         header += b"parent " + parent.encode("ascii") + b"\n"
-    return _object(directory, b"commit", header + b"author " + _IDENTITY + b"\ncommitter " +
-                   _IDENTITY + b"\n\n" + (b"Reviewed selected files\n" if parent else b"Selected baseline only\n"))
+    return (header + b"author " + _IDENTITY + b"\ncommitter " + _IDENTITY + b"\n\n"
+            + (b"Reviewed selected files\n" if parent else b"Selected baseline only\n"))
 
 
-async def _round_trip(repo, packed, opened, baseline, candidate, before, after, before_ids, after_ids):
+def _commit(directory, tree, parent=None):
+    return _object(directory, b"commit", _commit_bytes(tree, parent))
+
+
+async def _open_commits(repo, packed, opened, baseline, candidate):
     _prepare_bare(opened)
 
     async def git(*args, limit=4096):
@@ -113,6 +121,11 @@ async def _round_trip(repo, packed, opened, baseline, candidate, before, after, 
                             limit=100_000)).splitlines()
     if len(reachable) != len(packed_ids) or set(reachable) != set(packed_ids):
         raise RepositoryError("Git bundle contained objects outside the reviewed snapshots")
+    return git
+
+
+async def _round_trip(repo, packed, opened, baseline, candidate, before, after, before_ids, after_ids):
+    git = await _open_commits(repo, packed, opened, baseline, candidate)
     for oid, files, identities in ((baseline, before, before_ids), (candidate, after, after_ids)):
         tree = await git("ls-tree", "-r", "-z", oid, limit=64 * 640)
         expected = {f"100644 blob {identities[path]}\t{path}".encode("ascii") for path in files}

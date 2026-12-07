@@ -668,3 +668,7 @@ Add the read-only operator profile and bundled loopback fixture for one exactly 
 ### Exact fixture candidate intake
 
 Use a vendor-neutral, bounded candidate DAG and an explicit operator review before creating separate scope-free fixture tasks. Keep preview, admission and execution distinct. Live providers, automatic scheduling and Vault acceptance remain separate requirements.
+
+### Receive exact disconnected Git review history
+
+Reopen a trusted own export in a new private bare repository only after separately validating its byte and destination review pins. Verify the complete synthetic history without opening an original checkout. Keep live GitHub mutations and Vault acceptance separate.

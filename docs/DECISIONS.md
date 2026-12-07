@@ -1280,3 +1280,13 @@ with no skills or notices. Keep an explicit review of bytes and destination
 separate from both preview and the deliberate foreground batch. Start with
 the built-in scope-free roles and private SQLite; no automatic scheduling,
 external provider, dynamic profile or tool capability is introduced.
+
+### Receive disconnected reviewed Git history
+
+The pack exporter already independently reopens its output as a check.
+Reuse that native object and topology verification in an explicit separate
+receiver rather than forwarding a pack directly into another checkout. Bind
+the transfer hash, synthetic base/tip and private destination in a fresh
+review; independently reconstruct canonical commit bytes from the selected
+trees before publishing a bare repository. Keep source-side export behavior
+and provenance limitations unchanged.

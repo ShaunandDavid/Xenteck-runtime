@@ -868,3 +868,11 @@ an exact private candidate review, explicit admission and independently
 reopened foreground SQLite batches with scope-free roles. Verify the
 required hosted witness. Live planning, broader provider and scheduling
 authority, production Vault and independent release acceptance stay open.
+
+### Receive exact disconnected review history
+
+Candidate workflow intake passed all five jobs in run 47764356609. X07
+now has an exact private receiver for its own trusted Git review exports.
+Verify native hosted receipt evidence before promotion. General live
+GitHub and project writes, production Vault and independent release
+acceptance remain open.

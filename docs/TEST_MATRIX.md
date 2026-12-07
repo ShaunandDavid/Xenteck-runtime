@@ -1651,3 +1651,15 @@ layer count before requiring the complete real Bash witness.
   The independent ledger verified three fixed role responses, no tool
   events or approvals, no early child claim and an empty post-finish batch.
   Hosted verification of the new candidate step is pending.
+
+### Exact candidate hosted results and disconnected Git receive
+
+- Hosted [47764356609](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47764356609)
+  passed all five jobs; test job 146445956107 independently reopened exact
+  fixture DAG batches and passed all five focused checks. Exact
+  metadata/browser/restart artifacts: 16036091809/16035646611/16035959608.
+- Focused Git export and receive: ten real local Git cases passed, including
+  four receiver cases. Independently read both selected-text commits with
+  the original checkout moved away. Wrong pack bytes, wrong base or tip,
+  linked/private input violations, stale destination pin, occupied target
+  and later collision were refused, with staging cleanup checked.

@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from test_repository import GIT, git, initialize
+from xenteck import git_bundle_receive as receiver
 from xenteck import review_git_bundle as snapshot
 from xenteck.checkout import export_bundle, prepare
 from xenteck.repository import Repository, RepositoryError
@@ -19,7 +20,7 @@ from xenteck.workspace import Workspace
 @unittest.skipUnless(GIT, "requires trusted local Git")
 class ReviewGitBundle(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(dir="/tmp")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.source = self.root / "source"
@@ -158,3 +159,128 @@ class ReviewGitBundle(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first["snapshot_base"],second["snapshot_base"])
         self.assertEqual(first["snapshot_tip"],second["snapshot_tip"])
         self.assertEqual(first["source_commit"],second["source_commit"])
+
+    def receive_cli(self, report, target, *, approval=None, executable=GIT):
+        argv = [sys.executable, "-m", "xenteck.cli", "git-bundle-receive", str(self.bundle),
+                "--destination", str(target), "--bundle-sha256", report["bundle_sha256"],
+                "--base", report["snapshot_base"], "--tip", report["snapshot_tip"], "--git", executable]
+        if approval is not None:
+            argv += ["--approve", approval]
+        return subprocess.run(argv, capture_output=True, text=True, timeout=25,
+                              env=os.environ | {"GIT_DIR": str(self.source / ".git"),
+                                                "GIT_CONFIG_COUNT": "1",
+                                                "GIT_CONFIG_KEY_0": "core.hooksPath",
+                                                "GIT_CONFIG_VALUE_0": str(self.root / "ambient")})
+
+    def assert_receive_refused(self, result, message):
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn(message, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse(any(self.root.glob(".xenteck-git-receive-*")))
+
+    async def test_receiver_verifies_new_private_bare_git_history_without_original_checkout(self):
+        report = await self.export()
+        before = self.source_state()
+        target = self.root / "disconnected.git"
+        hidden = self.root / "offline"
+        self.source.rename(hidden)
+        try:
+            preview = self.receive_cli(report, target, executable="/does-not-exist")
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            view = json.loads(preview.stdout)
+            self.assertEqual(view["status"], "preview_no_git")
+            self.assertFalse(target.exists())
+            outcome = self.receive_cli(report, target, approval=view["review_sha256"])
+            self.assertEqual(outcome.returncode, 0, outcome.stderr)
+            received = json.loads(outcome.stdout)
+            self.assertEqual(received["status"], "imported_bare")
+            self.assertFalse(received["promotable_branch"])
+            self.assertEqual(received["selected_files"], 3)
+            self.assertEqual(received["changed_files"], 2)
+            self.assertNotIn("rate=4", outcome.stdout)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o700)
+            self.assertEqual(git(target, "rev-parse", "--is-bare-repository"), b"true\n")
+            self.assertEqual(git(target, "remote"), b"")
+            self.assertFalse((target / "index").exists())
+            self.assertFalse((target / "hooks").exists())
+            base, tip = report["snapshot_base"], report["snapshot_tip"]
+            self.assertEqual(git(target, "rev-list", "--parents", "--all"),
+                             f"{tip} {base}\n{base}\n".encode())
+            for oid, selected in ((base, self.base), (tip, self.after)):
+                self.assertEqual(git(target, "ls-tree", "-r", "--name-only", oid).decode().splitlines(),
+                                 sorted(selected))
+                for path, value in selected.items():
+                    self.assertEqual(git(target, "show", f"{oid}:{path}"), value.encode())
+            self.assertNotIn(self.head.encode(), git(target, "rev-list", "--all"))
+        finally:
+            hidden.rename(self.source)
+        self.assertEqual(self.source_state(), before)
+        self.assertEqual(hashlib.sha256(self.bundle.read_bytes()).hexdigest(), report["bundle_sha256"])
+        print("Real Git received an exact XenTeck bundle into a verified private bare repository without the source",
+              flush=True)
+
+    async def test_receiver_refuses_wrong_digest_path_shape_and_stale_destination(self):
+        report = await self.export()
+        target = self.root / "first.git"
+        invalid = report | {"bundle_sha256": "0" * 64}
+        self.assert_receive_refused(self.receive_cli(invalid, target), "independently reviewed")
+        wrong_tip = report | {"snapshot_tip": "0" * 40}
+        self.assert_receive_refused(self.receive_cli(wrong_tip, target), "one exact XenTeck ref")
+        view = json.loads(self.receive_cli(report, target).stdout)
+        wrong_target = self.root / "elsewhere.git"
+        self.assert_receive_refused(self.receive_cli(report, wrong_target, approval=view["review_sha256"],
+                                                    executable="/does-not-exist"), "destination review")
+        self.assert_receive_refused(self.receive_cli(report, self.source / "inside.git"), "outside existing Git")
+        target.mkdir()
+        (target / "keep").write_bytes(b"unchanged")
+        self.assert_receive_refused(self.receive_cli(report, target, approval=view["review_sha256"]), "already exists")
+        self.assertEqual((target / "keep").read_bytes(), b"unchanged")
+        self.assertFalse(wrong_target.exists())
+
+    async def test_receiver_checks_real_graph_and_rejects_late_destination_collision(self):
+        report = await self.export()
+        target = self.root / "disconnected.git"
+
+        async def receive(*, expect=None, base=report["snapshot_base"]):
+            return await receiver.receive(self.bundle, target, report["bundle_sha256"], base, report["snapshot_tip"],
+                                          expect=expect, git=GIT)
+
+        missing_base = "0" * 40
+        bad = await receive(base=missing_base)
+        with self.assertRaisesRegex(RepositoryError, "exactly the two"):
+            await receive(base=missing_base, expect=bad["review_sha256"])
+        view = await receive()
+        old = receiver._read_commit
+
+        async def competing(*args, **kwargs):
+            result = await old(*args, **kwargs)
+            if args[1] == report["snapshot_tip"]:
+                target.mkdir()
+                (target / "keep").write_bytes(b"other writer")
+            return result
+
+        with patch.object(receiver, "_read_commit", side_effect=competing):
+            with self.assertRaisesRegex(ValueError, "overwrite"):
+                await receive(expect=view["review_sha256"])
+        self.assertEqual((target / "keep").read_bytes(), b"other writer")
+        self.assertFalse(any(self.root.glob(".xenteck-git-receive-*")))
+
+    async def test_receiver_refuses_nonprivate_symlink_hardlink_and_modified_pack(self):
+        report = await self.export()
+        target = self.root / "target.git"
+        raw = self.bundle.read_bytes()
+        rehash = lambda data: report | {"bundle_sha256": hashlib.sha256(data).hexdigest()}
+        self.bundle.write_bytes(raw[:-1] + bytes([raw[-1] ^ 1]))
+        self.assert_receive_refused(self.receive_cli(rehash(self.bundle.read_bytes()), target), "bounded SHA-1 pack")
+        self.bundle.write_bytes(raw)
+        original = self.root / "retained.bundle"
+        os.link(self.bundle, original)
+        self.assert_receive_refused(self.receive_cli(report, target), "private regular")
+        self.bundle.unlink()
+        self.bundle.symlink_to(original)
+        self.assert_receive_refused(self.receive_cli(report, target), "private regular")
+        self.bundle.unlink()
+        original.rename(self.bundle)
+        self.bundle.chmod(0o644)
+        self.assert_receive_refused(self.receive_cli(report, target), "private regular")
+        self.assertFalse(target.exists())

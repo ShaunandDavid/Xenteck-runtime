@@ -1125,3 +1125,16 @@ actions. Tasks have no scopes; raw objectives are private advisory ledger
 data, not returned by intake metadata. This local review fingerprint is
 neither a signature nor single-use authorization. It does not replace the
 production Vault or protect an operator-modifiable ledger.
+
+### Exact private Git transfer receive
+
+The receiver is operator-only for trusted tool-generated exports, not a Git
+pack sandbox for untrusted downloads. A separately obtained bundle SHA-256
+and exact base/tip precede native Git, along with strict bounded local
+header and pack framing checks. Git runs with the existing clean environment
+in private staging, with no remote or checkout. Verify strict Git object
+integrity plus the exact canonical two-commit graph, selected regular UTF-8
+paths and reachable objects. Review and stage outside existing projects,
+recheck the original private bytes and destination binding, then publish only
+with atomic no-overwrite. This preserves disconnected review history and
+does not grant write or execution authority elsewhere.

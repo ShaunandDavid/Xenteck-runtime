@@ -321,6 +321,33 @@ uv run --locked --all-extras python -m scripts.git_move_rehearsal
 
 This creates a disposable repository and linked worktree. It reviews a fixed move against the baseline commit, source bytes, worktree identity, absent destination and exact Git patch. It checks and applies the patch to the index and worktree, verifies Git's 100% rename and the moved data, then records a reverse commit with the original tree. It refuses stale source, mismatched review or patch, occupied and linked paths, and rollback over unrelated edits. The original checkout and witness file remain unchanged. No operator repository, filename, external remote or model authority is accepted.
 
+### Receive a trusted XenTeck Git bundle without the source checkout
+
+Use this only with an export you made from trusted disposable project files.
+Transfer the SHA-256, base and tip from the original export report separately
+from the private bundle bytes. Keep the bundle owner-only (0600) in a private
+directory. Select a new bare repository name in an existing 0700 directory
+outside any Git project. The original checkout is not required.
+
+```bash
+receive=(uv run --locked xenteck git-bundle-receive "$bundle" \
+  --bundle-sha256 "$bundle_sha" --base "$base" --tip "$tip" --destination "$new_bare_repo")
+"${receive[@]}"
+# Set receive_sha to the exact review_sha256 returned above.
+"${receive[@]}" --approve "$receive_sha"
+git --git-dir="$new_bare_repo" log --oneline refs/heads/review-snapshot
+```
+
+Preview reads the exact pinned pack and fixed header; it does not start Git
+or create state. The approved local import uses trusted Git in private
+staging, verifies both canonical selected-text commits, rejects extra
+objects or mismatched paths, and publishes an independently readable bare
+repository without replacing an existing destination. It does not check out
+files, install hooks, add remotes, merge or claim the synthetic branch
+represents original project history. This is not an arbitrary bundle
+validator or an authorization to execute the contents. A digest matches
+bytes, not their origin.
+
 ### Check a materialized candidate after reopening it
 
 ```bash

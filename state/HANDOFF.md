@@ -668,3 +668,7 @@ Hosted run 47758312095 passed all five jobs with actual saved Bash recipe receip
 ### Verify hosted candidate DAG intake
 
 Hosted 47761528583 passed all five jobs with the scoped Vercel loopback witness. Exact metadata/browser/restart artifacts were 16034599969/16034417863/16034654921. Candidate intake now binds exact JSON and the selected local destination, persists the DAG before any worker runs and reopens it through explicit batches. Verify the hosted fixture witness; no tools, live inference or scheduled work are enabled.
+
+### Verify hosted private Git transfer receipt
+
+Hosted 47764356609 passed all five jobs and the exact scope-free candidate DAG witness. Exact metadata/browser/restart artifacts: 16036091809/16035646611/16035959608. The operator Git receiver stages and validates trusted reviewed exports before creating a disconnected repository; verify the hosted native receipt, refusal and cleanup cases. No checkout, remote, merge or source project write.

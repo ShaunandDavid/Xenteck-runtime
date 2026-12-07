@@ -517,3 +517,9 @@ instructions. Require the exact reviewed bytes and destination before
 admitting a closed, scope-free simulated DAG. Run only an explicit batch
 using the original binding. Never resolve live profiles, create approvals
 from candidate data, or auto-retry an interrupted worker.
+
+Receive only trusted XenTeck review bundles from disposable project inputs,
+with separately obtained export hashes and exact base and tip IDs. Preview
+must not run Git. Verify the exact closed history before atomically
+publishing a new private bare repository; never check out or run its content,
+add a remote, or treat synthetic history as a project branch.
