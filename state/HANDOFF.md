@@ -752,3 +752,7 @@ Hosted 47846461768 passed all five jobs and confirmed the two-wheel installation
 ### Verify exact literal source pages
 
 Hosted 47851284059 passed all five jobs including independent real Git comparison for same-file composition. The new literal command pages actual positions and reopens one exact line without exporting all text. Verify dedicated cross-process paging and stale refusals.
+
+### Terminal exact source pages
+
+The CLI source checkpoint 5a9620f passed all five jobs in run 47856527588. Verify the terminal flow separately: repeated locations, next-page pin, explicit exact-line open, stale refusals and no search on refresh.

@@ -30,6 +30,7 @@ from .pty_panel import PtyHistory
 from .repository import Repository
 from .repository_panel import RepositoryPanel
 from .review_view import ReviewSelection
+from .source_matches import matches as literal_source_matches
 from .source_rank import LANGUAGE_SUFFIXES
 from .state import State
 from .tool_activity import activity_text
@@ -171,6 +172,8 @@ class SourceReview(VerticalScroll):
     SourceReview .source-fields { height: auto; }
     SourceReview .source-fields Input, SourceReview .source-fields Select { width: 1fr; }
     SourceReview #source-line, SourceReview #source-trace { height: auto; }
+    SourceReview .source-literal-next { display: none; }
+    SourceReview .source-literal-next.visible { display: block; }
     """
 
     def __init__(self, workspace, identity):
@@ -180,10 +183,14 @@ class SourceReview(VerticalScroll):
         self.candidates = []
         self.result_query = None
         self._trace_generation = 0
+        self._literal_generation = 0
+        self._literal_next = None
+        self._literal_busy = False
 
     def compose(self) -> ComposeResult:
         with Horizontal(classes="source-fields"):
-            yield Select([("Python importers", "imports"), ("Ranked source text", "rank")],
+            yield Select([("Python importers", "imports"), ("Ranked source text", "rank"),
+                          ("Exact literal sites", "literal")],
                          value="imports", allow_blank=False, id="source-mode")
             yield Select([("All source file types", "all"), *(
                 (label.title(), label) for label in sorted(LANGUAGE_SUFFIXES)
@@ -192,6 +199,7 @@ class SourceReview(VerticalScroll):
             yield Input(placeholder="Python module (e.g. billing.rates)", max_length=180, id="import-module")
             yield Input(value=".", placeholder="Workspace directory", max_length=240, id="import-directory")
             yield Button("Find importers", id="find-importers", variant="primary")
+        yield Button("Next sites", id="next-source-sites", disabled=True, classes="source-literal-next")
         yield Static("Search this workspace for absolute Python import spellings.",
                      id="source-message", markup=False)
         yield Select([], prompt="Choose a candidate", id="import-candidate")
@@ -209,11 +217,15 @@ class SourceReview(VerticalScroll):
     def _query(self):
         mode = self.query_one("#source-mode", Select).value
         language = self.query_one("#source-language", Select).value
-        query = self.query_one("#import-module", Input).value.strip()
+        raw = self.query_one("#import-module", Input).value
+        query = raw if mode == "literal" else raw.strip()
         directory = self.query_one("#import-directory", Input).value.strip()
         return mode, language, query, directory
 
     def _clear(self):
+        self._literal_generation += 1
+        self._literal_next = None
+        self.query_one("#next-source-sites", Button).disabled = True
         self.candidates = []
         self.result_query = None
         self.query_one("#import-candidate", Select).set_options([])
@@ -225,14 +237,84 @@ class SourceReview(VerticalScroll):
     @on(Select.Changed, "#source-mode, #source-language")
     def input_changed(self):
         self._clear()
-        ranked = self.query_one("#source-mode", Select).value == "rank"
-        self.query_one("#source-language", Select).disabled = not ranked
-        self.query_one("#import-module", Input).placeholder = (
-            "Source words (e.g. invoice tax)" if ranked else "Python module (e.g. billing.rates)"
-        )
-        label = "Find matches" if ranked else "Find importers"
+        mode = self._query()[0]
+        self.query_one("#source-language", Select).disabled = mode == "imports"
+        self.query_one("#next-source-sites", Button).set_class(mode == "literal", "visible")
+        self.query_one("#import-module", Input).placeholder = {
+            "rank": "Source words (e.g. invoice tax)",
+            "literal": "Exact text (case and spaces matter)",
+            "imports": "Python module (e.g. billing.rates)",
+        }[mode]
+        label = {"literal": "Find exact sites", "rank": "Find matches", "imports": "Find importers"}[mode]
         self.query_one("#find-importers", Button).label = label
         self.query_one("#source-message", Static).update(f"{label} to search with these fields.")
+
+    def leave_literal_source(self):
+        if self._query()[0] == "literal":
+            self._clear()
+            self.query_one("#source-message", Static).update("Find exact sites to start a new search.")
+
+    @on(Button.Pressed, "#next-source-sites")
+    def next_literal_page(self, event):
+        event.stop()
+        if self.result_query == self._query() and self._literal_next is not None:
+            self._start_literal(*self._literal_next)
+
+    def _start_literal(self, after=0, expect=None):
+        if self._literal_busy or self.app.query_one("#panels", TabbedContent).active != "source-tab":
+            return
+        self._clear()
+        self._literal_busy = True
+        self.query_one("#find-importers", Button).disabled = True
+        self.query_one("#source-message", Static).update("Checking exact source sites…")
+        self._run_literal(self._literal_generation, self._query(), after, expect, self.app.screen)
+
+    @work(group="literal-source-page")
+    async def _run_literal(self, generation, query, after, expect, screen):
+        _, language, literal, directory = query
+        report = None
+        try:
+            self._check_workspace()
+            report = await to_thread(literal_source_matches, self.workspace, directory, literal,
+                                     language=None if language == "all" else language,
+                                     after=after, expect=expect)
+            self._check_workspace()
+        except (OSError, ValueError):
+            report = None
+        finally:
+            self._literal_busy = False
+            self.query_one("#find-importers", Button).disabled = False
+        if generation != self._literal_generation or query != self._query():
+            return
+        if self.app.screen is not screen or screen.query_one("#panels", TabbedContent).active != "source-tab":
+            self.leave_literal_source()
+            return
+        message = self.query_one("#source-message", Static)
+        if report is None:
+            message.update("Source scan changed or is unavailable. Find exact sites again."
+                           if after else "Search unavailable. Check exact text (1–128 printable characters), "
+                           "the language filter and the confined workspace directory.")
+            return
+        self.result_query = query
+        self.candidates = report["matches"]
+        self.query_one("#import-candidate", Select).set_options([
+            (Text(f'{_json(item["path"])}:{item["line"]}:{item["column"]}'), index)
+            for index, item in enumerate(self.candidates)
+        ])
+        count = report["visible_sites"]
+        shown = (f"Sites {after + 1}–{after + len(self.candidates)} of {count} observed."
+                 if count else "No exact sites observed.")
+        notices = {
+            "file_limit": "file limit",
+            "walk_limit": "directory scan limit",
+            "site_limit": "site limit",
+            "unavailable_input": "unavailable input",
+        }
+        reasons = ", ".join(notices[reason] for reason in report["incomplete_reasons"])
+        message.update(f"{shown} Partial scan: {reasons}." if reasons else shown)
+        if report["next_after"] is not None:
+            self._literal_next = report["next_after"], report["snapshot_sha256"]
+            self.query_one("#next-source-sites", Button).disabled = False
 
     def _selected_line(self, selected):
         if self.result_query != self._query() or type(selected) is not int or not 0 <= selected < len(self.candidates):
@@ -249,7 +331,7 @@ class SourceReview(VerticalScroll):
     def _trace_selection(self):
         item = self._selected_line(self.query_one("#import-candidate", Select).value)
         root = self.query_one("#trace-import-root", Input).value.strip()
-        if item is not None and root and item["path"].endswith(".py"):
+        if self._query()[0] != "literal" and item is not None and root and item["path"].endswith(".py"):
             return item, root
         return None
 
@@ -315,6 +397,9 @@ class SourceReview(VerticalScroll):
     @on(Input.Submitted, "#import-module, #import-directory")
     async def find(self, event):
         event.stop()
+        if self._query()[0] == "literal":
+            self._start_literal()
+            return
         self._clear()
         query = self._query()
         mode, language, value, directory = query
@@ -370,15 +455,27 @@ class SourceReview(VerticalScroll):
         item = self._selected_line(selected)
         if item is None:
             return
+        screen = self.app.screen
+        literal = self._query()[0] == "literal"
+        if literal and screen.query_one("#panels", TabbedContent).active != "source-tab":
+            return
+
+        def current():
+            if literal and (self.app.screen is not screen
+                            or screen.query_one("#panels", TabbedContent).active != "source-tab"):
+                return False
+            return item is self._selected_line(self.query_one("#import-candidate", Select).value)
+
         try:
             self._check_workspace()
             line = await self.workspace.source_line(item["path"], str(item["line"]), item["sha256"])
             self._check_workspace()
         except (OSError, ValueError):
-            self._clear()
-            self.query_one("#source-message", Static).update("Source changed or is unavailable. Search again.")
+            if current():
+                self._clear()
+                self.query_one("#source-message", Static).update("Source changed or is unavailable. Search again.")
             return
-        if item is self._selected_line(self.query_one("#import-candidate", Select).value):
+        if current():
             view.update(_json({"path": line["path"], "line": line["line"], "text": line["text"]}))
 
 
@@ -796,6 +893,8 @@ class Cockpit(App[None]):
             self._clear_pending_observation()
         if event.pane.id != "source-tab":
             self._clear_source_trace()
+            for panel in self.query(SourceReview):
+                panel.leave_literal_source()
         if event.pane.id != "receipt-search-tab":
             self._clear_receipt_search()
         if event.pane.id == "receipt-tab":

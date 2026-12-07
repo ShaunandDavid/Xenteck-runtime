@@ -1459,3 +1459,7 @@ text separately, and include unavailable inputs and cap reasons in
 the result. Recompute a digest over the selected scope, file byte
 hashes, and observed limits to refuse stale page offsets. No network,
 persistent index, model calls, or existing search changes.
+
+### Reuse exact literal search in the terminal
+
+Use the same bounded scan as the CLI rather than an index. Carry the reported offset and scan digest only inside this view; page requests discard the prior selection and perform a fresh exact read. Run at most one scan at a time off the terminal event loop and bind rendering to the current query, view and generation. Retain the existing independently pinned line action, separate from location selection.

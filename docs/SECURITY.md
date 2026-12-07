@@ -1328,3 +1328,7 @@ positions are returned; opening text remains a separate pinned action.
 Continuation re-observes the bounded scope and requires the exact
 earlier digest. The digest does not authorize changes and does not
 claim atomicity across a live workspace.
+
+### Terminal exact literal review
+
+This local-only Source mode wraps the existing bounded, descriptor-confined scan. It retains only location labels, source digests and the next exact continuation. No source is read on tab activation, polling, F5 or selection. Changing input or leaving Source invalidates pending renders. Only the explicit exact-line action may render an escaped line after independently comparing its file digest. No task, broker scope, network, execution, or write path is added.

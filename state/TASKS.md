@@ -1010,3 +1010,5 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Verify same-file review composition against real Git in hosted CI 47851284059.
 - [x] Page exact literal occurrence locations across bounded local source files.
 - [ ] Verify the hosted repeatable source-page CLI witness.
+
+- [x] Exact literal Source tab with metadata-only continuation, exact line open and stale/partial controls. Earlier CLI checkpoint `5a9620f` passed all five jobs in run `47856527588`; the dedicated CLI step ran 5 cases with no skips. Hosted terminal interaction evidence is tracked separately from that CLI result.

@@ -752,3 +752,7 @@ Keep default shared-file refusal. An operator can explicitly select all shared c
 ### Page exact local literal occurrences
 
 Keep ranking for relevance and add an operator view for repeat matches on the same line across bounded visible files. Return locations and byte pins without text; re-observe the exact page selection and distinguish complete observations from capped or unavailable inputs.
+
+### Exact terminal source-site paging
+
+Reuse the operator CLI scan in the terminal Source tab. Show only locations before an explicit pinned line open. Require a new exact observation for each page and discard obsolete selections. This does not add a broker surface or broaden source access.

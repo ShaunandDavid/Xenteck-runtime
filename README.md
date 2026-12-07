@@ -180,7 +180,7 @@ The Bash fixture can also [save a private, offline-readable lifecycle history](d
 
 [Find candidate importers of a Python module](docs/CODING.md#find-candidate-importers-of-a-python-module) without loading project packages.
 
-The terminal cockpit's [Source tab](docs/CODING.md#find-source-words-in-the-terminal-cockpit) finds ranked source matches or Python imports and opens exact lines without copying a hash.
+The terminal cockpit's [Source tab](docs/CODING.md#find-source-words-in-the-terminal-cockpit) pages exact literal sites, finds ranked source matches or Python imports, and opens pinned lines without copying a hash.
 
 [Recheck a materialized Git candidate](docs/REPOSITORY.md#check-a-materialized-candidate-after-reopening-it) against the original review without printing source text or changing Git.
 

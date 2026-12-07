@@ -811,3 +811,7 @@ not infer real-world effects or grant retry authority.
 - **Integration-tested simulated Railway deployment logs:** exact
   cursor selection over real anonymous loopback, fixed code and level
   projection, no credentials or automatic paging. Not a live provider.
+
+### Exact literal sites in the terminal Source tab
+
+**Integration-tested locally:** real Textual operator navigation over the bounded exact local scan, with metadata-only pages, explicit digest-checked continuation and one independently pinned line open. Stale pages and lines are refused; partial bounds remain visible. No persistent semantic index, web/remote bridge, or expanded read authority.

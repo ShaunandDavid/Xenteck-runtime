@@ -329,6 +329,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_source_matches.py -v | tee "$scratch/source-matches.log"
           grep -Fqx 'Real source CLI paged exact repeated literals across files, reopened one pinned line, and refused stale sites' "$scratch/source-matches.log"
+      - name: Page exact literal sites in the terminal Source tab
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_literal_source.py -v | tee "$scratch/tui-literal-source.log"
+          grep -Fqx 'Real Textual paged exact repeated literal sites, opened only the chosen pinned line, and cleared it on leaving Source' "$scratch/tui-literal-source.log"
       - name: Verify forward Python navigation under the offline guard
         run: |
           set -euo pipefail

@@ -1917,3 +1917,7 @@ the checked source, reviews, and candidate remained unchanged.
 CLI processes tested repeated matches and Unicode columns, reopened
 an exact pinned line, refused stale pages, and reported scan bounds
 and unreadable inputs. Dedicated hosted witness pending.
+
+### Terminal exact literal source pages
+
+`test_tui_literal_source.py` uses the actual Textual cockpit and confined synthetic source. It covers repeat sites across two pages, Unicode codepoint columns, exact spaces, intentional line open, stale scan and line rejection, language filtering, partial input, parent-directory refusal, no implicit search, and dropping a delayed result when the query changes away and back.

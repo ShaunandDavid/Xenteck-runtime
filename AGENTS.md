@@ -617,3 +617,5 @@ Exact literal source pages are for explicit local operator navigation.
 Keep traversal and output bounded, omit source excerpts, report
 unavailable inputs as partial, and recheck the scan pin before returning
 a later page.
+
+Terminal literal source pages are explicit, read-only metadata. Recheck the scan for each continuation and the file pin for each line open; discard stale pages and never treat a site or digest as a grant.

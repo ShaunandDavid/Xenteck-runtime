@@ -276,6 +276,16 @@ to the mode, query, directory or filter clear the old selection. This is a
 bounded lexical search, not language parsing, semantic retrieval or a
 background project index.
 
+For repeated spellings, choose **Exact literal sites**, enter the exact text
+(case and spaces matter), and select **Find exact sites**. Results show
+path, line and one-based character column, not excerpts. **Next sites**
+rechecks the same bounded scan before replacing the current page. The
+display distinguishes partial scans from a complete observation of the
+selected scope. **Open exact line** rechecks the selected file independently.
+A changed query, filter, directory or mode clears the page; leaving Source
+discards it. If source changes during paging, start a new search. **F5**
+and opening the tab do not search.
+
 ### Trace a pinned Python file's forward dependencies
 
 ```sh
