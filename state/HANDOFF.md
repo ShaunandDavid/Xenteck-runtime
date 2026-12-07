@@ -684,3 +684,7 @@ Hosted 47772028303 passed five jobs including isolated TypeScript and unmodified
 ### Verify hosted private Bash transcript review
 
 Hosted 47775254655 passed five jobs and five real Railway loopback cases; metadata/browser/restart artifacts were 16041370437/16040252334/16039983665. Local transcript review now reconciles exact private receipt and stream and pages only explicit output. Verify the hosted real nonzero completion witness and later readers without Docker.
+
+### Verify exact terminal transcript paging
+
+Hosted 47779233806 passed all five jobs and five private Bash stream verification cases against actual Docker completion; metadata, browser and restart artifacts were 16043365334, 16041038768 and 16043365317. An explicitly enabled cockpit pane now reopens bounded escaped pages from the same exact saved pair. Verify the new Textual witness and unchanged Docker transcript qualification before the next capability.

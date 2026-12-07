@@ -256,3 +256,30 @@ result. Run **Check inputs** again to refresh; a match is not a decision or
 execution permission. PostgreSQL requires `--postgres` and an explicitly
 configured Unix-socket DSN in `XENTECK_POSTGRES_DSN`; it never falls back
 to TCP. The separate workflow progress view is unchanged.
+
+## Read one saved Bash transcript
+
+Use an operator-captured, [verified private Bash stream](SANDBOX.md#reopen-a-captured-bash-stream)
+and its completed receipt. Obtain both SHA-256 pins from the selected
+receipt and `bash-job transcript-check` as described there, then start:
+
+```sh
+uv run --locked --extra tui python -m xenteck.tui \
+  --db "$private/state.sqlite" --workspace "$project" \
+  --bash-transcript "$receipt" "$capture" "$receipt_sha" "$transcript_sha"
+```
+
+Open **Bash transcript** or type `/bash-transcript` in the F2 navigator.
+Choose **Read first**, then **Next** or **Previous**. Each action verifies
+the full exact pair before displaying a single page of up to 256 Unicode
+code points as ASCII-escaped JSON, with the historical exit code and
+displayed range. No automatic reads occur when opening the tab or
+refreshing the dashboard. Leaving the panel, switching views or tasks,
+opening a dialog, pressing F5, or a terminal focus-loss event clears the
+page and discards any pending result. Choose **Read first** to reveal it
+again. Invalid or changed evidence clears the output instead of falling
+back to an older page.
+
+This is a local viewer, not a terminal attachment. Keep the saved files
+and your terminal private. It cannot rerun a recipe, access a process, or
+send output to the ledger, audit, model, or web console.

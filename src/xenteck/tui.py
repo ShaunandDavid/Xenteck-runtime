@@ -9,13 +9,14 @@ from pathlib import Path
 from time import time
 
 from rich.text import Text
-from textual import on, work
+from textual import events, on, work
 from textual.app import App, ComposeResult, ScreenStackError
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Checkbox, Footer, Header, Input, Select, Static, TabbedContent, TabPane
 
+from .bash_transcript_panel import BashTranscriptPanel, TranscriptSelection
 from .cli import build_runtime, status
 from .execution_receipt import review_receipts
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
@@ -88,6 +89,7 @@ _COMMAND_TABS = {
     "/history": "history-tab", "/source": "source-tab", "/workflows": "workflow-tab", "/pending": "pending-tab",
     "/repo": "repository-tab", "/test-recipe": "recipe-tab", "/pty-history": "pty-history-tab",
     "/find-receipts": "receipt-search-tab", "/worktree": "worktree-tab",
+    "/bash-transcript": "bash-transcript-tab",
 }
 _PANE_INPUTS = {
     "/history": "#history-prefix", "/source": "#import-module",
@@ -100,6 +102,7 @@ _OPTIONAL_GUIDE = {
     "/pending": "Pending review is not enabled. Start with --show-pending-review and an existing local store.",
     "/repo": "Repository is not enabled. Start with --show-repository in a trusted checkout.",
     "/worktree": "Worktree review is not enabled. Start with --show-repository --show-worktree-review.",
+    "/bash-transcript": "Bash transcript is not enabled. Start with --bash-transcript and both saved file pins.",
     "/pty-history": "Terminal history is not enabled. Start with --pty-history for one private fixture record.",
     "/test-recipe": "Test recipe is not enabled. Start with --test-recipe for one private saved file.",
     "/find-receipts": "Receipt search is not enabled. Start with --receipt-store for one private directory.",
@@ -396,7 +399,7 @@ class Cockpit(App[None]):
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
                  receipt_store=None, observe_workflow=None, observe_pending=None, repository=None,
                  test_recipe=None, show_repository_text=False, pty_history=None, observe_handoff=None,
-                 show_worktree_review=False):
+                 show_worktree_review=False, bash_transcript=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
@@ -415,6 +418,7 @@ class Cockpit(App[None]):
         self.show_worktree_review = show_worktree_review
         self.show_repository_text = show_repository_text
         self.test_recipe = Path(test_recipe) if test_recipe is not None else None
+        self.bash_transcript = bash_transcript
         self.pty_history = Path(pty_history) if pty_history is not None else None
         self.selected = None
         self.active = None
@@ -479,6 +483,9 @@ class Cockpit(App[None]):
                 if self.pty_history is not None:
                     with TabPane("Terminal history", id="pty-history-tab"):
                         yield PtyHistory(self.pty_history, self.workspace, self.engine.workspace)
+                if self.bash_transcript is not None:
+                    with TabPane("Bash transcript", id="bash-transcript-tab"):
+                        yield BashTranscriptPanel(self.bash_transcript, self.workspace, self.engine.workspace)
         yield Footer()
 
     def on_mount(self):
@@ -577,6 +584,7 @@ class Cockpit(App[None]):
 
     @on(Select.Changed, "#tasks")
     def select_task(self, event):
+        self._clear_bash_transcript()
         if isinstance(event.value, str):
             self.selected = event.value
             try:
@@ -650,6 +658,7 @@ class Cockpit(App[None]):
                     diff = await self._preview(pending)
                     self._clear_source_trace()
                     self._clear_worktree_review()
+                    self._clear_bash_transcript()
                     self.push_screen(ApprovalScreen(task, pending, diff, LIVE_REVIEW_SCOPE in json.loads(row["scopes"])),
                                      lambda choice: self._commit_review(task, pending["operation"], choice))
                     return
@@ -729,6 +738,14 @@ class Cockpit(App[None]):
         self.screen.set_focus(field)
         return True
 
+    def _clear_bash_transcript(self):
+        for panel in self.query(BashTranscriptPanel):
+            panel.clear_page()
+
+    @on(events.AppBlur)
+    def _hide_transcript_on_app_blur(self):
+        self._clear_bash_transcript()
+
     def _clear_pty_history(self):
         for panel in self.query(PtyHistory):
             panel.clear_preview()
@@ -758,6 +775,7 @@ class Cockpit(App[None]):
     def on_operator_tab(self, event):
         self._clear_recipe()
         self._clear_pty_history()
+        self._clear_bash_transcript()
         self._clear_repository_text()
         if event.pane.id != "worktree-tab":
             self._clear_worktree_review()
@@ -780,6 +798,7 @@ class Cockpit(App[None]):
         self._clear_source_trace()
         self._clear_pending_observation()
         self._clear_worktree_review()
+        self._clear_bash_transcript()
         self.push_screen(SlashCommands(tabs | set(_COMMAND_FOCUS)), self._navigate_command)
 
     def _navigate_command(self, command):
@@ -812,6 +831,7 @@ class Cockpit(App[None]):
                 self._notice("Review is focused. Press Enter to open it; no decision has been recorded.")
 
     def action_reload_view(self):
+        self._clear_bash_transcript()
         self.refresh_views()
         if not isinstance(self.screen, (ApprovalScreen, SlashCommands)):
             panels = self.query("#panels")
@@ -864,6 +884,8 @@ def main(argv=None):
                         help="Allow explicit staged and unstaged text review for one tracked path")
     parser.add_argument("--test-recipe", help="Opt into previewing one absolute private saved test recipe")
     parser.add_argument("--pty-history", help="Opt into one absolute private Bash rehearsal history directory")
+    parser.add_argument("--bash-transcript", nargs=4, metavar=("RECEIPT", "CAPTURE", "RECEIPT_SHA", "CAPTURE_SHA"),
+                        help="Opt into one exact private completed Bash transcript")
     args = parser.parse_args(argv)
     if args.show_repository_text and not args.show_repository:
         parser.error("--show-repository-text requires --show-repository")
@@ -872,6 +894,7 @@ def main(argv=None):
     if args.show_workflow_handoff and args.workflow_root is None:
         parser.error("--show-workflow-handoff requires --workflow-root and an existing local store")
     try:
+        transcript = TranscriptSelection(*args.bash_transcript) if args.bash_transcript is not None else None
         workspace = Workspace(args.workspace)
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
         if args.postgres and not dsn:
@@ -896,7 +919,7 @@ def main(argv=None):
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
                 test_recipe=args.test_recipe, show_repository_text=args.show_repository_text,
                 pty_history=args.pty_history, observe_handoff=inspect_handoff,
-                show_worktree_review=args.show_worktree_review).run()
+                show_worktree_review=args.show_worktree_review, bash_transcript=transcript).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

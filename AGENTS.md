@@ -541,3 +541,8 @@ private stream, not automatic capture, live process control or replay.
 Keep exact receipt and transcript binding, reject incomplete/trailing
 events, and render selected pages only as escaped JSON. Never expose
 output from metadata inspection or send it elsewhere.
+
+The cockpit's Bash transcript view is independent opt-in for one exact
+receipt and capture. Reverify both on each deliberate page action, escape
+the payload, clear it on scope/focus changes, and never pass it to tasks,
+models, audit storage, the web API or any execution backend.

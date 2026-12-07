@@ -901,3 +901,13 @@ cases. X05/X11 now includes offline receipt-bound pages for deliberately
 captured Bash streams. Require the hosted native replay-free proof. Live
 terminal reconnect, production Vault and independent release acceptance
 remain open.
+
+### Operator-only local Bash output view
+
+Exact push 47779233806 passed all five jobs, including five completed
+transcript verification tests. Added one explicitly pinned private Bash
+capture to Textual. Paging reuses offline verification and clears on scope
+and focus changes; no live process control or retention was introduced.
+Focused local suite: 15 passed, 1 Docker-only skip. Verify the exact hosted
+Textual witness and unchanged native Docker transcript step.
+Locked local suite: 957 discovered, 845 passed, 112 optional skips (444.055s).

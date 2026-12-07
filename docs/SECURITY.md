@@ -1176,3 +1176,13 @@ late replacement. Metadata-only check never returns output. Pages are
 bounded and JSON-escaped; the original capture and returned text are
 private. Reconciliation is not a signature, independent run identity
 proof, or permission to attach, execute or replay.
+
+### Local cockpit transcript paging
+
+`--bash-transcript` chooses exactly one private receipt and capture with two
+required pins. No discovery or content reads occur on startup or dashboard
+refresh for this pane. Each explicit action reuses the offline verifier,
+and only a bounded JSON-escaped plain-text page is rendered. Unfocused,
+stale or superseded results are not displayed. Other runtime surfaces do
+not receive these bytes. This does not erase a previous terminal recording
+or independently authenticate a receipt.

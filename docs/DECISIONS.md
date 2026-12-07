@@ -1316,3 +1316,10 @@ read-only processes. Use separate receipt and file hashes plus terminal
 event reconciliation rather than treating an unterminated log as a job
 result. Unicode code-point pages do not imply stream tap, terminal
 emulation, scheduling or execution authority.
+
+## Keep transcript paging in the local operator pane
+
+Reuse the exact offline verifier instead of adding an output cache or a
+runtime endpoint. One startup selection, an explicit read per page, and
+ASCII-escaped display keep saved output distinct from live process control,
+the task ledger and general test receipt metadata.

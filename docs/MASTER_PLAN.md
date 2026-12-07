@@ -684,3 +684,7 @@ Add a named loopback-only read adapter for one reviewed synthetic Railway deploy
 ### Explicit private Bash output review
 
 Allow a later operator process to verify a deliberately captured Bash recipe stream against its exact completed receipt and inspect bounded pages. Keep capture opt-in and distinct from live attachment or execution.
+
+### Terminal inspection of one reviewed Bash capture
+
+Use the same exact receipt and capture verification in the opt-in terminal cockpit. Require a deliberate page action, avoid execution and stored output, and clear revealed output across focus and scope changes.

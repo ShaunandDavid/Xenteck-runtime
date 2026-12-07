@@ -1705,3 +1705,21 @@ layer count before requiring the complete real Bash witness.
   metadata without payload, control-character escaping, stale or crossed
   input refusal and incomplete-stream detection passed. Hosted coverage
   requires a real nonzero Bash result and later independent readers.
+
+### Exact Bash capture in the terminal cockpit
+
+Textual Pilot runs against a private receipt and stream constructed with the
+actual Bash recipe and the deterministic execution fixture. It observes
+explicit keyboard paging in both directions, escaping of ANSI and bidi
+characters and literal markup, stale-pair refusal, and clearing after focus
+loss or refresh even when a read is in flight. It forbids child processes
+and socket connections during verification and checks task/history and
+capture bytes are unchanged. The separate exact push 47779233806 passed
+all five jobs and all five transcript tests, including real Docker exit 7,
+cross-client paging, stale and truncated rejection, and container cleanup.
+
+Focused local suite: 16 discovered, 15 passed, 1 Docker-only skip (41.570 s).
+A separate manual Pilot probe clicked tabs and paging controls at 60×25,
+reconstructed both pages, and verified that clicking outside hid the page.
+
+Locked local suite: 957 discovered, 845 passed, 112 optional skips (444.055s).
