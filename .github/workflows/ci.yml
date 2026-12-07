@@ -234,6 +234,14 @@ jobs:
           XENTECK_FLITE_EXECUTABLE=/usr/bin/ffmpeg uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p 'test_speech*.py' -v | tee "$scratch/speech.log"
           grep -Fqx 'Real FFmpeg synthesized an exact private file and refused stale or occupied output paths' "$scratch/speech.log"
       - run: XENTECK_MCP_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_mcp_http.py -v
+      - name: Reopen exact synthetic brain handoffs over real MCP stdio
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_brain_fixture.py -v | tee "$scratch/brain-fixture.log"
+          grep -Fqx 'Real MCP stdio reopened two exact synthetic brain handoffs without tools or review authority' "$scratch/brain-fixture.log"
       - name: Verify one approved MCP read with a pinned input contract
         run: |
           set -euo pipefail

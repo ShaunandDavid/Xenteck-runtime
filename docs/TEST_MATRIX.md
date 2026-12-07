@@ -1777,3 +1777,16 @@ A separate process probe opened the documented fixture service and reopened
 it from independent CLI clients; exactly one send succeeded.
 
 Locked local suite: 974 discovered, 860 passed, 114 optional skips (434.434s).
+
+### Exact synthetic MCP brain handoff
+
+Focused loopback reminder, MCP HTTP, MCP references and brain fixture
+suite: all 18 passed (9.001 s). Two independent CLI reads reopened
+distinct exact fixture revisions over real SDK stdio; stale and crossed
+selections, modified counts, extra fields, duplicate keys and invalid
+URI were refused. An independent client observed one resource and zero
+tools or prompts, and failed to read a different URI.
+The previous Telegram-style checkpoint passed all five hosted jobs in
+47797153464, including all six focused cases with real loopback enabled.
+
+Locked local suite: 979 discovered, 865 passed, 114 optional skips (440.587s).

@@ -700,3 +700,7 @@ Bind one selected source set and UTF-16 anchor to a separate immutable virtual c
 ### Rehearse one exact local reminder before a live channel
 
 Verify the fixed Telegram-style review reminder through a deliberately separate one-use loopback service. Bind the reviewed anonymous payload, and distinguish acknowledgement loss from failure to send. Do not create live credentials, share task data or grant approval from the transport.
+
+### Reopen one synthetic shared-brain handoff over MCP
+
+Exercise read-only progress handoff as a scoped resource. Bind exact project, room, revision and expected aggregates before using the fixed stdio peer, validate provenance and closed content, and never grant permission or attribute the result to a real brain.

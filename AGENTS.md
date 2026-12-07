@@ -562,3 +562,8 @@ literal-loopback service, fixed payload, synthetic instance and exact
 review. No account, token, task identity, proposal, response action or
 approval authority may cross this path; never retry an unconfirmed send
 automatically or present a synthetic acknowledgement as real delivery.
+
+The MCP brain handoff fixture is a fixed synthetic read, never a live
+workspace or approval channel. Bind the exact project, room and revision
+to the one expected snapshot; accept no externally named peer, extra
+fields, tool invocation, prompt, credentials, write, or decision.

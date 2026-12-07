@@ -1347,3 +1347,11 @@ shape of a fixed Telegram-style reminder without enrolling a bot or
 touching approval state. Reuse the notice text and bounded JSON transport
 contracts, not credential or task fields. Keep acknowledgement and
 uncertain delivery distinct; neither is approval.
+
+## Treat a shared-brain handoff as scoped data, not tool authority
+
+Exercise the read through the existing curated MCP resource protocol
+using the bundled stdio SDK peer. Validate the selected synthetic
+project, room, revision and exact closed aggregate snapshot before
+display. No live connection, mutable shared board or implicit approval
+is added by this fixture.

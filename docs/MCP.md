@@ -109,3 +109,31 @@ The server still enforces workspace confinement. An omitted pin retains the
 existing read path with bounded exact-name discovery; no pin is inferred or
 saved. A matching pin does not certify a peer's implementation or authorize
 any new scope or tool, and the review CLI never invokes a tool.
+
+### Reopen a synthetic shared-brain handoff
+
+`brain-fixture` lets an operator exercise a two-client handoff through
+an actual [MCP resource read](https://modelcontextprotocol.io/specification/2025-11-25/server/resources).
+The bundled stdio peer is fixed to one synthetic project and room,
+with two known revisions; it advertises no tools or prompts and does
+not read workspace files or a live shared brain.
+
+```sh
+uv run --locked --extra mcp xenteck brain-fixture preview \
+  --project fixture-lantern --room fixture-handoff --revision 1
+
+# Use the exact request_sha256 from preview.
+uv run --locked --extra mcp xenteck brain-fixture read \
+  --project fixture-lantern --room fixture-handoff --revision 1 --expect "$reviewed_sha"
+```
+
+The offline preview binds the one resource, transport, requested
+revision and expected snapshot digest. An explicit read starts the
+bundled local peer in a separate process and checks the returned URI
+and closed snapshot again. It shows only synthetic aggregate counts,
+the reported revision and provenance digests. Revision 2 represents a
+second separately reviewed state; a revision 1 pin cannot read it.
+
+This is deterministic fixture evidence, not live progress or a signed
+decision. There is no configurable peer command or endpoint, external
+credential, subscription, write, tool call or approval route.

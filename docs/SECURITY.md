@@ -1217,3 +1217,13 @@ ambient credentials, proxies, redirects or response actions are used.
 The one-use sink is memory-only and not an authenticated service.
 A lost or mismatched reply is unconfirmed, with no automatic retry.
 The wire carries no actual task, operation, signer, proposal or token.
+
+### Synthetic shared-brain handoff reading
+
+The operator's offline review binds one known synthetic project, room,
+revision and expected counts digest to one MCP stdio resource. A fresh
+bundled child process exposes that resource only. The consumer checks
+the exact URI, bounded closed payload and canonical snapshot digest
+before revealing metadata. No arbitrary endpoint or command, project
+file, external token, task details, model registration or permission
+surfaces are involved; a digest is not authentication or authorization.

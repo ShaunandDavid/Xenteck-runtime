@@ -700,3 +700,7 @@ Hosted 47787983240 passed all five jobs, both native Linux PowerShell witnesses 
 ### Verify synthetic Telegram-style reminder transport
 
 Hosted 47792006095 passed all five jobs, including real Docker references with alias and shadowing separation, original typecheck and signed Node. Metadata, browser and restart artifacts were 16047979426, 16048175376 and 16047129065. A one-use anonymous loopback reminder fixture now checks fixed POST payloads and acknowledgement ambiguity without contacting Telegram or task state. Verify its focused hosted cases before continuing.
+
+### Verify exact synthetic shared-brain MCP reads
+
+Hosted 47797153464 passed all five jobs and six focused real-loopback reminder cases, including duplicate refusal and lost reply. Metadata, browser and restart artifacts were 16049238257, 16050220201 and 16050930505. The new MCP handoff covers two separately reviewed synthetic revisions and one resource with no tools or prompts. Require exact hosted witnesses before continuing.

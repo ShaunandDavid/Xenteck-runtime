@@ -944,3 +944,14 @@ synthetic acknowledgement or unconfirmed result. Focused: 32 passed,
 14 optional PostgreSQL skips. No bot, live delivery, task data or grant;
 verify the exact hosted witness and signed approval regressions.
 Locked local suite: 974 discovered, 860 passed, 114 optional skips (434.434s).
+
+### Observe exact synthetic shared-brain progress over MCP
+
+All five jobs passed in 47797153464, including six real-loopback
+reminder cases with one-use acceptance and unconfirmed lost replies.
+Added a distinct read-only MCP handoff for two known synthetic revisions.
+It starts only the bundled stdio peer after an exact pin, returns closed
+synthetic counts with provenance, and has no tools, input proposals,
+remote endpoint or approval authority. Focused: 18 passed. Verify the
+exact hosted MCP witness and retained signed-review checks.
+Locked local suite: 979 discovered, 865 passed, 114 optional skips (440.587s).
