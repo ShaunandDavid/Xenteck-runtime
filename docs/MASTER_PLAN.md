@@ -732,3 +732,7 @@ Before touching runtime state, report exact workspace and SQLite path prerequisi
 ### Inspect one exact simulated deployment log page
 
 Extend the synthetic Railway peer with an explicitly reviewed cursor and bounded output. Check exact scope and event sequence; project fixed codes and levels without text or automatic follow-up. Keep live credentials and integrations separate.
+
+### Reopen an explicitly selected local task handoff
+
+Give operators a read-only SQLite observation for a small ordered set of task IDs. Compare a separately retained digest on return without reading prompts or events, and direct the operator to existing inspection views without starting or approving work.

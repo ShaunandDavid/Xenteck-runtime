@@ -100,6 +100,8 @@ without opening source text or running project code.
 In terminal **Audit**, turn on **Tool activity only** for recorded
 requests, dispatches, results, and denials without tool payloads. The
 terminal refresh reads a bounded audit window, not the full task history.
+[Recheck a selected coding-session handoff](docs/QUEUE.md#recheck-a-selected-coding-session-handoff)
+with the exact task IDs and a private SQLite store, without reopening task content.
 
 For local scheduled work, the [operator-ticked recurrence fixture](docs/QUEUE.md#operator-ticked-recurrence-fixture-only)
 keeps a private SQLite store and deduplicates concurrent ticks.

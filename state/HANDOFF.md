@@ -732,3 +732,7 @@ All five hosted jobs passed in 47821452266, including all four real terminal pat
 ### Verify the exact simulated Railway log witness
 
 Hosted 47825742663 passed all five jobs, including five read-only startup doctor cases. The new loopback-only log inspection returns one reviewed redacted page and rejects crossed scope, errors and redirects. Verify the dedicated four-case hosted log step and unchanged deployment status.
+
+### Verify the exact selected handoff witness
+
+Hosted 47829891950 passed all five jobs, including exact loopback simulated Railway deployment status and redacted log paging. Reopen the new private SQLite handoff through distinct CLI processes and confirm the exact dedicated witness. PostgreSQL and other interfaces do not yet have this handoff path.

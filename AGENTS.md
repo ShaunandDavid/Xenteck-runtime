@@ -592,3 +592,8 @@ credential check, or approval. Do not probe live connections or mutate paths.
 
 Keep simulated Railway log pages operator-selected and cursor-pinned.
 Never surface raw messages, follow redirects or automatically read more pages.
+
+Exact task handoffs are operator-only read-only SQLite observations.
+Bind full ordered task IDs to the configured workspace and private
+store, project only approved metadata, and never use matching digests
+or suggested views to authorize or resume tasks.

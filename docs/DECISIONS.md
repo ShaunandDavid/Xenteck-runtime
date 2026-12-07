@@ -1406,3 +1406,14 @@ Use a separate closed GraphQL mock operation for logs, not a change
 to deployment status. Bind the existing synthetic scope, fixed query,
 exact cursor and size together. Project only contiguous sequence,
 fixed code and level; never surface diagnostic text or auto-page.
+
+### Keep task handoff separate from history and execution
+
+History helps find tasks; task handoff rechecks only the operator's
+explicit full IDs in their chosen order. The SQLite read projects
+only task and queue summaries and emits suggested inspection views
+rather than runnable commands. The digest compares this specific
+observation, including also hidden revision and queue timing anchors,
+not the underlying event stream. Avoid importing a handoff, persisting
+a session file, or attaching one to an agent. PostgreSQL, terminal and
+web surfaces are not part of this CLI path.

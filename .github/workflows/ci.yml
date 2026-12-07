@@ -406,6 +406,14 @@ jobs:
           XENTECK_RAILWAY_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras \
             python -m unittest discover -s tests -p test_railway_logs.py -v | tee "$scratch/railway-logs.log"
           grep -Fqx 'Real loopback Railway log fixture reopened two exact pages without credentials, raw messages, or automatic paging' "$scratch/railway-logs.log"
+      - name: Reopen an exact selected task handoff across local CLI processes
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_task_handoff.py -v | tee "$scratch/task-handoff.log"
+          grep -Fqx 'Real CLI reopened the exact selected SQLite task handoff without exposing private data or granting authority' "$scratch/task-handoff.log"
       - name: Diagnose local startup without opening the state store
         run: |
           set -euo pipefail

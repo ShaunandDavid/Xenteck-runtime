@@ -149,3 +149,35 @@ clients. The guard rechecks only a private regular sidecar observed
 with zero links. If a replacement is present it must pass the same
 checks, and persistent instability is refused. The main database
 is never treated as a disposable sidecar.
+
+## Recheck a selected coding-session handoff
+
+Use this when returning to the same workspace after a break. Copy full
+task IDs from History or `list` and put them in the order you want to
+review. This first version reads an existing private local SQLite store
+only. It never searches for tasks.
+
+```sh
+xenteck task-handoff --workspace /absolute/workspace \
+  --db /absolute/private/state.sqlite FIRST_TASK_ID SECOND_TASK_ID
+```
+
+The report shows the selected task states, turns, queue state and
+timing category, and a suggested next **view**. For example,
+`pending_review` points to the separate pending-review observer;
+`queue_recovery_review` means a saved lease elapsed and warrants
+inspection, not that a worker stopped or any operation failed. A
+nonterminal task's active queue record takes precedence over historical
+records; otherwise the view displays the most recent record by due time
+and ID. No task prompts, output, approval details, job IDs, or paths
+appear in the report.
+
+Keep the ordered task IDs and `observation_sha256` privately if you
+want to resume from the same observation. Repeat the command in a later
+process with `--expect OBSERVATION_SHA256`. If the selection, scoped
+workspace or SQLite file, or observed metadata changed, the command
+returns no report. Run a fresh observation to review what is current.
+An unchanged digest neither confirms private events nor approves
+anything. Workers may change the task immediately after the read. The
+command does not start workers, resume tasks, or mutate ledger rows.
+SQLite can manage its usual WAL sidecars during a read-only connection.

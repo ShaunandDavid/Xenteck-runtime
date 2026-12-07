@@ -1270,3 +1270,16 @@ Simulated Railway log reads accept only one explicitly pinned cursor
 and local fixture scope. They never use credentials or proxies, follow
 redirects, mutate a service, or expose raw diagnostic strings. Refuse
 partial or out-of-scope responses as a whole.
+
+### Private coding-session handoff
+
+The local operator CLI takes one to twelve full ordered task IDs and
+one explicit existing workspace/SQLite store. A bounded read-only
+SQLite statement selects task/queue metadata only. SQLite's authorizer
+rejects reads outside allowlisted columns and denies views, functions
+and writes. Require a private, single-link regular database outside
+the workspace, check any sidecars, and recheck the file and workspace
+bindings before returning output. Missing or foreign IDs reject the
+whole report. The private comparison digest is not authentication,
+does not attest to events or effects, and cannot resume or authorize a
+task. A read-only connection may still use SQLite WAL sidecars.

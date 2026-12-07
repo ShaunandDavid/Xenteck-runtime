@@ -1852,3 +1852,18 @@ Four cases cover fixed scope and cursor pins, an independent anonymous
 loopback peer, crossing and partial errors, redirect refusal without a
 second request, no raw message output, and the bundled simulated crash
 sequence. Deployment-status controls run separately and are unchanged.
+
+**Simulated Railway log paging, hosted:** exact push 47829891950 passed
+all five jobs. All four dedicated real-loopback cases passed in 3.428s,
+observing exact synthetic
+cursor pages and did not expose raw messages, credentials, or
+automatic follow-up requests. Prior Railway deployment status remained green.
+
+**Selected coding-session handoff:** four local cases exercised real
+SQLite through independent CLI processes and the operator read path.
+They cover reopen with the same selection after an unrelated task
+changes; stale task and lease observations; ordered all-or-nothing
+selection; refusal of links, a crossed store and malformed metadata;
+and no task content or ledger changes. Combined focused regression: 18
+discovered, 12 passed, six optional PostgreSQL skips (2.058s).
+Dedicated hosted witness pending.
