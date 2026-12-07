@@ -836,3 +836,11 @@ Git workspace and the original Docker committed baseline. Added a
 separate pinned local artifact path for developers: the browser observes
 one anchor and the relay transfers one anonymous binary attachment.
 General browsing, downloads and live privileges remain separate gates.
+
+### Review multiple offline Node dependencies for one test run
+
+Browser artifact CI 47753216280 passed all five jobs with four actual
+artifact cases. For coding use, admit an exact bounded package graph
+to the existing reviewed Node container, with no package manager.
+Keep legacy run pins compatible and verify the hosted dependency
+resolution and cleanup before claiming native Docker support.

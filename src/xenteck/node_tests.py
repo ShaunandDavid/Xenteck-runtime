@@ -111,6 +111,8 @@ def main(argv=None):
         sub.add_argument("--timeout", type=int, default=15, metavar="SECONDS")
         sub.add_argument("--dependency-archive", metavar="PRIVATE_TGZ")
         sub.add_argument("--dependency-sha256", metavar="SHA256")
+        sub.add_argument("--offline-package", nargs=2, action="append", metavar=("PRIVATE_TGZ", "SHA256"))
+        sub.add_argument("--dependency-root", action="append", metavar="PACKAGE_NAME")
         if command == "project-run":
             sub.add_argument("--approve", required=True, metavar="RUN_SHA256")
     args = parser.parse_args(argv)
@@ -139,13 +141,17 @@ def main(argv=None):
                 parser.error("supply both --dependency-archive and --dependency-sha256")
             dependency = ((args.dependency_archive, args.dependency_sha256)
                           if args.dependency_archive is not None else None)
+            if (args.offline_package is None) != (args.dependency_root is None):
+                parser.error("supply both --offline-package pairs and explicit --dependency-root names")
+            package_set = ((args.offline_package, args.dependency_root)
+                           if args.offline_package is not None else None)
             try:
                 if args.command == "project-preview":
                     report = asyncio.run(node_project.preview(workspace, args.source, args.test, args.timeout,
-                                                              dependency=dependency))
+                                                              dependency=dependency, package_set=package_set))
                 else:
                     report = asyncio.run(node_project.run(workspace, args.source, args.test, args.timeout,
-                                                          args.approve, dependency=dependency))
+                                                          args.approve, dependency=dependency, package_set=package_set))
             except (node_project.NodeProjectMismatch, NodeArchiveMismatch) as exc:
                 parser.exit(3, f"{exc}\n")
             except (SandboxUnavailable, OSError, TimeoutError):

@@ -1598,3 +1598,16 @@ layer count before requiring the complete real Bash witness.
 - Local pinned Chromium 159.0.8154.6: 21 preview-script tests passed,
   including four new artifact tests and the legacy link, button, capture
   and table modes. No skips. Hosted qualification of the new step is pending.
+
+### Browser artifact hosted result and Node package sets
+
+- Hosted [47753216280](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47753216280)
+  passed all five jobs. Console job 146410606370 ran four artifact
+  controls and 13 actual Chromium console cases. The actual artifact
+  witness recorded only the intended two anonymous GETs. Exact hosted
+  metadata, browser and restart artifacts: 16031354288/16030442984/16030889216.
+- Focused Node ran 20 checks, 17 passed and three Docker cases skipped
+  locally. A separate inert Node 24 execution on synthetic prepared
+  files observed missing package, exact closure success, and one
+  explicit regression. Hosted verification must exercise the positive
+  and negative Docker outcomes and independently ensure removal.

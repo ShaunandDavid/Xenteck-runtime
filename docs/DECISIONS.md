@@ -1245,3 +1245,11 @@ body, check the exact native anchor under the old passive routing model,
 close that context and issue one anonymous local GET. Save only to a
 new selected private binary file. Dynamic downloads, browser session
 credentials and public URL retrieval need distinct designs and review.
+
+### Validate a bounded package closure instead of running npm
+
+The selected Node project's run contract can now bind a flat,
+script-free set of two to four exact versioned local archives. Reject
+duplicates, unsatisfied edges, cycles and archives outside named roots.
+Do not resolve ranges or acquire packages. Retain the exact v1 run
+fingerprints for both old modes and use v2 only for a reviewed set.

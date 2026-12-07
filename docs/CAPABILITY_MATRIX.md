@@ -680,3 +680,18 @@ not infer real-world effects or grant retry authority.
   controls cover deliberate failures. Broad browser downloads, arbitrary
   URI schemes, credentials and durable browser sessions remain outside
   this path.
+
+### Closed offline Node package sets
+
+- **Integration-tested in hosted run 47753216280:** all five jobs passed.
+  Actual Chromium checked one exact download with only two anonymous
+  GETs, and four artifact cases and all 13 console cases passed.
+  Existing native Git, Bash, Node, Python, Compose and PostgreSQL
+  witnesses remained green.
+- **Fixture-tested:** two to four independently pinned Node packages
+  form one exact closed dependency graph and feed the existing reviewed
+  test runner without package-manager execution. Native inert Node
+  exercised missing imports, a resolved package-to-package import and
+  a regression. Native Docker admission and cleanup require hosted
+  proof. General lockfiles, registries, hooks and per-package mediation
+  remain outside the tested set.

@@ -652,3 +652,7 @@ The reviewed file snapshot can seed a fresh repository for local commits, with n
 ### Reviewed local developer artifact transfer
 
 A separate browser mode verifies a selected static local download anchor and transfers only the expected pinned anonymous binary attachment into separate private storage. Keep general downloads, session authority, public URLs and Vault acceptance as distinct release requirements.
+
+### Review a closed set of offline Node packages
+
+Operator Node tests can stage the exact declared local closure from independently pinned private archives. No npm invocation, registry access, hooks or dependency solving is added. Keep generalized dependency management and Vault acceptance separately tracked.

@@ -1,4 +1,4 @@
-"""Review one private, script-free local npm-style archive without extracting it."""
+"""Review private, script-free local npm-style archives without extracting them."""
 import gzip
 from hashlib import sha256
 from io import BytesIO
@@ -106,15 +106,25 @@ def _members(raw):
     return files
 
 
-def _decode(raw, actual):
+def _decode(raw, actual, *, package_set=False):
     files = _members(raw)
     try:
         manifest = _read_json(files.get("package.json", b"").decode("utf-8"))
     except (ValueError, RecursionError) as exc:
         raise ValueError("archive needs one valid package.json") from exc
-    if (type(manifest) is not dict or set(manifest) != {"name", "version", "type", "main"}
-            or any(type(value) is not str for value in manifest.values())):
+    required = {"name", "version", "type", "main"}
+    if not package_set and (type(manifest) is not dict or set(manifest) != required
+                            or any(type(value) is not str for value in manifest.values())):
         raise ValueError("package.json accepts only name, version, type and main; no scripts or dependencies")
+    if package_set:
+        if (type(manifest) is not dict or set(manifest) - {"dependencies"} != required
+                or any(type(manifest[field]) is not str for field in required)):
+            raise ValueError("package sets allow only name, version, type, main and exact dependencies")
+        dependencies = manifest.get("dependencies", {})
+        if (type(dependencies) is not dict or len(dependencies) > 3
+                or any(not _PACKAGE.fullmatch(dep) or type(pin) is not str or not _VERSION.fullmatch(pin)
+                       for dep, pin in dependencies.items())):
+            raise ValueError("package-set dependencies require exact local package names and versions")
     name, version, kind = manifest["name"], manifest["version"], manifest["type"]
     main = manifest["main"].removeprefix("./")
     if (not _PACKAGE.fullmatch(name) or not _VERSION.fullmatch(version)
@@ -124,10 +134,12 @@ def _decode(raw, actual):
               "archive_sha256": actual, "format": "closed-ustar-js-v1",
               "files": [{"path": path, "bytes": len(data), "sha256": sha256(data).hexdigest()}
                         for path, data in sorted(files.items())]}
+    if package_set:
+        report["dependencies"] = dependencies
     return report, {f"node_modules/{name}/{path}": data for path, data in files.items()}
 
 
-def capture(path, expected, workspace_root):
+def _capture(path, expected, workspace_root, *, package_set=False):
     target = _path(path)
     if (not _ARCHIVE.fullmatch(target.name) or target.is_relative_to(workspace_root)
             or not isinstance(expected, str) or not _DIGEST.fullmatch(expected)):
@@ -139,8 +151,57 @@ def capture(path, expected, workspace_root):
         actual = sha256(raw).hexdigest()
         if actual != expected:
             raise NodeArchiveMismatch("dependency archive differs; review exact bytes again")
-        report, files = _decode(raw, actual)
+        report, files = _decode(raw, actual, package_set=package_set)
         _unchanged(fd, target.name, pin)
         with _root(target.parent) as same:
             _stable_root(fd, same)
     return report, files
+
+
+
+def capture(path, expected, workspace_root):
+    return _capture(path, expected, workspace_root)
+
+
+def capture_set(selections, roots, workspace_root):
+    """Validate one exact, flat, closed package set before allowing a run review."""
+    if (not 2 <= len(selections) <= 4 or not 1 <= len(roots) <= 4
+            or any(type(root) is not str or not _PACKAGE.fullmatch(root) for root in roots)
+            or len(set(roots)) != len(roots)):
+        raise ValueError("choose two to four exact offline archives and distinct explicit package roots")
+
+    packages, files, total = {}, {}, 0
+    for path, pin in selections:
+        report, members = _capture(path, pin, workspace_root, package_set=True)
+        name = report["name"]
+        if name in packages:
+            raise ValueError("offline set cannot contain two archives for one package name")
+        total += sum(map(len, members.values()))
+        if total > 1024 * 1024:
+            raise ValueError("offline package set exceeds its aggregate captured byte limit")
+        packages[name] = report
+        files.update(members)
+
+    visited, visiting = set(), set()
+
+    def visit(name):
+        if name in visiting:
+            raise ValueError("offline package set contains a dependency cycle")
+        if name in visited:
+            return
+        if name not in packages:
+            raise ValueError("offline package set is missing a selected root")
+        visiting.add(name)
+        for dep, version in packages[name]["dependencies"].items():
+            if dep not in packages or packages[dep]["version"] != version:
+                raise ValueError("offline package set is missing an exact declared dependency version")
+            visit(dep)
+        visiting.remove(name)
+        visited.add(name)
+
+    for root in roots:
+        visit(root)
+    if visited != packages.keys():
+        raise ValueError("offline package set contains an archive outside the declared closure")
+    return ({"format": "closed-node-package-set-v1", "roots": sorted(roots),
+             "packages": [packages[name] for name in sorted(packages)]}, files)

@@ -1080,3 +1080,14 @@ private directory on Linux. The selected local filename is independent
 of response headers. The output is untrusted, not parsed, extracted,
 executed or enrolled as a tool. Use only known safe routes on a trusted
 disposable app; this is not a sandbox for hostile pages.
+
+### Closed Node package dependencies
+
+The additional operator mode accepts only bounded private archive
+selections bound to a distinct preview digest. Each manifest may add a
+small exact-version dependencies map; all package names are unique and
+reachable from reviewed roots. No scripts, version solving, registry
+access, or filesystem extraction is used. Declare and pin all bytes,
+then assess them independently: the flattened Node lookup is not an
+authorization boundary between packages. The original reviewed
+nonroot, read-only, networkless Docker policy is unchanged.

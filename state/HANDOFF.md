@@ -652,3 +652,7 @@ Hosted Bash run 47747702340 passed all five jobs, including the real Bash batch 
 ### Verify the pinned local browser artifact workflow
 
 Hosted Git workspace run 47750670271 was green in all five jobs. The exact metadata, browser and restart artifact IDs were 16030193053/16029648376/16029924061. Browser artifact mode now checks the pinned page and anchor with Chromium, performs a separate anonymous bounded download and refuses changed bytes or an occupied output. Require the exact hosted artifact witness without relaxing earlier browser modes.
+
+### Verify native Docker for the offline Node package closure
+
+Hosted browser artifact run 47753216280 passed all five jobs, including the four exact artifact cases and 13 Chromium console cases. Hosted metadata, browser and restart artifacts: 16031354288/16030442984/16030889216. The closed Node archive set is validated locally and an inert exact-byte Node fixture proves missing, passing and changed test outcomes. Require native sandbox CI and exact removal for the new package-set case.

@@ -493,3 +493,9 @@ loopback pages. Review the exact source, native link and expected binary
 before a fresh anonymous GET. Keep the browser out of artifact transfer.
 Never use a server filename, follow redirects, unbundle received bytes,
 or publish into a workspace or over a preexisting file.
+
+Closed offline Node package sets are explicit operator selections, not a
+registry or a tool. Bind named graph roots, exact versions, individual
+archive/member digests and the aggregate limit to the fresh run review.
+Never fetch missing packages, run npm hooks, or treat declarations as an
+import authorization boundary.

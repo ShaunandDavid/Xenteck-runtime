@@ -638,6 +638,14 @@ jobs:
           trap 'rm -rf "$scratch"' EXIT
           XENTECK_NODE_PROJECT_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_node_archive.py -v | tee "$scratch/node-archive.log"
           grep -Fqx 'Real Docker resolved one pinned offline Node package without npm and confirmed cleanup' "$scratch/node-archive.log"
+      - name: Run a reviewed offline Node dependency closure
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_NODE_PROJECT_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_node_package_set.py -v | tee "$scratch/node-package-set.log"
+          grep -Fqx 'Real Docker resolved a reviewed two-package Node closure offline and removed both outcomes' "$scratch/node-package-set.log"
       - name: Run the exact staged ESM fixture through the pinned Node worker
         timeout-minutes: 8
         run: |

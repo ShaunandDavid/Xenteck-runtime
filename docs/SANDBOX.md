@@ -676,3 +676,39 @@ files do not return to the project. The command verifies the created
 container's policy, checks the final state, then confirms removal. This is
 a bounded batch, not a reconnectable terminal, general host command runner,
 or a claim of isolation for hostile scripts.
+
+### Run a closed offline Node package set
+
+For tests that need interdependent packages, select two to four private
+`.tgz` archives outside the workspace and supply each exact SHA-256.
+Name at least one package that your selected project tests import.
+The example assumes `example-calc` declares exactly the included version
+of `example-number` in its package manifest.
+
+```sh
+inputs=(
+  --test tests/calc.test.mjs
+  --dependency-root example-calc
+  --offline-package /private/example-calc.tgz "$CALC_SHA256"
+  --offline-package /private/example-number.tgz "$NUMBER_SHA256"
+)
+xenteck node-tests --workspace /absolute/project project-preview "${inputs[@]}"
+xenteck node-tests --workspace /absolute/project project-run "${inputs[@]}" \
+  --approve "$REVIEWED_RUN_SHA256"
+```
+
+Use the preview's exact `run_sha256` for a run. All archives must be
+reachable from the named roots. The closed set has exactly one version
+per name, only exact numeric dependency versions, no cycles, and
+at most 1 MiB of combined admitted package bytes. The runner stages
+only the individually validated package manifests and JavaScript modules
+in one read-only flat `node_modules` tree. Node uses its
+[ordinary package module and entry-point rules](https://nodejs.org/download/release/v24.22.3/docs/api/packages.html);
+the declared graph is a completeness check, not a per-package import
+permission boundary or static analysis of actual imports.
+
+No npm process, registry, lifecycle script, compiler add-on, nested
+`node_modules`, credential, or checkout mount is used. Package source
+still runs during the explicitly reviewed test, so review the bytes and
+use the pinned disposable runner. The old single-archive and no-archive
+run formats remain unchanged.
