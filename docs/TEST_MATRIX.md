@@ -1758,3 +1758,22 @@ A separate preparation probe confirmed that syntax, typecheck and
 references each stage the exact distinct files before Docker build.
 
 Locked local suite: 968 discovered, 854 passed, 114 optional skips (436.257s).
+
+### Telegram-style reminder over real loopback
+
+Focused reminder, human review, Railway and OpenAPI suite: 46 discovered,
+32 passed, 14 optional PostgreSQL skips (8.867 s). All six new tests
+passed, including three real-loopback cases: exact fixed body with one
+accepted result under contention, lost acknowledgement with no second
+effect, and refusal to follow redirects despite ambient proxy and
+synthetic token variables. Closed result validation rejects extra and
+crossed data without echoing it. Offline preview also worked with both
+the HTTP and approval extras unavailable. No live Telegram was used.
+
+Prior 47792006095 passed all five hosted jobs. The sandbox job verified
+selected TypeScript aliases, shadowing and no-emit checks in real
+Docker, and retained original syntax and signed Node evidence.
+A separate process probe opened the documented fixture service and reopened
+it from independent CLI clients; exactly one send succeeded.
+
+Locked local suite: 974 discovered, 860 passed, 114 optional skips (434.434s).

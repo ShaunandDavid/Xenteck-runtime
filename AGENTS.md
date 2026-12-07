@@ -556,3 +556,9 @@ Keep TypeScript reference lookup operator-only and bound to an exact
 selected source set and UTF-16 anchor. Use its separate pinned virtual
 worker; never resolve workspace config or plugins, read unselected files,
 emit source text, or infer rename authority from reference locations.
+
+The Telegram-style reminder rehearsal uses only its own disposable
+literal-loopback service, fixed payload, synthetic instance and exact
+review. No account, token, task identity, proposal, response action or
+approval authority may cross this path; never retry an unconfirmed send
+automatically or present a synthetic acknowledgement as real delivery.

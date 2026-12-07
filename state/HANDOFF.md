@@ -696,3 +696,7 @@ Hosted CI 47783352244 passed all five jobs, including four Textual Bash transcri
 ### Verify compiler-backed selected TypeScript references
 
 Hosted 47787983240 passed all five jobs, both native Linux PowerShell witnesses and six reviewed-batch cases. Metadata, browser and restart artifacts were 16046550827, 16045797419 and 16046945213. The new exact TypeScript reference lookup uses separate enrollment and bounded virtual source selection. Verify the real alias/shadowing witness alongside the unchanged syntax and type-check evidence.
+
+### Verify synthetic Telegram-style reminder transport
+
+Hosted 47792006095 passed all five jobs, including real Docker references with alias and shadowing separation, original typecheck and signed Node. Metadata, browser and restart artifacts were 16047979426, 16048175376 and 16047129065. A one-use anonymous loopback reminder fixture now checks fixed POST payloads and acknowledgement ambiguity without contacting Telegram or task state. Verify its focused hosted cases before continuing.

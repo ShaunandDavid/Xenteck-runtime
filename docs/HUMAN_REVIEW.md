@@ -79,3 +79,38 @@ policy as workflow input review, schema-qualifies its narrow query,
 and refuses a different or missing socket. It does not show the DSN,
 load an approval proof, send a reminder, connect over TCP or create
 a new store. This is not live Telegram or MCP brain delivery.
+
+## Rehearse one Telegram-style reminder on loopback
+
+This is a separate transport fixture, not an extension of the approval
+ledger or a live bot. It takes the idea of a fixed text message sent to a
+chat from the [Telegram Bot API sendMessage reference](https://core.telegram.org/bots/api#sendmessage).
+The local path, synthetic recipient, instance header, and reply are
+deliberately not compatible with a production bot account.
+
+Start the fixture in a trusted checkout. It binds IPv4 loopback and
+prints its ephemeral origin and synthetic instance ID:
+
+```sh
+PYTHONPATH=src uv run --locked --extra search python -m scripts.telegram_fixture_service --port 0
+```
+
+From a second terminal, paste the printed origin and instance ID into
+the corresponding variables. Preview without sending, then use exactly
+the printed `request_sha256` if you want to exercise the local request:
+
+```sh
+uv run --locked --extra search xenteck telegram-fixture preview --origin "$origin" --instance "$instance"
+uv run --locked --extra search xenteck telegram-fixture send --origin "$origin" --instance "$instance" --expect "$reviewed_sha"
+```
+
+The service accepts one exact anonymous POST per process; concurrent
+or repeated requests have no second effect. The client reports only a
+correlated synthetic acknowledgement, never a live delivery receipt.
+Start the fixture with `--drop-reply` to rehearse the case where a send
+was recorded but the acknowledgement was lost. The client reports it
+as unconfirmed and does not retry or assume nothing happened.
+
+There are no bot tokens, custom text or recipients, channel credentials,
+task references, approval links, callbacks, redirects, or ledger
+connections. A synthetic acknowledgement never authorizes an action.

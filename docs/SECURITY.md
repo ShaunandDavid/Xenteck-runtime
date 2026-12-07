@@ -1207,3 +1207,13 @@ network and only a virtual selected tree plus its bundled compiler
 library. Results are closed location metadata; they neither disclose a
 source line nor authorize editing. Syntax and no-emit checker enrollment
 cannot be repurposed for this worker.
+
+### Exact synthetic Telegram-style reminder transport
+
+The offline review binds the fixed notice, synthetic recipient and
+server instance to a literal IPv4 loopback HTTP origin and one closed
+POST path. Only the explicit exact digest can start one attempt; no
+ambient credentials, proxies, redirects or response actions are used.
+The one-use sink is memory-only and not an authenticated service.
+A lost or mismatched reply is unconfirmed, with no automatic retry.
+The wire carries no actual task, operation, signer, proposal or token.

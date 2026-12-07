@@ -8,12 +8,12 @@ from threading import Lock
 
 from .human_review import HumanReview, ReviewDenied
 from .ledger import Ledger
+from .review_notice_text import FIXTURE_REVIEW_TEXT as _TEXT
 
 _TASK = re.compile(r"[0-9a-f]{32}", re.ASCII)
 _OPERATION = re.compile(r"[0-9a-f]{64}", re.ASCII)
 _CHANNELS = frozenset({"telegram", "mcp-brain"})
 _SUBJECT = "fixture-local-user"
-_TEXT = "A XenTeck operation is waiting for review. Open your trusted XenTeck review surface separately."
 _CAPACITY = 32
 
 

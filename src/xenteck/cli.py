@@ -191,6 +191,9 @@ def main(argv=None):
     if argv and argv[0] == "github-fixture":
         from .github_fixture import main as fixture_main
         return fixture_main(argv[1:])
+    if argv and argv[0] == "telegram-fixture":
+        from .telegram_fixture import main as telegram_main
+        return telegram_main(argv[1:])
     if argv and argv[0] == "git-bundle-receive":
         from .git_bundle_receive import main as receive_main
         return receive_main(argv[1:])
@@ -252,7 +255,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: bash-job, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
+        prog="xenteck", epilog="See also: bash-job, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, telegram-fixture, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

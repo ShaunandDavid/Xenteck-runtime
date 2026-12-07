@@ -1339,3 +1339,11 @@ anchor uses TypeScript's symbol identity and alias resolution under the
 same virtual-tree constraints as the no-emit checker, but in a separately
 pinned image. The older syntax and checking workers keep their exact
 byte pins and protocols. Navigation results are locations, not edits.
+
+## Separate reminder transport evidence from approval
+
+Use a deliberately tokenless, one-use loopback peer to exercise the
+shape of a fixed Telegram-style reminder without enrolling a bot or
+touching approval state. Reuse the notice text and bounded JSON transport
+contracts, not credential or task fields. Keep acknowledgement and
+uncertain delivery distinct; neither is approval.

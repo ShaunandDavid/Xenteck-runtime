@@ -933,3 +933,14 @@ location, omitted files and cap. Focused local: 19 passed, 5 Docker-only
 skips. Confirm the new isolated worker and the unchanged syntax and
 type-check worker evidence in exact hosted CI.
 Locked local suite: 968 discovered, 854 passed, 114 optional skips (436.257s).
+
+### Exercise an exact local review reminder transport
+
+Exact run 47792006095 passed all five jobs, including real Docker
+TypeScript references and the unchanged checker and syntax workers.
+Added one tokenless, fixed-text Telegram-style send against a disposable
+loopback service, pinning the full request and reporting a bounded
+synthetic acknowledgement or unconfirmed result. Focused: 32 passed,
+14 optional PostgreSQL skips. No bot, live delivery, task data or grant;
+verify the exact hosted witness and signed approval regressions.
+Locked local suite: 974 discovered, 860 passed, 114 optional skips (434.434s).

@@ -696,3 +696,7 @@ Add one operator-reviewed .ps1 and exact named text inputs on the already-pinned
 ### Resolve references in explicitly selected TypeScript files
 
 Bind one selected source set and UTF-16 anchor to a separate immutable virtual compiler worker for local TypeScript references. Return only bounded symbol locations, not edits or project-wide completeness. Preserve the original syntax-only and no-emit tools.
+
+### Rehearse one exact local reminder before a live channel
+
+Verify the fixed Telegram-style review reminder through a deliberately separate one-use loopback service. Bind the reviewed anonymous payload, and distinguish acknowledgement loss from failure to send. Do not create live credentials, share task data or grant approval from the transport.

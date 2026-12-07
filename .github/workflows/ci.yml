@@ -277,6 +277,14 @@ jobs:
           XENTECK_RAILWAY_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_railway_fixture.py -v | tee "$scratch/railway-fixture.log"
           grep -Fqx 'Real loopback Railway fixture observed only the exact anonymous GraphQL query and rejected partial errors' "$scratch/railway-fixture.log"
+      - name: Rehearse one Telegram-style reminder over real loopback
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_TELEGRAM_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_telegram_fixture.py -v | tee "$scratch/telegram-fixture.log"
+          grep -Fqx 'Real loopback Telegram fixture accepted one fixed reminder and refused replays without approval authority' "$scratch/telegram-fixture.log"
       - name: Observe one scoped simulated Vercel deployment on real loopback
         run: |
           set -euo pipefail
