@@ -708,3 +708,7 @@ Hosted 47797153464 passed all five jobs and six focused real-loopback reminder c
 ### Verify an exact standalone agent identity across reopen
 
 Hosted 47801346992 passed all five jobs and five MCP shared-brain cases, retaining the real-loopback reminder and signed-review checks. Metadata, browser and restart artifacts were 16050434712, 16050972018 and 16050808895. New private identity snapshots reopen without reading the original manifest and cannot offer tools. Confirm hosted CLI and both actual PostgreSQL identity cases.
+
+### Qualify exact per-node fixture identities
+
+Hosted 47805621146 passed all five jobs and both actual PostgreSQL identity cases; separate CLI workers verified standalone identity revisions. Candidate DAG v2 adds per-node revisions, metadata-only preview and transactional refusal of crossed snapshots before leasing. Check both exact candidate witnesses in the next hosted run.

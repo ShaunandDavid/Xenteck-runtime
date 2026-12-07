@@ -355,3 +355,7 @@ checks whether the combined candidate fixes failures that neither review fixes a
 
 In the web console, open **View task audit**, then **Tool activity only**
 to see recorded dispatches and results without opening raw event details.
+
+[Candidate DAGs can pin simulated identities per node](docs/WORKFLOWS.md#select-simulated-agent-identities-per-candidate-node).
+The preview exposes identity metadata only; explicit batches reopen the
+reviewed revisions without tools or live credentials.

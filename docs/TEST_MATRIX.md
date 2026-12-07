@@ -1807,3 +1807,11 @@ Prior 47801346992 passed all five hosted jobs, including all five actual
 MCP shared-brain handoff cases and retained local reminder verification.
 
 Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
+
+### Candidate DAG identity bindings
+
+Separate SQLite CLI processes preview and admit two reviewed revisions,
+then run parallel-ready and dependent nodes in separate foreground batches.
+Checks cover private history, dependency order, no tools or approvals,
+v1 compatibility, denied direct Engine execution, changed candidate bytes, rejected schema and crossed
+snapshot refusal before leasing the selected batch.

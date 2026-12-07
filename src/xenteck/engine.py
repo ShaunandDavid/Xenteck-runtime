@@ -42,16 +42,22 @@ class TaskCancelled(Exception):
 
 
 class Engine:
-    def __init__(self, ledger, providers, broker, verifier=None, wall_seconds=30, workspace="", extensions=None):
+    def __init__(self, ledger, providers, broker, verifier=None, wall_seconds=30, workspace="", extensions=None, fixture_claim=None):
         self.ledger, self.providers, self.broker = ledger, providers, broker
         self.verifier, self.workspace = verifier, workspace
         self.wall_seconds, self.extensions = wall_seconds, extensions
+        self._fixture_claim = fixture_claim
 
     async def run(self, task_id):
         if self.ledger.get(task_id)["workspace"] != self.workspace:
             raise Conflict("task is bound to a different workspace")
         guard = getattr(self.ledger, "worker_lock", None)
         with (guard(task_id) if guard else exclusively(self.ledger.path, task_id)):
+            owner = self.ledger.fixture_workflow_owner(task_id)
+            if owner is not None:
+                if self._fixture_claim is None:
+                    raise Conflict("reviewed workflow tasks require their original foreground claim")
+                self._fixture_claim(owner, task_id)
             try:
                 async with asyncio.timeout(self.wall_seconds):
                     return await self._loop(task_id)

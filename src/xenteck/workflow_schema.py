@@ -1,5 +1,7 @@
 """Portable durable workflow schema, installed before graph use."""
 
+IDENTITY_INTAKE_PIN = "fixture-intake-v2"
+
 WORKFLOW_SCHEMA = """
 CREATE TABLE IF NOT EXISTS workflow(
   id TEXT PRIMARY KEY, root TEXT NOT NULL, max_parallel INTEGER NOT NULL, due DOUBLE PRECISION NOT NULL,

@@ -966,3 +966,7 @@ private output were observed. Focused: 15 passed, 4 optional PostgreSQL
 skips. Verify hosted CLI and actual PostgreSQL identity tests. General
 workflow agent assignment and live identity enrollment remain open.
 Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
+
+- [x] Bind reviewed simulated identity revisions to optional v2 candidate
+  nodes and reopen across foreground SQLite CLI processes.
+- [ ] Confirm exact hosted workflow witness and record its run.

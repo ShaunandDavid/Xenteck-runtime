@@ -708,3 +708,7 @@ Exercise read-only progress handoff as a scoped resource. Bind exact project, ro
 ### Persist reviewed standalone identity revisions
 
 Bind an exact private workspace identity manifest to a dedicated tool-free simulated task. Preserve its ID, role and revision across restart, redact the private record from normal audit surfaces, and keep live enrollment and workflow identity assignment distinct.
+
+### Bind simulated identities to candidate DAG nodes
+
+Extend candidate intake with a distinct exact v2 schema. Bind each selected inline identity to its task workspace at admission, and require the exact approved plan for scoped-off foreground workers. No live identities or tools.

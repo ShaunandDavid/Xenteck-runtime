@@ -11,12 +11,13 @@ import shutil
 from time import time
 from uuid import uuid4
 
+from .agent_context import AgentIdentityFixture, EVENT as AGENT_EVENT, PROFILE as AGENT_PROFILE, bind, payload_for
 from .engine import Engine
 from .ledger import Conflict, TERMINAL
 from .models import ScriptedProvider
 from .policy import Broker
 from .workflow_inputs import LABEL, MAX_ARTIFACT, expected_inputs, reconcile
-from .workflow_schema import WORKFLOW_EXTENSION_SCHEMA, WORKFLOW_SCHEMA
+from .workflow_schema import IDENTITY_INTAKE_PIN, WORKFLOW_EXTENSION_SCHEMA, WORKFLOW_SCHEMA
 from .workspace import Workspace
 
 ARTIFACT = r"[a-zA-Z0-9_-]{1,48}\.[a-zA-Z0-9]{1,8}"
@@ -76,10 +77,20 @@ def validate(nodes, max_parallel, due):
 
 
 class Workflow:
-    def __init__(self, ledger, workspace_root, profiles, *, clock=time, extensions=None):
+    def __init__(self, ledger, workspace_root, profiles, *, clock=time, extensions=None, fixture_identities=None, fixture_plan=None):
         self.ledger, self.profiles, self.clock, self.extensions = ledger, profiles, clock, extensions
         if extensions and (extensions.skills or extensions.notices) and extensions.pin is None:
             raise ValueError("workflow extensions must have an exact catalog fingerprint")
+        self._fixture_identities = dict(fixture_identities or {})
+        self._fixture_plan = dict(fixture_plan or {})
+        pin = self._extension_pin()
+        if bool(self._fixture_identities) != bool(pin and pin["profile"] == IDENTITY_INTAKE_PIN):
+            raise ValueError("workflow identity bindings require the reserved candidate fixture catalog")
+        if self._fixture_identities and (
+            extensions.skills or extensions.notices
+            or self._fixture_identities.keys() != {k for k, v in self._fixture_plan.items() if v == AGENT_PROFILE}
+        ):
+            raise ValueError("workflow identities require an exact empty fixture catalog")
         self.root = Path(workspace_root).resolve(strict=True)
         if not self.root.is_dir():
             raise ValueError("workflow workspaces require an operator-owned directory")
@@ -101,8 +112,16 @@ class Workflow:
         nodes = tuple(nodes)
         due = self.clock() if due is None else due
         validate(nodes, parallel, due)
+        if self._fixture_identities.keys() != {node.label for node in nodes if node.profile == AGENT_PROFILE}:
+            raise ValueError("workflow identity bindings do not match selected nodes")
+        if self._fixture_identities and self._fixture_plan != {node.label: node.profile for node in nodes}:
+            raise ValueError("workflow fixture plan does not match its reviewed bindings")
         for node in nodes:
-            self.profiles.resolve(node.profile)
+            if self._fixture_identities and (node.scopes or node.output is not None or node.turns != 1):
+                raise ValueError("reviewed workflow requires scope-free fixture nodes")
+            provider = self.profiles.resolve(node.profile)
+            if node.label in self._fixture_identities and type(provider) is not AgentIdentityFixture:
+                raise ValueError("workflow identities are restricted to tool-free fixture nodes")
         key = uuid4().hex
         directory = self.root / key
         directory.mkdir(mode=0o700)
@@ -118,8 +137,11 @@ class Workflow:
                     child = directory / node.label
                     child.mkdir(mode=0o700)
                     (child / "inputs").mkdir(mode=0o700)
+                    workspace = Workspace(child, readonly_prefixes={"inputs"}).identity()
+                    binding = self._fixture_identities.get(node.label)
                     task = self.ledger.create_in(db, node.prompt, max_turns=node.turns, profile=node.profile,
-                                                 scopes=node.scopes, workspace=Workspace(child, readonly_prefixes={"inputs"}).identity())
+                                                 scopes=node.scopes, workspace=workspace,
+                                                 agent_identity=bind(workspace, *binding) if binding else None)
                     db.execute("INSERT INTO workflow_node(workflow_id,label,task_id,output) VALUES(?,?,?,?)",
                                (key, node.label, task, node.output))
                 for node in nodes:
@@ -198,6 +220,8 @@ class Workflow:
                 return []
             if self._persisted_extension(db, key) != self._extension_pin():
                 raise Conflict("workflow requires its original extension profile and fingerprint")
+            if self._fixture_identities and not fixture_only:
+                raise ValueError("reviewed workflow identities require an explicit foreground fixture batch")
             if not fixture_only:
                 db.execute("""UPDATE workflow_node SET status='FAILED',failure='lease attempts exhausted',lease=NULL
                     WHERE workflow_id=? AND status='RUNNING' AND lease_until<=? AND attempts>=3""",(key,now))
@@ -207,7 +231,7 @@ class Workflow:
             remaining = min(limit, graph["max_parallel"] - active)
             if remaining <= 0:
                 return []
-            rows = db.execute("""SELECT n.label,t.profile,t.scopes FROM workflow_node n
+            rows = db.execute("""SELECT n.label,n.task_id,n.output,t.workspace,t.profile,t.scopes,t.max_turns FROM workflow_node n
                 JOIN task t ON t.id=n.task_id
                 WHERE n.workflow_id=? AND (n.status='PENDING' OR
                     (?=1 AND n.status='RUNNING' AND n.lease_until<=?))
@@ -217,8 +241,23 @@ class Workflow:
                 ORDER BY n.label LIMIT ?""",(key,int(not fixture_only),now,remaining)).fetchall()
             if fixture_only:
                 for row in rows:
-                    if (type(self.profiles.resolve(row["profile"])) is not ScriptedProvider
-                            or not set(json.loads(row["scopes"])) <= ALLOWED_SCOPES):
+                    binding = self._fixture_identities.get(row["label"])
+                    provider = self.profiles.resolve(row["profile"])
+                    if self._fixture_identities and (
+                        row["profile"] != self._fixture_plan.get(row["label"])
+                        or json.loads(row["scopes"]) != [] or row["output"] is not None or row["max_turns"] != 1
+                    ):
+                        raise ValueError("saved workflow task no longer matches the reviewed fixture plan")
+                    if binding:
+                        records = db.execute("SELECT payload FROM event WHERE task_id=? AND kind=? LIMIT 2",
+                                             (row["task_id"], AGENT_EVENT)).fetchall()
+                        saved = json.loads(records[0]["payload"]) if len(records) == 1 else None
+                        if saved is not None:
+                            payload_for(row["workspace"], saved)
+                        if type(provider) is not AgentIdentityFixture or saved != bind(row["workspace"], *binding):
+                            raise ValueError("saved workflow identity does not match the reviewed node")
+                    elif (type(provider) is not ScriptedProvider
+                          or not set(json.loads(row["scopes"])) <= ALLOWED_SCOPES):
                         raise ValueError("foreground batch requires built-in fixture profiles and existing file scopes")
             claims = []
             for row in rows:
@@ -307,6 +346,14 @@ class Workflow:
         return [result if not isinstance(result, BaseException) else {"label":claim["label"], "status":"INTERRUPTED"}
                 for claim, result in zip(claims, results, strict=True)]
 
+    def _verify_fixture_claim(self, claim, owner, task_id):
+        if claim["workflow_id"] != owner or claim["task_id"] != task_id or not self._fixture_identities:
+            raise Conflict("wrong foreground workflow claim")
+        with closing(self.ledger.connect()) as db:
+            row = self._own(db, claim)
+            if row["task_id"] != task_id or self._persisted_extension(db, owner) != self._extension_pin():
+                raise Conflict("foreground workflow claim no longer matches")
+
     async def _run_claim(self, claim):
         key = claim["workflow_id"]
         path = self.root / key / claim["label"]
@@ -318,8 +365,12 @@ class Workflow:
             self._seed(claim, workspace, task["workspace"])
             if task["workspace"] != workspace.identity():
                 raise Conflict("node is bound to a different workspace")
+            def verify_claim(owner, task_id):
+                self._verify_fixture_claim(claim, owner, task_id)
+
             engine = Engine(self.ledger,self.profiles,Broker(workspace.specs()),workspace=workspace.identity(),
-                            extensions=self.extensions)
+                            extensions=self.extensions,
+                            fixture_claim=verify_claim if self._fixture_identities else None)
             task = await engine.run(task["id"])
             state = task["state"]
             outcome = state if state in TERMINAL else "WAITING"

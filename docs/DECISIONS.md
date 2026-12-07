@@ -1363,3 +1363,10 @@ exact standalone task event rather than reloading a mutable profile on
 resume. Keep role selection deterministic and advisory text private.
 The dedicated simulation sees no tool catalog and is not an enrolled
 human, live memory identity, or a source of approval authority.
+
+### Bind identities to exact v2 candidate nodes
+
+Use the existing private candidate capsule instead of adding an identity
+registry or mutable manifest path lookup. Keep the v1 digest and behavior
+unchanged. The v2 review covers exact bytes, destination and fixture response
+sets; admission persists workspace-bound identity events transactionally.

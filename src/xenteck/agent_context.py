@@ -53,6 +53,12 @@ def _payload(identity, source_sha256, definition):
             "definition": definition}
 
 
+def bind(workspace_identity, source_sha256, definition):
+    """Pin a validated definition from an already reviewed private source."""
+    manifest = _payload(workspace_identity, source_sha256, _validate(definition))
+    return manifest | {"record_sha256": _sha(_json(manifest).encode())}
+
+
 def payload_for(workspace_identity, record):
     if (type(workspace_identity) is not str or not workspace_identity or type(record) is not dict
             or set(record) != {"version", "workspace_sha256", "manifest_sha256", "definition", "record_sha256"}
@@ -88,8 +94,7 @@ def capture(workspace, filename):
         _unchanged(folder, source.name, stamp)
         if workspace.identity() != identity or root.resolve(strict=True) != root:
             raise ValueError("workspace changed during identity review")
-    manifest = _payload(identity, _sha(raw), definition)
-    return manifest | {"record_sha256": _sha(_json(manifest).encode())}
+    return bind(identity, _sha(raw), definition)
 
 
 def select(workspace, filename, expect):

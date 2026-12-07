@@ -780,3 +780,7 @@ not infer real-world effects or grant retry authority.
   Metadata-only checks, stale/crossed inputs and incomplete streams do not
   disclose output. Hosted Docker witness is pending. Live detachable
   terminals and process replay are not enabled by this path.
+
+- **Per-node simulated agent identities:** integration-tested with separate
+  SQLite CLI processes; an exact reviewed candidate assigns revisions to
+  named nodes. No live identity enrollment, provider assignment, or tools.

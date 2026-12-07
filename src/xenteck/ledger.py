@@ -8,6 +8,7 @@ from uuid import uuid4
 from .agent_context import EVENT as AGENT_EVENT, PROFILE as AGENT_PROFILE, payload_for as agent_payload
 from .review_notice_schema import FIXTURE_REVIEW_NOTICE_SCHEMA
 from .skill_context import EVENT as SKILL_EVENT, PROFILE as SKILL_PROFILE, payload_for as skill_payload
+from .workflow_schema import IDENTITY_INTAKE_PIN
 
 TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
 LIVE_REVIEW_SCOPE = "review:live"
@@ -99,7 +100,7 @@ class Ledger:
             skill_payload(workspace, skill_reference)
         if agent_identity is not None or profile == AGENT_PROFILE:
             if profile != AGENT_PROFILE or scopes or guidance is not None or skill_reference is not None:
-                raise ValueError("agent identities require a scope-free standalone fixture task")
+                raise ValueError("agent identities require a scope-free fixture task")
             agent_payload(workspace, agent_identity)
         key = uuid4().hex
         db.execute("INSERT INTO task(id,state,profile,max_turns,prompt,workspace,scopes,created) VALUES(?,?,?,?,?,?,?,?)",
@@ -112,6 +113,19 @@ class Ledger:
         if agent_identity is not None:
             self._append(db, key, AGENT_EVENT, agent_identity)
         return key
+
+    def fixture_workflow_owner(self, task_id):
+        """Find a candidate-v2 task owner without initializing workflow tables."""
+        with closing(self.connect()) as db:
+            if getattr(self, "dialect", "") != "postgres":
+                tables = db.execute("""SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table'
+                    AND name IN ('workflow_node', 'workflow_extension')""").fetchone()["count"]
+                if tables != 2:
+                    return None
+            row = db.execute("""SELECT n.workflow_id FROM workflow_node n
+                JOIN workflow_extension e ON e.workflow_id=n.workflow_id
+                WHERE n.task_id=? AND e.profile=?""", (task_id, IDENTITY_INTAKE_PIN)).fetchone()
+            return row["workflow_id"] if row else None
 
     def get(self, task_id):
         with closing(self.connect()) as db:

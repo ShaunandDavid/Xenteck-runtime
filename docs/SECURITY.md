@@ -1238,3 +1238,9 @@ source manifest or external provider is consulted. Drift, conflicting
 context, nonempty scopes, injected pending tools and other providers fail
 closed. The fixed fixture cannot request a tool. Default audit and
 terminal views redact the record; keep databases and backups private.
+
+Candidate DAG v2 treats inline identity advice as private advisory data.
+Preview reveals ID, revision and role, not advice. Foreground claims
+compare scoped-off task settings and exact workspace-bound identity events
+before leasing any selected node. Private candidate files and database
+backups remain sensitive. This is not principal enrollment or authentication.

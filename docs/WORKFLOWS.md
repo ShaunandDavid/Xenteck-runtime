@@ -320,3 +320,42 @@ identity, a release of principal credentials or an approval.
 
 Normal task history and audit views redact the private identity
 payload. The private backing database and backups still contain it.
+
+## Select simulated agent identities per candidate node
+
+Use the same private `workflow-intake preview`, `admit --approve`, and
+`run-batch --expect` commands shown above. In a `workflow-candidate-v2`
+plan, at least one node must have an `identity` object:
+
+```json
+{
+  "schema": "workflow-candidate-v2",
+  "parallel": 2,
+  "tasks": [
+    {"label": "inspect", "role": "inspect", "objective": "Inspect the example", "after": []},
+    {
+      "label": "review",
+      "role": "review",
+      "objective": "Review the example",
+      "after": ["inspect"],
+      "identity": {
+        "version": 1,
+        "agent_id": "day-crew",
+        "revision": 3,
+        "role": "review",
+        "advice": "Summarize uncertainties."
+      }
+    }
+  ]
+}
+```
+
+The identity role must match the node role. Review shows the ID and
+revision, not the advisory text. Admission stores each selected identity
+in the same transaction as its task and binds it to that task's isolated
+workspace. Batches still require the exact original candidate bytes and
+review fingerprint; no separate identity file is read. A changed or
+crossed saved identity refuses the batch before any node is leased.
+Nodes without an identity still use their original scoped-off role
+fixtures, and version 1 is unchanged. These fixtures cannot call tools,
+grant scopes, exchange credentials, or run through a general worker.
