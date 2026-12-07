@@ -716,3 +716,7 @@ Hosted 47805621146 passed all five jobs and both actual PostgreSQL identity case
 ### Verify exact local Chromium field inspection
 
 Hosted 47809888497 passed all five checks; the workflow intake witness reported all eight cases, with both CLI markers. The new static inspection mode returns only selected visible fields from pinned local UTF-8 HTML, with no browser relay. Verify its real Chromium receipt in hosted CI.
+
+### Qualify exact multi-file Git patch intake
+
+Hosted 47812553161 passed all five jobs, including both real Chromium field checks without skips. New patch intake verifies exact hunks and writes only a private review; real local Git verifies the materialized result separately. Confirm the hosted four-case Git witness.

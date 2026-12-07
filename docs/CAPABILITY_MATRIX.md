@@ -789,3 +789,8 @@ not infer real-world effects or grant retry authority.
   returns only explicitly selected visible text from exact reviewed
   loopback HTML. One anonymous document GET, no network relay from
   Chromium, page scripts, dynamic field evaluation, or external browsing.
+
+- **Integration-tested exact multi-file Git patch intake:** separate
+  commands import, verify, and materialize a reviewed tracked-file diff.
+  A real Git oracle matches the exact result; original HEAD, index,
+  and source files remain unchanged. No live branch apply.

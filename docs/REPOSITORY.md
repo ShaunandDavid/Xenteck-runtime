@@ -441,3 +441,34 @@ combined candidate fixes both. Its Docker qualification uses one exact
 snapshot per candidate and verifies cleanup and unchanged inputs. The
 non-Docker case verifies three distinct pins and refuses borrowing a
 single-review approval for the combined candidate.
+
+### Import a reviewed Git text patch
+
+If a developer or an offline tool hands you a standard Git diff for
+tracked text, convert it to the same private review format without
+applying it to the original repository:
+
+```sh
+python -m xenteck.checkout --source /trusted/checkout \
+  --destination /private/reviews/imported.json import-patch /private/reviews/change.patch \
+  --expect "$PATCH_SHA256" --commit "$BASE_COMMIT" src/first.py src/second.py tests/test_both.py
+```
+
+Save the patch from a disposable worktree and review its noncolored,
+nonbinary bytes first. Use a private mode 0600 input in an existing
+operator-private directory. The output must be a new `.json` in a
+private directory. Select up to 16 tracked baseline files explicitly;
+unchanged selections can travel with the review. The patch is at most
+256 KiB and 8,192 lines. Old and new hunk positions, context and
+removed lines must fit exactly; present Git blob pins are checked.
+There is no fuzzy match, offset adjustment, pathname quoting, binary
+patch, external diff or text converter, new file, deletion, rename, or
+mode change. An ordinary `git diff --no-ext-diff --no-textconv --no-color
+--full-index -- PATH ...` supplies supported tracked regular-file edits.
+
+The command makes no Git changes and performs no tool or project
+execution. Its only write is a private review artifact. Use
+`verify-bundle --expect BUNDLE_SHA256` to inspect the complete review,
+then `materialize --approve BUNDLE_SHA256` in a new private candidate
+for testing. The review contains source text and grants no permission
+to change a live checkout. Keep other writers closed during review.

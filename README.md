@@ -363,3 +363,7 @@ reviewed revisions without tools or live credentials.
 [Extract selected static HTML fields](docs/PREVIEW.md#extract-exact-fields-from-reviewed-html)
 from a pinned trusted local page. Chromium reports only those visible
 fields and never runs the page's scripts.
+
+[Import a pinned multi-file Git text patch](docs/REPOSITORY.md#import-a-reviewed-git-text-patch)
+as a private review. Verify and materialize it separately without changing
+the original checkout.

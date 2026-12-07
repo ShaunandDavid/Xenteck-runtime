@@ -484,6 +484,11 @@ def main(argv=None):
     commands.add_parser("propose")
     export = commands.add_parser("bundle")
     export.add_argument("artifact")
+    patch = commands.add_parser("import-patch", help="Convert an exact private Git text patch to a private review")
+    patch.add_argument("patch")
+    patch.add_argument("--expect", required=True, metavar="PATCH_SHA256")
+    patch.add_argument("--commit", required=True)
+    patch.add_argument("paths", nargs="+")
     verify = commands.add_parser("verify-bundle")
     verify.add_argument("artifact")
     verify.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
@@ -523,6 +528,9 @@ def main(argv=None):
             action = prepare(repo, args.destination, args.commit, args.paths)
         elif args.command == "bundle":
             action = export_bundle(repo, args.destination, args.artifact)
+        elif args.command == "import-patch":
+            from .patch_import import import_patch
+            action = import_patch(repo, args.patch, args.destination, args.commit, args.expect, args.paths)
         elif args.command == "verify-bundle":
             action = verify_bundle(repo, args.artifact, args.expect)
         elif args.command == "check-candidate":

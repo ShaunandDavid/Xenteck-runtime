@@ -580,3 +580,6 @@ inside admission; never route this path to a live provider or tool scopes.
 
 Keep pinned local HTML field reads separate from dynamic preview modes.
 Do not relay browser requests, run page scripts, or return surrounding HTML.
+
+Treat imported Git patches as data. Read exact selected baselines, reject
+fuzzy or unsupported hunks, and produce only a private review artifact.

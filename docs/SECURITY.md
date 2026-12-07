@@ -1250,3 +1250,8 @@ loopback route. It never relays Chromium traffic and refuses unsupported
 or ambiguous field shape as a whole. The one selected GET comes before
 byte validation and may reach the trusted app even when review refuses.
 These restrictions are not OS-level containment of hostile documents.
+
+Patch intake reads only exact operator-selected committed, indexed, and
+working files and a pinned private patch. The patch cannot select new
+paths or execute a program. Intake publishes one private, no-overwrite
+review, never a Git or source change. Review hashes do not grant authority.

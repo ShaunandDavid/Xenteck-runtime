@@ -716,3 +716,7 @@ Extend candidate intake with a distinct exact v2 schema. Bind each selected inli
 ### Extract approved static local document fields
 
 Read a bounded exact HTML response on trusted literal loopback. Return only caller-selected visible text fields and document provenance after script-disabled Chromium rendering. Keep ordinary dynamic preview and privileged browser work separate.
+
+### Import exact multi-file text changes into private review
+
+Admit a closed Git diff format bound to exact patch bytes and selected clean tracked files. Produce an ordinary canonical review for separate materialization; never modify the original Git checkout or index.

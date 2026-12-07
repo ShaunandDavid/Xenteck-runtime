@@ -390,6 +390,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_review_git_bundle.py -v | tee "$scratch/review-git-bundle.log"
           grep -Fqx 'Real Git received an exact XenTeck bundle into a verified private bare repository without the source' "$scratch/review-git-bundle.log"
+      - name: Reconcile reviewed multi-file text patch against real Git
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_patch_import.py -v | tee "$scratch/patch-import.log"
+          grep -Fqx 'Real Git CLI verified the exact multi-file patch review and materialization without changing the source' "$scratch/patch-import.log"
       - name: Admit and reopen one exact scope-free candidate DAG
         run: |
           set -euo pipefail

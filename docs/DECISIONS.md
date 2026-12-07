@@ -1378,3 +1378,10 @@ with fresh Chromium and scripts disabled. Select exact literal element
 IDs instead of exposing selectors or evaluation to operators. Keep the
 static mode separate from dynamic table, capture, click, link, and
 artifact commands.
+
+### Import exact text patches without Git mutation
+
+Implement a bounded tracked-file-only Git text parser for patch intake.
+Verify hunk positions, context, removed bytes and any supplied Git blob
+IDs against the trusted selected checkout. Publish the existing canonical
+review format rather than introducing a second apply mechanism.

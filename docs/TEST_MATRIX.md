@@ -1823,3 +1823,11 @@ and a separate zero-traffic peer. Controls cover one anonymous GET, stale
 pin, distinct fields in caller order, omitted page text and script
 effects, hidden/nested/duplicate fields, unsafe document structures,
 malformed UTF-8, wrong MIME, attachments, and overlarge content.
+
+### Exact multi-file Git patch intake
+
+Four fixture-backed tests run the actual CLI and local Git, including a
+separate `git apply --index` oracle on disposable data. Check multi-hunk
+context, line endings, missing final LF, no source/index change, stale
+input and selected baselines, bad offsets/blob pins, protected file
+shape, unsafe links, and no-overwrite publication.
