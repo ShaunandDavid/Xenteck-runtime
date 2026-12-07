@@ -644,3 +644,35 @@ digest. Changing either requires a fresh preview, not a regenerated approval
 from the archive itself. No-package Node run pins remain unchanged. Review
 the package code as carefully as the project tests; script-free packaging
 does not imply that imported modules cannot execute in the container.
+
+## Run an exact reviewed Bash job
+
+An operator can explicitly review one UTF-8 LF-only `.sh` file and up to
+15 other UTF-8 input files in a trusted disposable workspace. The preview
+reports file hashes, the exact Linux amd64 Docker image and run policy.
+It does not start Docker or render the source.
+
+```sh
+xenteck bash-job --workspace "$project" preview --script run.sh --input input.txt
+xenteck bash-job --workspace "$project" run --script run.sh --input input.txt \
+  --approve "$run_sha256" --stream
+```
+
+Review the actual files before supplying the run digest. A stale digest
+returns 3 before Docker. A completed shell exit is reported exactly in
+the JSON result; the CLI returns 0 for shell exit zero and 1 for any
+observed nonzero shell exit. Backend failures and timeouts return 2.
+Without `--stream`, output is included in one JSON result. With it, output
+arrives as JSONL before a completion record. A partial stream has no result
+record and is not proof of completion. The bounded combined output is private.
+
+The exact preloaded image is used only on the local Unix Docker socket.
+The job has no network, privileged mode, checkout mount, host fallback,
+interactive stdin or credential configuration. Reviewed files appear under
+`/reviewed` read-only. `/scratch` is the working directory and is the only
+provided writable scratch space, backed by a small
+[Docker tmpfs mount](https://docs.docker.com/engine/storage/tmpfs/). Scratch
+files do not return to the project. The command verifies the created
+container's policy, checks the final state, then confirms removal. This is
+a bounded batch, not a reconnectable terminal, general host command runner,
+or a claim of isolation for hostile scripts.

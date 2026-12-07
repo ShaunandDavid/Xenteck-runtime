@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from xenteck import node_project as project
+from xenteck import docker_batch, node_project as project
 from xenteck.workspace import Workspace
 
 
@@ -143,8 +143,8 @@ test('child process denied', () => {
             self.fail("unexpected call or attempted attach")
 
         with (
-            patch.object(project, "socket_identity", return_value="same-socket"),
-            patch.object(project.ProjectTests, "docker", side_effect=backend),
+            patch.object(docker_batch, "socket_identity", return_value="same-socket"),
+            patch.object(docker_batch.ProjectTests, "docker", side_effect=backend),
         ):
             with self.assertRaisesRegex(ValueError, "isolation policy"):
                 asyncio.run(project.run(Workspace(self.root), [self.source], [self.test],

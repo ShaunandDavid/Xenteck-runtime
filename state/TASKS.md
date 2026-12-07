@@ -806,3 +806,11 @@ fix. The real Docker fixture passed, caught a regression and confirmed
 cleanup. Add one independently pinned private .tgz input for operator
 tests without npm, scripts or transitive resolution; keep legacy no-package
 run pins unchanged. Hosted native package proof is still required.
+
+### Observe actual reviewed Bash batches in a pinned Linux runner
+
+Exact offline package CI 47741625453 passed all five jobs and all seven
+package checks, including actual Docker resolution, absence, stale refusal,
+approved regression and cleanup. Add selected Bash script and input
+review, read-only stage, bounded tmpfs, streamed observations and exact
+exit/cleanup handling. Native Docker run still needs its own witness.

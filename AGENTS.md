@@ -480,3 +480,5 @@ permission to retry an uncertain effect.
 Run Node project tests only on trusted disposable selections after the operator supplies the exact run digest. Keep the Docker image, CLI, local socket, read-only staging and process limits fixed. Never register this command as an agent tool or interpret captured output as authority.
 
 Treat the optional Node package archive as private reviewed data. Decode only bounded closed members for a newly staged node_modules directory. Never run npm scripts, expand dependencies, or derive authority from the archive.
+
+Run operator Bash batches only on separately reviewed trusted disposable files. Keep stdin closed, the local pinned Docker image and policy fixed, the project read-only, writable scratch ephemeral, and uploads, external networking and agent tool registration out of this path.

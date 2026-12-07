@@ -1546,3 +1546,13 @@ inputs before backend access, private custody, closed metadata, malformed
 archives and resource bounds. Hosted Docker must observe missing dependency,
 exact pinned import and pass, a changed archive refused without execution,
 then an explicitly reviewed failed assertion and verified removal.
+
+### Reviewed Bash scratch and streaming
+
+Six local cases exercise exact preview, selected bytes, stale and malformed
+approval, symlink/alias/encoding refusal, pinned image identity, and policy
+drift refusal before attach with cleanup by full ID. Hosted Docker must
+observe a networkless nonroot script, a refused staged write, private
+scratch read/write, streamed output, stale refusal, an exact exit 7,
+then partial output and cleanup when a different approved job times out.
+The refactor retains the existing real Node and offline package witnesses.

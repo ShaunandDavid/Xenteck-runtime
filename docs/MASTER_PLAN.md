@@ -636,3 +636,7 @@ The direct module and root CLI both must report stale review as exit 3 without r
 ### Review a single exact offline JavaScript package
 
 Add one closed, script-free local archive to the existing reviewed Node test selection. Require a separate exact archive fingerprint and validate bounded members. Bind the candidate to the run review and copy only admitted bytes into read-only staging. No npm, registry, transitive resolution or automatic package installation.
+
+### Run a reviewed Bash batch on the local isolated backend
+
+Bind a script and explicit input files to a fresh run digest and an immutable networkless Linux container. Preserve read-only staging, one bounded disposable scratch directory, exact shell status, optional streamed output and verified cleanup. Keep operator batch execution separate from PTY automation and model tools.

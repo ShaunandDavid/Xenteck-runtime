@@ -636,3 +636,7 @@ Hosted run 47736436388 passed four jobs. The sandbox completed the real passing 
 ### Validate the pinned offline Node package in real Docker
 
 Exact run 47739063609 passed all five jobs, including the real Node baseline, stale refusal, approved failure and cleanup. Exact metadata/browser/restart artifacts: 16025905705/16025126498/16025107917. The new Node archive input passed six local contract checks. Require actual Docker package resolution, absence, drift, failure and cleanup witnesses.
+
+### Validate reviewed Bash batches in real Docker
+
+Exact push 47741625453 passed all five jobs, including all seven offline Node package cases and the native resolved-package witness. Exact metadata/browser/restart artifacts: 16026791002/16025872526/16026860958. New reviewed Bash batch reuses only the observed local container lifecycle with its own policy and scope. Six local Bash checks passed and the dedicated Docker witness still needs real validation.

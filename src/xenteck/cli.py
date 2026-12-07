@@ -149,6 +149,9 @@ def run_recurrence(args, workspace):
 def main(argv=None):
     os.umask(0o077)
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "bash-job":
+        from .bash_job import main as bash_job_main
+        return bash_job_main(argv[1:])
     if argv and argv[0] == "workspace-profile":
         from .workspace_profile import main as profile_main
         return profile_main(argv[1:])
@@ -240,7 +243,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, workflow-handoff, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
+        prog="xenteck", epilog="See also: bash-job, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, workflow-handoff, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

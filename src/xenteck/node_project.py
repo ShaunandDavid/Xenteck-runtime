@@ -1,19 +1,12 @@
 """Run exact, operator-reviewed Node test inputs in one disposable container."""
-import asyncio
-import json
 from hmac import compare_digest
-from pathlib import Path
 import re
-import tempfile
-from uuid import uuid4
 
-from .execution_receipt import socket_identity
-from .js_parser_image import BASE, SOCKET
+from .docker_batch import execute
+from .js_parser_image import BASE
 from .node_tests import _capture, _fingerprint, _SHA
-from .project_tests import ProjectTests
 
 IMAGE = "node:24.22.3-bookworm-slim@" + BASE
-_DOCKER = "/usr/bin/docker"
 _ENTRY = "/usr/local/bin/node"
 _LABEL = "org.xenteck.node-project"
 _NODE = ("--permission", "--allow-fs-read=/reviewed", "--max-old-space-size=96",
@@ -56,16 +49,6 @@ async def _review(workspace, sources, tests, timeout, dependency=None):
 async def preview(workspace, sources, tests, timeout, *, dependency=None):
     report, _ = await _review(workspace, sources, tests, timeout, dependency)
     return report
-
-
-def _one(raw):
-    try:
-        value = json.loads(raw)
-        if type(value) is list and len(value) == 1 and type(value[0]) is dict:
-            return value[0]
-    except (ValueError, RecursionError):
-        pass
-    raise ValueError("local Docker returned an unexpected inspection record")
 
 
 def _image_identity(doc):
@@ -111,75 +94,10 @@ def _verify_container(doc, identity, name, image, stage, argv):
 
 
 async def _execute(files, contract, workspace_root):
-    endpoint = socket_identity(SOCKET)
-    name = "xenteck-node-project-" + uuid4().hex
-    with tempfile.TemporaryDirectory(prefix="xt-node-project-", dir="/tmp") as scratch:
-        root = Path(scratch)
-        if root.is_relative_to(workspace_root):
-            raise ValueError("temporary staging must be separate from the selected project")
-        config, stage = root / "docker", root / "inputs"
-        config.mkdir(mode=0o700)
-        stage.mkdir(mode=0o755)
-        stage.chmod(0o755)
-        if not re.fullmatch(r"/[A-Za-z0-9_./-]+", str(stage)):
-            raise ValueError("the temporary staging directory has an unsupported path")
-        for path, data in files.items():
-            dest = stage / path
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            for parent in dest.parents:
-                if parent == stage:
-                    break
-                parent.chmod(0o755)
-            dest.write_bytes(data)
-            dest.chmod(0o444)
-
-        async def docker(*args, limit=16_384):
-            if socket_identity(SOCKET) != endpoint:
-                raise ValueError("local Docker endpoint changed")
-            return await ProjectTests.docker([_DOCKER, "--config", str(config),
-                                              "--host=unix://" + SOCKET, *args], limit)
-
-        async def inspect(kind, target):
-            code, raw = await docker(kind, "inspect", target)
-            if code:
-                raise ValueError("required local Docker inspection did not succeed")
-            return _one(raw)
-
-        async with asyncio.timeout(8):
-            image = _image_identity(await inspect("image", IMAGE))
-        argv = contract["node_args"]
-        identity = None
-        try:
-            async with asyncio.timeout(contract["timeout"]):
-                code, raw = await docker("create", "--name", name, *_POLICY,
-                                         "--mount", _MOUNT.format(stage), image, *argv)
-                created = raw.decode("ascii").strip()
-                if code or not _ID.fullmatch(created):
-                    raise ValueError("could not create an exact Node project container")
-                identity = created
-                before = await inspect("container", identity)
-                _verify_container(before, identity, name, image, stage, argv)
-                if before.get("State", {}).get("Status") != "created":
-                    raise ValueError("expected a fresh Node project container")
-                attached, output = await docker("start", "--attach", identity, limit=_OUTPUT)
-                after = await inspect("container", identity)
-                _verify_container(after, identity, name, image, stage, argv)
-                state = after.get("State", {})
-                exit_code = state.get("ExitCode")
-                if (state.get("Status") != "exited" or state.get("OOMKilled") is not False
-                        or state.get("Error") or type(exit_code) is not int or exit_code not in (0, 1)
-                        or attached not in (0, exit_code)):
-                    raise ValueError("Node container did not complete with a recognized test exit")
-                return {"image_id": image, "exit_code": exit_code,
-                        "output": output.decode("utf-8", errors="replace")}
-        finally:
-            async with asyncio.timeout(8):
-                await docker("rm", "--force", identity or name)
-                code, remaining = await docker("ps", "--all", "--quiet", "--no-trunc",
-                                               "--filter", "name=^/" + name + "$")
-                if code or remaining.strip():
-                    raise ValueError("could not confirm removal of the Node project container")
-
+    return await execute(files, workspace_root, reference=IMAGE, image_identity=_image_identity,
+                         policy=_POLICY, mount=_MOUNT, argv=contract["node_args"], verify=_verify_container,
+                         prefix="node-project", timeout=contract["timeout"], output_limit=_OUTPUT,
+                         allowed_exits=(0, 1))
 
 async def run(workspace, sources, tests, timeout, approved, *, dependency=None):
     if not _SHA.fullmatch(approved):

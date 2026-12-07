@@ -641,3 +641,13 @@ not infer real-world effects or grant retry authority.
   package scripts or transitive resolution. Docker evidence must separately
   confirm missing-package, pinned pass, changed archive refusal, approved
   regression and cleanup.
+
+- **Integration-tested exact offline JavaScript package input:** sandbox job
+  146373903321 on 47741625453 ran all seven cases, resolved the one reviewed
+  package without npm, and observed absence, stale refusal, the separately
+  approved failing assertion and cleanup. No general npm dependency graph.
+- **Implemented with local contract tests: reviewed Bash batch execution.**
+  One pinned, operator-selected script and its explicit input set can run
+  in the immutable networkless Linux amd64 backend, with private bounded
+  scratch, optional streamed output and no host fallback. Native Docker
+  evidence is tracked separately from the already verified fixed PTY.

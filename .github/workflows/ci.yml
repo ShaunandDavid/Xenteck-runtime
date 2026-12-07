@@ -589,6 +589,16 @@ jobs:
           XENTECK_RUFF_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_python_preflight.py -v | tee python-preflight.log
           grep -Fqx 'Real Docker Python preflight checked one multi-file snapshot without editing or running it' python-preflight.log
           rm python-preflight.log
+      - name: Run exact reviewed Bash with streamed disposable scratch output
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          image="$(PYTHONPATH=src python -c 'from xenteck.bash_job import IMAGE; print(IMAGE)')"
+          docker pull --platform linux/amd64 "$image"
+          XENTECK_BASH_JOB_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_bash_job.py -v | tee "$scratch/bash-job.log"
+          grep -Fqx 'Real Docker ran reviewed Bash with streamed scratch output, distinct failure, deadline and cleanup' "$scratch/bash-job.log"
       - name: Qualify the pinned syntax-only JS/TS fixture
         timeout-minutes: 6
         run: |

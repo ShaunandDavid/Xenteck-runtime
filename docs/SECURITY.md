@@ -1041,3 +1041,13 @@ extractor writes a caller-selected destination. Existing Node Docker
 controls still apply to imported code. The archive cannot grant new scope,
 supply a credential, run package scripts, change other projects or authorize
 its own use.
+
+### Reviewed Bash batches
+
+The script and each selected input contribute to a fresh operator run digest.
+Only the captured bytes are mounted read-only; no shell initialization file,
+user/client environment, live credentials, checkout mount or network access
+is configured. One exact bounded tmpfs scratch directory is ephemeral.
+The lifecycle checks the exact image/configuration and verifies that the
+container was removed before reporting completion. Do not pass untrusted
+scripts or treat partial output as a verified result. This stays operator-only.

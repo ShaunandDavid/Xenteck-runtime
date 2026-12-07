@@ -1204,3 +1204,11 @@ bounded regular members as data. Validate both archive identity and exact
 member bytes before staging them under a fixed new node_modules tree. This
 keeps the no-package pin compatible and does not add a package manager,
 dependency resolution, module discovery or install script authority.
+
+### Reuse observed container lifecycle without generalizing authority
+
+Keep separate Node and Bash preview contracts and verification policies. Share
+only the bounded local Docker transport, staged-file copy, pre-start and
+post-exit verification sequence, and cleanup. The Bash adapter accepts a
+reviewed file instead of interpolating command text, and adds a fixed
+small writable scratch directory but no host workspace writeback.
