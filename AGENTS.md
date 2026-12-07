@@ -612,3 +612,8 @@ Same-file review composition is explicit and positional. Require the
 exact shared changed paths and equal baseline line counts and endings.
 If either review touches a line the other changes, refuse the whole
 output. Never write either input, Git, or a materialized candidate.
+
+Exact literal source pages are for explicit local operator navigation.
+Keep traversal and output bounded, omit source excerpts, report
+unavailable inputs as partial, and recheck the scan pin before returning
+a later page.

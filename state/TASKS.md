@@ -1006,3 +1006,7 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Verify exact two-wheel installation and dependency controls in hosted CI 47846461768.
 - [x] Compose disjoint positional replacements on explicitly selected shared paths.
 - [ ] Verify the hosted real Git comparison for same-file review composition.
+
+- [x] Verify same-file review composition against real Git in hosted CI 47851284059.
+- [x] Page exact literal occurrence locations across bounded local source files.
+- [ ] Verify the hosted repeatable source-page CLI witness.

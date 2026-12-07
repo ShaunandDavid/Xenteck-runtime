@@ -1906,3 +1906,14 @@ result materialized by the CLI. Mixed endings and a final incomplete
 line remain byte-exact; overlap, crossed selection, excessive size
 and stale source, candidate or reviews refuse without publication.
 The exact dedicated hosted step is pending.
+
+**Same-file review composition, hosted:** exact push 47851284059
+passed all five jobs. Dedicated real Git comparison passed all five
+cases with no skips in 1.333s; exact materialized bytes matched and
+the checked source, reviews, and candidate remained unchanged.
+
+**Literal source pages:** focused search regression discovered 14,
+13 passed, and one Docker-only rehearsal skipped (2.612s). Separate
+CLI processes tested repeated matches and Unicode columns, reopened
+an exact pinned line, refused stale pages, and reported scan bounds
+and unreadable inputs. Dedicated hosted witness pending.

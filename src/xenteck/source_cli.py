@@ -75,6 +75,13 @@ def main(argv=None):
     page = commands.add_parser("page", help="Read a bounded page from a large UTF-8 file")
     page.add_argument("path")
     page.add_argument("--cursor", default="")
+    exact = commands.add_parser("matches", help="Page exact local literal occurrences with source pins")
+    exact.add_argument("literal")
+    exact.add_argument("--directory", default=".")
+    exact.add_argument("--language", choices=sorted(LANGUAGE_SUFFIXES))
+    exact.add_argument("--limit", type=int, default=12)
+    exact.add_argument("--after", type=int, default=0, help="The last page's next_after")
+    exact.add_argument("--expect", help="Exact initial snapshot SHA-256 required for a later page")
     ranked = commands.add_parser("rank", help="Rank files and source lines by lexical matches")
     ranked.add_argument("query")
     ranked.add_argument("--directory", default=".")
@@ -180,6 +187,10 @@ def main(argv=None):
         elif args.command == "vector-rank":
             from .source_vectors import MAX_INPUT_BYTES, rank
             result = asyncio.run(rank(workspace, sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)))
+        elif args.command == "matches":
+            from .source_matches import matches
+            result = matches(workspace, args.directory, args.literal, language=args.language,
+                             limit=args.limit, after=args.after, expect=args.expect)
         elif args.command == "rank":
             result = asyncio.run(workspace.rank_source(args.directory, args.query, args.language))
         else:

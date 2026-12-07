@@ -1317,3 +1317,14 @@ count or terminator drift, double-edited lines, oversized output,
 and stale source, bundle, or candidate. The result is a new private
 nonauthorizing bundle; it does not write Git, mutate a candidate, or
 run code.
+
+### Exact local literal match pages
+
+The operator selects one visible subtree and literal; optional
+language selection filters suffixes. Reuse descriptor-confined
+workspace reads, exclude hidden/generated/linked paths, and bound
+walk, file, site, and page work. Only paths, source digests and
+positions are returned; opening text remains a separate pinned action.
+Continuation re-observes the bounded scope and requires the exact
+earlier digest. The digest does not authorize changes and does not
+claim atomicity across a live workspace.

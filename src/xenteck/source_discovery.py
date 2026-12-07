@@ -91,7 +91,7 @@ async def list_directory(workspace, directory):
     return scan.report()
 
 
-def _walk_files(scan, fd, base, depth=1):
+def _walk_files(scan, fd, base, depth=1, on_error=None):
     for name, kind in scan.entries(fd):
         path = base + name
         if kind == "file":
@@ -103,9 +103,11 @@ def _walk_files(scan, fd, base, depth=1):
         try:
             child = os.open(name, _DIR_FLAGS, dir_fd=fd)
         except OSError:
+            if on_error is not None:
+                on_error(path)
             continue
         try:
-            yield from _walk_files(scan, child, path + "/", depth + 1)
+            yield from _walk_files(scan, child, path + "/", depth + 1, on_error)
         finally:
             os.close(child)
 

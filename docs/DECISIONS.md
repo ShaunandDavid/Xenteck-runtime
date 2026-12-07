@@ -1449,3 +1449,13 @@ the common committed baseline instead of guessing hunk placement.
 Reject line counts or endings that change and any doubly edited
 baseline line. Keep the result in the existing canonical review shape,
 with a fresh digest and no claim of semantic conflict resolution.
+
+### Page exact sites without turning search into a text export
+
+Lexical ranking is for relevance; the new literal command lists each
+observed occurrence by position across bounded visible files. Keep
+the page metadata-only, let the existing pinned line command open
+text separately, and include unavailable inputs and cap reasons in
+the result. Recompute a digest over the selected scope, file byte
+hashes, and observed limits to refuse stale page offsets. No network,
+persistent index, model calls, or existing search changes.

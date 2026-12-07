@@ -69,6 +69,37 @@ This search uses only local workspace bytes, not synonyms, semantic embeddings, 
 
 In mixed repositories, add `--language` to the CLI or use `file.rank_language` with `directory`, `query` and `language`. Accepted names are `javascript`, `typescript`, `python`, `go`, `rust`, `shell` and `powershell`. Filename suffixes are case-insensitive; for example TypeScript includes TS, TSX, MTS and CTS. Filtering happens before the file-read limit, but not the directory traversal limit. Files without a matching suffix are not searched. This does not parse declarations or resolve imports in those languages, detect language from contents, or run code.
 
+## Page exact literal occurrences
+
+Use this when the same name or text appears repeatedly, including
+more than once on a line. This operator CLI reports locations and
+source hashes, not excerpts:
+
+```sh
+xenteck source --workspace /absolute/project matches 'parse_response' \
+  --directory src --language python --limit 12
+```
+
+Use the returned `next_after` and `snapshot_sha256` for the next page
+with the same directory, literal, and language. Example:
+
+```sh
+xenteck source --workspace /absolute/project matches 'parse_response' \
+  --directory src --language python --limit 12 \
+  --after NEXT_AFTER --expect SNAPSHOT_SHA256
+```
+
+Matching is case-sensitive, literal, and non-overlapping. Line and
+column start at one; columns count Unicode code points, not bytes or
+display cells. Open any reported site with `source line` and that
+file's SHA-256 (below). If a later scan differs, restart rather than
+using a shifted page offset. The search is bounded to 96 eligible
+files, existing depth/entry limits and 4096 observed sites. Check
+`incomplete_reasons` even when there is no further page: caps or
+unavailable inputs can make an observation partial. Hidden, generated
+and linked paths are not searched. A language filter selects suffixes,
+not syntax. This is a local observation, not a checkout lock or index.
+
 ## Open an exact search hit
 
 Ranked hits include the SHA-256 of the bounded UTF-8 file that was searched. For a result with a line number, copy its path, line and digest:

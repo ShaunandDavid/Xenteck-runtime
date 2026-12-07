@@ -748,3 +748,7 @@ Exercise a project that requires one direct wheel with a second exact transitive
 ### Compose independently reviewed lines in the same file
 
 Keep default shared-file refusal. An operator can explicitly select all shared changed paths and compose disjoint positional line replacements against one exact baseline. Refuse line count or ending drift and any line modified by both reviews. Publish only a fresh private review, never mutate its sources or candidates.
+
+### Page exact local literal occurrences
+
+Keep ranking for relevance and add an operator view for repeat matches on the same line across bounded visible files. Return locations and byte pins without text; re-observe the exact page selection and distinguish complete observations from capped or unavailable inputs.

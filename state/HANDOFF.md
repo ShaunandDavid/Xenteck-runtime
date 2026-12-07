@@ -748,3 +748,7 @@ Hosted 47840580383 passed all five jobs and confirmed the one-shot terminal fixt
 ### Verify exact same-file review composition
 
 Hosted 47846461768 passed all five jobs and confirmed the two-wheel installation and negative cases in real Docker. The new same-file composition path uses exact selected baselines and named shared paths, with no fuzzy matching. Confirm the dedicated independent Git comparison and default conflict refusal.
+
+### Verify exact literal source pages
+
+Hosted 47851284059 passed all five jobs including independent real Git comparison for same-file composition. The new literal command pages actual positions and reopens one exact line without exporting all text. Verify dedicated cross-process paging and stale refusals.

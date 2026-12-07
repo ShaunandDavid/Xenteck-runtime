@@ -321,6 +321,14 @@ jobs:
           uv run --locked --all-extras python -m unittest discover -s tests -p test_document_cite.py -v | tee document-cite.log
           grep -Fqx 'Real offline document cite CLI emitted only exact selected lines under the no-network write guard' document-cite.log
           rm document-cite.log
+      - name: Page exact literal source sites through independent CLI processes
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_source_matches.py -v | tee "$scratch/source-matches.log"
+          grep -Fqx 'Real source CLI paged exact repeated literals across files, reopened one pinned line, and refused stale sites' "$scratch/source-matches.log"
       - name: Verify forward Python navigation under the offline guard
         run: |
           set -euo pipefail
