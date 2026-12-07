@@ -628,3 +628,7 @@ Compare one installed manifest and one newer candidate with exact independent pi
 ### Run an exact Node project test input set
 
 Ship a separate explicit operator run digest across selected modules and fixed local Docker policy. Recheck bytes before contacting Docker, stage no other project material, verify container policy before attach, observe the exit and confirm removal. Keep the earlier data-only reviews unchanged.
+
+### Keep stale Node project run rejection consistent
+
+The direct module and root CLI both must report stale review as exit 3 without reaching Docker. Keep malformed inputs at exit 2. Record the real Docker pass and intentional failure separately before declaring the execution path fully verified.

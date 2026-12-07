@@ -1188,3 +1188,11 @@ fixed immutable image, isolation policy and timeout. Supply only the captured
 bytes, not the checkout or a ZIP extractor. Treat the actual test process exit
 as observed data rather than parsing arbitrary TAP as an approval or assertion
 attestation.
+
+### Keep stale Node project runs distinct from invalid inputs
+
+Own the run mismatch in the project runner and explicitly map its exception
+in the CLI adapter. The direct module entry point has a distinct module
+identity, so a project mismatch must not depend on the legacy snapshot
+exception declared in the CLI module. The correction changes exit
+classification, not the pin, backend policy or what the runner can execute.

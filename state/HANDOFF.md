@@ -628,3 +628,7 @@ Exact push 47731590964 passed all five jobs. Both databases passed the eight que
 ### Validate exact reviewed Node tests on the real local backend
 
 Exact push 47733700685 passed all five jobs and ten plugin tests. Exact metadata/browser/restart artifacts: 16022653710/16022771860/16022463745. The new Node project command uses a separate run digest, selected read-only staging and immutable preloaded networkless Docker. Five local focused checks passed; the real opt-in Docker case must still pass in hosted CI.
+
+### Recheck the native Node pass and failure after adapter fix
+
+Hosted run 47736436388 passed four jobs. The sandbox completed the real passing Node fixture, then stopped on the stale review exit-code mismatch. Corrected the separate project mismatch exception and added both entry-point subprocess controls. Exact first-run metadata/browser/restart artifacts: 16024896314/16024690047/16023769480. Recheck the full exact sandbox witness before counting the deliberate failure.

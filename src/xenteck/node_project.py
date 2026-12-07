@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from .execution_receipt import socket_identity
 from .js_parser_image import BASE, SOCKET
-from .node_tests import _capture, _fingerprint, _SHA, SnapshotMismatch
+from .node_tests import _capture, _fingerprint, _SHA
 from .project_tests import ProjectTests
 
 IMAGE = "node:24.22.3-bookworm-slim@" + BASE
@@ -28,6 +28,10 @@ _ENV = {"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 _ID = re.compile(r"[0-9a-f]{64}")
 _MOUNT = "type=bind,src={},dst=/reviewed,readonly,bind-propagation=rprivate"
 _OUTPUT = 32_768
+
+
+class NodeProjectMismatch(ValueError):
+    """An exact project run pin no longer matches the reviewed inputs."""
 
 
 async def _review(workspace, sources, tests, timeout):
@@ -175,7 +179,7 @@ async def run(workspace, sources, tests, timeout, approved):
         raise ValueError("supply the exact lowercase Node run SHA-256")
     report, files = await _review(workspace, sources, tests, timeout)
     if not compare_digest(approved, report["run_sha256"]):
-        raise SnapshotMismatch("Node run review differs; preview again before execution")
+        raise NodeProjectMismatch("Node run review differs; preview again before execution")
     result = await _execute(files, report["run_contract"], workspace.root)
     return {"status": "node_test_process_completed", "run_sha256": approved,
             "snapshot_sha256": report["snapshot_sha256"], "container_removed": True, **result}

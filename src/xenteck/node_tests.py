@@ -138,6 +138,8 @@ def main(argv=None):
                 else:
                     report = asyncio.run(node_project.run(workspace, args.source, args.test, args.timeout,
                                                           args.approve))
+            except node_project.NodeProjectMismatch as exc:
+                parser.exit(3, f"{exc}\n")
             except (SandboxUnavailable, OSError, TimeoutError):
                 parser.exit(2, "Node project backend failed, exceeded its limits or did not confirm cleanup\n")
         else:

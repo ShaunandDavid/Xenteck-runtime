@@ -792,3 +792,9 @@ Node run digest for an explicit disposable module selection. Locally verify
 the contract; demand a native Docker witness for actual pass, failure, child
 process denial, stale refusal and cleanup. Keep packages, remote execution,
 agent registration and production Vault outside this change.
+
+First hosted Node project run reached the passing Docker baseline and then
+failed its exit-code assertion. Reproduced locally without Docker: the direct
+module reported stale review as exit 2. Fixed both entry points to report
+stale review as exit 3; malformed pins remain exit 2. Await fresh CI for the
+real deliberate regression and final cleanup witness.

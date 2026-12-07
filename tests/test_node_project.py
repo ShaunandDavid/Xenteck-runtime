@@ -10,7 +10,6 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from xenteck import node_project as project
-from xenteck.node_tests import SnapshotMismatch
 from xenteck.workspace import Workspace
 
 
@@ -38,8 +37,9 @@ test('child process denied', () => {
     def write(self, path, text):
         (self.root / path).write_text(text, encoding="utf-8")
 
-    def cli(self, command, *flags):
-        return subprocess.run([sys.executable, "-m", "xenteck.node_tests", "--workspace",
+    def cli(self, command, *flags, root_dispatch=False):
+        entry = ["xenteck.cli", "node-tests"] if root_dispatch else ["xenteck.node_tests"]
+        return subprocess.run([sys.executable, "-m", *entry, "--workspace",
                                str(self.root), command, "--source", self.source, "--test", self.test,
                                *flags], capture_output=True, text=True, timeout=45)
 
@@ -66,9 +66,9 @@ test('child process denied', () => {
         opt = (workspace, [self.source], [self.test])
         plan = self.review()
         with patch.object(project, "_execute", new_callable=AsyncMock) as backend:
-            with self.assertRaises(SnapshotMismatch):
+            with self.assertRaises(project.NodeProjectMismatch):
                 asyncio.run(project.run(*opt, 15, plan["snapshot_sha256"]))
-            with self.assertRaises(SnapshotMismatch):
+            with self.assertRaises(project.NodeProjectMismatch):
                 asyncio.run(project.run(*opt, 16, plan["run_sha256"]))
             with tempfile.TemporaryDirectory() as copy:
                 target = Path(copy)
@@ -76,13 +76,29 @@ test('child process denied', () => {
                     path = target / file
                     path.parent.mkdir(exist_ok=True)
                     path.write_bytes((self.root / file).read_bytes())
-                with self.assertRaises(SnapshotMismatch):
+                with self.assertRaises(project.NodeProjectMismatch):
                     asyncio.run(project.run(Workspace(target), [self.source], [self.test],
                                             15, plan["run_sha256"]))
             self.write(self.source, "export const sum = (a, b) => a - b;\n")
-            with self.assertRaises(SnapshotMismatch):
+            with self.assertRaises(project.NodeProjectMismatch):
                 asyncio.run(project.run(*opt, 15, plan["run_sha256"]))
             backend.assert_not_awaited()
+
+    def test_stale_exit_contract_matches_for_direct_module_and_root_cli(self):
+        plan = self.review()
+        self.write(self.source, "export const sum = (a, b) => a - b;\n")
+        for root_dispatch in (False, True):
+            with self.subTest(root_dispatch=root_dispatch):
+                stale = self.cli("project-run", "--approve", plan["run_sha256"],
+                                 root_dispatch=root_dispatch)
+                self.assertEqual(stale.returncode, 3, stale.stderr)
+                self.assertEqual(stale.stdout, "")
+                self.assertIn("review differs; preview again", stale.stderr)
+                invalid = self.cli("project-run", "--approve", "not-a-pin",
+                                   root_dispatch=root_dispatch)
+                self.assertEqual(invalid.returncode, 2, invalid.stderr)
+                self.assertIn("exact lowercase Node run SHA-256", invalid.stderr)
+        print("Both Node CLI entry points refused a stale run pin with exit 3")
 
     def test_exact_capture_passes_only_selected_bytes_after_approval(self):
         plan = self.review()
@@ -148,7 +164,7 @@ test('child process denied', () => {
         self.assertNotIn("unselected", receipt["output"])
         self.write(self.source, "export const sum = (a, b) => a - b;\n")
         stale = self.cli("project-run", "--approve", original["run_sha256"])
-        self.assertEqual(stale.returncode, 3)
+        self.assertEqual(stale.returncode, 3, stale.stderr)
         self.assertEqual(stale.stdout, "")
         changed = self.review()
         failed = self.cli("project-run", "--approve", changed["run_sha256"])

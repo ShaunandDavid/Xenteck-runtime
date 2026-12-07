@@ -1531,3 +1531,10 @@ and executes actual Node ESM tests, excludes an unselected module, observes
 Node denying a harmless child-process request, refuses stale approval after a
 source edit, and separately approves and observes the deliberate regression.
 The native check requires the dedicated CI witness before it is counted.
+
+Hosted run 47736436388 reached the real Docker baseline: the selected sum and
+child-process denial succeeded and cleanup was confirmed. The stale refusal
+returned generic error 2 instead of the required 3, so the native regression
+witness had not completed. Added a regular, non-Docker subprocess regression
+for both module and top-level CLI entry points, distinguishing changed bytes
+(exit 3) from a malformed approval pin (exit 2).

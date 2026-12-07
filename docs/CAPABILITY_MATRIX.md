@@ -629,3 +629,9 @@ not infer real-world effects or grant retry authority.
   pass/failure, child-process denial, stale refusal and cleanup evidence
   are tracked separately. No package installation, general Node terminal
   or agent-executable tool is introduced.
+
+- **Partial native Docker evidence:** the exact Node project baseline and
+  child-process denial passed in sandbox job 146357466263. The stale run
+  stopped before backend access but returned the wrong CLI exit code.
+  Local subprocess coverage now enforces the same exit code under both
+  entry points. Full native regression and cleanup witness still required.
