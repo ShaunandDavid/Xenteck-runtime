@@ -470,3 +470,7 @@ or host execution after an invalid or stale focused selection.
 Focused test recipes save exact case selections, never approvals. Keep
 v1 discovery recipes compatible, show focused cases in read-only previews,
 and refuse a stale case pin before starting Docker.
+
+Queue recovery observation is read-only and exact-job/workspace scoped.
+Never treat an expired lease, a bounded audit, or a recorded result as
+permission to retry an uncertain effect.

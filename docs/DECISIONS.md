@@ -1163,3 +1163,11 @@ closed version-two record only for nonempty canonical case selections;
 check the matching selected test files. Recompute the same runner pin in
 CLI and terminal, never reuse a receipt as an approval, and keep wildcard
 or command text out of recipe data.
+
+### Keep crash diagnosis distinct from queue mutation
+
+Join one exact job and workspace-bound task to a bounded window of tool
+start and result markers in a single read-only observation. Match only
+well-formed operation identities internally, return no raw events, and
+call inconclusive histories out explicitly. Never change worker claims
+or synthesize replay authority from the report.

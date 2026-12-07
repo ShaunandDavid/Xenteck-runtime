@@ -1001,3 +1001,12 @@ the selected test modules, refuses duplicate JSON keys and unknown fields,
 and stores no Docker authority, credentials, code, shell command or
 approval. Receipt matches are offline evidence only. Changing the
 selection changes the review pin before any backend action.
+
+### Queue recovery observation
+
+Only the existing private SQLite store or a pinned local PostgreSQL
+Unix socket is accepted. The exact job must belong to the original
+workspace. The bounded read projects event kind, sequence and an
+operation identifier for internal matching only; no payload or lease
+token is returned. A missing or uncertain result never triggers
+re-execution, reauthorization, release of a lease or an approval.

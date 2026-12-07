@@ -616,3 +616,7 @@ Exact push 47723626628 passed all five jobs, including real PostgreSQL notice mi
 ### Reopen exact focused unittest recipes
 
 Exact push 47726552757 passed all five jobs and the six actual isolated focused test cases. Exact metadata/browser/restart artifacts: 16020805222/16019847060/16019599131. Added canonical v2 saved cases with legacy v1 compatibility, exact private Textual preview, receipt matching and stale after selector-only change. Require real hosted terminal and Docker evidence.
+
+### Observe exact queue recovery evidence
+
+Exact push 47729287632 passed all five jobs, including hosted terminal and real focused recipe receipt. Exact metadata/browser/restart artifacts: 16020329385/16021690270/16020922890. Added exact job observation correlated to tool-start and result evidence. Four local SQLite cases passed; require native PostgreSQL CLI and server-side write refusal.

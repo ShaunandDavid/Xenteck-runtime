@@ -608,3 +608,11 @@ version-two recipes save a canonical exact case list for a private
 workspace and match direct runner previews. The terminal reads the same
 case list and receipt comparison remains offline. Version-one discovery
 recipes are unchanged. Starting a run still needs a separate fresh pin.
+
+### Inspect one interrupted job without replay
+
+**Integration-tested on local SQLite; native PostgreSQL CI required.**
+The exact-job diagnostic reads queue and bounded tool lifecycle evidence
+in one scoped statement. It distinguishes an expired recorded lease, an
+unresolved tool start and an inconclusive or truncated history. It does
+not infer real-world effects or grant retry authority.

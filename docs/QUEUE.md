@@ -17,6 +17,32 @@ A parked job does not repeatedly call the provider while approval is pending. Th
 
 After an abrupt crash, the lease may need to expire before another worker claims the job. If the audit shows a tool started but never recorded a result, the engine fails and requests manual reconciliation. Inspect `events TASK_ID` and the original workspace or authorized system to determine the actual effect. Do not edit the ledger to mark it complete or replay an uncertain effect. If independent inspection establishes a safe next action, create a new task with fresh authorization. Exhausted jobs are visible, not silently requeued.
 
+## Inspect an interrupted job before deciding what to do
+
+Use the exact job ID from `jobs`, the original workspace, and the
+existing private ledger. This command never starts a worker:
+
+```sh
+xenteck queue-recovery --db /private/state.db \
+  --workspace /absolute/workspace --job EXACT_JOB_ID
+```
+
+Use `--postgres` with the configured local Unix-socket DSN instead of
+`--db` for PostgreSQL. The command reads the exact saved job, task state
+and up to 64 recent relevant tool lifecycle events in one database
+statement. It shows whether a lease was observed unexpired or expired
+and whether a recorded start lacks a matching result. It does not print
+a lease token, operation ID, event contents, arguments or output.
+
+An expired lease does not mean a side effect failed, and a result row is
+not independent proof of that effect. Missing or malformed evidence and
+a bounded history are distinguished from a usable observation. A job
+absent from this workspace has no visible result. The report never
+authorizes a retry. Independently check the original workspace or
+authorized system when a side effect could have occurred, then use
+a fresh task and authorization if needed. Do not repair the ledger to
+make work replay.
+
 ## Operator-ticked recurrence (fixture only)
 
 To check that the local worker still processes a schedule across separate invocations, use a private SQLite directory (mode 0700), outside a disposable workspace. These are Unix epoch seconds; the stop is exclusive. For example, on Linux or WSL:

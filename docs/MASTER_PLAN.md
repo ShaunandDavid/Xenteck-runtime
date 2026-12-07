@@ -616,3 +616,7 @@ Bind exact test methods to an operator-approved snapshot and fixed container lau
 ### Reusable private focused test recipes
 
 Persist exact focused methods in a closed recipe version without storing approvals. Match the direct runner fingerprint in terminal and CLI previews; verify a real focused run and separate receipt. Preserve existing discovery recipes.
+
+### Observe interrupted queue evidence without replay
+
+Expose one exact workspace-bound job, task state and bounded tool lifecycle evidence using a read-only observation on both backends. Distinguish expired lease, unresolved recorded start and inconclusive history without publishing raw payloads or retry authority.

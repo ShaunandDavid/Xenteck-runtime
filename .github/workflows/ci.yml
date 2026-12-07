@@ -486,6 +486,16 @@ jobs:
           uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres_recurrence.py -v | tee pg-recurrence.log
           grep -Fqx 'Live PostgreSQL v5 migrated; two clients enqueued one slot and a separate worker verified it' pg-recurrence.log
           rm pg-recurrence.log
+      - name: Verify exact queue recovery observations on both databases
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_queue_recovery.py -v | tee "$scratch/queue-recovery.log"
+          grep -Fqx 'Real SQLite recovery CLI distinguished an unresolved tool start without replay or disclosure' "$scratch/queue-recovery.log"
+          grep -Fqx 'Real PostgreSQL recovery CLI distinguished an unresolved tool start without replay or disclosure' "$scratch/queue-recovery.log"
+          grep -Fqx 'Native PostgreSQL refused mutation inside the queue recovery observation' "$scratch/queue-recovery.log"
       - name: Verify restart-safe simulated approval reminders on both databases
         run: |
           set -euo pipefail

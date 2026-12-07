@@ -765,3 +765,12 @@ Exact push 47726552757 passed all five jobs and all six focused tests
 including real Docker. Add a closed optional focused recipe version,
 preserve discovery contracts, and verify CLI/terminal preview, native
 focused execution and separate receipt correlation.
+
+### Inspect interrupted queue work before deciding whether to retry
+
+Exact push 47729287632 passed all five jobs with actual Textual focused
+recipe preview and real Docker receipt correlation. Add an exact local
+queue diagnosis for a saved job, distinguishing lease evidence from
+uncertain effects. Keep read-only and prove no replay in both databases.
+The first targeted test needed a future-due control job so it did not
+compete with the unrelated synthetic expired-lease setup.

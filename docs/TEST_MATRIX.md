@@ -1503,3 +1503,12 @@ duplicate fields. Textual must show exact saved methods without executing
 a backend. Hosted Docker must reopen a focused recipe, run only the
 selected case, and correlate its separate receipt; a changed selection
 does not reuse the earlier approval.
+
+### Exact read-only queue recovery observation
+
+Four local SQLite checks cover unresolved start versus matching result,
+expired lease versus unexpired, missing/cross-workspace and replaced
+workspace, unsafe store, bounded history and mismatched events. Four
+native PostgreSQL cases carry the shared scenarios and prove the same
+server-side observation transaction refuses a write. Both real CLI
+witnesses must withhold private content and leave records untouched.
