@@ -1265,3 +1265,8 @@ Local startup doctor checks descriptor-confined workspace and private
 state paths. For a regular existing state file it reads only the SQLite
 magic header, never records, sidecar contents, lock contents, or
 credentials. It does not connect, write, launch, or repair.
+
+Simulated Railway log reads accept only one explicitly pinned cursor
+and local fixture scope. They never use credentials or proxies, follow
+redirects, mutate a service, or expose raw diagnostic strings. Refuse
+partial or out-of-scope responses as a whole.

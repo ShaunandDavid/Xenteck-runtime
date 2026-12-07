@@ -1845,3 +1845,10 @@ Five cases include a real CLI against absent and existing SQLite paths,
 plus stale workspace profile, SQLite sidecars and unsafe links, invalid
 header, missing optional dependency, redacted output, unchanged files,
 and concurrent file replacement refusal.
+
+### Exact synthetic Railway log pages
+
+Four cases cover fixed scope and cursor pins, an independent anonymous
+loopback peer, crossing and partial errors, redirect refusal without a
+second request, no raw message output, and the bundled simulated crash
+sequence. Deployment-status controls run separately and are unchanged.

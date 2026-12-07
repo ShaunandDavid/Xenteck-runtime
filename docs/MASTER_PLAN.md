@@ -728,3 +728,7 @@ Add an opt-in view for one private canonical review in the original trusted chec
 ### Check private local startup prerequisites
 
 Before touching runtime state, report exact workspace and SQLite path prerequisites and selected surface distribution availability. Use no network, subprocess, database connection, credential check, or repair. Treat pass as ready to attempt, not production health.
+
+### Inspect one exact simulated deployment log page
+
+Extend the synthetic Railway peer with an explicitly reviewed cursor and bounded output. Check exact scope and event sequence; project fixed codes and levels without text or automatic follow-up. Keep live credentials and integrations separate.

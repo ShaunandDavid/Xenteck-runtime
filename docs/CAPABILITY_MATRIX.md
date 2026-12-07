@@ -804,3 +804,7 @@ not infer real-world effects or grant retry authority.
   existing private state paths. Checks workspace identity and optional
   distribution metadata without SQLite connection or service startup.
   No live database health, credential validation, or platform acceptance.
+
+- **Integration-tested simulated Railway deployment logs:** exact
+  cursor selection over real anonymous loopback, fixed code and level
+  projection, no credentials or automatic paging. Not a live provider.

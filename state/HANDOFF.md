@@ -728,3 +728,7 @@ Hosted 47817584270 passed all five jobs including real Git reconciliation of the
 ### Qualify the local startup doctor
 
 All five hosted jobs passed in 47821452266, including all four real terminal patch page cases. The new doctor checks local path metadata and an existing file header without opening SQLite. Require five real CLI/negative controls and the exact startup doctor marker in CI.
+
+### Verify the exact simulated Railway log witness
+
+Hosted 47825742663 passed all five jobs, including five read-only startup doctor cases. The new loopback-only log inspection returns one reviewed redacted page and rejects crossed scope, errors and redirects. Verify the dedicated four-case hosted log step and unchanged deployment status.

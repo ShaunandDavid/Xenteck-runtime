@@ -10,7 +10,7 @@ import re
 import stat
 
 from . import openapi_connector as openapi
-from . import railway_fixture, vercel_fixture
+from . import railway_fixture, railway_logs, vercel_fixture
 from .private_artifact import publish
 from .search import FixtureSearch, SearchUnavailable, SearxngSearch, search
 
@@ -234,6 +234,12 @@ async def _mcp(body, args):
 
 async def _operate(body, args):
     kind = body["kind"]
+    if args.action in {"railway-log-preview", "railway-logs"}:
+        if kind != "railway-fixture":
+            raise ValueError("choose a named simulated Railway connector")
+        if args.action == "railway-log-preview":
+            return railway_logs.preview(body, args.after, args.limit)
+        return await railway_logs.observe(body, args.after, args.limit, args.expect)
     if kind in _DEPLOYMENT_FIXTURES:
         if args.action != "deployment-observe":
             raise ValueError("use deployment-observe with the exact reviewed fixture profile digest")
@@ -298,6 +304,16 @@ def main(argv=None):
     deployment_observe = sub.add_parser("deployment-observe", help="Observe one exactly reviewed local deployment fixture")
     deployment_observe.add_argument("name")
     deployment_observe.add_argument("--expect", required=True, help="Exact profile SHA-256 from offline status")
+    for action, help_text in (
+        ("railway-log-preview", "Preview one synthetic Railway log page without HTTP"),
+        ("railway-logs", "Inspect one exactly reviewed synthetic Railway log page"),
+    ):
+        page = sub.add_parser(action, help=help_text)
+        page.add_argument("name")
+        page.add_argument("--after", type=int, required=True)
+        page.add_argument("--limit", type=int, required=True)
+        if action == "railway-logs":
+            page.add_argument("--expect", required=True, help="Exact request SHA-256 from offline preview")
     preview = sub.add_parser("openapi-preview", help="Validate catalog and show one operation without HTTP")
     preview.add_argument("origin")
     preview.add_argument("operation")

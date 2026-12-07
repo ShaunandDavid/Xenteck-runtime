@@ -374,3 +374,7 @@ with an explicit file selection and no apply or approval action.
 Before startup, [run the local doctor](docs/DEPLOYMENT.md#check-local-cli-terminal-or-api-startup-prerequisites)
 to check the workspace, private SQLite paths and surface dependencies
 without starting a service or creating state.
+
+[Inspect one reviewed simulated Railway log page](docs/CONNECTORS.md#read-one-reviewed-page-of-simulated-railway-logs)
+over anonymous loopback, without disclosing messages or automatically
+following the next cursor.

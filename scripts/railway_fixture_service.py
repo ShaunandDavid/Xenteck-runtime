@@ -5,10 +5,32 @@ import json
 import re
 
 from xenteck.openapi_connector import _read_json
+from xenteck import railway_logs
 from xenteck.railway_fixture import ROUTE, STATES, envelope
 
 SCOPE = {"project": "prj_fixture_store", "service": "svc_fixture_checkout",
          "environment": "env_fixture_review", "deployment": "dpl_fixture_revone"}
+
+
+def _log_page(incoming, status, error):
+    if type(incoming) is not dict or type(incoming.get("variables")) is not dict:
+        raise ValueError
+    variables = incoming["variables"]
+    after, limit = variables.get("after"), variables.get("limit")
+    if incoming != railway_logs.request(SCOPE["deployment"], after, limit):
+        raise ValueError
+    codes = ("build_started", "artifact_ready", "health_waiting") + (
+        ("process_exited", "restart_queued") if status in {"CRASHED", "FAILED"} else ("deployment_ready",))
+    rows = [{"sequence": i, "level": railway_logs._CODES[code], "code": code,
+             "message": "synthetic raw fixture diagnostic, deliberately omitted"}
+            for i, code in enumerate(codes, 1) if i > after]
+    doc = {"data": {"fixtureDeploymentLogs": {
+        "id": SCOPE["deployment"], "projectId": SCOPE["project"], "serviceId": SCOPE["service"],
+        "environmentId": SCOPE["environment"], "after": after, "hasMore": len(rows) > limit, "entries": rows[:limit],
+    }}}
+    if error:
+        doc["errors"] = [{"message": "synthetic private log trace"}]
+    return doc
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -33,17 +55,16 @@ class Handler(BaseHTTPRequestHandler):
         try:
             size = int(lengths[0])
             raw = self.rfile.read(size)
-            if len(raw) != size or _read_json(raw) != envelope(SCOPE["deployment"]):
+            if len(raw) != size:
                 raise ValueError
+            incoming = _read_json(raw)
+            if incoming == envelope(SCOPE["deployment"]):
+                doc = self._deployment()
+            else:
+                doc = _log_page(incoming, self.server.fixture_state, self.server.fixture_error)
         except (OSError, ValueError, RecursionError):
             self.send_error(400, "Not the exact fixture query")
             return
-        record = {"id": SCOPE["deployment"], "projectId": SCOPE["project"], "serviceId": SCOPE["service"],
-                  "environmentId": SCOPE["environment"], "status": self.server.fixture_state,
-                  "url": "synthetic-railway-fixture.invalid", "meta": {"private": "synthetic hidden note"}}
-        doc = {"data": {"deployment": record}}
-        if self.server.fixture_error:
-            doc["errors"] = [{"message": "synthetic private trace"}]
         data = json.dumps(doc).encode("ascii")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -51,6 +72,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
+
+    def _deployment(self):
+        record = {"id": SCOPE["deployment"], "projectId": SCOPE["project"], "serviceId": SCOPE["service"],
+                  "environmentId": SCOPE["environment"], "status": self.server.fixture_state,
+                  "url": "synthetic-railway-fixture.invalid", "meta": {"private": "synthetic hidden note"}}
+        doc = {"data": {"deployment": record}}
+        if self.server.fixture_error:
+            doc["errors"] = [{"message": "synthetic private trace"}]
+        return doc
 
     def _refuse(self):
         self.send_error(405, "Only the exact read-only query is accepted")

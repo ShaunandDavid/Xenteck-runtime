@@ -589,3 +589,6 @@ explicit page and discard private results after a focus or view change.
 
 The startup doctor is an offline observation, not a migration, repair,
 credential check, or approval. Do not probe live connections or mutate paths.
+
+Keep simulated Railway log pages operator-selected and cursor-pinned.
+Never surface raw messages, follow redirects or automatically read more pages.

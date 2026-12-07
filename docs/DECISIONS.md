@@ -1399,3 +1399,10 @@ Run the doctor before creating a ledger or initializing an optional
 surface. Inspect selected path metadata and only an existing SQLite
 magic header. Separate present prerequisites from actual startup and
 keep all reports free of private paths and values.
+
+### Pin each synthetic deployment log page independently
+
+Use a separate closed GraphQL mock operation for logs, not a change
+to deployment status. Bind the existing synthetic scope, fixed query,
+exact cursor and size together. Project only contiguous sequence,
+fixed code and level; never surface diagnostic text or auto-page.

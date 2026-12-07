@@ -986,3 +986,7 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Verify exact terminal patch paging in hosted CI 47821452266.
 - [x] Add an offline local startup doctor with actionable private path checks.
 - [ ] Verify the exact startup doctor witness in hosted CI.
+
+- [x] Verify the local startup doctor in hosted CI 47825742663.
+- [x] Inspect exact cursor-pinned, projected simulated Railway log pages.
+- [ ] Verify the exact hosted Railway log and prior status witnesses.

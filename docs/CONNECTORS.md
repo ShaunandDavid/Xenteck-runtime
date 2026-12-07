@@ -255,3 +255,27 @@ The returned state is a simulation, not an application probe. The
 peer accepts `--state CRASHED` or `--graphql-error` for failure rehearsal.
 No mutation, pagination, log, deployment URL or credential fields are
 reported or followed.
+
+### Read one reviewed page of simulated Railway logs
+
+Use the same local peer and enrolled simulated profile. Start at cursor
+0 and choose a limit from 1 to 8:
+
+```sh
+"${rail[@]}" railway-log-preview rail-demo --after 0 --limit 2
+"${rail[@]}" railway-logs rail-demo --after 0 --limit 2 --expect "$LOG_REQUEST_SHA256"
+```
+
+The preview is offline. Use its `request_sha256` for the exact deployment,
+cursor and limit. The read sends one anonymous GraphQL POST to the
+enrolled loopback peer and requires a matching project, service,
+environment, deployment and contiguous event sequence. Only sequence,
+level and a fixed event code are shown. Raw diagnostic messages and
+partial error details are never returned.
+
+If the reply has `next_after`, preview that cursor separately and review
+the new pin before reading it. There is no automatic paging or retry.
+The peer's `--state CRASHED` mode produces synthetic exit and restart
+events, and `--graphql-error` rehearses refusal. This is a bundled mock
+contract, not Railway's hosted logs API. It never contacts Railway,
+uses credentials, or changes deployments.
