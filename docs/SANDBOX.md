@@ -26,6 +26,33 @@ The checkout is not mounted or modified; the staging copy and container root are
 
 On timeout, excessive output or cancellation, the CLI removes the named container and checks that it is gone. A lost daemon or abrupt host termination can prevent cleanup. Before more runs, the operator can inspect dedicated-daemon leftovers with `docker ps -a --filter label=org.xenteck.purpose=project-tests` and remove only confirmed orphaned test containers. No socket is made available to the agent or the Compose service. This is for reviewed projects only, not hostile code or a replacement for VM isolation.
 
+### Run just the exact unittest methods you need
+
+Use `--case MODULE.CLASS.METHOD` to select an individual authored
+`unittest.TestCase` method rather than running discovery. Include the
+matching test module file in the input list:
+
+```sh
+xenteck project-tests --workspace /absolute/project \
+  --image 'python@sha256:YOUR_APPROVED_DIGEST' \
+  --case test_calc.CalculatorTest.test_add src/calc.py tests/test_calc.py
+```
+
+Repeat with `--approve SNAPSHOT_SHA256` after reviewing the reported
+case list and file hashes. Repeat `--case` up to sixteen times to run
+several methods. The runner loads only named test modules itself and
+does not invoke discovery or the `load_tests` hook. Ordinary imports
+from those modules and code in their setup still run in the isolated
+container. A missing method, unsupported method descriptor, malformed
+module, or crossed approval yields an error without falling back to
+discovery. A narrower result is not evidence that all project tests pass.
+
+The approved snapshot binds each exact case as well as all selected input
+bytes, workspace, immutable image and timeout. Changing the case list
+requires a fresh approval. The default discovery path and its fingerprints
+are unchanged; saved recipes continue using discovery. Use reviewed projects
+only, not a hostile-code harness.
+
 ### Stream an approved run
 
 Use the same snapshot review with the top-level `xenteck project-tests` command, then add `--stream` to the approved invocation:

@@ -1148,3 +1148,10 @@ Pending operation revalidation and the synthetic receipt commit share
 that transaction. Do not retain credentials, synthetic signing keys,
 message bodies or actions in the outbox. Keep delivery and authorization
 as different records.
+
+### Treat focused unittest execution as a distinct review
+
+Keep the original discovery bootstrap and identity unchanged. Bind
+canonical exact methods to a distinct bootstrap and snapshot. Verify the
+whole method selection before running any selected method. Use the same
+container limits, test receipts and cleanup, never a host fallback.

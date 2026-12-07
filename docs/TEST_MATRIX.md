@@ -1485,3 +1485,12 @@ one redacted receipt, stale/expired and crossed-scope refusal, and
 rollback/retry through an actual rejected database receipt write.
 The signed decision is still separately required. Retain all SQLite
 notice scenarios and earlier native ledger migration/recovery suites.
+
+### Exact isolated Python test cases
+
+Five local cases verify canonical fingerprints and legacy compatibility,
+refusal of invalid or unselected modules, fixed argument transport,
+preview with no backend, and stale refusal before execution. A required
+Docker case distinguishes a pass and deliberate failure, refuses a
+stale pin and missing method without discovery, confirms both receipts
+and observes container cleanup.

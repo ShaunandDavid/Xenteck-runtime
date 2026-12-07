@@ -592,3 +592,11 @@ schema enables the same workspace-bound synthetic receipt behavior on
 PostgreSQL as SQLite. Separate local fixture processes retry against one
 durable ledger. No actual Telegram or MCP delivery, polling, fan-out,
 user-presence proof or production authority.
+
+### Run exact unittest methods in the existing isolated runner
+
+**Fixture-tested locally; real Docker step required.** The operator CLI
+can bind specific methods, source bytes and unchanged isolation controls
+to a fresh approval. Focused bootstrap loads exact selected modules and
+never uses discovery as a fallback. Legacy discovery fingerprints stay
+stable. Not a general command shell, arbitrary test framework or agent tool.

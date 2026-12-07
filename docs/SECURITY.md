@@ -982,3 +982,13 @@ inside the existing ledger transaction before queueing or recording
 a receipt. Only an existing synthetic enrollment can use it. Neither
 enqueue, retry nor delivery creates a challenge or records an approval.
 No real Telegram, MCP, transport or credentials are configured.
+
+### Focused operator Python test selection
+
+Only plain exact unittest identifiers tied to explicitly selected test
+files are accepted. The fixed bootstrap treats case names as operands,
+not executable code or shell flags, and loads only exact named test
+modules itself. Existing kernel probes, resource limits and isolation
+apply. The snapshot binds the canonical case list and all file bytes.
+A missing case or a stale approval never expands execution to discovery.
+The project test code is still trusted by the operator.

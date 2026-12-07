@@ -746,3 +746,15 @@ pending-review cases. Add PostgreSQL parity for the closed reminder
 outbox using an additive v8 migration. Preserve pending task state,
 retry a failed synthetic receipt without duplicating it, and verify
 the later explicit signed decision independently. No live channel.
+
+### Approve and run exact Python unittest methods
+
+Exact push 47723626628 passed all five jobs; PostgreSQL verified the
+additive notice migration, cross-process retry, native rollback and
+separate signed approval. Add an exact focused case mode to the existing
+isolated runner, retain discovery defaults, and require a real container
+witness that no unrelated test module is discovered.
+
+The first full local run caught a compatibility regression from freezing
+the whole subclass. Freeze only its new case selection; retain the
+existing runner's test seams and legacy discovery fingerprints.

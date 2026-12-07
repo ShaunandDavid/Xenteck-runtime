@@ -462,3 +462,7 @@ read-only transaction. Keep review or execution controls separate.
 Keep the PostgreSQL review reminder synthetic and explicitly invoked.
 An outbox pin or delivered receipt is never a signed decision, a live
 notification or permission to execute a tool.
+
+Exact Python test cases must bind the selected module, class, method and
+file bytes to the isolated runner approval. Never fall back to discovery
+or host execution after an invalid or stale focused selection.

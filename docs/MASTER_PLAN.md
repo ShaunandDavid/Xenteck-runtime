@@ -608,3 +608,7 @@ Use the same pinned local Unix-socket and server-enforced read-only transaction 
 ### Durable simulated review notices on PostgreSQL
 
 Reuse closed synthetic enrollment and ledger transaction pinning for a PostgreSQL fixture outbox. Require upgrade from v7, durable retry, scoped redaction and continued independent signed approval. No live transport or production enrollment.
+
+### Approve exact Python unittest cases in isolation
+
+Bind exact test methods to an operator-approved snapshot and fixed container launcher. Require the same isolation probes and resource limits as discovery, never broaden invalid input to discovery, and preserve existing default fingerprints.

@@ -52,6 +52,47 @@ raise SystemExit(0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccess
 """
 
 
+_CASE_LIMIT = 16
+_CASE = re.compile(r"(test_[A-Za-z0-9_]+)\.([A-Za-z_][A-Za-z0-9_]*)\.(test_[A-Za-z0-9_]+)", re.ASCII)
+# Keep the legacy bootstrap unchanged, including its review fingerprint.
+# The focused variant shares the exact same isolation probes.
+_CASE_BOOTSTRAP = "import importlib.util, types\n" + _BOOTSTRAP.split("suite = ", 1)[0] + """
+def unavailable():
+    print('A selected test case is absent or invalid; no selected methods ran.', file=sys.stderr)
+    raise SystemExit(2)
+
+names = sys.argv[1:]
+if not names:
+    unavailable()
+modules, pending = {}, []
+for name in names:
+    module_name, cls_name, test_name = name.split('.')
+    if module_name not in modules:
+        path = '/fixture/tests/' + module_name + '.py'
+        spec = importlib.util.spec_from_file_location(module_name, path)
+        if spec is None or spec.loader is None:
+            unavailable()
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        try:
+            spec.loader.exec_module(module)
+        except Exception:
+            unavailable()
+        modules[module_name] = module
+    candidate = vars(modules[module_name]).get(cls_name)
+    if (not isinstance(candidate, type) or not issubclass(candidate, unittest.TestCase)
+            or candidate.__module__ != module_name
+            or not isinstance(vars(candidate).get(test_name), types.FunctionType)):
+        unavailable()
+    pending.append((candidate, test_name))
+
+# Validate the full list before beginning a run. Do not call load_tests,
+# discover other modules or resolve a path through a user-supplied loader.
+suite = unittest.TestSuite(cls(method) for cls, method in pending)
+raise SystemExit(0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful() else 1)
+"""
+
+
 def is_project_test_path(path):
     return _TEST_PATH.fullmatch(path) is not None
 
@@ -66,16 +107,45 @@ def validate_project_test_paths(paths):
 
 
 class ProjectTests(PythonSyntaxSandbox):
+    def __init__(self, executable, socket, image, timeout=15.0, *, cases=()):
+        super().__init__(executable, socket, image, timeout)
+        if (not isinstance(cases, tuple) or len(cases) > _CASE_LIMIT
+                or any(not isinstance(case, str) or len(case) > 180 or not _CASE.fullmatch(case)
+                       for case in cases) or len(set(cases)) != len(cases)):
+            raise ValueError("choose up to sixteen distinct cases as test_module.TestClass.test_method")
+        object.__setattr__(self, "_cases", tuple(sorted(cases)))
+
+    def __setattr__(self, name, value):
+        if name == "_cases":
+            raise AttributeError("case selection is immutable")
+        super().__setattr__(name, value)
+
+    def __delattr__(self, name):
+        if name == "_cases":
+            raise AttributeError("case selection is immutable")
+        super().__delattr__(name)
+
+    @property
+    def cases(self):
+        return self._cases
+
+    def _bootstrap(self):
+        return _CASE_BOOTSTRAP if self.cases else _BOOTSTRAP
+
     async def snapshot(self, workspace: Workspace, paths):
         validate_project_test_paths(paths)
+        if any(f"tests/{case.split('.', 1)[0]}.py" not in paths for case in self.cases):
+            raise ValueError("include the exact selected test module file in the reviewed snapshot")
         files = {path: (await workspace.read(path)).encode("utf-8") for path in sorted(paths)}
         manifest = {
-            "runner": sha256((LABEL + _BOOTSTRAP).encode()).hexdigest(),
+            "runner": sha256((LABEL + self._bootstrap()).encode()).hexdigest(),
             "image": self.image,
             "timeout": self.timeout,
             "workspace": workspace.identity(),
             "files": {path: sha256(data).hexdigest() for path, data in files.items()},
         }
+        if self.cases:
+            manifest["cases"] = list(self.cases)
         digest = sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
         return manifest, digest, files
 
@@ -83,7 +153,7 @@ class ProjectTests(PythonSyntaxSandbox):
         return self.base() + [
             "create", *self._container_options(name, staged), "--label", LABEL, "--ipc=none",
             "--ulimit", "cpu=10:11", "--ulimit", "nofile=128:128", "--ulimit", "core=0:0",
-            "--workdir=/fixture", self.image, "-I", "-B", "-u", "-c", _BOOTSTRAP,
+            "--workdir=/fixture", self.image, "-I", "-B", "-u", "-c", self._bootstrap(), *self.cases,
         ]
 
     @staticmethod
@@ -379,6 +449,8 @@ def main(argv=None):
     parser.add_argument("--approve", metavar="SNAPSHOT_SHA256")
     parser.add_argument("--receipt-dir", help="Create a new private run receipt directory outside the workspace")
     parser.add_argument("--stream", action="store_true", help="Emit JSONL output and final status for an approved run")
+    parser.add_argument("--case", action="append", default=[], metavar="MODULE.CLASS.METHOD",
+                        help="Only run this exact unittest case; include its tests/test_*.py file (repeatable)")
     parser.add_argument("paths", nargs="+")
     args = parser.parse_args(argv)
     if (args.stream or args.receipt_dir is not None) and args.approve is None:
@@ -389,7 +461,7 @@ def main(argv=None):
     try:
         workspace = Workspace(args.workspace)
         runner = ProjectTests(args.docker or "/nonexistent/xenteck-preview-does-not-run-docker",
-                              args.socket, args.image, args.timeout)
+                              args.socket, args.image, args.timeout, cases=tuple(args.case))
         if args.approve is None:
             manifest, digest, _ = asyncio.run(runner.snapshot(workspace, args.paths))
             print(json.dumps({"manifest": manifest, "snapshot": digest}, indent=2))

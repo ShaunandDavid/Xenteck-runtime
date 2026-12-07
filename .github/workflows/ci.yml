@@ -525,6 +525,9 @@ jobs:
           grep -Fqx 'Real Python streams matched durable passed/failed receipts; stale approval and crossed stream refused' python-test-qualification.log
           grep -Fqx 'Independent client observed and cancelled one exact Docker session; replay refused and cleanup verified' python-test-qualification.log
           rm python-test-qualification.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_targeted_project_tests.py -v | tee focused-unit-tests.log
+          grep -Fqx 'Real Docker ran exact pinned Python test cases without discovery or unselected imports' focused-unit-tests.log
+          rm focused-unit-tests.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_candidate_test_preview.py -v | tee candidate-test-qualification.log
           grep -Fqx 'Real Docker passed one exact reviewed Git candidate test; stale approval refused before backend' candidate-test-qualification.log
           rm candidate-test-qualification.log
