@@ -1068,3 +1068,15 @@ committed text is hashed into the index. Candidate files are nonexecutable
 and metadata outside the workspace stays private. Subsequent manual
 actions are the operator's responsibility; no runtime Git write grant is
 created, and the OS account must control the private destination.
+
+### Reviewed preview artifact transfer
+
+The closed artifact mode reuses a static pinned loopback page review with
+JavaScript disabled. There is no click, browser download event or browser
+request forwarding. The separate GET carries no browser metadata or
+credentials and cannot redirect. Binary attachment type, deadline,
+size and exact bytes are checked before a mode 0600 write in a bound
+private directory on Linux. The selected local filename is independent
+of response headers. The output is untrusted, not parsed, extracted,
+executed or enrolled as a tool. Use only known safe routes on a trusted
+disposable app; this is not a sandbox for hostile pages.

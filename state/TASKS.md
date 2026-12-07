@@ -828,3 +828,11 @@ streaming, failure, deadline and cleanup. The selected-content Git
 workspace now supports a separate local commit without a remote or any
 source history. Require the hosted Git witness and retain the original
 text-only snapshot path. Live privileged access remains disabled.
+
+### Gate and transfer one exact preview artifact
+
+Hosted run 47750670271 passed all five jobs, including the standalone
+Git workspace and the original Docker committed baseline. Added a
+separate pinned local artifact path for developers: the browser observes
+one anchor and the relay transfers one anonymous binary attachment.
+General browsing, downloads and live privileges remain separate gates.

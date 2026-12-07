@@ -89,3 +89,35 @@ title, which is still private untrusted text. The command is separate from
 button activation, screenshot, cue and table modes. This is not a network
 sandbox or a way to test real application actions: only use routes on a
 trusted disposable app whose GETs you know are safe.
+
+## Save one reviewed local artifact
+
+On Linux, choose a trusted disposable page you control with one visible
+native `<a href="/artifact" download>Save report</a>`. Review the exact
+HTML and expected artifact bytes and record both SHA-256 values beforehand.
+Use a new `.bin` filename in an existing operator-owned 0700 directory
+separate from the workspace:
+
+```sh
+npm run preview:inspect -- http://127.0.0.1:3000/start \
+  --download-link "Save report" --destination http://127.0.0.1:3000/artifact \
+  --source-sha256 "$REVIEWED_PAGE_SHA" --destination-sha256 "$REVIEWED_ARTIFACT_SHA" \
+  --workspace /home/operator/workspace --artifact /home/operator/private/report.bin
+```
+
+Both URLs must be canonical, query-free paths on the same literal
+loopback origin. Chromium checks the reviewed document with scripts
+disabled and does not click the link. After closing its page context,
+the runtime makes one separate anonymous GET for only the selected
+artifact. The response must be an unencoded HTTP 200
+`application/octet-stream` attachment, nonempty and at most 4 MiB.
+The command ignores any supported server-supplied filename and never
+interprets, extracts, or executes the received bytes. Header, deadline and
+exact byte checks happen before publication. Redirects are not followed;
+an artifact digest mismatch still means the reviewed GET already happened.
+
+The command writes a private mode 0600 file without replacing anything.
+It reports the origin, selected paths, hashes and byte count, not the
+local filename or body. These bind the result to selected bytes, not a
+trusted server identity. This is a separate operator-only mode, not a
+general download manager, browser sandbox or autonomous agent tool.

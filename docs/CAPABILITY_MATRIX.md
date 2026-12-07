@@ -665,3 +665,18 @@ not infer real-world effects or grant retry authority.
   ID and four pinned layers, actual streaming and scratch access, stale
   refusal, exit 7, a deadline and container cleanup. This is batch
   execution, not an interactive or model-dispatched terminal.
+
+### Exact local artifacts
+
+- **Integration-tested in GitHub Actions 47750670271:** standalone
+  disposable Git workspace and real independent commit. Seven tests
+  plus one Docker skip in the test job; all eight ran in the sandbox job,
+  including the original Docker committed baseline and stale refusal.
+  Hosted browser ran 13 tests; native Bash, Node, Compose and PostgreSQL
+  were retained.
+- **Integration-tested locally:** operator Chromium validates one pinned local download
+  anchor; a separate bounded anonymous GET transfers the exact binary into
+  private non-overwriting storage. Native local HTTP and filesystem
+  controls cover deliberate failures. Broad browser downloads, arbitrary
+  URI schemes, credentials and durable browser sessions remain outside
+  this path.

@@ -1236,3 +1236,12 @@ parentless branch from the already validated blob bytes. This enables
 ordinary local Git experiments without transferring source history,
 remotes or workspace authority. Native linked worktree management for
 operator checkouts and live GitHub mutation require separate review.
+
+### Keep reviewed artifact bytes outside Chromium
+
+Extend static link review with a separate explicit artifact mode, not
+browser click or download authority. Pin the source HTML and expected
+body, check the exact native anchor under the old passive routing model,
+close that context and issue one anonymous local GET. Save only to a
+new selected private binary file. Dynamic downloads, browser session
+credentials and public URL retrieval need distinct designs and review.

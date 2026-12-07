@@ -487,3 +487,9 @@ Standalone disposable Git snapshots are operator-only. Seed only exact
 reviewed committed blobs into a private fresh repository. Do not copy source
 history, refs, config, hooks, remotes or alternates, and do not treat the
 snapshot as authority to run code, publish changes or modify the source.
+
+Browser artifact mode is operator-only and for trusted disposable
+loopback pages. Review the exact source, native link and expected binary
+before a fresh anonymous GET. Keep the browser out of artifact transfer.
+Never use a server filename, follow redirects, unbundle received bytes,
+or publish into a workspace or over a preexisting file.

@@ -1580,3 +1580,21 @@ layer count before requiring the complete real Bash witness.
   stayed unchanged. Git SHA-256 also seeded successfully. Crossed-mode
   approvals and a failed seed left no output. Focused: 22 discovered,
   21 passed, 1 opt-in Docker case skipped. Hosted Git mode witness pending.
+
+### Disposable Git hosted confirmation and browser artifact controls
+
+- Hosted run [47750670271](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47750670271)
+  passed all five jobs. Test job 146402514518 ran seven Git checks and
+  skipped the Docker opt-in. Sandbox job 146402514238 ran all eight,
+  including actual Docker pinned-baseline pass and stale refusal.
+  Verified exact artifact IDs: metadata 16030193053, browser 16029648376,
+  restart 16029924061.
+- Native local artifact tests cover validation before any GET, HTTP
+  truncation, deadline, overflow, type, redirect and missing attachment,
+  private output, stale binding and simultaneous no-overwrite publication.
+  The separate browser witness checks exact-bit publication, the two
+  expected anonymous requests, no sibling traffic, ambiguous or wrong
+  anchors, stale pins and no output on remote refusal.
+- Local pinned Chromium 159.0.8154.6: 21 preview-script tests passed,
+  including four new artifact tests and the legacy link, button, capture
+  and table modes. No skips. Hosted qualification of the new step is pending.

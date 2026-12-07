@@ -770,6 +770,13 @@ jobs:
           XENTECK_PREVIEW_LINK_TEST=1 node --test scripts/preview-link.test.mjs | tee preview-link.log
           grep -Fq 'Pinned Chromium reviewed one exact local link with only the two selected anonymous document GETs' preview-link.log
           rm preview-link.log
+      - name: Verify a reviewed private local artifact with real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_ARTIFACT_TEST=1 node --test scripts/preview-artifact.test.mjs | tee preview-artifact.log
+          grep -Fq 'Pinned Chromium gated one private exact-byte artifact via only two selected anonymous GETs' preview-artifact.log
+          rm preview-artifact.log
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-browser-review

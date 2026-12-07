@@ -648,3 +648,7 @@ Use the closed approved index, architecture-specific manifest and config descrip
 ### Standalone disposable Git development
 
 The reviewed file snapshot can seed a fresh repository for local commits, with no inherited history, remotes, hooks or source writes. The existing text-only form remains distinct. Live GitHub operations, linked worktree management for operator projects and production Vault acceptance remain in the single release.
+
+### Reviewed local developer artifact transfer
+
+A separate browser mode verifies a selected static local download anchor and transfers only the expected pinned anonymous binary attachment into separate private storage. Keep general downloads, session authority, public URLs and Vault acceptance as distinct release requirements.

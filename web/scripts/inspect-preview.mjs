@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { digest, formatTable, readTable, tableId } from './preview-table.mjs';
 import { reviewLink, selectLink } from './preview-link.mjs';
+import { readArtifact, selectArtifact } from './preview-artifact.mjs';
 import { selectCapture } from './private-preview-capture.mjs';
 import { activateButton, interactionFence, PreviewButtonError, selectButton } from './preview-button.mjs';
 
@@ -61,7 +62,7 @@ const clean = (text, limit) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' '
 
 export async function inspectPreview(raw, {
   waitFor, timeout = 7000, screenshot, workspace, width, height, clickButton, expectVisible, extractTable,
-  followLink, destination, sourceSha256, destinationSha256,
+  followLink, downloadLink, artifact, destination, sourceSha256, destinationSha256,
 } = {}) {
   const target = localPreview(raw);
   const selection = selectButton(clickButton, expectVisible);
@@ -72,6 +73,18 @@ export async function inspectPreview(raw, {
   }
   if (!Number.isInteger(timeout) || timeout < 500 || timeout > 12000) {
     throw new Error('Choose a timeout from 500 to 12000 milliseconds.');
+  }
+  if (downloadLink !== undefined || artifact !== undefined) {
+    if (downloadLink === undefined || artifact === undefined || workspace === undefined ||
+        selection || table || [followLink,waitFor,screenshot,width,height].some(v => v !== undefined)) {
+      throw new Error('Artifact mode needs --download-link, --artifact and --workspace without other preview modes.');
+    }
+    const selected = selectLink(raw, target, {followLink:downloadLink, destination, sourceSha256,
+      destinationSha256}, localPreview);
+    const publish = await selectArtifact(artifact, workspace);
+    const {body, report} = await reviewLink(selected, timeout, localGet, readArtifact);
+    await publish(body);
+    return report;
   }
   const link = selectLink(raw, target, {followLink, destination, sourceSha256, destinationSha256}, localPreview);
   if (link) {
@@ -240,11 +253,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const {values, positionals} = parseArgs({
       allowPositionals: true, options: {'wait-for': {type: 'string'}, timeout: {type: 'string'}, help: {type:'boolean'},
         'click-button': {type:'string'}, 'expect-visible': {type:'string'}, 'extract-table': {type:'string'},
-        'follow-link': {type:'string'}, 'destination': {type:'string'},
+        'follow-link': {type:'string'}, 'download-link': {type:'string'}, artifact: {type:'string'},
+        'destination': {type:'string'},
         'source-sha256': {type:'string'}, 'destination-sha256': {type:'string'},
         screenshot: {type:'string'}, workspace: {type:'string'}, width: {type:'string'}, height: {type:'string'}},
     });
     if (values.help) {
+      console.log('Artifact: npm run preview:inspect -- SOURCE_URL --download-link LABEL --destination URL --source-sha256 SHA --destination-sha256 SHA --workspace ABS_DIR --artifact ABS.bin');
       console.log('Link review: npm run preview:inspect -- SOURCE_URL --follow-link LABEL --destination URL --source-sha256 SHA --destination-sha256 SHA');
       console.log('Usage: npm run preview:inspect -- http://127.0.0.1:PORT/PATH [--wait-for TEXT] [--extract-table ID] [--click-button NAME --expect-visible TEXT] [--timeout MS] [--screenshot ABS.png --workspace ABS_DIR [--width PX --height PX]]');
     } else {
@@ -252,7 +267,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const result = await inspectPreview(positionals[0], {
         waitFor: values['wait-for'], timeout: values.timeout === undefined ? undefined : Number(values.timeout),
         extractTable: values['extract-table'], clickButton: values['click-button'], expectVisible: values['expect-visible'],
-        followLink:values['follow-link'], destination:values.destination,
+        followLink:values['follow-link'], downloadLink:values['download-link'], artifact:values.artifact,
+        destination:values.destination,
         sourceSha256:values['source-sha256'], destinationSha256:values['destination-sha256'],
         screenshot:values.screenshot, workspace:values.workspace,
         width:values.width === undefined ? undefined : Number(values.width),

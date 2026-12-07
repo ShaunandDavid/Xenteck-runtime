@@ -648,3 +648,7 @@ Hosted run 47744888568 passed four jobs, but the sandbox stopped before Bash con
 ### Standalone Git workspace and observed Bash execution
 
 Hosted Bash run 47747702340 passed all five jobs, including the real Bash batch and both reviewed Node controls. Metadata, browser and restart artifacts: 16029403178/16029006213/16028609492. Local Git confirmed an independent commit in a reviewed standalone baseline, unchanged source Git state, crossed-mode refusal and failure cleanup. Require the hosted standalone Git witness before adding another workflow.
+
+### Verify the pinned local browser artifact workflow
+
+Hosted Git workspace run 47750670271 was green in all five jobs. The exact metadata, browser and restart artifact IDs were 16030193053/16029648376/16029924061. Browser artifact mode now checks the pinned page and anchor with Chromium, performs a separate anonymous bounded download and refuses changed bytes or an occupied output. Require the exact hosted artifact witness without relaxing earlier browser modes.

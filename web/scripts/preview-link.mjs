@@ -22,7 +22,7 @@ export function selectLink(raw, target, {followLink, destination, sourceSha256, 
   return {label: followLink, target, next, sourceSha256, destinationSha256};
 }
 
-export async function reviewLink(selection, timeout, localGet) {
+export async function reviewLink(selection, timeout, localGet, readArtifact) {
   const {label, target, next, sourceSha256, destinationSha256} = selection;
   const controller = new AbortController();
   const deadline = performance.now() + timeout;
@@ -86,7 +86,7 @@ export async function reviewLink(selection, timeout, localGet) {
 
     await load(target, sourceSha256, 1);
     // Compare rendered label and literal destination, without dispatching a click or event.
-    const eligible = await page.evaluate(({label, href, path}) => {
+    const eligible = await page.evaluate(({label, href, path, isArtifact}) => {
       const matches = [...document.querySelectorAll('a[href]')].filter(anchor =>
         anchor.innerText.trim() === label && anchor.getClientRects().length > 0 &&
         anchor.getBoundingClientRect().width > 0 && anchor.getBoundingClientRect().height > 0 &&
@@ -95,10 +95,24 @@ export async function reviewLink(selection, timeout, localGet) {
       if (matches.length !== 1) return false;
       const anchor = matches[0];
       return anchor.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
-        !['download','ping','target','onclick','accesskey'].some(attr => anchor.hasAttribute(attr)) &&
+        !['ping','target','onclick','accesskey'].some(attr => anchor.hasAttribute(attr)) &&
+        (isArtifact ? anchor.getAttribute('download') === '' : !anchor.hasAttribute('download')) &&
         anchor.href === href && [href, path].includes(anchor.getAttribute('href'));
-    }, {label, href:next.href, path:next.pathname});
+    }, {label, href:next.href, path:next.pathname, isArtifact:Boolean(readArtifact)});
     if (!eligible || rejected || page.url() !== target.href || navigations !== 1) throw new Error();
+    if (readArtifact) {
+      // Only the reviewed HTML ran through Chromium. Close its routing
+      // before the separate anonymous GET; never hand the bytes to a page.
+      await context.close();
+      if (rejected || controller.signal.aborted || deadline <= performance.now()) throw new Error();
+      const body = await readArtifact(next, controller.signal);
+      if (controller.signal.aborted || deadline <= performance.now() || digest(body) !== destinationSha256) {
+        throw new Error();
+      }
+      return {body, report:{origin:target.origin, from:{path:target.pathname, sha256:sourceSha256},
+        artifact:{path:next.pathname, sha256:destinationSha256, bytes:body.length, contentType:'application/octet-stream'},
+        status:200, untrusted:true}};
+    }
     await load(next, destinationSha256, 2);
     const title = (await page.title()).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim().slice(0,160);
     if (rejected || controller.signal.aborted || page.url() !== next.href || navigations !== 2) throw new Error();
@@ -107,7 +121,8 @@ export async function reviewLink(selection, timeout, localGet) {
     return {origin:target.origin, from:{path:target.pathname, sha256:sourceSha256},
       to:{path:next.pathname, sha256:destinationSha256, title}, status:200, untrusted:true};
   } catch {
-    throw new Error('Link review refused: check the exact documents, link, and preview activity.');
+    throw new Error(readArtifact ? 'Artifact review refused: check the exact page, anchor, format and byte pins.' :
+      'Link review refused: check the exact documents, link, and preview activity.');
   } finally {
     clearTimeout(alarm);
     controller.abort();
