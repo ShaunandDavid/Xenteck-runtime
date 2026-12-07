@@ -745,3 +745,35 @@ live Docker observation, or replay authority. If the run result says
 `unconfirmed_after_exit`, the process completed and cleanup was observed,
 but saving its receipt was not confirmed. Inspect the chosen directory
 before retrying instead of automatically running the script again.
+
+### Reopen a captured Bash stream
+
+A saved Bash recipe's receipt has no output text. If you intentionally
+capture `recipe-run --stream` yourself, the private JSONL can be checked
+against that receipt and read in bounded pages later. Keep both files in
+operator-private storage outside the workspace. Captured output can contain
+sensitive text. Do not commit, upload or print it into shared logs.
+
+```bash
+# From an already reviewed recipe plan. No overwrite; only save when you need it.
+(umask 077; set -C
+ xenteck bash-job --workspace "$project" recipe-run "$private/job.json" \
+   --approve "$recipe_run_sha" --receipt "$private/completed.json" --stream \
+   > "$private/captured.jsonl")
+# Use the exact receipt_sha256 from the terminal JSONL result.
+xenteck bash-job --workspace "$project" transcript-check \
+  "$private/completed.json" "$private/captured.jsonl" --expect-receipt "$receipt_sha"
+# Use the transcript_sha256 from transcript-check.
+xenteck bash-job --workspace "$project" transcript-page \
+  "$private/completed.json" "$private/captured.jsonl" --expect-receipt "$receipt_sha" \
+  --expect-transcript "$transcript_sha" --offset 0 --limit 512
+```
+
+Check prints metadata only. Each page independently revalidates both exact
+files, including the final result, exit code and decoded output hash and
+length. Pass `next_offset` for the next page; offsets count Unicode code
+points. A nonzero but completed job can be read; a timeout, cut-off
+stream, missing receipt or changed bytes cannot. Pages are escaped JSON,
+not raw terminal playback. Neither command calls Docker, attaches to a
+running job or can rerun the job. Matching bytes do not independently prove
+which invocation or writer produced a capture.

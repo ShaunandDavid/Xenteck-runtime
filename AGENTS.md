@@ -535,3 +535,9 @@ loopback GraphQL query may send the selected synthetic deployment ID.
 Reject partial GraphQL data on errors and correlate all scope IDs. Never
 accept caller query text, arbitrary variables, redirects, cloud tokens or
 mutations, or describe the fixture as live deployment evidence.
+
+Bash transcript review is an explicit local read of an operator-created
+private stream, not automatic capture, live process control or replay.
+Keep exact receipt and transcript binding, reject incomplete/trailing
+events, and render selected pages only as escaped JSON. Never expose
+output from metadata inspection or send it elsewhere.

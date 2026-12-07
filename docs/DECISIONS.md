@@ -1307,3 +1307,12 @@ generic GraphQL backend or allow POST in the existing OpenAPI/Vercel GET
 paths. Make the fixed query explicit in the Railway review fingerprint and
 use fixture-only tenant correlation. Distinguish a GraphQL error envelope
 from a synthetic deployment whose state is unsuccessful.
+
+### Reopen Bash output without implicit persistence
+
+Keep preserving redacted Bash receipts by default. Allow an operator to
+save the existing foreground JSONL explicitly and reopen it in later
+read-only processes. Use separate receipt and file hashes plus terminal
+event reconciliation rather than treating an unterminated log as a job
+result. Unicode code-point pages do not imply stream tap, terminal
+emulation, scheduling or execution authority.

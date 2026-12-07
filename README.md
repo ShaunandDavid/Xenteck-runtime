@@ -122,6 +122,8 @@ without copying credentials or checking a live service.
 
 [Observe a simulated Railway deployment](docs/CONNECTORS.md#observe-an-exact-simulated-railway-deployment) with a fixed local GraphQL query.
 
+[Reopen exact private Bash batch output](docs/SANDBOX.md#reopen-a-captured-bash-stream) without starting Docker or rerunning the batch.
+
 The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.
 
 ## Before v1.0

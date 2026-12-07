@@ -893,3 +893,11 @@ credential-free Railway simulation for one explicitly reviewed deployment
 scope with a fixed GraphQL read. Verify hosted sockets. Live provider
 identity, privileges, production Vault and independent release acceptance
 remain open.
+
+### Offline Bash transcript review
+
+Railway fixture CI 47775254655 passed all five jobs and five real loopback
+cases. X05/X11 now includes offline receipt-bound pages for deliberately
+captured Bash streams. Require the hosted native replay-free proof. Live
+terminal reconnect, production Vault and independent release acceptance
+remain open.

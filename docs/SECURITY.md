@@ -1164,3 +1164,15 @@ malformed GraphQL errors, even with partial data and HTTP 200. Return only
 a closed state and nonauthorizing receipt metadata after correlating all
 IDs. The shared response decoder does not give OpenAPI or Vercel POST
 authority.
+
+### Private completed Bash transcript review
+
+Operators can explicitly verify an existing captured JSONL against the
+exact completed receipt without calling Docker. Both paths are private
+regular files outside the workspace. The complete receipt, stream
+digest, terminal result and decoded output length and digest must match
+before any requested page is written. Read-only identity rechecks catch
+late replacement. Metadata-only check never returns output. Pages are
+bounded and JSON-escaped; the original capture and returned text are
+private. Reconciliation is not a signature, independent run identity
+proof, or permission to attach, execute or replay.

@@ -769,3 +769,14 @@ not infer real-world effects or grant retry authority.
   tests observed closed output, refused partial errors and redirects, and
   did not contact a hosted provider. Provider identity, live credentials,
   deployment actions and logs remain open.
+
+### Offline Bash output review
+
+- **Integration-tested in hosted run 47775254655:** all five jobs passed.
+  Five real Railway loopback cases checked the exact GraphQL query and
+  refused partial errors. No hosted Railway service was contacted.
+- **Fixture-tested locally:** later clients verify a private captured Bash
+  stream against its exact receipt and page escaped text without Docker.
+  Metadata-only checks, stale/crossed inputs and incomplete streams do not
+  disclose output. Hosted Docker witness is pending. Live detachable
+  terminals and process replay are not enabled by this path.

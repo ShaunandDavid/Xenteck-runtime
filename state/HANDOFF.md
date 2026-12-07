@@ -680,3 +680,7 @@ Hosted 47768201120 passed five jobs and ten native Git transfer cases. Exact met
 ### Verify hosted Railway GraphQL fixture observation
 
 Hosted 47772028303 passed five jobs including isolated TypeScript and unmodified syntax and signed Node witnesses. Exact metadata/browser/restart artifacts were 16039382450/16039540354/16038714055. The Railway fixture now verifies one exact POST query and checks four synthetic scope IDs, including partial GraphQL error refusals. Verify the independent real loopback test and bundled peer; no live provider contact or credentials.
+
+### Verify hosted private Bash transcript review
+
+Hosted 47775254655 passed five jobs and five real Railway loopback cases; metadata/browser/restart artifacts were 16041370437/16040252334/16039983665. Local transcript review now reconciles exact private receipt and stream and pages only explicit output. Verify the hosted real nonzero completion witness and later readers without Docker.

@@ -200,6 +200,15 @@ def main(argv=None):
     show = commands.add_parser("receipt-show")
     show.add_argument("receipt")
     show.add_argument("--expect", required=True)
+    for name in ("transcript-check", "transcript-page"):
+        transcript = commands.add_parser(name, help="Review an exact private stream against its completed receipt")
+        transcript.add_argument("receipt")
+        transcript.add_argument("transcript")
+        transcript.add_argument("--expect-receipt", required=True)
+        if name == "transcript-page":
+            transcript.add_argument("--expect-transcript", required=True)
+            transcript.add_argument("--offset", type=int, default=0)
+            transcript.add_argument("--limit", type=int, default=512)
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace)
@@ -214,6 +223,11 @@ def main(argv=None):
             report = asyncio.run(bash_recipe.preview(workspace, args.recipe, _review))
         elif args.command == "receipt-show":
             report = bash_recipe.read_receipt(workspace, args.receipt, args.expect, _DOCKER_IMAGE_IDS, _OUTPUT)
+        elif args.command in {"transcript-check", "transcript-page"}:
+            from .bash_transcript import inspect
+            report = inspect(workspace, args.receipt, args.transcript, args.expect_receipt, _DOCKER_IMAGE_IDS, _OUTPUT,
+                             transcript_pin=getattr(args, "expect_transcript", None),
+                             offset=getattr(args, "offset", 0), limit=getattr(args, "limit", 512))
         else:
             async def invoke(on_output=None):
                 if args.command == "recipe-run":

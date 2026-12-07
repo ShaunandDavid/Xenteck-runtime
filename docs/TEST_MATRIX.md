@@ -1693,3 +1693,15 @@ layer count before requiring the complete real Bash witness.
   exact anonymous body with no redirect follow-up and a bundled local
   peer refusing altered queries and exposing no partial GraphQL data.
   Crossed scope, malformed, oversized and compressed replies are refused.
+
+### Hosted Railway fixture and private Bash stream review
+
+- Hosted [47775254655](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47775254655)
+  passed five jobs. Test job 146480878042 ran all five Railway cases with
+  real loopback, including the closed query and partial-error refusal.
+  Exact metadata/browser/restart artifacts: 16041370437/16040252334/16039983665.
+- Focused local Bash: 18 discovered, 15 passed and three Docker cases
+  skipped. Exact receipt and stream verification, code-point paging,
+  metadata without payload, control-character escaping, stale or crossed
+  input refusal and incomplete-stream detection passed. Hosted coverage
+  requires a real nonzero Bash result and later independent readers.

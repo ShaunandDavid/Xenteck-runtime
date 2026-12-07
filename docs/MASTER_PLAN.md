@@ -680,3 +680,7 @@ Use a pinned no-emit compiler with a closed virtual input set and separate offli
 ### Scoped Railway fixture deployment observation
 
 Add a named loopback-only read adapter for one reviewed synthetic Railway deployment. Keep credential enrollment, provider routing, logs, real deployment authority and production Vault independent.
+
+### Explicit private Bash output review
+
+Allow a later operator process to verify a deliberately captured Bash recipe stream against its exact completed receipt and inspect bounded pages. Keep capture opt-in and distinct from live attachment or execution.
