@@ -1091,3 +1091,15 @@ access, or filesystem extraction is used. Declare and pin all bytes,
 then assess them independently: the flattened Node lookup is not an
 authorization boundary between packages. The original reviewed
 nonroot, read-only, networkless Docker policy is unchanged.
+
+### Bash selection and exit evidence
+
+A Bash descriptor stores a private input selection, never approval.
+The dedicated runner compares the canonical descriptor and independently
+captured Bash run contract against the exact operator pin. Private
+directories and selected files are checked without following aliases;
+publication is no-overwrite. Receipt verification is read-only and
+checks the exact previously observed digest, not signer identity or
+live backend status. Only the completed process and removal can produce
+a receipt; unfinished work is not replayed. The native container policy
+does not change.

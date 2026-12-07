@@ -8,6 +8,8 @@ import os
 import re
 import sys
 
+from . import bash_recipe
+from .document_capture import StaleCapture
 from .docker_batch import execute
 from .project_tests import _write_event
 from .sandbox import SandboxUnavailable
@@ -138,14 +140,22 @@ async def run(workspace, script, inputs, timeout, approved, *, on_output=None):
     report, files = await _review(workspace, script, inputs, timeout)
     if not compare_digest(approved, report["run_sha256"]):
         raise BashReviewMismatch("Bash run review differs; preview again before execution")
+    return await _execute_reviewed(workspace, report, files, on_output=on_output)
+
+
+async def _execute_reviewed(workspace, report, files, *, on_output=None):
     result = await execute(files, workspace.root, reference=IMAGE, image_identity=_image_identity,
                            policy=_POLICY, mount=_MOUNT, argv=report["run_contract"]["argv"],
-                           verify=_verify, prefix="bash-job", timeout=timeout, output_limit=_OUTPUT,
+                           verify=_verify, prefix="bash-job", timeout=report["run_contract"]["timeout"], output_limit=_OUTPUT,
                            allowed_exits=range(256), on_output=on_output)
-    return {"status": "bash_process_completed", "run_sha256": approved, "container_removed": True, **result}
+    return {"status": "bash_process_completed", "run_sha256": report["run_sha256"], "container_removed": True, **result}
 
 
-def _stream(workspace, args):
+def _status(result):
+    return 2 if result.get("receipt_status") == "unconfirmed_after_exit" else int(result["exit_code"] != 0)
+
+
+def _stream(invoke_run):
     fd = sys.stdout.fileno()
     blocking = os.get_blocking(fd)
     os.set_blocking(fd, False)
@@ -155,11 +165,11 @@ def _stream(workspace, args):
             await _write_event(fd, {"type": "output", "text": text[offset:offset + 240]})
 
     async def invoke():
-        result = await run(workspace, args.script, args.input, args.timeout, args.approve, on_output=on_output)
+        result = await invoke_run(on_output)
         del result["output"]
         async with asyncio.timeout(3):
             await _write_event(fd, {"type": "result", **result})
-        return int(result["exit_code"] != 0)
+        return _status(result)
 
     try:
         return asyncio.run(invoke())
@@ -171,14 +181,25 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="xenteck bash-job", description=__doc__)
     parser.add_argument("--workspace", required=True)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("preview", "run"):
+    for command in ("preview", "run", "recipe-create"):
         sub = commands.add_parser(command)
+        if command == "recipe-create":
+            sub.add_argument("recipe")
         sub.add_argument("--script", required=True)
         sub.add_argument("--input", action="append", default=[])
         sub.add_argument("--timeout", type=int, default=15)
         if command == "run":
             sub.add_argument("--approve", required=True)
             sub.add_argument("--stream", action="store_true")
+    commands.add_parser("recipe-preview").add_argument("recipe")
+    saved = commands.add_parser("recipe-run")
+    saved.add_argument("recipe")
+    saved.add_argument("--approve", required=True)
+    saved.add_argument("--stream", action="store_true")
+    saved.add_argument("--receipt")
+    show = commands.add_parser("receipt-show")
+    show.add_argument("receipt")
+    show.add_argument("--expect", required=True)
     args = parser.parse_args(argv)
     try:
         workspace = Workspace(args.workspace)
@@ -186,13 +207,32 @@ def main(argv=None):
             report, _ = asyncio.run(_review(workspace, args.script, args.input, args.timeout))
             print(json.dumps(report, sort_keys=True))
             return 0
-        if args.stream:
-            return _stream(workspace, args)
-        result = asyncio.run(run(workspace, args.script, args.input, args.timeout, args.approve))
-        print(json.dumps(result, sort_keys=True))
-        return int(result["exit_code"] != 0)
-    except BashReviewMismatch as exc:
+        if args.command == "recipe-create":
+            report = asyncio.run(bash_recipe.create(workspace, args.recipe, args.script, args.input,
+                                                    args.timeout, _review))
+        elif args.command == "recipe-preview":
+            report = asyncio.run(bash_recipe.preview(workspace, args.recipe, _review))
+        elif args.command == "receipt-show":
+            report = bash_recipe.read_receipt(workspace, args.receipt, args.expect, _DOCKER_IMAGE_IDS, _OUTPUT)
+        else:
+            async def invoke(on_output=None):
+                if args.command == "recipe-run":
+                    return await bash_recipe.run(workspace, args.recipe, args.approve, _review, _execute_reviewed,
+                                                 receipt=args.receipt, on_output=on_output)
+                return await run(workspace, args.script, args.input, args.timeout, args.approve,
+                                 on_output=on_output)
+
+            if args.stream:
+                return _stream(invoke)
+            result = asyncio.run(invoke())
+            print(json.dumps(result, sort_keys=True))
+            return _status(result)
+        print(json.dumps(report, sort_keys=True))
+        return 0
+    except (BashReviewMismatch, bash_recipe.RecipeMismatch) as exc:
         parser.exit(3, str(exc) + "\n")
+    except StaleCapture:
+        parser.exit(3, "Bash recipe or receipt changed during review\n")
     except (OSError, TimeoutError, SandboxUnavailable):
         parser.exit(2, "Bash backend was unavailable, exceeded a limit or did not confirm its outcome\n")
     except ValueError as exc:

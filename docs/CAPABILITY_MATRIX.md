@@ -695,3 +695,16 @@ not infer real-world effects or grant retry authority.
   a regression. Native Docker admission and cleanup require hosted
   proof. General lockfiles, registries, hooks and per-package mediation
   remain outside the tested set.
+
+### Reusable Bash jobs and completion receipts
+
+- **Integration-tested in hosted run 47755808000:** all five jobs passed.
+  Native Docker checked all six exact offline Node package-set cases,
+  including cross-package imports, absence, stale refusal, regression
+  and cleanup. Existing browser artifact, Bash, Python, Git, Compose
+  and PostgreSQL witnesses remained green.
+- **Fixture-tested:** a saved operator Bash selection previews current
+  bytes, requires a distinct exact composite run pin, and can reopen
+  a completed redacted receipt offline. Wrong workspace, changed
+  descriptor, prior pin, deadline and competing receipt are distinct.
+  Native Docker confirmation of the new recipe/receipt loop is pending.

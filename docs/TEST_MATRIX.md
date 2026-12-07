@@ -1611,3 +1611,17 @@ layer count before requiring the complete real Bash witness.
   files observed missing package, exact closure success, and one
   explicit regression. Hosted verification must exercise the positive
   and negative Docker outcomes and independently ensure removal.
+
+### Exact offline Node CI and reusable Bash recipe checks
+
+- Hosted [47755808000](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47755808000)
+  passed all five jobs. Sandbox job 146418770510 ran six package-set
+  tests, including the actual dependency closure and independent Docker
+  cleanup. Exact metadata/browser/restart artifacts:
+  16032702312/16031792245/16032776272.
+- Focused local Bash: 13 discovered, 11 passed, two opt-in Docker skips.
+  Asserted stale and crossed approvals, private identity and link
+  refusal, no timeout receipt, no overwritten output, completed nonzero
+  evidence, and exact receipt hash reopen. Native Docker CI now checks
+  success and streamed output, a separately reviewed exit 7, a deadline
+  with no receipt, and independent removal.

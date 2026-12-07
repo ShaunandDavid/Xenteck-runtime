@@ -1253,3 +1253,12 @@ script-free set of two to four exact versioned local archives. Reject
 duplicates, unsatisfied edges, cycles and archives outside named roots.
 Do not resolve ranges or acquire packages. Retain the exact v1 run
 fingerprints for both old modes and use v2 only for a reviewed set.
+
+### Keep saved Bash selections separate from completed receipts
+
+Save selected paths, timeout and workspace binding only. Reopen the
+descriptor and bind its digest to the current approved Bash inputs;
+keep the existing standalone Bash pin unchanged. Add an optional
+write-once redacted exit receipt only after the existing Docker lifecycle
+confirms removal. A failed receipt publication does not undo the run
+or grant permission to retry it.

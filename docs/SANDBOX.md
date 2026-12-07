@@ -712,3 +712,36 @@ No npm process, registry, lifecycle script, compiler add-on, nested
 still runs during the explicitly reviewed test, so review the bytes and
 use the pinned disposable runner. The old single-archive and no-archive
 run formats remain unchanged.
+
+### Reuse a reviewed Bash selection
+
+Keep the selected paths and timeout in a private reusable descriptor.
+Select a directory outside the workspace, accessible only to the operator.
+Creation reads the selected script and files but does not run them.
+
+```sh
+xenteck bash-job --workspace "$project" recipe-create "$private/job.json" \
+  --script run.sh --input input.txt --timeout 15
+xenteck bash-job --workspace "$project" recipe-preview "$private/job.json"
+xenteck bash-job --workspace "$project" recipe-run "$private/job.json" \
+  --approve "$REVIEWED_RECIPE_RUN_SHA256" --stream --receipt "$private/completed.json"
+xenteck bash-job --workspace "$project" receipt-show "$private/completed.json" \
+  --expect "$REPORTED_RECEIPT_SHA256"
+```
+
+Use the preview's `recipe_run_sha256`, not the standalone Bash run pin.
+Preview and run independently recapture current selected bytes. Editing
+a selected file changes the next review pin; replacing the workspace
+requires creating a new descriptor. The saved descriptor never carries
+approved source bytes, an approval, or an ambient shell command.
+
+A receipt is optional, private and never overwritten. A completed
+nonzero process can have a receipt; a timeout cannot. The record contains
+the observed exit, reviewed digests, image ID and the final decoded
+output's SHA-256 and byte length, not output text. An offline reopen
+requires its exact independently retained receipt digest and original
+workspace binding. This is recorded local evidence, not a signature,
+live Docker observation, or replay authority. If the run result says
+`unconfirmed_after_exit`, the process completed and cleanup was observed,
+but saving its receipt was not confirmed. Inspect the chosen directory
+before retrying instead of automatically running the script again.

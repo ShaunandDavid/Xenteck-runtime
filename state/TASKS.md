@@ -844,3 +844,11 @@ artifact cases. For coding use, admit an exact bounded package graph
 to the existing reviewed Node container, with no package manager.
 Keep legacy run pins compatible and verify the hosted dependency
 resolution and cleanup before claiming native Docker support.
+
+### Reopen reviewed Bash jobs and private completion evidence
+
+Run 47755808000 passed all five hosted jobs with actual offline Node
+closure and cleanup. Bash now saves a reusable exact input selection
+and, optionally, a redacted completed receipt after verified removal.
+Require the new hosted witness; the existing policy and direct job path
+stay the same.

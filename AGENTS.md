@@ -499,3 +499,9 @@ registry or a tool. Bind named graph roots, exact versions, individual
 archive/member digests and the aggregate limit to the fresh run review.
 Never fetch missing packages, run npm hooks, or treat declarations as an
 import authorization boundary.
+
+Saved Bash recipes are operator-only exact selections, not runnable
+permissions. Always recapture current script and input bytes before
+checking the composite recipe-run pin. Publish optional receipts only
+after actual exit and container removal; preserve unknown outcomes and
+never store raw output, overwrite a receipt or infer replay authority.

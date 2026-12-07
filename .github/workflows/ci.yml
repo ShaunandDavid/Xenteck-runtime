@@ -601,6 +601,14 @@ jobs:
           docker image inspect --format '{"id":{{json .Id}},"os":{{json .Os}},"arch":{{json .Architecture}},"repos":{{json .RepoDigests}},"layer_count":{{len .RootFS.Layers}}}' "$image"
           XENTECK_BASH_JOB_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_bash_job.py -v | tee "$scratch/bash-job.log"
           grep -Fqx 'Real Docker ran reviewed Bash with streamed scratch output, distinct failure, deadline and cleanup' "$scratch/bash-job.log"
+      - name: Run a saved Bash recipe and reopen private completion receipts
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_BASH_JOB_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_bash_recipe.py -v | tee "$scratch/bash-recipe.log"
+          grep -Fqx 'Real Docker ran a reviewed Bash recipe, reopened redacted receipts, and left no deadline receipt' "$scratch/bash-recipe.log"
       - name: Qualify the pinned syntax-only JS/TS fixture
         timeout-minutes: 6
         run: |

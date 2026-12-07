@@ -656,3 +656,7 @@ Hosted Git workspace run 47750670271 was green in all five jobs. The exact metad
 ### Verify native Docker for the offline Node package closure
 
 Hosted browser artifact run 47753216280 passed all five jobs, including the four exact artifact cases and 13 Chromium console cases. Hosted metadata, browser and restart artifacts: 16031354288/16030442984/16030889216. The closed Node archive set is validated locally and an inert exact-byte Node fixture proves missing, passing and changed test outcomes. Require native sandbox CI and exact removal for the new package-set case.
+
+### Verify saved Bash recipes against actual Docker
+
+Hosted run 47755808000 passed all five jobs; actual offline Node package closure and cleanup passed. Exact metadata, browser and restart artifacts: 16032702312/16031792245/16032776272. Saved Bash recipes rebind current selected bytes and can publish and reopen a private redacted completed receipt. Require the new native Bash witness for stream output, nonzero completion, deadline without receipt, and independent cleanup.

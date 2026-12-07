@@ -656,3 +656,7 @@ A separate browser mode verifies a selected static local download anchor and tra
 ### Review a closed set of offline Node packages
 
 Operator Node tests can stage the exact declared local closure from independently pinned private archives. No npm invocation, registry access, hooks or dependency solving is added. Keep generalized dependency management and Vault acceptance separately tracked.
+
+### Saved Bash jobs with private completion evidence
+
+Keep reusable operator selections separate from authority and record an optional redacted receipt only after a recognized process exit and verified cleanup. Do not store raw output or infer replay permission. Interactive sessions, unattended execution and production Vault acceptance remain distinct requirements.
