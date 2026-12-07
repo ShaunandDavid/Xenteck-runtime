@@ -317,6 +317,14 @@ jobs:
           XENTECK_TELEGRAM_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_telegram_fixture.py -v | tee "$scratch/telegram-fixture.log"
           grep -Fqx 'Real loopback Telegram fixture accepted one fixed reminder and refused replays without approval authority' "$scratch/telegram-fixture.log"
+      - name: Qualify actual loopback reminder and separate signed review
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_TELEGRAM_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_telegram_review_rehearsal.py -v | tee "$scratch/telegram-review.log"
+          grep -Fqx 'Real loopback reminder granted nothing; a separate Ed25519 signer authorized exactly one disposable file effect' "$scratch/telegram-review.log"
       - name: Observe one scoped simulated Vercel deployment on real loopback
         run: |
           set -euo pipefail

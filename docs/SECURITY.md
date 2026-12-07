@@ -1348,3 +1348,7 @@ Read fixed metadata names via directory descriptors; reject links, duplicate key
 ### Disposable linked worktree publication
 
 Apply the reviewed source blob selection only to a fresh private local repository. Run fixed Git commands with stripped ambient environment, disabled hooks and network protocols. Recheck exact relative administrative pointers, branch/HEAD, staged selection, and committed file bytes before and after the no-overwrite rename. Never write the source repository. A late readback failure preserves the visible candidate for inspection instead of deleting it or retrying.
+
+### Composed synthetic reminder and decision witness
+
+Only fixed text crosses anonymous loopback HTTP. The exact signed proof crosses a private local process pipe, the broker receives only the public key, and the signer checks the closed reviewed proposal, identity and decision. Neither acknowledgement nor a copied actor label grants anything. Invalid and replayed proofs fail. The fixture accepts no external destination, credentials or caller workspace, and does not assert human authentication or production readiness.

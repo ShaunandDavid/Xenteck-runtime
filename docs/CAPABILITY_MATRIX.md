@@ -831,3 +831,7 @@ not infer real-world effects or grant retry authority.
 ### Exact linked worktree in a disposable Git snapshot
 
 **Integration-tested locally:** real Git creates a fixed candidate branch linked to the new snapshot only. It reopens after atomic publication, and committing in the candidate leaves the source and primary branch unchanged. Not a general Git worktree manager, live source mutation or push.
+
+### Composed reminder and out-of-band fixture approval
+
+**Integration-tested locally:** actual loopback Telegram-style delivery followed by a separate ephemeral signer and exact broker decision over reopened SQLite. Verified acknowledgement without authority, deny without effects, and unconfirmed lost acknowledgement with independently valid review. No live transport, real user-presence proof, or Vault acceptance.

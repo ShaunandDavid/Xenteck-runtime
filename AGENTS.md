@@ -627,3 +627,5 @@ Keep npm qualification on the exact built-in synthetic lock, archives and worker
 Keep local npm lock review offline and read-only. Match both exact metadata pins before accessing separately selected private archives. No URL resolution, lifecycle scripts, archive extraction, npm invocation, package installation or permission follows from this report.
 
 Create a linked worktree only inside the same newly built private snapshot bundle, with verified relative links and separate fixed candidate branch. Never add linked worktrees to the source project or reuse a standalone snapshot pin for this mode.
+
+Keep the composed Telegram review rehearsal generated and loopback-only. Notification transport must not authorize or carry proposal data; the separate synthetic signer handles just one fixed proposal. Never turn this fixture into a live identity adapter or signing endpoint.

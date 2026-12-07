@@ -1020,3 +1020,5 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Add read-only operator review for a minimal local npm lock and private archive set. Native npm CI `47873731106` passed all five jobs, with six sandbox tests in 3.040s and real missing, incorrect-integrity and installed offline controls. The lock reviewer never installs or grants a run; verify its distinct hosted CLI witness.
 
 - [x] Stage one exact linked Git worktree in a disposable reviewed snapshot. Read-only npm lock review passed all five jobs in `47879426078`, including six dedicated CLI cases in 0.437s. The native Git linked worktree has a distinct hosted witness; source worktree management and live remotes remain open.
+
+- [x] Compose actual local Telegram-style reminder with independent synthetic signed review and reopened engine. Linked disposable Git worktree passed all five hosted jobs in `47885430610`, including three exact native Git cases in 0.700s. Verify the distinct loopback-plus-signer hosted witness; no live Telegram or production identity assumed.

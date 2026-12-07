@@ -772,3 +772,7 @@ Separate declarations from optional archive verification after exact metadata pi
 ### Create a relative linked Git worktree in a disposable snapshot
 
 Make the independent candidate branch and relative worktree inside the already selected private Git copy. Reopen it after atomic publication and verify source history, config, index and working files remain untouched.
+
+### Exercise reminder delivery and independent human review together
+
+Compose the closed loopback reminder with a separate ephemeral fixture signer and a locked SQLite review. Verify that notification success, failure and acknowledgement are not decision inputs and that only exact signed approval can produce a disposable effect.

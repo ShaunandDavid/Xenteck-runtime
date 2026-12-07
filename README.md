@@ -392,3 +392,5 @@ following the next cursor.
 [Review a local npm v3 lock](docs/SANDBOX.md#review-a-local-npm-lock-without-installing) and optionally verify its exact private archives without invoking npm.
 
 [Create a linked worktree in a disposable Git snapshot](docs/REPOSITORY.md#create-a-linked-worktree-in-a-disposable-snapshot) without writing to the original checkout.
+
+[Rehearse a Telegram-style reminder and separate signed decision](docs/HUMAN_REVIEW.md#rehearse-the-reminder-and-a-separate-signed-decision) using a disposable local workspace and real loopback HTTP.

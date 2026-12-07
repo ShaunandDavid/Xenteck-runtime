@@ -114,3 +114,30 @@ as unconfirmed and does not retry or assume nothing happened.
 There are no bot tokens, custom text or recipients, channel credentials,
 task references, approval links, callbacks, redirects, or ledger
 connections. A synthetic acknowledgement never authorizes an action.
+
+## Rehearse the reminder and a separate signed decision
+
+From the trusted checkout, run the composition fixture with the optional
+approval and search extras:
+
+```sh
+PYTHONPATH=src uv run --locked --extra approval --extra search \
+  python -m scripts.telegram_review_rehearsal --scenario allow
+```
+
+Use **deny** to verify there is no file effect, or **lost-ack** to
+exercise an accepted reminder whose reply is missing. The fixture
+starts a loopback-only recipient and creates its own disposable workspace
+and SQLite ledger. The reminder remains fixed text and changes no
+approval, task, or file. In all three cases an independent process
+generates an ephemeral Ed25519 key and signs one exact synthetic
+proposal challenge; its private key never leaves that process.
+The broker rejects a bad signature and replay. A fresh engine over
+the same SQLite ledger observes exactly one allowed file effect or
+none for a deny. A lost acknowledgement remains unconfirmed and is
+never retried or required to make a separate review decision.
+
+This is a synthetic end-to-end exercise, not a live Telegram bot, external
+human authentication, a reusable signing service, or production Vault.
+Only closed outcome fields are printed; no identities, keys, proposals,
+task IDs, or operator-selected workspaces are accepted or exposed.

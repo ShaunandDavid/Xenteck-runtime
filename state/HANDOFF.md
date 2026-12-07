@@ -772,3 +772,7 @@ Actual offline npm CI 47873731106 passed all five jobs. Verify the separate read
 ### Verify disposable linked Git worktree
 
 The offline npm lock review passed all five hosted jobs in 47879426078. Check the new native Git witness for relative links, exact clean files, independently committed candidate, and safe early and late failure.
+
+### Verify composed synthetic Telegram review
+
+Linked Git worktree CI 47885430610 passed all five jobs. Verify the new loopback witness: acknowledged reminder without authority, signed allow exactly once, signed deny without effect, and lost acknowledgement not retried.

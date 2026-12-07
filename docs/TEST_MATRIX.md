@@ -1937,3 +1937,7 @@ and unreadable inputs. Dedicated hosted witness pending.
 ### Native Git linked candidate review
 
 Three dedicated `test_git_snapshot.py -k worktree` cases verify private relative worktree publication, isolated commit, source preservation, prepublish cleanup and postpublish readback refusal. Native local Git 2.56.1; hosted witness checks the real Git stdout separately from earlier standalone snapshots.
+
+### Loopback Telegram reminder and independent signed decision
+
+`test_telegram_review_rehearsal.py` independently launches the real composed fixture for allow, deny and lost-ack, checks one/no file effect, verifies forged and replayed proof refusal, and requires a fresh SQLite engine. It also checks input confinement and separately exercises signer refusal for changed proposal, decision and channel.

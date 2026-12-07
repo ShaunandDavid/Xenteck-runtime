@@ -1479,3 +1479,7 @@ Validate the strictly bounded flat closure first, then require independently sup
 ### Keep a linked candidate worktree inside the disposable copy
 
 Seed one empty-history primary Git snapshot, then create a fixed relative linked worktree on its own branch. Use the original selection protections, distinct review digest, private staging and atomic no-overwrite publication. Reject unsupported Git without falling back to absolute links or source-shared Git storage.
+
+### Exercise reminder transport and signing as separate trust paths
+
+Compose the existing one-use loopback reminder and exact signed decision mechanisms without feeding receipt bytes into the broker. Keep the signing key in a separate process limited to one fixed synthetic proposal. Verify final ledger events and actual workspace effect after independent engine reopen.
