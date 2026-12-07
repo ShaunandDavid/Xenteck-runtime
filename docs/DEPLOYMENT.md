@@ -296,3 +296,30 @@ runs the named enrollment-to-observation flow on a private loopback
 socket with a pinned synthetic team, project and deployment. It reports
 only a bounded status projection. It does not inspect any live deployment,
 prove application health or act on a cloud account.
+
+## Check local CLI, terminal or API startup prerequisites
+
+From the locked XenTeck environment on Linux or WSL2, select an existing
+workspace and a separate existing private state directory:
+
+```sh
+xenteck doctor --workspace /home/operator/project \
+  --db /home/operator/private-state/runtime.sqlite --surface terminal
+```
+
+Use `--surface cli` (the default), `terminal`, or `api` to check
+the relevant installed Python distributions. The workspace may instead
+be selected with `--workspace-profile ABS_FILE`. The summary identifies
+whether the named file is absent or has a SQLite header, checks state and
+sidecar ownership and permission metadata, and rejects unsafe links or
+a changed selection. The chosen state directory must be mode 0700 and
+outside the workspace; existing SQLite files and data sidecars must
+be owner-private regular files with one hard link. The doctor doesn't
+read contents from sidecars or lock directories.
+
+Exit 0 means the checks passed and you can try startup; exit 2 reports
+what to fix. It does not validate the SQLite schema, start an app,
+import the optional surface packages, scan workspaces, inspect
+credentials, perform network checks, or write state. If you're testing
+the full browser rehearsal, use the separate `host-preflight` command.
+Do not delete SQLite sidecars to make the doctor pass.

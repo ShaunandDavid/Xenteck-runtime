@@ -1838,3 +1838,10 @@ Four real Textual/Git cases exercise explicit metadata-only verification,
 one selected diff with escaped text and bounded paging, stale bytes,
 another baseline file drifting, stale in-flight result suppression,
 default absence, and unchanged Git and task state.
+
+### Read-only local startup doctor
+
+Five cases include a real CLI against absent and existing SQLite paths,
+plus stale workspace profile, SQLite sidecars and unsafe links, invalid
+header, missing optional dependency, redacted output, unchanged files,
+and concurrent file replacement refusal.

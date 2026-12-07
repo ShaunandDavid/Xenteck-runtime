@@ -724,3 +724,7 @@ Hosted 47812553161 passed all five jobs, including both real Chromium field chec
 ### Qualify exact terminal patch pages
 
 Hosted 47817584270 passed all five jobs including real Git reconciliation of the multi-file patch. The terminal cockpit can now reopen a pinned review into metadata and one selected diff page at a time. Verify four actual Textual/Git cases and their exact marker in the draft run.
+
+### Qualify the local startup doctor
+
+All five hosted jobs passed in 47821452266, including all four real terminal patch page cases. The new doctor checks local path metadata and an existing file header without opening SQLite. Require five real CLI/negative controls and the exact startup doctor marker in CI.

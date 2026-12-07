@@ -1260,3 +1260,8 @@ The opt-in terminal patch view rechecks the private exact bundle and all
 selected clean baseline files for each explicit page. It renders escaped
 text only for the chosen change and drops it on blur, reload or tab/task
 change. It exposes no approval, apply, file write, or Git mutation control.
+
+Local startup doctor checks descriptor-confined workspace and private
+state paths. For a regular existing state file it reads only the SQLite
+magic header, never records, sidecar contents, lock contents, or
+credentials. It does not connect, write, launch, or repair.

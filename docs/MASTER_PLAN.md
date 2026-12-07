@@ -724,3 +724,7 @@ Admit a closed Git diff format bound to exact patch bytes and selected clean tra
 ### Inspect exact patch reviews in the terminal
 
 Add an opt-in view for one private canonical review in the original trusted checkout. Separate changed-file metadata from explicitly requested escaped pages. Every page re-verifies its binding and cannot grant apply or review authority.
+
+### Check private local startup prerequisites
+
+Before touching runtime state, report exact workspace and SQLite path prerequisites and selected surface distribution availability. Use no network, subprocess, database connection, credential check, or repair. Treat pass as ready to attempt, not production health.

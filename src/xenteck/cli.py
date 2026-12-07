@@ -171,6 +171,9 @@ def main(argv=None):
     if argv and argv[0] == "media":
         from .media import main as media_main
         return media_main(argv[1:])
+    if argv and argv[0] == "doctor":
+        from .startup_doctor import main as doctor_main
+        return doctor_main(argv[1:])
     if argv and argv[0] == "host-preflight":
         from .host_preflight import main as host_main
         return host_main(argv[1:])
@@ -262,7 +265,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: agent-profile, bash-job, brain-fixture, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, telegram-fixture, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
+        prog="xenteck", epilog="See also: agent-profile, bash-job, brain-fixture, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, doctor, document-capture, first-run, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, telegram-fixture, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

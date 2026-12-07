@@ -799,3 +799,8 @@ not infer real-world effects or grant retry authority.
   Textual and local Git enumerate reviewed changed paths, then verify
   and page an explicitly selected escaped diff. No automatic reads,
   patch application, Git mutation, or task approval.
+
+- **Integration-tested local startup doctor:** real CLI against new and
+  existing private state paths. Checks workspace identity and optional
+  distribution metadata without SQLite connection or service startup.
+  No live database health, credential validation, or platform acceptance.

@@ -398,6 +398,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_patch_import.py -v | tee "$scratch/patch-import.log"
           grep -Fqx 'Real Git CLI verified the exact multi-file patch review and materialization without changing the source' "$scratch/patch-import.log"
+      - name: Diagnose local startup without opening the state store
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_startup_doctor.py -v | tee "$scratch/startup-doctor.log"
+          grep -Fqx 'Real startup doctor checked new and existing private SQLite paths without opening SQLite, launching a service, or writing state' "$scratch/startup-doctor.log"
       - name: Page one exact Git patch review in the terminal cockpit
         run: |
           set -euo pipefail

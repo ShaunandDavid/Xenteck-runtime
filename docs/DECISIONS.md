@@ -1392,3 +1392,10 @@ Use the original trusted local checkout and the existing canonical review
 verification. The cockpit lists changed paths only on explicit request.
 A second action re-verifies and shows a bounded escaped diff page for
 one selected path without enabling patch application or task approvals.
+
+### Check local startup without opening a runtime connection
+
+Run the doctor before creating a ledger or initializing an optional
+surface. Inspect selected path metadata and only an existing SQLite
+magic header. Separate present prerequisites from actual startup and
+keep all reports free of private paths and values.

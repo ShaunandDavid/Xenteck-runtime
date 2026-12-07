@@ -586,3 +586,6 @@ fuzzy or unsupported hunks, and produce only a private review artifact.
 
 Terminal patch review must be opt-in and read-only. Reverify every
 explicit page and discard private results after a focus or view change.
+
+The startup doctor is an offline observation, not a migration, repair,
+credential check, or approval. Do not probe live connections or mutate paths.

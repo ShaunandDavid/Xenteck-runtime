@@ -982,3 +982,7 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Verify exact multi-file patch intake in hosted CI 47817584270.
 - [x] Page explicitly selected patch reviews in the terminal without writes.
 - [ ] Verify the exact hosted terminal patch review witness.
+
+- [x] Verify exact terminal patch paging in hosted CI 47821452266.
+- [x] Add an offline local startup doctor with actionable private path checks.
+- [ ] Verify the exact startup doctor witness in hosted CI.

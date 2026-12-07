@@ -370,3 +370,7 @@ the original checkout.
 
 [Page an exact patch review in the terminal cockpit](docs/TERMINAL.md#page-one-exact-private-git-patch-review)
 with an explicit file selection and no apply or approval action.
+
+Before startup, [run the local doctor](docs/DEPLOYMENT.md#check-local-cli-terminal-or-api-startup-prerequisites)
+to check the workspace, private SQLite paths and surface dependencies
+without starting a service or creating state.
