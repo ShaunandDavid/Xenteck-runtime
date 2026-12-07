@@ -43,6 +43,48 @@ and keeps completed sibling outcomes; reconcile the original task and lease
 before retrying. This reports actual asynchronous overlap, not CPU parallelism
 or additional OS isolation.
 
+## Review a candidate before admitting tasks
+
+`workflow-intake` takes model-neutral JSON from a deterministic planner or a
+person. It does not run a planner or call a model. A candidate declares up to
+eight tasks using three simulated roles (`inspect`, `review`, `summarize`)
+and an explicit acyclic dependency list. Objectives are private advisory data
+in the local ledger. Labels appear in the operator's metadata. No candidate
+field can choose a provider, executable, tool, approval, deadline, credential,
+extension, filesystem scope or output path.
+
+Save the [synthetic example](../examples/workflow-candidate.json) in private
+storage. Review the JSON itself, then use its projected graph and review pin:
+
+```bash
+operator="$(mktemp -d)"
+graph="$(mktemp -d)"
+install -m 600 examples/workflow-candidate.json "$operator/candidate.json"
+intake=(uv run --locked xenteck workflow-intake --db "$operator/workflow.sqlite" --workspaces "$graph")
+"${intake[@]}" preview "$operator/candidate.json"
+# Set review to the exact review_sha256 from preview.
+"${intake[@]}" admit "$operator/candidate.json" --approve "$review"
+# Set workflow to the ID returned by admit. Run only an explicit ready batch.
+"${intake[@]}" run-batch "$operator/candidate.json" "$workflow" --expect "$review" --limit 2
+"${intake[@]}" run-batch "$operator/candidate.json" "$workflow" --expect "$review" --limit 2
+```
+
+Preview does not initialize SQLite or create workspaces. The review pin binds
+exact candidate bytes, the fixed simulated response set, and the selected
+graph root and SQLite destination. Admission writes the graph and creates
+one workspace per task; it does not start any tasks. Each worker call
+reopens the same reviewed candidate and uses the same persisted binding.
+Only the chosen ready tasks run. Dependency order is enforced, but there is
+no data handoff through this intake because all tasks are scope-free and
+have no artifacts. Results are simulated state changes, not real inspection.
+Use the existing exact workflow progress command to inspect the saved graph.
+
+This is a local operator action, not authenticated or single-use approval.
+Admitting the same candidate again intentionally creates a separate graph.
+The digest neither authorizes another action nor protects against someone
+who can modify the private ledger. Live planning, privileged execution and
+unattended or automatically retried runs are separate.
+
 ## Declarative extensions
 
 Pass `--extensions examples/extensions.toml` and select a catalog entry inside a node's `"skills"` array. A skill requirement must already be granted to the node; selecting one cannot add permissions. The hint is stored as optional reference text in the task. Notices for known state transitions are appended to the same durable event transaction. Config does not load executable code, invoke tools, run commands, send external messages or add connector privileges.

@@ -1638,3 +1638,16 @@ layer count before requiring the complete real Bash witness.
   malformed and over-limit responses, redaction, and the bundled peer's
   refusal of POST. Hosted fixture verification is pending. Neither
   socket contacts the provider.
+
+### Hosted Vercel fixture observation and candidate DAG intake
+
+- Hosted [47761528583](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47761528583)
+  passed all five jobs. Job 146436873039 ran all five Vercel tests,
+  including scoped literal-loopback GETs and minimized projection.
+  Metadata/browser/restart artifacts: 16034599969/16034417863/16034654921.
+- Focused candidate intake: five local cases passed, including private
+  path and closed-schema refusals, exact plan and destination drift,
+  separately reopened real SQLite batches and per-task scope isolation.
+  The independent ledger verified three fixed role responses, no tool
+  events or approvals, no early child claim and an empty post-finish batch.
+  Hosted verification of the new candidate step is pending.

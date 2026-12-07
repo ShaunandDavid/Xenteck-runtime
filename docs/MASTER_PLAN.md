@@ -664,3 +664,7 @@ Keep reusable operator selections separate from authority and record an optional
 ### Named simulated Vercel deployment inspection
 
 Add the read-only operator profile and bundled loopback fixture for one exactly scoped deployment. Preserve separate acceptance gates for live provider identity, credentials, logs, provisioning, mutations and production Vault.
+
+### Exact fixture candidate intake
+
+Use a vendor-neutral, bounded candidate DAG and an explicit operator review before creating separate scope-free fixture tasks. Keep preview, admission and execution distinct. Live providers, automatic scheduling and Vault acceptance remain separate requirements.

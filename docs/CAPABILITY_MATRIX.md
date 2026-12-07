@@ -721,3 +721,15 @@ not infer real-world effects or grant retry authority.
   result over real loopback HTTP. The selected tenant/project/deployment
   triplet must match. No provider endpoint, account credentials, active
   health probe, logs or deployment operations are integrated.
+
+### Reviewed fixture candidate intake
+
+- **Integration-tested in hosted run 47761528583:** all five jobs passed.
+  The Vercel simulation passed all five cases with real loopback, exact
+  scopes and redaction. It did not contact an actual provider.
+- **Integration-tested locally against simulated inference:** a neutral
+  candidate document can be reviewed, explicitly admitted, then run in
+  separate, finite dependency-ordered batches using SQLite. Subprocesses
+  verified distinct task workspaces and fixed role responses with no tool
+  event. Candidate text does not select providers or permissions. General
+  model-driven delegation, live planning and automatic retries remain open.

@@ -1112,3 +1112,16 @@ proxy, redirects, credentials or request body. It enforces bounded JSON;
 the adapter refuses crossed identities and applies a closed projection.
 The synthetic peer may still lie, so its result is untrusted and no
 status or profile digest grants mutation or live cloud access.
+
+### Reviewed candidate intake
+
+Candidate JSON comes from an untrusted proposer. It cannot specify a tool,
+provider, grant, output path, scheduler, extension or instruction priority.
+The private operator CLI rejects aliases, duplicate fields, unbounded data
+and dependency cycles. It binds exact bytes to the selected destination and
+fixed response policy; an empty catalog binding persists that exact choice
+on the graph. Admission and bounded worker execution are separate explicit
+actions. Tasks have no scopes; raw objectives are private advisory ledger
+data, not returned by intake metadata. This local review fingerprint is
+neither a signature nor single-use authorization. It does not replace the
+production Vault or protect an operator-modifiable ledger.

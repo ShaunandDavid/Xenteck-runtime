@@ -860,3 +860,11 @@ receipt and no-deadline-receipt witnesses. Added an enrolled Vercel
 fixture for one exact read-only deployment observation. Require
 native hosted loopback verification; no cloud credentials, external
 delivery, provisioning or provider mutations are enabled.
+
+### Reviewed candidate DAG
+
+Hosted Vercel fixture run 47761528583 passed all five jobs. X08 now has
+an exact private candidate review, explicit admission and independently
+reopened foreground SQLite batches with scope-free roles. Verify the
+required hosted witness. Live planning, broader provider and scheduling
+authority, production Vault and independent release acceptance stay open.

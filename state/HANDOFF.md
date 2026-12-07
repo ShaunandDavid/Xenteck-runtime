@@ -664,3 +664,7 @@ Hosted run 47755808000 passed all five jobs; actual offline Node package closure
 ### Verify the named Vercel fixture on hosted loopback
 
 Hosted run 47758312095 passed all five jobs with actual saved Bash recipe receipts and deadline cleanup. Exact metadata, browser and restart artifacts: 16032698567/16032852728/16032444155. A named local Vercel fixture now correlates a pinned synthetic team/project/deployment and reports only bounded state; verify both real loopback peers and retain generic OpenAPI and profile transfer checks. No provider calls were made.
+
+### Verify hosted candidate DAG intake
+
+Hosted 47761528583 passed all five jobs with the scoped Vercel loopback witness. Exact metadata/browser/restart artifacts were 16034599969/16034417863/16034654921. Candidate intake now binds exact JSON and the selected local destination, persists the DAG before any worker runs and reopens it through explicit batches. Verify the hosted fixture witness; no tools, live inference or scheduled work are enabled.

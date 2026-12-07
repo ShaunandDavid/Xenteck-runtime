@@ -1,0 +1,9 @@
+{
+  "schema": "workflow-candidate-v1",
+  "parallel": 2,
+  "tasks": [
+    {"label": "inventory", "role": "inspect", "objective": "Rehearse inventory of the sample receipt.", "after": []},
+    {"label": "review", "role": "review", "objective": "Rehearse a separate receipt review.", "after": []},
+    {"label": "report", "role": "summarize", "objective": "Rehearse recording both completed checks.", "after": ["inventory", "review"]}
+  ]
+}

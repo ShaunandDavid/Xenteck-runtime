@@ -1270,3 +1270,13 @@ Vercel fixture profile. Require a fresh profile pin for one deployment
 GET and correlate the fixture response's three synthetic identifiers.
 Return only normalized state and target. Do not equate fixture readiness
 with application reachability or use it to authorize a deployment.
+
+### Separate candidate admission from fixture execution
+
+Use a closed vendor-neutral candidate document as the planning handoff,
+not a model-generated invocation or a full-authority workflow config.
+Reuse the durable DAG, per-node workspaces and the existing catalog binding
+with no skills or notices. Keep an explicit review of bytes and destination
+separate from both preview and the deliberate foreground batch. Start with
+the built-in scope-free roles and private SQLite; no automatic scheduling,
+external provider, dynamic profile or tool capability is introduced.

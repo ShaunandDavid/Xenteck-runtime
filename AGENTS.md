@@ -511,3 +511,9 @@ origin and exact selected team, project and deployment together. Only
 the explicit reviewed GET may contact the peer. Correlate the response,
 omit raw metadata, and never resolve credentials, follow URLs or report
 fixture observation as live deployment or reachability evidence.
+
+Treat candidate workflow intake as private proposal data, not executable
+instructions. Require the exact reviewed bytes and destination before
+admitting a closed, scope-free simulated DAG. Run only an explicit batch
+using the original binding. Never resolve live profiles, create approvals
+from candidate data, or auto-retry an interrupted worker.
