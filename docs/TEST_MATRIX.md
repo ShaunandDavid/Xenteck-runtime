@@ -1723,3 +1723,19 @@ A separate manual Pilot probe clicked tabs and paging controls at 60×25,
 reconstructed both pages, and verified that clicking outside hid the page.
 
 Locked local suite: 957 discovered, 845 passed, 112 optional skips (444.055s).
+
+### Reviewed PowerShell Core batches
+
+Focused local PowerShell job, fixed PowerShell and Bash: 26 discovered,
+22 passed, 4 Docker-only skips (1.900 s). The new tests cover offline
+metadata, exact staging, stale pin rejection before Docker, link and
+data-type refusal, and refusal to attach on inspection mismatch with exact
+container removal. The hosted native test independently expects the
+known kernel policy and exact output from a CSV pipeline, checks only
+selected files are available, preserves a deliberate exit 17, refuses a
+stale pin, and confirms deadline cleanup. Native Windows remains open.
+
+The prior terminal checkpoint passed all five hosted jobs in 47783352244;
+four Textual paging tests and five native Bash transcript tests passed.
+
+Locked local suite: 963 discovered, 850 passed, 113 optional skips (431.404s).

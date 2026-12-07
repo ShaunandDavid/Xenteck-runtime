@@ -612,6 +612,14 @@ jobs:
           XENTECK_RUN_POWERSHELL_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_powershell_rehearsal.py -v | tee powershell-fixture.log
           grep -Fqx 'Real Docker PowerShell Core verified pipeline output, stop error exit, nonroot kernel policy, and cleanup' powershell-fixture.log
           rm powershell-fixture.log
+      - name: Run one exact selected PowerShell job in real Linux Docker
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_RUN_POWERSHELL_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_powershell_job.py -v | tee "$scratch/powershell-job.log"
+          grep -Fqx 'Real Docker ran one reviewed PowerShell selection and verified nonroot execution, stale refusal, deadline and cleanup' "$scratch/powershell-job.log"
       - name: Qualify read-only Python lint and formatting in real Docker
         timeout-minutes: 6
         run: |

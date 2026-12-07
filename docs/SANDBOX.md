@@ -777,3 +777,38 @@ stream, missing receipt or changed bytes cannot. Pages are escaped JSON,
 not raw terminal playback. Neither command calls Docker, attaches to a
 running job or can rerun the job. Matching bytes do not independently prove
 which invocation or writer produced a capture.
+
+### Run one reviewed PowerShell Core script
+
+`powershell-job` runs one trusted disposable `.ps1` and up to eight
+explicit `.txt`, `.json`, `.csv` or `.xml` inputs, without mounting the
+project itself. Put these files in an isolated disposable project with
+no private credentials. First check the reported paths, file digests,
+fixed invocation, and isolation contract:
+
+```sh
+xenteck powershell-job --workspace "$project" preview \
+  --script report.ps1 --input input.csv --timeout 25
+
+# After reviewing the preview and script itself, use its exact run_sha256.
+xenteck powershell-job --workspace "$project" run \
+  --script report.ps1 --input input.csv --timeout 25 --approve "$reviewed_run_sha"
+```
+
+The preview is offline and does not read a daemon or print file contents.
+The run recaptures the same selection and refuses stale bytes or a changed
+selection (exit 3) before Docker. The local daemon must already have the
+[exact Linux PowerShell fixture image](../README.md#qualify-the-bundled-powershell-core-fixture).
+There is no automatic pull, profile, interactive input, or host fallback.
+The disposable container runs PowerShell Core 7.6.10 as UID 65534 with
+networking disabled, a read-only image and selected input mount, an
+ephemeral writable `/tmp`, a 2–60 second deadline, and bounded output.
+The program reads its inputs relative to `$PSScriptRoot` or
+`/reviewed`; its current directory is `/tmp`.
+
+The command returns one escaped JSON result after a distinct recorded
+exit and verified container removal. A completed nonzero exit is preserved
+in JSON, with CLI status 1. Invalid, unavailable, or timed-out work returns
+CLI status 2 without a completion result. Output is not saved by default
+and should be treated as untrusted data. This is not source validation,
+Windows integration, a model tool, or an interactive shell.

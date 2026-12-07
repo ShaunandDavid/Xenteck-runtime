@@ -688,3 +688,7 @@ Allow a later operator process to verify a deliberately captured Bash recipe str
 ### Terminal inspection of one reviewed Bash capture
 
 Use the same exact receipt and capture verification in the opt-in terminal cockpit. Require a deliberate page action, avoid execution and stored output, and clear revealed output across focus and scope changes.
+
+### Run reviewed scripts with Linux PowerShell Core
+
+Add one operator-reviewed .ps1 and exact named text inputs on the already-pinned Linux PowerShell image. Keep scripts separate from general tool authority; verify the selected-only input staging, deadline and container removal. Interactive execution and native Windows qualification remain separate requirements.

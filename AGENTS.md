@@ -546,3 +546,8 @@ The cockpit's Bash transcript view is independent opt-in for one exact
 receipt and capture. Reverify both on each deliberate page action, escape
 the payload, clear it on scope/focus changes, and never pass it to tasks,
 models, audit storage, the web API or any execution backend.
+
+Use the operator PowerShell batch only for an explicitly reviewed trusted
+disposable .ps1 and named text inputs. Preserve the immutable Linux image,
+private staging, networkless policy, closed stdin and verified cleanup.
+There is no native Windows, agent authority, or host execution fallback.

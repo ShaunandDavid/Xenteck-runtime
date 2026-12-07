@@ -1186,3 +1186,14 @@ and only a bounded JSON-escaped plain-text page is rendered. Unfocused,
 stale or superseded results are not displayed. Other runtime surfaces do
 not receive these bytes. This does not erase a previous terminal recording
 or independently authenticate a receipt.
+
+### Reviewed Linux PowerShell batch
+
+The separately named operator CLI rechecks the workspace and exact selected
+script and input bytes against the reviewed image, policy, invocation and
+deadline before touching the local daemon. Only the read-only temporary
+selection is mounted, and the container configuration is checked before
+attach and after exit. No network, long-lived scratch, automatic image
+pull, PowerShell profiles, host fallback, or model/API tool exposure is
+introduced. Input suffixes are selection limits, not a promise about how
+trusted script code interprets those bytes. Keep outputs private.

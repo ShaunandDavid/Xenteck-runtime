@@ -688,3 +688,7 @@ Hosted 47775254655 passed five jobs and five real Railway loopback cases; metada
 ### Verify exact terminal transcript paging
 
 Hosted 47779233806 passed all five jobs and five private Bash stream verification cases against actual Docker completion; metadata, browser and restart artifacts were 16043365334, 16041038768 and 16043365317. An explicitly enabled cockpit pane now reopens bounded escaped pages from the same exact saved pair. Verify the new Textual witness and unchanged Docker transcript qualification before the next capability.
+
+### Verify the reviewed PowerShell Core batch
+
+Hosted CI 47783352244 passed all five jobs, including four Textual Bash transcript cases and five real Docker transcript cases. Metadata, browser and restart artifacts were 16043033811, 16044095401 and 16043129008. A separately reviewed PowerShell batch now stages a single trusted disposable script and named text inputs in the already-pinned Linux image. Verify both native PowerShell steps before the next capability.

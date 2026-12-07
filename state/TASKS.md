@@ -911,3 +911,14 @@ and focus changes; no live process control or retention was introduced.
 Focused local suite: 15 passed, 1 Docker-only skip. Verify the exact hosted
 Textual witness and unchanged native Docker transcript step.
 Locked local suite: 957 discovered, 845 passed, 112 optional skips (444.055s).
+
+### Run one reviewed Linux PowerShell Core batch
+
+Exact push 47783352244 passed five jobs, including all four Textual Bash
+paging and five real Docker transcript cases. Added a separate
+`powershell-job preview/run` for one trusted disposable `.ps1` and exact
+text inputs, reusing the pinned local Linux image and shared Docker
+lifecycle. Focused local tests: 22 passed, 4 Docker-only skips. Confirm
+the exact real-Docker PowerShell job and retain the older fixed qualifier;
+do not interpret either as interactive or native Windows support.
+Locked local suite: 963 discovered, 850 passed, 113 optional skips (431.404s).

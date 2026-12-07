@@ -1323,3 +1323,11 @@ Reuse the exact offline verifier instead of adding an output cache or a
 runtime endpoint. One startup selection, an explicit read per page, and
 ASCII-escaped display keep saved output distinct from live process control,
 the task ledger and general test receipt metadata.
+
+## Reuse the isolated lifecycle for reviewed PowerShell batches
+
+Leave the fixed PowerShell qualification unchanged. Share its immutable
+image enrollment, then use the common reviewed batch lifecycle and a
+distinct strict container contract for operator scripts. Limit the
+surface to exact selected text files and a fixed `-File` invocation.
+Linux PowerShell Core evidence does not qualify native Windows execution.
