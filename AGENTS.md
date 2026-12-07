@@ -602,3 +602,8 @@ One-shot PTY continuation is for the fixed disposable Bash fixture only.
 The original process retains the attachment and rechecks isolation;
 a separate client may submit one exact private continuation record
 but must not receive or control a Docker or terminal handle.
+
+The two-wheel Python dependency closure is synthetic and closed.
+Check the pinned complete wheel, manifest, lock and source bytes
+before Docker. Run pip only in the verified networkless worker, with
+no external package selectors or host installation fallback.

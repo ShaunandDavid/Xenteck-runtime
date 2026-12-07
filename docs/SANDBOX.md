@@ -599,6 +599,30 @@ The fixture changes no project or host packages, opens no registry, and takes
 no caller program, project path or wheel input. Its JSON records the observed
 child statuses and the fixed input hashes, not raw test or pip output.
 
+## Rehearse a transitive Python dependency chain
+
+```bash
+uv run --locked xenteck dependency-rehearsal --image "$local_python_digest" \
+  --fixture-project-closure
+```
+
+This separate fixed project declares one direct wheel. That wheel has
+a real pinned dependency on a second local wheel. Project metadata,
+lock bytes, both wheel archives, and all test source bytes must match
+before Docker is contacted. The original single-wheel fixture is
+unchanged.
+
+The pinned networkless worker runs pip with dependency checking
+enabled, only local binary wheels, and required hashes. A scratch
+install missing the transitive wheel must fail before populating its
+target. In a separate target both exact wheels must install; fresh
+interpreters must then identify both modules in that target, pass one
+fixed test, and report a real assertion failure for a deliberately
+changed project implementation. The report contains the three outcomes
+and input hashes, not pip logs. XenTeck also verifies exit and removal
+by exact container ID and name. There is no caller package, registry,
+source input, or host install.
+
 ## Rehearse two isolated Bash sessions at once
 
 ```bash

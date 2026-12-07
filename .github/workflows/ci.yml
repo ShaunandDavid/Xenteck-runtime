@@ -669,6 +669,9 @@ jobs:
           PYTHONPATH=src python -m unittest discover -s tests -p test_dependency_project.py -v | tee dependency-project.log
           grep -Fqx 'Real Docker dependency project observed named missing import, installed-wheel pass, assertion regression, and cleanup' dependency-project.log
           rm dependency-project.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_dependency_closure.py -v | tee dependency-closure.log
+          grep -Fqx 'Real Docker pip refused the missing transitive wheel, then installed the exact closure and verified test outcomes and cleanup' dependency-closure.log
+          rm dependency-closure.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_zipapp_rehearsal.py -v | tee python-zipapp.log
           grep -Fqx 'Real Docker built and smoke-ran a reproducible Python zipapp, refused a missing entrypoint, and verified cleanup' python-zipapp.log
           rm python-zipapp.log

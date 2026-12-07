@@ -1880,3 +1880,17 @@ copied and expired tickets, and a crossed or changed backend were
 refused. The mock daemon exercise checks the owner's second policy
 validation and separate identity/name cleanup. Dedicated real Docker
 witness pending.
+
+**Fixed terminal continuation, hosted:** exact push 47840580383 passed
+all five jobs. The sandbox ran all five dedicated cases in 1.171s
+without skips, including the actual later client, unchanged Bash
+process, and confirmed exact-ID/name cleanup.
+
+**Two-wheel Python closure:** focused regression discovered 16
+tests, with 13 passing and three Docker-only skips (1.010s).
+Actual local pip dry-run refused the missing transitive dependency
+and selected both precise local wheels for the complete closure,
+without writing an installed package. Host tests also refuse
+crossed/changed preflight bytes before Docker and reconcile
+typed outcome, exact Docker exit and name/ID absence. Real
+container install and test witness pending.

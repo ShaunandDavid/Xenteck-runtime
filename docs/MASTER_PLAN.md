@@ -740,3 +740,7 @@ Give operators a read-only SQLite observation for a small ordered set of task ID
 ### Continue one fixed Bash terminal turn from another local client
 
 Keep the verified networkless fixture and PTY owned by the original operator process. Let a later local CLI submit one fixed private continuation after a fresh pin, and recheck the same container before observing the second generated record and cleanup. Do not route general input, attach or restart operations.
+
+### Qualify an offline Python dependency chain
+
+Exercise a project that requires one direct wheel with a second exact transitive dependency. Keep the real pip resolver on the synthetic wheelhouse inside the pinned networkless worker. Observe missing dependency refusal, exact install, assertion regression, and cleanup without allowing caller packages or source.

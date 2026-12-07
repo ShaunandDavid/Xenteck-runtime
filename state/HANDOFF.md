@@ -740,3 +740,7 @@ Hosted 47829891950 passed all five jobs, including exact loopback simulated Rail
 ### Verify the one-shot Bash fixture continuation
 
 Hosted 47835298701 passed all five, including four dedicated task-handoff checks. The new Bash fixture continuation is one fixed one-use request confined to a private local directory, not a Docker handle or restartable shell. Verify the dedicated real Docker marker and preservation of previous PTY witnesses.
+
+### Verify the exact transitive Python dependency witness
+
+Hosted 47840580383 passed all five jobs and confirmed the one-shot terminal fixture in real Docker. The new fixed Python dependency closure requires two pinned wheel archives and separate missing/complete scratch targets. Verify the dedicated hosted evidence for the refusal, installation, test outcomes and exact container removal.

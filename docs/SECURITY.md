@@ -1295,3 +1295,14 @@ command text, attach to Docker, or infer an outcome from submission.
 The original owner revalidates the pinned running container and
 fixed isolation after the wait, then checks the continuation and
 cleanup. This is neither remote authentication nor generic reconnect.
+
+### Exact two-wheel dependency qualification
+
+The one built-in package chain is synthetic. Verify the closed wheel
+set, manifest, lock and test bytes before Docker inspection, and pin
+the exact isolated container configuration. Pip may search only the
+fixed scratch wheel directory with hashes, not a package index; the
+negative test deliberately withholds the leaf in a separate scratch
+target. Only reviewed source runs under the fixture. Report typed
+outcomes after exact Docker exit and removal observations; do not
+expose raw pip logs, add a package installer, or infer live authority.

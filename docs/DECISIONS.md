@@ -1427,3 +1427,15 @@ validates the same Docker identity again before sending its second
 generated record. No claim of recovery after the owner exits. Keep
 generic attach, arbitrary input, network routing, and credentials out
 of this fixture.
+
+### Prove a transitive install without broadening package inputs
+
+Extend the existing isolated Python wheel runner with one fixed
+two-package chain. The outer byte checks verify a complete explicit
+offline lock; the pip refusal deliberately exercises a missing leaf
+inside a separate scratch target. Insist that the valid target
+contains exactly the expected versions and dependency metadata and
+that fresh processes identify both actual import locations. Cover
+an assertion regression after successful install. This is fixed
+qualification, not lock generation, general resolution or a privilege
+to install dependencies in a real project.

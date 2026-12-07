@@ -200,6 +200,7 @@ The [terminal Workflows tab](docs/TERMINAL.md#inspect-saved-workflow-progress) o
 [Check one local wheel against its lock digest](docs/SANDBOX.md#check-one-explicit-local-wheel) without opening the archive or installing it.
 
 [Rehearse a dependency-bound Python test](docs/SANDBOX.md#rehearse-a-project-test-that-needs-the-wheel) with real missing-dependency and regression controls.
+[Rehearse a two-wheel dependency chain](docs/SANDBOX.md#rehearse-a-transitive-python-dependency-chain) to check offline setup, a missing transitive wheel, and a real test regression.
 
 ### Diagnose a captured CI step locally
 

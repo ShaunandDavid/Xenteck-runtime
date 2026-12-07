@@ -15,18 +15,24 @@ EXPECTED_SHA256 = "9e814e2c68652bf317a8903b50cb43af81d111019a4c0e2bba8e31999dca2
 
 
 def assemble():
+    return _assemble(PROJECT, MODULE, VERSION, SOURCE)
+
+
+def _assemble(project, module, version, source, *, requirement=""):
+    dist = f"{module}-{version}.dist-info"
     entries = {
-        f"{MODULE}/__init__.py": SOURCE,
-        f"{DIST}/METADATA": (
-            f"Metadata-Version: 2.1\nName: {PROJECT}\nVersion: {VERSION}\n"
-            "Summary: Inert local pip installation fixture\n\n"
+        f"{module}/__init__.py": source,
+        f"{dist}/METADATA": (
+            f"Metadata-Version: 2.1\nName: {project}\nVersion: {version}\n"
+            + (f"Requires-Dist: {requirement}\n" if requirement else "")
+            + "Summary: Inert local pip installation fixture\n\n"
         ).encode("ascii"),
-        f"{DIST}/WHEEL": (
+        f"{dist}/WHEEL": (
             b"Wheel-Version: 1.0\nGenerator: xenteck-wheel-fixture\n"
             b"Root-Is-Purelib: true\nTag: py3-none-any\n"
         ),
     }
-    record = f"{DIST}/RECORD"
+    record = f"{dist}/RECORD"
     lines = []
     for name, data in sorted(entries.items()):
         digest = urlsafe_b64encode(sha256(data).digest()).rstrip(b"=").decode("ascii")

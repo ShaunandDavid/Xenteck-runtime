@@ -9,7 +9,7 @@ import shutil
 import tempfile
 from uuid import uuid4
 
-from . import dependency_project
+from . import dependency_closure, dependency_project
 from .execution_receipt import socket_identity
 from .project_tests import ProjectTests
 from .sandbox import SandboxUnavailable
@@ -25,6 +25,7 @@ _MEMORY = 128 * 1024 * 1024
 _ENTRY = "/usr/local/bin/python"
 _CASES = {"good": "installed", "wrong_hash": "hash_refused", "missing": "missing_refused"}
 _PROJECT_CASE = "dependency_project"
+_CLOSURE_CASE = "dependency_closure"
 _PROJECT_OUTCOMES = {"missing": (2, "missing_dependency"), "pass": (0, "passed"),
                      "regression": (1, "assertion_failed")}
 _ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent",
@@ -138,6 +139,8 @@ else:
 
 
 def _command(case, wheel):
+    if case == _CLOSURE_CASE:
+        return dependency_closure.command(wheel, root=_ROOT, kernel=_KERNEL_CHECK)
     if case not in _CASES and case != _PROJECT_CASE:
         raise ValueError("unknown dependency fixture case")
     values = dict(ROOT=_ROOT, MODULE=MODULE, PROJECT=PROJECT, VERSION=VERSION, VALUE=VALUE,
@@ -160,7 +163,7 @@ def _create(base, name, image, args, *, purpose="offline-wheel-fixture"):
             *env, image, *args]
 
 
-def _verify(doc, identity, name, image_id, args, *, purpose="offline-wheel-fixture"):
+def _verify(doc, identity, name, image_id, args, *, purpose="offline-wheel-fixture", completed=False):
     try:
         host, cfg, state = (doc[k] for k in ("HostConfig", "Config", "State"))
         config_env = dict(item.split("=", 1) for item in cfg["Env"])
@@ -169,7 +172,9 @@ def _verify(doc, identity, name, image_id, args, *, purpose="offline-wheel-fixtu
         mounts = doc["Mounts"] or []
         limits = {(v["Name"], v["Soft"], v["Hard"]) for v in host["Ulimits"]}
         valid = (doc["Id"] == identity and doc["Image"] == image_id and doc["Name"] == "/" + name
-                 and state["Status"] == "created" and cfg["User"] == "65534:65534" and cfg["WorkingDir"] == "/"
+                 and state["Status"] == ("exited" if completed else "created")
+                 and (not completed or state.get("ExitCode") == 0)
+                 and cfg["User"] == "65534:65534" and cfg["WorkingDir"] == "/"
                  and cfg["Entrypoint"] == [_ENTRY] and cfg["Cmd"] == args and not cfg.get("OpenStdin")
                  and cfg["Labels"].get("org.xenteck.purpose") == purpose
                  and config_env.keys() <= admitted and len(config_env) == len(cfg["Env"])
@@ -202,11 +207,9 @@ async def _one(base, endpoint, socket, image, image_id, scenario, wheel):
     args = _command(scenario, wheel)
     if socket_identity(socket) != endpoint:
         raise SandboxUnavailable("local Docker endpoint changed")
-    try:
-        code, output = await _docker([], *_create(base, name, image, args))
-        identity = output.decode("ascii", errors="replace").strip()
-        if code or not _ID.fullmatch(identity):
-            raise SandboxUnavailable("could not create the fixed wheel container")
+    verified_id = None
+
+    async def inspect(identity):
         code, output = await _docker(base, "inspect", "--type=container", identity, limit=32768)
         try:
             document = json.loads(output)
@@ -214,22 +217,38 @@ async def _one(base, endpoint, socket, image, image_id, scenario, wheel):
                 raise ValueError()
         except (UnicodeError, ValueError):
             raise SandboxUnavailable("could not inspect the fixed wheel container") from None
-        _verify(document[0], identity, name, image_id, args)
+        return document[0]
+
+    try:
+        code, output = await _docker([], *_create(base, name, image, args))
+        identity = output.decode("ascii", errors="replace").strip()
+        if code or not _ID.fullmatch(identity):
+            raise SandboxUnavailable("could not create the fixed wheel container")
+        _verify(await inspect(identity), identity, name, image_id, args)
+        verified_id = identity
         if socket_identity(socket) != endpoint:
             raise SandboxUnavailable("local Docker endpoint changed")
-        code, result = await _docker(base, "start", "--attach", identity, secs=25)
-        if scenario == _PROJECT_CASE:
+        code, result = await _docker(base, "start", "--attach", identity, secs=34 if scenario == _CLOSURE_CASE else 25)
+        if scenario == _CLOSURE_CASE:
+            expected = json.dumps(dependency_closure.OUTCOMES, sort_keys=True)
+        elif scenario == _PROJECT_CASE:
             expected = json.dumps(_PROJECT_OUTCOMES, sort_keys=True)
         else:
             expected = _CASES[scenario]
         if code or result.strip() != expected.encode("ascii"):
             stages = {b"failure:isolation", b"failure:clean-input", b"failure:pip-outcome",
                       b"failure:installed-evidence", b"failure:refusal-evidence", b"failure:project-missing",
-                      b"failure:project-pass", b"failure:project-regression"}
+                      b"failure:project-pass", b"failure:project-regression",
+                      b"failure:closure-input", b"failure:closure-missing", b"failure:closure-install",
+                      b"failure:closure-tests"}
             observed = result.strip()
             stage = f" ({observed.decode('ascii')})" if observed in stages else ""
             raise SandboxUnavailable(f"fixed wheel case did not complete: {scenario}{stage}")
-        if scenario == _PROJECT_CASE:
+        if scenario == _CLOSURE_CASE:
+            if socket_identity(socket) != endpoint:
+                raise SandboxUnavailable("local Docker endpoint changed")
+            _verify(await inspect(identity), identity, name, image_id, args, completed=True)
+        if scenario in {_PROJECT_CASE, _CLOSURE_CASE}:
             return {"tests": {mode: {"exit_code": status, "outcome": outcome}
                               for mode, (status, outcome) in json.loads(result).items()},
                     "container_removed": True}
@@ -237,17 +256,27 @@ async def _one(base, endpoint, socket, image, image_id, scenario, wheel):
     finally:
         if socket_identity(socket) != endpoint:
             raise SandboxUnavailable("cannot verify cleanup after local Docker endpoint changed")
-        await _docker(base, "rm", "-f", name)
-        code, remaining = await _docker(base, "ps", "-aq", "--filter", f"name=^/{name}$")
-        if code or remaining.strip():
-            raise SandboxUnavailable("fixed wheel container cleanup could not be verified")
+        if scenario != _CLOSURE_CASE or verified_id is not None:
+            await _docker(base, "rm", "-f", verified_id if scenario == _CLOSURE_CASE else name)
+        filters = [f"name=^/{name}$"]
+        if scenario == _CLOSURE_CASE and verified_id is not None:
+            filters.append(f"id={verified_id}")
+        for query in filters:
+            code, remaining = await _docker(base, "ps", "-aq", "--filter", query)
+            if code or remaining.strip():
+                raise SandboxUnavailable("fixed wheel container cleanup could not be verified")
 
 
-async def qualify(image, executable, *, socket=_SOCKET, project_test=False):
+async def qualify(image, executable, *, socket=_SOCKET, project_test=False, project_closure=False):
+    if project_test and project_closure:
+        raise ValueError("select only one fixed dependency project fixture")
     wheel = checked_wheel()  # Refuse drift before even looking at Docker.
     if not _IMAGE.fullmatch(image) or not Path(executable).is_absolute() or socket != _SOCKET:
         raise ValueError("use the local Docker socket and a preloaded digest-pinned Python image")
     evidence = dependency_project.preflight(wheel) if project_test else None
+    if project_closure:
+        wheel = dependency_closure.configured(wheel)
+        evidence = dependency_closure.preflight(wheel)
     endpoint = socket_identity(socket)
     with tempfile.TemporaryDirectory(prefix="xt-offline-pip-config-") as empty:
         base = [executable, "--config", empty, "--host=unix://" + socket]
@@ -255,6 +284,10 @@ async def qualify(image, executable, *, socket=_SOCKET, project_test=False):
         image_id = result.decode("ascii", errors="replace").strip()
         if code or not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
             raise SandboxUnavailable("selected Python image is not preloaded locally")
+        if project_closure:
+            return {"status": "offline_transitive_dependency_project_fixture", "verified_fixture": evidence,
+                    **await _one(base, endpoint, socket, image, image_id, _CLOSURE_CASE, wheel),
+                    "project_install_enabled": False}
         if project_test:
             return {"status": "offline_dependency_project_fixture", "verified_fixture": evidence,
                     **await _one(base, endpoint, socket, image, image_id, _PROJECT_CASE, wheel),
@@ -269,14 +302,18 @@ async def qualify(image, executable, *, socket=_SOCKET, project_test=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="xenteck dependency-rehearsal", description=__doc__)
     parser.add_argument("--image", required=True, help="Locally preloaded digest-pinned Python image")
-    parser.add_argument("--fixture-project-test", action="store_true",
-                        help="Run the fixed dependency-bound test and both controls")
+    cases = parser.add_mutually_exclusive_group()
+    cases.add_argument("--fixture-project-test", action="store_true",
+                       help="Run the fixed dependency-bound test and both controls")
+    cases.add_argument("--fixture-project-closure", action="store_true",
+                       help="Run the fixed two-wheel transitive closure with failure controls")
     args = parser.parse_args(argv)
     docker = shutil.which("docker")
     if not docker:
         parser.exit(2, "Local Docker is required. There is no host install fallback.\n")
     try:
-        report = asyncio.run(qualify(args.image, docker, project_test=args.fixture_project_test))
+        report = asyncio.run(qualify(args.image, docker, project_test=args.fixture_project_test,
+                                     project_closure=args.fixture_project_closure))
     except SandboxUnavailable as exc:
         parser.exit(2, f"{exc}\n")
     except (OSError, ValueError, TimeoutError):

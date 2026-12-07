@@ -998,3 +998,7 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Verify the exact hosted private task handoff witness in CI 47835298701.
 - [x] Resume a second fixed Bash record through a separate private local client.
 - [ ] Verify the fixed PTY continuation and exact cleanup on the hosted real backend.
+
+- [x] Verify fixed PTY continuation and cleanup with real Docker in CI 47840580383.
+- [x] Add a closed two-wheel Python dependency and test qualification.
+- [ ] Verify the exact hosted two-wheel install, missing leaf and test regression witness.
