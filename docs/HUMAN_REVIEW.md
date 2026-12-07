@@ -32,13 +32,13 @@ to run the full synthetic flow.
 
 The in-memory implementation suppresses duplicates within the instance
 only. For restart and race tests, the opt-in
-`DurableFixtureReviewNotices` uses one private SQLite ledger for both an
+`DurableFixtureReviewNotices` uses one private SQLite or PostgreSQL ledger for both an
 outbox pin and a synthetic receipt. Trusted fixture code explicitly
 calls `enqueue(task, operation)`, then `deliver(task, operation)` for
 the same enrolled workspace and channel. There is no polling, fan-out,
 or auto-delivery. A new process can reopen the original fixture and
-deliver the same pin. The SQLite write lock serializes the final
-revision/deadline check and receipt update against both competing
+deliver the same pin. The SQLite write lock or PostgreSQL ledger transaction lock serializes
+the final revision/deadline check and receipt update against both competing
 deliveries and task/approval changes. Stale or ambiguous selections are
 refused, and retry after a failed transaction keeps the original pin.
 
@@ -46,9 +46,11 @@ The fixture retains at most 32 records per enrolled workspace/channel
 with no automatic deletion or re-pinning. The private ledger holds
 correlation metadata. `messages()` returns only fixed-text synthetic
 history, not current pending state or proof that a person was notified.
-The durable path is SQLite-only and is not wired to CLI, MCP, task
-dispatch, or Telegram. It does not imply exactly-once network delivery
-or live identity. Production storage, retention, enrollment, retry and
+The PostgreSQL path uses the same closed enrollment and exact pending
+operation checks. Its additive v8 migration creates only the fixture
+outbox and does not rewrite tasks, approvals or decisions. Neither path
+is wired to CLI, MCP, task dispatch, or Telegram. A synthetic receipt
+does not imply exactly-once network delivery or live identity. Production storage, retention, enrollment, retry and
 delivery remain separate work.
 
 ### Find pending tasks without opening their proposal

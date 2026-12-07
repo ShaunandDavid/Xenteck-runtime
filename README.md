@@ -269,8 +269,8 @@ review query. Leaving the tab or refreshing clears its result.
 This view never opens a proposal or grants an approval.
 
 The [human-review fixture](docs/HUMAN_REVIEW.md) also rehearses a
-durable SQLite reminder: two local processes can retry one queued
-notice without duplicating its synthetic receipt. It sends nothing
+durable SQLite or PostgreSQL reminder: two local processes can retry
+one queued notice without duplicating its synthetic receipt. It sends nothing
 to Telegram or MCP and never replaces a signed decision.
 
 ### Capture a local documentation page as inert text

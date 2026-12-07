@@ -1476,3 +1476,12 @@ Require two real native cases: a Textual selection reads only the exact
 workspace through observed read-only mode without a decision, and a
 direct write inside that observation is rejected by PostgreSQL. Retain
 the existing workflow handoff and standalone pending-review suites.
+
+### PostgreSQL durable simulated review notices
+
+Require native proof of additive v7 migration, unmodified pending task
+and approval, independent process restart and competing delivery with
+one redacted receipt, stale/expired and crossed-scope refusal, and
+rollback/retry through an actual rejected database receipt write.
+The signed decision is still separately required. Retain all SQLite
+notice scenarios and earlier native ledger migration/recovery suites.

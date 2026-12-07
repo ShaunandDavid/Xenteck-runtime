@@ -11,8 +11,9 @@ from .inbox import INBOX_SCHEMA
 from .workflow_schema import WORKFLOW_EXTENSION_SCHEMA, WORKFLOW_SCHEMA
 from .state import JOB_HISTORY_INDEX, MEMORY_NAMESPACE_SQL
 from .recurrence_schema import RECURRENCE_SCHEMA
+from .review_notice_schema import FIXTURE_REVIEW_NOTICE_SCHEMA
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 MIGRATIONS = {
     1: """
     CREATE TABLE task(
@@ -44,6 +45,7 @@ MIGRATIONS = {
     5: WORKFLOW_EXTENSION_SCHEMA,
     6: RECURRENCE_SCHEMA,
     7: HISTORY_INDEX + ";" + JOB_HISTORY_INDEX,
+    8: FIXTURE_REVIEW_NOTICE_SCHEMA,
 }
 
 

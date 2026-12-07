@@ -738,3 +738,11 @@ Git baseline in Docker with stale approval refusal and isolated regression.
 Add PostgreSQL parity for the opt-in Pending review panel using the bound
 read-only socket client and the existing minimal disclosure contract.
 Require actual native Textual read-only and server refusal evidence.
+
+### Qualify restart-safe simulated review reminders on PostgreSQL
+
+Exact push 47720884081 passed all five jobs and both native terminal
+pending-review cases. Add PostgreSQL parity for the closed reminder
+outbox using an additive v8 migration. Preserve pending task state,
+retry a failed synthetic receipt without duplicating it, and verify
+the later explicit signed decision independently. No live channel.

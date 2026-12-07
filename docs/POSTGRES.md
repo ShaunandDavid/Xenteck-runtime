@@ -14,6 +14,12 @@ The migration account needs schema creation rights. Keep credentials in a privat
 
 Testing: the PostgreSQL CI job starts a temporary socket-only server, covers migration/reopen, approval recovery, concurrent claims and exclusion of a second worker. Ordinary local tests skip that job unless `XENTECK_RUN_POSTGRES_TESTS=1` is set.
 
+The additive v8 schema adds a private table for the [simulated review
+reminder](HUMAN_REVIEW.md#private-fixture-reminders). It does not rewrite
+existing tasks, approvals, audit events, worker leases or memory. Use
+the explicit migration command on a backed-up test store. No notification
+transport, agent route or external account is enabled by the migration.
+
 ## Optional vector memory
 
 With pgvector available on the disposable local server, use `xenteck --postgres vector-init` under the migration account. The extension must be in the `xenteck_runtime` schema. Use `remember` to create a note, then `vector-attach SCOPE MEMORY_ID PROFILE '[1,0]'` and `vector-recall SCOPE PROFILE '[1,0]'` with the same backend flags. Synthetic vectors test similarity without a model. Retrieval is scoped by workspace identity, memory scope, profile and dimensionality, excludes expired entries, and returns provenance. Deleting the memory deletes its embedding. Embedding generation, semantic context injection and ANN indexing are not enabled.

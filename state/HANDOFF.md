@@ -604,3 +604,7 @@ Exact push 47715573304 passed all five jobs, including real pinned Compose layer
 ### Local PostgreSQL pending review in the terminal
 
 Exact push 47717992995 passed all five jobs and the dirty baseline real Git and isolated Docker test controls. Exact metadata/browser/restart artifacts: 16016019843/16016252561/16016826634. Added an explicit PostgreSQL Pending review pane and a shared server-verified read-only endpoint; local SQLite/endpoint controls passed. Require native hosted Textual read and server write-refusal witnesses.
+
+### PostgreSQL durable review reminder fixture
+
+Exact push 47720884081 passed all five jobs and both native terminal pending review witnesses. Exact metadata/browser/restart artifacts: 16018142301/16017716548/16018057092. Added the v8 notice table and native parity fixtures for process retry, duplicate delivery, rollback and upgrade. SQLite tests passed locally; verify actual native PostgreSQL and retained signed authorization behavior in CI.

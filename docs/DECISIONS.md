@@ -1140,3 +1140,11 @@ workflow handoff and pending review, with separate schema-qualified
 queries. Keep the pending cockpit opt-in and require deliberate reads.
 Changing selection or navigation clears the result rather than silently
 refreshing or keeping private metadata visible.
+
+### Store the simulated outbox beside the exact PostgreSQL authorization record
+
+Use one additive migration and the ledger's existing transaction lock.
+Pending operation revalidation and the synthetic receipt commit share
+that transaction. Do not retain credentials, synthetic signing keys,
+message bodies or actions in the outbox. Keep delivery and authorization
+as different records.

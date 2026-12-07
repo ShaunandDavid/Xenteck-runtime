@@ -604,3 +604,7 @@ Let the operator stage selected committed text for testing without consulting st
 ### Pending review metadata in PostgreSQL terminal sessions
 
 Use the same pinned local Unix-socket and server-enforced read-only transaction for workflow handoff and explicit pending review projections. Keep authorization, proposals, execution and connected channels separate.
+
+### Durable simulated review notices on PostgreSQL
+
+Reuse closed synthetic enrollment and ledger transaction pinning for a PostgreSQL fixture outbox. Require upgrade from v7, durable retry, scoped redaction and continued independent signed approval. No live transport or production enrollment.

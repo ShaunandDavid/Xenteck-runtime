@@ -121,13 +121,23 @@ class FixtureReviewNotices:
         return {"status": "delivered_to_fixture", "authorizes": False}
 
 
+def _fixture_ledger(ledger):
+    if type(ledger) is Ledger:
+        return True
+    try:
+        from .postgres import PostgresLedger
+    except ImportError:
+        return False
+    return type(ledger) is PostgresLedger
+
+
 class DurableFixtureReviewNotices:
-    """One closed SQLite outbox and sink; never used by runtime dispatch."""
+    """One closed database outbox and sink; never used by runtime dispatch."""
 
     def __init__(self, review, *, channel, workspace):
-        if (type(review) is not HumanReview or type(review._ledger) is not Ledger
+        if (type(review) is not HumanReview or not _fixture_ledger(review._ledger)
                 or type(channel) is not str or channel not in _CHANNELS):
-            raise ValueError("durable review reminders require the closed SQLite fixture")
+            raise ValueError("durable review reminders require a closed SQLite or PostgreSQL fixture")
         self._review, self._ledger = review, review._ledger
         self._channel, self._workspace = channel, workspace
         self._check_binding()
@@ -186,8 +196,8 @@ class DurableFixtureReviewNotices:
                 status = "already_delivered_in_fixture" if stored["delivered"] else "already_queued_in_fixture"
             else:
                 count = db.execute("""
-                    SELECT count(*) FROM fixture_review_notice WHERE workspace=? AND channel=?
-                """, key[:2]).fetchone()[0]
+                    SELECT count(*) AS total FROM fixture_review_notice WHERE workspace=? AND channel=?
+                """, key[:2]).fetchone()["total"]
                 if count >= _CAPACITY:
                     raise NoticeUnavailable("synthetic review outbox is full")
                 db.execute("""

@@ -5,6 +5,7 @@ import sqlite3
 from time import time
 from uuid import uuid4
 
+from .review_notice_schema import FIXTURE_REVIEW_NOTICE_SCHEMA
 from .skill_context import EVENT as SKILL_EVENT, PROFILE as SKILL_PROFILE, payload_for as skill_payload
 
 TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
@@ -50,13 +51,8 @@ class Ledger:
             CREATE TABLE IF NOT EXISTS approval(
               task_id TEXT NOT NULL REFERENCES task(id), operation TEXT NOT NULL, expires REAL NOT NULL,
               actor TEXT, decision TEXT, consumed INT NOT NULL DEFAULT 0, PRIMARY KEY(task_id, operation));
-            CREATE TABLE IF NOT EXISTS fixture_review_notice(
-              workspace TEXT NOT NULL, channel TEXT NOT NULL CHECK(channel IN ('telegram','mcp-brain')),
-              task_id TEXT NOT NULL, operation TEXT NOT NULL, revision INT NOT NULL, deadline REAL NOT NULL,
-              delivered INT NOT NULL DEFAULT 0 CHECK(delivered IN (0,1)),
-              PRIMARY KEY(workspace,channel,task_id,operation),
-              FOREIGN KEY(task_id,operation) REFERENCES approval(task_id,operation));
             """)
+            db.executescript(FIXTURE_REVIEW_NOTICE_SCHEMA)
             db.execute(HISTORY_INDEX)
 
     def connect(self):

@@ -307,7 +307,7 @@ installation.
   finite and opt-in, not a scheduler or model-selected team. Native
   PostgreSQL evidence pending on the exact hosted run.
 
-- **Fixture-tested durable synthetic review reminders (SQLite only):**
+- **Fixture-tested durable synthetic review reminders (SQLite evidence):**
   stage and deliver one exact enrolled pending pin across independent
   processes. Verify idempotence, expiry/revision/ambiguity refusal,
   transactional retry, bounded capacity, fixed-text-only receipt and
@@ -584,3 +584,11 @@ Pending review tab accepts an existing local socket and projects only
 workspace-bound waiting metadata after an explicit Inspect. SQLite
 and PostgreSQL use the same narrow report; no proposal or action is
 available. Timeout, query refusal and navigation discard the result.
+
+### Durable synthetic review reminders on PostgreSQL
+
+**Implemented; native database verification required.** Additive v8
+schema enables the same workspace-bound synthetic receipt behavior on
+PostgreSQL as SQLite. Separate local fixture processes retry against one
+durable ledger. No actual Telegram or MCP delivery, polling, fan-out,
+user-presence proof or production authority.

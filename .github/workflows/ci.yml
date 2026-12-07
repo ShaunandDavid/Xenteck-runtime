@@ -485,7 +485,16 @@ jobs:
           uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres_recurrence.py -v | tee pg-recurrence.log
           grep -Fqx 'Live PostgreSQL v5 migrated; two clients enqueued one slot and a separate worker verified it' pg-recurrence.log
           rm pg-recurrence.log
-      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_human_review.py -v
+      - name: Verify restart-safe simulated approval reminders on both databases
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_human_review.py -v | tee "$scratch/review-notice.log"
+          grep -Fqx 'Independent SQLite fixture processes recovered one redacted notice and still required signed review' "$scratch/review-notice.log"
+          grep -Fqx 'Independent PostgreSQL fixture processes recovered one redacted notice and still required signed review' "$scratch/review-notice.log"
+          grep -Fqx 'Native PostgreSQL v7 upgraded without changing the exact pending task or granting approval' "$scratch/review-notice.log"
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_pending_review.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_workflow.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_extension_profiles.py -v

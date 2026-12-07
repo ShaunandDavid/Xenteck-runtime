@@ -458,3 +458,7 @@ from the materialization digest.
 In PostgreSQL Pending review, bind the exact original workspace and
 Unix socket, and read only the allowed metadata inside a server-enforced
 read-only transaction. Keep review or execution controls separate.
+
+Keep the PostgreSQL review reminder synthetic and explicitly invoked.
+An outbox pin or delivered receipt is never a signed decision, a live
+notification or permission to execute a tool.

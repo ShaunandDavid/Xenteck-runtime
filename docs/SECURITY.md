@@ -973,3 +973,12 @@ Verify the current schema and server-enforced read-only transaction
 before issuing one narrow qualified query. Return no prompts, operation
 arguments, actor, proof or challenge. Neither observing a row nor showing
 it grants a decision or permission to resume.
+
+### Durable PostgreSQL review reminder fixture
+
+Schema v8 adds only the same closed notice table used by SQLite. Exact
+workspace, recipient, task, operation, revision and deadline are checked
+inside the existing ledger transaction before queueing or recording
+a receipt. Only an existing synthetic enrollment can use it. Neither
+enqueue, retry nor delivery creates a challenge or records an approval.
+No real Telegram, MCP, transport or credentials are configured.

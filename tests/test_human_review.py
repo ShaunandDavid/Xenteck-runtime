@@ -270,19 +270,7 @@ class ReviewScenarios:
         self.assertEqual(sum(e["kind"] == "approval" for e in self.ledger.events(self.task)), 1)
 
 
-@unittest.skipIf(Ed25519PrivateKey is None, "requires approval extra")
-class SQLiteReview(ReviewScenarios, unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        root = Path(temp.name)
-        self.ledger = Ledger(root / "status.sqlite")
-        (root / "work").mkdir()
-        self.workspace = Workspace(root / "work")
-
-    def reopen(self):
-        return Ledger(self.ledger.path)
-
+class DurableNoticeScenarios:
     def durable(self, *, channel="telegram", workspace=None, review=None):
         return DurableFixtureReviewNotices(
             review or self.review, channel=channel, workspace=workspace or self.identity
@@ -291,7 +279,8 @@ class SQLiteReview(ReviewScenarios, unittest.IsolatedAsyncioTestCase):
     async def test_durable_notice_survives_process_exit_and_deduplicates_concurrent_delivery(self):
         await self.pending(protected=True)
         pending_before = self.ledger.get(self.task), self.ledger.events(self.task)
-        request = json.dumps([self.ledger.path, self.identity, self.task, self.operation,
+        dsn_or_path = self.ledger.path if self.notice_backend == "sqlite" else self.dsn
+        request = json.dumps([self.notice_backend, dsn_or_path, self.identity, self.task, self.operation,
                               self.enrollment[0].verification_key.hex()])
         child = """
 import json, sys
@@ -299,8 +288,13 @@ from dataclasses import asdict
 from xenteck.human_review import Enrollment, HumanReview
 from xenteck.ledger import Ledger
 from xenteck.review_notice import DurableFixtureReviewNotices
-path, workspace, task, operation, public_key = json.loads(sys.stdin.readline())
-review = HumanReview(Ledger(path), [
+backend, path, workspace, task, operation, public_key = json.loads(sys.stdin.readline())
+if backend == "postgres":
+    from xenteck.postgres import PostgresLedger
+    ledger = PostgresLedger(path)
+else:
+    ledger = Ledger(path)
+review = HumanReview(ledger, [
     Enrollment("telegram", "fixture-local-user", workspace, bytes.fromhex(public_key))
 ])
 port = DurableFixtureReviewNotices(review, workspace=workspace, channel="telegram")
@@ -356,7 +350,10 @@ print(json.dumps(result))
         self.review.submit(self.brain.principal, challenge.nonce, "allow", self.brain.sign(challenge, "allow"))
         self.assertEqual((await once(self.queue, self.engine))["outcome"], "DONE")
         self.assertEqual((self.workspace.root / "change.txt").read_text(), "reviewed")
-        print("Independent SQLite fixture processes recovered one redacted notice and still required signed review")
+        if self.notice_backend == "sqlite":
+            print("Independent SQLite fixture processes recovered one redacted notice and still required signed review")
+        else:
+            print("Independent PostgreSQL fixture processes recovered one redacted notice and still required signed review")
 
     async def test_durable_notice_refuses_unqueued_crossed_ambiguous_and_decided(self):
         await self.pending(protected=True)
@@ -400,6 +397,20 @@ print(json.dumps(result))
         self.assertEqual(self.durable(channel="mcp-brain").messages(), ())
         self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
 
+@unittest.skipIf(Ed25519PrivateKey is None, "requires approval extra")
+class SQLiteReview(ReviewScenarios, DurableNoticeScenarios, unittest.IsolatedAsyncioTestCase):
+    notice_backend = "sqlite"
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.ledger = Ledger(root / "status.sqlite")
+        (root / "work").mkdir()
+        self.workspace = Workspace(root / "work")
+
+    def reopen(self):
+        return Ledger(self.ledger.path)
+
     async def test_durable_notice_retry_keeps_a_committed_intent_and_capacity(self):
         await self.pending(protected=True)
         port = self.durable()
@@ -429,7 +440,8 @@ print(json.dumps(result))
 
 @unittest.skipUnless(Ed25519PrivateKey and os.environ.get("XENTECK_RUN_POSTGRES_TESTS") == "1",
                      "requires live PostgreSQL fixture and approval extra")
-class PostgresReview(ReviewScenarios, unittest.IsolatedAsyncioTestCase):
+class PostgresReview(ReviewScenarios, DurableNoticeScenarios, unittest.IsolatedAsyncioTestCase):
+    notice_backend = "postgres"
     @classmethod
     def setUpClass(cls):
         import pgserver
@@ -449,3 +461,66 @@ class PostgresReview(ReviewScenarios, unittest.IsolatedAsyncioTestCase):
     def reopen(self):
         from xenteck.postgres import PostgresLedger
         return PostgresLedger(self.dsn)
+
+    async def test_failed_native_receipt_write_rolls_back_and_same_pin_can_retry(self):
+        from psycopg.errors import CheckViolation
+
+        await self.pending(protected=True)
+        port = self.durable()
+        port.enqueue(self.task, self.operation)
+        # Apply a test-only constraint that rejects the future receipt. It
+        # doesn't revalidate earlier delivery rows in this synthetic database.
+        with self.ledger.transaction() as db:
+            db.execute("ALTER TABLE fixture_review_notice ADD CONSTRAINT fixture_force_retry "
+                       "CHECK (delivered=0) NOT VALID")
+        try:
+            with self.assertRaises(CheckViolation):
+                port.deliver(self.task, self.operation)
+            self.assertEqual(port.messages(), ())
+            self.assertEqual(self.ledger.decision(self.task, self.operation), "pending")
+            self.assertEqual(port.enqueue(self.task, self.operation)["status"], "already_queued_in_fixture")
+        finally:
+            with self.ledger.transaction() as db:
+                db.execute("ALTER TABLE fixture_review_notice DROP CONSTRAINT fixture_force_retry")
+        self.assertEqual(port.deliver(self.task, self.operation)["status"], "delivered_to_fixture")
+        self.assertEqual(len(port.messages()), 1)
+
+    async def test_real_v7_upgrade_preserves_existing_waiting_task_and_decisions(self):
+        import pgserver
+        import psycopg
+        from xenteck.postgres import MIGRATIONS, PostgresLedger
+        root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="xt-remind-v7-")))
+        server = pgserver.get_server(root / "db", cleanup_mode="stop")
+        self.addCleanup(server.cleanup)
+        dsn = server.get_uri(database="postgres")
+        key, operation = "a" * 32, "b" * 64
+        workspace = self.workspace.identity()
+        with psycopg.connect(dsn) as db:
+            db.execute("CREATE SCHEMA xenteck_runtime")
+            db.execute("SET search_path TO xenteck_runtime,pg_catalog")
+            db.execute("CREATE TABLE schema_version(singleton INTEGER PRIMARY KEY,version INTEGER NOT NULL)")
+            db.execute("INSERT INTO schema_version VALUES(1,7)")
+            for migration in range(1, 8):
+                db.execute(MIGRATIONS[migration])
+            db.execute("""INSERT INTO task(id,state,profile,max_turns,revision,prompt,workspace,scopes,created)
+                          VALUES(%s,'WAITING_APPROVAL','fixture',8,3,'private prior prompt',%s,'[]',0)""",
+                       (key, workspace))
+            db.execute("INSERT INTO event(task_id,seq,kind,payload,created) VALUES(%s,1,'state','{}',0)", (key,))
+            db.execute("INSERT INTO approval(task_id,operation,expires) VALUES(%s,%s,%s)",
+                       (key, operation, time.time() + 900))
+            self.assertIsNone(db.execute("SELECT to_regclass('xenteck_runtime.fixture_review_notice')").fetchone()[0])
+        with self.assertRaisesRegex(ValueError, "migration"):
+            PostgresLedger(dsn)
+        PostgresLedger(dsn, migrate=True)
+        PostgresLedger(dsn, migrate=True)
+        current = PostgresLedger(dsn)
+        member = FixtureReviewAdapter("telegram", "fixture-local-user", Ed25519PrivateKey.generate())
+        review = HumanReview(current, [member.enrollment(workspace)])
+        port = DurableFixtureReviewNotices(review, channel="telegram", workspace=workspace)
+        original = current.get(key), current.events(key)
+        self.assertEqual(original[0]["revision"], 3)
+        self.assertEqual(port.enqueue(key, operation)["status"], "queued_in_fixture")
+        self.assertEqual(port.deliver(key, operation)["status"], "delivered_to_fixture")
+        self.assertEqual(current.decision(key, operation), "pending")
+        self.assertEqual((current.get(key), current.events(key)), original)
+        print("Native PostgreSQL v7 upgraded without changing the exact pending task or granting approval")
