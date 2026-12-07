@@ -1929,3 +1929,7 @@ and unreadable inputs. Dedicated hosted witness pending.
 ### Native npm fixture test matrix
 
 `test_npm_rehearsal.py` verifies lock and transitive package SRI, byte drift refusal before backend access, altered isolation refusal, missing or inconsistent outcome refusal and separately invoked CLI preflight. The Docker-only case requires all three actual npm results: missing leaf, wrong SRI and exact install/import with scripts disabled and cleanup. Host development used Node 24.22.3 / npm 11.19.1 on generated disposable data; this is not sandbox evidence.
+
+### Offline npm lock operator review
+
+`test_npm_lock_review.py` covers independent CLI inspection and pinned reopening, actual artifact hashes and metadata, no file changes, stale controls before archive IO, stale changes during verification, malformed references/graphs, links, shared files and script-bearing archives. A separate local witness generated a compatible one-package lock with installed npm in a disposable synthetic directory. The isolated npm installer remains a separate hosted fixture.

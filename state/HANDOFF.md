@@ -764,3 +764,7 @@ Terminal literal pages passed all five jobs in 47862351247. The new read-only Ba
 ### Verify native npm lock controls
 
 The terminal Bash preview passed all five hosted jobs in 47868442586. Verify real isolated npm missing-archive, integrity and exact-install outcomes on the new synthetic lock checkpoint; do not count local host development as Docker acceptance.
+
+### Verify offline npm lock review
+
+Actual offline npm CI 47873731106 passed all five jobs. Verify the separate read-only CLI workflow: exact declarations, verified private artifact identity, stale and unsupported controls, no install.

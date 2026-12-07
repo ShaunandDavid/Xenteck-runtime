@@ -764,3 +764,7 @@ Use independently pinned recipe bytes and the current reviewed file metadata to 
 ### Native npm lock qualification
 
 Exercise real offline package installation inside pinned isolation on a fixed reviewed synthetic transitive lock. Separate missing and wrong-integrity controls, verify imports and cleanup, and keep arbitrary package work outside this fixture.
+
+### Review bounded local npm locks without installing
+
+Separate declarations from optional archive verification after exact metadata pins. Restrict the review to a small flat local closure and script-free in-memory archive metadata, leave input bytes untouched, and give neither package installation nor execution authority.

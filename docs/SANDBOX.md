@@ -905,3 +905,29 @@ versions. Benign failing postinstall hooks prove scripts did not run in
 the complete case. Only fixed status markers are returned, and each
 container's removal is verified. No project files, registry, config,
 generic installer or host fallback are accepted.
+
+## Review a local npm lock without installing
+
+```sh
+xenteck npm-lock-review --workspace "$project"
+xenteck npm-lock-review --workspace "$project" --archives "$private_archives" \
+  --expect-manifest "$MANIFEST_SHA256" --expect-lock "$LOCK_SHA256"
+```
+
+The first command prints the exact metadata digests and a dependency
+summary, labeled **declarations only**. The second checks both metadata
+pins before opening any archive from the separately selected private
+folder. It verifies canonical SHA-512 integrity, plus the actual package
+name, version, dependency declarations and script-free bounded source
+shape inside each archive. It reports digests and sizes, not source text
+or private locations. Replace neither a stale lock nor an archive
+automatically.
+
+Supported inputs are a minimal `package.json` (name, version and
+dependencies), a matching v3 lock with at most eight flat unscoped package
+entries, exact transitive versions, and canonical `file:archives/NAME.tgz`
+or `file:archives/NAME-VERSION.tgz` references. The selected private folder
+provides those basenames; no path from metadata is followed. Registry,
+nested, cyclic, optional, script-enabled, or otherwise unsupported inputs
+are refused. This is a read-only subset, not a general npm lock validator,
+security certification, install plan, package manager, or authorization.

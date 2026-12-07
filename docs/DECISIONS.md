@@ -1471,3 +1471,7 @@ Reuse the existing Bash review computation and composite digest from one explici
 ### Exercise the package manager rather than hand-assemble node_modules
 
 The existing offline Node runner stages reviewed archive contents without npm. Add a separate fixed native npm qualification with a single direct local archive and a hash-locked transitive leaf. Compare missing and integrity-refused negative cases with the complete closure on fresh scratch. Preserve the existing reviewed project path; do not accept arbitrary package metadata or activate scripts.
+
+### Separate lock metadata review from package installation
+
+Validate the strictly bounded flat closure first, then require independently supplied metadata pins before reading a separately selected private archive directory. Reuse the existing read-only script-free archive decoder. Return declarations or verified archive metadata, never an install command or authority.

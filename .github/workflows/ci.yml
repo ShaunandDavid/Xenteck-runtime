@@ -345,6 +345,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_tui_literal_source.py -v | tee "$scratch/tui-literal-source.log"
           grep -Fqx 'Real Textual paged exact repeated literal sites, opened only the chosen pinned line, and cleared it on leaving Source' "$scratch/tui-literal-source.log"
+      - name: Reopen and verify an exact local npm lock without installing
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_npm_lock_review.py -v | tee "$scratch/npm-lock-review.log"
+          grep -Fqx 'Real CLI reopened an exact offline npm lock with verified local artifacts, rejected drift, and never installed' "$scratch/npm-lock-review.log"
       - name: Verify forward Python navigation under the offline guard
         run: |
           set -euo pipefail

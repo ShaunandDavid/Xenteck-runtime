@@ -823,3 +823,7 @@ not infer real-world effects or grant retry authority.
 ### Actual offline npm package installation
 
 **Fixture-tested:** pinned two-package synthetic v3 lock and local archives, including absent-transitive and wrong-integrity controls verified against real local npm on temporary generated inputs for development. **Hosted evidence pending:** actual three-scenario Docker execution, no lifecycle hooks, imports, and verified removal. No project installer, remote registry, npm resolver parity, or runtime tool registration.
+
+### Offline npm lock operator review
+
+**Integration-tested locally:** explicit CLI reads one minimal npm v3 flat local closure, then separate exact manifest/lock pins enable verification of private selected archive SHA-512 integrity and package metadata. Not a general resolver, installer or vulnerability scanner. Separate prior native Docker fixture passed all five jobs in 47873731106, including all three actual npm scenarios.

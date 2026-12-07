@@ -1340,3 +1340,7 @@ Startup remembers the explicit path and digest without opening the file. Preview
 ### Fixed npm install rehearsal
 
 Hash-check the generated fixture inputs before Docker. Use the exact preloaded Node image, read-only stage, closed environment, disposable cache, no network, unprivileged uid and disabled lifecycle hooks. The worker may read only the built-in scenario inputs; no operator archive, shell argument, project config or package registry is exposed. Treat its outcome markers as fixture evidence, not installation authority.
+
+### Operator npm lock metadata and archive review
+
+Read fixed metadata names via directory descriptors; reject links, duplicate keys and unsupported schema. After verifying both SHA-256 pins, map only closed local archive names into an explicitly selected separate private directory. Match SHA-512 before interpreting bounded script-free package manifests in memory, and recheck metadata and archive identities before returning. No network, subprocess, install, extraction, mutable output or new permission.

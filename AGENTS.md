@@ -623,3 +623,5 @@ Terminal literal source pages are explicit, read-only metadata. Recheck the scan
 Keep the Bash recipe cockpit opt-in and read-only. Verify the selected recipe bytes before reading its source selection; a fresh run digest is review metadata, never an execution or approval action.
 
 Keep npm qualification on the exact built-in synthetic lock, archives and worker. Run it only in the pinned disposable Docker backend with offline mode and lifecycle scripts disabled; do not turn it into a project installer or a host fallback.
+
+Keep local npm lock review offline and read-only. Match both exact metadata pins before accessing separately selected private archives. No URL resolution, lifecycle scripts, archive extraction, npm invocation, package installation or permission follows from this report.
