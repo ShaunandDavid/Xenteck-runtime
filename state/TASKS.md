@@ -730,3 +730,11 @@ Compose images through volume recovery. Add an operator-only selected Git
 baseline staging command that reads only pinned commit blobs, leaves the
 worktree and index unchanged, and produces a new candidate which can be
 reviewed separately by the existing isolated test runner.
+
+### Inspect pending approvals in an existing PostgreSQL terminal
+
+Exact push 47717992995 passed all five jobs and proved the committed
+Git baseline in Docker with stale approval refusal and isolated regression.
+Add PostgreSQL parity for the opt-in Pending review panel using the bound
+read-only socket client and the existing minimal disclosure contract.
+Require actual native Textual read-only and server refusal evidence.

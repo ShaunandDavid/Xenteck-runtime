@@ -1,4 +1,5 @@
 import asyncio
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -159,6 +160,34 @@ class PendingPanel(unittest.IsolatedAsyncioTestCase):
             self.assertIn(new, str(details.render()))
             self.assertNotIn(old, str(details.render()))
 
+    async def test_terminal_pending_discards_result_on_reload_or_tab_leave_without_new_reads(self):
+        item = self.seeded()
+        real = pending_observer(self.workspace, db_path=self.db)
+        calls = []
+
+        def read(task):
+            calls.append(task)
+            return real(task)
+
+        async with self.app(read).run_test(size=(108, 36)) as pilot:
+            app = pilot.app
+            await pilot.click("#--content-tab-pending-tab")
+            await pilot.click("#pending-inspect")
+            await self.idle(app, pilot)
+            details = app.query_one("#pending-details", Static)
+            self.assertIn(item, str(details.render()))
+            await pilot.press("f5")
+            self.assertEqual(str(details.render()), "")
+            await pilot.click("#pending-inspect")
+            await self.idle(app, pilot)
+            self.assertIn(item, str(details.render()))
+            app.query_one("#panels").active = "audit-tab"
+            await pilot.pause()
+            app.query_one("#panels").active = "pending-tab"
+            await pilot.pause()
+            self.assertEqual(str(details.render()), "")
+            self.assertEqual(calls, ["", ""])
+
     async def test_terminal_pending_binding_refuses_replaced_store_without_query(self):
         real = pending_observer(self.workspace, db_path=self.db)
         self.db.rename(self.root / "previous.sqlite")
@@ -177,3 +206,96 @@ class PendingPanel(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("existing private SQLite store", result.stderr)
         self.assertFalse(missing.exists())
+
+
+@unittest.skipUnless(Cockpit is not None and os.environ.get("XENTECK_RUN_POSTGRES_TESTS") == "1",
+                     "requires native PostgreSQL and Textual")
+class PostgresPendingPanel(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        import pgserver
+        from xenteck.postgres import PostgresLedger
+        folder = cls.enterClassContext(tempfile.TemporaryDirectory(prefix="xt-pg-review-"))
+        server = pgserver.get_server(Path(folder) / "db", cleanup_mode="stop")
+        cls.addClassCleanup(server.cleanup)
+        cls.dsn = server.get_uri(database="postgres")
+        cls.ledger = PostgresLedger(cls.dsn, migrate=True)
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        (self.root / "workspace").mkdir()
+        self.workspace = Workspace(self.root / "workspace")
+        _, self.engine = build_runtime(None, self.workspace, postgres_dsn=self.dsn)
+
+    seeded = PendingPanel.seeded
+    idle = PendingPanel.idle
+    app = PendingPanel.app
+
+    async def test_native_terminal_explicit_read_reopens_bound_store_without_writes(self):
+        import psycopg
+        from xenteck.pending_review import _POSTGRES
+        from xenteck.postgres import PostgresConnection
+
+        key = self.seeded()
+        cross = self.seeded(workspace=self.workspace.identity() + ":outside")
+        original = self.ledger.events(key)
+        with patch.object(psycopg, "connect") as connect:
+            read = pending_observer(self.workspace, postgres_dsn=self.dsn)
+            connect.assert_not_called()
+        execute = PostgresConnection.execute
+        observed_modes = []
+
+        def project(db, sql, params=()):
+            if sql == _POSTGRES:
+                mode = execute(db, "SHOW transaction_read_only").fetchone()["transaction_read_only"]
+                observed_modes.append(mode)
+            return execute(db, sql, params)
+
+        with patch.object(PostgresConnection, "execute", project):
+            app = self.app(read)
+            async with app.run_test(size=(108, 36)) as pilot:
+                await pilot.click("#--content-tab-pending-tab")
+                await pilot.press("f5")
+                await pilot.pause()
+                self.assertEqual(observed_modes, [])
+                field = app.query_one("#pending-task-id", Input)
+                field.value = key
+                await pilot.pause()
+                await pilot.click("#pending-inspect")
+                await self.idle(app, pilot)
+                details = app.query_one("#pending-details", Static)
+                self.assertIn(key, str(details.render()))
+                self.assertIn("fresh review required", str(details.render()))
+                for private in (cross, "PRIVATE_SOURCE_LOCATOR", "PRIVATE_NOTICE_PROPOSAL", "a" * 64, self.dsn):
+                    self.assertNotIn(private, str(details.render()))
+                field.value = cross
+                await pilot.pause()
+                await pilot.click("#pending-inspect")
+                await self.idle(app, pilot)
+                self.assertIn("No matching waiting tasks", str(details.render()))
+                self.assertEqual(observed_modes, ["on", "on"])
+        self.assertEqual(self.ledger.events(key), original)
+        self.assertEqual(self.ledger.decision(key, "a" * 64), "pending")
+        print("Real PostgreSQL terminal pending review read only exact workspace metadata without deciding or resuming")
+
+    async def test_native_pending_reader_refuses_sql_write_in_actual_transaction(self):
+        import psycopg
+        from xenteck.pending_review import _POSTGRES
+        from xenteck.postgres import PostgresConnection
+
+        key = self.seeded()
+        read = pending_observer(self.workspace, postgres_dsn=self.dsn)
+        execute = PostgresConnection.execute
+
+        def verify(db, sql, params=()):
+            if sql == _POSTGRES:
+                with self.assertRaises(psycopg.errors.ReadOnlySqlTransaction):
+                    execute(db, "UPDATE xenteck_runtime.task SET state='FAILED' WHERE id=?", (key,))
+                raise ValueError("native write refused")
+            return execute(db, sql, params)
+
+        with (patch.object(PostgresConnection, "execute", verify),
+              self.assertRaisesRegex(ValueError, "native write refused")):
+            read(key)
+        self.assertEqual(self.ledger.get(key)["state"], "WAITING_APPROVAL")
+        print("Real PostgreSQL pending observation transaction blocked a write before any decision")

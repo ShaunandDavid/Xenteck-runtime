@@ -11,7 +11,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, Input, Static
 
 from .execution_receipt import _private_dir
-from .pending_review import _private_file, observe
+from .pending_review import _private_file, bound_postgres_observer, observe
 from .workspace import Workspace
 
 _LIMIT = 20
@@ -26,11 +26,20 @@ _STATES = {
     "no_approval_row": "No approval row for this waiting task",
 }
 _COUNTS = ("live", "expired", "decided", "consumed", "unclassified")
-_UNAVAILABLE = "Pending review unavailable. Check the original workspace and private SQLite store."
+_UNAVAILABLE = "Pending review unavailable. Check the original workspace and configured local store."
 
 
-def pending_observer(workspace, *, db_path):
-    """Pin the cockpit's existing SQLite file without opening it."""
+def pending_observer(workspace, *, db_path=None, postgres_dsn=None):
+    """Pin the cockpit's existing local store without opening a connection."""
+    if (db_path is None) == (postgres_dsn is None):
+        raise ValueError("select one existing local review store")
+    if postgres_dsn is not None:
+        try:
+            original = bound_postgres_observer(workspace.root, postgres_dsn)
+        except (OSError, ValueError):
+            raise ValueError("select the original workspace and an existing local PostgreSQL Unix socket") from None
+        return lambda task: original(task, limit=_LIMIT)
+
     try:
         root = workspace.root
         path = Path(db_path).absolute()
@@ -115,14 +124,18 @@ class PendingReviewPanel(Vertical):
     def _key(self):
         return self.query_one("#pending-task-id", Input).value.strip()
 
+    def clear_observation(self):
+        self._generation += 1
+        if self.is_mounted:
+            self.query_one("#pending-details", Static).update("")
+            self.query_one("#pending-message", Static).update("Select Inspect to read this selection.")
+
     @on(Input.Changed, "#pending-task-id")
     def selection_changed(self, event):
         if event.value.strip() != self._key() or self._key() == self._last_field:
             return
         self._last_field = self._key()
-        self._generation += 1
-        self.query_one("#pending-details", Static).update("")
-        self.query_one("#pending-message", Static).update("Select Inspect to read this selection.")
+        self.clear_observation()
 
     @on(Button.Pressed, "#pending-inspect")
     def inspect_selection(self, event):

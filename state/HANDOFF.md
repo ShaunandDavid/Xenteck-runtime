@@ -600,3 +600,7 @@ Exact push 47713058113 passed all five jobs, including the twelve cases in requi
 ### Committed Git baseline from a dirty checkout
 
 Exact push 47715573304 passed all five jobs, including real pinned Compose layers and identical service images through recovery. Exact metadata/browser/restart artifacts: 16015930750/16015282497/16015548124. Added operator-only selected committed baseline staging. Local real Git checks cover dirty controls, exact SHA-256 Git, private no-overwrite and refusal. Require the real Docker sandbox handoff and candidate-only regression witness.
+
+### Local PostgreSQL pending review in the terminal
+
+Exact push 47717992995 passed all five jobs and the dirty baseline real Git and isolated Docker test controls. Exact metadata/browser/restart artifacts: 16016019843/16016252561/16016826634. Added an explicit PostgreSQL Pending review pane and a shared server-verified read-only endpoint; local SQLite/endpoint controls passed. Require native hosted Textual read and server write-refusal witnesses.

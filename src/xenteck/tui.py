@@ -97,7 +97,7 @@ _PANE_INPUTS = {
 _COMMAND_FOCUS = {"/prompt": "#prompt", "/select": "#tasks", "/review": "#review"}
 _OPTIONAL_GUIDE = {
     "/workflows": "Workflows is not enabled. Start the cockpit with --workflow-root.",
-    "/pending": "Pending review is not enabled. Start with --show-pending-review on private SQLite.",
+    "/pending": "Pending review is not enabled. Start with --show-pending-review and an existing local store.",
     "/repo": "Repository is not enabled. Start with --show-repository in a trusted checkout.",
     "/worktree": "Worktree review is not enabled. Start with --show-repository --show-worktree-review.",
     "/pty-history": "Terminal history is not enabled. Start with --pty-history for one private fixture record.",
@@ -750,6 +750,10 @@ class Cockpit(App[None]):
         for panel in self.query(SourceReview):
             panel.clear_trace()
 
+    def _clear_pending_observation(self):
+        for panel in self.query(PendingReviewPanel):
+            panel.clear_observation()
+
     @on(TabbedContent.TabActivated, "#panels")
     def on_operator_tab(self, event):
         self._clear_recipe()
@@ -760,6 +764,8 @@ class Cockpit(App[None]):
         if event.pane.id != "handoff-tab":
             for panel in self.query(WorkflowHandoffPanel):
                 panel.clear_selection()
+        if event.pane.id != "pending-tab":
+            self._clear_pending_observation()
         if event.pane.id != "source-tab":
             self._clear_source_trace()
         if event.pane.id != "receipt-search-tab":
@@ -772,6 +778,7 @@ class Cockpit(App[None]):
             return
         tabs = {command for command, pane in _COMMAND_TABS.items() if self.query(f"#{pane}")}
         self._clear_source_trace()
+        self._clear_pending_observation()
         self._clear_worktree_review()
         self.push_screen(SlashCommands(tabs | set(_COMMAND_FOCUS)), self._navigate_command)
 
@@ -824,6 +831,8 @@ class Cockpit(App[None]):
                     self._clear_worktree_review()
                 elif active == "repository-tab":
                     self._clear_repository_text()
+                elif active == "pending-tab":
+                    self._clear_pending_observation()
 
     def action_safe_quit(self):
         if self.active:
@@ -846,7 +855,7 @@ def main(argv=None):
     parser.add_argument("--show-workflow-handoff", action="store_true",
                         help="Opt into explicit workflow input review for an existing local workflow store")
     parser.add_argument("--show-pending-review", action="store_true",
-                        help="Opt into explicit pending review observations for an existing private SQLite store")
+                        help="Opt into explicit pending review observations for an existing SQLite or local PostgreSQL store")
     parser.add_argument("--show-repository", action="store_true",
                         help="Opt into read-only Git metadata for this explicitly trusted checkout")
     parser.add_argument("--show-repository-text", action="store_true",
@@ -862,8 +871,6 @@ def main(argv=None):
         parser.error("--show-worktree-review requires --show-repository")
     if args.show_workflow_handoff and args.workflow_root is None:
         parser.error("--show-workflow-handoff requires --workflow-root and an existing local store")
-    if args.show_pending_review and args.postgres:
-        parser.error("--show-pending-review currently requires an existing SQLite store")
     try:
         workspace = Workspace(args.workspace)
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
@@ -877,7 +884,8 @@ def main(argv=None):
                 inspect_handoff = bound_inspector(args.workflow_root, args.db, postgres_dsn=dsn)
             except (OSError, ValueError):
                 raise ValueError("select an existing local workflow handoff store and original graph root") from None
-        inspect_pending = (pending_observer(workspace, db_path=args.db) if args.show_pending_review else None)
+        inspect_pending = (pending_observer(workspace, db_path=args.db, postgres_dsn=dsn)
+                           if args.show_pending_review else None)
         git = shutil.which("git") if args.show_repository else None
         if args.show_repository and not git:
             raise ValueError("--show-repository requires trusted local Git")

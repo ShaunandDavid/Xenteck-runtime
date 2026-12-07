@@ -11,7 +11,7 @@ from unittest.mock import patch
 from xenteck.engine import Engine
 from xenteck.ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
-from xenteck.pending_review import _local_socket_option, observe
+from xenteck.pending_review import bound_postgres_observer, observe
 from xenteck.policy import Broker
 from xenteck.state import State
 from xenteck.worker import once
@@ -164,11 +164,25 @@ class SQLitePendingReview(ReviewLookupScenarios, unittest.IsolatedAsyncioTestCas
             self.query()
 
     async def test_postgres_route_will_not_contact_tcp_or_reference_services(self):
-        for options in ({}, {"host": "127.0.0.1"}, {"host": "/tmp,/tmp/another"},
-                        {"host": "/tmp", "hostaddr": "192.0.2.1"}, {"host": "/tmp", "service": "ignored"}):
-            self.assertFalse(_local_socket_option(options))
-        with patch.dict(os.environ, {"PGHOSTADDR": "192.0.2.1"}):
-            self.assertFalse(_local_socket_option({"host": "/tmp"}))
+        try:
+            import psycopg
+        except ImportError:
+            self.skipTest("requires the optional PostgreSQL client")
+        socket_dir = self.workspace.root.parent / "socket"
+        socket_dir.mkdir()
+        dsn = f"dbname=fixture host={socket_dir} user=fixture"
+        with patch.object(psycopg, "connect") as connect:
+            for rejected in ("dbname=fixture host=127.0.0.1", "dbname=fixture host=/tmp,/tmp/another",
+                             dsn + " hostaddr=192.0.2.1", dsn + " service=ignored"):
+                with self.assertRaises(ValueError):
+                    bound_postgres_observer(self.workspace.root, rejected)
+            with patch.dict(os.environ, {"PGHOSTADDR": "192.0.2.1"}):
+                with self.assertRaisesRegex(ValueError, "ambient"):
+                    bound_postgres_observer(self.workspace.root, dsn)
+            (socket_dir / ".s.PGSQL.5432").touch()
+            with self.assertRaisesRegex(ValueError, "not one Unix socket"):
+                bound_postgres_observer(self.workspace.root, dsn)
+            connect.assert_not_called()
 
 
 def make_workspace(temp):

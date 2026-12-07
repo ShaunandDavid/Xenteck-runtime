@@ -1467,3 +1467,12 @@ aliased path refusal, no-overwrite under collision, and true SHA-256 Git
 objects. Hosted Docker additionally runs the separately approved committed
 candidate, rejects the stale model-independent test snapshot after a
 candidate-only edit, then observes the deliberate regression and cleanup.
+
+### PostgreSQL pending review terminal
+
+Local coverage checks SQLite panel regressions, explicit navigation and
+F5 clearing, and PostgreSQL address and non-socket refusal before connect.
+Require two real native cases: a Textual selection reads only the exact
+workspace through observed read-only mode without a decision, and a
+direct write inside that observation is rejected by PostgreSQL. Retain
+the existing workflow handoff and standalone pending-review suites.

@@ -11,14 +11,15 @@ import stat
 from time import time
 
 from .execution_receipt import _private_dir
+from .postgres_readonly import bound_local_postgres
 from .workspace import Workspace
 
 _TASK = re.compile(r"[a-f0-9]{32}", re.ASCII)
 _EPOCH_END = 253402300800  # Year 10000 (exclusive).
 _MAX = 50
-_QUERY = """
+_SQL = """
 WITH picked AS (
-    SELECT id,created FROM task
+    SELECT id,created FROM {schema}task
     WHERE workspace=? AND state='WAITING_APPROVAL' AND (?='' OR id=?)
     ORDER BY created,id LIMIT ?
 )
@@ -32,17 +33,21 @@ SELECT p.id,p.created,
                   AND a.expires>=0 AND a.expires<? THEN 1 END) AS decided,
        COUNT(CASE WHEN a.decision='allow' AND a.consumed=1
                   AND a.expires>=0 AND a.expires<? THEN 1 END) AS consumed,
-       CASE WHEN EXISTS (SELECT 1 FROM job j WHERE j.task_id=p.id
+       CASE WHEN EXISTS (SELECT 1 FROM {schema}job j WHERE j.task_id=p.id
                          AND j.state='RUNNING' AND j.lease_until>? AND j.lease_until<?)
             THEN 1 ELSE 0 END AS active_worker
-FROM picked p LEFT JOIN approval a ON a.task_id=p.id
+FROM picked p LEFT JOIN {schema}approval a ON a.task_id=p.id
 GROUP BY p.id,p.created
 ORDER BY p.created,p.id
 """
 
 
-def _snapshot(db, workspace, task, limit, now):
-    return db.execute(_QUERY, (workspace, task, task, limit + 1, now, _EPOCH_END, now,
+_QUERY = _SQL.format(schema="")
+_POSTGRES = _SQL.format(schema="xenteck_runtime.")
+
+
+def _snapshot(db, workspace, task, limit, now, *, query=_QUERY):
+    return db.execute(query, (workspace, task, task, limit + 1, now, _EPOCH_END, now,
                                _EPOCH_END, _EPOCH_END, now, _EPOCH_END)).fetchall()
 
 
@@ -78,34 +83,9 @@ def _sqlite(path, root, workspace, task, limit, now):
         raise ValueError("cannot read the existing private SQLite review store") from None
 
 
-def _local_socket_option(options):
-    host = options.get("host", "")
-    return (isinstance(host, str) and host.startswith("/") and "," not in host
-            and not options.get("hostaddr") and not options.get("service")
-            and not os.environ.get("PGHOSTADDR") and not os.environ.get("PGSERVICE"))
-
-
-def _postgres(dsn, workspace, task, limit, now):
-    dsn = dsn or os.environ.get("XENTECK_POSTGRES_DSN")
-    if not dsn:
-        raise ValueError("configure an existing local PostgreSQL Unix-socket store")
-    try:
-        from psycopg.conninfo import conninfo_to_dict
-        from .postgres import PostgresLedger
-        import psycopg
-    except ImportError:
-        raise ValueError("PostgreSQL support is not installed") from None
-    try:
-        options = conninfo_to_dict(dsn)
-        if not _local_socket_option(options):
-            raise ValueError()
-        with closing(PostgresLedger(dsn).connect()) as db, db.connection.transaction():
-            db.execute("SET TRANSACTION READ ONLY")
-            if db.execute("SHOW transaction_read_only").fetchone()["transaction_read_only"] != "on":
-                raise ValueError()
-            return _snapshot(db, workspace, task, limit, now)
-    except (psycopg.Error, ValueError, OSError):
-        raise ValueError("cannot read the existing local PostgreSQL Unix-socket review store") from None
+def _pending_postgres(open_bound, workspace, task, limit, now):
+    with open_bound() as db:
+        return _snapshot(db, workspace, task, limit, now, query=_POSTGRES)
 
 
 def _entry(row):
@@ -132,30 +112,64 @@ def _entry(row):
             "worker_claim_observed": worker}
 
 
-def observe(workspace, *, db_path=None, postgres_dsn=None, task="", limit=20, clock=time):
-    if (type(limit) is not int or not 1 <= limit <= _MAX or not isinstance(task, str)
-            or (task and not _TASK.fullmatch(task)) or (db_path is not None and postgres_dsn is not None)):
-        raise ValueError("select a valid task ID, store and observation limit")
+def _workspace_identity(workspace):
     try:
         root = Path(workspace).absolute()
         if root.resolve(strict=True) != root:
             raise ValueError()
         current = Workspace(root)
-        binding = current.identity()
+        return root, current.identity()
     except (OSError, ValueError, RuntimeError):
         raise ValueError("select an existing real workspace without links") from None
+
+
+def _report(root, binding, read, task, limit, clock):
+    if (type(limit) is not int or not 1 <= limit <= _MAX or not isinstance(task, str)
+            or (task and not _TASK.fullmatch(task))):
+        raise ValueError("select a valid task ID and observation limit")
     now = clock()
     if type(now) not in (int, float) or not 0 <= now < _EPOCH_END:
         raise ValueError("invalid review observation time")
     try:
-        rows = (_postgres(postgres_dsn, binding, task, limit, now) if db_path is None
-                else _sqlite(db_path, root, binding, task, limit, now))
-        if current.identity() != binding:
+        if _workspace_identity(root)[1] != binding:
+            raise ValueError("selected workspace changed")
+        rows = read(binding, task, limit, now)
+        if _workspace_identity(root)[1] != binding:
             raise ValueError("selected workspace changed during observation")
     except (OSError, RuntimeError):
         raise ValueError("cannot verify the existing private review store and workspace") from None
     return {"mode": "pending_review_observation", "authorizes": False, "observed_at": now,
             "more_waiting_tasks": len(rows) > limit, "items": [_entry(row) for row in rows[:limit]]}
+
+
+def bound_postgres_observer(workspace, dsn):
+    """Pin an existing workspace and local socket; never connect until asked."""
+    root, binding = _workspace_identity(workspace)
+    open_bound = bound_local_postgres(dsn, root)
+
+    def read(scope, task, limit, now):
+        return _pending_postgres(open_bound, scope, task, limit, now)
+
+    return lambda task, limit=20, clock=time: _report(root, binding, read, task, limit, clock)
+
+
+def observe(workspace, *, db_path=None, postgres_dsn=None, task="", limit=20, clock=time):
+    if db_path is not None and postgres_dsn is not None:
+        raise ValueError("select exactly one existing review store")
+    if db_path is None:
+        dsn = postgres_dsn or os.environ.get("XENTECK_POSTGRES_DSN")
+        if not dsn:
+            raise ValueError("configure an existing local PostgreSQL Unix-socket store")
+        try:
+            return bound_postgres_observer(workspace, dsn)(task, limit, clock)
+        except OSError:
+            raise ValueError("cannot read the existing local PostgreSQL Unix-socket review store") from None
+    root, binding = _workspace_identity(workspace)
+
+    def read(scope, selected, maximum, now):
+        return _sqlite(db_path, root, scope, selected, maximum, now)
+
+    return _report(root, binding, read, task, limit, clock)
 
 
 def main(argv=None):

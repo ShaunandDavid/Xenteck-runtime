@@ -455,6 +455,15 @@ jobs:
             -s tests -p test_postgres_workflow_handoff.py -v | tee "$scratch/postgres-handoff.log"
           grep -Fqx 'Real PostgreSQL handoff CLI distinguished absent, exact and tampered staged inputs' "$scratch/postgres-handoff.log"
           grep -Fqx 'Real PostgreSQL handoff transaction refused a write in the observed read connection' "$scratch/postgres-handoff.log"
+      - name: Verify read-only PostgreSQL pending review in the terminal
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_pending_panel.py -k PostgresPendingPanel -v | tee "$scratch/pg-pending.log"
+          grep -Fqx 'Real PostgreSQL terminal pending review read only exact workspace metadata without deciding or resuming' "$scratch/pg-pending.log"
+          grep -Fqx 'Real PostgreSQL pending observation transaction blocked a write before any decision' "$scratch/pg-pending.log"
       - name: Verify private terminal task history on PostgreSQL
         run: uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_history.py -k PostgresCockpitHistory -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_vector_memory.py -v

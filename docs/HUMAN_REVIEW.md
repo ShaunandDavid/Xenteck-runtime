@@ -61,9 +61,19 @@ The result exposes only task ID, row-count categories and an observed
 worker lease flag. A live row is not a fresh proposal or signed grant:
 select and review the exact operation again through the trusted path.
 
-For an existing private SQLite store, the cockpit's
-`--show-pending-review` option adds a read-only **Pending review** tab.
-Inspect is deliberate and workspace-bound, with an optional exact task
-ID. This tab has no review or execute control. Reading the metadata
-does not change the separate existing Review flow. Terminal PostgreSQL
-operators can use the verified CLI lookup; the new panel is SQLite-only.
+For an existing private SQLite or local Unix-socket PostgreSQL store,
+the cockpit's `--show-pending-review` option adds a read-only
+**Pending review** tab. Inspect is deliberate and workspace-bound,
+with an optional exact task ID. Opening the tab or pressing F5 does
+not query pending approvals, and selecting another task, leaving the
+tab or refreshing clears the prior result. This does not change the
+separate existing Review flow.
+
+For PostgreSQL, use `--postgres --show-pending-review` and the
+existing local `XENTECK_POSTGRES_DSN` configuration. The panel pins
+the socket and workspace at initialization; the query starts only
+when requested. It uses the same server-enforced read-only transaction
+policy as workflow input review, schema-qualifies its narrow query,
+and refuses a different or missing socket. It does not show the DSN,
+load an approval proof, send a reminder, connect over TCP or create
+a new store. This is not live Telegram or MCP brain delivery.

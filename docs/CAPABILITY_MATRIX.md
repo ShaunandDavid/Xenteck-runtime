@@ -576,3 +576,11 @@ working edits, staged changes, Git metadata or executable modes. An
 isolated Python test workflow is required in hosted CI with a separate
 runner approval and stale-review refusal. No native linked worktree,
 full-repository cloning or agent Git mutation.
+
+### Review pending approvals in a PostgreSQL terminal session
+
+**Implemented; native PostgreSQL qualification required.** The opt-in
+Pending review tab accepts an existing local socket and projects only
+workspace-bound waiting metadata after an explicit Inspect. SQLite
+and PostgreSQL use the same narrow report; no proposal or action is
+available. Timeout, query refusal and navigation discard the result.

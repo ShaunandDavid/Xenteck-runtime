@@ -10,6 +10,7 @@ import stat
 
 from .audit_cli import directory_stamp, file_stamp
 from .local_paths import _folder_at, _path, _root, _stamp
+from .postgres_readonly import bound_local_postgres
 from .workflow import NODE_FINAL
 from .workflow_inputs import LABEL, MAX_ARTIFACT, _observe, expected_inputs
 
@@ -74,73 +75,17 @@ def _reader(path, root):
 
 
 def _postgres_endpoint(dsn, graph_root):
-    """Bind an existing local Unix socket; never open a ledger or migrate."""
-    try:
-        import psycopg
-        from psycopg.rows import dict_row
-        from .postgres import PostgresConnection, SCHEMA_VERSION, validated_conninfo
-    except ImportError:
-        raise ValueError("PostgreSQL support is not installed") from None
-
-    def check_environment():
-        if any(os.environ.get(name) for name in ("PGHOSTADDR", "PGSERVICE")):
-            raise ValueError("ambient PostgreSQL address or service is not accepted")
-
-    check_environment()
-    try:
-        config = validated_conninfo(dsn)
-    except (ValueError, psycopg.Error):
-        raise ValueError("select the existing local PostgreSQL Unix socket") from None
-    if not config["host"].startswith("/") or "hostaddr" in config:
-        raise ValueError("select the existing local PostgreSQL Unix socket")
-    root = _path(config["host"])
-    if root.is_relative_to(graph_root):
-        raise ValueError("workflow store must be outside the workspace root")
-    port = config.get("port", "5432")
-    if not re.fullmatch(r"[1-9][0-9]{0,4}", port) or int(port) > 65535:
-        raise ValueError("select the exact PostgreSQL socket port")
-    config.update(host=str(root), port=port)
-    name = ".s.PGSQL." + port
-
-    def marker():
-        check_environment()
-        with _root(root) as directory:
-            socket = os.stat(name, dir_fd=directory, follow_symlinks=False)
-            if not stat.S_ISSOCK(socket.st_mode) or socket.st_nlink != 1:
-                raise ValueError("selected PostgreSQL path is not one Unix socket")
-            return _stamp(os.fstat(directory)), _stamp(socket), socket.st_ctime_ns
-
-    initial = marker()
-
-    def check():
-        if marker() != initial:
-            raise ValueError("configured PostgreSQL socket changed")
+    # Keep two fresh reads in one read-committed, read-only transaction so the
+    # handoff comparison can detect a separate committed change.
+    open_bound = bound_local_postgres(dsn, graph_root)
 
     @contextmanager
     def reader():
-        check()
-        try:
-            with closing(PostgresConnection(psycopg.connect(
-                    **config, row_factory=dict_row, autocommit=True, connect_timeout=3,
-                    sslmode="disable", gssencmode="disable",
-                    options="-csearch_path=pg_catalog -cstatement_timeout=2000 "
-                            "-clock_timeout=1500 -cdefault_transaction_read_only=on"))) as db:
-                check()
-                version = db.execute("SELECT version FROM xenteck_runtime.schema_version WHERE singleton=1").fetchone()
-                if version is None or version["version"] != SCHEMA_VERSION:
-                    raise ValueError("use an existing compatible PostgreSQL schema")
+        with open_bound() as db:
+            def read(key, graph_identity, label, node_identity):
+                return db.execute(_POSTGRES, (MAX_ARTIFACT, key, graph_identity, label, node_identity)).fetchall()
 
-                def read(key, graph_identity, label, node_identity):
-                    # Deliberately take a fresh committed snapshot per observation,
-                    # while keeping both queries on the same authorized connection.
-                    return db.execute(_POSTGRES, (MAX_ARTIFACT, key, graph_identity, label, node_identity)).fetchall()
-
-                with db.connection.transaction():
-                    db.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY")
-                    yield read
-                check()
-        except psycopg.Error:
-            raise ValueError("cannot read the existing local PostgreSQL workflow store") from None
+            yield read
 
     return reader
 

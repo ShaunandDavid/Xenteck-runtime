@@ -1132,3 +1132,11 @@ blob verification, retain CRLF and terminal-LF distinctions, and never
 consult staged or working-file bytes. Publish an independently reviewed
 data-only candidate outside the checkout with atomic no-overwrite rename.
 Test approval belongs to the existing isolated runner.
+
+### Share the bound read-only PostgreSQL observation endpoint
+
+Reuse the same Unix-socket pin and server read-only connection for
+workflow handoff and pending review, with separate schema-qualified
+queries. Keep the pending cockpit opt-in and require deliberate reads.
+Changing selection or navigation clears the result rather than silently
+refreshing or keeping private metadata visible.

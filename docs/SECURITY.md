@@ -963,3 +963,13 @@ binary content, known protected names and conflicting path spellings
 are refused. The private candidate omits executable bits and Git metadata.
 No branch mutation, host execution, credential access, or execution
 authority follows from the saved review digest.
+
+### PostgreSQL pending review metadata
+
+The pending-review CLI and explicitly enabled terminal panel pin an
+existing local Unix socket outside the selected workspace. Explicit
+socket routing refuses ambient host-address and service overrides.
+Verify the current schema and server-enforced read-only transaction
+before issuing one narrow qualified query. Return no prompts, operation
+arguments, actor, proof or challenge. Neither observing a row nor showing
+it grants a decision or permission to resume.

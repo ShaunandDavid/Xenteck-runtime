@@ -600,3 +600,7 @@ Pin official Node, Python and Nginx indexes together with verified platform mani
 ### Stage a pinned committed Git test baseline
 
 Let the operator stage selected committed text for testing without consulting staged or unstaged file contents. Verify current HEAD and raw blob IDs, require exact snapshot review and publish a data-only candidate outside the source checkout. Preserve separately approved isolation for running tests.
+
+### Pending review metadata in PostgreSQL terminal sessions
+
+Use the same pinned local Unix-socket and server-enforced read-only transaction for workflow handoff and explicit pending review projections. Keep authorization, proposals, execution and connected channels separate.

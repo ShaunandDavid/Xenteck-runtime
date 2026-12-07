@@ -454,3 +454,7 @@ A committed Git test snapshot reads only the explicit pinned tree and
 selected blob bytes. Never include worktree or index content, copy Git
 control files, publish over an existing destination, or grant execution
 from the materialization digest.
+
+In PostgreSQL Pending review, bind the exact original workspace and
+Unix socket, and read only the allowed metadata inside a server-enforced
+read-only transaction. Keep review or execution controls separate.

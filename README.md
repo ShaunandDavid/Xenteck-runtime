@@ -261,12 +261,12 @@ proposal, sign, approve or resume a task. A listed task still needs
 fresh review in the trusted operator interface.
 
 To see the same metadata in the terminal cockpit, start it with
-`--show-pending-review` and your existing private SQLite store. Open
-**Pending review** and select **Inspect**. Leave the task ID blank for
-the oldest twenty waiting tasks, or enter one exact ID to narrow it.
-Opening the tab or pressing F5 does not refresh this panel. It never
-opens a proposal or grants an approval. Use the CLI above for local
-PostgreSQL lookup.
+`--show-pending-review` and an existing private SQLite or local
+Unix-socket PostgreSQL store. Open **Pending review** and select
+**Inspect**. Leave the task ID blank for the oldest twenty waiting tasks,
+or enter one exact ID. Opening the tab or pressing F5 sends no pending
+review query. Leaving the tab or refreshing clears its result.
+This view never opens a proposal or grants an approval.
 
 The [human-review fixture](docs/HUMAN_REVIEW.md) also rehearses a
 durable SQLite reminder: two local processes can retry one queued
