@@ -102,6 +102,7 @@ requests, dispatches, results, and denials without tool payloads. The
 terminal refresh reads a bounded audit window, not the full task history.
 [Recheck a selected coding-session handoff](docs/QUEUE.md#recheck-a-selected-coding-session-handoff)
 with the exact task IDs and a private SQLite store, without reopening task content.
+[Combine two exact reviews](docs/REPOSITORY.md#combine-two-reviewed-edit-sets) into a separate bundle, including explicitly selected files when edits touch different baseline lines.
 
 For local scheduled work, the [operator-ticked recurrence fixture](docs/QUEUE.md#operator-ticked-recurrence-fixture-only)
 keeps a private SQLite store and deduplicates concurrent ticks.

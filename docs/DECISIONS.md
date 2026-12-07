@@ -1439,3 +1439,13 @@ that fresh processes identify both actual import locations. Cover
 an assertion regression after successful install. This is fixed
 qualification, not lock generation, general resolution or a privilege
 to install dependencies in a real project.
+
+### Require an explicit opt-in for same-file review composition
+
+Independent changes may target different lines of the same file.
+Retain the default overlap refusal and add explicit selection for
+every shared changed path. Compare exact positional bytes against
+the common committed baseline instead of guessing hunk placement.
+Reject line counts or endings that change and any doubly edited
+baseline line. Keep the result in the existing canonical review shape,
+with a fresh digest and no claim of semantic conflict resolution.

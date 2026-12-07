@@ -1894,3 +1894,15 @@ without writing an installed package. Host tests also refuse
 crossed/changed preflight bytes before Docker and reconcile
 typed outcome, exact Docker exit and name/ID absence. Real
 container install and test witness pending.
+
+**Two-wheel Python closure, hosted:** exact push 47846461768 passed
+all five jobs. The sandbox ran the five dedicated cases without skips
+in 7.315s. Its actual Docker witness verified the missing transitive
+dependency, exact install, pass/assertion outcomes and removal.
+
+**Same-file review composition:** focused review regression passed
+19 tests in 4.498s. Independent Git merge-file matched the exact
+result materialized by the CLI. Mixed endings and a final incomplete
+line remain byte-exact; overlap, crossed selection, excessive size
+and stale source, candidate or reviews refuse without publication.
+The exact dedicated hosted step is pending.

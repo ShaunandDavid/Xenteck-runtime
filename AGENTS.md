@@ -607,3 +607,8 @@ The two-wheel Python dependency closure is synthetic and closed.
 Check the pinned complete wheel, manifest, lock and source bytes
 before Docker. Run pip only in the verified networkless worker, with
 no external package selectors or host installation fallback.
+
+Same-file review composition is explicit and positional. Require the
+exact shared changed paths and equal baseline line counts and endings.
+If either review touches a line the other changes, refuse the whole
+output. Never write either input, Git, or a materialized candidate.

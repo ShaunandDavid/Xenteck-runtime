@@ -1002,3 +1002,7 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - [x] Verify fixed PTY continuation and cleanup with real Docker in CI 47840580383.
 - [x] Add a closed two-wheel Python dependency and test qualification.
 - [ ] Verify the exact hosted two-wheel install, missing leaf and test regression witness.
+
+- [x] Verify exact two-wheel installation and dependency controls in hosted CI 47846461768.
+- [x] Compose disjoint positional replacements on explicitly selected shared paths.
+- [ ] Verify the hosted real Git comparison for same-file review composition.

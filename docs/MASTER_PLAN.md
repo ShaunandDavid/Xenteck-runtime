@@ -744,3 +744,7 @@ Keep the verified networkless fixture and PTY owned by the original operator pro
 ### Qualify an offline Python dependency chain
 
 Exercise a project that requires one direct wheel with a second exact transitive dependency. Keep the real pip resolver on the synthetic wheelhouse inside the pinned networkless worker. Observe missing dependency refusal, exact install, assertion regression, and cleanup without allowing caller packages or source.
+
+### Compose independently reviewed lines in the same file
+
+Keep default shared-file refusal. An operator can explicitly select all shared changed paths and compose disjoint positional line replacements against one exact baseline. Refuse line count or ending drift and any line modified by both reviews. Publish only a fresh private review, never mutate its sources or candidates.

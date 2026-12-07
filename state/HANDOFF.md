@@ -744,3 +744,7 @@ Hosted 47835298701 passed all five, including four dedicated task-handoff checks
 ### Verify the exact transitive Python dependency witness
 
 Hosted 47840580383 passed all five jobs and confirmed the one-shot terminal fixture in real Docker. The new fixed Python dependency closure requires two pinned wheel archives and separate missing/complete scratch targets. Verify the dedicated hosted evidence for the refusal, installation, test outcomes and exact container removal.
+
+### Verify exact same-file review composition
+
+Hosted 47846461768 passed all five jobs and confirmed the two-wheel installation and negative cases in real Docker. The new same-file composition path uses exact selected baselines and named shared paths, with no fuzzy matching. Confirm the dedicated independent Git comparison and default conflict refusal.

@@ -1306,3 +1306,14 @@ negative test deliberately withholds the leaf in a separate scratch
 target. Only reviewed source runs under the fixture. Report typed
 outcomes after exact Docker exit and removal observations; do not
 expose raw pip logs, add a package installer, or infer live authority.
+
+### Exact same-file review composition
+
+Same-file changes still fail closed by default. An operator can name
+the exact shared changed paths to combine line replacements measured
+from the reviewed committed baseline. The merge uses per-line
+positions, not fuzzy search or first-writer precedence. It rejects
+count or terminator drift, double-edited lines, oversized output,
+and stale source, bundle, or candidate. The result is a new private
+nonauthorizing bundle; it does not write Git, mutate a candidate, or
+run code.

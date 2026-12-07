@@ -412,9 +412,20 @@ python -m xenteck.checkout --source /trusted/checkout \
 
 The command verifies both exact private reviews, clean index and worktree
 bytes for their selected file union, and the unchanged primary candidate
-identity, manifest and contents. If both reviews replace the same path,
-it refuses rather than trying to merge hunks. Being selected but
-unchanged in one review doesn't overwrite the other's edit.
+identity, manifest and contents. Being selected but unchanged in one
+review doesn't overwrite the other's edit. By default any file changed
+by both reviews is refused.
+
+When both reviews replace distinct baseline lines in the same file,
+add `--line-merge path/to/file.py` to the command explicitly, once
+for each shared changed path. The selection must match all files both
+reviews changed. For those files, composition compares each LF-based
+line by its position against the exact committed baseline and preserves
+the number of lines and each line's ending (including CRLF and no final
+newline). If both reviews change the same baseline line, even to the
+same text, it stops without publishing. There is no fuzzy hunk alignment,
+insert/delete reconciliation, or guarantee that the two changes work
+together. Review the combined result separately before testing it.
 
 Output is one complete new owner-private review bundle, not a patch
 applied to either candidate or to Git. Close other writers before

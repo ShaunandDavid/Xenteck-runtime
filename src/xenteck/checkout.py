@@ -168,13 +168,14 @@ async def propose(repo, dest):
             "proposal_sha256": _digest(_encoded({"manifest": manifest, "changes": changes}))}
 
 
-def _full_diff(before, after):
+def _lf_lines(value):
     # Only LF separates Git text lines. Preserve CR and missing final LF.
-    def lines(value):
-        *complete, last = value.split("\n")
-        return [line + "\n" for line in complete] + ([last] if last else [])
+    *complete, last = value.split("\n")
+    return [line + "\n" for line in complete] + ([last] if last else [])
 
-    old, new = lines(before), lines(after)
+
+def _full_diff(before, after):
+    old, new = _lf_lines(before), _lf_lines(after)
     if len(old) + len(new) <= 4096:
         diff = unified_diff(old, new, fromfile="base", tofile="candidate")
     else:
@@ -346,9 +347,36 @@ async def check_candidate(repo, artifact, dest, fingerprint):
     return report
 
 
+def _merge_line_replacements(base, left, right):
+    """Merge exact positional replacements, not inferred hunks or shifts."""
+    original, first, second = map(_lf_lines, (base, left, right))
+    if len(original) != len(first) or len(original) != len(second):
+        raise RepositoryError("line composition requires unchanged line counts")
+
+    def ending(line):
+        return "\r\n" if line.endswith("\r\n") else "\n" if line.endswith("\n") else ""
+
+    merged = []
+    for before, a, b in zip(original, first, second, strict=True):
+        if ending(a) != ending(before) or ending(b) != ending(before):
+            raise RepositoryError("line composition requires unchanged line endings")
+        if a != before and b != before:
+            raise RepositoryError("both reviews replace the same baseline line")
+        merged.append(a if a != before else b)
+    text = "".join(merged)
+    if len(text.encode("utf-8")) > MAX_FILE:
+        raise RepositoryError("combined file exceeds the per-file size limit")
+    return text
+
+
 async def compose_reviews(repo, candidate, primary, primary_sha256, secondary, secondary_sha256,
-                          candidate_anchor, destination):
-    """Compose disjoint reviewed replacements without writing either input."""
+                          candidate_anchor, destination, *, line_merge=()):
+    """Compose reviewed replacements without writing either input."""
+    if (not isinstance(line_merge, (tuple, list)) or len(line_merge) > 64
+            or any(not isinstance(path, str) or not _valid_path(path) for path in line_merge)
+            or len(set(line_merge)) != len(line_merge)):
+        raise ValueError("select distinct exact shared source paths for line composition")
+    overlap = set(line_merge)
     if any(type(pin) is not str or not _SHA256.fullmatch(pin)
            for pin in (primary_sha256, secondary_sha256, candidate_anchor)):
         raise ValueError("exact review fingerprints and a candidate anchor are required")
@@ -367,8 +395,11 @@ async def compose_reviews(repo, candidate, primary, primary_sha256, secondary, s
     if left["commit"] != right["commit"]:
         raise RepositoryError("the two reviews must share the exact source commit")
     left_changed, right_changed = ({item["path"] for item in review["changes"]} for review in (left, right))
-    if left_changed & right_changed:
-        raise RepositoryError("reviews modify the same path; compose only disjoint changes")
+    common = left_changed & right_changed
+    if common and not overlap:
+        raise RepositoryError("reviews modify the same path; select exact shared paths for line composition")
+    if common != overlap:
+        raise RepositoryError("line composition selection must match all shared changed paths")
     paths = tuple(sorted(set(left_after) | set(right_after)))
     before = await _committed(repo, left["commit"], paths, check_clean=True)
     for review in (left, right):
@@ -378,6 +409,8 @@ async def compose_reviews(repo, candidate, primary, primary_sha256, secondary, s
     after = before | {path: left_after[path] for path in left_changed} | {
         path: right_after[path] for path in right_changed
     }
+    for path in sorted(overlap):
+        after[path] = _merge_line_replacements(before[path], left_after[path], right_after[path])
     if sum(len(text.encode("utf-8")) for text in after.values()) > _MAX_TOTAL:
         raise RepositoryError("combined review exceeds the total size limit")
     composed = _bundle(left["commit"], before, after)
@@ -390,10 +423,13 @@ async def compose_reviews(repo, candidate, primary, primary_sha256, secondary, s
     if checked["candidate_anchor"] != candidate_anchor or _candidate_anchor(selected) != candidate_anchor:
         raise RepositoryError("candidate anchor changed; review the current materialization")
     _private_publish(target, raw)
-    return {"commit": composed["commit"], "candidate_anchor": candidate_anchor,
+    report = {"commit": composed["commit"], "candidate_anchor": candidate_anchor,
             "input_sha256": [primary_sha256, secondary_sha256], "bundle_sha256": sha256(raw).hexdigest(),
             "changed_paths": [item["path"] for item in composed["changes"]],
             "authorizes_execution": False, "source_modified": False}
+    if overlap:
+        report["line_composed_paths"] = sorted(overlap)
+    return report
 
 
 async def preview_candidate_tests(repo, artifact, dest, fingerprint, paths, image, timeout=20):
@@ -495,13 +531,15 @@ def main(argv=None):
     check = commands.add_parser("check-candidate", help="Reverify exact candidate bytes without rendering source")
     check.add_argument("artifact")
     check.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
-    compose = commands.add_parser("compose-reviews", help="Combine two disjoint reviews into a new private bundle")
+    compose = commands.add_parser("compose-reviews", help="Combine two compatible exact reviews into a new private bundle")
     compose.add_argument("artifact")
     compose.add_argument("--expect", required=True, metavar="PRIMARY_SHA256")
     compose.add_argument("--candidate", required=True)
     compose.add_argument("--candidate-anchor", required=True)
     compose.add_argument("--additional", required=True)
     compose.add_argument("--additional-sha256", required=True)
+    compose.add_argument("--line-merge", action="append", default=[], metavar="PATH",
+                         help="Explicit shared changed path with disjoint positional line replacements")
     test_preview = commands.add_parser("candidate-test-preview", help="Bind verified candidate files to a test preview")
     test_preview.add_argument("artifact")
     test_preview.add_argument("--expect", required=True, metavar="BUNDLE_SHA256")
@@ -537,7 +575,8 @@ def main(argv=None):
             action = check_candidate(repo, args.artifact, args.destination, args.expect)
         elif args.command == "compose-reviews":
             action = compose_reviews(repo, args.candidate, args.artifact, args.expect, args.additional,
-                                     args.additional_sha256, args.candidate_anchor, args.destination)
+                                     args.additional_sha256, args.candidate_anchor, args.destination,
+                                     line_merge=args.line_merge)
         elif args.command == "candidate-test-preview":
             action = preview_candidate_tests(repo, args.artifact, args.destination, args.expect,
                                              args.paths, args.image, args.timeout)
