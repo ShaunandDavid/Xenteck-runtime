@@ -704,3 +704,7 @@ Hosted 47792006095 passed all five jobs, including real Docker references with a
 ### Verify exact synthetic shared-brain MCP reads
 
 Hosted 47797153464 passed all five jobs and six focused real-loopback reminder cases, including duplicate refusal and lost reply. Metadata, browser and restart artifacts were 16049238257, 16050220201 and 16050930505. The new MCP handoff covers two separately reviewed synthetic revisions and one resource with no tools or prompts. Require exact hosted witnesses before continuing.
+
+### Verify an exact standalone agent identity across reopen
+
+Hosted 47801346992 passed all five jobs and five MCP shared-brain cases, retaining the real-loopback reminder and signed-review checks. Metadata, browser and restart artifacts were 16050434712, 16050972018 and 16050808895. New private identity snapshots reopen without reading the original manifest and cannot offer tools. Confirm hosted CLI and both actual PostgreSQL identity cases.

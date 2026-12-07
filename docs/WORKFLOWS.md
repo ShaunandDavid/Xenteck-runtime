@@ -283,3 +283,40 @@ This is a point-in-time comparison, not live worker status or
 permission to run. It does not return artifact text, seed files,
 change the workflow, approve anything or contact a remote service. Do
 not use the check as a lock against concurrent writers.
+
+## Pin a simulated agent identity to a standalone task
+
+Use a private directory outside the workspace. Save one operator-owned
+mode-0600 manifest such as:
+
+```json
+{
+  "version": 1,
+  "agent_id": "patch-reviewer",
+  "revision": 1,
+  "role": "review",
+  "advice": "Explain what you noticed in the proposed change."
+}
+```
+
+The fixture roles are `inspect`, `review` and `summarize`. Preview
+reports the identity ID, revision and role plus its workspace-bound
+digest. Read the manifest itself before choosing the exact pin.
+
+```sh
+xenteck agent-profile --workspace "$project" "$private/identity.json"
+xenteck --db "$private/state.sqlite" --workspace "$project" start "Review this case" \
+  --agent-manifest "$private/identity.json" --agent-sha256 "$reviewed_sha" --queue-only
+xenteck --db "$private/state.sqlite" --workspace "$project" resume "$task_id"
+```
+
+The task stores the original reviewed revision in the ledger. Editing
+or removing the file does not change already-admitted tasks; a future
+task must separately review the new bytes. The deterministic fixture
+uses the pinned role for its fixed response. It treats advice as data
+and is offered no tools, memory or external provider. The profile is
+not available to general workflow nodes and is not an authenticated
+identity, a release of principal credentials or an approval.
+
+Normal task history and audit views redact the private identity
+payload. The private backing database and backups still contain it.

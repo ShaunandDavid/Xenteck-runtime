@@ -8,6 +8,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from .agent_context import AgentIdentityFixture, PROFILE as AGENT_PROFILE
 from .engine import Engine
 from .ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
 from .models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
@@ -53,7 +54,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             raise ValueError("state database must sit outside the tool workspace")
         path.parent.mkdir(parents=True, exist_ok=True)
         ledger = Ledger(path)
-    configured = {"fixture": demo_provider(), SKILL_PROFILE: ScriptedProvider({
+    configured = {"fixture": demo_provider(), AGENT_PROFILE: AgentIdentityFixture(), SKILL_PROFILE: ScriptedProvider({
         0: (ModelEvent("text", "The fixture processed the reviewed skill reference without running tools."),
             ModelEvent("done")),
     })}
@@ -191,6 +192,9 @@ def main(argv=None):
     if argv and argv[0] == "github-fixture":
         from .github_fixture import main as fixture_main
         return fixture_main(argv[1:])
+    if argv and argv[0] == "agent-profile":
+        from .agent_context import main as agent_main
+        return agent_main(argv[1:])
     if argv and argv[0] == "brain-fixture":
         from .brain_fixture import main as brain_main
         return brain_main(argv[1:])
@@ -258,7 +262,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: bash-job, brain-fixture, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, telegram-fixture, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
+        prog="xenteck", epilog="See also: agent-profile, bash-job, brain-fixture, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, document-capture, first-run, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, telegram-fixture, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")
@@ -283,6 +287,8 @@ def main(argv=None):
     start.add_argument("--skill", metavar="SCOPE:NAME", help="Attach one reviewed Markdown skill to a simulation")
     start.add_argument("--skill-sha256", help="Exact review fingerprint from 'xenteck skills'")
     start.add_argument("--global-skill-root", help="Explicit private root for a global skill")
+    start.add_argument("--agent-manifest", metavar="ABS_FILE", help="Use one reviewed private tool-free identity")
+    start.add_argument("--agent-sha256", help="Exact review fingerprint from 'xenteck agent-profile'")
     start.add_argument("--queue-only", action="store_true")
     start.add_argument("--max-turns", default=8, type=int)
     for cmd in ("resume", "status", "events", "cancel"):
@@ -376,6 +382,19 @@ def main(argv=None):
                                args.global_skill_root)
             except OSError:
                 raise ValueError("skill root or document is missing, linked, or unavailable") from None
+        identity = None
+        if args.command == "start" and (args.agent_manifest is not None or args.agent_sha256 is not None):
+            if workspace is None or args.agent_manifest is None or args.agent_sha256 is None:
+                raise ValueError("reviewed agent identity requires a workspace, private manifest and review SHA-256")
+            if (args.local_model is not None or args.allow_file_write or args.require_live_review or args.git_read
+                    or args.python_uses_directory is not None or args.memory_scope is not None
+                    or args.project_guidance is not None or args.guidance_sha256 is not None or skill is not None):
+                raise ValueError("reviewed agent identity tasks are tool-free standalone simulations")
+            from .agent_context import select
+            try:
+                identity = select(workspace, args.agent_manifest, args.agent_sha256)
+            except OSError:
+                raise ValueError("private agent identity manifest is unavailable") from None
         if args.command == "recurring":
             print(json.dumps(run_recurrence(args, workspace), ensure_ascii=True))
             return 0
@@ -463,10 +482,12 @@ def main(argv=None):
                 guidance = resolve(workspace, args.project_guidance)
                 if args.guidance_sha256 != guidance["sha256"]:
                     raise ValueError("project guidance changed; preview and review it again")
-            profile = SKILL_PROFILE if skill is not None else ("local" if args.local_model else "fixture")
+            profile = (AGENT_PROFILE if identity is not None else SKILL_PROFILE if skill is not None else
+                       "local" if args.local_model else "fixture")
             task_id = ledger.create(args.prompt, profile=profile, max_turns=args.max_turns,
-                                    scopes=() if skill is not None else scopes, workspace=engine.workspace,
-                                    guidance=guidance, skill_reference=skill)
+                                    scopes=() if (skill is not None or identity is not None) else scopes,
+                                    workspace=engine.workspace, guidance=guidance, skill_reference=skill,
+                                    agent_identity=identity)
             if not args.queue_only:
                 asyncio.run(engine.run(task_id))
             result = status(ledger, task_id)

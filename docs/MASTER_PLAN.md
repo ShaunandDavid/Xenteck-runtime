@@ -704,3 +704,7 @@ Verify the fixed Telegram-style review reminder through a deliberately separate 
 ### Reopen one synthetic shared-brain handoff over MCP
 
 Exercise read-only progress handoff as a scoped resource. Bind exact project, room, revision and expected aggregates before using the fixed stdio peer, validate provenance and closed content, and never grant permission or attribute the result to a real brain.
+
+### Persist reviewed standalone identity revisions
+
+Bind an exact private workspace identity manifest to a dedicated tool-free simulated task. Preserve its ID, role and revision across restart, redact the private record from normal audit surfaces, and keep live enrollment and workflow identity assignment distinct.

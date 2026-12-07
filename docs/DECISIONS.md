@@ -1355,3 +1355,11 @@ using the bundled stdio SDK peer. Validate the selected synthetic
 project, room, revision and exact closed aggregate snapshot before
 display. No live connection, mutable shared board or implicit approval
 is added by this fixture.
+
+## Pin identity revisions without tying them to permissions
+
+Make the operator's stable ID and selected revision persist as one
+exact standalone task event rather than reloading a mutable profile on
+resume. Keep role selection deterministic and advisory text private.
+The dedicated simulation sees no tool catalog and is not an enrolled
+human, live memory identity, or a source of approval authority.

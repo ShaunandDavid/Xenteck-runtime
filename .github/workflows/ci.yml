@@ -234,6 +234,14 @@ jobs:
           XENTECK_FLITE_EXECUTABLE=/usr/bin/ffmpeg uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p 'test_speech*.py' -v | tee "$scratch/speech.log"
           grep -Fqx 'Real FFmpeg synthesized an exact private file and refused stale or occupied output paths' "$scratch/speech.log"
       - run: XENTECK_MCP_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_mcp_http.py -v
+      - name: Reopen two exact private agent identity revisions
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_agent_context.py -v | tee "$scratch/agent-identity.log"
+          grep -Fqx 'Independent CLI reopened two exact agent identity revisions with no tool scope or private context leak' "$scratch/agent-identity.log"
       - name: Reopen exact synthetic brain handoffs over real MCP stdio
         run: |
           set -euo pipefail
@@ -502,6 +510,8 @@ jobs:
       - run: uv sync --locked --all-extras
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres.py -v
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_task_history.py -v
+      - name: Verify private agent roles in actual PostgreSQL
+        run: uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_agent_context.py -k PostgresIdentity -v
       - name: Verify bounded read-only terminal refresh on PostgreSQL
         run: |
           set -euo pipefail

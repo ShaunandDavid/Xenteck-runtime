@@ -2,6 +2,7 @@
 import argparse
 import json
 
+from .agent_context import PROFILE as AGENT_PROFILE
 from .extensions import ExtensionRegistry, load_extensions, read_manifest
 from .profiles import fixture_profile_names
 from .skill_context import PROFILE as SKILL_PROFILE
@@ -52,7 +53,7 @@ def preview(plan, profiles, *, parallel=2, due=None, extensions=None):
     except TypeError:
         raise ValueError("workflow node fields or skill selection are invalid") from None
     validate(nodes, parallel, 0 if due is None else due)
-    if any(node.profile not in names or node.profile == SKILL_PROFILE for node in nodes):
+    if any(node.profile not in names or node.profile in {SKILL_PROFILE, AGENT_PROFILE} for node in nodes):
         raise ValueError("workflow node must use a declared fixture profile")
     rows = [
         {"label": node.label, "profile": node.profile, "depends_on": sorted(node.depends_on),

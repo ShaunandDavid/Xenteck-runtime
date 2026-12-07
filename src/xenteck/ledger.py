@@ -5,6 +5,7 @@ import sqlite3
 from time import time
 from uuid import uuid4
 
+from .agent_context import EVENT as AGENT_EVENT, PROFILE as AGENT_PROFILE, payload_for as agent_payload
 from .review_notice_schema import FIXTURE_REVIEW_NOTICE_SCHEMA
 from .skill_context import EVENT as SKILL_EVENT, PROFILE as SKILL_PROFILE, payload_for as skill_payload
 
@@ -77,12 +78,13 @@ class Ledger:
         SELECT ?, COALESCE(MAX(seq), 0)+1, ?, ?, ? FROM event WHERE task_id=?""",
                    (task_id, kind, json.dumps(payload, ensure_ascii=False, allow_nan=False), time(), task_id))
 
-    def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None):
+    def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None, agent_identity=None):
         with self.transaction() as db:
             return self.create_in(db, prompt, profile=profile, max_turns=max_turns, scopes=scopes,
-                                  workspace=workspace, guidance=guidance, skill_reference=skill_reference)
+                                  workspace=workspace, guidance=guidance, skill_reference=skill_reference,
+                                  agent_identity=agent_identity)
 
-    def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None):
+    def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None, agent_identity=None):
         if not 1 <= max_turns <= 100 or not isinstance(prompt, str) or not 0 < len(prompt) <= 32768:
             raise ValueError("invalid task limits or prompt")
         if guidance is not None:
@@ -95,6 +97,10 @@ class Ledger:
             if profile != SKILL_PROFILE or scopes or guidance is not None:
                 raise ValueError("reviewed skills require a scope-free simulated task")
             skill_payload(workspace, skill_reference)
+        if agent_identity is not None or profile == AGENT_PROFILE:
+            if profile != AGENT_PROFILE or scopes or guidance is not None or skill_reference is not None:
+                raise ValueError("agent identities require a scope-free standalone fixture task")
+            agent_payload(workspace, agent_identity)
         key = uuid4().hex
         db.execute("INSERT INTO task(id,state,profile,max_turns,prompt,workspace,scopes,created) VALUES(?,?,?,?,?,?,?,?)",
                    (key, "NEW", profile, max_turns, prompt, workspace, json.dumps(sorted(set(scopes))), time()))
@@ -103,6 +109,8 @@ class Ledger:
             self._append(db, key, "project_guidance", guidance)
         if skill_reference is not None:
             self._append(db, key, SKILL_EVENT, skill_reference)
+        if agent_identity is not None:
+            self._append(db, key, AGENT_EVENT, agent_identity)
         return key
 
     def get(self, task_id):
@@ -122,15 +130,17 @@ class Ledger:
             return [dict(row) for row in rows]
 
     @staticmethod
-    def _visible_event(row, *, include_private_skill=False):
+    def _visible_event(row, *, include_private_skill=False, include_private_agent=False):
+        hidden = ((row["kind"] == SKILL_EVENT and not include_private_skill)
+                  or (row["kind"] == AGENT_EVENT and not include_private_agent))
         return {"seq": row["seq"], "kind": row["kind"], "created": row["created"],
-                "payload": ({"private": True} if row["kind"] == SKILL_EVENT and not include_private_skill
-                            else json.loads(row["payload"]))}
+                "payload": {"private": True} if hidden else json.loads(row["payload"])}
 
-    def events(self, task_id, after=0, *, include_private_skill=False):
+    def events(self, task_id, after=0, *, include_private_skill=False, include_private_agent=False):
         self.get(task_id)
         with closing(self.connect()) as db:
-            return [self._visible_event(row, include_private_skill=include_private_skill) for row in db.execute(
+            return [self._visible_event(row, include_private_skill=include_private_skill,
+                                        include_private_agent=include_private_agent) for row in db.execute(
                 "SELECT seq,kind,payload,created FROM event WHERE task_id=? AND seq>? ORDER BY seq", (task_id, after)
             )]
 
@@ -181,9 +191,9 @@ class Ledger:
                     raise ValueError("selected task has no valid terminal answer")
                 summary["answer"] = answer["content"]
             tail = db.execute("""SELECT seq,kind,created,
-                                CASE WHEN kind=? THEN NULL ELSE payload END AS payload
+                                CASE WHEN kind IN (?,?) THEN NULL ELSE payload END AS payload
                                 FROM event WHERE task_id=? ORDER BY seq DESC LIMIT ?""",
-                              (SKILL_EVENT, task_id, TERMINAL_AUDIT_ROWS)).fetchall()
+                              (SKILL_EVENT, AGENT_EVENT, task_id, TERMINAL_AUDIT_ROWS)).fetchall()
             return summary, [self._visible_event(event) for event in reversed(tail)]
 
     def audit_page(self, task_id, workspace, after):

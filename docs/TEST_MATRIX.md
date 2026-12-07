@@ -1790,3 +1790,20 @@ The previous Telegram-style checkpoint passed all five hosted jobs in
 47797153464, including all six focused cases with real loopback enabled.
 
 Locked local suite: 979 discovered, 865 passed, 114 optional skips (440.587s).
+
+### Reviewed agent identity snapshots
+
+Focused identity, skill context and workflow preview suite: 19
+discovered, 15 passed, 4 PostgreSQL-only skips (4.813 s). Independent CLI
+processes reopened two exact revisions after manifest removal, selected
+distinct role responses, and showed no private data or tool effects.
+Additional tests refuse stale/foreign reviews before state opening,
+roll back failed admission, reject ledger tampering and pending tools,
+and isolate the private context from audit. Local PostgreSQL startup
+was denied at Unix socket creation; the PostgreSQL CI job separately
+exercises the same two engine cases.
+
+Prior 47801346992 passed all five hosted jobs, including all five actual
+MCP shared-brain handoff cases and retained local reminder verification.
+
+Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).

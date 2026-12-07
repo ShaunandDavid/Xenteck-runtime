@@ -567,3 +567,9 @@ The MCP brain handoff fixture is a fixed synthetic read, never a live
 workspace or approval channel. Bind the exact project, room and revision
 to the one expected snapshot; accept no externally named peer, extra
 fields, tool invocation, prompt, credentials, write, or decision.
+
+Agent identity manifests are private operator-reviewed advisory records
+for standalone fixture tasks only. Pin exact bytes, workspace, ID,
+revision and role at admission; preserve the ledger snapshot across reopen.
+Do not mix skills or scopes, pass a tool catalog, print the private
+record in audits, or use identity labels as human approval.

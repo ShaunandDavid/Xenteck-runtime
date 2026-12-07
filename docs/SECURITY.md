@@ -1227,3 +1227,14 @@ the exact URI, bounded closed payload and canonical snapshot digest
 before revealing metadata. No arbitrary endpoint or command, project
 file, external token, task details, model registration or permission
 surfaces are involved; a digest is not authentication or authorization.
+
+### Private standalone agent identity snapshots
+
+Only an explicit operator preview and exact workspace-bound digest
+can admit a private one-file JSON revision to the standalone agent
+fixture. The selected record and task are stored atomically. On resume,
+the original private record and its fingerprint must still agree; no
+source manifest or external provider is consulted. Drift, conflicting
+context, nonempty scopes, injected pending tools and other providers fail
+closed. The fixed fixture cannot request a tool. Default audit and
+terminal views redact the record; keep databases and backups private.

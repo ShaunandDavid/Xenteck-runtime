@@ -955,3 +955,14 @@ synthetic counts with provenance, and has no tools, input proposals,
 remote endpoint or approval authority. Focused: 18 passed. Verify the
 exact hosted MCP witness and retained signed-review checks.
 Locked local suite: 979 discovered, 865 passed, 114 optional skips (440.587s).
+
+### Persist an exact standalone agent identity revision
+
+Exact 47801346992 passed all five jobs, including five MCP handoff
+cases. Private versioned agent manifests can now be previewed and
+admitted to a dedicated scope-free fixture task. Exact role selection,
+private ledger context, resume after manifest removal, and no tools or
+private output were observed. Focused: 15 passed, 4 optional PostgreSQL
+skips. Verify hosted CLI and actual PostgreSQL identity tests. General
+workflow agent assignment and live identity enrollment remain open.
+Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
