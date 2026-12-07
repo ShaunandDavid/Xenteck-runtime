@@ -612,3 +612,35 @@ configuration and completed state afterwards, and confirms removal. The
 keep the selected tests in one process without granting child-process access.
 Use trusted test code only. Process output and exit status are observations,
 not attestation of the assertions or proof of safety for hostile programs.
+
+### Add one exact offline Node package
+
+For trusted disposable tests, select one already obtained, owner-private
+`.tgz` outside the workspace. Its parent must also be owner-private. Review
+the exact archive externally and save its SHA-256. Supply both flags to
+preview and run. For example:
+
+```sh
+xenteck node-tests --workspace "$project" project-preview \
+  --test sum.test.mjs --dependency-archive "$archive" --dependency-sha256 "$archive_sha256"
+xenteck node-tests --workspace "$project" project-run \
+  --test sum.test.mjs --dependency-archive "$archive" --dependency-sha256 "$archive_sha256" \
+  --approve "$run_sha256"
+```
+
+The archive is a deliberately narrow subset of the
+[npm tarball layout](https://docs.npmjs.com/cli/install/): one `package/` root,
+ordinary USTAR members, UTF-8 JavaScript, and one `package.json` declaring only
+`name`, `version`, `type`, and an exact `main` file. Unscoped names and numeric
+major.minor.patch versions are supported. Scripts, dependencies, extra
+metadata, links, extensions, nested `node_modules` and non-JavaScript files
+are refused. Limits: 256 KiB archive, 512 KiB decompressed, 32 members.
+There is no npm subprocess, registry access, archive extraction to the host
+workspace, or transitive resolution. Only the validated package bytes reach
+a new `node_modules/<name>/` under the existing read-only container mount.
+
+The archive hash and validated package file hashes are part of the run
+digest. Changing either requires a fresh preview, not a regenerated approval
+from the archive itself. No-package Node run pins remain unchanged. Review
+the package code as carefully as the project tests; script-free packaging
+does not imply that imported modules cannot execute in the container.

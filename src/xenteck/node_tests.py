@@ -109,6 +109,8 @@ def main(argv=None):
         sub.add_argument("--source", action="append", default=[], metavar="FILE")
         sub.add_argument("--test", action="append", required=True, metavar="FILE")
         sub.add_argument("--timeout", type=int, default=15, metavar="SECONDS")
+        sub.add_argument("--dependency-archive", metavar="PRIVATE_TGZ")
+        sub.add_argument("--dependency-sha256", metavar="SHA256")
         if command == "project-run":
             sub.add_argument("--approve", required=True, metavar="RUN_SHA256")
     args = parser.parse_args(argv)
@@ -130,15 +132,21 @@ def main(argv=None):
             if args.workspace is None:
                 parser.error("--workspace is required for project tests")
             from . import node_project
+            from .node_archive import NodeArchiveMismatch
             from .sandbox import SandboxUnavailable
             workspace = Workspace(args.workspace)
+            if (args.dependency_archive is None) != (args.dependency_sha256 is None):
+                parser.error("supply both --dependency-archive and --dependency-sha256")
+            dependency = ((args.dependency_archive, args.dependency_sha256)
+                          if args.dependency_archive is not None else None)
             try:
                 if args.command == "project-preview":
-                    report = asyncio.run(node_project.preview(workspace, args.source, args.test, args.timeout))
+                    report = asyncio.run(node_project.preview(workspace, args.source, args.test, args.timeout,
+                                                              dependency=dependency))
                 else:
                     report = asyncio.run(node_project.run(workspace, args.source, args.test, args.timeout,
-                                                          args.approve))
-            except node_project.NodeProjectMismatch as exc:
+                                                          args.approve, dependency=dependency))
+            except (node_project.NodeProjectMismatch, NodeArchiveMismatch) as exc:
                 parser.exit(3, f"{exc}\n")
             except (SandboxUnavailable, OSError, TimeoutError):
                 parser.exit(2, "Node project backend failed, exceeded its limits or did not confirm cleanup\n")

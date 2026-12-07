@@ -618,6 +618,14 @@ jobs:
           XENTECK_NODE_PROJECT_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_node_project.py -v | tee "$scratch/node-project.log"
           grep -Fqx 'Real Docker ran only reviewed Node files, caught a regression and confirmed cleanup' "$scratch/node-project.log"
           grep -Fqx 'Both Node CLI entry points refused a stale run pin with exit 3' "$scratch/node-project.log"
+      - name: Resolve the exact offline Node package inside the reviewed container
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_NODE_PROJECT_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_node_archive.py -v | tee "$scratch/node-archive.log"
+          grep -Fqx 'Real Docker resolved one pinned offline Node package without npm and confirmed cleanup' "$scratch/node-archive.log"
       - name: Run the exact staged ESM fixture through the pinned Node worker
         timeout-minutes: 8
         run: |

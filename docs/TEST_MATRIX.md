@@ -1538,3 +1538,11 @@ returned generic error 2 instead of the required 3, so the native regression
 witness had not completed. Added a regular, non-Docker subprocess regression
 for both module and top-level CLI entry points, distinguishing changed bytes
 (exit 3) from a malformed approval pin (exit 2).
+
+### Exact offline Node dependency
+
+Six local tests cover plan binding, exact staged bytes, stale and omitted
+inputs before backend access, private custody, closed metadata, malformed
+archives and resource bounds. Hosted Docker must observe missing dependency,
+exact pinned import and pass, a changed archive refused without execution,
+then an explicitly reviewed failed assertion and verified removal.

@@ -34,7 +34,7 @@ class NodeProjectMismatch(ValueError):
     """An exact project run pin no longer matches the reviewed inputs."""
 
 
-async def _review(workspace, sources, tests, timeout):
+async def _review(workspace, sources, tests, timeout, dependency=None):
     if type(timeout) is not int or not 2 <= timeout <= 60:
         raise ValueError("choose a timeout between 2 and 60 whole seconds")
     snapshot, files = await _capture(workspace, sources, tests)
@@ -43,11 +43,18 @@ async def _review(workspace, sources, tests, timeout):
     contract = {"version": 1, "snapshot_sha256": snapshot["snapshot_sha256"], "image": IMAGE,
                 "timeout": timeout, "node_args": command, "docker_policy": list(_POLICY),
                 "mount_template": _MOUNT, "max_output_bytes": _OUTPUT}
+    if dependency is not None:
+        if any(part.casefold() == "node_modules" for name in files for part in name.split("/")):
+            raise ValueError("selected project files must not use node_modules with an offline archive")
+        from .node_archive import capture
+        package, members = capture(*dependency, workspace.root)
+        contract["offline_dependency"] = package
+        files.update(members)
     return {**snapshot, "run_contract": contract, "run_sha256": _fingerprint(contract)}, files
 
 
-async def preview(workspace, sources, tests, timeout):
-    report, _ = await _review(workspace, sources, tests, timeout)
+async def preview(workspace, sources, tests, timeout, *, dependency=None):
+    report, _ = await _review(workspace, sources, tests, timeout, dependency)
     return report
 
 
@@ -174,10 +181,10 @@ async def _execute(files, contract, workspace_root):
                     raise ValueError("could not confirm removal of the Node project container")
 
 
-async def run(workspace, sources, tests, timeout, approved):
+async def run(workspace, sources, tests, timeout, approved, *, dependency=None):
     if not _SHA.fullmatch(approved):
         raise ValueError("supply the exact lowercase Node run SHA-256")
-    report, files = await _review(workspace, sources, tests, timeout)
+    report, files = await _review(workspace, sources, tests, timeout, dependency)
     if not compare_digest(approved, report["run_sha256"]):
         raise NodeProjectMismatch("Node run review differs; preview again before execution")
     result = await _execute(files, report["run_contract"], workspace.root)

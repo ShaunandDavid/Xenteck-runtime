@@ -632,3 +632,7 @@ Ship a separate explicit operator run digest across selected modules and fixed l
 ### Keep stale Node project run rejection consistent
 
 The direct module and root CLI both must report stale review as exit 3 without reaching Docker. Keep malformed inputs at exit 2. Record the real Docker pass and intentional failure separately before declaring the execution path fully verified.
+
+### Review a single exact offline JavaScript package
+
+Add one closed, script-free local archive to the existing reviewed Node test selection. Require a separate exact archive fingerprint and validate bounded members. Bind the candidate to the run review and copy only admitted bytes into read-only staging. No npm, registry, transitive resolution or automatic package installation.

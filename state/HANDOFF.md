@@ -632,3 +632,7 @@ Exact push 47733700685 passed all five jobs and ten plugin tests. Exact metadata
 ### Recheck the native Node pass and failure after adapter fix
 
 Hosted run 47736436388 passed four jobs. The sandbox completed the real passing Node fixture, then stopped on the stale review exit-code mismatch. Corrected the separate project mismatch exception and added both entry-point subprocess controls. Exact first-run metadata/browser/restart artifacts: 16024896314/16024690047/16023769480. Recheck the full exact sandbox witness before counting the deliberate failure.
+
+### Validate the pinned offline Node package in real Docker
+
+Exact run 47739063609 passed all five jobs, including the real Node baseline, stale refusal, approved failure and cleanup. Exact metadata/browser/restart artifacts: 16025905705/16025126498/16025107917. The new Node archive input passed six local contract checks. Require actual Docker package resolution, absence, drift, failure and cleanup witnesses.

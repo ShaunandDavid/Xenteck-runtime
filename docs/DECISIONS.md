@@ -1196,3 +1196,11 @@ in the CLI adapter. The direct module entry point has a distinct module
 identity, so a project mismatch must not depend on the legacy snapshot
 exception declared in the CLI module. The correction changes exit
 classification, not the pin, backend policy or what the runner can execute.
+
+### Stage one reviewed JavaScript package without npm
+
+Accept only a closed subset of the npm-style tarball layout and decode
+bounded regular members as data. Validate both archive identity and exact
+member bytes before staging them under a fixed new node_modules tree. This
+keeps the no-package pin compatible and does not add a package manager,
+dependency resolution, module discovery or install script authority.

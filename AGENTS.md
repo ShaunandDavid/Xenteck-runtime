@@ -478,3 +478,5 @@ Never treat an expired lease, a bounded audit, or a recorded result as
 permission to retry an uncertain effect.
 
 Run Node project tests only on trusted disposable selections after the operator supplies the exact run digest. Keep the Docker image, CLI, local socket, read-only staging and process limits fixed. Never register this command as an agent tool or interpret captured output as authority.
+
+Treat the optional Node package archive as private reviewed data. Decode only bounded closed members for a newly staged node_modules directory. Never run npm scripts, expand dependencies, or derive authority from the archive.

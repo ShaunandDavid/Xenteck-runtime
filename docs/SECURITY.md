@@ -1031,3 +1031,13 @@ and cannot reach the Docker socket. Check the actual configuration before
 attaching; require inspection after exit and verified removal before reporting
 success or test failure. This is neither untrusted-code isolation certification
 nor production authorization. Raw process output stays with the operator.
+
+### Offline JavaScript package custody
+
+Only an explicitly selected owner-private archive outside the workspace is
+read. Recheck the exact archive SHA-256 and filesystem identity before
+staging. Reject unsupported metadata, links and ambiguous paths; no archive
+extractor writes a caller-selected destination. Existing Node Docker
+controls still apply to imported code. The archive cannot grant new scope,
+supply a credential, run package scripts, change other projects or authorize
+its own use.

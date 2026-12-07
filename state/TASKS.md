@@ -798,3 +798,11 @@ failed its exit-code assertion. Reproduced locally without Docker: the direct
 module reported stale review as exit 2. Fixed both entry points to report
 stale review as exit 3; malformed pins remain exit 2. Await fresh CI for the
 real deliberate regression and final cleanup witness.
+
+### Make one exact offline package available to reviewed Node tests
+
+Exact CI 47739063609 passed all five jobs after the stale Node CLI adapter
+fix. The real Docker fixture passed, caught a regression and confirmed
+cleanup. Add one independently pinned private .tgz input for operator
+tests without npm, scripts or transitive resolution; keep legacy no-package
+run pins unchanged. Hosted native package proof is still required.
