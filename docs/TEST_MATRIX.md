@@ -1680,3 +1680,16 @@ layer count before requiring the complete real Bash witness.
   host-bridge pin mismatch. Moved the new enrollment into its own module,
   preserving the existing Docker bridge byte-for-byte. Replayed the
   original enrollment, joint binding and signed-stage checks separately.
+
+### Hosted TypeScript check and real loopback Railway fixture
+
+- Hosted [47772028303](https://github.com/ShaunandDavid/Xenteck-runtime/actions/runs/47772028303)
+  passed all five jobs. Sandbox job 146470486908 passed five TypeScript
+  cases with one native-only skip; actual Docker checked scope, stale
+  refusal, distinct diagnostic codes and cleanup. The original parser
+  and signed staged Node witness remained green. Metadata/browser/restart
+  artifacts: 16039382450/16039540354/16038714055.
+- Local Railway coverage includes two independent socket witnesses:
+  exact anonymous body with no redirect follow-up and a bundled local
+  peer refusing altered queries and exposing no partial GraphQL data.
+  Crossed scope, malformed, oversized and compressed replies are refused.

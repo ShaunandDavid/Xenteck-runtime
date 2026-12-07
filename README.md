@@ -120,6 +120,8 @@ without copying credentials or checking a live service.
 
 [Review and type-check exact TypeScript files](docs/CODING.md#type-check-an-exact-typescript-selection) with a separate offline checker.
 
+[Observe a simulated Railway deployment](docs/CONNECTORS.md#observe-an-exact-simulated-railway-deployment) with a fixed local GraphQL query.
+
 The [capability matrix](docs/CAPABILITY_MATRIX.md) compares XenTeck with documented Claude Code, Codex and OpenCode workflows. It separates working code and fixture evidence from real integrations and independent acceptance.
 
 ## Before v1.0

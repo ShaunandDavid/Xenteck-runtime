@@ -10,7 +10,7 @@ import re
 import stat
 
 from . import openapi_connector as openapi
-from . import vercel_fixture
+from . import railway_fixture, vercel_fixture
 from .private_artifact import publish
 from .search import FixtureSearch, SearchUnavailable, SearxngSearch, search
 
@@ -20,7 +20,10 @@ _TOKEN_ENV = re.compile(r"XENTECK_MCP_[A-Z][A-Z0-9_]{0,39}")
 _LIMIT = 8192
 _INVENTORY_ENTRIES = 256
 _EXTRA = {"fixture-search": (), "searxng": ("httpx",), "mcp-reference": ("httpx", "mcp"), "openapi-read": ("httpx",),
-          "vercel-fixture": ("httpx",)}
+          "vercel-fixture": ("httpx",), "railway-fixture": ("httpx",)}
+
+
+_DEPLOYMENT_FIXTURES = {"vercel-fixture": (vercel_fixture, "GET"), "railway-fixture": (railway_fixture, "POST")}
 
 
 class ConnectorUnavailable(RuntimeError):
@@ -32,8 +35,8 @@ def profile(body):
         raise ValueError("invalid connector profile version")
     kind = body.get("kind")
     keys = {"version", "kind"}
-    if kind == "vercel-fixture":
-        vercel_fixture.validate(body)
+    if isinstance(kind, str) and kind in _DEPLOYMENT_FIXTURES:
+        _DEPLOYMENT_FIXTURES[kind][0].validate(body)
         return body
     if kind == "fixture-search" and set(body) == keys:
         return body
@@ -181,9 +184,10 @@ def _status(name, body):
     if kind == "openapi-read":
         result.update(operation=body["operation"], catalog_sha256=body["catalog_sha256"],
                       route=body["route"], method="GET")
-    if kind == "vercel-fixture":
-        result.update(profile_sha256=vercel_fixture.fingerprint(body), simulated=True,
-                      operation="deployment_observe", method="GET")
+    if kind in _DEPLOYMENT_FIXTURES:
+        fixture, method = _DEPLOYMENT_FIXTURES[kind]
+        result.update(profile_sha256=fixture.fingerprint(body), simulated=True,
+                      operation="deployment_observe", method=method)
     if kind == "mcp-reference":
         result["allowed"] = {key: sorted(body[key]) for key in ("resources", "prompts")}
         result["credential_env"] = body["credential_env"]
@@ -230,12 +234,12 @@ async def _mcp(body, args):
 
 async def _operate(body, args):
     kind = body["kind"]
-    if kind == "vercel-fixture":
+    if kind in _DEPLOYMENT_FIXTURES:
         if args.action != "deployment-observe":
-            raise ValueError("use deployment-observe with the exact reviewed Vercel fixture profile digest")
-        return await vercel_fixture.observe(body, args.expect)
+            raise ValueError("use deployment-observe with the exact reviewed fixture profile digest")
+        return await _DEPLOYMENT_FIXTURES[kind][0].observe(body, args.expect)
     if args.action == "deployment-observe":
-        raise ValueError("choose a vercel-fixture connector profile")
+        raise ValueError("choose a named deployment fixture connector profile")
     if kind == "openapi-read":
         if args.action != "openapi-get":
             raise ValueError("use openapi-get with the reviewed catalog and explicit query")
@@ -287,6 +291,10 @@ def main(argv=None):
     vercel.add_argument("--team", required=True)
     vercel.add_argument("--project", required=True)
     vercel.add_argument("--deployment", required=True)
+    railway = variants.add_parser("railway-fixture", help="Enroll one simulated Railway deployment")
+    railway.add_argument("origin")
+    for field in ("project", "service", "environment", "deployment"):
+        railway.add_argument("--" + field, required=True)
     deployment_observe = sub.add_parser("deployment-observe", help="Observe one exactly reviewed local deployment fixture")
     deployment_observe.add_argument("name")
     deployment_observe.add_argument("--expect", required=True, help="Exact profile SHA-256 from offline status")
@@ -346,6 +354,9 @@ def main(argv=None):
                 body.update({key: checked[key] for key in ("origin", "operation", "catalog_sha256", "route")})
             elif args.kind == "vercel-fixture":
                 body.update(origin=args.origin, team=args.team, project=args.project, deployment=args.deployment)
+            elif args.kind == "railway-fixture":
+                body.update(origin=args.origin, project=args.project, service=args.service,
+                            environment=args.environment, deployment=args.deployment)
             elif args.kind == "mcp-reference":
                 body.update(endpoint=args.endpoint, resources=args.resource, prompts=args.prompt,
                             credential_env=args.credential_env)

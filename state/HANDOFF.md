@@ -676,3 +676,7 @@ Hosted 47764356609 passed all five jobs and the exact scope-free candidate DAG w
 ### Verify hosted reviewed TypeScript checks
 
 Hosted 47768201120 passed five jobs and ten native Git transfer cases. Exact metadata/browser/restart artifacts: 16038390628/16037007762/16037419487. The separate TypeScript checker now supports pinned selected files and numeric diagnostic locations; require the hosted isolated compile witness and cleanup. No project execution, config, plugins or host fallback.
+
+### Verify hosted Railway GraphQL fixture observation
+
+Hosted 47772028303 passed five jobs including isolated TypeScript and unmodified syntax and signed Node witnesses. Exact metadata/browser/restart artifacts were 16039382450/16039540354/16038714055. The Railway fixture now verifies one exact POST query and checks four synthetic scope IDs, including partial GraphQL error refusals. Verify the independent real loopback test and bundled peer; no live provider contact or credentials.

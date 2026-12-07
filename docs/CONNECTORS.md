@@ -217,3 +217,41 @@ and response bodies. A reported state such as `ready` says nothing about
 whether an app is reachable. Redirects, proxies, tokens, public hosts,
 unrecognized scopes and mutations are refused. No live Vercel access,
 provisioning or connector tools are enabled.
+
+### Observe an exact simulated Railway deployment
+
+This private operator fixture borrows the deployment-by-ID query shape from
+[Railway's deployment guide](https://docs.railway.com/integrations/api/manage-deployments).
+The fixture also returns synthetic service, project and environment IDs so
+the client can check scope. It does not claim compatibility with the full
+hosted schema, and it cannot contact Railway or use an account token.
+
+Run the bundled peer in a separate local terminal:
+
+```bash
+uv run --locked python -m scripts.railway_fixture_service --port 8881
+```
+
+Then use a private connector store:
+
+```bash
+store="$(mktemp -d)"
+rail=(uv run --locked xenteck connectors --store "$store")
+"${rail[@]}" enroll rail-demo railway-fixture http://127.0.0.1:8881 \
+  --project prj_fixture_store --service svc_fixture_checkout \
+  --environment env_fixture_review --deployment dpl_fixture_revone
+"${rail[@]}" status rail-demo
+# Set pin to the exact profile_sha256 from offline status.
+"${rail[@]}" deployment-observe rail-demo --expect "$pin"
+```
+
+Enrollment, inventory, status and transfer do not send requests. Observation
+pins the exact POST route, query and synthetic profile. It sends one read-only
+GraphQL operation with only the selected deployment ID, and accepts a
+bounded anonymous JSON reply. It checks all four returned scope IDs. A
+GraphQL error refuses the whole reply even if HTTP is 200 and data is
+present, consistent with [Railway's error conventions](https://docs.railway.com/integrations/api).
+The returned state is a simulation, not an application probe. The
+peer accepts `--state CRASHED` or `--graphql-error` for failure rehearsal.
+No mutation, pagination, log, deployment URL or credential fields are
+reported or followed.

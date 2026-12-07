@@ -885,3 +885,11 @@ selected files with a pinned offline compiler and numeric diagnostics.
 Verify the hosted Docker witness. General type dependencies, complete
 project builds, production Vault and independent release acceptance remain
 open.
+
+### Scoped Railway GraphQL inspection
+
+Exact TypeScript CI 47772028303 passed all five jobs. X14 now has a
+credential-free Railway simulation for one explicitly reviewed deployment
+scope with a fixed GraphQL read. Verify hosted sockets. Live provider
+identity, privileges, production Vault and independent release acceptance
+remain open.

@@ -529,3 +529,9 @@ and a distinct immutable checker enrollment. Keep compiler reads virtual
 except for the bundled ES library, use no project config or plugins, and
 report only selected diagnostic locations and codes. Never emit, execute,
 install dependencies, reuse syntax enrollment or fall back to the host.
+
+Railway fixture transfer and status are offline. Only the exact reviewed
+loopback GraphQL query may send the selected synthetic deployment ID.
+Reject partial GraphQL data on errors and correlate all scope IDs. Never
+accept caller query text, arbitrary variables, redirects, cloud tokens or
+mutations, or describe the fixture as live deployment evidence.

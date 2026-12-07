@@ -1299,3 +1299,11 @@ and digests the complete compiler input set. The worker's virtual compiler
 host has no project filesystem, config, modules outside the selection or
 arbitrary type paths. A numerical diagnostic is not evidence of executing
 any checked code. Existing parser image and enrollment remain unchanged.
+
+### Named Railway fixture uses a distinct closed read query
+
+Reuse the bounded decoder, offline inventory and transfer, but do not add a
+generic GraphQL backend or allow POST in the existing OpenAPI/Vercel GET
+paths. Make the fixed query explicit in the Railway review fingerprint and
+use fixture-only tenant correlation. Distinguish a GraphQL error envelope
+from a synthetic deployment whose state is unsuccessful.

@@ -250,6 +250,32 @@ def arguments(raw, reviewed):
     return query
 
 
+async def _bounded_json_response(response):
+    """Decode one bounded, uncompressed JSON reply from an already pinned local request."""
+    if (response.status_code != 200
+            or response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json"
+            or response.headers.get("content-encoding", "identity").lower() != "identity"):
+        raise OpenAPIUnavailable("local operation did not return an uncompressed 200 JSON response")
+    buffer = bytearray()
+    async for chunk in response.aiter_bytes(chunk_size=8192):
+        buffer.extend(chunk)
+        if len(buffer) > RESPONSE_BYTES:
+            raise OpenAPIUnavailable("local response exceeds its byte limit")
+    data = _read_json(buffer)
+    if not isinstance(data, (dict, list)):
+        raise ValueError("not a JSON object or array")
+    # A bounded walk also rejects deeply nested inputs and finite overflow before CLI serialization.
+    def check(value, depth=0):
+        if depth > 24:
+            raise ValueError("nested response")
+        if isinstance(value, (dict, list)):
+            for child in (value.values() if isinstance(value, dict) else value):
+                check(child, depth + 1)
+    check(data)
+    json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return data
+
+
 async def _loopback_json(origin, route, query, *, _transport=None):
     """Fixed GET transport shared by explicit operator-reviewed local adapters."""
     binding(origin, "localJson", None, route)
@@ -259,30 +285,9 @@ async def _loopback_json(origin, route, query, *, _transport=None):
                                                          transport=_transport) as client:
             async with client.stream("GET", origin + route, params=query,
                                      headers={"Accept": "application/json", "Accept-Encoding": "identity"}) as response:
-                if (response.status_code != 200
-                        or response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json"
-                        or response.headers.get("content-encoding", "identity").lower() != "identity"):
-                    raise OpenAPIUnavailable("local operation did not return an uncompressed 200 JSON response")
-                buffer = bytearray()
-                async for chunk in response.aiter_bytes(chunk_size=8192):
-                    buffer.extend(chunk)
-                    if len(buffer) > RESPONSE_BYTES:
-                        raise OpenAPIUnavailable("local response exceeds its byte limit")
-        data = _read_json(buffer)
-        if not isinstance(data, (dict, list)):
-            raise ValueError("not a JSON object or array")
-        # A bounded walk also rejects deeply nested inputs and finite overflow before CLI serialization.
-        def check(value, depth=0):
-            if depth > 24:
-                raise ValueError("nested response")
-            if isinstance(value, (dict, list)):
-                for child in (value.values() if isinstance(value, dict) else value):
-                    check(child, depth + 1)
-        check(data)
-        json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+                return await _bounded_json_response(response)
     except (httpx.HTTPError, TimeoutError, ValueError, RecursionError, UnicodeError):
         raise OpenAPIUnavailable("local operation failed or returned malformed JSON") from None
-    return data
 
 
 async def fetch(reviewed, query, *, _transport=None):

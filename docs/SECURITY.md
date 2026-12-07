@@ -1152,3 +1152,15 @@ hashes and numeric diagnostic locations, not compiler messages or source.
 The driver confirms cleanup before returning status, and refuses late
 source drift. This is not a general untrusted compiler service or sandbox
 certification.
+
+### Scoped Railway GraphQL observation
+
+The named Railway fixture cannot route to a hosted endpoint. A fixed
+anonymous POST carries one read-only GraphQL query, not user-authored
+GraphQL or a generic HTTP extension. Its review digest covers method, route,
+query and exact synthetic scope. Proxies, cookies, redirects, inherited
+auth and follow-up operations are disabled. Reject nonempty, null or
+malformed GraphQL errors, even with partial data and HTTP 200. Return only
+a closed state and nonauthorizing receipt metadata after correlating all
+IDs. The shared response decoder does not give OpenAPI or Vercel POST
+authority.

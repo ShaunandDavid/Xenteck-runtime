@@ -676,3 +676,7 @@ Reopen a trusted own export in a new private bare repository only after separate
 ### Reviewed TypeScript check mode
 
 Use a pinned no-emit compiler with a closed virtual input set and separate offline enrollment. Preserve existing syntax analysis and keep full project configuration and dependency resolution separate.
+
+### Scoped Railway fixture deployment observation
+
+Add a named loopback-only read adapter for one reviewed synthetic Railway deployment. Keep credential enrollment, provider routing, logs, real deployment authority and production Vault independent.

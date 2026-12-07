@@ -757,3 +757,15 @@ not infer real-world effects or grant retry authority.
   execution or printing source. Separate immutable Docker integration
   awaits hosted evidence. Full project type checking and external
   declaration resolution remain open.
+
+### Scoped Railway GraphQL deployment simulation
+
+- **Integration-tested in hosted run 47772028303:** all five jobs passed.
+  Native Docker confirmed the pinned TypeScript check's clean, omitted
+  import, wrong type, stale refusal, no execution and removal outcomes.
+- **Integration-tested locally against synthetic services:** Railway
+  observation sends one reviewed anonymous GraphQL query and checks the
+  selected project, service, environment and deployment. Real loopback
+  tests observed closed output, refused partial errors and redirects, and
+  did not contact a hosted provider. Provider identity, live credentials,
+  deployment actions and logs remain open.
