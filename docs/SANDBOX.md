@@ -791,6 +791,22 @@ a selected file changes the next review pin; replacing the workspace
 requires creating a new descriptor. The saved descriptor never carries
 approved source bytes, an approval, or an ambient shell command.
 
+To check the same recipe in the terminal cockpit, retain the
+`recipe_sha256` printed by **recipe-create** and opt in:
+
+```sh
+xenteck tui --workspace "$project" --db "$private/ledger.sqlite" \
+  --bash-recipe "$private/job.json" "$RECIPE_SHA256"
+```
+
+Open **Bash recipe** (or **F2**, `/bash-recipe`) and choose **Preview**.
+The terminal verifies the saved recipe before reading selected workspace
+files. It shows relative file paths, byte counts and hashes, the runner
+image, timeout, and the freshly derived `recipe_run_sha256`, never file
+contents. Changing an input changes the preview pin; replacing the recipe
+requires an explicit new selection. There is no run or approve button.
+Leaving the view, moving focus away or refreshing clears the report.
+
 A receipt is optional, private and never overwritten. A completed
 nonzero process can have a receipt; a timeout cannot. The record contains
 the observed exit, reviewed digests, image ID and the final decoded

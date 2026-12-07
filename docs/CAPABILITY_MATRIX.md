@@ -815,3 +815,7 @@ not infer real-world effects or grant retry authority.
 ### Exact literal sites in the terminal Source tab
 
 **Integration-tested locally:** real Textual operator navigation over the bounded exact local scan, with metadata-only pages, explicit digest-checked continuation and one independently pinned line open. Stale pages and lines are refused; partial bounds remain visible. No persistent semantic index, web/remote bridge, or expanded read authority.
+
+### Exact saved Bash recipe in the terminal
+
+**Integration-tested locally:** real Textual navigation previews only a selected private file pinned by its recipe digest. Reports confined file names and hashes, timeout and pinned image without a launcher, daemon or Git/GitHub access. Does not imply general interactive shell sessions.

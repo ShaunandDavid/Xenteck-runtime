@@ -1921,3 +1921,7 @@ and unreadable inputs. Dedicated hosted witness pending.
 ### Terminal exact literal source pages
 
 `test_tui_literal_source.py` uses the actual Textual cockpit and confined synthetic source. It covers repeat sites across two pages, Unicode codepoint columns, exact spaces, intentional line open, stale scan and line rejection, language filtering, partial input, parent-directory refusal, no implicit search, and dropping a delayed result when the query changes away and back.
+
+### Terminal pinned Bash recipe review
+
+`test_tui_bash_recipe.py` covers no startup or refresh scan, exact metadata versus the independent CLI review computation, changed-input digest, changed recipe and public storage rejection before workspace reads, no process or network, no ledger or recipe write, and invalidation across modal focus.

@@ -206,6 +206,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_bash_transcript.py -v | tee terminal-bash-transcript.log
           grep -Fqx 'Real Textual paged one exact escaped Bash transcript without contacting a backend' terminal-bash-transcript.log
           rm terminal-bash-transcript.log
+      - name: Preview a pinned saved Bash recipe in the terminal
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_bash_recipe.py -v | tee "$scratch/tui-bash-recipe.log"
+          grep -Fqx 'Real Textual previewed one exact saved Bash recipe, reflected changed input pins, and never invoked a backend' "$scratch/tui-bash-recipe.log"
       - name: Verify compile-only Python batch
         run: |
           set -euo pipefail

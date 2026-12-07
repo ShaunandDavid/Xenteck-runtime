@@ -16,6 +16,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Checkbox, Footer, Header, Input, Select, Static, TabbedContent, TabPane
 
+from .bash_recipe_panel import BashRecipePanel, BashRecipeSelection
 from .bash_transcript_panel import BashTranscriptPanel, TranscriptSelection
 from .cli import build_runtime, status
 from .execution_receipt import review_receipts
@@ -93,6 +94,7 @@ _COMMAND_TABS = {
     "/repo": "repository-tab", "/test-recipe": "recipe-tab", "/pty-history": "pty-history-tab",
     "/find-receipts": "receipt-search-tab", "/worktree": "worktree-tab",
     "/bash-transcript": "bash-transcript-tab", "/patch-review": "patch-tab",
+    "/bash-recipe": "bash-recipe-tab",
 }
 _PANE_INPUTS = {
     "/history": "#history-prefix", "/source": "#import-module",
@@ -105,6 +107,7 @@ _OPTIONAL_GUIDE = {
     "/pending": "Pending review is not enabled. Start with --show-pending-review and an existing local store.",
     "/repo": "Repository is not enabled. Start with --show-repository in a trusted checkout.",
     "/worktree": "Worktree review is not enabled. Start with --show-repository --show-worktree-review.",
+    "/bash-recipe": "Bash recipe is not enabled. Start with --bash-recipe and the saved file pin.",
     "/bash-transcript": "Bash transcript is not enabled. Start with --bash-transcript and both saved file pins.",
     "/pty-history": "Terminal history is not enabled. Start with --pty-history for one private fixture record.",
     "/test-recipe": "Test recipe is not enabled. Start with --test-recipe for one private saved file.",
@@ -498,7 +501,7 @@ class Cockpit(App[None]):
     def __init__(self, ledger, engine, workspace, *, profile="fixture", require_live_review=False,
                  receipt_store=None, observe_workflow=None, observe_pending=None, repository=None,
                  test_recipe=None, show_repository_text=False, pty_history=None, observe_handoff=None,
-                 show_worktree_review=False, bash_transcript=None, patch_review=None):
+                 show_worktree_review=False, bash_transcript=None, patch_review=None, bash_recipe=None):
         super().__init__()
         self.ledger, self.engine, self.workspace, self.profile = ledger, engine, workspace, profile
         self.state = State(ledger)
@@ -521,6 +524,7 @@ class Cockpit(App[None]):
         self.show_repository_text = show_repository_text
         self.test_recipe = Path(test_recipe) if test_recipe is not None else None
         self.bash_transcript = bash_transcript
+        self.bash_recipe = bash_recipe
         self.pty_history = Path(pty_history) if pty_history is not None else None
         self.selected = None
         self.active = None
@@ -591,6 +595,9 @@ class Cockpit(App[None]):
                 if self.bash_transcript is not None:
                     with TabPane("Bash transcript", id="bash-transcript-tab"):
                         yield BashTranscriptPanel(self.bash_transcript, self.workspace, self.engine.workspace)
+                if self.bash_recipe is not None:
+                    with TabPane("Bash recipe", id="bash-recipe-tab"):
+                        yield BashRecipePanel(self.bash_recipe, self.workspace, self.engine.workspace)
         yield Footer()
 
     def on_mount(self):
@@ -844,6 +851,8 @@ class Cockpit(App[None]):
         return True
 
     def _clear_private_pages(self):
+        for panel in self.query(BashRecipePanel):
+            panel.clear_preview()
         for panel in self.query(BashTranscriptPanel):
             panel.clear_page()
         for panel in self.query(PatchPanel):
@@ -993,6 +1002,8 @@ def main(argv=None):
                         help="Allow explicit staged and unstaged text review for one tracked path")
     parser.add_argument("--test-recipe", help="Opt into previewing one absolute private saved test recipe")
     parser.add_argument("--pty-history", help="Opt into one absolute private Bash rehearsal history directory")
+    parser.add_argument("--bash-recipe", nargs=2, metavar=("PRIVATE_RECIPE_JSON", "RECIPE_SHA"),
+                        help="Opt into read-only review of a saved, exact private Bash recipe")
     parser.add_argument("--bash-transcript", nargs=4, metavar=("RECEIPT", "CAPTURE", "RECEIPT_SHA", "CAPTURE_SHA"),
                         help="Opt into one exact private completed Bash transcript")
     parser.add_argument("--patch-review", nargs=2, metavar=("PRIVATE_REVIEW_JSON", "REVIEW_SHA"),
@@ -1009,6 +1020,7 @@ def main(argv=None):
     try:
         patch_review = ReviewSelection(*args.patch_review) if args.patch_review else None
         transcript = TranscriptSelection(*args.bash_transcript) if args.bash_transcript is not None else None
+        bash_recipe = BashRecipeSelection(*args.bash_recipe) if args.bash_recipe is not None else None
         workspace = Workspace(args.workspace)
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
         if args.postgres and not dsn:
@@ -1033,7 +1045,8 @@ def main(argv=None):
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
                 test_recipe=args.test_recipe, show_repository_text=args.show_repository_text,
                 pty_history=args.pty_history, observe_handoff=inspect_handoff,
-                show_worktree_review=args.show_worktree_review, bash_transcript=transcript, patch_review=patch_review).run()
+                show_worktree_review=args.show_worktree_review, bash_transcript=transcript,
+                patch_review=patch_review, bash_recipe=bash_recipe).run()
     except (Conflict, KeyError, OSError, ValueError) as exc:
         parser.exit(2, f"{exc}\n")
     return 0

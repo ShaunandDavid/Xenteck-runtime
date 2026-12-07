@@ -756,3 +756,7 @@ Hosted 47851284059 passed all five jobs including independent real Git compariso
 ### Terminal exact source pages
 
 The CLI source checkpoint 5a9620f passed all five jobs in run 47856527588. Verify the terminal flow separately: repeated locations, next-page pin, explicit exact-line open, stale refusals and no search on refresh.
+
+### Verify terminal Bash recipe review
+
+Terminal literal pages passed all five jobs in 47862351247. The new read-only Bash recipe preview requires a separate test witness, matching the independently derived CLI run pin and respecting focus and stale-selection boundaries.

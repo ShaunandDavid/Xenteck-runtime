@@ -1332,3 +1332,7 @@ claim atomicity across a live workspace.
 ### Terminal exact literal review
 
 This local-only Source mode wraps the existing bounded, descriptor-confined scan. It retains only location labels, source digests and the next exact continuation. No source is read on tab activation, polling, F5 or selection. Changing input or leaving Source invalidates pending renders. Only the explicit exact-line action may render an escaped line after independently comparing its file digest. No task, broker scope, network, execution, or write path is added.
+
+### Terminal review of one private Bash recipe
+
+Startup remembers the explicit path and digest without opening the file. Preview rechecks private, descriptor-bound storage and compares the recipe pin before capturing any selected source bytes. It uses the existing read-only confined review, renders allowlisted metadata only and discards delayed output on focus change, refresh or navigation. No subprocess, Docker, network, persisted review or new authority is added.

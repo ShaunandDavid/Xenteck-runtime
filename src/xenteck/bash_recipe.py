@@ -92,9 +92,13 @@ async def create(workspace, name, script, inputs, timeout, review):
         return {"status": "recipe_created", "recipe_sha256": _hash(raw), "execution_enabled": False}
 
 
-async def _prepare(workspace, name, review):
+async def _prepare(workspace, name, review, *, recipe_pin=None):
+    if recipe_pin is not None and not _pin(recipe_pin):
+        raise ValueError("supply the exact lowercase Bash recipe SHA-256")
     with _store(workspace, name) as (path, fd):
         recipe, digest, stamp = _load(fd, path.name, _RECIPE, "bash-recipe")
+        if recipe_pin is not None and not compare_digest(digest, recipe_pin):
+            raise RecipeMismatch("Bash recipe bytes differ from the selected pin")
         identity = _workspace(workspace)
         if recipe["workspace_sha256"] != identity:
             raise RecipeMismatch("Bash recipe does not belong to this workspace")
@@ -111,8 +115,8 @@ async def _prepare(workspace, name, review):
                  "recipe_run_sha256": composite}, files, identity)
 
 
-async def preview(workspace, name, review):
-    report, _, _ = await _prepare(workspace, name, review)
+async def preview(workspace, name, review, *, recipe_pin=None):
+    report, _, _ = await _prepare(workspace, name, review, recipe_pin=recipe_pin)
     return report
 
 

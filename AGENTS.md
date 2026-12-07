@@ -619,3 +619,5 @@ unavailable inputs as partial, and recheck the scan pin before returning
 a later page.
 
 Terminal literal source pages are explicit, read-only metadata. Recheck the scan for each continuation and the file pin for each line open; discard stale pages and never treat a site or digest as a grant.
+
+Keep the Bash recipe cockpit opt-in and read-only. Verify the selected recipe bytes before reading its source selection; a fresh run digest is review metadata, never an execution or approval action.

@@ -756,3 +756,7 @@ Keep ranking for relevance and add an operator view for repeat matches on the sa
 ### Exact terminal source-site paging
 
 Reuse the operator CLI scan in the terminal Source tab. Show only locations before an explicit pinned line open. Require a new exact observation for each page and discard obsolete selections. This does not add a broker surface or broaden source access.
+
+### Terminal inspection of one exact Bash recipe
+
+Use independently pinned recipe bytes and the current reviewed file metadata to preview a saved run selection. Keep execution and approval separate; no daemon or launcher access in the view.
