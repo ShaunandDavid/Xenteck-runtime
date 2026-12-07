@@ -922,3 +922,14 @@ lifecycle. Focused local tests: 22 passed, 4 Docker-only skips. Confirm
 the exact real-Docker PowerShell job and retain the older fixed qualifier;
 do not interpret either as interactive or native Windows support.
 Locked local suite: 963 discovered, 850 passed, 113 optional skips (431.404s).
+
+### Locate references in an exact TypeScript selection
+
+All five jobs passed for 47787983240, including both native Linux
+PowerShell steps and six reviewed-batch cases. Added an operator-only
+TypeScript reference lookup bound to one exact source and anchor
+snapshot. Local compiler evidence covers aliases, shadowing, UTF-16
+location, omitted files and cap. Focused local: 19 passed, 5 Docker-only
+skips. Confirm the new isolated worker and the unchanged syntax and
+type-check worker evidence in exact hosted CI.
+Locked local suite: 968 discovered, 854 passed, 114 optional skips (436.257s).

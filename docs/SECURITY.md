@@ -1197,3 +1197,13 @@ attach and after exit. No network, long-lived scratch, automatic image
 pull, PowerShell profiles, host fallback, or model/API tool exposure is
 introduced. Input suffixes are selection limits, not a promise about how
 trusted script code interprets those bytes. Keep outputs private.
+
+### TypeScript selected-symbol locations
+
+Reference lookup identifies one source anchor and exact private file
+selection, rechecking both before and after lookup. Its separate pinned
+worker sees source bytes through bounded stdin, with no mounts or
+network and only a virtual selected tree plus its bundled compiler
+library. Results are closed location metadata; they neither disclose a
+source line nor authorize editing. Syntax and no-emit checker enrollment
+cannot be repurposed for this worker.

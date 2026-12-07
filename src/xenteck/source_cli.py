@@ -92,6 +92,13 @@ def main(argv=None):
     typecheck.add_argument("paths", nargs="+", help="Explicit relative .ts files, including selected local dependencies")
     typecheck.add_argument("--expect", help="Exact TypeScript snapshot SHA-256; omit to preview")
     typecheck.add_argument("--enrollment", help="Private separate no-emit type-checker enrollment")
+    references = commands.add_parser("references-ts", help="Find selected TypeScript symbol locations")
+    references.add_argument("paths", nargs="+", help="Explicit relative .ts files")
+    references.add_argument("--anchor", required=True, help="Selected .ts path containing the identifier")
+    references.add_argument("--line", required=True, type=int)
+    references.add_argument("--column", required=True, type=int, help="One-based UTF-16 column")
+    references.add_argument("--expect", help="Exact sources and anchor SHA-256; omit to preview")
+    references.add_argument("--enrollment", help="Private separate TypeScript references image enrollment")
     js_deps = commands.add_parser("js-dependencies", help="Review exact local JS/TS import candidates without resolving packages")
     js_deps.add_argument("path")
     js_deps.add_argument("--enrollment", required=True)
@@ -156,6 +163,10 @@ def main(argv=None):
         elif args.command == "typecheck-ts":
             from .typescript_check import check
             result = asyncio.run(check(workspace, args.paths, expect=args.expect, enrollment=args.enrollment))
+        elif args.command == "references-ts":
+            from .typescript_references import references
+            result = asyncio.run(references(workspace, args.paths, args.anchor, args.line, args.column,
+                                            expect=args.expect, enrollment=args.enrollment))
         elif args.command == "js-dependencies":
             from .js_dependencies import dependencies
             result = asyncio.run(dependencies(workspace, args.path, args.enrollment, args.sha256))
@@ -175,6 +186,9 @@ def main(argv=None):
             from .project_guidance import resolve
             result = resolve(workspace, args.directory)
         print(json.dumps(result, ensure_ascii=True))
+        if args.command == "references-ts":
+            return {"preview_no_docker": 0, "selected_symbol": 0, "no_selected_symbol": 1,
+                    "syntax_errors": 2}[result["status"]]
         if args.command == "typecheck-ts":
             return {"preview_no_docker": 0, "clean": 0, "type_errors": 1, "unsupported_diagnostic": 2}[result["status"]]
         if args.command == "preflight-python":

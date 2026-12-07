@@ -692,3 +692,7 @@ Use the same exact receipt and capture verification in the opt-in terminal cockp
 ### Run reviewed scripts with Linux PowerShell Core
 
 Add one operator-reviewed .ps1 and exact named text inputs on the already-pinned Linux PowerShell image. Keep scripts separate from general tool authority; verify the selected-only input staging, deadline and container removal. Interactive execution and native Windows qualification remain separate requirements.
+
+### Resolve references in explicitly selected TypeScript files
+
+Bind one selected source set and UTF-16 anchor to a separate immutable virtual compiler worker for local TypeScript references. Return only bounded symbol locations, not edits or project-wide completeness. Preserve the original syntax-only and no-emit tools.

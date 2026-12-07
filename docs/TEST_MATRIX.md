@@ -1739,3 +1739,22 @@ The prior terminal checkpoint passed all five hosted jobs in 47783352244;
 four Textual paging tests and five native Bash transcript tests passed.
 
 Locked local suite: 963 discovered, 850 passed, 113 optional skips (431.404s).
+
+### TypeScript selected-symbol references
+
+Focused source, parser and checker suite: 24 discovered, 19 passed,
+5 Docker-only skips (4.783 s). The pinned local compiler fixture
+verified imported aliases, independent same-spelled locals, exact UTF-16
+columns after an emoji, a cap with truncation, omitted modules and syntax
+failure. Additional fixtures checked distinct enrollment, stale anchors
+and snapshot drift, and rejected locations outside supplied files.
+Hosted CI separately exercises the real references Docker worker and
+its cleanup while preserving the original syntax and no-emit runs.
+
+Previous PowerShell checkpoint, exact run 47787983240, passed all five
+jobs. Both Linux Docker PowerShell witnesses passed, including nonroot
+execution with an exact selected script, deadline and cleanup.
+A separate preparation probe confirmed that syntax, typecheck and
+references each stage the exact distinct files before Docker build.
+
+Locked local suite: 968 discovered, 854 passed, 114 optional skips (436.257s).

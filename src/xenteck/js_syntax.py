@@ -9,6 +9,7 @@ from uuid import uuid4
 from .execution_receipt import socket_identity
 from .js_parser_image import ENTRYPOINT, SOCKET, enrollment_path, local_docker, verify_enrollment
 from .typescript_image import TYPECHECK_ENTRYPOINT, verify_enrollment as verify_typecheck_enrollment
+from .typescript_reference_image import REFERENCES_ENTRYPOINT, verify_enrollment as verify_references_enrollment
 from .source_discovery import _visible
 
 _SOURCE_LIMIT = 48 * 1024
@@ -100,14 +101,18 @@ async def _exchange(identity, payload):
                 pass  # Container removal below is still attempted.
 
 
-async def isolated_request(enrollment, selected, payload, *, typecheck=False):
+async def isolated_request(enrollment, selected, payload, *, typecheck=False, references=False):
+    if typecheck and references:
+        raise ValueError("select one isolated parser purpose")
     # Allow the synthetic qualification to exercise the worker's 72 KiB rejection.
     if len(payload) > 80 * 1024:
         raise ValueError("parser transport input exceeds its size limit")
-    enrolled = verify_typecheck_enrollment(enrollment) if typecheck else verify_enrollment(enrollment)
+    verify = verify_references_enrollment if references else verify_typecheck_enrollment if typecheck else verify_enrollment
+    enrolled = verify(enrollment)
     if enrolled != selected:
         raise ValueError("parser enrollment changed")
     image = selected["image_id"]
+    removal = "TypeScript references" if references else "TypeScript checker"
     name = "xenteck-parse-" + uuid4().hex
     try:
         identity = local_docker(
@@ -122,7 +127,9 @@ async def isolated_request(enrollment, selected, payload, *, typecheck=False):
         if (not isinstance(observed, list) or len(observed) != 1 or not isinstance(observed[0], dict)
                 or observed[0].get("Id") != identity or observed[0].get("Name") != "/" + name):
             raise ValueError("local syntax container no longer matches")
-        if typecheck:
+        if references:
+            _check_container(observed[0], image, REFERENCES_ENTRYPOINT)
+        elif typecheck:
             _check_container(observed[0], image, TYPECHECK_ENTRYPOINT)
         else:
             _check_container(observed[0], image)
@@ -139,16 +146,16 @@ async def isolated_request(enrollment, selected, payload, *, typecheck=False):
             _same_endpoint(selected)
             local_docker("rm", "--force", name, timeout=4)
         except (OSError, ValueError):
-            if typecheck:
+            if typecheck or references:
                 # If create was inconclusive, an independently empty exact name is enough.
                 _same_endpoint(selected)
                 if local_docker("ps", "--all", "--quiet", "--filter", f"name=^/{name}$", timeout=4).strip():
-                    raise ValueError("TypeScript checker removal was not confirmed") from None
+                    raise ValueError(f"{removal} removal was not confirmed") from None
         else:
-            if typecheck:
+            if typecheck or references:
                 _same_endpoint(selected)
                 if local_docker("ps", "--all", "--quiet", "--filter", f"name=^/{name}$", timeout=4).strip():
-                    raise ValueError("TypeScript checker removal was not confirmed")
+                    raise ValueError(f"{removal} removal was not confirmed")
 
 
 def _validate_result(value):

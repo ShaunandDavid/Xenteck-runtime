@@ -1331,3 +1331,11 @@ image enrollment, then use the common reviewed batch lifecycle and a
 distinct strict container contract for operator scripts. Limit the
 surface to exact selected text files and a fixed `-File` invocation.
 Linux PowerShell Core evidence does not qualify native Windows execution.
+
+## Use compiler identity for selected TypeScript references
+
+Do not treat matching words as matching symbols. The explicit selected
+anchor uses TypeScript's symbol identity and alias resolution under the
+same virtual-tree constraints as the no-emit checker, but in a separately
+pinned image. The older syntax and checking workers keep their exact
+byte pins and protocols. Navigation results are locations, not edits.

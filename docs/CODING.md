@@ -531,3 +531,36 @@ The compiler's normal source-level type directives still apply. A clean
 result is not a project build, a runtime test, or proof that omitted
 dependencies are safe. JSX, framework configuration, external declarations
 and project-wide resolution require other tooling.
+
+### Find references to one reviewed TypeScript symbol
+
+From the trusted runtime checkout, build the dedicated worker and keep
+its enrollment in a private directory outside both checkouts:
+
+```sh
+PYTHONPATH=src python -m scripts.prepare_js_parser --references --output "$private/refs.json"
+
+xenteck source --workspace "$project" references-ts rates.ts app.ts \
+  --anchor rates.ts --line 1 --column 14
+
+# Supply the exact review_sha256 from the preview.
+xenteck source --workspace "$project" references-ts rates.ts app.ts \
+  --anchor rates.ts --line 1 --column 14 \
+  --expect "$reviewed_sha" --enrollment "$private/refs.json"
+```
+
+Select up to eight ordinary `.ts` files, including any local definitions
+you need. The preview binds the exact files, workspace and one-based
+UTF-16 anchor without running Docker. The lookup accepts a position
+inside an identifier, resolves its selected declarations and follows
+TypeScript import aliases. It returns at most 12 sorted locations with a
+kind and a UTF-16 span, not identifier names or source text. Same-spelled
+shadowed variables and strings are not semantic matches. A lookup on an
+unselected declaration yields `no_selected_symbol`; syntax errors in
+the selection yield `syntax_errors`, not an empty list of uses.
+
+There is no file discovery, project config, package resolution, source
+execution, modification or rename. Compiler resolution only sees the
+selected virtual source set and the bundled ES2022 library. Suffix
+coverage, property and dynamic-reference behavior, and indirect uses
+are not a complete repository reference or rename analysis.

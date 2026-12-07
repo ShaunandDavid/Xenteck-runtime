@@ -685,6 +685,16 @@ jobs:
           XENTECK_TS_DOCKER_ENROLLMENT="$scratch/checker.json" PYTHONPATH=src python -m unittest discover \
             -s tests -p test_typescript_check.py -v | tee "$scratch/typescript-check.log"
           grep -Fqx 'Real Docker TypeScript checked exact virtual sources without executing or reading unselected files' "$scratch/typescript-check.log"
+      - name: Resolve reviewed TypeScript references in real Docker
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          PYTHONPATH=src python -m scripts.prepare_js_parser --references --output "$scratch/references.json"
+          XENTECK_TS_REFERENCE_DOCKER="$scratch/references.json" PYTHONPATH=src python -m unittest discover \
+            -s tests -p test_typescript_references.py -v | tee "$scratch/typescript-refs.log"
+          grep -Fqx 'Real Docker TypeScript resolved selected aliases and ignored shadowed and unselected references' "$scratch/typescript-refs.log"
       - name: Run fixed Node tests in real disposable containers
         timeout-minutes: 6
         run: |

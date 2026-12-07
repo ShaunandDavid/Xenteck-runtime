@@ -551,3 +551,8 @@ Use the operator PowerShell batch only for an explicitly reviewed trusted
 disposable .ps1 and named text inputs. Preserve the immutable Linux image,
 private staging, networkless policy, closed stdin and verified cleanup.
 There is no native Windows, agent authority, or host execution fallback.
+
+Keep TypeScript reference lookup operator-only and bound to an exact
+selected source set and UTF-16 anchor. Use its separate pinned virtual
+worker; never resolve workspace config or plugins, read unselected files,
+emit source text, or infer rename authority from reference locations.
