@@ -992,3 +992,12 @@ modules itself. Existing kernel probes, resource limits and isolation
 apply. The snapshot binds the canonical case list and all file bytes.
 A missing case or a stale approval never expands execution to discovery.
 The project test code is still trusted by the operator.
+
+### Exact-case saved test recipes
+
+Focused recipes keep the same private filesystem and workspace controls.
+The versioned record accepts only a canonical exact case list tied to
+the selected test modules, refuses duplicate JSON keys and unknown fields,
+and stores no Docker authority, credentials, code, shell command or
+approval. Receipt matches are offline evidence only. Changing the
+selection changes the review pin before any backend action.

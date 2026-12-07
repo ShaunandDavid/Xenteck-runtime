@@ -1494,3 +1494,12 @@ preview with no backend, and stale refusal before execution. A required
 Docker case distinguishes a pass and deliberate failure, refuses a
 stale pin and missing method without discovery, confirms both receipts
 and observes container cleanup.
+
+### Reusable focused unittest recipes
+
+Three CLI cases cover canonical save/preview parity, changed-case refusal
+before a receipt can be created, and rejection of malformed, crossed or
+duplicate fields. Textual must show exact saved methods without executing
+a backend. Hosted Docker must reopen a focused recipe, run only the
+selected case, and correlate its separate receipt; a changed selection
+does not reuse the earlier approval.

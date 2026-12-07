@@ -157,3 +157,45 @@ class CalculatorTest(unittest.TestCase):
         self.assertEqual(subprocess.check_output(runner.base() + [
             "ps", "--all", "--quiet", "--filter", f"label={LABEL}"], timeout=5).splitlines(), [])
         print("Real Docker ran exact pinned Python test cases without discovery or unselected imports")
+
+    @unittest.skipUnless(os.environ.get("XENTECK_TEST_SANDBOX_IMAGE"), "requires preloaded Docker fixture")
+    def test_native_focus_recipe_reopens_and_only_runs_its_pinned_case(self):
+        image = os.environ["XENTECK_TEST_SANDBOX_IMAGE"]
+        with TemporaryDirectory() as folder:
+            parent = Path(folder)
+            recipe, receipt = parent / "focused.json", parent / "receipt"
+
+            def invoke(*args):
+                return subprocess.run(
+                    [sys.executable, "-B", "-m", "xenteck.project_tests", "recipe", *map(str, args)],
+                    capture_output=True, text=True, timeout=35)
+
+            saved = invoke("create", recipe, "--workspace", self.root, "--image", image, "--case", _PASS, *_PATHS)
+            self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+            preview = invoke("preview", recipe)
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            approved = json.loads(preview.stdout)
+            self.assertEqual(approved["manifest"]["cases"], [_PASS])
+            run = invoke("run", recipe, "--approve", approved["snapshot"], "--receipt-dir", receipt)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            output = json.loads(run.stdout)["output"]
+            self.assertIn("test_fast", output)
+            self.assertIn("Ran 1 test", output)
+            self.assertNotIn("test_regression", output)
+            self.assertNotIn("UNRELATED_MODULE_IMPORTED", output)
+            self.assertNotIn("DISCOVERY_MUST_NOT_RUN", output)
+            match = invoke("compare-receipt", recipe, "--workspace", self.root,
+                           "--store", parent, "--receipt", receipt.name)
+            self.assertEqual(json.loads(match.stdout), {"receipt_state": "passed", "snapshot_relation": "same_snapshot"})
+            record = json.loads(recipe.read_bytes())
+            recipe.write_text(json.dumps(record | {"cases": [_FAIL]}))
+            later = invoke("compare-receipt", recipe, "--workspace", self.root,
+                           "--store", parent, "--receipt", receipt.name)
+            self.assertEqual(json.loads(later.stdout)["snapshot_relation"], "different_snapshot")
+            expired = invoke("run", recipe, "--approve", approved["snapshot"])
+            self.assertEqual(expired.returncode, 2, expired.stdout + expired.stderr)
+            self.assertIn("does not match", expired.stderr)
+        runner = self.runner(docker=shutil.which("docker"), image=image)
+        self.assertEqual(subprocess.check_output(runner.base() + [
+            "ps", "--all", "--quiet", "--filter", f"label={LABEL}"], timeout=5).splitlines(), [])
+        print("Real Docker reopened a focused recipe and matched its independent receipt without widening discovery")

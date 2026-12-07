@@ -163,7 +163,8 @@ uv run --locked --extra tui python -m xenteck.tui \
 
 Open **Test recipe** (or use **F2**, then `/test-recipe`) and select
 **Preview recipe**. It shows the selected relative Python paths, timeout,
-immutable image digest and the same snapshot fingerprint as the recipe CLI.
+immutable image digest, exact unittest methods if saved, and the same
+snapshot fingerprint as the recipe CLI.
 The preview reads the selected workspace files for hashing, but never
 displays their contents or starts Docker or Python tests.
 

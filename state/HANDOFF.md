@@ -612,3 +612,7 @@ Exact push 47720884081 passed all five jobs and both native terminal pending rev
 ### Focused isolated Python test execution
 
 Exact push 47723626628 passed all five jobs, including real PostgreSQL notice migration, retry and separate signed approval. Exact metadata/browser/restart artifacts: 16018708762/16018985229/16018713805. Added operator-only project-tests --case with exact methods and no discovery fallback. The original full run caught frozen-subclass incompatibility with existing runner fixtures; the corrected variant freezes only the selection. Require the native Docker witness for focused execution and missing-case receipt.
+
+### Reopen exact focused unittest recipes
+
+Exact push 47726552757 passed all five jobs and the six actual isolated focused test cases. Exact metadata/browser/restart artifacts: 16020805222/16019847060/16019599131. Added canonical v2 saved cases with legacy v1 compatibility, exact private Textual preview, receipt matching and stale after selector-only change. Require real hosted terminal and Docker evidence.

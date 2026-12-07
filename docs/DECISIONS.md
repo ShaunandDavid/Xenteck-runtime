@@ -1155,3 +1155,11 @@ Keep the original discovery bootstrap and identity unchanged. Bind
 canonical exact methods to a distinct bootstrap and snapshot. Verify the
 whole method selection before running any selected method. Use the same
 container limits, test receipts and cleanup, never a host fallback.
+
+### Persist focused test selections separately from approval
+
+Keep version-one recipe fields and direct discovery fingerprints. Use a
+closed version-two record only for nonempty canonical case selections;
+check the matching selected test files. Recompute the same runner pin in
+CLI and terminal, never reuse a receipt as an approval, and keep wildcard
+or command text out of recipe data.

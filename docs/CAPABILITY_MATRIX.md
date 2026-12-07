@@ -600,3 +600,11 @@ can bind specific methods, source bytes and unchanged isolation controls
 to a fresh approval. Focused bootstrap loads exact selected modules and
 never uses discovery as a fallback. Legacy discovery fingerprints stay
 stable. Not a general command shell, arbitrary test framework or agent tool.
+
+### Save exact focused unittest recipes
+
+**Fixture-tested locally; real hosted qualification required.** Closed
+version-two recipes save a canonical exact case list for a private
+workspace and match direct runner previews. The terminal reads the same
+case list and receipt comparison remains offline. Version-one discovery
+recipes are unchanged. Starting a run still needs a separate fresh pin.

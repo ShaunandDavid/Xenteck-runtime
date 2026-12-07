@@ -178,6 +178,7 @@ jobs:
           set -euo pipefail
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_recipe.py -v | tee terminal-recipe.log
           grep -Fqx 'Real Textual previewed a private test recipe without executing or changing workspace and task state' terminal-recipe.log
+          grep -Fqx 'Real Textual previewed the exact saved unittest cases without launching the runner' terminal-recipe.log
           grep -Fqx 'Real Textual carried one rechecked recipe snapshot into an explicit offline receipt search' terminal-recipe.log
           rm terminal-recipe.log
       - name: Verify offline recipe-to-receipt comparison
@@ -527,6 +528,7 @@ jobs:
           rm python-test-qualification.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_targeted_project_tests.py -v | tee focused-unit-tests.log
           grep -Fqx 'Real Docker ran exact pinned Python test cases without discovery or unselected imports' focused-unit-tests.log
+          grep -Fqx 'Real Docker reopened a focused recipe and matched its independent receipt without widening discovery' focused-unit-tests.log
           rm focused-unit-tests.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_candidate_test_preview.py -v | tee candidate-test-qualification.log
           grep -Fqx 'Real Docker passed one exact reviewed Git candidate test; stale approval refused before backend' candidate-test-qualification.log

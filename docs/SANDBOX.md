@@ -50,7 +50,7 @@ discovery. A narrower result is not evidence that all project tests pass.
 The approved snapshot binds each exact case as well as all selected input
 bytes, workspace, immutable image and timeout. Changing the case list
 requires a fresh approval. The default discovery path and its fingerprints
-are unchanged; saved recipes continue using discovery. Use reviewed projects
+are unchanged; saved recipes without an exact case list still use discovery. Use reviewed projects
 only, not a hostile-code harness.
 
 ### Stream an approved run
@@ -106,6 +106,15 @@ uv run --locked xenteck project-tests recipe run ~/xenteck-test-recipes/unit.jso
 ```
 
 Create and preview do not start Docker. An edited source file needs a new preview and approval; a changed workspace identity needs a new recipe. Creation does not overwrite an existing recipe. Docker executable, socket, streaming, and receipts are explicit run options, not stored settings. No shell command, credentials, test code, or snapshot approval is stored in the recipe.
+
+To save a focused recipe instead of discovery, add
+`--case test_calc.CalculatorTest.test_add` to `recipe create` before the
+file list. Repeat the flag for additional methods. The focused recipe stores
+the exact canonical method list and no approval; the existing discovery
+recipe format and existing fingerprints are unchanged. Reopening the
+recipe displays the saved selection and computes a new current pin.
+Changing only a method still requires new approval. Neither a receipt
+nor a preview authorizes the current selection.
 
 The [opt-in terminal preview](TERMINAL.md#preview-a-saved-test-recipe) displays the same snapshot without running the recipe.
 

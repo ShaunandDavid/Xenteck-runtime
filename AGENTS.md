@@ -466,3 +466,7 @@ notification or permission to execute a tool.
 Exact Python test cases must bind the selected module, class, method and
 file bytes to the isolated runner approval. Never fall back to discovery
 or host execution after an invalid or stale focused selection.
+
+Focused test recipes save exact case selections, never approvals. Keep
+v1 discovery recipes compatible, show focused cases in read-only previews,
+and refuse a stale case pin before starting Docker.

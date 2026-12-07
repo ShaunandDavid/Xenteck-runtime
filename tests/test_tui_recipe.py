@@ -308,3 +308,23 @@ class TerminalRecipePreview(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.app.query_one("#panels", TabbedContent).active, "recipe-tab")
                 self.assertIn("handoff cancelled", self.text("#recipe-message"))
                 self.assertEqual(self.app.query_one("#receipt-search-snapshot", Input).value, "")
+
+    async def test_keyboard_previews_exact_saved_cases_without_launch_or_discovery(self):
+        case = "test_fixture.Example.test_only"
+        self.recipe.unlink()
+        created = self.cli("create", self.recipe, "--workspace", self.work, "--image",
+                           "python@sha256:" + "a" * 64, "--case", case, "tests/test_fixture.py")
+        self.assertEqual(created.returncode, 0, created.stderr)
+        preview = json.loads(self.cli("preview", self.recipe).stdout)
+        before = self.snapshot()
+        with patch("asyncio.create_subprocess_exec", side_effect=AssertionError("unexpected Docker or shell")):
+            async with self.app.run_test(size=(108, 34)) as pilot:
+                await self.navigate(pilot)
+                await self.preview(pilot)
+                details = self.text("#recipe-result")
+                self.assertIn(preview["snapshot"], details)
+                self.assertIn(case, details)
+                self.assertIn("Exact unittest methods (1)", details)
+                self.assertNotIn("private fixture text", details)
+        self.assertEqual(self.snapshot(), before)
+        print("Real Textual previewed the exact saved unittest cases without launching the runner")

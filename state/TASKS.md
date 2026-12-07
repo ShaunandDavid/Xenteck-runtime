@@ -758,3 +758,10 @@ witness that no unrelated test module is discovered.
 The first full local run caught a compatibility regression from freezing
 the whole subclass. Freeze only its new case selection; retain the
 existing runner's test seams and legacy discovery fingerprints.
+
+### Reopen a focused unittest recipe without re-entering the case list
+
+Exact push 47726552757 passed all five jobs and all six focused tests
+including real Docker. Add a closed optional focused recipe version,
+preserve discovery contracts, and verify CLI/terminal preview, native
+focused execution and separate receipt correlation.

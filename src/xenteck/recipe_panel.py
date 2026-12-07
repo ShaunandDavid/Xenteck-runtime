@@ -92,6 +92,9 @@ class RecipePreview(VerticalScroll):
         lines = [f"Image digest: {result['image_digest']}", f"Snapshot SHA-256: {result['snapshot']}",
                  f"Timeout: {result['timeout']:g} seconds", f"Selected Python files ({len(result['paths'])}):",
                  *(f"  {path}" for path in result["paths"])]
+        if "cases" in result:
+            lines.extend([f"Exact unittest methods ({len(result['cases'])}):",
+                          *(f"  {case}" for case in result["cases"])])
         self.query_one("#recipe-result", Static).update("\n".join(lines))
         self._reviewed = result
         self._sync()

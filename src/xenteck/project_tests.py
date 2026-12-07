@@ -106,14 +106,18 @@ def validate_project_test_paths(paths):
         raise ValueError("select at least one tests/test_*.py file")
 
 
+def normalize_project_test_cases(cases):
+    if (not isinstance(cases, tuple) or len(cases) > _CASE_LIMIT
+            or any(not isinstance(case, str) or len(case) > 180 or not _CASE.fullmatch(case)
+                   for case in cases) or len(set(cases)) != len(cases)):
+        raise ValueError("choose up to sixteen distinct cases as test_module.TestClass.test_method")
+    return tuple(sorted(cases))
+
+
 class ProjectTests(PythonSyntaxSandbox):
     def __init__(self, executable, socket, image, timeout=15.0, *, cases=()):
         super().__init__(executable, socket, image, timeout)
-        if (not isinstance(cases, tuple) or len(cases) > _CASE_LIMIT
-                or any(not isinstance(case, str) or len(case) > 180 or not _CASE.fullmatch(case)
-                       for case in cases) or len(set(cases)) != len(cases)):
-            raise ValueError("choose up to sixteen distinct cases as test_module.TestClass.test_method")
-        object.__setattr__(self, "_cases", tuple(sorted(cases)))
+        object.__setattr__(self, "_cases", normalize_project_test_cases(cases))
 
     def __setattr__(self, name, value):
         if name == "_cases":

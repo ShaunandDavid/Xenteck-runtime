@@ -612,3 +612,7 @@ Reuse closed synthetic enrollment and ledger transaction pinning for a PostgreSQ
 ### Approve exact Python unittest cases in isolation
 
 Bind exact test methods to an operator-approved snapshot and fixed container launcher. Require the same isolation probes and resource limits as discovery, never broaden invalid input to discovery, and preserve existing default fingerprints.
+
+### Reusable private focused test recipes
+
+Persist exact focused methods in a closed recipe version without storing approvals. Match the direct runner fingerprint in terminal and CLI previews; verify a real focused run and separate receipt. Preserve existing discovery recipes.
