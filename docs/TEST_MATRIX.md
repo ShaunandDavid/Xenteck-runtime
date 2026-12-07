@@ -1512,3 +1512,11 @@ workspace, unsafe store, bounded history and mismatched events. Four
 native PostgreSQL cases carry the shared scenarios and prove the same
 server-side observation transaction refuses a write. Both real CLI
 witnesses must withhold private content and leave records untouched.
+
+### Exact declarative plugin upgrade preview
+
+Four checks cover separate CLI processes comparing an installed baseline with
+a newer candidate without modifying either manifest or touching the existing
+workflow; stale pins, foreign identity, same revision and a dangling occupied
+slot; formatting-only differences; and candidate drift on the second read.
+Hosted CI requires the real CLI witness and existing plugin lifecycle tests.

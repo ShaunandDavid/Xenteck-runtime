@@ -88,6 +88,23 @@ workflow. To select the version for an actual workflow, supply
 before both `create` and `run-once`. Existing workflows still require their
 stored exact catalog binding; a different version is not a migration.
 
+Before installing a newer revision, compare it against one exact installed
+baseline. Review and pin both manifests independently first:
+
+```bash
+"${plugins[@]}" review-upgrade patch-review@1 "$candidate_bundle" \
+  --baseline-sha256 "$baseline_sha" --candidate-sha256 "$candidate_sha"
+```
+
+The report distinguishes added, removed and changed skill, state-notice and
+tool-notice declarations. For a changed skill requirement it shows the added
+and removed existing scopes. It reports changed field names without printing
+hint text, messages or hook destinations. Formatting-only changes still change
+the digest, but do not appear as declaration changes. The candidate must be a
+newer revision of the same plugin, with its version slot unoccupied. This
+offline check neither installs a candidate nor guarantees a later installation
+will succeed. It makes no claim about compatibility with any particular workflow.
+
 A package cannot name a shell command, entry point, runtime dependency or a
 new permission. A node can only select hints compatible with its existing
 scopes. Installation does not activate anything. Store directories must be

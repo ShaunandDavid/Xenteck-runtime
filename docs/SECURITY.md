@@ -1010,3 +1010,12 @@ workspace. The bounded read projects event kind, sequence and an
 operation identifier for internal matching only; no payload or lease
 token is returned. A missing or uncertain result never triggers
 re-execution, reauthorization, release of a lease or an approval.
+
+### Declarative plugin upgrade preview
+
+The offline command accepts an exact private installed manifest and exact
+external candidate, observes both again under the store's shared advisory
+lock, and refuses an occupied revision slot. It prints no manifest bodies,
+hints, notice messages or hook destinations. Neither matching pins nor an
+unoccupied slot authorize installing, activating or rebinding anything.
+A later install independently rechecks its manifest and acquires its own lock.

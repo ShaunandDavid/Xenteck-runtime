@@ -1171,3 +1171,11 @@ start and result markers in a single read-only observation. Match only
 well-formed operation identities internally, return no raw events, and
 call inconclusive histories out explicitly. Never change worker claims
 or synthesize replay authority from the report.
+
+### Review declarative changes before installing a plugin revision
+
+Compare one exact installed version to one exact newer manifest of the same
+plugin. Separate declaration differences from TOML formatting and revision
+identity. Report names, changed field labels and differences in existing
+scope requirements without exposing advisory text. Do not create a default
+version, mutate or enumerate the store, or rebind an existing workflow.

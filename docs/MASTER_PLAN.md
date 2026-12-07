@@ -620,3 +620,7 @@ Persist exact focused methods in a closed recipe version without storing approva
 ### Observe interrupted queue evidence without replay
 
 Expose one exact workspace-bound job, task state and bounded tool lifecycle evidence using a read-only observation on both backends. Distinguish expired lease, unresolved recorded start and inconclusive history without publishing raw payloads or retry authority.
+
+### Compare declarative plugin revisions offline
+
+Compare one installed manifest and one newer candidate with exact independent pins, reporting changed declarations and requirements before installation. Preserve the existing workflow binding and provide no authority to install, rebind or execute anything.

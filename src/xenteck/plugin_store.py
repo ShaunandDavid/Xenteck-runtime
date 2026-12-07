@@ -88,6 +88,22 @@ def _report(tag, registry):
     return report
 
 
+def _changes(before, after, fields):
+    """Report declaration changes without including hints, notices or hooks."""
+    changed = []
+    for name in sorted(before.keys() & after.keys()):
+        parts = [key for key in fields if getattr(before[name], key) != getattr(after[name], key)]
+        if not parts:
+            continue
+        row = {"name": name, "fields": parts}
+        if "requires" in parts:
+            row["scopes_added"] = sorted(after[name].requires - before[name].requires)
+            row["scopes_removed"] = sorted(before[name].requires - after[name].requires)
+        changed.append(row)
+    return {"added": sorted(after.keys() - before.keys()),
+            "removed": sorted(before.keys() - after.keys()), "changed": changed}
+
+
 class PluginStore:
     def __init__(self, store, workspaces):
         self.store = _path(store)
@@ -130,6 +146,39 @@ class PluginStore:
 
     def review(self, source):
         return _report(*_parse(self._source(source)))
+
+    def review_upgrade(self, baseline, baseline_sha256, source, candidate_sha256):
+        base_name, base_revision = _tag(baseline)
+        if not all(_PIN.fullmatch(pin) for pin in (baseline_sha256, candidate_sha256)):
+            raise ValueError("supply exact lowercase SHA-256 pins for both plugin manifests")
+        with self._directory() as fd:
+            before = self._installed(fd, baseline, baseline_sha256)
+            tag, after = _parse(self._source(source), candidate_sha256)
+            candidate_name, revision = _tag(tag)
+            if candidate_name != base_name or revision <= base_revision:
+                raise ValueError("upgrade needs a newer revision of the same plugin")
+            self._installed(fd, baseline, baseline_sha256)
+            _parse(self._source(source), candidate_sha256)
+            # Do not mistake a locally occupied revision for an available upgrade.
+            # No directory enumeration or reading the occupant is required.
+            try:
+                os.stat(tag + ".toml", dir_fd=fd, follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                raise ValueError("candidate plugin revision is already occupied")
+            self._confirm()
+        return {
+            "baseline": _report(baseline, before), "candidate": _report(tag, after),
+            "changes": {
+                "skills": _changes(before.skills, after.skills, ("hint", "requires")),
+                "notices": _changes({n.name: n for n in before.notices},
+                                    {n.name: n for n in after.notices}, ("state", "message")),
+                "tool_notices": _changes({n.name: n for n in before.tool_notices},
+                                         {n.name: n for n in after.tool_notices}, ("phase", "tool")),
+            },
+            "authorizes_install": False, "authorizes_workflow_rebinding": False,
+        }
 
     @staticmethod
     def _entries(fd):
@@ -223,6 +272,11 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list")
     commands.add_parser("review").add_argument("source")
+    upgrade = commands.add_parser("review-upgrade")
+    upgrade.add_argument("baseline")
+    upgrade.add_argument("source")
+    upgrade.add_argument("--baseline-sha256", required=True)
+    upgrade.add_argument("--candidate-sha256", required=True)
     install = commands.add_parser("install")
     install.add_argument("source")
     install.add_argument("--expect", required=True)
@@ -234,6 +288,9 @@ def main(argv=None):
         store = PluginStore(args.store, args.workspaces)
         if args.command == "review":
             result = store.review(args.source)
+        elif args.command == "review-upgrade":
+            result = store.review_upgrade(args.baseline, args.baseline_sha256,
+                                          args.source, args.candidate_sha256)
         elif args.command == "install":
             result = store.install(args.source, args.expect)
         elif args.command == "pin":

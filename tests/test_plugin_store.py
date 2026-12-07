@@ -6,8 +6,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from xenteck.ledger import Ledger
+from xenteck.plugin_store import PluginStore
 
 BUNDLE = b"""# preserve review bytes
 [plugin]
@@ -74,6 +76,93 @@ class PluginStoreCLI(unittest.TestCase):
 
     def install(self, digest=None):
         return self.plugins("install", self.bundle, "--expect", digest or self.digest)
+
+    def compare(self, candidate_pin, baseline_pin=None):
+        return self.plugins("review-upgrade", "patch-review@1", self.bundle,
+                            "--baseline-sha256", baseline_pin or self.digest,
+                            "--candidate-sha256", candidate_pin)
+
+    def test_real_upgrade_preview_distinguishes_changes_without_installing_or_rebinding(self):
+        self.okay(self.install())
+        workflow = self.okay(self.wf("create", self.plan))
+        revised = (BUNDLE.replace(b"revision = 1", b"revision = 2")
+                   .replace(b"Inspect the reviewed patch.", b"Private synthetic hint.")
+                   .replace(b'"files:read"', b'"files:write"')
+                   .replace(b"[notices.done]", b"[notices.failed]")
+                   .replace(b'"COMPLETE"', b'"FAILED"')
+                   + b'\n[tool_notices.finish]\nphase="after_tool"\ntool="file.read"\n')
+        self.bundle.write_bytes(revised)
+        next_pin = sha256(revised).hexdigest()
+        before = self.db.read_bytes()
+        response = self.compare(next_pin)
+        result = self.okay(response)
+        self.assertEqual(result["baseline"]["sha256"], self.digest)
+        self.assertEqual(result["candidate"]["sha256"], next_pin)
+        self.assertEqual(result["changes"], {
+            "skills": {"added": [], "removed": [], "changed": [
+                {"name": "review", "fields": ["hint", "requires"],
+                 "scopes_added": ["files:write"], "scopes_removed": ["files:read"]}]},
+            "notices": {"added": ["failed"], "removed": ["done"], "changed": []},
+            "tool_notices": {"added": ["finish"], "removed": [], "changed": []},
+        })
+        self.assertNotIn("Private synthetic hint", response.stdout)
+        self.assertNotIn("Review the fixture result", response.stdout)
+        self.assertNotIn("file.read", response.stdout)
+        self.assertFalse(result["authorizes_install"])
+        self.assertFalse(result["authorizes_workflow_rebinding"])
+        self.assertEqual(list(self.store.iterdir()), [self.installed])
+        self.assertEqual(self.bundle.read_bytes(), revised)
+        self.assertEqual(self.db.read_bytes(), before)
+        self.assertEqual(self.okay(self.wf("run-once", workflow["id"]))["executed"]["status"], "COMPLETE")
+        print("Independent plugin CLI reviewed exact upgrade changes without installing or rebinding")
+
+    def test_upgrade_refuses_stale_foreign_same_and_occupied_revisions(self):
+        self.okay(self.install())
+        self.refused(self.compare(self.digest), "newer revision")
+        revised = BUNDLE.replace(b"revision = 1", b"revision = 2")
+        foreign = revised.replace(b"patch-review", b"other-review")
+        self.bundle.write_bytes(foreign)
+        self.refused(self.compare(sha256(foreign).hexdigest()), "same plugin")
+        self.bundle.write_bytes(revised)
+        next_pin = sha256(revised).hexdigest()
+        self.refused(self.compare("!" * 64), "lowercase SHA-256")
+        self.refused(self.compare(self.digest), "fingerprint changed")
+        self.refused(self.compare(next_pin, baseline_pin=next_pin), "fingerprint changed")
+        occupied = self.store / "patch-review@2.toml"
+        occupied.symlink_to(self.root / "missing")
+        rejected = self.compare(next_pin)
+        self.refused(rejected, "already occupied")
+        self.assertEqual(rejected.stdout, "")
+        self.assertTrue(occupied.is_symlink())
+        self.assertEqual(self.installed.read_bytes(), BUNDLE)
+
+    def test_upgrade_does_not_mistake_revision_or_normalized_order_for_semantic_change(self):
+        self.okay(self.install())
+        revised = (BUNDLE.replace(b"revision = 1", b"revision = 2")
+                   .replace(b"requires = ", b"requires=")
+                   + b"\n# a formatting-only change\n")
+        self.bundle.write_bytes(revised)
+        report = self.okay(self.compare(sha256(revised).hexdigest()))
+        self.assertEqual(report["changes"], dict.fromkeys(
+            ("skills", "notices", "tool_notices"), {"added": [], "removed": [], "changed": []}))
+
+    def test_upgrade_refuses_digest_drift_between_candidate_observations(self):
+        self.okay(self.install())
+        revised = BUNDLE.replace(b"revision = 1", b"revision = 2")
+        self.bundle.write_bytes(revised)
+        store = PluginStore(self.store, self.workspace)
+        original = store._source
+
+        def drift_after_first_read(source):
+            data = original(source)
+            if data == revised:
+                self.bundle.write_bytes(revised + b"# changed\n")
+            return data
+
+        with patch.object(store, "_source", side_effect=drift_after_first_read):
+            with self.assertRaisesRegex(ValueError, "fingerprint changed"):
+                store.review_upgrade("patch-review@1", self.digest, self.bundle, sha256(revised).hexdigest())
+        self.assertEqual(list(self.store.iterdir()), [self.installed])
 
     def test_versions_reopen_workflow_only_under_exact_pin(self):
         reviewed = self.okay(self.plugins("review", self.bundle))

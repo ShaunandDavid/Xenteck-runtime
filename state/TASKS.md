@@ -774,3 +774,12 @@ queue diagnosis for a saved job, distinguishing lease evidence from
 uncertain effects. Keep read-only and prove no replay in both databases.
 The first targeted test needed a future-due control job so it did not
 compete with the unrelated synthetic expired-lease setup.
+
+### Compare a declarative plugin upgrade before installation
+
+Exact push 47731590964 passed all five jobs. Eight queue recovery cases
+passed, including native PostgreSQL write refusal; both CLI observations
+withheld private payloads and did not replay. Add an offline comparison of
+one exact installed plugin baseline to one pinned candidate revision:
+distinguish changed requirements and declarations without changing existing
+workflows. Executable extension isolation and production Vault stay open.

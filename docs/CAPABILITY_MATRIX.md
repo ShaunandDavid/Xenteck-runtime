@@ -616,3 +616,9 @@ The exact-job diagnostic reads queue and bounded tool lifecycle evidence
 in one scoped statement. It distinguishes an expired recorded lease, an
 unresolved tool start and an inconclusive or truncated history. It does
 not infer real-world effects or grant retry authority.
+
+- **Locally integration-tested: compare an exact declarative plugin upgrade.**
+  Separate CLI processes install the baseline, compare the independently
+  pinned candidate and resume the existing workflow under its original pin.
+  Changed skill requirements and notice declarations are reported without
+  private text. No auto-upgrade, rebinding or executable extension support.

@@ -620,3 +620,7 @@ Exact push 47726552757 passed all five jobs and the six actual isolated focused 
 ### Observe exact queue recovery evidence
 
 Exact push 47729287632 passed all five jobs, including hosted terminal and real focused recipe receipt. Exact metadata/browser/restart artifacts: 16020329385/16021690270/16020922890. Added exact job observation correlated to tool-start and result evidence. Four local SQLite cases passed; require native PostgreSQL CLI and server-side write refusal.
+
+### Review a declarative plugin upgrade without installing
+
+Exact push 47731590964 passed all five jobs. Both databases passed the eight queue recovery cases, including real PostgreSQL write refusal. Exact metadata/browser/restart artifacts: 16022890174/16021029500/16021379302. The new offline preview reports declaration changes before install; the ten local plugin tests passed, including real CLI processes. Hosted validation still required.

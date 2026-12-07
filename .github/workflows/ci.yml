@@ -343,6 +343,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_tui_workflow_handoff.py -v | tee "$scratch/terminal-handoff.log"
           grep -Fqx 'Real Textual checked saved workflow inputs without seeding, editing or running a node' "$scratch/terminal-handoff.log"
+      - name: Verify exact declarative plugin upgrade preview
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_plugin_store.py -v | tee "$scratch/plugin-upgrade.log"
+          grep -Fqx 'Independent plugin CLI reviewed exact upgrade changes without installing or rebinding' "$scratch/plugin-upgrade.log"
       - name: Verify exact offline SQLite checkpoint staging and comparison
         run: |
           set -euo pipefail
