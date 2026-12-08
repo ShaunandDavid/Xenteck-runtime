@@ -1,0 +1,1514 @@
+# Engineering decisions
+
+- Keep the attached document unchanged as the canonical plan. Newer founder directions supersede it for model selection, downloads, development budget and continuing past repo scaffolding. This does not remove the real-model release gate.
+- Use a scripted provider as the default development fixture. The native local Ollama adapter is operator-selected, points only to a literal loopback address, and never pulls models. Wire formats reviewed against the official Ollama Chat and Tool Calling documentation.
+- Use a SQLite reference backend to exercise durability with no external services. Do not count that as meeting PostgreSQL/pgvector requirements.
+- Keep arbitrary terminal execution disabled until isolation is tested. Do not let the agent author its own approvals or tool policy.
+- Expose a loopback bearer-authenticated reference API and a local stdio MCP fixture. Neither implies deployment hardening or external connector approval.
+- No GitHub publish or merge took place in this checkpoint. Supply source archive and use a review branch once private repository creation and write access are verified.
+
+## Project unit tests outside the agent
+Use a local operator CLI with explicit snapshot consent and a fixed Python unittest entry point. Do not expose Docker or arbitrary subprocess execution to the runtime. Fail closed when the snapshot changes or the pinned local daemon/image is unavailable. Treat test code and output as untrusted; review the project and use an independent evaluation oracle for release qualification.
+
+## Separate the repository view from write authority
+Read only Git's index, selected blobs, and limited commit metadata through fixed commands on a trusted checkout. Compute textual differences in the runtime rather than letting Git run worktree filters or external diff drivers. Reject special metadata and unsupported repository config. Read-only model access requires both a CLI launch opt-in and a durable task scope. Keep Git mutation/worktree management and external pushes out until separately scoped and tested.
+
+## Commit-bound task copies
+Copy selected committed UTF-8 blobs to a new private directory, without native checkout, filters or shared Git metadata. Keep a verified baseline manifest outside the task-visible workspace. The proposal path only emits review data and rejects stale source and unexpected paths; the operator may separately apply an exact single-file proposal with a stale-safe check. Multi-file apply, local commits and native worktree lifecycle are separate gates.
+
+## Rehearse database recovery without touching the source
+Export the application schema with the native PostgreSQL client. Require explicit fingerprint and empty-database confirmation, then restore transactionally into a separate target. Avoid destructive restore flags and do not conflate recovery of database state with workspace identity, file contents, external effects or whole-host recovery.
+
+## Scoped references are optional context, not instructions
+Use explicit per-task CLI consent, one durable scope, bounded lexical lookup and labelled provenance. Give newer task/tool context priority over optional references, audit the IDs only, and re-read the backing store on later turns so expiration and deletion take effect without reusing stale prompt snapshots.
+
+## Use one approval ledger across human review channels
+Telegram and a connected MCP brain are planned human-review surfaces, not independent approval authorities. Both will use the same exact operation and digest, authenticated enrolled human identity, short expiry and single-use replay protection. Messages from a bot or agent, text in a note, copied labels or reactions, and MCP tool output are not human authorization. Verify each adapter independently against a fixture before enabling it. Keep channel credentials private and give connectors only the minimum rights needed. No live connector is enabled by this decision.
+
+## Require live proof, not a password in chat
+Human review uses a short-lived random challenge and a public-key verification step inside the runtime. Neither relay may grant a standing approval or hold a human signing key. Unused challenges are intentionally reset at broker restart; durable decisions remain centralized and grants remain bounded. Plan trusted human presence and key enrollment/revocation independently from notification routing.
+
+## Add the terminal cockpit over existing runtime contracts
+Use an optional locked Textual frontend for direct local operator control. Tasks, queue state and approvals reuse the ledger and engine rather than adding another policy store or a remote command channel. Keep exact review details separate from the bounded status/audit display. A protected task still requires its already configured human-proof boundary.
+
+## Curated MCP references, not delegated authority
+Publish only named workspace references and plain substitution templates from an operator catalog. A consuming local registry independently enrolls the names it can request. Treat results as data even when called prompts. Allow a references-only server to omit the existing arbitrary-path text reader; add no approvals or mutations behind either transport.
+
+## Score actions and authored output, not agent claims
+Use a repeatable exact-byte coding workload and an oracle-seeded positive control to verify the fixture harness. Include negative controls that claim success without a change or propose the wrong edit. Publish only the measured trial metrics. Keep behavioral tests, adversarial permission checks, and real local-model qualification separate from deterministic fixture results.
+
+## Separate multi-file review from mutation
+Export one versioned, deterministic review artifact with exact candidate text and full diffs for selected tracked files. Verify the fingerprint supplied by the operator and reconstruct the artifact from a second independently trusted Git checkout at the same commit. This avoids an all-or-nothing apply claim or any new agent Git authority. Leave native worktrees and multi-file reconciliation as distinct gates.
+
+## Require workspace and scope for reference memory
+Use the task's persisted workspace identity and its explicit single-scope grant for lookup. Retain legacy notes in an isolated unbound namespace rather than guessing their owners. Keep operator inventory/export/deletion local; export an exact, bounded active-note snapshot instead of exposing bodies through a review endpoint.
+
+## Bind data-only extensions to a workflow at creation
+An operator registry enrolls a named revision by its exact catalog SHA-256. Persist only the profile name, revision and digest with the workflow and recheck before leasing a node, including on resume. Changes do not change old workflows. Inspection and cancellation stay available independently of catalog bytes; notices remain local ledger events and skills do not grant scopes.
+
+## Give coding tasks source discovery without a shell
+Expose bounded directory listing and literal search under the existing read scope. Return structured paths and source locations that fit the current ledger envelope. Keep actual code execution in the existing operator-controlled test runner. A cross-file fixture joins discovery, approval, regression tests and a portable review without modifying the source checkout.
+
+## Make cross-file skill evidence reproducible
+Offer an ordinary operator CLI that uses deterministic fixture responses with real tool effects, and an incomplete control with the same success claim. Preserve each synthetic baseline as a Git bundle so reviewers can validate the exact review after temporary directories are removed. Tests execute only on request in the existing pinned container; no model, shell capability or test-run permission is added.
+
+## Turn a review into a separate candidate, not an in-place update
+Use the verified bundle's exact bytes and independent clean Git baseline to reconstruct only selected files in a newly reserved directory. Publish the ready workspace in one rename and keep provenance outside model reach. The explicit review fingerprint authorizes this local reconstruction only; no Git operation or test run is implied.
+
+## Start cited search at a replaceable operator provider
+Normalize provider results to numbered source links and bounded excerpts. Ship an offline fixture and an optional SearXNG client for an explicitly enrolled loopback service, with no automatic discovery, redirects, account provisioning or fallback. Leave task/browser integration separate from this operator command.
+
+## Inspect local dynamic previews without an account or interactive browser
+Reuse pinned Playwright for an operator command that runs a fresh Chromium session and captures rendered page signals. Relay only bounded GETs to the chosen literal loopback origin and do not carry over a browser profile. Keep public browsing, writable browser actions and model-facing browser tools separate.
+
+## Named optional connectors
+
+Reuse the existing bounded provider and MCP contracts under a single operator CLI instead of adding generic commands, auto-discovery or runtime account access. Persist one versioned non-overwriting profile per name and separate offline status from deliberate provider checks. Keep secrets in the operator environment, never in connector profiles. Native Railway/Vercel adapters still need separately verified scope and integration tests.
+
+## Separate fixture qualification from model fitness
+
+Use the same real runtime interfaces but score exact observed outcomes independently of scripted claims. Keep deterministic local qualification evidence separate from selected-model performance and release approval. Produce portable JSON with checks, timing and controls, not fixture workspace paths or persisted notes.
+
+## Local media intake before model integration
+
+Use bounded PNG and PCM WAV parsing with the standard library, content identification and normalized in-memory adapter bytes. Keep operator-selected local intake separate from task authority, webhooks and persistence. Verify dimensions, framing and byte delivery with synthetic files and label the adapter receipt as fixture-only. Expand formats and enable actual speech or vision only through explicitly chosen and verified local adapters.
+
+## Optional actual offline voice output
+
+Use the system's installed FFmpeg/libflite with a fixed built-in voice where available. The optional operator command synthesizes bounded text to validated private WAV and does not distribute external binaries or voice assets or grant agent execution authority. Do not select an LLM or infer speech recognition or image reasoning from successful synthesis.
+
+## Rehearsal readiness is distinct from real-device evidence
+
+Require a prerequisite report from the intended disposable local host and independently run the two-file rehearsal. Never infer physical phone, WSL2, or private network behavior from Chromium viewport emulation; do not retain any credentials or local paths in the report.
+
+## Keep workspace identity stable across SQLite recovery
+
+Demonstrate restoring a stopped synthetic SQLite review into another database and reopening with the exact same workspace boundary. Do not rewrite task workspace identities to recover onto another machine. Complete host/volume migration needs an independently reviewed identity and reconciliation design.
+
+## Capability expansion without new authority (2026-12-04)
+
+Use [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) to compare documented patterns against concrete XenTeck test evidence. This is still one release; model selection and production identity/brokering remain deferred work, not waived gates. Prefer capabilities that remove work from the operator while keeping remote mutations off.
+
+The first navigation tools use bounded Python AST parsing over the existing workspace reader, with no new permission or dependency. This gives actual declaration and import locations without executing source or acquiring an LSP installation; it is not semantic retrieval, import resolution, or a substitute for a future polyglot code intelligence service.
+
+## Exercise Git mutation without hosted credentials
+
+Use actual Git and a generated file-only bare remote for the first end-to-end mutation rehearsal. Verify the approved portable bundle before creating a linked worktree; keep the existing reader's refusal of linked metadata. Verify candidate and stored bytes from different checkouts, reject non-fast-forward history, and leave GitHub mutation and general agent worktree management outside this contract.
+
+## Stream the existing approved execution contract
+
+Add bounded JSONL as an opt-in transport for the existing Docker test invocation instead of a second runner. Keep approvals and selected file snapshots unchanged. Use a cancellable nonblocking stdout pipe to preserve the execution deadline if the consumer stalls, and keep the original JSON output for callers. This proves useful process feedback before a persistent terminal or general command surface exists.
+
+## Keep an opt-in receipt rather than persisting a terminal transcript
+
+Record an approved run's start and observed terminal result as separate non-replacing files, without storing its output text. Preserve a distinct incomplete state for hard interruption and keep the status command independent of a Docker connection. This is a reusable local result contract, not a scheduler, live cancellation endpoint or container reconciliation protocol.
+
+## Observe incomplete execution without attempting recovery
+
+Persist the full Docker ID after creation, along with a local socket identity fingerprint and the receipt run ID. Use a read-only projection and treat a missing binding, replaced endpoint, or unmatched container as unknown. Do not use name-only lookup or conflate observing a container with authorizing a new execution. Exact interruption reconciliation and operator-controlled resume remain subsequent engineering work.
+
+## Reuse test inputs without reusing authority
+
+Save private workspace-bound recipes for commonly used test selections. The recipe layer invokes the existing CLI path and does not act as an execution broker; the pinned fixed runner and fresh exact snapshot review remain unchanged. Create and preview work offline, without Docker.
+
+## Pin project guidance as context, not policy
+
+Collect only the explicitly selected directory's ancestor `AGENTS.md` files under the existing workspace reader. Require exact review and store one bounded, validated context event when the task is created, without a new state migration. Use the same pinned context after reopening, retain the operator's original task, and leave the broker entirely responsible for tool grants.
+
+## Rank lexical locations before adding embeddings
+
+Use bounded per-query parsing over the existing source reader. Favor coverage of distinct terms with line/path provenance over a new persistent service or hidden model dependency. Exact grep remains available; keep embedding and language-server reference resolution explicit future work.
+
+## Filter mixed-language source by suffix, not compiler execution
+
+Preserve the original ranked search contract and add `file.rank_language` with the same read-only scope. Use a narrow suffix map with no new dependencies, packages, config loading, or executable analyzers. The [TypeScript Compiler API](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API) is a candidate for future single-file syntax analysis; its whole-program host can access the filesystem. Before integrating a parser, prove bounded parse-only execution on an isolated backend with no project config, module resolution, plugin loading or dependency install. No compiler code is used or redistributed.
+
+## Anchor ranked citations to the bytes searched
+
+Use the digest of the already-read UTF-8 bytes for each ranked hit. The exact-line command reads via existing workspace confinement, verifies the digest of its own read, then renders a complete line or fails. Do not silently clip a line, normalize its whitespace, rebind changed content, or treat the digest as an approval. The byte/output caps can limit the number of returned hits.
+
+For receipt review use a bounded offline inventory of a dedicated operator-owned parent, not Docker-wide discovery or scheduler reconstruction. Report incomplete and unknown separately from recorded terminal states; do not turn local receipt contents into authority. Refuse oversize stores without claiming they were inventoried, and keep recovery actions explicit.
+
+The local cockpit uses the existing bounded receipt inventory on explicit tab open or F5 rather than a background watcher. It rejects paths inside, above, or linked into the selected workspace. Keep process observation in the separate single-receipt CLI path; these summaries are neither task audit entries nor backend state.
+
+Compare recorded runs using the full approved snapshot digest as opaque identity. Separate snapshot equality, distinct recorded run IDs and observed test outcomes. Do not label differing snapshots as code changes, attribute pass/fail transitions to any particular file, or interpret receipt history as backend state or authority.
+
+Qualify JS/TS with a trusted, frozen compiler package and a separate digest-pinned Node image. Download and verify the dependency at preparation time, not inside any run. Use TypeScript's single-file parser and inert synthetic fixtures; no program host, resolution, workspace code execution, or new runtime dependency. Exposing this as an operator workspace tool requires separately reviewed limits and fixture evidence from real CI.
+
+Parser preparation records a locally built immutable image and the observed Unix socket identity. The image ID and configuration are verified before use; do not accept a mutable tag or infer trust from a label, registry name, or supplied JSON. This private enrollment is convenience and local trust binding, not signed cross-host provenance.
+
+The operator source syntax command and synthetic qualification share one tightly scoped Docker backend, not a general process tool. An exact operator enrollment and independently host-computed source digest bind the result. Validate limits and schema at the receiving boundary; program options, config discovery and cross-file resolution remain unimplemented.
+
+Allow operators to pin the optional JS/TS parse request using the exact ranked source digest. The host compares it before contacting Docker or sending bytes. Demonstrate the workflow across synthetic Python and TypeScript, not by blending syntax extraction with project module resolution.
+
+Start GitHub metadata projection with explicit local REST-style fixtures. Compare the caller's repository/PR/ref/full commit against both PR and workflow data and reject mismatches instead of filtering them away. Separate an observed terminal run, page completeness and merge requirements; never turn recorded status into authorization.
+
+Qualify REST transport separately using a disposable process-local fixture and the same projected GitHub metadata contract. Do not overload the offline operator command with URL fetching or join capture completeness to merge authorization. Live transport, required-check policy and production approvals remain separate.
+
+Correlate simulated workflow evidence with the exact full commit of an independently observed local reviewed edit. Do not infer same branch implies same commit, or transfer success across histories. Published fixture summaries preserve the distinction between actual Git observations and generated checks.
+
+Git conflict qualification uses an independently inspected unmerged index and synthetic linked worktree. Refuse dirty starts and stale content, prove exact restoration before retry, and preserve both heads as merge parents. Do not offer operator-repository merge or model-triggered mutation on the strength of this rehearsal.
+
+The read-only conflict view reuses the ordinary-checkout trust boundary and reads only unmerged index metadata. It omits protected names, fails on partial evidence and does not infer clean state or style of in-progress operation. Native linked worktrees remain unsupported for the operator CLI rather than expanding Git metadata trust as a side effect.
+
+Node-test qualification gets its own fixed fixture image built from the existing pinned Node base, with no package install or expansion of the syntax worker. Require the named baseline and regression outcomes from actual Node TAP plus observed container exits. User-project Node execution, approval and recovery remain separate implementation work.
+
+Use a separate purpose-tagged Node test selection manifest and existing confined Workspace reads. Limit preview to explicitly typed CommonJS/ESM extensions, identified test entrypoints, exact byte digests, and no config discovery or execution. An eventual runner needs a separately approved workload schema and immutable staging, not this preview hash as authority.
+
+Node staging uses one bounded observed byte set after the generated preview and an independently read private, no-overwrite ZIP. Keep archive staging separate from verification-only CLI and all executors; a future execution design must bind the concrete artifact and an independent authorization.
+
+The staged ESM rehearsal reuses the exact existing Node fixture entrypoint and container checks. Only two fixed module names flow out of the independently verified archive; the isolated test script stays identical when the approved sibling value changes. A stale pin may not yield a build context.
+
+Operator Node handoff adds an explicit private no-overwrite stage action and a separate offline inspection requiring both archive and reviewed selection digests. Canonical packaging and checked scope are integrity controls, not authorization. Existing Node qualification remains fixed synthetic execution only.
+
+Node run review binds exact archive, workspace and snapshot evidence to a unique expiring request and current fixed workload policy. Reuse canonical review encoding, not human approval privileges. Keep the proposal data-only; live backend enrollment and authenticated execution authorization are separate dependencies.
+
+Qualify the existing immutable fixed Node worker before recording a private purpose-specific enrollment. Recheck exact reviewed host/container pins, image configuration and local socket identity independently. Keep operator-run review, backend enrollment and authenticated execution authority disjoint.
+
+The fixed joint Node rehearsal binds the verified candidate and review to independently observed fixed-fixture backend identity. The joint file has no authority and is reconciled again against its separate inputs. A fixed-fixture image is not proof that it ran staged candidate bytes.
+
+Exercise signed Node review against a generated receipt capability on a disposable SQLite ledger. Reuse the actual exact HumanReview protocol, but keep all principals and keys synthetic and the only follow-up a rechecked no-overwrite receipt. No new application broker scope or live identity is introduced.
+
+For a real synthetic approval-to-execution rehearsal, bind the staged ESM image built from the exact closed context, not the existing fixed CJS enrollment image. Commit to archive, snapshot, context, image, workspace and policy before review. Reopen the durable worker before consuming the signature-gated operation, then correlate the exact TAP outcome, private receipt and Docker start event. A disposable daemon's short event window is evidence for this run only, not attestation or a release security claim.
+
+Compare a private captured test stream to a completed receipt without contacting Docker. Check the ordered decoded output digest and byte count alongside the terminal snapshot and exit code. Leave existing JSONL and receipt formats unchanged: their content agreement is useful for detecting corruption or mispairing, but neither stream nor receipt attests invocation identity.
+
+Provide a bounded Python AST use-candidate query before introducing language servers or project resolution. Report the location of syntactic reads and calls, with per-file source pins so the operator can open a stale-checked line. Keep ambiguous bindings visible as unresolved candidates and leave the broker and runtime API unchanged.
+
+Qualify the cross-process stop flow using a cooperative private mailbox rather than granting the second client Docker mutation or PID signal authority. Bind it to the exact generated session and snapshot, use a no-overwrite request, let the owning task cancel within the existing isolation and cleanup path, and verify the terminal record separately.
+
+Qualify file movement using Git's checked index patch in a generated linked worktree. Separate exact review, staged evidence, committed rename and explicit reversal. Require a clean exact state before rollback and compare restored tree identity instead of using a destructive reset.
+
+Follow the generated Git move with an operator-facing read-only one-file preview. Bind exact bytes, file metadata and the source and destination parent identities to an observed absent destination without exposing contents. A proposed move can be rechecked after a restart, but matching observations reserve nothing and provide no permission to apply.
+
+Capture one bounded source buffer from the exact move preview and publish only those bytes at the proposed relative destination inside a fresh private candidate. Keep the report separate from the copied file, verify the saved payload, and recheck the original paths before exposing the staged workspace. No repo copy, history operation, or mutation consumer is introduced.
+
+## Operator-ticked recurrence reuses the leased queue
+
+Use integer wall-clock slots and a finite operator-approved window, with one outstanding
+job at most. Coalesce missed slots rather than creating catch-up jobs. Persist the exact
+slot, task, job and audit link in the same SQLite write transaction. The dedicated fixed
+fixture worker verifies one simulated response and receives no tools. Lease reconciliation
+respects the worker's workspace and profile filters. Do not promote this proof to a
+production scheduler, PostgreSQL recurrence, or standing authorization.
+
+## PostgreSQL recurrence shares the existing transaction
+
+Migration v6 adds the same schedule record as SQLite. A PostgreSQL tick uses the
+existing transaction-scoped ledger lock across connections, including the read of
+the prior slot and the task, job, audit and cursor writes. No separate timer table
+worker, daemon, provider or permission system is introduced. The dedicated worker
+continues to reject every other profile, even in the same workspace.
+
+## Read-only operator task history
+
+Keep the existing task inspector and audit separate from search. Query the newest
+tasks in the authenticated server's exact workspace with a keyset of creation time
+and task ID. A cursor bound to token, workspace and filters preserves the ordering
+and time cutoff across restarts; it does not grant access or freeze changing task
+states. The additive v7 migration indexes the task scope and the latest queue
+record lookup without copying prompts or audit bodies.
+
+## Reviewed local OpenAPI connector
+
+Reuse private named profiles. Store the exact digest, operation ID, explicit
+origin and fixed route, not the catalog path, query values or credentials.
+Re-read the named catalog before each request. Support only inline bounded
+scalar query inputs and anonymous fixed GET. The response is bounded
+untrusted data. General schema evaluation, authentication and arbitrary
+host selection remain separate capabilities.
+
+## Private browser viewport capture
+
+Extend the existing trusted local preview CLI, not the operator API or tool
+registry. Capture a fixed, bounded viewport in the same fresh browser and
+publish locally only after success. The output folder is explicit and separate
+from the selected workspace. Bytes and digest are provenance metadata, not
+attestation. Use the same no-redirect, same-origin GET relay.
+
+## Local Markdown skills use qualified origins
+
+Support bounded `skills/NAME/SKILL.md` discovery and a separately selected
+private operator root. Project and global entries may share a name, but nothing
+selects either by precedence; the operator supplies a qualified ID and exact
+review fingerprint. Keep this read-only flow separate from the existing
+declarative workflow catalogs and versioned runtime bindings.
+
+## A reviewed skill snapshot is not a grant
+
+Use a dedicated scope-free simulation profile for one explicitly selected
+Markdown reference. Validate its current file pin before creating a task and
+persist the workspace-bound advisory snapshot in the same transaction. Reopening
+does not reread the file. Reject non-scripted providers and never expose the raw
+snapshot in ordinary event responses. The stored fingerprint detects drift; it
+is not a signature or another authority channel.
+
+## One-file, non-overwriting local plugin versions
+
+Use one exact TOML artifact for manifest and declarative catalog so the
+operator never observes a partially installed bundle. Reuse the nested catalog
+validator and durable workflow catalog pin, with a distinct plugin profile
+namespace. The operator selects a numbered version and digest explicitly.
+Do not replace versions, infer a default, or promise executable plugins from
+a declarative package.
+
+## Trusted local button activation closes the relay
+
+Reuse the fresh preview context. Pair one explicit exact accessible name with
+one exact success cue that was absent at the baseline. Reject unsafe controls
+and any new request during the observation window, even an otherwise allowed
+GET. A fixed DOM activation witnesses a small UI transition without supplying
+script, choosing controls from page instructions or accepting the page as a
+security boundary.
+
+## A real PTY with a fixed data protocol
+
+Use the already vetted Python image family and disposable Docker isolation
+for a Bash PTY, with no host fallback, host mount or package install. Verify the
+created identity/configuration before attaching. Send each generated record
+only after the preceding exact reply, then independently reconcile the exit
+and verify removal. Do not advertise a general shell or durable reconnection
+from the two-turn fixture.
+
+## Move only inside an explicitly prepared disposable candidate
+
+Stage the selected regular file before the move under an explicit option and
+bind the candidate, workspace, manifest and reviewed bytes. Reuse one atomic
+Linux no-overwrite rename for both directions, with new operation pins. Infer
+the current recoverable state from the two exact paths rather than maintaining
+a separate journal that could diverge across a crash. Do not infer authority
+from a pin, overwrite a collision, or apply to the project.
+
+X11 terminal polling: guard only Textual's empty screen stack before touching
+widgets or state. Preserve the existing partial-layout guard and let unrelated
+screen errors propagate; the change does not affect approvals or task state.
+
+X05 code vectors: use operator-supplied bounded fixture numbers and provenance
+from the existing no-follow source contract. Rank explicit validated sites
+in memory with cosine similarity and deterministic ties. Keep lexical search,
+source rendering and memory retrieval independent. Don't enroll a model,
+persist an index or treat a score as evidence of relevance.
+
+X05: Carry exact site pins into the existing coding rehearsal rather than
+introducing a new launcher. Its static import, unresolved read and known
+fixture assignment corroborate navigation, not binding resolution. Compare the
+runner's captured bytes to the independently reviewed candidate and require a
+matched result pin. Keep the original approval checks and networkless runner.
+
+X05 PTY observation: keep one temporary private fixture binding and derive
+status from the exact backend rather than inferring it from terminal output or
+a receipt. Independent clients get only a small status vocabulary and never
+control the session. A successful empty listing is not an exit receipt.
+
+X05 PTY lifecycle evidence: write a small fixed sequence plus an explicit owner
+result after independent observation and cleanup. Reopen offline using a
+canonical predecessor digest, never infer completion from an absent container
+or use history to gain authority. Keep the live binding process and raw
+terminal records outside this artifact.
+
+X05 importers: provide useful reverse navigation for explicit module spellings
+without claiming package resolution. Distinguish exact module clauses from
+ambiguous parent exports and reuse existing source digests and scanner bounds.
+
+X11 source review: reuse the operator AST scanner and pinned line reader
+directly in the local terminal, without going through task state, a new
+provider, broker permissions or a remotely exposed endpoint. Leave existing
+task, approval, receipt and polling paths independent.
+
+X05 candidate reopen: verify current selected source, exact original review,
+and independently materialized candidate together. Return metadata without a
+second copy of private source. Keep the explicit isolated test snapshot and
+authority separate; do not reinterpret additions, deletions or renames as
+approved content replacements.
+
+X05 test handoff: reuse the isolated runner's exact preview function and compare
+its capture with the independently reconciled Git candidate. Return the same
+snapshot pin for separate review rather than introducing a second launcher,
+an implicit execution approval, or a new backend contract.
+
+Exercise the existing Git-to-test handoff in the sandbox job without adding
+another launcher. Intentionally unavailable backend paths distinguish the
+stale approval error from backend preflight, with no container mutation
+required for the negative control.
+
+Named connector inventory is separate from readiness and health. Validate the
+saved profile schema in one bounded private directory without invoking
+readiness checks or remote adapters. On Linux pin profile entries before
+opening validated regular files for I/O. Return no results on budget overflow
+or an observed directory change rather than listing an arbitrary subset.
+
+Use the locked SDK pagination parameters in the shared curated reference
+client so stdio and authenticated loopback apply the same page, response, and
+cursor limits. A fully exhausted listing can establish absence; an interrupted
+walk does not supply missing names. Keep the existing authority boundary.
+
+The terminal Source view reuses the existing bounded lexical ranker alongside
+static Python import search. The result picker retains only path, source
+line and exact byte digest for ranked hits. Filename-only matches never
+become line reads. Both modes reuse the same deliberate, digest-checked
+line open and keep source out of task state.
+
+An explicitly declared OpenAPI 200 JSON response schema opts the reviewed
+GET into the adapter's closed flat record subset. Compile a normalized
+contract offline from the same catalog bytes the existing digest pins.
+Enforce exact primitive types after bounded JSON decoding. Preserve schema-free
+catalogs and place no trust in the returned content, even if its shape matches.
+
+Compose fixture diagnostics report Docker state and health separately enough
+to distinguish a healthy runtime from the gateway's lack of a health probe.
+Use explicit fixture scope, bounded state projection, identity checks and
+repeat listing without touching or relying on Compose's launch credentials.
+The existing smoke rehearsal still verifies authenticated HTTP separately.
+
+Treat `State.Health` as optional in the Docker projection. The
+[Docker CLI template fallback](https://github.com/docker/cli/blob/master/cli/command/inspect/inspector.go)
+rejects missing map keys accessed as fields; use map lookup for the optional
+health object, and leave missing probes distinct from healthy results.
+
+Workflow preview uses the existing node and fixture-profile schema before
+projecting deterministic dependency layers. It does not instantiate a
+provider or pass through the database-initializing workflow CLI. Keep
+dependency depth advisory, and leave queue creation a separate action.
+
+### Distinguish workflow state from scheduler authority
+
+Read one bounded, workspace-bound graph snapshot to explain dependencies,
+delays, active slots and paused states. Keep observed status and derived reason
+separate. Do not reuse the mutable workflow/SQLite ledger constructors or
+pretend apparent eligibility proves a valid extension binding or approval.
+
+Use the same saved-workflow projection for the CLI and terminal cockpit.
+The tab is an opt-in local observer with a pinned root and explicit inspect,
+not part of cockpit polling. An ID change invalidates any in-flight result.
+
+Qualify offline Python dependency setup without granting a package-install tool.
+A fixed reproducible synthetic wheel reaches only a networkless, nonroot,
+read-only worker's bounded tmpfs. Require a genuine install/import plus
+wrong-hash and absent-wheel refusals before calling that fixture integrated.
+
+Keep dependency review separate from the isolated synthetic install proof.
+Inventory static declarations by group and compare exact manifest bytes, but
+do not evaluate markers or treat declared versions as a resolved lock.
+
+Compare Python lock metadata against declared exact runtime pins using a
+closed wheel-only pylock 1.0 subset. Preserve literal syntax distinctions,
+report unclassified records, and do not conflate a hash declaration with
+a verified wheel or an install decision.
+
+Keep artifact verification an explicit second operator action after lock
+review. Verify both reviewed file digests before reading one wheel, never
+treat the wheel's own declaration as package identity or approval, and
+leave the fixed Docker installation fixture separate.
+
+Connect the fixture wheel to a real unit test without widening the runner's
+authority. Use independent interpreter processes and distinguish an absent
+dependency from a wrong implementation after installation.
+
+### Observe conservative offline CI text, not runner authority
+
+Keep `ci-log-diagnose` separate from receipt verification and captured
+GitHub run metadata. A native unittest summary is one observation and a
+timestamped process exit marker is another. Do not guess failure causes,
+authenticate a capture, follow links in output, resolve credentials, or
+claim a step passed when a test summary alone is positive. Require a
+single supported terminal block; unsupported or partial evidence stays
+unknown rather than being repaired heuristically.
+
+### Keep PowerShell qualification explicit and fixture-only
+
+Use the Microsoft .NET 10 Ubuntu 24.04 SDK amd64 manifest by digest,
+rather than deprecated standalone images or an installed host shell.
+Independently hash the registry manifest and image config before
+enrollment; compare the preloaded image identifier to that exact config
+and require its registry reference. Test structured output and a separate
+nonzero exit. This does not choose a production execution image or add
+a Windows host adapter.
+
+### Reconcile Docker's two image identity models without loosening enrollment
+
+In exact push 47509217459 Docker pulled the correct pinned manifest, but
+the preflight refused to start before creating a fixture container. The
+check assumed image inspect always reports a config digest. The
+[containerd image inspection implementation](https://github.com/moby/moby/blob/master/daemon/containerd/image_inspect.go)
+reports the target descriptor digest instead. Admit only the enrolled
+legacy config digest or the enrolled manifest digest with its exact
+descriptor media type and size, plus the same registry reference and
+Linux amd64 platform. Bind the observed identity model to container
+inspection before start and after exit. The known source model is not
+itself proof of which Docker store CI uses; the separate preflight test
+now records that model without exposing full engine metadata.
+
+### Exercise a session-owned background job before exposing a job manager
+
+Keep the existing four PTY scenarios unchanged. In a separate opt-in
+scenario family, a fixed Bash coprocess acknowledges readiness over a
+private pipe and cannot finish until the same owner sends its embedded
+completion or cancellation record (or the watchdog expires). Require a
+second foreground response while the exact child remains active and reap
+that child locally before successful completion. A private protocol
+witness is not a public PID/signal or attach API.
+
+### Separate reminder delivery from any approval channel
+
+Support a closed fixed-message mock inbox and exact pending read rather
+than exporting an approval object. The broker remains the only proof
+verifier. Revision/expiry are rechecked before the bounded in-memory
+insertion; local duplicate suppression does not establish durable
+delivery or exactly-once external messaging.
+
+### Keep pending approval discovery separate from proposal review
+
+Look up bounded operator metadata from a single workspace-bound SQL
+snapshot. Report ambiguity and expired/consumed/decided states explicitly.
+Do not read events simply to discover waiting tasks, and never turn one
+observed live row into permission or a claim that it is the exact latest
+proposal. Keep the existing signed proof and trusted review unchanged.
+
+### Keep terminal pending approval discovery deliberate
+
+Offer a separate opt-in metadata panel for the cockpit's existing
+private SQLite store, pinned by file and workspace identity. Do not add
+automatic lookup on mount, tab entry, F5, or interval refresh. Clear
+outdated results on selection changes and drop late results. Reuse the
+CLI observation contract instead of creating a new approval path.
+
+### Identify backend timeouts without permitting more execution
+
+The panel checkpoint's PowerShell witness failed after a verified image
+lookup, with elapsed time near the original eight-second client budget.
+The old error did not identify the failed phase. Distinguish lifecycle
+phase deadlines and refuse unbounded output without relaying it. Allow
+up to twenty seconds for the Docker daemon to create the known container
+from its preloaded image, but retain the twenty-five-second attach budget
+and existing worker/resource bounds. Do not retry, substitute an image
+or take control of an unverified container. Treat the original failing
+phase as unknown until measured.
+
+### Capture inert, exact local documentation bytes separately from browsing
+
+Keep the document command operator-only and require independent source
+metadata and body pins. Store a single bounded private JSON envelope
+with origin metadata represented by its digest. Link it into the
+explicit private directory without replacing an existing file. An
+independent offline read can compare the source, body and snapshot
+digests, not authenticate the origin or authorize another request.
+
+### Deliberately quote exact lines without a second fetch
+
+Use a separate offline cite mode and hand it the bytes returned by
+the existing custody verifier. Split on LF, distinguish CRLF without
+conflating it with EOF, and hash the original full line including
+any terminator. Bound selected complete lines and the escaped output;
+never clip a line, render links, or treat a quote as authority.
+
+### Treat forward Python dependencies as rooted filesystem candidates
+
+Bind one reviewed source and one explicit import-root layout. Locate
+only specifically named regular modules or packages, recheck identities
+and exact bytes, and separate a package's possible submodule from its
+runtime attribute. Ambiguity and dynamic Python stay unresolved rather
+than falling back to execution or ambient resolution.
+
+### Expand only explicit, unique Python base candidates
+
+Use the same descriptor-confined snapshot and final stamp validation
+across the small transitive walk. Do not probe possible from-members
+in the walk. Represent depth and node cutoffs explicitly; report cycles
+only over admitted parsed nodes, independently of traversal duplicates.
+
+### Reconcile saved release evidence without elevating it
+
+Review three independently pinned native reports with fixed v1 case
+inventories and recomputed totals. Existing formats lack run IDs and
+commits; always mark same-run and provenance unestablished. Keep host
+readiness distinct from fixture success, and neither as release approval.
+
+## Base installation smoke test
+
+Use one dependency-light first-run command before heavier Docker, browser or
+API rehearsals. Reuse the checked-in pricing case, engine and SQLite backup.
+Report fixture outcomes only. A distinct allow/deny oracle and an untouched
+source ledger are more useful than a pass that only imports the package.
+
+## Normalize full provider turns before recording them
+
+Keep one tool proposal per turn rather than implicitly selecting part of a
+batch. Reject malformed event envelopes and ambiguous wire JSON. Snapshot
+arguments before continuing the provider stream; the durable review is for
+that snapshot. Keep tool-specific validation in the broker and demonstrate
+compatibility with direct and wire fixtures, not a model download.
+
+## Own the local inference connection at the task boundary
+
+Keep the standard-library HTTP decoder and base install. Attach it to one
+explicit async loopback connection, retain a separately owned shutdown
+descriptor and enforce a total request deadline. Closing the task must also
+close the network path, even if the response body still has bytes outstanding.
+Apply provider validation only after the bounded HTTP body is complete.
+
+## Separate advertised MCP schemas from authority
+
+Allow a deliberate one-tool preview and pinned verification for trusted stdio
+peers. Exhaust the bounded listing to reject duplicate selected names. Pin the
+canonical advertised input schema and show only normalized field metadata; do
+not emit descriptions, invoke tools or treat a matching pin as permission.
+
+## Bind an existing MCP read to a separately reviewed input schema
+
+Reuse exact paged tool discovery in the existing operator-facing clients.
+Offer a per-call schema pin only for read_text, after existing scope checks;
+keep the unpinned read compatible and enforce path and input bounds. Do not
+wire preview or verification to invocation.
+
+## Separate cockpit navigation from task and review actions
+
+Use an F2 command field with exact slash verbs. Return focus to the selected
+view or control. Unknown input is cleared and not echoed, and no command can
+become a prompt, run something, open a protected proposal or decide a review.
+
+## Terminal task history
+
+Reuse the operator's workspace-bound keyset query with a private in-process
+cursor key and fixed ten-row pages. Only Search or Next page reads history; the
+panel checks the original workspace identity around each query. A new Search
+restarts pagination. Keep the quick selector and task actions separate rather
+than making summaries actionable or expanding periodically loaded history.
+
+## Web console focus navigation
+
+Use a native disclosure with fixed focus targets rather than global shortcuts
+or commands. Keep it within the unlocked shell and out of forms. Keyboard and
+pointer navigation use the same closed set of DOM references; no jump submits
+data, selects another task, or changes the approval state.
+
+## Read-only local branch view
+
+Use Git's [formatted ref listing](https://git-scm.com/docs/git-for-each-ref)
+with a fixed local-head prefix and a one-record overflow sentinel. Validate
+the listing before exposing it and reconcile the ordinary HEAD file with a
+separate exact commit resolution. Merge diagnostics into the bounded parser
+only for these two reads so skipped corrupt refs fail closed. No preview of
+arbitrary refs, new broker grants, or mutation is part of the view.
+
+## Compare pinned local branch history
+
+Use the [Git symmetric commit difference](https://git-scm.com/docs/git-rev-list)
+with side markers and an overflow sentinel. Only full, verified commit IDs
+enter the revision expression. Count strictly parsed records rather than
+reporting Git's truncated totals. Distinguish ancestor relations from a claim
+about merge safety; never change the working tree or refs to compute them.
+
+## Pinned changed-path metadata
+
+Use [Git's NUL-terminated tree name/status output](https://git-scm.com/docs/git-diff-tree)
+for two exact validated local commit IDs. Keep stderr separate so diagnostics
+cannot be misread as unusual path data. Disable external diff, textconv and
+rename detection; compare endpoint trees without staging, checkout, or a
+claim about how a merge would resolve.
+
+## Terminal Repository tab
+
+Use the existing bounded asynchronous Git reads behind an explicit operator
+pane. Listing captures the exact named tips and Git-directory identity.
+Selections never run Git. Inspect reuses the local tip checks and discards
+results for changed selections; errors require a fresh listing.
+
+## Terminal comparison of test receipts
+
+Reuse the offline two-receipt classifier in the already opt-in Test runs tab.
+Selections are names from the displayed bounded inventory, never typed paths.
+Compare only after a separate action; bind the private directory before and
+after reading and discard results if the inventory or selections changed.
+
+## Terminal saved recipe preview
+
+Bind the configured file around the existing read-only snapshot calculation,
+reject a recorded foreign workspace before constructing it, and retain the
+recipe CLI's fingerprint encoding. Return only paths, timeout and fingerprints.
+Keep execution and approval controls separate, and clear stale foreground results.
+
+## Offline recipe-to-receipt comparison
+
+Use the existing workspace-bound recipe fingerprint and inspect only the selected private start/result receipt. Report a mismatch as informational and distinguish incomplete from missing and corrupt. Do not extend the model or cockpit permissions.
+
+## Preview one pinned Git file
+
+Use literal tree entries, content-verified local blobs and a small in-process text diff. Keep content review separate from name-only inventory and from the model tools. Show mode-only and empty-file transitions explicitly, and never apply the preview.
+
+## Terminal committed-text review
+
+Keep the Repository metadata opt-in unchanged. A second startup flag permits a deterministic chooser over only the displayed changed paths, with a second explicit action and volatile output. Reuse the existing branch-file reader rather than creating new Git permissions.
+
+## Offline static test input hints
+
+Reuse the exact project test path rules and bounded Python walk. Compare only inspected candidate paths with the saved selection; frontier and unresolved counts limit interpretation. A loose selected test can be inspected at project root without inferring relative imports. No recipe mutation, execution or test-readiness claim.
+
+- Show fixed Bash lifecycle history alongside the terminal cockpit's existing
+  task views, but require separate opt-in and a deliberate read. Do not turn
+  an offline evidence path into a general session selector, a broker tool, or
+  a source of live controls. Pin metadata only on opening the cockpit.
+
+- Measure fixed Bash session overlap using a barrier after each verified first
+  reply and running-state check, rather than inferring concurrency from wall
+  time or launching an arbitrary command. Use contrasting terminal outcomes
+  and require separate teardown verification.
+
+- Make task selection in the local CLI match worker selection. Preserve the old
+  operator database-wide metadata inventory behind an explicit opt-in, not the
+  default for an invocation with a workspace. Do not reuse another workspace's
+  approval or implement task reassignment.
+
+- Derive the bounded provider view on every turn from durable history rather
+  than maintain a separate lossy checkpoint. Keep complete recent exchanges,
+  report dropped turns, retain valid JSON wrappers for clipped tool data, and
+  reject crossed or incomplete exchanges. No inference call for compaction.
+
+- Add a bounded operator compile-only path separately from source AST
+  navigation and isolated test execution. Return actual compiler state and
+  error location, not compiler text or a claim that imports resolve.
+
+- Add explicit fixed-shape table extraction alongside trusted local preview,
+  rather than accepting arbitrary browser JavaScript or selectors. Return
+  bounded visible cell text with selected-source provenance and fail closed
+  on unexpected requests or unsupported structure.
+
+### Named task workspace selection is independent from authority
+
+Use an explicitly named private file to pin only the workspace directory. Keep
+the task database, model configuration and approvals explicit. Restrict the
+selector to existing task commands; retain the original identity on the ledger
+check and validate the actual directory descriptor on every workspace file-tool
+open. If a workspace moves or is replaced, make the operator select it again;
+never reconnect old tasks to a new directory automatically.
+
+### Connector authoring starts with a working, independently implemented peer
+
+Provide a small raw stdio fixture and a separate SDK client exercise. Reuse
+the runtime's schema review and pre-authorized call helpers rather than
+creating another connector loader. The fixed fixture and cleared environment
+make the example reproducible; neither displaces isolation for external code.
+
+### Qualify an offline build before accepting project input
+
+Build the fixed standard-library zipapp twice and smoke-run one result in the
+existing closed Python container policy. Require the builder itself to reject
+a known incomplete package. Validate the returned archive on the host as data
+and retain only a compact report. Do not turn this fixture into a workspace or
+model-facing build tool.
+
+### Recheck predecessor artifacts after an approval pause
+
+Use the saved DAG and predecessor artifact digests as the only expected input
+set. Publish missing initial members without replacing the existing names;
+after seeding, absence is an error, not a cue to republish. Fail the workflow
+node before provider execution when any name or bytes disagree. This requires
+no schema or permission changes and keeps the original task audit intact.
+
+### A foreground recurrence loop must claim only its own persisted job
+
+Reuse the existing finite recurrence cadence and scope-free provider, not
+the workspace-wide worker claim. Match schedule, workspace, job and original
+tick event in the same transaction before starting work. Let the ordinary
+worker settlement logic record the result. Do not retry a stale single-attempt
+lease or use a poll command as fresh authority.
+
+### Exercise SSH without setting up a remote account
+
+Use the system OpenSSH client and a temporary loopback-only peer built with
+one locked, optional AsyncSSH test dependency. Check real protocol failures
+for both identities and non-status requests. This validates interoperability
+without changing system config, adding a standing key, or taking a remote
+target or arbitrary command as input.
+
+### Preserve workspace identity across a portable SQLite recovery drill
+
+Separate integrity from authority. A source-side size and SHA-256 pin stays in
+the fixture orchestrator. Verify the bounded SQLite bytes before staging and
+publish only to an absent private path. Retain the original runtime's workspace
+binding; do not add a restore-time override or migrate approvals. The positive
+and refusal branches exercise actual loopback service processes with one
+synthetic database, not live state. No new dependency or schema change.
+
+### Observe audit state and events together
+
+A separately read task state can become paused or terminal after reading an
+older event page. Use a single workspace-scoped, indexed ledger query for
+the state and the next page in both SQLite and PostgreSQL. One extra row
+signals another page without decoding it. Preserve existing SSE frames,
+bounded reads, no-store/authentication and skill redaction. Last-Event-ID
+advances a read only, never an approval or durable acknowledgement.
+
+### Keep audit continuation explicit and local to the selected task
+
+Keep the console cursor in memory only and advance it after a complete,
+ordered frame whose wire ID matches its JSON event. Use a separate cancellable
+read so a long response cannot disable Lock or task selection. Abort and
+discard the session on explicit lock, selection change or rejected operator
+authentication. Keep the existing 200 displayed-event cap. Do not silently
+restart, poll, or infer that a request with no new events confirms task state.
+
+### Separate the bounded CLI audit reader from the legacy event dump
+
+Use the same single workspace-scoped state-and-page query under an explicitly
+read-only SQLite connection or transaction-read-only local PostgreSQL session.
+Do not initialize a database or construct an engine. Preserve the existing
+event dump for established scripts; the new JSON Lines interface has a final
+cursor and explicit stop reason. A default page needs no polling. The
+optional follow mode is foreground only and writes no cursor to disk.
+
+### Review JS/TS literal imports without running a resolver
+
+Reuse only syntax observations from the existing enrolled parser. Probe a
+fixed bounded list of ordinary relative files in the operator's workspace
+rather than applying TypeScript or bundler precedence, following package
+metadata or running workspace code. Report candidates and digests, not
+excerpts or authority. Mark the report partial when one of its budgets is
+hit; distinguish a blocked candidate from an absent file.
+
+### Recheck a bounded JS/TS trail before showing it
+
+Reuse the verified single-file syntax reader with the same enrolled parser
+identity across the traversal. Inspect breadth-first, count the root in
+the file budget, and de-duplicate paths by their exact digest. Follow only
+single unblocked candidates. Recheck each visited source before reporting;
+record explicit budget omissions and graph cycles without claiming a
+complete or resolver-ordered graph.
+
+### Inspect a pinned preview link without clicking it
+
+Separate static destination review from interactive preview. Render exact
+verified bytes in fresh Chromium with JavaScript disabled and no browser
+network relay. The operator preselects the anchor label and both HTML pins,
+and direct anonymous GETs go only to those two loopback paths. This can
+check server-rendered route markup without treating handlers, redirects, or
+client routing as authority to navigate.
+
+### Separate gateway reachability from authenticated health
+
+Keep the existing metadata-only Compose command unchanged by default. In
+explicit probe mode, validate the published loopback binding and bracket an
+anonymous health request with matched service observations; report receipt of
+the expected authentication challenge separately from runtime health. Do not
+open a new anonymous route or reuse the operator credential.
+
+### Share selected Git review history without copying original history
+
+Represent the approved selection as a disconnected two-commit Git bundle:
+one root with the selected old bytes and a child with the reviewed new
+bytes. Reopen in a new empty Git store, compare every indexed object to
+the reachable graph and check the exact trees and file bytes. This preserves
+a useful diff while omitting unselected project history and write authority.
+
+### Expose the same read-only workflow explanation on mobile-width web
+
+Use the existing bounded CLI projection through an authenticated GET tied to
+the server's configured original graph root and store. Keep scheduling and
+authorization separate; the web client requests progress explicitly, does
+not poll it, and drops the snapshot when its scope changes.
+
+### Opt into one Python-use directory at both broker boundaries
+
+Do not add Python use lookup to the ordinary file-read catalog. Persist a
+scope derived from the explicit workspace and original directory identity,
+then require a matching launch selection. Reuse the bounded AST navigation
+path and its normal digest-pinned lines. The model may name an identifier but
+cannot name the directory, run code or infer a resolved symbol.
+
+### Reserve one foreground workflow batch before starting any node
+
+Use the existing transactional graph capacity and lease path to select
+a bounded ready set for one explicit operation. Run those independent
+fixture nodes without refilling on completion. Preserve per-node workspace
+and approval enforcement and leave expired-lease recovery to the existing
+single-node path.
+
+### Keep the first durable reminder sink inside the SQLite fixture
+
+A notice has one exact pending pin and one locally committed receipt.
+Use the same lock as SQLite approval and task writers to prevent a
+check-then-send race against those writers. A single state transition
+avoids implying an external exactly-once guarantee. Keep correlation
+metadata in private storage, expose only fixed text, and leave the
+existing independent signed-review path unchanged. Do not enroll any
+transport or extrapolate the SQLite result to PostgreSQL delivery.
+
+### Observe tool lifecycle without executing extensions
+
+Add exact opt-in audit declarations for the existing dispatch and
+result commits. Use the tool broker and engine transaction as the
+source of truth, not text, callbacks, or separately committed state.
+Do not pass the notices back to models or allow them to alter tool
+arguments, policy, approval, error handling or replay. Reuse the
+workflow's original catalog fingerprint and plugin version checks.
+
+### Bind offline CI job observations to one attempt
+
+An exact run ID alone could conflate retries. Require the selected
+attempt and job, exact PR/head, and independently reviewed job digest.
+Separate an unknown stage, an incomplete capture, and a complete capture
+with no non-success step. Use fixed fixture stage codes rather than
+emitting log text or guessing the cause. Keep the default PR view and
+runtime connector authority unchanged.
+
+### Compose reviewed replacements as another review
+
+Keep the existing candidate and source untouched. Use separate exact
+reviews from the same clean selected baseline and reject overlapping
+replacements rather than treating textual merging as authorization.
+Publish one private canonical review using the existing no-overwrite
+file writer. Existing verification and explicit materialization take
+the combined digest; no second staging system or cross-directory
+transaction is implied.
+
+### Test review composition with two necessary fixes
+
+Keep composition and execution separate. Use two generated independent
+corrections with named tests and require the complementary failure in
+each control. The existing preview and isolated runner bind and
+authorize each test input separately; this qualification adds no tool,
+Docker exception or model authority.
+
+### Preserve exact snapshot encoding across test CLIs
+
+The composed review fixture exposed a boundary between a Python
+default integer and an explicitly parsed CLI float. Do not weaken
+the hash or invalidate existing pins. Use matching explicit CLI
+arguments and compare preview outputs across independent processes.
+Only print the success witness after all cases pass without a
+subtest swallowing a failure.
+
+### Filter the audit view without reconstructing tool outcomes
+
+Use only the already loaded selected task's bounded audit window and
+closed notice schema. A marker may be the only part of an attempt in
+the window. Render dispatch and result separately rather than pairing
+by tool name. Reject extra fields and unknown states, hide declaration
+names, and reuse the existing continuation and lock clearing paths.
+
+### Page the projected receipt history without opening test output
+
+Keep CLI search separate from existing inventory and explicit two-run
+comparison. Recognize only versioned start/result metadata under one
+private operator-selected root. Bind the cursor to the store identity,
+normalized filters, page size and projected inventory; reject a changed
+view instead of silently repeating or dropping rows. The cursor is
+neither authorization nor a transactional snapshot.
+
+### Keep checks separate from edits
+
+Use the official Ruff program for real lint instead of treating AST or
+bytecode compilation as lint. Pin the Linux/amd64 manifest and config ID
+for 0.17.6 (MIT). Separate preloading from a no-pull lint run; send just
+the reviewed bytes to a fixed, networkless, read-only worker. Discard
+raw diagnostic messages and fix bodies. No dependency in the base
+installation, recommended fixes, model tool, or hidden policy change.
+
+### Verify Ruff identity across Docker image stores
+
+Classic Docker resolves a config ID; a containerd-backed store can use
+the exact manifest instead. Retain the registry digest and ordered
+uncompressed layer hashes for image inspection. If the manifest is the
+identity, require its digest, OCI media type and exact descriptor size.
+Create from the immutable reference, then check the same image and
+descriptor before and after execution. Report the observed identity
+class in hosted CI without exposing inspect output.
+
+### Report formatting separately from lint
+
+On the pinned Ruff executable, check-only formatting over stdin
+returns empty output for successful style checks and known exit codes
+for formatted or would-change. Recognize only its fixed parse-error form
+for the selected synthetic filename. Return a fixed state and optional
+location; distinguish other failures instead of relabeling them as
+syntax problems. Reuse the closed container policy, not a shell or fix.
+
+### Stabilize the formatter's synthetic parser label
+
+Ruff displays a target relative to its working directory when possible.
+The format check set an absolute synthetic filename but expected an
+absolute error label even when the file alias was under the worker's
+working directory. Use one fixed relative synthetic filename so the label
+agrees inside and outside that directory. Do not accept arbitrary paths
+or fall back to interpreting worker errors as syntax errors.
+
+### Give Python preflight one snapshot
+
+Bind an explicit sorted selection to its workspace, byte hashes and
+fixed check profile. Preview never probes Docker. Hold the confined file
+observations across sequential checks, and verify the same socket and
+image during isolated checks. Keep compilation evidence when Ruff is
+unavailable, but stop dispatching the rest. Return no evidence if the
+selected source changed during the checks.
+
+### Search saved test outcomes in the cockpit
+
+Reuse the offline CLI projection and its continuation checks. A terminal
+search explicitly selects the existing private receipt store, an exact
+snapshot and/or an outcome. Invalidate visible results when filters or
+tabs change. A changed inventory during paging requires a fresh search,
+not automatic retries or filtering a previously cached page.
+
+### Hand a reviewed recipe snapshot to terminal receipt search
+
+When both private surfaces are enabled, let the operator recheck a
+successful preview and copy exactly its snapshot into a fresh search.
+Reset the stale outcome and cursor, preserve the original workspace
+binding, and wait for a new Search action. Do not infer any freshness
+or authority from a matching prior receipt.
+
+### Verify and stage a private SQLite checkpoint offline
+
+Capture one bounded trusted single-file backup through a private
+descriptor, verify the exact captured database in disposable scratch,
+and show aggregate saved rows for the original workspace. Require an
+exact fingerprint and a distinct private staging parent before
+publishing the same bytes without replacement. Never open the source
+in SQLite or switch the running runtime to the staged copy.
+
+### Trace first-parent history for one literal Git path
+
+Pin a local branch tip, compare along its first parent using Git's
+name/status records, and project only exact matching path changes.
+Bound work and output; include one lookahead for truncation. No
+rename heuristics, blame or side-branch attribution. Recheck pins and
+repository binding before returning the projection.
+
+### Qualify the actual offline wheel
+
+Use two clean source copies, a fixed build timestamp and an empty
+offline cache with three content-pinned official build wheels.
+Independently check the archive inventory, source bytes, RECORD,
+optional dependency declarations and entry point. Verify wrong-hash
+refusal before installing the exact base wheel and running it from
+an unrelated directory. Report only fixture evidence.
+
+### Verify ordinary CLI recovery after installation
+
+Run the actual installed entry point for each operation rather than
+calling the in-process first-run helpers. Snapshot only a generated
+pending task. Distinguish approval persistence from the subsequent
+write; reconcile exact files and audit records independently of the
+reported task state. Do not add a runtime restore command.
+
+### Carry a source search pin into terminal dependency tracing
+
+Keep existing search scopes unchanged. Trace only a selected .py line
+with an explicitly entered import root, through the existing bounded
+walk. Verify the open directory against the cockpit's workspace scope
+before reading. Project a small metadata view and suppress stale worker
+results. Do not register another agent tool.
+
+### Separate terminal tool observations from raw audit payloads
+
+Use the already-loaded bounded selected-task window. Project only
+validated ordinary broker records to fixed wording; leave optional
+extension notices to the ordinary audit. Keep the filter local and
+preserve the existing raw view and refresh rhythm. Never join a
+dispatch to an inferred result.
+
+### Put message ceilings in the trusted provider registry
+
+Copy and validate optional per-profile limits in the existing SDK
+registration path. Leave the default ceiling and task schema
+unchanged. A saved task cannot raise the ceiling and a provider's
+wire token options must not be derived from the runtime byte count.
+Keep compaction and memory injection on the same byte budget.
+
+### Bound routine terminal audit reads at the database
+
+Read the task row by both ID and workspace, then the one summary
+event needed for its state, the exact approval decision when applicable,
+and at most forty audit rows in one read-only snapshot. Fetch only
+those rows for display. Do not use the cache or snapshot to authorize
+an operation; the explicit review action uses the existing path.
+
+### Recheck a disappearing SQLite recurrence sidecar
+
+SQLite can remove its [WAL and shared-memory sidecars on close](https://sqlite.org/wal.html).
+A concurrent Linux metadata observation can describe the private
+inode after its link count fell to zero. Retry only that observation
+at the current optional path, at most three total observations.
+Reapply all checks to a replacement; keep the main database check
+strict. Do not change SQLite scheduling or introduce an outer lock.
+
+### Inspect workflow handoffs without reopening the coordinator
+
+Use a private SQLite store and one exact graph/node identity. Read only
+direct predecessor artifact records and compare them against the
+original confined inputs directory. Independently reobserve the saved
+rows and staged bytes, then return only metadata. Do not invoke the
+worker’s repair or write operations, or infer authorization.
+
+### Keep terminal workflow handoff review explicit
+
+Use the same independent read-only SQLite verifier as the standalone CLI.
+Bind the selected store and graph root at setup, and require a complete ID
+and node label plus a separate operator action. Report only bounded input
+metadata and invalidate results on selection changes. Do not add inference,
+an approval path or automatic observation.
+
+### Keep PostgreSQL handoff checks on an explicitly selected socket
+
+Use the existing schema and no mutable ledger. Pin one Unix endpoint,
+verify the schema version, and compare two fresh committed observations
+within one read-only transaction instead of using repeatable read, which
+could conceal a late change from the second check. Keep the existing SQLite
+path and output format. No TCP fallback or live privileged connector.
+
+### Compare separate Git layers for one exact selected path
+
+Keep the existing scoped git.inspect tool unchanged. Add an operator-only
+view of raw HEAD, stage-zero index and worktree bytes, not the output of
+a project diff driver. Interpret Git intent-to-add without mistaking its
+empty index placeholder for an actual staged empty file. Reobserve both
+mutable layers before publishing any text.
+
+### Keep private worktree text separate in the terminal
+
+The existing Repository and committed-text opt-ins retain their meanings.
+Use a separate operator pane, explicit HEAD pin, and one typed path for
+the already bounded worktree verifier. Do not scan dirty files or refresh
+private text automatically. Render line endings visibly and clear stale
+or hidden selections.
+
+### Transfer reviewed connector configuration without transferring authority
+
+Use a canonical single-profile bundle, separate from the active store.
+Review validated configuration offline; compare exact input bytes again
+before importing under a new name. Keep catalog and credential values out
+of the bundle. Refuse existing destinations rather than merge or overwrite.
+
+### Compare recorded recovery evidence before selecting a checkpoint
+
+Distinguish exact historical event prefixes from divergent event histories,
+and compare task, approval and queue records independently rather than
+assuming they track the same changes. Use independently pinned copies
+within the original workspace scope, never a live database or timestamps
+as proof of order. Expose no private record contents or replay decision.
+
+### Trace reverse Python candidates without guessing resolution
+
+Invert only unambiguous local base candidates in an operator-selected
+subtree. Show possible from-import members without including them in
+reverse reachability. Include source and site digests, cycle evidence,
+distance limits and omissions. Bind repeat reviews to all privately read
+bytes and the original workspace without treating a digest as authority.
+
+### Offer exact source selection when a bounded scan would be too broad
+
+Bind each operator-selected source or test file independently to its
+expected digest. Do not expand the selection or infer a relative package
+context outside the import root. Preserve the scan option and its existing
+results. Reordering the same explicit file list must not change the review.
+
+### Recover a stopped disposable Compose service without replacing its source ledger
+
+Transfer one exact known synthetic checkpoint into a distinct empty
+state volume. Retain the workspace identity and control with a late
+source-only marker. Compare the review card before approving it in the
+restored instance; reopen the original read-only at the API action level
+and never replay its pending review. Clean up only generated volumes.
+
+### Qualify real local speech and require an exact file selection
+
+Use the existing fixed Flite adapter and media validator for both stdin
+and exact file input. Bind raw text and directory identities separately
+from audio bytes. Install the distro package only in ephemeral CI if
+missing, report actual versions and fingerprint, and ship no new
+runtime dependency or voice asset.
+
+### Pin Compose indexes and independently observe the selected image layers
+
+Keep readable official image tags with exact index digests. Record both
+supported Linux platform variants with config, manifest and ordered root
+filesystem layer hashes. Check engine platform and layers rather than
+assuming all Docker stores expose the same kind of image ID. Reobserve
+the original service image IDs across recreation and volume recovery.
+
+### Separate committed baselines from dirty worktree candidate reviews
+
+Read a pinned current commit with trusted Git plumbing. Reuse strict
+blob verification, retain CRLF and terminal-LF distinctions, and never
+consult staged or working-file bytes. Publish an independently reviewed
+data-only candidate outside the checkout with atomic no-overwrite rename.
+Test approval belongs to the existing isolated runner.
+
+### Share the bound read-only PostgreSQL observation endpoint
+
+Reuse the same Unix-socket pin and server read-only connection for
+workflow handoff and pending review, with separate schema-qualified
+queries. Keep the pending cockpit opt-in and require deliberate reads.
+Changing selection or navigation clears the result rather than silently
+refreshing or keeping private metadata visible.
+
+### Store the simulated outbox beside the exact PostgreSQL authorization record
+
+Use one additive migration and the ledger's existing transaction lock.
+Pending operation revalidation and the synthetic receipt commit share
+that transaction. Do not retain credentials, synthetic signing keys,
+message bodies or actions in the outbox. Keep delivery and authorization
+as different records.
+
+### Treat focused unittest execution as a distinct review
+
+Keep the original discovery bootstrap and identity unchanged. Bind
+canonical exact methods to a distinct bootstrap and snapshot. Verify the
+whole method selection before running any selected method. Use the same
+container limits, test receipts and cleanup, never a host fallback.
+
+### Persist focused test selections separately from approval
+
+Keep version-one recipe fields and direct discovery fingerprints. Use a
+closed version-two record only for nonempty canonical case selections;
+check the matching selected test files. Recompute the same runner pin in
+CLI and terminal, never reuse a receipt as an approval, and keep wildcard
+or command text out of recipe data.
+
+### Keep crash diagnosis distinct from queue mutation
+
+Join one exact job and workspace-bound task to a bounded window of tool
+start and result markers in a single read-only observation. Match only
+well-formed operation identities internally, return no raw events, and
+call inconclusive histories out explicitly. Never change worker claims
+or synthesize replay authority from the report.
+
+### Review declarative changes before installing a plugin revision
+
+Compare one exact installed version to one exact newer manifest of the same
+plugin. Separate declaration differences from TOML formatting and revision
+identity. Report names, changed field labels and differences in existing
+scope requirements without exposing advisory text. Do not create a default
+version, mutate or enumerate the store, or rebind an existing workflow.
+
+### Separate actual Node test execution from candidate review
+
+Keep previews and candidate archive review nonauthorizing. Add a distinct
+operator-only run pin for the same captured-file selection, exact test arguments,
+fixed immutable image, isolation policy and timeout. Supply only the captured
+bytes, not the checkout or a ZIP extractor. Treat the actual test process exit
+as observed data rather than parsing arbitrary TAP as an approval or assertion
+attestation.
+
+### Keep stale Node project runs distinct from invalid inputs
+
+Own the run mismatch in the project runner and explicitly map its exception
+in the CLI adapter. The direct module entry point has a distinct module
+identity, so a project mismatch must not depend on the legacy snapshot
+exception declared in the CLI module. The correction changes exit
+classification, not the pin, backend policy or what the runner can execute.
+
+### Stage one reviewed JavaScript package without npm
+
+Accept only a closed subset of the npm-style tarball layout and decode
+bounded regular members as data. Validate both archive identity and exact
+member bytes before staging them under a fixed new node_modules tree. This
+keeps the no-package pin compatible and does not add a package manager,
+dependency resolution, module discovery or install script authority.
+
+### Reuse observed container lifecycle without generalizing authority
+
+Keep separate Node and Bash preview contracts and verification policies. Share
+only the bounded local Docker transport, staged-file copy, pre-start and
+post-exit verification sequence, and cleanup. The Bash adapter accepts a
+reviewed file instead of interpolating command text, and adds a fixed
+small writable scratch directory but no host workspace writeback.
+
+### Verify the Bash image without relying on one Docker image store
+
+The first hosted Bash run pulled the exact official index but stopped at
+image verification before starting a container. Match the existing Compose
+qualification: allow only the exact published index, platform manifest or
+config ID to represent the local image; also require the approved Python
+repository digest, Linux amd64, and the complete ordered layer chain.
+Put the config, platform manifest and layer pins in the new run review
+schema so earlier approvals cannot cross this policy change.
+
+[Moby's containerd inspection path](https://github.com/moby/moby/blob/master/daemon/containerd/image_inspect.go)
+reports a target descriptor as the image ID and can preserve a tag on
+an already digested repository reference. Accept the exact published tag
+in that representation, never a tag-only reference or an unrelated tag.
+
+### Seed an independent local Git baseline rather than inheriting a checkout
+
+Keep data-only snapshots compatible. For operator Git mode, bind the
+destination type into a fresh review digest and construct a private,
+parentless branch from the already validated blob bytes. This enables
+ordinary local Git experiments without transferring source history,
+remotes or workspace authority. Native linked worktree management for
+operator checkouts and live GitHub mutation require separate review.
+
+### Keep reviewed artifact bytes outside Chromium
+
+Extend static link review with a separate explicit artifact mode, not
+browser click or download authority. Pin the source HTML and expected
+body, check the exact native anchor under the old passive routing model,
+close that context and issue one anonymous local GET. Save only to a
+new selected private binary file. Dynamic downloads, browser session
+credentials and public URL retrieval need distinct designs and review.
+
+### Validate a bounded package closure instead of running npm
+
+The selected Node project's run contract can now bind a flat,
+script-free set of two to four exact versioned local archives. Reject
+duplicates, unsatisfied edges, cycles and archives outside named roots.
+Do not resolve ranges or acquire packages. Retain the exact v1 run
+fingerprints for both old modes and use v2 only for a reviewed set.
+
+### Keep saved Bash selections separate from completed receipts
+
+Save selected paths, timeout and workspace binding only. Reopen the
+descriptor and bind its digest to the current approved Bash inputs;
+keep the existing standalone Bash pin unchanged. Add an optional
+write-once redacted exit receipt only after the existing Docker lifecycle
+confirms removal. A failed receipt publication does not undo the run
+or grant permission to retry it.
+
+### Correlate a simulated deployment before exposing status
+
+Reuse the existing bounded anonymous transport under a distinct named
+Vercel fixture profile. Require a fresh profile pin for one deployment
+GET and correlate the fixture response's three synthetic identifiers.
+Return only normalized state and target. Do not equate fixture readiness
+with application reachability or use it to authorize a deployment.
+
+### Separate candidate admission from fixture execution
+
+Use a closed vendor-neutral candidate document as the planning handoff,
+not a model-generated invocation or a full-authority workflow config.
+Reuse the durable DAG, per-node workspaces and the existing catalog binding
+with no skills or notices. Keep an explicit review of bytes and destination
+separate from both preview and the deliberate foreground batch. Start with
+the built-in scope-free roles and private SQLite; no automatic scheduling,
+external provider, dynamic profile or tool capability is introduced.
+
+### Receive disconnected reviewed Git history
+
+The pack exporter already independently reopens its output as a check.
+Reuse that native object and topology verification in an explicit separate
+receiver rather than forwarding a pack directly into another checkout. Bind
+the transfer hash, synthetic base/tip and private destination in a fresh
+review; independently reconstruct canonical commit bytes from the selected
+trees before publishing a bare repository. Keep source-side export behavior
+and provenance limitations unchanged.
+
+### Keep TypeScript type checking distinct from syntax navigation
+
+Reuse the currently pinned TypeScript distribution and isolated transport,
+but separate its immutable entrypoint and enrollment. The operator selects
+and digests the complete compiler input set. The worker's virtual compiler
+host has no project filesystem, config, modules outside the selection or
+arbitrary type paths. A numerical diagnostic is not evidence of executing
+any checked code. Existing parser image and enrollment remain unchanged.
+
+### Named Railway fixture uses a distinct closed read query
+
+Reuse the bounded decoder, offline inventory and transfer, but do not add a
+generic GraphQL backend or allow POST in the existing OpenAPI/Vercel GET
+paths. Make the fixed query explicit in the Railway review fingerprint and
+use fixture-only tenant correlation. Distinguish a GraphQL error envelope
+from a synthetic deployment whose state is unsuccessful.
+
+### Reopen Bash output without implicit persistence
+
+Keep preserving redacted Bash receipts by default. Allow an operator to
+save the existing foreground JSONL explicitly and reopen it in later
+read-only processes. Use separate receipt and file hashes plus terminal
+event reconciliation rather than treating an unterminated log as a job
+result. Unicode code-point pages do not imply stream tap, terminal
+emulation, scheduling or execution authority.
+
+## Keep transcript paging in the local operator pane
+
+Reuse the exact offline verifier instead of adding an output cache or a
+runtime endpoint. One startup selection, an explicit read per page, and
+ASCII-escaped display keep saved output distinct from live process control,
+the task ledger and general test receipt metadata.
+
+## Reuse the isolated lifecycle for reviewed PowerShell batches
+
+Leave the fixed PowerShell qualification unchanged. Share its immutable
+image enrollment, then use the common reviewed batch lifecycle and a
+distinct strict container contract for operator scripts. Limit the
+surface to exact selected text files and a fixed `-File` invocation.
+Linux PowerShell Core evidence does not qualify native Windows execution.
+
+## Use compiler identity for selected TypeScript references
+
+Do not treat matching words as matching symbols. The explicit selected
+anchor uses TypeScript's symbol identity and alias resolution under the
+same virtual-tree constraints as the no-emit checker, but in a separately
+pinned image. The older syntax and checking workers keep their exact
+byte pins and protocols. Navigation results are locations, not edits.
+
+## Separate reminder transport evidence from approval
+
+Use a deliberately tokenless, one-use loopback peer to exercise the
+shape of a fixed Telegram-style reminder without enrolling a bot or
+touching approval state. Reuse the notice text and bounded JSON transport
+contracts, not credential or task fields. Keep acknowledgement and
+uncertain delivery distinct; neither is approval.
+
+## Treat a shared-brain handoff as scoped data, not tool authority
+
+Exercise the read through the existing curated MCP resource protocol
+using the bundled stdio SDK peer. Validate the selected synthetic
+project, room, revision and exact closed aggregate snapshot before
+display. No live connection, mutable shared board or implicit approval
+is added by this fixture.
+
+## Pin identity revisions without tying them to permissions
+
+Make the operator's stable ID and selected revision persist as one
+exact standalone task event rather than reloading a mutable profile on
+resume. Keep role selection deterministic and advisory text private.
+The dedicated simulation sees no tool catalog and is not an enrolled
+human, live memory identity, or a source of approval authority.
+
+### Bind identities to exact v2 candidate nodes
+
+Use the existing private candidate capsule instead of adding an identity
+registry or mutable manifest path lookup. Keep the v1 digest and behavior
+unchanged. The v2 review covers exact bytes, destination and fixture response
+sets; admission persists workspace-bound identity events transactionally.
+
+### Read visible fields from exact static HTML
+
+Use one bounded anonymous loopback GET, then render pinned UTF-8 bytes
+with fresh Chromium and scripts disabled. Select exact literal element
+IDs instead of exposing selectors or evaluation to operators. Keep the
+static mode separate from dynamic table, capture, click, link, and
+artifact commands.
+
+### Import exact text patches without Git mutation
+
+Implement a bounded tracked-file-only Git text parser for patch intake.
+Verify hunk positions, context, removed bytes and any supplied Git blob
+IDs against the trusted selected checkout. Publish the existing canonical
+review format rather than introducing a second apply mechanism.
+
+### Separate terminal patch metadata from diff pages
+
+Use the original trusted local checkout and the existing canonical review
+verification. The cockpit lists changed paths only on explicit request.
+A second action re-verifies and shows a bounded escaped diff page for
+one selected path without enabling patch application or task approvals.
+
+### Check local startup without opening a runtime connection
+
+Run the doctor before creating a ledger or initializing an optional
+surface. Inspect selected path metadata and only an existing SQLite
+magic header. Separate present prerequisites from actual startup and
+keep all reports free of private paths and values.
+
+### Pin each synthetic deployment log page independently
+
+Use a separate closed GraphQL mock operation for logs, not a change
+to deployment status. Bind the existing synthetic scope, fixed query,
+exact cursor and size together. Project only contiguous sequence,
+fixed code and level; never surface diagnostic text or auto-page.
+
+### Keep task handoff separate from history and execution
+
+History helps find tasks; task handoff rechecks only the operator's
+explicit full IDs in their chosen order. The SQLite read projects
+only task and queue summaries and emits suggested inspection views
+rather than runnable commands. The digest compares this specific
+observation, including also hidden revision and queue timing anchors,
+not the underlying event stream. Avoid importing a handoff, persisting
+a session file, or attaching one to an agent. PostgreSQL, terminal and
+web surfaces are not part of this CLI path.
+
+### Keep the existing PTY owner during a one-shot client handoff
+
+The second local process can submit one fixed action, not a general
+terminal connection. The mailbox pins the fresh private directory
+and deadline; the original process keeps its exact Bash terminal and
+validates the same Docker identity again before sending its second
+generated record. No claim of recovery after the owner exits. Keep
+generic attach, arbitrary input, network routing, and credentials out
+of this fixture.
+
+### Prove a transitive install without broadening package inputs
+
+Extend the existing isolated Python wheel runner with one fixed
+two-package chain. The outer byte checks verify a complete explicit
+offline lock; the pip refusal deliberately exercises a missing leaf
+inside a separate scratch target. Insist that the valid target
+contains exactly the expected versions and dependency metadata and
+that fresh processes identify both actual import locations. Cover
+an assertion regression after successful install. This is fixed
+qualification, not lock generation, general resolution or a privilege
+to install dependencies in a real project.
+
+### Require an explicit opt-in for same-file review composition
+
+Independent changes may target different lines of the same file.
+Retain the default overlap refusal and add explicit selection for
+every shared changed path. Compare exact positional bytes against
+the common committed baseline instead of guessing hunk placement.
+Reject line counts or endings that change and any doubly edited
+baseline line. Keep the result in the existing canonical review shape,
+with a fresh digest and no claim of semantic conflict resolution.
+
+### Page exact sites without turning search into a text export
+
+Lexical ranking is for relevance; the new literal command lists each
+observed occurrence by position across bounded visible files. Keep
+the page metadata-only, let the existing pinned line command open
+text separately, and include unavailable inputs and cap reasons in
+the result. Recompute a digest over the selected scope, file byte
+hashes, and observed limits to refuse stale page offsets. No network,
+persistent index, model calls, or existing search changes.
+
+### Reuse exact literal search in the terminal
+
+Use the same bounded scan as the CLI rather than an index. Carry the reported offset and scan digest only inside this view; page requests discard the prior selection and perform a fresh exact read. Run at most one scan at a time off the terminal event loop and bind rendering to the current query, view and generation. Retain the existing independently pinned line action, separate from location selection.
+
+### Preview a pinned Bash recipe without a launcher
+
+Reuse the existing Bash review computation and composite digest from one explicitly selected descriptor. Check its independent recipe SHA before reading selected workspace files. Display only the current file metadata and reviewed run reference. Keep all execution and approval actions in separate flows.
+
+### Exercise the package manager rather than hand-assemble node_modules
+
+The existing offline Node runner stages reviewed archive contents without npm. Add a separate fixed native npm qualification with a single direct local archive and a hash-locked transitive leaf. Compare missing and integrity-refused negative cases with the complete closure on fresh scratch. Preserve the existing reviewed project path; do not accept arbitrary package metadata or activate scripts.
+
+### Separate lock metadata review from package installation
+
+Validate the strictly bounded flat closure first, then require independently supplied metadata pins before reading a separately selected private archive directory. Reuse the existing read-only script-free archive decoder. Return declarations or verified archive metadata, never an install command or authority.
+
+### Keep a linked candidate worktree inside the disposable copy
+
+Seed one empty-history primary Git snapshot, then create a fixed relative linked worktree on its own branch. Use the original selection protections, distinct review digest, private staging and atomic no-overwrite publication. Reject unsupported Git without falling back to absolute links or source-shared Git storage.
+
+### Exercise reminder transport and signing as separate trust paths
+
+Compose the existing one-use loopback reminder and exact signed decision mechanisms without feeding receipt bytes into the broker. Keep the signing key in a separate process limited to one fixed synthetic proposal. Verify final ledger events and actual workspace effect after independent engine reopen.
+
+### Agent-facing milestone and independent governance (2026-12-08)
+
+Use the [broker-driven coding acceptance](AGENT_CODING_ACCEPTANCE.md) as the
+integrated check, not as a substitute for broader terminal or provider
+acceptance. Keep candidate work automatic within the fixture, and require
+signed review only for protected publication. Separate completion evidence
+from inference and resource budgets from grants. Governance triggers and
+human clearance must live outside the model, workspace and notification path;
+a hold requires real runner fencing and reconciliation, not a prompt or
+status label. This adds constraints to the integrated release without replacing
+earlier decisions or inventing Sanhedrin rules.
+
+### Durable hold and uncertain effects (2026-12-08)
+
+Use a separate local control store, sticky enrollment, signed role-separated
+commands and a transaction-ordered generation fence. Blocking leases during
+hold cannot silently time out into safe states. A detached peer may commit
+after local cancellation; exact effect reconciliation is required before
+release. A launch-time library flag alone would allow accidental unenrollment.
+See [the coverage and open boundaries](GOVERNANCE_HOLD.md).
+
+### Fence enrolled standalone executors and separate local control (2026-12-08)
+
+Reuse the same coordinator and bind reviewed terminal actions to its open
+generation as well as their content pins. Allow local cleanup while held;
+treat unconfirmed create or remote cancellation as unresolved. Keep the
+local signed control process separate from ordinary dispatch and reserve live
+human-authentication and notification-delivery claims for independent evidence.

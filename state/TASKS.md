@@ -1,0 +1,1060 @@
+# Single-release work queue
+
+| ID | Current evidence and open gate |
+| -- | -- |
+| X01 | Canonical plan, package lock, CI workflow, threat model and reproducible local tests. Baseline GitHub CI passed; founder review remains. |
+| X02 | Named fixture and operator-local profiles with a repeatable comparison command. Live model choice/download and end-to-end model gate deferred. |
+| X03 | SQLite persisted lifecycle, audit, turn budget and restart through approval tested. Real PostgreSQL fixture passed migration, locking, approval recovery and leased claims. Full production retry reconciliation remains. |
+| X04 | Scoped broker, single-use approval, path guards and audit tested. Operator-only container syntax fixture passed non-root, no-network, read-only checks. Arbitrary execution, secret broker and security review still open. |
+| X05 | Bounded file listing, cross-file literal search, diff preview, approved stale-safe patch and reverse patch work locally; Operator-only Python test snapshots verified with live Docker CI. Operator Git views and separate CLI task read scope verified locally; Commit-bound task copies, stale-safe proposals and operator-only single-file apply verified locally; portable multi-file review and candidate reconstruction verified on a separate clean checkout, no multi-file apply to source; native Git worktrees/mutation and general shell open. |
+| X06 | Read-only MCP stdio and authenticated loopback Streamable HTTP handshake/list/call/reconnect verified. Curated resources, prompt templates and scoped local registry implemented. External OAuth and broader tool-schema/credential handling remain open. |
+| X07 | Draft review branch receives tested code via the build connector. Operator cited search supports offline fixtures and an explicitly configured loopback provider. Operator headless inspection handles trusted local previews. Named operator profiles enroll and check local search and MCP references. Runtime GitHub and autonomous browser connectors remain open; main untouched. |
+| X08 | Lexical source-linked scoped reference memory, expiration, delete, and bounded context. Optional synthetic vector lookup verified against live pgvector in CI. Explicit single-scope CLI context, provenance and bounded compaction verified locally. Workspace-and-scope-bound operator inventory, export and deletion implemented. Embedding generation, ANN indexing and browser memory UI remain open. |
+| X09 | Durable operator DAG, child workspace isolation/artifacts, leases and cancellation implemented; verified with live PostgreSQL CI and across separate CLI processes. Local queued worker with exact approval resume verified locally; model child-spawn roles, Git worktrees/merge and live inbox open. |
+| X10 | Declarative skills, scope checking and typed transactional audit notices verified locally. Operator catalog profiles pin revision and fingerprint at workflow creation and reject drift at claim. Executable and remote plugin lifecycle remain outside this verified data-only catalogue. |
+| X11 | CLI, operator REST/SSE and responsive React console built; see browser CI evidence. Local Textual cockpit verified with headless keyboard and mouse tests. Two-file browser reopen rehearsal has a passing API witness; Chromium in CI confirms exact re-open and two approved file effects. Physical Android-to-Windows recovery remains open; see TEST_MATRIX. |
+| X12 | Opt-in HMAC webhook receipts, time window and replay protection implemented. Fixture-backed shared human review proof built; live Telegram/MCP brain ingress, trusted human enrollment remain open. Operator PNG and PCM WAV intake plus model-neutral fixture adapter work locally. Actual offline text-to-WAV via optional installed Flite validated locally; recognition, vision and device acceptance remain open. |
+| X13 | Twenty bundled coding maintenance cases score exact file and tool outcomes with positive and negative fixture controls and timing. Operator coding rehearsal adds two cross-file scenarios and an independently detected incomplete control. Separate 20-case tool and 10-case SQLite memory/recovery matrices verify independent outcomes; all 30 wrong controls rejected. Separate 20-case defensive permission and approval matrix passes against SQLite, with 20 counterfactuals rejected. Live inference, telemetry and approval-bound improvement work remain open. |
+| X14 | SQLite backup/restore drill tested. PostgreSQL state integration and local Compose boot/recreation passed CI. Native PostgreSQL backup/restore verified against a separate local database in CI. Operator preflight passed clean Chromium CI. A three-process local SQLite restore and restart rehearsal preserves both exact reviews and verifies one completion. Digest pinning, TLS/private remote access and complete host recovery remain open. |
+| X15 | Not releasable; remaining verification and founder approval required. |
+
+## Capability expansion
+
+The [capability matrix](../docs/CAPABILITY_MATRIX.md) maps the expanded directive to evidence and missing workflows under the same X01–X15 release. X05 now includes tested Python declaration and static import navigation in both the operator CLI and read-scoped broker. Next high-value gaps are isolated execution session lifecycle, a disposable local Git remote workflow, and larger-file navigation. External privilege and final Vault acceptance remain release dependencies.
+
+X05/X07: The operator Git rehearsal now uses a real generated bare remote, linked worktree, review commit, pushes, peer fetch, fast-forward pull and divergence refusal. Operator-managed worktrees for actual projects, live GitHub issue/PR/CI methods and a privileged connector are still open.
+
+X05/X11: Approved test snapshots now support live bounded JSONL output from the operator CLI, with cancellation and unchanged networkless execution. The next terminal work is a reusable isolated execution-session contract, not a host shell or a live credential grant.
+
+X05/X11: Added private start/result metadata for optional approved test receipts, inspectable across CLI invocations without retaining raw output. Next terminal prerequisite: reconcile incomplete runs with the exact execution backend and container identity before offering reattach, remote cancellation, or automatic retries. Do not add an implicit host fallback.
+
+X05/X11: A private receipt can now look up the exact bound container read-only. Unbound, missing, or changed backends do not prove completion. The next dependency is an operator-owned execution review surface for terminal/unknown states with no implicit retry or cancellation.
+
+X05/X11: Private saved test recipes now replay input selection, not authority. Create/preview offline, then run using the exact current snapshot approval. Next useful developer-experience step: avoid retyping test configuration during code review by linking safe preview/status flows, without broadening isolated execution permissions.
+
+X05/X08: CLI coding tasks can now opt into reviewed bounded `AGENTS.md` context with provenance and an immutable task snapshot. Next: improve task-scoped source retrieval or operator review without auto-loading unreviewed project material. API/TUI guidance selection and dynamic directory rules are not implied.
+
+X05/X08: Ranked lexical source discovery now handles multi-term identifier and path queries with citations under the existing read scope. Next source-work dependency: use the result inside a real multi-language coding workflow or add separately configured language-aware analysis; do not label lexical matches as semantic retrieval.
+
+X05: Suffix-filtered ranked source discovery now works through CLI and the read-only broker, with mixed-language path/line evidence. Dependency: validate a separately pinned JS/TS parse-only worker inside real isolation before offering declarations or import analysis.
+
+X05: Ranked citations carry a content digest and the CLI/read-only broker can read a complete pinned source line. JS/TS syntax and imports still need an isolated, pinned parser fixture; Docker is available on CI but no validated parser image is enrolled.
+
+X05/X11: Operators can now list a private approved-test receipt store offline. Next execution dependency: connect reviewed receipt summaries to the local operator workflow without treating a receipt as live process state, authority to retry, or a general terminal session.
+
+X05/X11: The local terminal cockpit can review a private receipt store through an explicit startup option. Next adjacent work is a tested operator coding workflow that surfaces live isolated test output separately from receipt history; an independent execution-session contract and no-host-fallback requirement still apply.
+
+X05/X11: Operators can compare two recorded runs offline, keeping snapshot identity separate from observed outcomes. Pin and validate a new isolated workload before expanding beyond fixed Python tests. Snapshot manifests, live output and the independent Vault remain distinct release dependencies.
+
+X05: Trusted pinned JS/TS syntax fixture now returns structured declaration and import results on synthetic source. Await real isolation CI evidence, then integrate an explicitly opted-in operator read surface using confined workspace bytes without configuration resolution. No model-facing syntax authority yet.
+
+X05: Parser qualification succeeded in real networkless Docker; local preparation now enrolls the exact build and Docker endpoint. Next, verify actual enrolled CI and add a one-file operator-only CLI that sends confined bytes only after trusted enrollment verification. No unresolved project modules or model authority.
+
+X05: Operator-only one-file JS/TS syntax command implemented using the verified local enrollment and shared isolated parser. Verify exact CI and preserve operator-only access; cross-file reference resolution, semantic navigation and wider language support remain independent gaps.
+
+X05: Added a disposable mixed-language navigation rehearsal and optional digest guard for exact JS/TS source lookup. Next: verify the CI artifact, then progress a separate practical capability such as read-only GitHub fixture operations or integrated developer workflows instead of claiming project-wide syntax coverage.
+
+X07: Offline GitHub REST-shaped PR and workflow results are projected and checked against exact repository, ref and commit. Next prerequisite for a connector is a deliberately scoped disposable loopback fixture with no public routing/credentials, then independently authorized production transport. Do not call offline fixtures live access.
+
+X07: Synthetic GitHub PR/runs transport now tested over an ephemeral loopback server. Next prerequisite for an operator replay using hosted CI is an exact reviewed request/transport contract and private capability policy; live accounts, mutation, and shared brain authority remain disabled.
+
+X07: Integrated real disposable local Git review evidence with exact-head synthetic GitHub workflow summaries. Next: expand local Git operator controls or continue hosted adapter groundwork only within reviewed fixture scope. Signed external authority and branch policy remain independent.
+
+X07: Generated linked-worktree conflict recovery now verifies indexed stage bytes, exact abort and retry, and a digest-bound two-parent resolution. Operator project Git remains open; a useful next dependency is an explicit read-only conflict inspection surface for a trusted checkout.
+
+X07: Operator-only conflict inspection now reports exact unmerged stages and omissions for trusted ordinary checkouts. Manage actual worktrees and any operator conflict recovery separately. Next capability work can proceed on a practical isolated execution workflow; no raw host shell or implicit access.
+
+X05: Pinned fixed Node `node:test` qualification now exercises designed pass and failure cases in CI. Verify the actual Docker job and artifact before building a reviewed source-snapshot contract for an operator JavaScript suite. No npm install, user project execution or host fallback.
+
+X05: Confirmed real Docker Node fixture passes its baseline and catches the intentional regression. Operators can now preview and verify exact project CJS/ESM inputs without a backend. Next: validate fixed immutable staging on approved synthetic snapshots before any operator project execution path.
+
+X05: Generated Node test staging packages exact captured bytes and independently checks a private ZIP, rejecting stale or moved scope and redirected/altered candidates. Next: qualify a separately fixed, hash-bound synthetic relative-import execution from an independently verified candidate in Docker; no operator project execution yet.
+
+X05: Connected a fixed reviewed ESM relative-import candidate to the pinned isolation worker. CI must confirm only the baseline/staged sibling regression difference and successful isolation in both. Operator execution, immutable run authorization and launcher contracts remain open.
+
+X05: Staged synthetic ESM passed real isolated Docker. Operators can stage an exact private Node candidate and independently inspect it with both digests and no workspace or executor. Next dependency: bind any future operator test run to a separately reviewed execution contract and a verified isolated backend.
+
+X05: Added an expiring exact operator Node run review that independently binds candidate and proposed isolation without granting authority. Next: qualify a concrete pinned project-test launcher identity on fixed synthetic inputs, separately from review checks and any eventual authenticated approval.
+
+X05: Added purpose-specific qualification and independent verification for the immutable fixed Node backend. Verify actual Docker enrollment CI before binding a generated review to concrete backend evidence. Operator archive execution and live approval remain off.
+
+X05: Required Docker CI independently verified fixed Node enrollment. Implemented a generated joint candidate/review/backend binding with negative controls and no authority. Next: verify exact joint CI, then qualify a distinct authorization or execution handoff only with generated test state.
+
+X05/X10: Real Docker joint binding passed CI. A separate synthetic signature and reopened SQLite worker now gate a fixed receipt; wrong, stale or replayed evidence does not produce one. Next: verify signed receipt CI, then select the next practical isolated execution or operator workflow. No live authority or operator Node execution is exposed.
+
+X05/X10: Verified one synthetic receipt in Docker CI (run 47423686946), without candidate execution. Added a separate signed staged ESM execution rehearsal with exact staged image binding, reopened SQLite, and Docker event correlation. Require real CI evidence before calling this path integration-tested. No operator launcher, live authorization, or Vault acceptance.
+
+X05/X10: Required CI run 47426394138 verified the exact signed staged Node fixture (3/3, one observed start after approval, none on replay). Added offline comparison of captured Python JSONL with a private receipt, plus a required real pass/regression rehearsal. Verify the Python CI outcome before promoting it to integration-tested.
+
+X05: CI 47429747738 passed the real matched Python pass/failure streams and stale/crossed refusal. Added a bounded unresolved Python use query with per-match source pins, as an operator-only code navigation step. Follow with precise import-aware navigation or another coding/day-to-day operator gap, without weakening workspace controls.
+
+X05/X10: CI 47432193401 passed the new Python use query. Added a same-user, fixture-only cooperative cancellation mailbox and a required real later-client workflow. Verify Docker lifecycle evidence before promoting it to integration-tested; general cross-process cancellation and persistent execution remain open.
+
+X05/X10: CI 47435581837 verified later-client cancellation on a live isolated fixture, denied replay, and proved removal. Added an exact reviewed move and reversal in a generated Git worktree; local real Git observed both renames and exact tree restoration. Operator moves and broader multi-file editing remain open.
+
+X05: Exact Git move/reversal passed all five jobs (CI 47438966352). The operator can now preview or recheck one confined move without modifying files or acquiring move permission. An isolated candidate with a separately reviewed mutation and rollback contract remains the next file lifecycle dependency.
+
+X05: Move preview CI 47442090148 passed all five jobs. Private staging now saves only the exact reviewed destination bytes, without changing the source workspace; local tests cover stale/linked/occupied inputs and no overwrite. Real application still requires a separately authorized mutation and rollback contract.
+
+X09: Move candidate CI 47443966489 passed all five jobs, including four focused staging cases. Added finite, operator-ticked SQLite recurrence for a scope-free worker heartbeat. Verify exact branch CI; remaining scheduling gates include PostgreSQL parity, a separately authorized runner lifecycle, missed-run observability, and general workflows without ambient authority.
+
+X09: SQLite recurrence CI 47446285798 passed all five jobs and six focused cases; four live PostgreSQL ordinary queue checks still passed. Implemented additive v6 parity for the same fixture, with a required live v5 migration, two-client tick race, and independent worker check in branch CI. Still open: timer service lifecycle, general authorized scheduled workflows, and off-host acceptance.
+
+X11: Verified PostgreSQL recurrence CI 47449108503, including v5 migration, one exact slot across two clients, separate worker completion and four existing PostgreSQL queue cases. Added authenticated workspace-scoped task/queue history filters, stable paging, and a phone-width console path. Verify live PostgreSQL and Chromium CI before calling those paths tested. Full activity search, physical device acceptance and API exposure beyond loopback remain open.
+
+X06/X07: CI 47451033532 passed all five jobs, including mobile-width Chromium history and both live PostgreSQL history cases. Implemented a named, reviewed, anonymous OpenAPI 3.1 GET for a trusted local endpoint. The real loopback CLI test passed locally; verify required branch CI. Remote/authenticated APIs, arbitrary schema support and model tool permission remain open.
+
+X07: OpenAPI CI 47453168137 passed all five jobs and all five focused live-step checks; named browser reporting also confirmed task-history paging. Added private bounded screenshots to the trusted local preview CLI. Publication controls pass locally; verify the required real Chromium capture in branch CI. Broader browser sessions, approved interaction and remote access remain open.
+
+X10: Real Chromium capture CI 47455802048 passed all five jobs and the two-image, redirect and publication controls. Added project/private-global Markdown skill inventory and pinned read-only preview. Reviewed Markdown task attachment now works in a scope-free simulated task, with content observed after reopening. General executable extension isolation, install/version lifecycle and compatibility checks remain open.
+
+X10: Exact CI 47460228057 verified all five jobs, including both native PostgreSQL skill-context scenarios. Added local operator-only review, install, list and pin for versioned declarative plugin bundles. Exact pinned work resumed after source removal without registering new authority. Executable extension isolation/install, lifecycle API and general extension dependencies remain open.
+
+X07: Plugin CI 47462288973 passed all five jobs and all five lifecycle cases. The trusted local Chromium preview now accepts one explicit native button and new visible cue, with all new I/O denied from baseline through shutdown. Local guards and web build passed; verify the three actual Chromium cases in exact-head branch CI. General interaction, separate browser isolation, public retrieval and durable browser sessions remain open.
+
+X05: All five CI jobs on 47464035106 passed, including the three real Chromium button cases and private screenshot regression. Implemented a fixed two-turn Bash PTY rehearsal with verified configuration, bounded data records and cleanup, plus EOF, invalid input and timeout cases. Verify real Docker CI; reconnectable operator sessions, general isolated Bash and native Windows are not implemented by this rehearsal.
+
+X05: PTY CI 47465647896 passed all jobs and the real Docker state/cleanup witness. A private prepared candidate now supports an explicit separately pinned forward or reverse rename, with real file checks, no overwrite, and post-fault reopening. This is not an original-checkout change or arbitrary agent file move. Verify exact-head CI; reviewed multi-file checkout application and general shell/session access remain open.
+
+X05/X11: Move CI 47467446396 passed all five jobs and all six candidate-transition cases. Fixed the cockpit refresh race with no permission or state change. Next: operator-only private vector ranking over explicitly chosen confined, fingerprinted source sites and deterministic caller-supplied vectors; keep lexical ranking unchanged. General semantic relevance, model selection and independent Vault acceptance remain open.
+
+X05: Terminal refresh CI 47468807722 passed all five jobs, including both empty-stack controls. Added bounded operator-only ranking over explicitly bound local source lines and synthetic caller vectors. Keep lexical search and fixture rank separate. Next: qualify reproducible cross-file impact review on a disposable project, from pinned source navigation to reviewed candidate patch and isolated tests. Real embedding quality and full release gates remain open.
+
+X05: Vector fixture CI 47470340597 passed all five jobs and six CLI cases. Pricing and shipping now connect exact observed source sites to patch pins and bind materialized candidate bytes to real runner snapshots. Verify the real pinned Docker outcomes and synthetic drift controls on branch CI. Next execution dependency: use exact session backend identity to verify status from a second operator invocation, without introducing reconnect or signal authority; terminal ownership and production acceptance remain open.
+
+X05: Source-to-test CI 47471694041 passed all five jobs. The PTY fixture now has a read-only second-process observer for the exact standard Docker binding. Verify actual four-state Docker evidence; do not infer completion from a missing listing. Next: private terminal execution session identity and lifecycle contract without broadening fixture authority.
+
+X05: Separate-terminal-status CI 47473000090 passed all five jobs and real four-state observation. Added optional private PTY lifecycle history with offline separate-process reopen and no raw terminal data. Verify the real Docker + offline-reopen witness in branch CI. Next: inventory practical release gaps and tackle the most useful unfinished operator path beyond fixed rehearsals while keeping external permissions off.
+
+X05: PTY lifecycle CI 47474937554 passed all five jobs and verified offline reopen after real Docker cleanup. The operator CLI now finds bounded reverse Python import candidates with exact digest anchors. Next: connect direct navigation results to a practical review surface, preserving meaning and stale-source checks. Native Windows, general execution sessions, real models and independent Vault release acceptance remain open.
+
+X05/X11: Importer CI 47476412080 passed all five jobs and all four navigation cases. Added local cockpit Source tab with explicit query, ambiguity and incomplete-search labels, digest-checked line open, and stale selection invalidation. Verify cockpit interactions in CI. Next: identify the quickest validated operator path from review to Git candidate and tests, or a clear connector usability gap, without changing release scope or external permissions.
+
+X05/X11: Cockpit Source tab CI 47478152391 passed all five jobs. Added local metadata-only materialized candidate reconciliation across the exact review, selected baseline and private bytes. Next: connect a successful read-only check to an exact separately reviewed isolated runner preview for selected Python files, without launching from the check itself. General worktrees, hosted privilege and release acceptance are still open.
+
+X05: Candidate check CI 47479836733 passed all five jobs and all ten review tests. Added metadata-only candidate-to-test snapshot handoff; no Docker contact or execution. Next: prove the pin survives independent reviewed runner invocation in real pinned Docker with a changed-candidate refusal, or move to the next high-value connector usability gap once that witness passes. Maintain one release gate.
+
+X05: Candidate preview CI 47481345928 passed all five jobs and all four preview cases. Added a separate real Docker witness for the exact reviewed Python test handoff. The expected outcomes are one passing test after explicit operator CLI invocation and a pre-backend refusal after drift; await the exact sandbox marker before claiming integration. Next, improve ordinary connector setup and review without widening live permissions.
+
+X05/X06: Exact candidate-test handoff CI 47483100633 passed all five jobs, including the real Docker run and stale preflight refusal. Added bounded offline operator connector inventory with no configuration details or network calls. Next: independently verify inventory on draft CI, then improve repeatable MCP access review using disposable local services, without giving agents or plugins new authority.
+
+X06: Offline inventory push 47485065497 passed all five jobs and nine targeted connector tests. Added bounded curated reference pagination across stdio and authenticated loopback HTTP; errors fail without partial missing claims. Verify exact branch CI and preserve read/prompt authority.
+
+X05/X06/X11: MCP paging push 47486885432 passed all five jobs, including five targeted cases and actual stdio evidence. Added ranked lexical search to the cockpit Source tab without changing importer behavior or source/approval authority. Verify exact UI cases in draft CI next.
+
+X05/X06/X07/X11: Exact ranked terminal source review CI 47488933179 passed all five jobs and retained importer coverage. Added optional closed response-shape checks to the reviewed local OpenAPI GET connector. Verify the new real socket case and mismatch refusal on exact draft CI.
+
+X07/X14: Exact local OpenAPI response contract CI 47490890115 passed all five jobs, including the real socket marker and eight targeted cases. Added read-only Compose status for labeled local fixtures; verify actual absent, healthy and recreated container observations in exact deploy-fixture CI. Hosted deploy APIs, remote access and Vault release acceptance remain open.
+
+X08/X14: Fixed Docker's omitted-health-field handling and verified actual Compose state before and after recreation in job 145591850821. Added offline workflow preview with stable dependency layers and fixture validation; it initializes no runtime state. Verify exact preview CI and keep queue creation separate.
+
+X08: Workflow preview CI 47494065053 passed all five jobs and five specific CLI cases; Compose recreation still passed. Added read-only progress for one exact saved workflow, including observed pause, dependency, due and capacity reasons. Verify exact draft CI and the two migrated local PostgreSQL cases. Keep execution and release gates separate.
+
+X08/X11: Exact workflow progress CI 47495627540 passed all five jobs and native SQLite/PostgreSQL observation cases. Added the opt-in terminal Workflows tab with deliberate exact-ID inspection and stale-result suppression. Verify the three Textual pilot tests in exact draft CI. Physical devices and final independent Vault acceptance remain open.
+
+X01/X11: Exact terminal Workflows CI 47497419301 passed all five jobs and three UI cases. Added a fixed offline Python wheel qualification with no host or project install path. Verify sandbox CI's real install, two refusals and cleanup before marking it integrated.
+
+X01/X05: Real offline wheel CI 47498731576 passed all five jobs and recorded actual install/import, both refusal modes and cleanup. Added a confined Python dependency declaration inventory and non-installable exact-pin preview. Verify exact draft CI; generalized project lock and isolated install are still open.
+
+X01/X05: Exact dependency inventory CI 47500108804 passed all five jobs and five CLI cases; real wheel evidence retained. Added paired local Python lock metadata comparison. Verify draft CI. General lock resolution, arbitrary artifact verification, and actual project dependency install remain separate.
+
+X01/X05: Exact local lock review CI 47501988902 passed all five jobs and five CLI cases; real Docker wheel witness retained. Added separate offline wheel-byte verification bound to the reviewed lock pair. Verify exact draft CI; no new package installation authority.
+
+X01/X05: Exact wheel-byte check CI 47503510556 passed all five jobs and five cases; real install witness retained. Added fixed dependency-bound unit test with actual missing-import, passing install and assertion-regression scenarios. Verify the real sandbox CI marker before crediting integration.
+
+X01/X05/X11: Dependency project CI 47505581193 passed all five jobs and confirmed the actual Docker test, both negative controls, cleanup and the standalone wheel witness. Added one-file offline CI-log diagnosis with native unittest controls and separate synthetic Actions exit markers. Verify exact draft CI, retaining the distinction between locally observed text and live job attribution.
+
+X01/X05/X11: Exact CI 47507374152 passed all five jobs, six CI-log cases, and retained both real Docker dependency witnesses. Added a fixed Linux PowerShell Core qualification using the exact Microsoft amd64 manifest and config ID. Verify real sandbox CI before crediting execution. No caller scripts, arbitrary projects, interactive sessions or native Windows claim.
+
+X01: Exact push 47509217459 pulled the immutable Microsoft image but its config-ID-only preflight refused before start. Admit only the pinned legacy config model or exact manifest descriptor model, with the platform/repository and before/after container identity rechecked. No PowerShell execution credited yet; require exact sandbox preflight model and execution/cleanup markers before background PTY work.
+
+X01: Exact push 47510601545 passed all five jobs, resolved the Docker image model as containerd manifest identity, and confirmed both actual isolated Linux PowerShell cases with kernel checks and cleanup. Added the opt-in Bash background job family: normal wait, cooperative cancellation, and refusal with exact reaping. Verify the real sandbox marker while preserving all previous PTY controls. No host PIDs/signals or general runtime authority.
+
+X01/operator review: Exact 47511950087 passed all five jobs and the actual Bash background cases with four retained scenarios and private lifecycle reopen. Added closed in-process review reminders with pending-only recheck, redaction and local-only deduplication. Verify exact draft SQLite and PostgreSQL cases and the independent signed proof gate. No live client or agent authority was added.
+
+Operator review: exact push 47513609844 passed all five jobs, four notices on each backend, the independent proof gate and retained Bash background witness. Added the read-only pending-review CLI with workspace confinement, capped metadata, honest ambiguity/expiry/worker status, and no proposal reads or authority. Verify exact SQLite/PostgreSQL and retained gates.
+
+Operator review: exact push 47515190598 passed all five jobs including both lookup backends and both reminder/proof backends. Added opt-in terminal Pending review for an existing private SQLite workspace. Explicit Inspect only, late results suppressed, no approval or resume action. Verify six tests on exact CI. Earlier intermittent existing Source-tab test passed on the locked rerun and is not declared fixed.
+
+Exact push 47517046676: all six terminal panel tests passed; separate PowerShell Docker witness failed after manifest preflight, so overall CI was not green. Added closed phase diagnostics and a bounded cold-container create budget with no changed execution limits, retries or permissions. Recheck real sandbox behavior before proceeding to document capture.
+
+X07: Exact push 47518458641 passed all five jobs and confirmed actual Linux PowerShell again; no root phase inferred for the prior intermittent failure. Added an explicit operator-only private pinned text capture and separate offline verification. Seven focused local cases passed, including actual localhost GET and no followed redirect. Verify exact draft CI; public document retrieval remains open.
+
+X07: Exact 47520591869 passed all five jobs; actual local document capture and offline custody verified. Added an explicit bounded offline quote mode over the same exact verifier with per-line raw-byte hashes. Capture and verify remain metadata-only. Verify the exact guarded CLI marker; no network, agent routing or public fetch added.
+
+X07/X05: Exact 47522582688 passed all five jobs including guarded private citation and actual local capture. Added an operator-only forward Python import candidate view for one pinned source and visible import root, with static relative handling and exact module/package anchors. Six focused local cases passed; verify the exact draft guard marker. No runtime import or general graph resolution is claimed.
+
+X05: Exact push 47524146090 verified all five jobs and guarded direct navigation. Added the bounded transitive Python dependency walk over one pinned source and shared confined layout. Five local controls passed; verify exact CI. No runtime graph, interpreter, or tool scope added.
+
+Exact 47526265719 passed all five jobs and the bounded Python walk. Added deliberate read-only reconciliation of the native runtime, policy and host reports, independent digest pins and honest unknown run provenance. Four local cases passed. Recheck exact CI; no independent Vault, Windows/device or release acceptance is credited.
+
+Exact 47528198772 passed five jobs, guarded release-evidence review and retained native witnesses. Added a dependency-light first-run CLI with synthetic allow/deny and SQLite restore controls. Check exact CI; this is not cross-process, model or release acceptance.
+
+Exact 47530515622 passed five jobs, including the non-editable first-run CLI and guarded controls. Added the shared provider input boundary and strict parsing for the existing local adapter. Four synthetic SQLite cases passed; verify draft CI. No new connector, model or provider authority.
+
+Exact 47532593567 passed five jobs, including normalized provider tests. Demonstrated the prior transport retained its connection after cancel and accepted a complete-looking JSON frame in a truncated fixed-length body. Added owned shutdown, a total deadline and HTTP completeness checks. Verify five real local transport cases on exact CI; remote-server generation cancellation remains unverified.
+
+Exact 47534611274 passed five jobs and witnessed local inference disconnects and approval preservation. Added private operator-only stdio tool preview and schema-pin verification with an independent no-call transcript. Verify exact CI; general tool dispatch, HTTP review and live connector acceptance are not claimed.
+
+Exact 47537104502 passed five jobs and the real MCP no-call tool review. Added optional schema pinning only to existing operator-side read_text, bounded same-session selection and actual read/refusal tests. Verify exact CI. No agent dispatch or live connector was added.
+
+Exact 47539254897 passed five jobs and confirmed pinned MCP reads. Added F2 slash navigation in the local Textual cockpit. Three local keyboard cases passed, including no task actions, proposal opening or approval from a shortcut. Verify exact draft CI; no physical terminal acceptance yet.
+
+Exact 47541176806 passed all five jobs, including the real Textual shortcut checks. Added read-only terminal history filtering and keyset paging. Verify the real Textual controls over both SQLite and PostgreSQL on exact draft CI; physical device and independent Vault gates remain open.
+
+Exact 47544255884 passed five jobs and exercised terminal history on SQLite and PostgreSQL. Added deliberate web focus navigation. Verify Playwright's separate desktop and phone-width keyboard cases and preserve the two-file review witness; viewport emulation is not physical device acceptance.
+
+Exact 47546244039 passed five jobs and all seven Chromium console tests, including both widths, workflow draft preservation, and two-file reopening. Added local branch inventory only to the explicit Git CLI. Verify the real Git branch witness in exact draft CI; no live Git writes or new agent tools were enabled.
+
+Exact 47548378835 passed the branch inventory tests and all five jobs. Added operator-only comparison of two exact local branch tips; the walk returns only exact bounded commit counts and ancestry. Verify exact draft CI; this does not authorize a merge or other mutation.
+
+Exact 47550561315 passed five jobs and all six pinned branch comparison tests. Added the operator-only changed-path metadata preview with pin checks and protected-name omissions. Confirm its real Git witness in exact draft CI; no file contents, broker tool, or write authority was added.
+
+Exact 47552665081 passed every job and the real pinned changed-path witness. Added the explicit opt-in terminal Repository view over the same bounded reader. Verify real keyboard review and no checkout or ledger changes on exact draft CI.
+
+Exact 47554742336 passed five jobs and the real terminal Repository witness. Added explicit offline comparison of two displayed test receipts in the existing opt-in tab. Confirm exact draft CI; no execution, logs or live backend observation was added.
+
+Exact 47556952983 passed all five jobs including the four offline receipt comparison cases. Added a deliberate terminal preview for one private recipe, with existing snapshot parity and no execution. Verify the exact draft CI witness; independent Vault and physical device gates remain open.
+
+Exact 47559066325 passed five jobs and confirmed the terminal preview witness. Added the explicit CLI recipe-to-receipt comparison for comparing current recipe inputs to a previous run without revealing private metadata or contacting a backend. Verify its dedicated exact draft CI witness.
+
+Exact 47562938456 passed all five jobs and the offline recipe-to-receipt witness. Added an operator-only branch-file preview over exact local pinned commits; verify the real Git case and unchanged-checkout witness on exact CI.
+
+Keep the saved Git preview. Exact 47566906830 verified all six GitBranchFile cases but exposed a timing-dependent workflow inspection test. Stabilize the test using Textual button readiness and verify the exact draft CI before adding terminal file preview.
+
+Exact 47569068657 passed all five jobs and the stabilized workflow fixture and committed-file checks. Added the independently enabled terminal committed-text preview; verify exact real Git/Textual keyboard evidence before considering this complete.
+
+Exact 47572552165 passed five jobs and the terminal committed-text witness. Added offline static input hints for a private saved Python test recipe. Verify its exact focused CI witness; it does not mutate or run the test selection.
+
+- X05/X11: expose saved fixed Bash lifecycle evidence in the terminal behind
+  `--pty-history`. Done locally with explicit inspection and refusal tests.
+  Live isolated multi-session process control and independent acceptance remain open.
+
+- X05: paired fixed Bash fixture implements overlapping disposable terminal
+  sessions, contrasting outcomes and independent cleanup. Local orchestration
+  tests passed; exact hosted Docker acceptance is tracked separately.
+
+- X05/X08/X11: local CLI commands now preserve original workspace boundaries on
+  a shared task database. Two disposable SQLite lanes verify distinct source
+  reads and separate decisions/writes. Production tenancy remains open.
+
+- X08: bounded history now keeps complete recent call/result pairs and shows
+  omissions; a reopened SQLite task retains exact independent review decisions
+  under pressure. Semantic summarization and production acceptance remain open.
+
+- X05: compile-only Python batch performs real bounded CPython compilation with
+  actionable locations and no code execution or disk bytecode. Build systems,
+  type checking and generalized lint remain separate.
+
+- X07/X11: read one bounded visible table from a trusted local Chromium preview
+  even when JavaScript generates the rows. Reject ambiguous shape and unexpected
+  requests. Remote browsing and physical-device acceptance remain separate.
+
+- X05/X11: named private workspace files now select existing CLI tasks. Focused
+  local checks passed for scoped approval and resume, stale root refusal, and
+  inability to smuggle authority into a profile. Hosted exact-head proof
+  pending; no model, remote workspace or Vault dependency was added.
+
+- X06/X10: verified named workspace profile CI 47591060823 (all five jobs).
+  Added a runnable connector-author example with real protocol negotiation,
+  pinned dispatch and a deliberately incompatible contract. No generic
+  executable registration or live auth yet. Verify exact example CI.
+
+- X05: added a fixed offline zipapp build and smoke fixture under the existing
+  inspected Python container policy. Real CPython build and side-by-side
+  negative control passed locally; verify the dedicated hosted Docker witness
+  before claiming isolation. Contributor MCP example CI 47593179435 passed
+  all five jobs. Arbitrary project build input is still not enabled.
+
+- X09: existing DAG handoffs now recheck exact files before node resume and
+  reconstruct only missing members of a verified initial partial stage.
+  Local multi-process positive and intentional refusal cases passed. Hosted
+  exact-head verification pending. Real offline zipapp CI 47595229565 passed
+  all five jobs and observed reproducible build, smoke, rejection and cleanup.
+
+- X09: the foreground CLI can drive one already approved fixed recurrence
+  without manual ticks. Local SQLite process proof passed and a hosted
+  PostgreSQL race test is added. No arbitrary scheduled agents or daemon
+  registration. Exact prior handoff CI 47597333441 passed all five jobs
+  including six SQLite handoff and six PostgreSQL workflow cases.
+
+- X07/X12: real disposable loopback SSH rehearsal passed local matching and
+  negative identity checks, denied other actions and forwarding, and removed
+  its listener and test keys. Verify exact deployment CI; real cloud/SSH
+  admission, identity and Vault remain open. Recurrence CI 47599440577 passed
+  all five jobs, including the exact PostgreSQL two-poller result.
+
+### X14 portable SQLite recovery qualification
+
+Exact SSH run 47601014018 passed all five jobs, including real OpenSSH and local
+Compose. Extended the SQLite restart fixture with a real portable snapshot,
+pre-publication stale/damage rejection and refusal of pending-review actions
+from two different workspace identities across independent processes. Five
+focused local cases passed. Hosted review artifact verification, independent
+disaster recovery acceptance and production backup custody remain open.
+
+Exact recovery push 47603306027 passed four jobs. Its general test job
+stopped at the terminal source-review interaction before hosted recovery
+qualification. Corrected test synchronization and reproduced the old
+failure under a prolonged button-active control. Verify the new hosted
+test job and both browser and recovery artifacts before moving on.
+
+### Authenticated task audit reconnect
+
+Recovery checkpoint 47605519671 passed all five jobs with five hosted
+recovery cases and exact recovery/browser artifacts 15968609257 and
+15969131899. The operator audit stream now observes state and events in one
+workspace-scoped snapshot; synthetic clients resumed across a real socket,
+saw both pause and completion, and did not repeat seen events. Verify the
+new exact hosted loopback and PostgreSQL witnesses.
+
+### Operator console audit continuation
+
+Exact audit API push 47607459394 passed all five jobs, including native
+PostgreSQL, real loopback reconnect and exact browser/restore artifacts
+15969384382 and 15970525714. Added the explicit Continue audit action to
+the private console. Verify pinned Chromium, lock and selection lifecycle,
+no duplicate events and no background reads on the exact hosted run.
+
+### Foreground CLI task audit
+
+Exact console run 47609167883 passed all five jobs and ten Chromium cases,
+with the browser artifact 15970014260 and recovery artifact 15970084919.
+The new read-only CLI resumes one task from its last visible sequence or
+follows for an explicit bounded time. Focused real SQLite process tests
+passed. Verify all new exact hosted cases, including native PostgreSQL.
+
+### JS/TS static relative import candidates
+
+Exact foreground audit run 47610801322 passed all five jobs, including five
+SQLite subprocess cases, native PostgreSQL CLI read-only access, and exact
+browser/recovery artifacts 15971616104 and 15971985276. Added the pinned
+JS/TS import candidate review; local focused cases passed. Verify the
+actual enrolled parser case at the next hosted sandbox checkpoint.
+
+### Bounded JS/TS dependency trail
+
+Exact 47612657618 passed five jobs and nine sandbox parser cases with no
+skips; retained fixtures include mixed-language navigation and exact browser
+and recovery artifacts 15971649021 and 15972650675. The new trail follows
+only unambiguous pinned relative files. Three focused host cases passed;
+verify the additional enrolled-Docker trail case on the exact next run.
+
+### Static local preview link
+
+Exact JS/TS trail run 47614662546 passed all five jobs, including all 13
+parser cases and mixed-language navigation. Exact browser and recovery
+artifact IDs: 15972394359 and 15973246617.
+
+An explicit link review checks both page pins in real Chromium and makes
+only the selected anonymous local document requests. Two focused Node cases
+pass locally; verify the console capability and refusal witness on the next
+exact hosted run. Arbitrary browsing and client-side navigation remain out
+of this capability.
+
+### Compose gateway reachability
+
+Exact static preview run 47616592359 passed all five jobs, both actual link
+cases and ten console tests. Browser and recovery artifacts: 15973951492 and
+15974215976.
+
+Optional `compose-status --probe-port` now checks the selected disposable
+gateway binding and lifetimes around one anonymous request; the authenticated
+API is unchanged. Twelve focused Compose observer tests passed locally. Verify
+the real gateway and both refusal controls in the exact hosted Compose smoke.
+
+### Private Git review transfer
+
+Exact Compose checkpoint 47618568895 passed all five jobs, real anonymous
+gateway checks before/after recreation, and absent/wrong-port controls.
+Exact browser and recovery artifacts: 15974142898 and 15974288182.
+
+The operator can export an exact selected review as a standalone two-commit
+Git bundle. A separate Git consumer reopens both trees without the original
+history. Six focused cases cover successful transfer and deliberate refusal;
+verify them on the exact hosted checkpoint. Branch promotion and application
+to an existing checkout remain separate unsatisfied capabilities.
+
+### Responsive workflow progress
+
+Exact Git review bundle run 47620721258 passed all five jobs, six real transfer
+cases and retained Compose gateway evidence. Browser and recovery artifacts:
+15975810366 and 15975038987.
+
+The console now explains one selected workflow's progress without running it,
+using the same redacted snapshot as the CLI. Confirm both actual Chromium
+cases, SQLite and native PostgreSQL API checks and existing recovery on the
+exact hosted checkpoint.
+
+### Explicit Python use lookup for CLI tasks
+
+Exact workflow progress run 47622490606 passed all five checks after a
+failed-console-only retry on the unchanged commit. Browser artifact
+15978785513 and recovery artifact 15976039210; native PostgreSQL API passed.
+
+A CLI task and its worker can now opt into an exact original directory for
+Python use metadata. Six focused cases passed locally, including simulated
+model tool calls, directory identity refusal and stale source checks.
+Verify the hosted fixture witness before extending the catalog.
+
+### Explicit foreground workflow batch
+
+Exact Python-use run 47629727341 passed all five jobs and six real scoped
+coding cases. Exact browser and recovery artifacts: 15978814168 and
+15978943351; native PostgreSQL and Compose witnesses retained.
+
+The CLI can reserve and run one bounded set of independent fixture nodes
+without refilling the batch. Local SQLite proves overlap and exact approval
+and output isolation. Verify all native PostgreSQL batch controls and exact
+retained recovery evidence on the next hosted run.
+
+### Durable synthetic review reminder
+
+Exact batch run 47631844375 passed all five jobs, including actual
+SQLite/native PostgreSQL overlap and the explicit CLI case. Retained
+Chromium, Compose and browser/restart artifact evidence.
+
+Added an explicit SQLite fixture outbox/receipt for a single pending
+operation. Four durable cases qualify restart, concurrent duplicates,
+rejection and transactional retry. The visible receipt is fixed text;
+signed review is still required. Await exact hosted verification.
+No live Telegram/MCP route, privileges or production acceptance.
+
+### Declarative tool lifecycle notices
+
+Exact durable reminder run 47633774380 passed all five jobs with four
+new SQLite cases and the independent-process signed-review witness.
+Browser/restart artifacts 15981151732/15981451574 and retained native
+PostgreSQL and Compose evidence verified.
+
+Added exact before/after audit notices under an existing workflow
+catalog or plugin pin. Local focused engine, pinned CLI and plugin
+cases passed. Confirm native PostgreSQL and hosted regression checks.
+No callbacks, new grants, payload logging, or synthesized completion.
+
+### Offline exact CI job observation
+
+Exact tool lifecycle push 47635911631 passed all five checks with
+actual SQLite/native PostgreSQL pinned audit, engine and plugin cases.
+Retained browser/restart artifacts 15981563955/15982730204 verified.
+
+Added opt-in exact failed-job inspection in the private metadata CLI.
+Eight offline cases and the synthetic metadata rehearsal passed locally.
+Verify hosted test and metadata artifact without treating a stage
+observation as root cause or live GitHub state.
+
+### Disjoint multi-file review composition
+
+Offline CI job run 47637921773 passed all five jobs with exact stage
+observation and metadata artifact. Retained exact browser, restart,
+native PostgreSQL and Compose witnesses.
+
+Added private composition of two disjoint pinned review sets with an
+original materialized candidate anchor. Four focused Git cases passed,
+including independently reopening and materializing three reviewed
+replacements. Await exact hosted evidence; no in-place batch apply.
+
+### Qualify composed reviews with independent test controls
+
+Exact composition push 47639811783 passed five jobs, with independent
+three-file verification and exact metadata/browser/restart artifacts.
+
+Added the subtotal/tax composition fixture. Local test previews proved
+three exact snapshot selections and refused both crossed approvals
+before touching a backend. Confirm both one-review failures and the
+combined two-test pass with the actual hosted pinned Docker job.
+
+### Correct the composed-review test handoff
+
+Run 47641761152: four jobs green; sandbox rejected the three new
+requests before Docker due to mismatched harness timeout encoding.
+The older exact-candidate Docker case still passed. Both new CLI
+paths now receive the same explicit flag and local tests compare all
+three independently computed pins. Remove the misleading witness
+after recorded subtest failures. Approval, snapshot format, and
+runtime authority remain unchanged. Verify the corrected hosted run.
+
+### Read tool activity in the task console
+
+Corrected composed-review run 47643256206 passed all five jobs and
+actual real-Docker controls and combined pass. Retained evidence
+includes native PostgreSQL, Chromium, Compose and exact artifacts.
+
+Added **Tool activity only** under the existing selected task audit.
+The filter makes no request, uses only validated loaded markers, and
+shows no raw payload or inferred completion. Confirm exact hosted
+Chromium alongside existing audit, review and recovery checks.
+
+### Search saved test outcomes without replaying execution
+
+Exact tool activity push 47645047070 passed all five jobs and 13
+real Chromium cases, plus retained Docker, Compose and PostgreSQL.
+
+Add a dedicated CLI search for a private test receipt store with
+exact snapshot/state filters and stale-safe page cursors. Keep unknown
+records unattributed and exclude logs, live process state and
+authority. Five focused cases passed locally. Verify the dedicated
+hosted CLI witness and retained integration checks.
+
+### Qualify operator-only Python lint
+
+Offline receipt-search push 47647063438 passed all five jobs including
+five dedicated CLI cases and retained native backend checks.
+
+Add fixed-profile Ruff with exact source and image pins. Applicable
+diagnostics are F401/F821 and syntax errors. Refuse stale source or an
+absent backend; no project execution, fixes, configuration, or mounted
+workspace. Local generated-source and failure controls passed. Verify
+the actual Docker CLI test and clean resource teardown before promotion.
+
+### Correct Ruff identity checks across Docker stores
+
+Exact push 47648844543: four jobs passed; the pinned Ruff image pulled,
+but sandbox rejected image metadata before lint. Reuse the established
+Docker-store identity distinction from the PowerShell fixture. Pin the
+ordered layers and OCI descriptor, and verify the same identity before
+and after the exact container. Three new focused cases passed. Wait for
+the corrected Docker witness before extending this feature.
+
+### Check Python formatting without applying it
+
+Corrected push 47651326318 passed all five jobs and real Ruff lint on
+the pinned manifest. Add a separately fixed check-only formatter,
+reusing the same container and source identities. Return only a state
+and optional syntax coordinates, never formatter source or fixes. Six
+local cases passed; verify actual hosted format and retained lint.
+
+### Stabilize the hosted formatter's syntax label
+
+Push 47653560142 passed four jobs and actual Ruff lint but refused a
+nonclean formatting fixture. Reproduced the pinned formatter's working
+directory label change. Use a fixed relative alias and strict matching,
+with the same isolation and no raw diagnostics. Verify exact hosted
+format and lint before proceeding to additional capabilities.
+
+### Check one pinned Python file set
+
+Corrected formatter push 47655972079 passed all five jobs. Add a
+read-only preflight over an explicit bounded file set: compile before
+Ruff, verify exact source and socket across the batch, distinguish
+unavailable versus findings, and refuse drift. Seven local cases passed.
+Verify the hosted real Docker CLI round trip and retained lint/format.
+
+### Find saved outcomes in the terminal
+
+Exact push 47658168020 passed all five jobs and actual pinned Docker
+multi-file preflight. Close the gap between the CLI receipt search and
+the terminal cockpit: explicit snapshot/outcome filtering and private
+pagination, with no replay or backend contact. Verify the real keyboard
+fixture in hosted CI; this does not close the independent release gate.
+
+### Open saved outcomes from a reviewed recipe
+
+Exact push 47660891493 passed all five hosted jobs and six actual
+terminal search cases. Bridge the recipe preview and receipt filter
+without asking the operator to retype a digest. Recheck the exact
+snapshot, reject stale input, and require a separate Search action.
+Verify the hosted keyboard witness.
+
+### Verify one exact private SQLite checkpoint
+
+Exact push 47663154781 passed all five hosted jobs, including actual
+Textual recipe and receipt flows. Add a read-only first recovery check
+against the original workspace, then exact byte staging only at a new
+private target. Test corruption, wrong fingerprints, copied scope,
+private path controls, and ordinary CLI success. No runtime activation.
+
+### Inspect first-parent history for one committed path
+
+Exact push 47665517235 passed all five hosted jobs including seven
+SQLite checkpoint cases. Add exact read-only history of a literal
+path on one local branch. Verify merge/deletion behavior and no
+partial result on shallow history or branch drift. Require the real
+Git witness in hosted CI.
+
+### Qualify the package from an empty offline environment
+
+Exact push 47668304790 passed all five hosted jobs, including all seven
+Git path-history cases. Add a same-host wheel reproducibility check,
+independent content inventory, wrong-hash refusal and actual pinned
+base-only install in a fresh environment. Verify the hosted witness.
+Do not publish or tag a release.
+
+### Qualify ordinary CLI recovery from the offline install
+
+Exact push 47671067285 passed all five hosted jobs with five actual
+offline wheel cases. Exercise normal CLI commands from the same exact
+base install using separate processes and two disposable workspaces.
+Require actual approval/resume, private backup, isolation and no replay.
+Verify the separate installed recovery witness in hosted CI.
+
+### Trace a selected Python search hit in the terminal
+
+Exact push 47673440473 passed all five hosted jobs, including both
+offline install and CLI recovery witnesses. Let an operator trace an
+existing pinned source hit with a separate action and an explicit
+import root. Confirm stale source, replacement workspace, and late
+results are refused or discarded. Keep the trace read-only.
+
+### Filter terminal tool activity without opening payloads
+
+Exact push 47675683201 passed all five hosted jobs with three actual
+terminal dependency-trace and six backend cases. Add a local Audit
+filter for the selected task's currently loaded broker observations.
+Verify no extra query on filter toggle, payload omission, scope
+replacement refusal, and no task or file mutations.
+
+### Configure trusted per-profile context ceilings
+
+Exact push 47677788436 passed all five hosted jobs with four dedicated
+terminal tool activity cases. Add SDK ceilings that can tighten one
+profile's serialized message view without increasing authority.
+Exercise two profiles, real reopen, unfit prompt refusal and the
+separate wire token options using only synthetic providers.
+
+### Bound routine terminal status and audit reads
+
+Exact push 47680424626 passed all five hosted jobs and four
+provider-ceiling cases. Replace repeated full audit reads with one
+selected workspace snapshot. Verify bounded rows, skill redaction,
+concurrent approvals and unchanged explicit review behavior. Require
+both SQLite and native hosted PostgreSQL witnesses.
+
+### Keep recurrence startup valid during ordinary sidecar cleanup
+
+Exact push 47682733172 passed SQLite/PostgreSQL snapshot cases but
+the hosted general suite failed a recurrence client at its private
+file guard. Native sampling observed a disappearing private WAL;
+deterministically exercise the zero-link observation and keep every
+unsafe replacement refused. Verify the original real two-client race
+and both retained database snapshot witnesses in hosted CI.
+
+### Inspect one saved workflow handoff without running it
+
+Exact push 47684768246 passed all hosted jobs with the recurrence
+repair and both terminal snapshot witnesses. Add a standalone,
+read-only CLI for one private SQLite node handoff. Compare exact
+direct predecessor bytes, report bounded metadata, refuse drift,
+and exercise the real inspection before and after staging.
+
+### Inspect exact saved workflow inputs in the terminal
+
+Exact push 47687661125 passed all five hosted jobs and all five
+standalone handoff cases. Add an optional terminal view for the exact
+workflow and node, including the difference between expected and staged
+bytes. Keep startup pinned to the original private SQLite state and hide
+stale results. Verify the dedicated Textual witness.
+
+### Inspect saved input handoffs in an existing PostgreSQL workflow
+
+Exact push 47689726941 passed all five hosted jobs, four terminal handoff
+tests, and five standalone SQLite handoff tests. Add the same bounded
+operator view over an existing PostgreSQL Unix socket. Verify fresh
+read-only observations and keep local endpoint policy closed; require native
+CI for the server-side refusal and staged byte witnesses.
+
+### Review one pinned staged and unstaged file
+
+Exact push 47692731671 passed all five jobs and native PostgreSQL handoff
+checks. Add a bounded operator-only comparison of HEAD, index and
+worktree for one tracked path, with exact raw bytes, no diff driver and
+late drift refusal. Verify the dedicated real Git CLI fixture in CI.
+
+### Inspect staged and unstaged changes from the terminal
+
+Exact push 47695224729 passed all five hosted jobs and six real Git cases.
+Add a separate opt-in Worktree pane with a metadata-only HEAD pin, one
+explicit path and separate Git text layers. Keep committed-only permission
+unchanged, clear stale results, and require the real Textual CI witness.
+
+### Transfer connector profiles without moving credentials
+
+Exact push 47697514297 passed all five jobs and verified terminal Worktree
+and standalone Git review. Add simple private export/review/import for
+one exact connector profile. Verify reviewed digest, no service contact,
+no token access, no overwrite and reuse of the transferred local fixture.
+
+### Compare exact recovery points before choosing a backup
+
+Exact push 47700135965 passed all five hosted jobs and all six offline
+transfer cases. Preserve the existing checkpoint inspection and staging,
+and compare one exact workspace-bound task in two pinned offline backups.
+Report event-prefix and saved-record differences without disclosing the
+records or starting work. Require the dedicated real CI witness.
+
+### Find direct and indirect importers before changing a shared Python file
+
+Exact push 47702658179 passed all five jobs and twelve SQLite checkpoint
+cases. Add bounded reverse Python impact review over one operator-selected
+source subtree using exact local source pins and unambiguous static base
+edges. Verify the real guarded CLI and keep uncertainty, depth, races
+and omitted layouts visible without inferring runtime impact.
+
+### Review a few exact Python files without scanning a large package
+
+Exact push 47705162099 passed all five jobs and six dedicated reverse
+impact tests. Add optional pinned file selection, support an explicitly
+chosen test outside the import root, preserve the existing subtree review
+and verify both actual guarded CLI witnesses.
+
+### Rehearse recovery into a fresh Compose control-state volume
+
+Exact push 47707966975 passed all five jobs and ten Python impact cases.
+Extend the existing Compose smoke exercise with a generated online
+SQLite checkpoint, a separate empty state volume and an actual
+authenticated restore/approve/resume sequence without modifying the
+original ledger. SQLite portable tests verify bytes, WAL and refusal;
+require the independent hosted Docker witness for the full drill.
+
+### Render private exact phrase files and require real offline speech evidence
+
+Exact push 47710743888 passed all five jobs, including actual Compose
+fresh-volume recovery and cleanup while preserving the source ledger.
+Replace the optional hosted FFmpeg step with an actual distro backend
+check and add an operator-only pinned phrase file path for WAV output.
+Local FFmpeg with Flite exercised both speech entry points.
+
+### Pin Compose image inputs and observe the actual selected platform
+
+Exact push 47713058113 passed all five jobs, including actual FFmpeg and
+Flite in both speech modes plus fresh Compose volume recovery. Verify
+official index and manifest bytes by digest, record reviewed platform
+configs/layers, and require real Docker observation of content through
+recreation and recovery. Independent platform and provenance acceptance
+remain separate.
+
+### Test an exact committed baseline while leaving dirty checkout edits untouched
+
+Exact push 47715573304 passed all five jobs, including actual pinned
+Compose images through volume recovery. Add an operator-only selected Git
+baseline staging command that reads only pinned commit blobs, leaves the
+worktree and index unchanged, and produces a new candidate which can be
+reviewed separately by the existing isolated test runner.
+
+### Inspect pending approvals in an existing PostgreSQL terminal
+
+Exact push 47717992995 passed all five jobs and proved the committed
+Git baseline in Docker with stale approval refusal and isolated regression.
+Add PostgreSQL parity for the opt-in Pending review panel using the bound
+read-only socket client and the existing minimal disclosure contract.
+Require actual native Textual read-only and server refusal evidence.
+
+### Qualify restart-safe simulated review reminders on PostgreSQL
+
+Exact push 47720884081 passed all five jobs and both native terminal
+pending-review cases. Add PostgreSQL parity for the closed reminder
+outbox using an additive v8 migration. Preserve pending task state,
+retry a failed synthetic receipt without duplicating it, and verify
+the later explicit signed decision independently. No live channel.
+
+### Approve and run exact Python unittest methods
+
+Exact push 47723626628 passed all five jobs; PostgreSQL verified the
+additive notice migration, cross-process retry, native rollback and
+separate signed approval. Add an exact focused case mode to the existing
+isolated runner, retain discovery defaults, and require a real container
+witness that no unrelated test module is discovered.
+
+The first full local run caught a compatibility regression from freezing
+the whole subclass. Freeze only its new case selection; retain the
+existing runner's test seams and legacy discovery fingerprints.
+
+### Reopen a focused unittest recipe without re-entering the case list
+
+Exact push 47726552757 passed all five jobs and all six focused tests
+including real Docker. Add a closed optional focused recipe version,
+preserve discovery contracts, and verify CLI/terminal preview, native
+focused execution and separate receipt correlation.
+
+### Inspect interrupted queue work before deciding whether to retry
+
+Exact push 47729287632 passed all five jobs with actual Textual focused
+recipe preview and real Docker receipt correlation. Add an exact local
+queue diagnosis for a saved job, distinguishing lease evidence from
+uncertain effects. Keep read-only and prove no replay in both databases.
+The first targeted test needed a future-due control job so it did not
+compete with the unrelated synthetic expired-lease setup.
+
+### Compare a declarative plugin upgrade before installation
+
+Exact push 47731590964 passed all five jobs. Eight queue recovery cases
+passed, including native PostgreSQL write refusal; both CLI observations
+withheld private payloads and did not replay. Add an offline comparison of
+one exact installed plugin baseline to one pinned candidate revision:
+distinguish changed requirements and declarations without changing existing
+workflows. Executable extension isolation and production Vault stay open.
+
+### Execute operator-reviewed Node tests without project discovery
+
+Exact push 47733700685 passed all five jobs, including ten declarative plugin
+checks and the actual no-install/no-rebind CLI witness. Add a separate approved
+Node run digest for an explicit disposable module selection. Locally verify
+the contract; demand a native Docker witness for actual pass, failure, child
+process denial, stale refusal and cleanup. Keep packages, remote execution,
+agent registration and production Vault outside this change.
+
+First hosted Node project run reached the passing Docker baseline and then
+failed its exit-code assertion. Reproduced locally without Docker: the direct
+module reported stale review as exit 2. Fixed both entry points to report
+stale review as exit 3; malformed pins remain exit 2. Await fresh CI for the
+real deliberate regression and final cleanup witness.
+
+### Make one exact offline package available to reviewed Node tests
+
+Exact CI 47739063609 passed all five jobs after the stale Node CLI adapter
+fix. The real Docker fixture passed, caught a regression and confirmed
+cleanup. Add one independently pinned private .tgz input for operator
+tests without npm, scripts or transitive resolution; keep legacy no-package
+run pins unchanged. Hosted native package proof is still required.
+
+### Observe actual reviewed Bash batches in a pinned Linux runner
+
+Exact offline package CI 47741625453 passed all five jobs and all seven
+package checks, including actual Docker resolution, absence, stale refusal,
+approved regression and cleanup. Add selected Bash script and input
+review, read-only stage, bounded tmpfs, streamed observations and exact
+exit/cleanup handling. Native Docker run still needs its own witness.
+
+The first hosted Bash job pulled the pinned image, then failed its native
+baseline at metadata verification. Reuse the lock’s exact Linux amd64
+config, manifest and layer digests rather than a config-ID-only assumption.
+Do not count Bash execution, streaming or cleanup until a fresh hosted run
+passes. The new review schema requires a fresh run digest.
+
+### Build an independent Git workspace from selected committed files
+
+Reviewed Bash CI 47747702340 passed all five jobs with actual Docker
+streaming, failure, deadline and cleanup. The selected-content Git
+workspace now supports a separate local commit without a remote or any
+source history. Require the hosted Git witness and retain the original
+text-only snapshot path. Live privileged access remains disabled.
+
+### Gate and transfer one exact preview artifact
+
+Hosted run 47750670271 passed all five jobs, including the standalone
+Git workspace and the original Docker committed baseline. Added a
+separate pinned local artifact path for developers: the browser observes
+one anchor and the relay transfers one anonymous binary attachment.
+General browsing, downloads and live privileges remain separate gates.
+
+### Review multiple offline Node dependencies for one test run
+
+Browser artifact CI 47753216280 passed all five jobs with four actual
+artifact cases. For coding use, admit an exact bounded package graph
+to the existing reviewed Node container, with no package manager.
+Keep legacy run pins compatible and verify the hosted dependency
+resolution and cleanup before claiming native Docker support.
+
+### Reopen reviewed Bash jobs and private completion evidence
+
+Run 47755808000 passed all five hosted jobs with actual offline Node
+closure and cleanup. Bash now saves a reusable exact input selection
+and, optionally, a redacted completed receipt after verified removal.
+Require the new hosted witness; the existing policy and direct job path
+stay the same.
+
+### Prove one named simulated deployment adapter
+
+Saved Bash recipe CI 47758312095 passed all five jobs with exact
+receipt and no-deadline-receipt witnesses. Added an enrolled Vercel
+fixture for one exact read-only deployment observation. Require
+native hosted loopback verification; no cloud credentials, external
+delivery, provisioning or provider mutations are enabled.
+
+### Reviewed candidate DAG
+
+Hosted Vercel fixture run 47761528583 passed all five jobs. X08 now has
+an exact private candidate review, explicit admission and independently
+reopened foreground SQLite batches with scope-free roles. Verify the
+required hosted witness. Live planning, broader provider and scheduling
+authority, production Vault and independent release acceptance stay open.
+
+### Receive exact disconnected review history
+
+Candidate workflow intake passed all five jobs in run 47764356609. X07
+now has an exact private receiver for its own trusted Git review exports.
+Verify native hosted receipt evidence before promotion. General live
+GitHub and project writes, production Vault and independent release
+acceptance remain open.
+
+### Reviewed TypeScript checking
+
+Exact Git receive CI 47768201120 passed all five jobs and ten native Git
+cases. X05 now has an operator-reviewed TypeScript check on explicitly
+selected files with a pinned offline compiler and numeric diagnostics.
+Verify the hosted Docker witness. General type dependencies, complete
+project builds, production Vault and independent release acceptance remain
+open.
+
+### Scoped Railway GraphQL inspection
+
+Exact TypeScript CI 47772028303 passed all five jobs. X14 now has a
+credential-free Railway simulation for one explicitly reviewed deployment
+scope with a fixed GraphQL read. Verify hosted sockets. Live provider
+identity, privileges, production Vault and independent release acceptance
+remain open.
+
+### Offline Bash transcript review
+
+Railway fixture CI 47775254655 passed all five jobs and five real loopback
+cases. X05/X11 now includes offline receipt-bound pages for deliberately
+captured Bash streams. Require the hosted native replay-free proof. Live
+terminal reconnect, production Vault and independent release acceptance
+remain open.
+
+### Operator-only local Bash output view
+
+Exact push 47779233806 passed all five jobs, including five completed
+transcript verification tests. Added one explicitly pinned private Bash
+capture to Textual. Paging reuses offline verification and clears on scope
+and focus changes; no live process control or retention was introduced.
+Focused local suite: 15 passed, 1 Docker-only skip. Verify the exact hosted
+Textual witness and unchanged native Docker transcript step.
+Locked local suite: 957 discovered, 845 passed, 112 optional skips (444.055s).
+
+### Run one reviewed Linux PowerShell Core batch
+
+Exact push 47783352244 passed five jobs, including all four Textual Bash
+paging and five real Docker transcript cases. Added a separate
+`powershell-job preview/run` for one trusted disposable `.ps1` and exact
+text inputs, reusing the pinned local Linux image and shared Docker
+lifecycle. Focused local tests: 22 passed, 4 Docker-only skips. Confirm
+the exact real-Docker PowerShell job and retain the older fixed qualifier;
+do not interpret either as interactive or native Windows support.
+Locked local suite: 963 discovered, 850 passed, 113 optional skips (431.404s).
+
+### Locate references in an exact TypeScript selection
+
+All five jobs passed for 47787983240, including both native Linux
+PowerShell steps and six reviewed-batch cases. Added an operator-only
+TypeScript reference lookup bound to one exact source and anchor
+snapshot. Local compiler evidence covers aliases, shadowing, UTF-16
+location, omitted files and cap. Focused local: 19 passed, 5 Docker-only
+skips. Confirm the new isolated worker and the unchanged syntax and
+type-check worker evidence in exact hosted CI.
+Locked local suite: 968 discovered, 854 passed, 114 optional skips (436.257s).
+
+### Exercise an exact local review reminder transport
+
+Exact run 47792006095 passed all five jobs, including real Docker
+TypeScript references and the unchanged checker and syntax workers.
+Added one tokenless, fixed-text Telegram-style send against a disposable
+loopback service, pinning the full request and reporting a bounded
+synthetic acknowledgement or unconfirmed result. Focused: 32 passed,
+14 optional PostgreSQL skips. No bot, live delivery, task data or grant;
+verify the exact hosted witness and signed approval regressions.
+Locked local suite: 974 discovered, 860 passed, 114 optional skips (434.434s).
+
+### Observe exact synthetic shared-brain progress over MCP
+
+All five jobs passed in 47797153464, including six real-loopback
+reminder cases with one-use acceptance and unconfirmed lost replies.
+Added a distinct read-only MCP handoff for two known synthetic revisions.
+It starts only the bundled stdio peer after an exact pin, returns closed
+synthetic counts with provenance, and has no tools, input proposals,
+remote endpoint or approval authority. Focused: 18 passed. Verify the
+exact hosted MCP witness and retained signed-review checks.
+Locked local suite: 979 discovered, 865 passed, 114 optional skips (440.587s).
+
+### Persist an exact standalone agent identity revision
+
+Exact 47801346992 passed all five jobs, including five MCP handoff
+cases. Private versioned agent manifests can now be previewed and
+admitted to a dedicated scope-free fixture task. Exact role selection,
+private ledger context, resume after manifest removal, and no tools or
+private output were observed. Focused: 15 passed, 4 optional PostgreSQL
+skips. Verify hosted CLI and actual PostgreSQL identity tests. General
+workflow agent assignment and live identity enrollment remain open.
+Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
+
+- [x] Bind reviewed simulated identity revisions to optional v2 candidate
+  nodes and reopen across foreground SQLite CLI processes.
+- [ ] Confirm exact hosted workflow witness and record its run.
+
+- [x] Verify v2 candidate identity workflows in hosted CI 47809888497, all five jobs.
+- [x] Extract reviewed visible static HTML fields with real local Chromium.
+- [ ] Verify precise hosted Chromium field extraction on the draft.
+
+- [x] Verify exact pinned Chromium field extraction in hosted CI 47812553161.
+- [x] Import selected exact Git text patches as private canonical review bundles.
+- [ ] Verify the exact hosted independent Git patch witness.
+
+- [x] Verify exact multi-file patch intake in hosted CI 47817584270.
+- [x] Page explicitly selected patch reviews in the terminal without writes.
+- [ ] Verify the exact hosted terminal patch review witness.
+
+- [x] Verify exact terminal patch paging in hosted CI 47821452266.
+- [x] Add an offline local startup doctor with actionable private path checks.
+- [ ] Verify the exact startup doctor witness in hosted CI.
+
+- [x] Verify the local startup doctor in hosted CI 47825742663.
+- [x] Inspect exact cursor-pinned, projected simulated Railway log pages.
+- [ ] Verify the exact hosted Railway log and prior status witnesses.
+
+- [x] Confirm the exact Railway log and prior status witnesses in hosted CI 47829891950.
+- [x] Recheck an ordered private SQLite coding-session handoff across CLI processes.
+- [ ] Verify the exact hosted task handoff witness.
+
+- [x] Verify the exact hosted private task handoff witness in CI 47835298701.
+- [x] Resume a second fixed Bash record through a separate private local client.
+- [ ] Verify the fixed PTY continuation and exact cleanup on the hosted real backend.
+
+- [x] Verify fixed PTY continuation and cleanup with real Docker in CI 47840580383.
+- [x] Add a closed two-wheel Python dependency and test qualification.
+- [ ] Verify the exact hosted two-wheel install, missing leaf and test regression witness.
+
+- [x] Verify exact two-wheel installation and dependency controls in hosted CI 47846461768.
+- [x] Compose disjoint positional replacements on explicitly selected shared paths.
+- [ ] Verify the hosted real Git comparison for same-file review composition.
+
+- [x] Verify same-file review composition against real Git in hosted CI 47851284059.
+- [x] Page exact literal occurrence locations across bounded local source files.
+- [ ] Verify the hosted repeatable source-page CLI witness.
+
+- [x] Exact literal Source tab with metadata-only continuation, exact line open and stale/partial controls. Earlier CLI checkpoint `5a9620f` passed all five jobs in run `47856527588`; the dedicated CLI step ran 5 cases with no skips. Hosted terminal interaction evidence is tracked separately from that CLI result.
+
+- [x] Preview one pinned private Bash recipe in the terminal. Exact Source tab CI `47862351247` passed all five jobs, including four real Textual literal paging tests in 8.013s. The Bash recipe view has a separate hosted witness; it is not shell-session or release acceptance.
+
+- [x] Add fixed npm ci qualification for one exact offline transitive lock. Pinned terminal Bash preview passed all five hosted jobs in `47868442586`, including four actual terminal tests in 7.835s. Native npm Docker evidence is separately pending; production package installation, external privilege and final Vault acceptance remain open.
+
+- [x] Add read-only operator review for a minimal local npm lock and private archive set. Native npm CI `47873731106` passed all five jobs, with six sandbox tests in 3.040s and real missing, incorrect-integrity and installed offline controls. The lock reviewer never installs or grants a run; verify its distinct hosted CLI witness.
+
+- [x] Stage one exact linked Git worktree in a disposable reviewed snapshot. Read-only npm lock review passed all five jobs in `47879426078`, including six dedicated CLI cases in 0.437s. The native Git linked worktree has a distinct hosted witness; source worktree management and live remotes remain open.
+
+- [x] Compose actual local Telegram-style reminder with independent synthetic signed review and reopened engine. Linked disposable Git worktree passed all five hosted jobs in `47885430610`, including three exact native Git cases in 0.700s. Verify the distinct loopback-plus-signer hosted witness; no live Telegram or production identity assumed.
+
+### Architectural alignment (2026-12-08)
+
+- X03/X05/X10/X13: README-driven agent/broker coding acceptance; finish exact
+  hosted sandbox witness and record its native exit sequences alongside the
+  local orchestration tests. Independent review remains outstanding.
+- X03/X04: trusted bounded model profile limits and stream deadlines tested.
+  Separate provider wire limits, persistent cumulative quotas and wider
+  model-facing tool enrollment still need qualification.
+- X08/X10/X14: design and verify the external-to-inference hold generation,
+  worker/connector fencing, cancellation and human-only clearance. Scoring,
+  votes and classification are provided by the Sanhedrin, not this runtime.
+  Preserve brain punch-in/out behind a trusted adapter when its contracts are
+  supplied; plain MCP content carries no authority. Single release gate stands.
+
+### Local hold follow-through (2026-12-08)
+
+- X03/X10: durable coordinator and broker/worker/queue/graph/recurrence
+  gates for enrolled SQLite runtime paths. Prior agent-coding sandbox
+  CI 48058575707 emitted native evidence (artifact 16165613807).
+- Remaining: merge actuator-specific verified cancellation/status and
+  supervisor handling of abandoned leases. Cover standalone terminal/connector
+  entry points, TUI enrollment and other runtimes before claiming a system-wide
+  hold. Add trusted control ingress and independently observed notification,
+  real human clearance, governed PostgreSQL/multi-host storage and Vault
+  acceptance without inventing Sanhedrin policy.
+
+### Standalone actuator follow-through (2026-12-08)
+
+- X05/X07/X10: qualify enrolled Bash termination on real Docker and verify
+  the exact container absence. Run old recipe, Bash, PowerShell and project
+  test regressions. Keep ambiguous create and remote effects unresolved.
+- X08: local signed clearance and retained notification reads work through
+  a separate process. Production notification delivery, live human
+  authentication, additional actuator enrollments, supervisor recovery and
+  independent system-wide acceptance remain outstanding.

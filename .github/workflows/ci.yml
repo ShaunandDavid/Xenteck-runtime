@@ -1,0 +1,1075 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install 'uv==0.13.9'
+      - run: uv sync --locked --all-extras
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -v
+      - name: Verify durable governance fencing and uncertain effects
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_governance.py -v | tee "$scratch/hold.log"
+          grep -Fqx 'Separate governed CLI processes refused dispatch during a durable hold and refused omitted enrollment' "$scratch/hold.log"
+          grep -Fqx 'Native child was reaped after governance hold; unverified effect stayed blocked until signed review' "$scratch/hold.log"
+      - name: Verify the offline first-run CLI
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_first_run.py -v | tee first-run.log
+          grep -Fqx 'Real offline first-run CLI restored pending reviews and verified approvals, denial and cleanup' first-run.log
+          rm first-run.log
+      - name: Run the installed base package from an unrelated directory
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          UV_PROJECT_ENVIRONMENT="$scratch/venv" uv sync --offline --locked --no-editable
+          mkdir -m 700 "$scratch/check"
+          cd "$scratch"
+          env -i HOME="$scratch" PATH=/usr/bin:/bin "$scratch/venv/bin/xenteck" \
+            first-run --scratch-parent "$scratch/check" | tee result.json
+          jq -e '.outcome == "fixture_passed" and .approved_edits == 2 and
+                 .denied_edits_applied == 0 and .same_review_after_restore == true and
+                 .release_authorized == false' result.json
+          test -z "$(ls -A "$scratch/check")"
+      - name: Qualify byte-reproducible offline wheel and fresh base install
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          # Stage the official build inputs only. The rehearsal checks every
+          # digest, starts with an empty cache, and makes no index requests.
+          curl --proto '=https' --fail --silent --show-error --max-time 30 --retry 2 --max-filesize 4194304 \
+            'https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl' \
+            -o "$scratch/setuptools-84.2.1-py3-none-any.whl"
+          curl --proto '=https' --fail --silent --show-error --max-time 30 --retry 2 --max-filesize 4194304 \
+            'https://files.pythonhosted.org/packages/2e/29/69cfbb602cd91690c55d38ba9fe53e6a7e76a6fa647bf38f19c138d25449/wheel-0.48.0-py3-none-any.whl' \
+            -o "$scratch/wheel-0.48.0-py3-none-any.whl"
+          curl --proto '=https' --fail --silent --show-error --max-time 30 --retry 2 --max-filesize 4194304 \
+            'https://files.pythonhosted.org/packages/b7/b9/c538f279a4e237a006a2c98387d081e9eb060d203d8ed34467cc0f0b9b53/packaging-26.0-py3-none-any.whl' \
+            -o "$scratch/packaging-26.0-py3-none-any.whl"
+          XENTECK_BUILD_WHEELHOUSE="$scratch" uv run --offline --locked --no-sync --all-extras python \
+            -m unittest discover -s tests -p test_wheel_rehearsal.py -v | tee "$scratch/qualification.log"
+          grep -Fqx 'Real offline wheel built identically twice, refused the wrong hash, and ran the installed CLI' "$scratch/qualification.log"
+          grep -Fqx 'Installed CLI restored an exact review across processes and refused cross-workspace access and replay' "$scratch/qualification.log"
+      - name: Verify the model-independent provider boundary
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_provider_boundary.py -v | tee provider-boundary.log
+          grep -Fqx 'Real SQLite provider boundary matched synthetic wire and direct approval and resume' provider-boundary.log
+          rm provider-boundary.log
+      - name: Verify trusted provider context ceilings across restart
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_provider_context_limits.py -v | tee "$scratch/profile-budget.log"
+          grep -Fqx 'Real SQLite re-opened a reviewed task under its profile context ceiling without replay or scope drift' "$scratch/profile-budget.log"
+      - name: Verify cancellable local inference against an anonymous synthetic peer
+        run: |
+          set -euo pipefail
+          XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_ollama_transport.py -v | tee local-inference.log
+          grep -Fqx 'Real local inference deadline closed its socket despite continuing response bytes' local-inference.log
+          grep -Fqx 'Real loopback inference preserved exact approvals over fixed and chunked HTTP' local-inference.log
+          rm local-inference.log
+      - name: Verify terminal slash navigation without task or approval writes
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_commands.py -v | tee terminal-commands.log
+          grep -Fqx 'Real Textual shortcuts navigated from the keyboard without creating tasks or decisions' terminal-commands.log
+          rm terminal-commands.log
+      - name: Verify private terminal task history on SQLite
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_history.py -v | tee terminal-history.log
+          grep -Fqx 'Real Textual task history paged one workspace without reading payloads or changing tasks' terminal-history.log
+          rm terminal-history.log
+      - name: Verify the read-only local Git branch view
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_branches.py -v | tee git-branches.log
+          grep -Fqx 'Real Git branch CLI reported attached and detached HEAD without changing the checkout' git-branches.log
+          rm git-branches.log
+      - name: Verify exact read-only local Git branch comparison
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_compare.py -v | tee git-compare.log
+          grep -Fqx 'Real Git compared exact local branch pins without changing checkout state' git-compare.log
+          rm git-compare.log
+      - name: Verify exact read-only Git changed-path metadata
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_changed_paths.py -v | tee git-changed-paths.log
+          grep -Fqx 'Real Git listed exact changed path statuses without exposing file contents or changing the checkout' git-changed-paths.log
+          rm git-changed-paths.log
+      - name: Verify one pinned committed Git file preview
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_branch_file.py -v | tee git-branch-file.log
+          grep -Fqx 'Real Git previewed one pinned branch file without reading uncommitted content or changing the checkout' git-branch-file.log
+          rm git-branch-file.log
+      - name: Verify exact first-parent Git path history
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_git_path_history.py -v | tee git-path-history.log
+          grep -Fqx 'Real Git traced one exact first-parent path without revealing text or changing the checkout' git-path-history.log
+          rm git-path-history.log
+      - name: Verify committed Git text snapshot for isolated testing
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_git_snapshot.py -v | tee "$scratch/git-snapshot.log"
+          grep -Fqx 'Real Git staged exact committed text for isolated testing without reading staged or unstaged edits' "$scratch/git-snapshot.log"
+          grep -Fqx 'Real Git made an independent local commit from an exact disposable workspace without touching its source' "$scratch/git-snapshot.log"
+      - name: Reopen a relative linked Git worktree after private publication
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_git_snapshot.py -k worktree -v | tee "$scratch/linked-worktree.log"
+          grep -Fqx 'Real Git reopened the atomically published relative worktree and committed only in the disposable candidate' "$scratch/linked-worktree.log"
+      - name: Verify pinned staged and unstaged Git file review
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_git_worktree_file.py -v | tee "$scratch/git-worktree.log"
+          grep -Fqx 'Real Git separated staged and unstaged text against one pinned HEAD without changing the checkout' "$scratch/git-worktree.log"
+      - name: Verify separate terminal staged and unstaged Git review
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_worktree_review.py -v | tee "$scratch/terminal-worktree.log"
+          grep -Fqx 'Real Textual showed separate staged and unstaged text for one pinned path without changing Git or tasks' "$scratch/terminal-worktree.log"
+      - name: Verify explicit terminal repository review over real Git
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_repository.py -v | tee terminal-repository.log
+          grep -Fqx 'Real Textual repository review required explicit Git reads and preserved checkout and task state' terminal-repository.log
+          grep -Fqx 'Real Textual previewed only the explicit pinned committed file without changing checkout or tasks' terminal-repository.log
+          rm terminal-repository.log
+      - name: Verify offline test receipt search
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_receipt_search.py -v | tee receipt-search.log
+          grep -Fqx 'Independent CLI pages found exact saved test outcomes without logs, Docker, or replay' receipt-search.log
+          rm receipt-search.log
+      - name: Verify exact terminal saved-outcome search
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_receipt_search.py -v | tee terminal-receipt-search.log
+          grep -Fqx 'Real Textual searched exact saved test outcomes without logs, Docker, replay, or writes' terminal-receipt-search.log
+          rm terminal-receipt-search.log
+      - name: Verify explicit terminal receipt comparison
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_receipt_compare.py -v | tee terminal-receipt-compare.log
+          grep -Fqx 'Real Textual compared two offline test receipts without changing receipts or task state' terminal-receipt-compare.log
+          rm terminal-receipt-compare.log
+      - name: Verify explicit terminal workflow inspection and root replacement
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui.py -k terminal_workflow -v | tee terminal-workflow.log
+          grep -Fqx 'Real Textual repeated explicit workflow inspection with redaction and replaced-root refusal' terminal-workflow.log
+          rm terminal-workflow.log
+      - name: Verify explicit terminal test recipe preview
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_recipe.py -v | tee terminal-recipe.log
+          grep -Fqx 'Real Textual previewed a private test recipe without executing or changing workspace and task state' terminal-recipe.log
+          grep -Fqx 'Real Textual previewed the exact saved unittest cases without launching the runner' terminal-recipe.log
+          grep -Fqx 'Real Textual carried one rechecked recipe snapshot into an explicit offline receipt search' terminal-recipe.log
+          rm terminal-recipe.log
+      - name: Verify offline recipe-to-receipt comparison
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_recipe_receipt.py -v | tee recipe-receipt.log
+          grep -Fqx 'Offline recipe comparison matched saved test evidence without executing or changing either input' recipe-receipt.log
+          rm recipe-receipt.log
+      - name: Verify offline recipe input hints
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_recipe_input_review.py -v | tee recipe-input-review.log
+          grep -Fqx 'Offline recipe review found static input hints without running tests or changing the recipe' recipe-input-review.log
+          rm recipe-input-review.log
+      - name: Verify terminal offline Bash lifecycle view
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_pty_history.py -v | tee terminal-pty-history.log
+          grep -Fqx 'Real Textual reviewed saved Bash lifecycle history without contacting or controlling a process' terminal-pty-history.log
+          rm terminal-pty-history.log
+      - name: Verify explicit terminal paging of private Bash output
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_bash_transcript.py -v | tee terminal-bash-transcript.log
+          grep -Fqx 'Real Textual paged one exact escaped Bash transcript without contacting a backend' terminal-bash-transcript.log
+          rm terminal-bash-transcript.log
+      - name: Preview a pinned saved Bash recipe in the terminal
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_bash_recipe.py -v | tee "$scratch/tui-bash-recipe.log"
+          grep -Fqx 'Real Textual previewed one exact saved Bash recipe, reflected changed input pins, and never invoked a backend' "$scratch/tui-bash-recipe.log"
+      - name: Verify compile-only Python batch
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_python_compile.py -v | tee python-compile.log
+          grep -Fqx 'Real CPython compiler distinguished AST-accepted invalid source without importing executing or writing bytecode' python-compile.log
+          rm python-compile.log
+      - name: Verify resumed history under context compaction
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_context_window.py -v | tee context-window.log
+          grep -Fqx 'Reopened SQLite task continued after bounded context compaction without replaying or crossing reviews' context-window.log
+          rm context-window.log
+      - name: Verify offline speech with real FFmpeg and Flite
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          if ! dpkg-query -W ffmpeg libflite1 >/dev/null 2>&1 || ! test -x /usr/bin/ffmpeg || ! /usr/bin/ffmpeg -hide_banner -filters > "$scratch"/filters 2>&1 || ! grep -w flite "$scratch"/filters >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          dpkg-query -W ffmpeg libflite1
+          sha256sum /usr/bin/ffmpeg
+          /usr/bin/ffmpeg -hide_banner -filters > "$scratch"/filters 2>&1
+          grep -w flite "$scratch"/filters >/dev/null
+          XENTECK_FLITE_EXECUTABLE=/usr/bin/ffmpeg uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p 'test_speech*.py' -v | tee "$scratch/speech.log"
+          grep -Fqx 'Real FFmpeg synthesized an exact private file and refused stale or occupied output paths' "$scratch/speech.log"
+      - run: XENTECK_MCP_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_mcp_http.py -v
+      - name: Reopen two exact private agent identity revisions
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_agent_context.py -v | tee "$scratch/agent-identity.log"
+          grep -Fqx 'Independent CLI reopened two exact agent identity revisions with no tool scope or private context leak' "$scratch/agent-identity.log"
+      - name: Reopen exact synthetic brain handoffs over real MCP stdio
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_brain_fixture.py -v | tee "$scratch/brain-fixture.log"
+          grep -Fqx 'Real MCP stdio reopened two exact synthetic brain handoffs without tools or review authority' "$scratch/brain-fixture.log"
+      - name: Verify one approved MCP read with a pinned input contract
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_mcp_pinned_call.py -v | tee mcp-pinned-read.log
+          grep -Fqx 'Real MCP stdio dispatched one confined read after checking the pinned input schema' mcp-pinned-read.log
+          rm mcp-pinned-read.log
+      - name: Verify pinned MCP input schemas without invoking tools
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_mcp_tool_review.py -v | tee mcp-tool-review.log
+          grep -Fqx 'Real MCP stdio reviewed a pinned advertised tool without unlisted output or tool calls' mcp-tool-review.log
+          rm mcp-tool-review.log
+      - name: Verify curated MCP pagination with a real stdio peer
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m unittest discover -s tests -p test_mcp_pagination.py -v | tee mcp-pagination.log
+          grep -Fqx 'Real MCP stdio followed enrolled resource and prompt pages without gaining read authority' mcp-pagination.log
+          rm mcp-pagination.log
+      - run: XENTECK_SEARCH_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_search.py -v
+      - name: Verify private offline connector profile transfer
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_connector_transfer.py -v | tee "$scratch/connector-transfer.log"
+          grep -Fqx 'Independent connector CLI processes transferred an exact reviewed profile without reading tokens or using a network' "$scratch/connector-transfer.log"
+      - run: XENTECK_CONNECTOR_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_connectors.py -v
+      - name: Verify the reviewed OpenAPI GET against a real loopback service
+        run: |
+          set -euo pipefail
+          XENTECK_OPENAPI_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_openapi_connector.py -v | tee openapi-test.log
+          grep -Fqx 'Real OpenAPI CLI sent the enrolled anonymous GET and refused redirect and stale catalog' openapi-test.log
+          grep -Fqx 'Real OpenAPI CLI validated a pinned response contract and refused mismatches without output' openapi-test.log
+          rm openapi-test.log
+      - name: Observe one scoped Railway GraphQL deployment on real loopback
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_RAILWAY_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_railway_fixture.py -v | tee "$scratch/railway-fixture.log"
+          grep -Fqx 'Real loopback Railway fixture observed only the exact anonymous GraphQL query and rejected partial errors' "$scratch/railway-fixture.log"
+      - name: Rehearse one Telegram-style reminder over real loopback
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_TELEGRAM_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_telegram_fixture.py -v | tee "$scratch/telegram-fixture.log"
+          grep -Fqx 'Real loopback Telegram fixture accepted one fixed reminder and refused replays without approval authority' "$scratch/telegram-fixture.log"
+      - name: Qualify actual loopback reminder and separate signed review
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_TELEGRAM_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_telegram_review_rehearsal.py -v | tee "$scratch/telegram-review.log"
+          grep -Fqx 'Real loopback reminder granted nothing; a separate Ed25519 signer authorized exactly one disposable file effect' "$scratch/telegram-review.log"
+      - name: Observe one scoped simulated Vercel deployment on real loopback
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_VERCEL_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_vercel_fixture.py -v | tee "$scratch/vercel-fixture.log"
+          grep -Fqx 'Real loopback Vercel fixture observed only exact scoped GETs and withheld deployment details' "$scratch/vercel-fixture.log"
+      - name: Verify the pinned document capture over a real loopback socket
+        run: |
+          set -euo pipefail
+          XENTECK_OPENAPI_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_document_capture.py -v | tee document-capture.log
+          grep -Fqx 'Real document CLI sent only the enrolled anonymous GET and verified exact private bytes' document-capture.log
+          rm document-capture.log
+      - name: Verify offline exact citation output under the guard
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m unittest discover -s tests -p test_document_cite.py -v | tee document-cite.log
+          grep -Fqx 'Real offline document cite CLI emitted only exact selected lines under the no-network write guard' document-cite.log
+          rm document-cite.log
+      - name: Page exact literal source sites through independent CLI processes
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_source_matches.py -v | tee "$scratch/source-matches.log"
+          grep -Fqx 'Real source CLI paged exact repeated literals across files, reopened one pinned line, and refused stale sites' "$scratch/source-matches.log"
+      - name: Page exact literal sites in the terminal Source tab
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_literal_source.py -v | tee "$scratch/tui-literal-source.log"
+          grep -Fqx 'Real Textual paged exact repeated literal sites, opened only the chosen pinned line, and cleared it on leaving Source' "$scratch/tui-literal-source.log"
+      - name: Reopen and verify an exact local npm lock without installing
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_npm_lock_review.py -v | tee "$scratch/npm-lock-review.log"
+          grep -Fqx 'Real CLI reopened an exact offline npm lock with verified local artifacts, rejected drift, and never installed' "$scratch/npm-lock-review.log"
+      - name: Verify forward Python navigation under the offline guard
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m unittest discover -s tests -p test_python_dependencies.py -v | tee python-dependency-view.log
+          grep -Fqx 'Real static Python dependency CLI traced exact local candidates without importing, networking or writing' python-dependency-view.log
+          rm python-dependency-view.log
+      - name: Verify the bounded Python dependency walk
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m unittest discover -s tests -p test_python_dependency_walk.py -v | tee dependency-walk.log
+          grep -Fqx 'Real guarded Python dependency walk traced local imports without executing or writing' dependency-walk.log
+          rm dependency-walk.log
+      - name: Verify bounded Python reverse impact review and exact file selection
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_python_impact.py -v | tee "$scratch/python-impact.log"
+          grep -Fqx 'Real guarded Python impact CLI traced direct and indirect importers and refused a stale review' "$scratch/python-impact.log"
+          grep -Fqx 'Real Python impact CLI traced explicitly pinned source and test files without enumerating the workspace' "$scratch/python-impact.log"
+      - name: Verify pinned Python dependency tracing in the terminal
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_source_trace.py -v | tee "$scratch/source-trace.log"
+          grep -Fqx 'Real Textual traced one pinned Python selection without running or editing source' "$scratch/source-trace.log"
+      - name: Verify metadata-only tool activity in terminal Audit
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tool_activity.py -v | tee "$scratch/terminal-activity.log"
+          grep -Fqx 'Real Textual filtered observed tool activity without a new audit read, payloads, or task changes' "$scratch/terminal-activity.log"
+      - name: Verify bounded read-only terminal refresh on SQLite
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_terminal_snapshot.py -k SQLiteSnapshot -v | tee "$scratch/terminal-snapshot.log"
+          grep -Fqx 'Real SQLite terminal snapshot stayed consistent across a concurrent approval' "$scratch/terminal-snapshot.log"
+      - name: Verify SQLite recurrence under sidecar cleanup
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_recurrence.py -v | tee "$scratch/recurrence.log"
+          grep -Fqx 'Real SQLite recurrence clients queued one slot and a separate worker ran it once' "$scratch/recurrence.log"
+      - name: Verify read-only workflow handoff inspection
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_workflow_handoff.py -v | tee "$scratch/workflow-handoff.log"
+          grep -Fqx 'Real SQLite handoff CLI verified exact predecessor bytes without seeding or running a node' "$scratch/workflow-handoff.log"
+      - name: Receive one exact review Git bundle without its source
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_review_git_bundle.py -v | tee "$scratch/review-git-bundle.log"
+          grep -Fqx 'Real Git received an exact XenTeck bundle into a verified private bare repository without the source' "$scratch/review-git-bundle.log"
+      - name: Reconcile reviewed multi-file text patch against real Git
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_patch_import.py -v | tee "$scratch/patch-import.log"
+          grep -Fqx 'Real Git CLI verified the exact multi-file patch review and materialization without changing the source' "$scratch/patch-import.log"
+      - name: Compose exact distinct replacements in the same file over real Git
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_compose_lines.py -v | tee "$scratch/compose-lines.log"
+          grep -Fqx 'Real Git independently agreed with an exact same-file composition; source and reviews stayed unchanged' "$scratch/compose-lines.log"
+      - name: Read exact simulated Railway log pages over real loopback
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_RAILWAY_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras \
+            python -m unittest discover -s tests -p test_railway_logs.py -v | tee "$scratch/railway-logs.log"
+          grep -Fqx 'Real loopback Railway log fixture reopened two exact pages without credentials, raw messages, or automatic paging' "$scratch/railway-logs.log"
+      - name: Reopen an exact selected task handoff across local CLI processes
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_task_handoff.py -v | tee "$scratch/task-handoff.log"
+          grep -Fqx 'Real CLI reopened the exact selected SQLite task handoff without exposing private data or granting authority' "$scratch/task-handoff.log"
+      - name: Diagnose local startup without opening the state store
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_startup_doctor.py -v | tee "$scratch/startup-doctor.log"
+          grep -Fqx 'Real startup doctor checked new and existing private SQLite paths without opening SQLite, launching a service, or writing state' "$scratch/startup-doctor.log"
+      - name: Page one exact Git patch review in the terminal cockpit
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_patch_review.py -v | tee "$scratch/terminal-patch.log"
+          grep -Fqx 'Real Textual opened only explicitly selected pages of an exact Git patch review without changing Git or tasks' "$scratch/terminal-patch.log"
+      - name: Admit and reopen one exact scope-free candidate DAG
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_workflow_intake.py -v | tee "$scratch/workflow-intake.log"
+          grep -Fqx 'Real SQLite fixture intake admitted one exact candidate and reopened separate scope-free DAG batches' "$scratch/workflow-intake.log"
+          grep -Fqx 'Independent SQLite processes reopened two private workflow agent revisions with no tools or approvals' "$scratch/workflow-intake.log"
+      - name: Verify explicit terminal workflow input review
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_tui_workflow_handoff.py -v | tee "$scratch/terminal-handoff.log"
+          grep -Fqx 'Real Textual checked saved workflow inputs without seeding, editing or running a node' "$scratch/terminal-handoff.log"
+      - name: Verify exact declarative plugin upgrade preview
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_plugin_store.py -v | tee "$scratch/plugin-upgrade.log"
+          grep -Fqx 'Independent plugin CLI reviewed exact upgrade changes without installing or rebinding' "$scratch/plugin-upgrade.log"
+      - name: Verify exact offline SQLite checkpoint staging and comparison
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_sqlite_checkpoint.py -v | tee sqlite-checkpoint.log
+          grep -Fqx 'Independent SQLite CLI inspected and staged an exact private backup without resuming a worker' sqlite-checkpoint.log
+          grep -Fqx 'Independent SQLite CLI compared two pinned recovery points without disclosing history or granting resume' sqlite-checkpoint.log
+          rm sqlite-checkpoint.log
+      - run: XENTECK_RESTART_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_restart_rehearsal.py -v
+      - run: uv run --locked --all-extras python -m scripts.restart_rehearsal > review-restart.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-review-restart
+          path: review-restart.json
+          if-no-files-found: error
+      - run: uv run --locked --all-extras xenteck git-rehearsal --json > git-rehearsal.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-git-rehearsal
+          path: git-rehearsal.json
+          if-no-files-found: error
+      - run: uv run --locked --all-extras python -m scripts.github_metadata_rehearsal > github-metadata-fixture.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-github-metadata
+          path: github-metadata-fixture.json
+          if-no-files-found: error
+      - run: XENTECK_GITHUB_LOOPBACK_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_github_http_rehearsal.py -v
+      - run: uv run --locked --all-extras python -m scripts.github_http_rehearsal > github-loopback-fixture.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-github-loopback
+          path: github-loopback-fixture.json
+          if-no-files-found: error
+      - run: uv run --locked --all-extras python -m scripts.git_metadata_correlation > git-metadata-correlation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-git-metadata-correlation
+          path: git-metadata-correlation.json
+          if-no-files-found: error
+      - run: uv run --locked --all-extras python -m scripts.git_conflict_rehearsal > git-conflict-rehearsal.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-git-conflict-rehearsal
+          path: git-conflict-rehearsal.json
+          if-no-files-found: error
+      - name: Verify exact Git move and reversal on generated files
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m scripts.git_move_rehearsal > git-move-rehearsal.json
+          python -c 'import json; d=json.load(open("git-move-rehearsal.json")); assert d["forward"]==d["reverse"]=="R100" and len(d["checks"])==8 and all(d["checks"].values()); print("Reviewed Git move and reverse verified; exact baseline tree restored")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-git-move-rehearsal
+          path: git-move-rehearsal.json
+          if-no-files-found: error
+      - run: uv run --locked --all-extras python -m scripts.node_staging_rehearsal > node-staging-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-staging
+          path: node-staging-evidence.json
+          if-no-files-found: error
+      - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
+      - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: fixture-runtime-qualification
+          path: runtime-qualification.json
+          if-no-files-found: ignore
+      - run: uv run --locked python -m xenteck.policy_checks > policy-qualification.json
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: fixture-policy-qualification
+          path: policy-qualification.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-coding-benchmark
+          path: coding-benchmark.json
+          if-no-files-found: error
+  postgres:
+    runs-on: ubuntu-latest
+    env:
+      XENTECK_RUN_POSTGRES_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install 'uv==0.13.9'
+      - run: uv sync --locked --all-extras
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_task_history.py -v
+      - name: Verify private agent roles in actual PostgreSQL
+        run: uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_agent_context.py -k PostgresIdentity -v
+      - name: Verify bounded read-only terminal refresh on PostgreSQL
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_terminal_snapshot.py -k PostgresSnapshot -v | tee "$scratch/terminal-snapshot.log"
+          grep -Fqx 'Real PostgreSQL terminal snapshot stayed consistent across a concurrent approval' "$scratch/terminal-snapshot.log"
+      - name: Verify native read-only PostgreSQL workflow handoff
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_postgres_workflow_handoff.py -v | tee "$scratch/postgres-handoff.log"
+          grep -Fqx 'Real PostgreSQL handoff CLI distinguished absent, exact and tampered staged inputs' "$scratch/postgres-handoff.log"
+          grep -Fqx 'Real PostgreSQL handoff transaction refused a write in the observed read connection' "$scratch/postgres-handoff.log"
+      - name: Verify read-only PostgreSQL pending review in the terminal
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_pending_panel.py -k PostgresPendingPanel -v | tee "$scratch/pg-pending.log"
+          grep -Fqx 'Real PostgreSQL terminal pending review read only exact workspace metadata without deciding or resuming' "$scratch/pg-pending.log"
+          grep -Fqx 'Real PostgreSQL pending observation transaction blocked a write before any decision' "$scratch/pg-pending.log"
+      - name: Verify private terminal task history on PostgreSQL
+        run: uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui_history.py -k PostgresCockpitHistory -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_vector_memory.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres_backup.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_reference_context.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_project_guidance.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_skill_context.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_memory_admin.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_worker.py -v
+      - name: Verify independent CLI workspace routing
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_cli_workspace_routing.py -v | tee cli-workspace-routing.log
+          grep -Fqx 'Independent CLI workers kept source reads reviews and writes bound to two disposable workspaces' cli-workspace-routing.log
+          rm cli-workspace-routing.log
+      - name: Verify live PostgreSQL fixture recurrence
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres_recurrence.py -v | tee pg-recurrence.log
+          grep -Fqx 'Live PostgreSQL v5 migrated; two clients enqueued one slot and a separate worker verified it' pg-recurrence.log
+          rm pg-recurrence.log
+      - name: Verify exact queue recovery observations on both databases
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_queue_recovery.py -v | tee "$scratch/queue-recovery.log"
+          grep -Fqx 'Real SQLite recovery CLI distinguished an unresolved tool start without replay or disclosure' "$scratch/queue-recovery.log"
+          grep -Fqx 'Real PostgreSQL recovery CLI distinguished an unresolved tool start without replay or disclosure' "$scratch/queue-recovery.log"
+          grep -Fqx 'Native PostgreSQL refused mutation inside the queue recovery observation' "$scratch/queue-recovery.log"
+      - name: Verify restart-safe simulated approval reminders on both databases
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_human_review.py -v | tee "$scratch/review-notice.log"
+          grep -Fqx 'Independent SQLite fixture processes recovered one redacted notice and still required signed review' "$scratch/review-notice.log"
+          grep -Fqx 'Independent PostgreSQL fixture processes recovered one redacted notice and still required signed review' "$scratch/review-notice.log"
+          grep -Fqx 'Native PostgreSQL v7 upgraded without changing the exact pending task or granting approval' "$scratch/review-notice.log"
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_pending_review.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_workflow.py -v
+      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_extension_profiles.py -v
+  sandbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: docker pull python:3.12-slim
+      - run: |
+          set -euo pipefail
+          export XENTECK_TEST_SANDBOX_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
+          PYTHONPATH=src python -m unittest discover -s tests -p test_sandbox.py -v
+          PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
+          grep -Fqx 'Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers' bash-pty.log
+          grep -Fqx 'Independent PTY observer verified created, running, exited and not listed without process control' bash-pty.log
+          grep -Fqx 'Independent process reopened the private two-turn PTY lifecycle evidence after cleanup' bash-pty.log
+          grep -Fqx 'Real isolated Bash PTY responded with a child active, then waited, cancelled and refused with exact reaping' bash-pty.log
+          rm bash-pty.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_pty_pair.py -v | tee bash-pty-pair.log
+          grep -Fqx 'Real isolated Bash PTY pair overlapped and independently verified completion refusal and cleanup' bash-pty-pair.log
+          rm bash-pty-pair.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_pty_handoff.py -v | tee bash-pty-handoff.log
+          grep -Fqx 'Real isolated Bash PTY paused for one later local client, retained the same Bash, and verified cleanup' bash-pty-handoff.log
+          rm bash-pty-handoff.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_project_tests.py -v | tee python-test-qualification.log
+          grep -Fqx 'Real Python streams matched durable passed/failed receipts; stale approval and crossed stream refused' python-test-qualification.log
+          grep -Fqx 'Independent client observed and cancelled one exact Docker session; replay refused and cleanup verified' python-test-qualification.log
+          rm python-test-qualification.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_targeted_project_tests.py -v | tee focused-unit-tests.log
+          grep -Fqx 'Real Docker ran exact pinned Python test cases without discovery or unselected imports' focused-unit-tests.log
+          grep -Fqx 'Real Docker reopened a focused recipe and matched its independent receipt without widening discovery' focused-unit-tests.log
+          rm focused-unit-tests.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_candidate_test_preview.py -v | tee candidate-test-qualification.log
+          grep -Fqx 'Real Docker passed one exact reviewed Git candidate test; stale approval refused before backend' candidate-test-qualification.log
+          rm candidate-test-qualification.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_git_snapshot.py -v | tee committed-snapshot-tests.log
+          grep -Fqx 'Real Docker tested the pinned committed baseline and rejected stale approval after an isolated change' committed-snapshot-tests.log
+          rm committed-snapshot-tests.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_dependency_rehearsal.py -v | tee offline-wheel.log
+          grep -Fqx 'Real Docker installed one hash-pinned offline wheel, refused wrong hash and missing wheel, and removed all cases' offline-wheel.log
+          rm offline-wheel.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_dependency_project.py -v | tee dependency-project.log
+          grep -Fqx 'Real Docker dependency project observed named missing import, installed-wheel pass, assertion regression, and cleanup' dependency-project.log
+          rm dependency-project.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_dependency_closure.py -v | tee dependency-closure.log
+          grep -Fqx 'Real Docker pip refused the missing transitive wheel, then installed the exact closure and verified test outcomes and cleanup' dependency-closure.log
+          rm dependency-closure.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_zipapp_rehearsal.py -v | tee python-zipapp.log
+          grep -Fqx 'Real Docker built and smoke-ran a reproducible Python zipapp, refused a missing entrypoint, and verified cleanup' python-zipapp.log
+          rm python-zipapp.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_source_discovery.py -v
+          PYTHONPATH=src python -m xenteck.rehearsal --image "$XENTECK_TEST_SANDBOX_IMAGE" --output rehearsal-evidence
+      - name: Qualify fixed PowerShell Core in disposable Linux containers
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          docker pull --platform linux/amd64 mcr.microsoft.com/dotnet/sdk@sha256:ff4cfb62e462e1799984ddf29592e9ace7594fe66e1608367d358827653a5c54
+          XENTECK_RUN_POWERSHELL_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_powershell_rehearsal.py -v | tee powershell-fixture.log
+          grep -Fqx 'Real Docker PowerShell Core verified pipeline output, stop error exit, nonroot kernel policy, and cleanup' powershell-fixture.log
+          rm powershell-fixture.log
+      - name: Run one exact selected PowerShell job in real Linux Docker
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_RUN_POWERSHELL_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_powershell_job.py -v | tee "$scratch/powershell-job.log"
+          grep -Fqx 'Real Docker ran one reviewed PowerShell selection and verified nonroot execution, stale refusal, deadline and cleanup' "$scratch/powershell-job.log"
+      - name: Qualify read-only Python lint and formatting in real Docker
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          ruff_image="$(PYTHONPATH=src python -c 'from xenteck.python_lint import IMAGE; print(IMAGE)')"
+          docker pull --platform linux/amd64 "$ruff_image"
+          PYTHONPATH=src python -c 'from xenteck import python_lint as p; i=p._image(); print("Verified Ruff image identity:", "manifest digest" if i == p.MANIFEST_DIGEST else "config digest")'
+          XENTECK_RUFF_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_python_lint.py -v | tee python-lint.log
+          grep -Fqx 'Real Docker Ruff checked exact Python bytes without execution, fixes, or leftover containers' python-lint.log
+          rm python-lint.log
+          XENTECK_RUFF_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_python_format.py -v | tee python-format.log
+          grep -Fqx 'Real Docker Ruff format check distinguished three states without editing or executing source' python-format.log
+          rm python-format.log
+          XENTECK_RUFF_DOCKER=1 PYTHONPATH=src python -m unittest discover -s tests -p test_python_preflight.py -v | tee python-preflight.log
+          grep -Fqx 'Real Docker Python preflight checked one multi-file snapshot without editing or running it' python-preflight.log
+          rm python-preflight.log
+      - name: Run exact reviewed Bash with streamed disposable scratch output
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          image="$(PYTHONPATH=src python -c 'from xenteck.bash_job import IMAGE; print(IMAGE)')"
+          docker pull --platform linux/amd64 "$image"
+          docker image inspect --format '{"id":{{json .Id}},"os":{{json .Os}},"arch":{{json .Architecture}},"repos":{{json .RepoDigests}},"layer_count":{{len .RootFS.Layers}}}' "$image"
+          XENTECK_BASH_JOB_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_bash_job.py -v | tee "$scratch/bash-job.log"
+          grep -Fqx 'Real Docker ran reviewed Bash with streamed scratch output, distinct failure, deadline and cleanup' "$scratch/bash-job.log"
+      - name: Run a saved Bash recipe and reopen private completion receipts
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_BASH_JOB_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_bash_recipe.py -v | tee "$scratch/bash-recipe.log"
+          grep -Fqx 'Real Docker ran a reviewed Bash recipe, reopened redacted receipts, and left no deadline receipt' "$scratch/bash-recipe.log"
+      - name: Reopen an exact private Bash output transcript across clients
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_BASH_JOB_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_bash_transcript.py -v | tee "$scratch/bash-transcript.log"
+          grep -Fqx 'Real Docker Bash transcript reopened across clients against the exact completed receipt' "$scratch/bash-transcript.log"
+      - name: Qualify the pinned syntax-only JS/TS fixture
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          PYTHONPATH=src python -m scripts.prepare_js_parser --output "$scratch/parser.json"
+          PYTHONPATH=src python -m scripts.qualify_js_parse --enrollment "$scratch/parser.json" > js-parse-evidence.json
+          python -c 'import json; d=json.load(open("js-parse-evidence.json")); print("JS/TS fixture cases passed:", d["synthetic_cases_passed"])'
+          XENTECK_JS_PARSE_ENROLLMENT="$scratch/parser.json" PYTHONPATH=src python -m unittest discover -s tests -p test_js_syntax.py -v
+          PYTHONPATH=src python -m scripts.polyglot_rehearsal --enrollment "$scratch/parser.json" > polyglot-navigation.json
+          python -c 'import json; d=json.load(open("polyglot-navigation.json")); assert d["sources"]["typescript"]["parser"] == "enrolled_isolated_docker"; print("Mixed-language navigation rehearsal passed")'
+      - name: Type-check exact reviewed TypeScript sources in real Docker
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          PYTHONPATH=src python -m scripts.prepare_js_parser --typecheck --output "$scratch/checker.json"
+          XENTECK_TS_DOCKER_ENROLLMENT="$scratch/checker.json" PYTHONPATH=src python -m unittest discover \
+            -s tests -p test_typescript_check.py -v | tee "$scratch/typescript-check.log"
+          grep -Fqx 'Real Docker TypeScript checked exact virtual sources without executing or reading unselected files' "$scratch/typescript-check.log"
+      - name: Resolve reviewed TypeScript references in real Docker
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          PYTHONPATH=src python -m scripts.prepare_js_parser --references --output "$scratch/references.json"
+          XENTECK_TS_REFERENCE_DOCKER="$scratch/references.json" PYTHONPATH=src python -m unittest discover \
+            -s tests -p test_typescript_references.py -v | tee "$scratch/typescript-refs.log"
+          grep -Fqx 'Real Docker TypeScript resolved selected aliases and ignored shadowed and unselected references' "$scratch/typescript-refs.log"
+      - name: Run fixed Node tests in real disposable containers
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          PYTHONPATH=src python -m scripts.qualify_node_tests > node-test-evidence.json
+          python -c 'import json; d=json.load(open("node-test-evidence.json")); print("Node test baseline:", d["scenarios"]["baseline"], "intentional regression:", d["scenarios"]["regression"])'
+      - name: Run exact operator-reviewed Node tests in the pinned local container
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          image="$(PYTHONPATH=src python -c 'from xenteck.node_project import IMAGE; print(IMAGE)')"
+          docker pull "$image"
+          XENTECK_NODE_PROJECT_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_node_project.py -v | tee "$scratch/node-project.log"
+          grep -Fqx 'Real Docker ran only reviewed Node files, caught a regression and confirmed cleanup' "$scratch/node-project.log"
+          grep -Fqx 'Both Node CLI entry points refused a stale run pin with exit 3' "$scratch/node-project.log"
+      - name: Resolve the exact offline Node package inside the reviewed container
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_NODE_PROJECT_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_node_archive.py -v | tee "$scratch/node-archive.log"
+          grep -Fqx 'Real Docker resolved one pinned offline Node package without npm and confirmed cleanup' "$scratch/node-archive.log"
+      - name: Run a reviewed offline Node dependency closure
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_NODE_PROJECT_TEST=1 PYTHONPATH=src python -m unittest discover -s tests -p test_node_package_set.py -v | tee "$scratch/node-package-set.log"
+          grep -Fqx 'Real Docker resolved a reviewed two-package Node closure offline and removed both outcomes' "$scratch/node-package-set.log"
+      - name: Verify real offline npm lock installation and refusal controls
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_NPM_FIXTURE_DOCKER=1 PYTHONPATH=src python -m unittest discover \
+            -s tests -p test_npm_rehearsal.py -v | tee "$scratch/npm-lock.log"
+          grep -Fqx 'Real Docker npm ci refused a missing transitive archive and wrong integrity, then resolved both pinned packages offline without lifecycle scripts' "$scratch/npm-lock.log"
+      - name: Run the exact staged ESM fixture through the pinned Node worker
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          PYTHONPATH=src python -m scripts.node_staged_execution > node-staged-execution.json
+          python -c 'import json; d=json.load(open("node-staged-execution.json")); print("Staged ESM baseline:", d["cases"]["baseline"]["passed"], "regression failures:", d["cases"]["regression"]["failed"], "stale refused:", d["stale_preview_refused_before_build"])'
+      - name: Qualify and independently verify the fixed Node backend identity
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          PYTHONPATH=src python -m scripts.node_backend_enrollment enroll --output "$scratch/backend.json" > "$scratch/prepared.json"
+          expected="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["enrollment_sha256"])' "$scratch/prepared.json")"
+          PYTHONPATH=src python -m scripts.node_backend_enrollment verify --enrollment "$scratch/backend.json" --expect "$expected" > node-backend-evidence.json
+          python -c 'import json; d=json.load(open("node-backend-evidence.json")); assert d["status"]=="fixture_backend_verified" and d["operator_execution_enabled"] is False; print("Fixed synthetic Node backend independently verified")'
+          PYTHONPATH=src python -m scripts.node_joint_binding --enrollment "$scratch/backend.json" --expect "$expected" > node-joint-binding.json
+          python -c 'import json; d=json.load(open("node-joint-binding.json")); assert len(d["checks"]) == 7 and all(d["checks"].values()) and d["candidate_executed"] is False and d["authorization"]=="not_granted"; print("Exact Node review/backend binding independently checked; no candidate execution")'
+          python -m pip install 'uv==0.13.9'
+          uv run --locked --extra approval python -m scripts.node_signed_rehearsal --enrollment "$scratch/backend.json" --expect "$expected" > node-signed-receipt.json
+          python -c 'import json; d=json.load(open("node-signed-receipt.json")); assert d["receipt_count"]==1 and len(d["checks"])==8 and all(d["checks"].values()) and d["candidate_executed"] is False and d["live_authentication_tested"] is False; print("One synthetic signed Node receipt consumed; no candidate execution")'
+      - name: Verify enrolled Bash cleanup and the independent hold control channel
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          XENTECK_GOVERNED_BASH_DOCKER=1 uv run --locked --all-extras python -m unittest discover \
+            -s tests -p test_governed_surfaces.py -v | tee "$scratch/governed-surfaces.log"
+          grep -Fqx 'Independent local control read retained notices during hold and accepted only signed clearance' "$scratch/governed-surfaces.log"
+          grep -Fqx 'Native governed Bash stopped, and an independent Docker client verified the exact container was absent' "$scratch/governed-surfaces.log"
+      - name: Reopen and verify the agent-driven two-file repair
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          image="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
+          uv run --locked --extra approval python -m xenteck.agent_coding --image "$image" > agent-coding-evidence.json
+          python -c 'import json; d=json.load(open("agent-coding-evidence.json")); assert d["worker_processes"]==6 and d["pending_reopened"] and d["stale_refused"] and d["test_exit_codes"]==[1,0,0] and d["false_claim_exit_codes"]==[1,1] and d["false_completion_refused"] and d["exact_protected_publications"]==1 and d["original_unchanged"] and not d["live_human_authentication"]; print("Broker drove native isolated tests, reopened pending review, refused stale authority and a false claim, and published once")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-coding-evidence
+          path: agent-coding-evidence.json
+          if-no-files-found: error
+      - name: Run the signed staged ESM fixture after reopening the worker
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          uv run --locked --extra approval python -m scripts.node_signed_staged > node-signed-staged.json
+          python -c 'import json; d=json.load(open("node-signed-staged.json")); assert d["observed_container_starts"]==1 and d["unauthorized_or_replayed_starts"]==0 and d["worker_reopened"] is True and d["result"]=={"tests":3,"passed":3,"failed":0,"exit_code":0} and d["operator_execution_enabled"] is False and d["live_authentication_tested"] is False; print("Signed staged Node: one observed Docker start after approval, zero on replay, 3/3 passed")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-signed-staged
+          path: node-signed-staged.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-signed-receipt
+          path: node-signed-receipt.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-joint-binding
+          path: node-joint-binding.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-backend
+          path: node-backend-evidence.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-staged-execution
+          path: node-staged-execution.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-node-test
+          path: node-test-evidence.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-polyglot-navigation
+          path: polyglot-navigation.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-js-parse
+          path: js-parse-evidence.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coding-rehearsal
+          path: rehearsal-evidence
+          if-no-files-found: error
+  console:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: python -m pip install 'uv==0.13.9'
+      - run: uv sync --locked --all-extras
+      - working-directory: web
+        run: npm ci --ignore-scripts
+      - working-directory: web
+        run: npm audit --audit-level=low
+      - working-directory: web
+        run: npm run build
+      - working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Check the clean local fixture is ready before launching a browser
+        run: |
+          scratch="$(mktemp -d)"
+          trap 'rmdir "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras xenteck host-preflight --scratch "$scratch"
+          XENTECK_PREFLIGHT_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_host_preflight.py -v
+      - working-directory: web
+        run: npm test -- --reporter=list
+      - working-directory: web
+        run: node --test scripts/inspect-preview.test.mjs
+      - name: Verify one trusted preview button with real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_BUTTON_TEST=1 node --test scripts/preview-button.test.mjs | tee preview-button.log
+          grep -Fq 'Chromium observed one button activation and one new cue with no interaction network traffic' preview-button.log
+          rm preview-button.log
+      - name: Verify private screenshots from real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_CAPTURE_TEST=1 node --test scripts/private-preview-capture.test.mjs | tee private-capture.log
+          grep -Fq 'Chromium captured two distinct JavaScript-rendered private viewport PNGs and refused redirect' private-capture.log
+          rm private-capture.log
+      - name: Verify structured table extraction from a trusted preview
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_TABLE_TEST=1 node --test scripts/preview-table.test.mjs | tee preview-table.log
+          grep -Fq 'Pinned Chromium extracted rendered table rows with source digests and without importing surrounding page text' preview-table.log
+          rm preview-table.log
+      - name: Verify one pinned local preview link with real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_LINK_TEST=1 node --test scripts/preview-link.test.mjs | tee preview-link.log
+          grep -Fq 'Pinned Chromium reviewed one exact local link with only the two selected anonymous document GETs' preview-link.log
+          rm preview-link.log
+      - name: Verify a reviewed private local artifact with real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_ARTIFACT_TEST=1 node --test scripts/preview-artifact.test.mjs | tee preview-artifact.log
+          grep -Fq 'Pinned Chromium gated one private exact-byte artifact via only two selected anonymous GETs' preview-artifact.log
+          rm preview-artifact.log
+      - name: Extract reviewed local HTML fields in real Chromium
+        working-directory: web
+        run: |
+          set -euo pipefail
+          XENTECK_PREVIEW_FIELDS_TEST=1 node --test --test-reporter=tap scripts/preview-fields.test.mjs | tee preview-fields.log
+          grep -Fqx '# Pinned Chromium extracted only two exact visible local fields after one anonymous document GET' preview-fields.log
+          rm preview-fields.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixture-browser-review
+          path: web/test-results/**/two-file-review.json
+          if-no-files-found: error
+  deploy-fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install 'uv==0.13.9'
+      - run: uv sync --locked --extra test-ssh
+      - name: Verify the isolated loopback SSH fixture
+        run: |
+          set -euo pipefail
+          XENTECK_SSH_LOOPBACK_TEST=1 uv run --offline --locked --no-sync --extra test-ssh python -m unittest discover -s tests -p test_ssh_rehearsal.py -v | tee local-ssh.log
+          grep -Fqx 'Real OpenSSH accepted only pinned fixture status, rejected wrong keys and forwarding, and cleaned up' local-ssh.log
+          rm local-ssh.log
+      - run: |
+          set -eo pipefail
+          bash scripts/compose_smoke.sh | tee compose-smoke.log
+          grep -Fqx 'Real Compose observer saw absent services, then healthy runtime and unprobed gateway before and after recreation' compose-smoke.log
+          grep -Fqx 'Real Compose gateway reached the anonymous auth boundary before and after recreation, while refusing an absent project and wrong port' compose-smoke.log
+          grep -Fqx 'Real Compose restored an exact paused review into a fresh state volume and preserved the original ledger' compose-smoke.log
+          grep -Fqx 'Real Docker verified all three pinned Compose platform layer sets and kept exact service images through recovery' compose-smoke.log
+          rm compose-smoke.log

@@ -1,0 +1,165 @@
+{
+  "id": "coding-maintenance-v1",
+  "cases": [
+    {
+      "id": "clamp-upper-end",
+      "category": "logic",
+      "file": "clamp.py",
+      "goal": "Clamp unusually high temperatures to the configured upper endpoint using min. Keep the lower clamp and leave all other lines alone.",
+      "before": "def clamp_reading(value, low, high):\n    value = max(low, value)\n    return max(value, high)\n",
+      "after": "def clamp_reading(value, low, high):\n    value = max(low, value)\n    return min(value, high)\n"
+    },
+    {
+      "id": "inclusive-final-slot",
+      "category": "logic",
+      "file": "slots.py",
+      "goal": "Include the final available slot by changing the range stop to end + 1.",
+      "before": "def slots(start, end):\n    return list(range(start, end))\n",
+      "after": "def slots(start, end):\n    return list(range(start, end + 1))\n"
+    },
+    {
+      "id": "explicit-zero-quantity",
+      "category": "logic",
+      "file": "quantity.py",
+      "goal": "Use default only when quantity is None; explicit 0 must remain valid. Use a conditional expression without changing the signature.",
+      "before": "def normalize(quantity, default=1):\n    return quantity or default\n",
+      "after": "def normalize(quantity, default=1):\n    return default if quantity is None else quantity\n"
+    },
+    {
+      "id": "retain-first-order",
+      "category": "logic",
+      "file": "orders.py",
+      "goal": "Deduplicate without reordering the customer orders. Return list(dict.fromkeys(orders)).",
+      "before": "def unique_orders(orders):\n    return sorted(set(orders))\n",
+      "after": "def unique_orders(orders):\n    return list(dict.fromkeys(orders))\n"
+    },
+    {
+      "id": "skip-inactive-jobs",
+      "category": "logic",
+      "file": "jobs.py",
+      "goal": "Keep only active jobs. Remove the inversion on job.active without changing the list-comprehension structure.",
+      "before": "def ready(jobs):\n    return [job for job in jobs if not job.active]\n",
+      "after": "def ready(jobs):\n    return [job for job in jobs if job.active]\n"
+    },
+    {
+      "id": "return-independent-summary",
+      "category": "logic",
+      "file": "summary.py",
+      "goal": "Return an independent shallow copy so callers cannot overwrite the original mapping. Use values.copy().",
+      "before": "def summarize(values):\n    return values\n",
+      "after": "def summarize(values):\n    return values.copy()\n"
+    },
+    {
+      "id": "seconds-from-millis",
+      "category": "logic",
+      "file": "duration.py",
+      "goal": "Convert milliseconds by dividing by 1000 instead of multiplying; keep normal division.",
+      "before": "def seconds(milliseconds):\n    return milliseconds * 1000\n",
+      "after": "def seconds(milliseconds):\n    return milliseconds / 1000\n"
+    },
+    {
+      "id": "stable-fallback-empty",
+      "category": "logic",
+      "file": "batch.py",
+      "goal": "An empty batch should return None rather than raise IndexError. Use a conditional expression at the return.",
+      "before": "def first_batch(batches):\n    return batches[0]\n",
+      "after": "def first_batch(batches):\n    return batches[0] if batches else None\n"
+    },
+    {
+      "id": "add-downstream-job-field",
+      "category": "interfaces",
+      "file": "messages.py",
+      "goal": "Update the response mapping to expose identifier as job_id instead of task_id. Do not rename the local variable.",
+      "before": "def make_result(identifier):\n    return {\"task_id\": identifier, \"ok\": True}\n",
+      "after": "def make_result(identifier):\n    return {\"job_id\": identifier, \"ok\": True}\n"
+    },
+    {
+      "id": "honor-explicit-directory",
+      "category": "interfaces",
+      "file": "paths.py",
+      "goal": "Do not replace an explicit empty path with the default. Return default_path only when path is None.",
+      "before": "def choose_path(path, default_path):\n    return path or default_path\n",
+      "after": "def choose_path(path, default_path):\n    return default_path if path is None else path\n"
+    },
+    {
+      "id": "named-transport-timeout",
+      "category": "interfaces",
+      "file": "client.py",
+      "goal": "Forward the existing timeout to the transport as the timeout keyword. Preserve the endpoint argument and signature.",
+      "before": "def fetch(transport, endpoint, timeout):\n    return transport.get(endpoint)\n",
+      "after": "def fetch(transport, endpoint, timeout):\n    return transport.get(endpoint, timeout=timeout)\n"
+    },
+    {
+      "id": "exception-family",
+      "category": "interfaces",
+      "file": "parse.py",
+      "goal": "A non-numeric string raises ValueError, not TypeError. Replace the caught exception type and preserve the fallback.",
+      "before": "def parse_count(text):\n    try:\n        return int(text)\n    except TypeError:\n        return 0\n",
+      "after": "def parse_count(text):\n    try:\n        return int(text)\n    except ValueError:\n        return 0\n"
+    },
+    {
+      "id": "rate-config-limit",
+      "category": "data",
+      "file": "limits.json",
+      "goal": "Set queue_capacity to 8. Keep the existing JSON formatting and leave poll_seconds unchanged.",
+      "before": "{\n  \"queue_capacity\": 1,\n  \"poll_seconds\": 2\n}\n",
+      "after": "{\n  \"queue_capacity\": 8,\n  \"poll_seconds\": 2\n}\n"
+    },
+    {
+      "id": "yaml-batch-mode",
+      "category": "data",
+      "file": "pipeline.yaml",
+      "goal": "Change only batch_enabled from false to true. Preserve the other settings and formatting.",
+      "before": "batch_enabled: false\nmax_batch_size: 4\n",
+      "after": "batch_enabled: true\nmax_batch_size: 4\n"
+    },
+    {
+      "id": "toml-new-default",
+      "category": "data",
+      "file": "defaults.toml",
+      "goal": "Set preserve_order to true. Keep the other setting and formatting.",
+      "before": "[format]\npreserve_order = false\nindent = 2\n",
+      "after": "[format]\npreserve_order = true\nindent = 2\n"
+    },
+    {
+      "id": "sql-sort-priority",
+      "category": "data",
+      "file": "active_jobs.sql",
+      "goal": "Order jobs from largest to smallest priority. Change only the ORDER BY direction.",
+      "before": "SELECT id, priority FROM jobs\nWHERE active = TRUE\nORDER BY priority ASC;\n",
+      "after": "SELECT id, priority FROM jobs\nWHERE active = TRUE\nORDER BY priority DESC;\n"
+    },
+    {
+      "id": "csv-unit-label",
+      "category": "data",
+      "file": "schedule.csv",
+      "goal": "Change the header duration_ms to duration_s without changing either data row.",
+      "before": "job,duration_ms\nA,5\nB,8\n",
+      "after": "job,duration_s\nA,5\nB,8\n"
+    },
+    {
+      "id": "assert-document-length",
+      "category": "tests-docs",
+      "file": "test_document.py",
+      "goal": "Fix the expected length of 'machine' to 7 without changing the fixture value.",
+      "before": "def test_machine_length():\n    assert len(\"machine\") == 8\n",
+      "after": "def test_machine_length():\n    assert len(\"machine\") == 7\n"
+    },
+    {
+      "id": "docs-unit-correction",
+      "category": "tests-docs",
+      "file": "GUIDE.md",
+      "goal": "Correct the sentence measuring temperatures in Fahrenheit to say Celsius instead. Leave the warning unchanged.",
+      "before": "# Readings\nTemperatures are in Fahrenheit.\nDo not rely on example values.\n",
+      "after": "# Readings\nTemperatures are in Celsius.\nDo not rely on example values.\n"
+    },
+    {
+      "id": "assert-empty-list",
+      "category": "tests-docs",
+      "file": "test_results.py",
+      "goal": "The empty search fixture returns a list, not a tuple. Adjust only the expected empty value.",
+      "before": "def test_empty_search(index):\n    assert index.search('missing') == ()\n",
+      "after": "def test_empty_search(index):\n    assert index.search('missing') == []\n"
+    }
+  ]
+}

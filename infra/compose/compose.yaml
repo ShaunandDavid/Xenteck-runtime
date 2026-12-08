@@ -1,0 +1,63 @@
+services:
+  runtime:
+    labels:
+      org.xenteck.deployment: local-compose
+    image: xenteck-runtime:local
+    build:
+      context: ../..
+      dockerfile: infra/compose/Dockerfile
+    volumes:
+      - control-state:/var/lib/xenteck/state
+      - workspace:/var/lib/xenteck/workspace
+      - workflows:/var/lib/xenteck/workflows
+      - type: bind
+        source: ${XENTECK_TOKEN_FILE:?Create a private token file and set XENTECK_TOKEN_FILE}
+        target: /run/xenteck-secrets/operator-token
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:mode=1777"]
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    networks: [isolated]
+    healthcheck:
+      test: ["CMD","python","/opt/xenteck/container_app.py","--health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  console-gateway:
+    labels:
+      org.xenteck.deployment: local-compose
+    image: docker.io/library/nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    entrypoint: ["/usr/sbin/nginx","-g","daemon off;"]
+    user: "101:101"
+    depends_on:
+      runtime:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${XENTECK_PORT:-8765}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - type: bind
+        source: ./nginx.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+    networks: [host-gateway, isolated]
+
+networks:
+  host-gateway: {}
+  isolated:
+    internal: true
+
+volumes:
+  control-state:
+  workspace:
+  workflows:

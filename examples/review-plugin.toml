@@ -1,0 +1,13 @@
+[plugin]
+schema = 1
+catalog_api = 1
+name = "patch-review"
+revision = 1
+
+[skills.read_review]
+hint = "Inspect the available evidence and state which files support the answer."
+requires = ["files:read"]
+
+[notices.workflow_done]
+state = "COMPLETE"
+message = "A node reached completion; review its artifact separately."
