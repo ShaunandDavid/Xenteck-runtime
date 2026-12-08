@@ -17,7 +17,7 @@ from .ledger import Conflict
 _CONTROL = re.compile(r"[a-f0-9]{32}", re.ASCII)
 _RECOVERY_EVIDENCE = re.compile(r"[a-f0-9]{32}:[a-f0-9]{64}", re.ASCII)
 _TRIGGERS = frozenset({"threshold_reached", "required_unanimity_failed"})
-_LANES = frozenset({"worker", "tool", "queue", "workflow", "schedule"})
+_LANES = frozenset({"worker", "tool", "queue", "workflow", "schedule", "terminal", "connector"})
 _BLOCKING = ("active", "stop_requested", "unverified")
 
 

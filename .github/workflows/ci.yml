@@ -896,6 +896,16 @@ jobs:
           python -m pip install 'uv==0.13.9'
           uv run --locked --extra approval python -m scripts.node_signed_rehearsal --enrollment "$scratch/backend.json" --expect "$expected" > node-signed-receipt.json
           python -c 'import json; d=json.load(open("node-signed-receipt.json")); assert d["receipt_count"]==1 and len(d["checks"])==8 and all(d["checks"].values()) and d["candidate_executed"] is False and d["live_authentication_tested"] is False; print("One synthetic signed Node receipt consumed; no candidate execution")'
+      - name: Verify enrolled Bash cleanup and the independent hold control channel
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          XENTECK_GOVERNED_BASH_DOCKER=1 uv run --locked --all-extras python -m unittest discover \
+            -s tests -p test_governed_surfaces.py -v | tee "$scratch/governed-surfaces.log"
+          grep -Fqx 'Independent local control read retained notices during hold and accepted only signed clearance' "$scratch/governed-surfaces.log"
+          grep -Fqx 'Native governed Bash stopped, and an independent Docker client verified the exact container was absent' "$scratch/governed-surfaces.log"
       - name: Reopen and verify the agent-driven two-file repair
         timeout-minutes: 5
         run: |

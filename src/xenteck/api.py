@@ -370,6 +370,8 @@ def main():
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true")
     cli.add_argument("--workspace", required=True)
+    from .governed_surface import add_options, selected_gate
+    add_options(cli)
     cli.add_argument("--port", type=int, default=8765)
     cli.add_argument("--console-dir")
     cli.add_argument("--workflow-root")
@@ -381,9 +383,13 @@ def main():
         cli.error("XENTECK_POSTGRES_DSN is required")
     from .profiles import load_profiles
     profiles=load_profiles(args.workflow_profiles,allow_local=args.allow_local_model) if args.workflow_profiles else None
+    try:
+        gate = selected_gate(args.governance_config, outside=args.workspace)
+    except (GovernanceHeld, OSError, ValueError) as exc:
+        cli.error(str(exc))
     uvicorn.run(create_app(args.db,args.workspace,os.environ.get("XENTECK_OPERATOR_TOKEN"),postgres_dsn=dsn,
                            console=args.console_dir,workflow_root=args.workflow_root,workflow_profiles=profiles,
-                           webhook_secret=os.environ.get("XENTECK_WEBHOOK_SECRET")),
+                           webhook_secret=os.environ.get("XENTECK_WEBHOOK_SECRET"),governance=gate),
                 host="127.0.0.1",port=args.port,access_log=False,proxy_headers=False)
 
 

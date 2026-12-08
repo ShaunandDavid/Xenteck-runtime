@@ -158,6 +158,9 @@ def run_recurrence(args, workspace, governance=None):
 def main(argv=None):
     os.umask(0o077)
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "governance-control":
+        from .governance_control import main as governance_main
+        return governance_main(argv[1:])
     if argv and argv[0] == "bash-job":
         from .bash_job import main as bash_job_main
         return bash_job_main(argv[1:])
@@ -282,7 +285,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: agent-profile, bash-job, brain-fixture, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, doctor, document-capture, first-run, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, npm-lock-review, npm-rehearsal, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, task-handoff, telegram-fixture, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
+        prog="xenteck", epilog="See also: agent-profile, bash-job, brain-fixture, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, doctor, document-capture, first-run, governance-control, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, npm-lock-review, npm-rehearsal, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, task-handoff, telegram-fixture, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")
@@ -417,12 +420,8 @@ def main(argv=None):
                 identity = select(workspace, args.agent_manifest, args.agent_sha256)
             except OSError:
                 raise ValueError("private agent identity manifest is unavailable") from None
-        governance = None
-        if args.governance_config:
-            from .governance import load_governance
-            if workspace is not None and Path(args.governance_config).resolve().is_relative_to(workspace.root.resolve()):
-                raise ValueError("governance configuration must be outside the workspace")
-            governance = load_governance(args.governance_config)
+        from .governed_surface import selected_gate
+        governance = selected_gate(args.governance_config, outside=workspace.root if workspace else None)
         def admission():
             return governance.admission() if governance is not None else nullcontext()
 

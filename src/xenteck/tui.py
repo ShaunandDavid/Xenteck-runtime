@@ -1,6 +1,7 @@
 """Local terminal cockpit over the existing task ledger and approval broker."""
 import argparse
 from asyncio import to_thread
+from contextlib import nullcontext
 from difflib import unified_diff
 import json
 import os
@@ -20,6 +21,7 @@ from .bash_recipe_panel import BashRecipePanel, BashRecipeSelection
 from .bash_transcript_panel import BashTranscriptPanel, TranscriptSelection
 from .cli import build_runtime, status
 from .execution_receipt import review_receipts
+from .governed_surface import add_options, selected_gate
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
 from .patch_panel import PatchPanel
 from .pending_panel import PendingReviewPanel, pending_observer
@@ -720,12 +722,17 @@ class Cockpit(App[None]):
                 return {"note": "Existing contents are not available for preview."}
         return None
 
+    def _admission(self):
+        gate = self.engine.governance
+        return gate.admission() if gate is not None else nullcontext()
+
     def _commit_review(self, task, operation, decision):
         if not decision:
             return
         try:
             self._bound(task)
-            self.ledger.approve(task, operation, decision, f"terminal:uid:{os.getuid()}")
+            with self._admission():
+                self.ledger.approve(task, operation, decision, f"terminal:uid:{os.getuid()}")
             self._notice("Decision recorded. Resume here, or let the local queue worker pick it up.")
         except Conflict:
             self._notice("Decision not recorded. It may be stale or require signed human review.")
@@ -746,12 +753,14 @@ class Cockpit(App[None]):
                     scopes.append(LIVE_REVIEW_SCOPE)
                 if self.query_one("#writes", Checkbox).value:
                     scopes.append("files:write")
-                self.selected = self.ledger.create(prompt, scopes=scopes, workspace=self.engine.workspace,
-                                                   profile=self.profile)
+                with self._admission():
+                    self.selected = self.ledger.create(prompt, scopes=scopes, workspace=self.engine.workspace,
+                                                       profile=self.profile)
+                    if action == "queue":
+                        self.state.schedule(self.selected, time(), workspace=self.engine.workspace)
                 self.query_one("#prompt", Input).value = ""
                 self.query_one("#writes", Checkbox).value = False
                 if action == "queue":
-                    self.state.schedule(self.selected, time(), workspace=self.engine.workspace)
                     self._notice("Queued. Start the local worker separately to run it.")
                 else:
                     self._launch(self.selected)
@@ -986,6 +995,7 @@ def main(argv=None):
     db.add_argument("--db")
     db.add_argument("--postgres", action="store_true")
     parser.add_argument("--workspace", required=True)
+    add_options(parser)
     parser.add_argument("--local-model", help="Use an operator-selected, already installed local model")
     parser.add_argument("--require-live-review", action="store_true", help="Require signed review for new tasks")
     parser.add_argument("--receipt-store", help="Opt into offline test receipts from an absolute private directory")
@@ -1039,7 +1049,8 @@ def main(argv=None):
         if args.show_repository and not git:
             raise ValueError("--show-repository requires trusted local Git")
         repository = Repository(workspace, git) if git is not None else None
-        ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn)
+        gate = selected_gate(args.governance_config, outside=workspace.root)
+        ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn, governance=gate)
         Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,

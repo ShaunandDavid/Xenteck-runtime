@@ -418,3 +418,9 @@ The core runtime can share a durable hold across enrolled local workers,
 queued jobs, workflow nodes and recurrence. See [control enrollment, command
 boundaries and remaining coverage](docs/GOVERNANCE_HOLD.md). The first local
 implementation is not proof of system-wide or remote cancellation.
+
+For an enrolled local deployment, standalone Bash, PowerShell and Python test
+runs accept the reviewed governance generation; named connector calls share
+the same gate. The separate `xenteck governance-control` process can read
+hold notifications and accept signed commands without resuming work.
+See [standalone opt-in and scope](docs/GOVERNANCE_HOLD.md#standalone-execution-and-separate-local-control).

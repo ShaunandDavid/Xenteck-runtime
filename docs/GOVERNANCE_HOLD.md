@@ -69,11 +69,53 @@ commit after the local wait is cancelled; that case remains unverified and
 cannot clear. The operator HTTP token can inspect, not grant clearance.
 
 This is **not** completed system-wide enforcement. PostgreSQL governed mode
-is refused; existing ungoverned behavior is unchanged. Standalone terminal
-and connector commands, TUI startup enrollment, any external/subagent runner
-not launched in the enrolled workflow, and actuator-specific cancel/receipt
-integration still need wiring. Track final independent checks inside each
+is refused; existing ungoverned behavior is unchanged. Other standalone executors, direct connector SDKs, any external/subagent runner
+not launched in the enrolled workflow, and broader actuator-specific
+cancel/receipt integration still need wiring. Track final independent checks inside each
 privileged actuator and verify actual process/container/remote identity and
 cleanup. Multi-host authenticated control, anti-rollback storage, human
 presence, delivery to Shaun and independent Vault acceptance remain mandatory.
 Do not use this coordinator to claim that a remote operation was stopped.
+
+## Standalone execution and separate local control
+
+An enrolled service launcher can set
+`XENTECK_GOVERNANCE_CONFIG=/absolute/private/launch.json`. Covered entry points
+reject a conflicting explicit selection. This is trusted launch configuration,
+not protection against an administrator starting a separate ungoverned
+deployment or rewriting the service environment. Keep the launcher and
+configuration inaccessible to agent code. Legacy standalone use without
+enrollment remains possible and must not be offered to governed agents.
+
+- `bash-job run` / `recipe-run`, `powershell-job run` and approved
+  `project-tests` (including recipe runs) use a tracked terminal lease and
+  require an explicit `--governance-generation` from the exact open review
+  generation in addition to their existing content hash. A fresh generation
+  is not an approval. Offline previews remain nonauthorizing.
+- Docker batch adapters fence creation and start separately. Interruption
+  during creation can be ambiguous even if a name lookup is empty. Only an
+  observed full container ID, unchanged endpoint and post-cleanup absence
+  checks permit recording local cleanup. This does not claim something that
+  ran before the hold was reversed. The hosted Bash witness independently
+  observes the exact previously running container; it does not qualify native
+  Windows or every Docker actuator.
+- Named connector CLI operations participate before contact and during the
+  wait. A cancelled client never declares a contacted peer stopped. Offline
+  profile metadata and catalog review remain available. Direct SDK peers,
+  other executors and real external operation reconciliation are not qualified.
+- The enrolled operator API and Textual cockpit use the same coordinator.
+  Core task admission and approvals are fenced; audit and hold state remain
+  readable under normal authentication. An operator bearer token is not a
+  clearance credential.
+
+A separate local process can use `xenteck governance-control --config
+/absolute/private/launch.json status` or `notifications --after-generation N`
+during a hold. Neither creates work. Notification records remain available
+after clearance, but reading them does not prove delivery to Shaun. For an
+already signed command, an independent signer supplies a private mode-0600
+JSON envelope containing `command` (the exact ControlCommand fields) and
+`signature` (lowercase hex for the 64-byte signature). The local
+`submit /absolute/private/envelope.json` entry point authenticates and checks
+the command against the same store. It does not hold a private key, open a
+network listener or enable ordinary execution. Production notification
+delivery and independent live human presence remain open.

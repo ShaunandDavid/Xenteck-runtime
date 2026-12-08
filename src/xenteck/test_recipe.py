@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import stat
 
+from .governed_surface import add_options
 from .execution_receipt import receipt_store_identity, selected_receipt_snapshot, validate_receipt_name
 from .private_artifact import publish
 from .workspace import Workspace
@@ -212,6 +213,7 @@ def main(argv, *, runner_type, launch):
     review.add_argument("--depth", required=True, type=int, choices=(1, 2, 3))
     run = commands.add_parser("run", help="Run a snapshot that has been separately approved")
     run.add_argument("recipe")
+    add_options(run, epoch=True)
     run.add_argument("--approve", required=True, metavar="SNAPSHOT_SHA256")
     run.add_argument("--stream", action="store_true")
     run.add_argument("--receipt-dir")
@@ -264,6 +266,10 @@ def main(argv, *, runner_type, launch):
             flags.extend(("--case", case))
         if args.mode == "run":
             flags += ["--approve", args.approve]
+            if args.governance_config is not None:
+                flags += ["--governance-config", args.governance_config]
+            if args.governance_generation is not None:
+                flags += ["--governance-generation", str(args.governance_generation)]
             for name in ("docker", "socket", "receipt_dir"):
                 value = getattr(args, name)
                 if value is not None:

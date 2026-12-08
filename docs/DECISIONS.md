@@ -1504,3 +1504,11 @@ hold cannot silently time out into safe states. A detached peer may commit
 after local cancellation; exact effect reconciliation is required before
 release. A launch-time library flag alone would allow accidental unenrollment.
 See [the coverage and open boundaries](GOVERNANCE_HOLD.md).
+
+### Fence enrolled standalone executors and separate local control (2026-12-08)
+
+Reuse the same coordinator and bind reviewed terminal actions to its open
+generation as well as their content pins. Allow local cleanup while held;
+treat unconfirmed create or remote cancellation as unresolved. Keep the
+local signed control process separate from ordinary dispatch and reserve live
+human-authentication and notification-delivery claims for independent evidence.

@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import stat
 
+from . import governed_surface
+from .governance import GovernanceHeld
 from . import openapi_connector as openapi
 from . import railway_fixture, railway_logs, vercel_fixture
 from .private_artifact import publish
@@ -275,6 +277,7 @@ async def _operate(body, args):
 
 def main(argv=None):
     cli = argparse.ArgumentParser(prog="xenteck connectors", description=__doc__)
+    governed_surface.add_options(cli)
     cli.add_argument("--store", default="~/.xenteck-connectors", help="Private operator directory outside task workspaces")
     sub = cli.add_subparsers(dest="action", required=True)
     enroll = sub.add_parser("enroll", help="Save a new named profile, without contacting a service")
@@ -390,8 +393,16 @@ def main(argv=None):
                 if output["state"] != "configured":
                     print(json.dumps(output))
                     return 2
-                output = {"name": args.name, **asyncio.run(_operate(body, args))}
-    except (ValueError, SearchUnavailable, ConnectorUnavailable, openapi.OpenAPIUnavailable) as exc:
+                gate = (None if args.action == "railway-log-preview"
+                        else governed_surface.selected_gate(args.governance_config))
+
+                async def operate(fence):
+                    if fence is not None:
+                        fence.check()
+                    return await _operate(body, args)
+
+                output = {"name": args.name, **asyncio.run(governed_surface.run(gate, "connector", operate))}
+    except (ValueError, SearchUnavailable, ConnectorUnavailable, openapi.OpenAPIUnavailable, GovernanceHeld) as exc:
         cli.exit(2, f"{exc}\n")
     except RecursionError:
         cli.exit(2, "Invalid nested input.\n")

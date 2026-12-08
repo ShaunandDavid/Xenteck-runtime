@@ -7,6 +7,8 @@ import json
 import re
 from pathlib import PurePosixPath
 
+from . import governed_surface
+from .governance import GovernanceHeld
 from .docker_batch import execute
 from .powershell_rehearsal import (
     CONFIG_DIGEST, IMAGE, MANIFEST_DIGEST, VERSION, _ENTRY, _ENV, _IMAGE_ENV,
@@ -108,7 +110,7 @@ def _verify(doc, identity, name, image, stage, argv):
         raise SandboxUnavailable("PowerShell batch container isolation did not match")
 
 
-async def run(workspace, script, inputs, timeout, approved):
+async def run(workspace, script, inputs, timeout, approved, *, fence=None):
     if not isinstance(approved, str) or not _PIN.fullmatch(approved):
         raise ValueError("supply the exact lowercase PowerShell run SHA-256")
     report, files = await review(workspace, script, inputs, timeout)
@@ -116,7 +118,7 @@ async def run(workspace, script, inputs, timeout, approved):
         raise ReviewMismatch("PowerShell run review differs; preview again before execution")
     result = await execute(files, workspace.root, reference=IMAGE, image_identity=_local_image_id,
                            policy=_POLICY, mount=_MOUNT, argv=report["run_contract"]["argv"], verify=_verify,
-                           prefix="powershell-job", timeout=timeout, output_limit=_OUTPUT, allowed_exits=range(256))
+                           prefix="powershell-job", timeout=timeout, output_limit=_OUTPUT, allowed_exits=range(256), **({"fence": fence} if fence else {}))
     return {"status": "powershell_linux_batch_completed", "run_sha256": approved,
             "container_removed": True, "native_windows_tested": False, **result}
 
@@ -124,6 +126,7 @@ async def run(workspace, script, inputs, timeout, approved):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="xenteck powershell-job", description=__doc__, allow_abbrev=False)
     parser.add_argument("--workspace", required=True)
+    governed_surface.add_options(parser, epoch=True)
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("preview", "run"):
         sub = commands.add_parser(command, allow_abbrev=False)
@@ -138,10 +141,14 @@ def main(argv=None):
         if args.command == "preview":
             report, _ = asyncio.run(review(workspace, args.script, args.input, args.timeout))
         else:
-            report = asyncio.run(run(workspace, args.script, args.input, args.timeout, args.approve))
+            gate = governed_surface.selected_gate(args.governance_config, outside=workspace.root)
+            report = asyncio.run(governed_surface.run(
+                gate, "terminal", lambda fence: run(workspace, args.script, args.input, args.timeout, args.approve,
+                                                     fence=fence),
+                generation=args.governance_generation))
     except ReviewMismatch as exc:
         parser.exit(3, f"{exc}\n")
-    except (ValueError, SandboxUnavailable) as exc:
+    except (ValueError, SandboxUnavailable, GovernanceHeld) as exc:
         parser.exit(2, f"{exc}\n")
     except (OSError, TimeoutError):
         parser.exit(2, "PowerShell batch unavailable or deadline exceeded; no host fallback.\n")

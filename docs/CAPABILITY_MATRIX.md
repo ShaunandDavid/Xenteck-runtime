@@ -855,3 +855,12 @@ See [hold coverage](GOVERNANCE_HOLD.md). Full actuator coverage, actual human
 presence and notification, governed PostgreSQL and multi-host operation,
 independent Vault acceptance: open. Operator-only external tooling is not
 governed agent capability.
+
+### Standalone hold coverage
+
+Enrolled Bash and PowerShell batches, approved Python tests, named connector
+CLI actions, API and Textual startup share the SQLite fencing policy. Local
+signed control and notification inspection are separate from execution.
+Native Bash qualification is separately required. TTY/PTY variants, other
+actuators and direct peers, delivered alerts, live human presence,
+multi-host governance and independent Vault acceptance remain open.

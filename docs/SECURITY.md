@@ -1372,3 +1372,11 @@ generation fencing for enrolled SQLite runtime work. A request already in
 flight can outlive cancellation. Keep it unresolved until independent review;
 an operator token, replayed approval or alert cannot clear the hold. No
 verified remote stop, production identity, or Vault acceptance is claimed.
+
+### Standalone governance boundary
+
+The enrolled terminal/batch and named connector entry points use the same
+hold. Preserve their separate review and confinement controls. Exact Docker
+cleanup requires the known resource ID and bound daemon; a readback of an
+empty name alone cannot settle unconfirmed creation. Control reads and signed
+commands remain available locally during hold without granting task authority.

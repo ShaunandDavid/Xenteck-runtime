@@ -639,3 +639,8 @@ and authenticated human clearance; do not invent scoring or voting rules.
 Never report a cancelled await as verified cancellation of a process or remote
 effect. On a hold, fence new dispatch; preserve and reconcile ambiguous work.
 Do not bypass a pinned governance enrollment by dropping launch flags.
+
+A held standalone runner may attempt cleanup, not start a new effect. Record
+local cleanup only after verifying the exact resource identity at the bound
+backend. Use the separate signed local control entry point for hold notices
+and decisions; do not pass signers or control paths into agent workspaces.

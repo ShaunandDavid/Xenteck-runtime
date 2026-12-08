@@ -1048,3 +1048,13 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
   hold. Add trusted control ingress and independently observed notification,
   real human clearance, governed PostgreSQL/multi-host storage and Vault
   acceptance without inventing Sanhedrin policy.
+
+### Standalone actuator follow-through (2026-12-08)
+
+- X05/X07/X10: qualify enrolled Bash termination on real Docker and verify
+  the exact container absence. Run old recipe, Bash, PowerShell and project
+  test regressions. Keep ambiguous create and remote effects unresolved.
+- X08: local signed clearance and retained notification reads work through
+  a separate process. Production notification delivery, live human
+  authentication, additional actuator enrollments, supervisor recovery and
+  independent system-wide acceptance remain outstanding.

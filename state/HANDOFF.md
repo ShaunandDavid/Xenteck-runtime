@@ -784,3 +784,7 @@ Follow the README on a trusted Linux system with Git, Docker and a preloaded dig
 ### Qualify the first independent hold coordinator
 
 Run test_governance and record dedicated hosted outputs. Core SQLite launch enrollment is sticky, unsigned/replayed commands are refused, a native disposable child can be reaped by its handler, and a detached peer can still complete. Preserve uncertainty and prevent replay. Preceding push CI 48058575707 sandbox independently emitted native agent coding evidence, artifact 16165613807. Next enforce terminal and connector actuator boundaries and qualify supervisor recovery; no claim of complete system-wide hold, live notification or independent Vault acceptance.
+
+### Verify governed actuator admission and separate local control
+
+Prior exact governance push 48061407689 passed all five jobs, eight focused hold tests and native coding artifact 16168522062. New sandbox evidence must stop an actually running pinned Bash container and independently confirm its full ID is absent. Local coverage also checks stale generations, held CLI, signed control and ambiguity before create returns a container ID. Do not use a local readout to claim Shaun received a notice, or a local cancellation to claim external effects stopped. Continue other actuators and independent Vault qualification.

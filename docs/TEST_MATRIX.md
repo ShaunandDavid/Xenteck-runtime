@@ -1963,3 +1963,12 @@ loss, old tool approval, queue/schedule/workflow fence, local API denial,
 fresh processes after enrollment and a real fixed child reaped by its
 handler. A separately running synthetic peer can still complete; its lease
 stays unverified. No test treats a cancelled await as external stop proof.
+
+### Governed standalone surfaces (2026-12-08)
+
+`test_governed_surfaces` verifies a separate local signed control process,
+retained notices, held CLI refusal, no stale terminal generation after
+clearance, and the unconfirmed-create race with a recording backend.
+The sandbox job must run the native case that holds an actual pinned Bash
+container and independently verifies its full ID is absent. Local Docker
+was unavailable; do not treat recording transport as native cleanup proof.

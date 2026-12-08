@@ -25,7 +25,7 @@ def _one(raw):
 
 
 async def execute(files, workspace_root, *, reference, image_identity, policy, mount, argv,
-                  verify, prefix, timeout, output_limit, allowed_exits, on_output=None):
+                  verify, prefix, timeout, output_limit, allowed_exits, on_output=None, fence=None):
     endpoint = socket_identity(_SOCKET)
     name = "xenteck-" + prefix + "-" + uuid4().hex
     with tempfile.TemporaryDirectory(prefix="xt-" + prefix + "-", dir="/tmp") as scratch:
@@ -68,6 +68,8 @@ async def execute(files, workspace_root, *, reference, image_identity, policy, m
         identity = None
         try:
             async with asyncio.timeout(timeout):
+                if fence is not None:
+                    fence.check()
                 code, raw = await docker("create", "--name", name, *policy,
                                          "--mount", mount.format(stage), image, *argv)
                 created = raw.decode("ascii").strip()
@@ -78,6 +80,8 @@ async def execute(files, workspace_root, *, reference, image_identity, policy, m
                 verify(before, identity, name, image, stage, argv)
                 if before.get("State", {}).get("Status") != "created":
                     raise ValueError("expected a fresh reviewed batch container")
+                if fence is not None:
+                    fence.check()
                 attached, output = await docker("start", "--attach", identity, limit=output_limit,
                                                 output=on_output)
                 after = await inspect("container", identity)
@@ -97,3 +101,11 @@ async def execute(files, workspace_root, *, reference, image_identity, policy, m
                                                "--filter", "name=^/" + name + "$")
                 if code or remaining.strip():
                     raise ValueError("could not confirm removal of the reviewed batch container")
+                if fence is not None and identity is not None:
+                    if socket_identity(_SOCKET) != endpoint:
+                        raise ValueError("Docker endpoint changed before cleanup readback")
+                    code, remaining = await docker("ps", "--all", "--quiet", "--no-trunc",
+                                                   "--filter", "id=" + identity)
+                    if code or remaining.strip() or socket_identity(_SOCKET) != endpoint:
+                        raise ValueError("could not verify absence of the exact batch container ID")
+                    fence.local_cleanup_confirmed()

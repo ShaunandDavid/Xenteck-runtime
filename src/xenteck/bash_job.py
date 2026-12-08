@@ -8,6 +8,8 @@ import os
 import re
 import sys
 
+from . import governed_surface
+from .governance import GovernanceHeld
 from . import bash_recipe
 from .document_capture import StaleCapture
 from .docker_batch import execute
@@ -134,20 +136,20 @@ def _verify(doc, identity, name, image, stage, argv):
         raise ValueError("Bash container differs from the reviewed isolation policy")
 
 
-async def run(workspace, script, inputs, timeout, approved, *, on_output=None):
+async def run(workspace, script, inputs, timeout, approved, *, on_output=None, fence=None):
     if not _SHA.fullmatch(approved):
         raise ValueError("supply the exact lowercase Bash run SHA-256")
     report, files = await _review(workspace, script, inputs, timeout)
     if not compare_digest(approved, report["run_sha256"]):
         raise BashReviewMismatch("Bash run review differs; preview again before execution")
-    return await _execute_reviewed(workspace, report, files, on_output=on_output)
+    return await _execute_reviewed(workspace, report, files, on_output=on_output, fence=fence)
 
 
-async def _execute_reviewed(workspace, report, files, *, on_output=None):
+async def _execute_reviewed(workspace, report, files, *, on_output=None, fence=None):
     result = await execute(files, workspace.root, reference=IMAGE, image_identity=_image_identity,
                            policy=_POLICY, mount=_MOUNT, argv=report["run_contract"]["argv"],
                            verify=_verify, prefix="bash-job", timeout=report["run_contract"]["timeout"], output_limit=_OUTPUT,
-                           allowed_exits=range(256), on_output=on_output)
+                           allowed_exits=range(256), on_output=on_output, **({"fence": fence} if fence else {}))
     return {"status": "bash_process_completed", "run_sha256": report["run_sha256"], "container_removed": True, **result}
 
 
@@ -180,6 +182,7 @@ def _stream(invoke_run):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="xenteck bash-job", description=__doc__)
     parser.add_argument("--workspace", required=True)
+    governed_surface.add_options(parser, epoch=True)
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("preview", "run", "recipe-create"):
         sub = commands.add_parser(command)
@@ -229,12 +232,20 @@ def main(argv=None):
                              transcript_pin=getattr(args, "expect_transcript", None),
                              offset=getattr(args, "offset", 0), limit=getattr(args, "limit", 512))
         else:
+            gate = governed_surface.selected_gate(args.governance_config, outside=workspace.root)
+
             async def invoke(on_output=None):
-                if args.command == "recipe-run":
-                    return await bash_recipe.run(workspace, args.recipe, args.approve, _review, _execute_reviewed,
-                                                 receipt=args.receipt, on_output=on_output)
-                return await run(workspace, args.script, args.input, args.timeout, args.approve,
-                                 on_output=on_output)
+                async def execute(fence):
+                    if args.command == "recipe-run":
+                        async def batch(root, report, files, **extra):
+                            return await _execute_reviewed(root, report, files, fence=fence, **extra)
+
+                        return await bash_recipe.run(workspace, args.recipe, args.approve, _review, batch,
+                                                     receipt=args.receipt, on_output=on_output)
+                    return await run(workspace, args.script, args.input, args.timeout, args.approve,
+                                     on_output=on_output, fence=fence)
+
+                return await governed_surface.run(gate, "terminal", execute, generation=args.governance_generation)
 
             if args.stream:
                 return _stream(invoke)
@@ -249,7 +260,7 @@ def main(argv=None):
         parser.exit(3, "Bash recipe or receipt changed during review\n")
     except (OSError, TimeoutError, SandboxUnavailable):
         parser.exit(2, "Bash backend was unavailable, exceeded a limit or did not confirm its outcome\n")
-    except ValueError as exc:
+    except (ValueError, GovernanceHeld) as exc:
         parser.exit(2, str(exc) + "\n")
     except KeyboardInterrupt:
         parser.exit(130, "Bash operator interrupted the command\n")

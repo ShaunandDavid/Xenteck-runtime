@@ -784,3 +784,7 @@ Maximum autonomy within enrolled isolation; zero implicit authority outside it. 
 ### Enrolled local governance boundary
 
 A private durable coordinator enforces signed trigger and clearance roles, advances a generation, fences old tool grants, and blocks enrolled core worker/queue/graph/recurrence dispatch. Track interrupted effects as unverified until separate evidence review; do not imply cancellation from local acknowledgement. This is a single-host SQLite implementation. See docs/GOVERNANCE_HOLD.md for the remaining independent actuator, notification, human presence, PostgreSQL and Vault requirements. Governance classifications remain supplied externally.
+
+### Standalone actuator participation
+
+Extend the enrolled local hold through reviewed Bash, PowerShell and Python batches, named connector CLI, and trusted API and terminal cockpit startup. A separate local signed control process keeps read-only notifications and exact command submission available while execution is held. Neither production delivery nor live human presence is claimed. Retain exact local cleanup and unresolved external-effect distinctions; full system-wide coverage remains an independent requirement.

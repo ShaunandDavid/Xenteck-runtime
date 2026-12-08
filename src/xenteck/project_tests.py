@@ -15,6 +15,8 @@ import sys
 import tempfile
 from uuid import uuid4
 
+from . import governed_surface
+from .governance import GovernanceHeld
 from .execution_receipt import (
     ExecutionReceipt, backend_binding, compare_receipts, read_receipt, review_receipts, search_receipts, socket_identity,
 )
@@ -185,21 +187,27 @@ class ProjectTests(PythonSyntaxSandbox):
                     pass
                 await proc.communicate()
 
-    async def cleanup(self, name):
+    async def cleanup(self, name, *, container_id=None):
         async with asyncio.timeout(5):
-            _, _ = await self.docker(self.base() + ["rm", "--force", name], 4096)
+            _, _ = await self.docker(self.base() + ["rm", "--force", container_id or name], 4096)
             code, result = await self.docker(self.base() + [
                 "ps", "--all", "--quiet", "--filter", f"name=^/{name}$"], 4096)
             if code or result.strip():
                 raise SandboxUnavailable(f"could not verify container removal: {name}")
+            if container_id is not None:
+                code, remaining = await self.docker(self.base() + [
+                    "ps", "--all", "--quiet", "--no-trunc", "--filter", f"id={container_id}"], 4096)
+                if code or remaining.strip():
+                    raise SandboxUnavailable("could not verify removal of the exact test container ID")
 
-    async def run_tests(self, workspace, paths, approved_digest, *, on_output=None, receipt_dir=None):
+    async def run_tests(self, workspace, paths, approved_digest, *, on_output=None, receipt_dir=None, fence=None):
         """Run an approved snapshot; a trusted async observer may receive bounded text."""
         _, digest, files = await self.snapshot(workspace, paths)
         if digest != approved_digest:
             raise ValueError("approval does not match this input snapshot; preview again")
+        extra = {"fence": fence} if fence is not None else {}
         if receipt_dir is None:
-            return await self._run_approved(files, digest, on_output)
+            return await self._run_approved(files, digest, on_output, **extra)
         receipt = ExecutionReceipt(receipt_dir, workspace, digest)
 
         async def observe(text):
@@ -208,7 +216,7 @@ class ProjectTests(PythonSyntaxSandbox):
                 await on_output(text)
 
         try:
-            result = await self._run_approved(files, digest, observe, receipt)
+            result = await self._run_approved(files, digest, observe, receipt, **extra)
         except asyncio.CancelledError:
             receipt.finish("cancelled")
             raise
@@ -218,7 +226,7 @@ class ProjectTests(PythonSyntaxSandbox):
         receipt.finish({0: "passed", 1: "failed", 2: "no_tests"}[result["exit_code"]])
         return result
 
-    async def _run_approved(self, files, digest, on_output, receipt=None):
+    async def _run_approved(self, files, digest, on_output, receipt=None, *, fence=None):
         try:
             endpoint = socket_identity(self.socket)
         except OSError:
@@ -237,22 +245,30 @@ class ProjectTests(PythonSyntaxSandbox):
                 dest.write_bytes(data)
                 dest.chmod(0o444)
 
+            container_id = None
             try:
                 async with asyncio.timeout(self.timeout):
+                    if fence is not None:
+                        fence.check()
                     code, created = await self.docker(self.create_command(name, stage), 4096)
                     if code:
                         raise SandboxUnavailable("Docker refused the pinned test container")
-                    if receipt:
+                    if receipt or fence is not None:
                         identity = created.splitlines()[-1:]  # Docker prints the full ID on the last line.
                         if not identity or not re.fullmatch(rb"[0-9a-f]{64}", identity[0]):
                             raise SandboxUnavailable("Docker did not return a full container identifier")
                         if socket_identity(self.socket) != endpoint:
                             raise SandboxUnavailable("Docker socket changed before the run could be bound")
-                        receipt.bind(identity[0].decode("ascii"), endpoint)
-                    _, output = await self.docker(self.base() + ["start", "--attach", name], MAX_OUTPUT,
+                        container_id = identity[0].decode("ascii")
+                        if receipt:
+                            receipt.bind(container_id, endpoint)
+                    if fence is not None:
+                        fence.check()
+                    _, output = await self.docker(self.base() + ["start", "--attach", container_id if fence is not None else name], MAX_OUTPUT,
                                                   on_output=on_output)
                     code, status = await self.docker(self.base() + [
-                        "inspect", "--type=container", "--format={{.State.Status}} {{.State.ExitCode}}", name], 4096)
+                        "inspect", "--type=container", "--format={{.State.Status}} {{.State.ExitCode}}",
+                        container_id if fence is not None else name], 4096)
                     if code or status.strip() not in {b"exited 0", b"exited 1", b"exited 2"}:
                         raise SandboxUnavailable("container did not return an expected test exit status")
                     return {"snapshot": digest, "exit_code": int(status.strip()[-1:]),
@@ -265,7 +281,13 @@ class ProjectTests(PythonSyntaxSandbox):
                 raise SandboxUnavailable("could not start the configured Docker executable") from None
             finally:
                 try:
-                    await self.cleanup(name)
+                    if fence is not None and socket_identity(self.socket) != endpoint:
+                        raise SandboxUnavailable("test backend changed before cleanup")
+                    await self.cleanup(name, **({"container_id": container_id} if fence is not None else {}))
+                    if fence is not None and container_id is not None:
+                        if socket_identity(self.socket) != endpoint:
+                            raise SandboxUnavailable("test backend changed before cleanup readback")
+                        fence.local_cleanup_confirmed()
                 except (OSError, TimeoutError) as exc:
                     raise SandboxUnavailable(f"could not verify container removal: {name}") from exc
 
@@ -295,7 +317,7 @@ async def _write_event(fd, event):
             data = data[count:]
 
 
-def _stream_cli(runner, workspace, paths, digest, receipt_dir):
+def _stream_cli(runner, workspace, paths, digest, receipt_dir, *, gate=None, generation=None):
     fd = sys.stdout.fileno()
     blocking = os.get_blocking(fd)
     os.set_blocking(fd, False)
@@ -310,7 +332,10 @@ def _stream_cli(runner, workspace, paths, digest, receipt_dir):
             await _write_event(fd, event)
 
     async def run():
-        result = await runner.run_tests(workspace, paths, digest, on_output=on_output, receipt_dir=receipt_dir)
+        async def invoke(fence):
+            return await runner.run_tests(workspace, paths, digest, on_output=on_output, receipt_dir=receipt_dir,
+                                          **({"fence": fence} if fence else {}))
+        result = await governed_surface.run(gate, "terminal", invoke, generation=generation)
         await finish({"type": "result", "snapshot": result["snapshot"], "exit_code": result["exit_code"]})
         return result["exit_code"]
 
@@ -319,7 +344,7 @@ def _stream_cli(runner, workspace, paths, digest, receipt_dir):
             return asyncio.run(run())
         except (BrokenPipeError, TimeoutError):
             return 2
-        except (OSError, ValueError, SandboxUnavailable) as exc:
+        except (OSError, ValueError, SandboxUnavailable, GovernanceHeld) as exc:
             asyncio.run(finish({"type": "error", "message": str(exc), "exit_code": 2}))
             return 2
         except KeyboardInterrupt:
@@ -446,6 +471,7 @@ def main(argv=None):
             parser.exit(2, f"{exc}\n")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", required=True)
+    governed_surface.add_options(parser, epoch=True)
     parser.add_argument("--image", required=True)
     parser.add_argument("--socket", default="/var/run/docker.sock")
     parser.add_argument("--docker", default=shutil.which("docker"))
@@ -470,10 +496,17 @@ def main(argv=None):
             manifest, digest, _ = asyncio.run(runner.snapshot(workspace, args.paths))
             print(json.dumps({"manifest": manifest, "snapshot": digest}, indent=2))
             return 0
+        gate = governed_surface.selected_gate(args.governance_config, outside=workspace.root)
         if args.stream:
-            return _stream_cli(runner, workspace, args.paths, args.approve, args.receipt_dir)
-        result = asyncio.run(runner.run_tests(workspace, args.paths, args.approve, receipt_dir=args.receipt_dir))
-    except (OSError, ValueError, SandboxUnavailable) as exc:
+            return _stream_cli(runner, workspace, args.paths, args.approve, args.receipt_dir, gate=gate,
+                               generation=args.governance_generation)
+
+        async def invoke(fence):
+            return await runner.run_tests(workspace, args.paths, args.approve, receipt_dir=args.receipt_dir,
+                                          **({"fence": fence} if fence else {}))
+
+        result = asyncio.run(governed_surface.run(gate, "terminal", invoke, generation=args.governance_generation))
+    except (OSError, ValueError, SandboxUnavailable, GovernanceHeld) as exc:
         parser.exit(2, f"{exc}\n")
     except KeyboardInterrupt:
         parser.exit(130, "Project test run cancelled.\n")
