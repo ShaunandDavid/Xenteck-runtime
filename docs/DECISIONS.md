@@ -1495,3 +1495,12 @@ human clearance must live outside the model, workspace and notification path;
 a hold requires real runner fencing and reconciliation, not a prompt or
 status label. This adds constraints to the integrated release without replacing
 earlier decisions or inventing Sanhedrin rules.
+
+### Durable hold and uncertain effects (2026-12-08)
+
+Use a separate local control store, sticky enrollment, signed role-separated
+commands and a transaction-ordered generation fence. Blocking leases during
+hold cannot silently time out into safe states. A detached peer may commit
+after local cancellation; exact effect reconciliation is required before
+release. A launch-time library flag alone would allow accidental unenrollment.
+See [the coverage and open boundaries](GOVERNANCE_HOLD.md).

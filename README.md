@@ -411,3 +411,10 @@ the coding. A synthetic signed review covers only publication to a separate
 disposable candidate. The run verifies a real worker restart, stale-proof
 refusal, one exact publication, an unchanged original and rejection of a false
 completion claim. See the [acceptance workflow and known gaps](docs/AGENT_CODING_ACCEPTANCE.md).
+
+### Independent hold
+
+The core runtime can share a durable hold across enrolled local workers,
+queued jobs, workflow nodes and recurrence. See [control enrollment, command
+boundaries and remaining coverage](docs/GOVERNANCE_HOLD.md). The first local
+implementation is not proof of system-wide or remote cancellation.

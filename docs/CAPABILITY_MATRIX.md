@@ -846,3 +846,12 @@ worktree management, browser/connector tools or external mutations.
 Trusted profile limits are implemented; global Sanhedrin hold and real
 human clearance, independent Vault acceptance and physical device acceptance
 remain unverified/open. See [scope and evidence](AGENT_CODING_ACCEPTANCE.md).
+
+### Sanhedrin hold
+
+Enrolled single-host SQLite broker, worker, queue, local workflow and recurrence
+admission: implemented and integration-tested with synthetic control keys.
+See [hold coverage](GOVERNANCE_HOLD.md). Full actuator coverage, actual human
+presence and notification, governed PostgreSQL and multi-host operation,
+independent Vault acceptance: open. Operator-only external tooling is not
+governed agent capability.

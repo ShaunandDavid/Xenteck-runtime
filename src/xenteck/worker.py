@@ -2,6 +2,9 @@
 import asyncio
 import math
 import signal
+from contextlib import nullcontext
+
+from .governance import GovernanceHeld, bind_ledger
 
 from .ledger import WorkerBusy
 
@@ -11,17 +14,32 @@ _OUTCOME = {"COMPLETE": "DONE", "CANCELLED": "DONE", "FAILED": "FAILED",
 
 
 async def once(state, engine):
-    job = state.claim(math.ceil(engine.wall_seconds) + 30, workspace=engine.workspace,
-                      profiles=engine.providers.profiles, git_enabled="git.inspect" in engine.broker.specs)
+    gate = getattr(engine, "governance", None)
+    try:
+        if gate is not None or getattr(engine, "ledger", None) is not None:
+            bind_ledger(state.ledger, gate)
+        with (gate.admission() if gate is not None else nullcontext()) as generation:
+            job = state.claim(math.ceil(engine.wall_seconds) + 30, workspace=engine.workspace,
+                              profiles=engine.providers.profiles, git_enabled="git.inspect" in engine.broker.specs)
+    except GovernanceHeld:
+        return {"job": None, "outcome": "GOVERNANCE_HELD"}
     if not job:
         return {"job": None}
+    if generation is not None:
+        job = job | {"governance_generation": generation}
     return await run_claimed(state, engine, job)
 
 
 async def run_claimed(state, engine, job):
     """Settle a job already claimed by a narrowly scoped caller."""
     try:
-        task = await engine.run(job["task_id"])
+        if "governance_generation" in job:
+            task = await engine.run(job["task_id"], generation=job["governance_generation"])
+        else:
+            task = await engine.run(job["task_id"])
+    except GovernanceHeld:
+        state.defer_busy(job["id"], job["lease"])
+        return {"job": job["id"], "outcome": "GOVERNANCE_HELD"}
     except WorkerBusy:
         state.defer_busy(job["id"], job["lease"])
         return {"job": job["id"], "outcome": "DEFERRED_BUSY"}

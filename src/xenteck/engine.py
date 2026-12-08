@@ -11,6 +11,7 @@ from .agent_context import (
     PROFILE as AGENT_PROFILE, payload_for as agent_payload,
 )
 from .context_window import compact
+from .governance import GovernanceHeld, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
 from .models import ScriptedProvider, ToolCall, checked_event
 from .policy import operation_hash
@@ -42,13 +43,16 @@ class TaskCancelled(Exception):
 
 
 class Engine:
-    def __init__(self, ledger, providers, broker, verifier=None, wall_seconds=30, workspace="", extensions=None, fixture_claim=None):
+    def __init__(self, ledger, providers, broker, verifier=None, wall_seconds=30, workspace="", extensions=None,
+                 fixture_claim=None, governance=None):
         self.ledger, self.providers, self.broker = ledger, providers, broker
         self.verifier, self.workspace = verifier, workspace
         self.wall_seconds, self.extensions = wall_seconds, extensions
-        self._fixture_claim = fixture_claim
+        self._fixture_claim, self.governance = fixture_claim, governance
+        bind_ledger(ledger, governance)
 
-    async def run(self, task_id):
+    async def run(self, task_id, *, generation=None):
+        bind_ledger(self.ledger, self.governance)
         if self.ledger.get(task_id)["workspace"] != self.workspace:
             raise Conflict("task is bound to a different workspace")
         guard = getattr(self.ledger, "worker_lock", None)
@@ -59,10 +63,17 @@ class Engine:
                     raise Conflict("reviewed workflow tasks require their original foreground claim")
                 self._fixture_claim(owner, task_id)
             try:
-                async with asyncio.timeout(self.wall_seconds):
-                    return await self._loop(task_id)
+                lease = self.governance.begin("worker", generation=generation) if self.governance is not None else None
+                try:
+                    async with asyncio.timeout(self.wall_seconds):
+                        return await self._loop(task_id, lease)
+                finally:
+                    if lease is not None:
+                        self.governance.finish(lease)
             except TaskCancelled:
                 return self.ledger.get(task_id)
+            except GovernanceHeld:
+                raise
             except Conflict:
                 row = self.ledger.get(task_id)
                 if row["state"] == "CANCELLED":
@@ -72,11 +83,16 @@ class Engine:
                 row = self.ledger.get(task_id)
                 return row if row["state"] in TERMINAL else self._fail(row, "run timed out")
 
-    async def _cancellable(self, task_id, effect):
-        task = asyncio.create_task(effect)
+    async def _cancellable(self, task_id, effect, lease=None):
+        async def dispatch():
+            self._admit(lease)
+            return await effect()
+
+        task = asyncio.create_task(dispatch())
         try:
             while True:
                 finished, _ = await asyncio.wait({task}, timeout=0.05)
+                self._admit(lease)
                 if self.ledger.get(task_id)["state"] == "CANCELLED":
                     raise TaskCancelled()
                 if finished:
@@ -85,6 +101,22 @@ class Engine:
             if not task.done():
                 task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+
+    def _admit(self, lease):
+        if lease is not None:
+            self.governance.admit(lease.generation)
+
+    async def _handle(self, task_id, call, spec, worker):
+        effect = self.governance.begin("tool", generation=worker.generation) if worker is not None else None
+        known = False
+        try:
+            async with asyncio.timeout(spec.timeout):
+                result = await self._cancellable(task_id, lambda: spec.handler(**call.arguments), worker)
+            known = True
+            return result
+        finally:
+            if effect is not None:
+                self.governance.finish(effect, effect=True, outcome_known=known)
 
     def _change(self, row, *, target=None, records=(), **kwargs):
         notices=self.extensions.records(target) if self.extensions and target is not None else []
@@ -134,9 +166,10 @@ class Engine:
             raise ValueError("task prompt exceeds available context")
         return compact(system, user, events, budget, preview_chars=preview_chars)
 
-    async def _loop(self, task_id):
+    async def _loop(self, task_id, lease=None):
         ledger = self.ledger
         while True:
+            self._admit(lease)
             row = ledger.get(task_id)
             state = row["state"]
             if state in TERMINAL:
@@ -159,7 +192,10 @@ class Engine:
             if state == "VERIFYING":
                 try:
                     answer = next(e["payload"]["content"] for e in reversed(events) if e["kind"] == "assistant")
-                    passed = bool(answer.strip()) and (self.verifier is None or await self.verifier(row, events))
+                    passed = bool(answer.strip()) and (self.verifier is None or await self._cancellable(
+                        task_id, lambda: self.verifier(row, events), lease))
+                except (GovernanceHeld, TaskCancelled):
+                    raise
                 except Exception:
                     passed = False
                 if ledger.get(task_id)["state"] == "CANCELLED":
@@ -183,6 +219,10 @@ class Engine:
                 if pending.get("started"):
                     return self._fail(row, "unresolved tool operation; manual reconciliation required")
                 call = ToolCall(pending["name"], pending["arguments"])
+                if lease is not None and pending.get("governance_generation") != lease.generation:
+                    self._change(row, target="RUNNING" if state == "WAITING_APPROVAL" else None,
+                                 records=[("tool_denied", {"name": call.name, "reason": "execution grant predates governance"})])
+                    continue
                 decision, spec = self.broker.evaluate(call, scopes)
                 if state == "WAITING_APPROVAL" and decision.outcome == "allow":
                     return self._fail(row, "policy changed while waiting for approval")
@@ -209,14 +249,13 @@ class Engine:
                                              *self._tool_notices("before_tool", spec.name)],
                                     consume=operation if decision.outcome == "ask" else None)
                 try:
-                    async with asyncio.timeout(spec.timeout):
-                        result = await self._cancellable(task_id, spec.handler(**call.arguments))
+                    result = await self._handle(task_id, call, spec, lease)
                     serialized = json.dumps(result, allow_nan=False)
                     payload = {"name": call.name, "content": serialized[:limits.tool_result_bytes], "status": "ok"}
                     # json.dumps uses ASCII escapes; the slice is a byte bound.
                     if len(serialized) > limits.tool_result_bytes:
                         payload["content_truncated"] = True
-                except TaskCancelled:
+                except (GovernanceHeld, TaskCancelled):
                     raise
                 except Exception as exc:
                     payload = {"name": call.name, "status": "error", "code": type(exc).__name__}
@@ -253,7 +292,7 @@ class Engine:
                     event_count = 0
                     while True:
                         try:
-                            event = await self._cancellable(task_id, anext_await(stream))
+                            event = await self._cancellable(task_id, lambda: anext_await(stream), lease)
                         except StopAsyncIteration:
                             break
                         event_count += 1
@@ -278,7 +317,7 @@ class Engine:
                             raise ValueError("invalid model event")
                 if not ended:
                     raise ValueError("incomplete stream")
-            except TaskCancelled:
+            except (GovernanceHeld, TaskCancelled):
                 raise
             except Exception as exc:
                 if ledger.get(task_id)["state"] == "CANCELLED":
@@ -295,5 +334,6 @@ class Engine:
                     records.append(("tool_denied", {"reason": decision.reason}))
                 else:
                     operation = operation_hash(task_id, row["turns"] + 1, call, decision.version)
-                    records.append(("tool_pending", asdict(call) | {"operation": operation}))
+                    binding = {"governance_generation": lease.generation} if lease is not None else {}
+                    records.append(("tool_pending", asdict(call) | {"operation": operation} | binding))
                 self._change(row, turn=True, records=records)

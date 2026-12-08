@@ -780,3 +780,7 @@ Compose the closed loopback reminder with a separate ephemeral fixture signer an
 ### Architectural alignment (2026-12-08)
 
 Maximum autonomy within enrolled isolation; zero implicit authority outside it. The integrated acceptance uses model-independent inference to exercise the broker, isolated tests, restart, stale-proof refusal, exact protected publication and independent result verification. The Sanhedrin supplies scoring, vote and classification policy; either an intervention threshold or failed required unanimity must latch a durable system-wide hold with authenticated human clearance only. Preserve brain punch-in/punch-out via a scoped adapter. See docs/AGENT_CODING_ACCEPTANCE.md for tested scope, limits, defensive boundaries and open independent acceptance. The earlier model candidates remain historical; model selection is deferred. One integrated release.
+
+### Enrolled local governance boundary
+
+A private durable coordinator enforces signed trigger and clearance roles, advances a generation, fences old tool grants, and blocks enrolled core worker/queue/graph/recurrence dispatch. Track interrupted effects as unverified until separate evidence review; do not imply cancellation from local acknowledgement. This is a single-host SQLite implementation. See docs/GOVERNANCE_HOLD.md for the remaining independent actuator, notification, human presence, PostgreSQL and Vault requirements. Governance classifications remain supplied externally.

@@ -1955,3 +1955,11 @@ Three dedicated `test_git_snapshot.py -k worktree` cases verify private relative
 - Trusted profile limits: wider independently selected capacity preserves
   scopes; clipped history is labelled; a provider timeout cancels without
   committing its buffered tool request; invalid configuration is refused.
+
+### Local governance hold (2026-12-08)
+
+`test_governance` exercises both trusted triggers, role abuse, replay, store
+loss, old tool approval, queue/schedule/workflow fence, local API denial,
+fresh processes after enrollment and a real fixed child reaped by its
+handler. A separately running synthetic peer can still complete; its lease
+stays unverified. No test treats a cancelled await as external stop proof.

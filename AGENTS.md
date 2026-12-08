@@ -635,3 +635,7 @@ Qualify agent-facing capabilities through the broker; do not count an operator
 demonstration as agent acceptance. A model report is never verification. Only
 the separately trusted control plane may receive governance trigger decisions
 and authenticated human clearance; do not invent scoring or voting rules.
+
+Never report a cancelled await as verified cancellation of a process or remote
+effect. On a hold, fence new dispatch; preserve and reconcile ambiguous work.
+Do not bypass a pinned governance enrollment by dropping launch flags.

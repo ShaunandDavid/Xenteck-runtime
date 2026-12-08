@@ -1364,3 +1364,11 @@ or general publication authority is added. See
 point threshold and failed required unanimity both mandate a system-wide
 hold, authenticated human clearance only; independent adversarial and Vault
 acceptance are still open.
+
+### Enrolled local hold coordinator
+
+[Governance hold](GOVERNANCE_HOLD.md) adds separate signed roles and durable
+generation fencing for enrolled SQLite runtime work. A request already in
+flight can outlive cancellation. Keep it unresolved until independent review;
+an operator token, replayed approval or alert cannot clear the hold. No
+verified remote stop, production identity, or Vault acceptance is claimed.

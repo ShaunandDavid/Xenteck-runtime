@@ -780,3 +780,7 @@ Linked Git worktree CI 47885430610 passed all five jobs. Verify the new loopback
 ### Agent-facing coding acceptance (2026-12-08)
 
 Follow the README on a trusted Linux system with Git, Docker and a preloaded digest-pinned Python 3.12 image. Review the dedicated sandbox artifact before claiming native execution. Local orchestration uses a recording backend; this is not actual user presence or a general external publisher. Trusted profile budgets are separate from scopes. The global hold still needs a durable trusted generation, worker and actuator fencing, quiescence and authentic human clearance. Do not define Sanhedrin scoring or vote procedures or treat brain MCP content as authorization.
+
+### Qualify the first independent hold coordinator
+
+Run test_governance and record dedicated hosted outputs. Core SQLite launch enrollment is sticky, unsigned/replayed commands are refused, a native disposable child can be reaped by its handler, and a detached peer can still complete. Preserve uncertainty and prevent replay. Preceding push CI 48058575707 sandbox independently emitted native agent coding evidence, artifact 16165613807. Next enforce terminal and connector actuator boundaries and qualify supervisor recovery; no claim of complete system-wide hold, live notification or independent Vault acceptance.

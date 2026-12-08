@@ -1,5 +1,6 @@
 """Loopback operator API. No public listener, cookies, or model-issued credentials."""
 import asyncio
+from contextlib import nullcontext
 import hmac
 import json
 import os
@@ -13,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .cli import build_runtime, status
+from .governance import GovernanceHeld
 from .ledger import Conflict, TERMINAL
 from .inbox import Inbox, MAX_BODY
 from .state import State
@@ -66,14 +68,14 @@ async def body(request, schema):
 
 
 def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "127.0.0.1"), postgres_dsn=None, *,
-               workflow_root=None, workflow_profiles=None, console=None, webhook_secret=None):
+               workflow_root=None, workflow_profiles=None, console=None, webhook_secret=None, governance=None):
     if not token or len(token) < 32:
         raise ValueError("configure a randomly generated operator token of 32 or more characters")
-    ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn)
+    ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn, governance=governance)
     State(ledger)  # History includes redacted queue metadata.
     if (workflow_root is None) != (workflow_profiles is None):
         raise ValueError("configure both workflow workspaces and profiles")
-    graph = Workflow(ledger, workflow_root, workflow_profiles) if workflow_root is not None else None
+    graph = Workflow(ledger, workflow_root, workflow_profiles, governance=governance) if workflow_root is not None else None
     inbox=Inbox(ledger,webhook_secret) if webhook_secret is not None else None
     static = None
     if console is not None:
@@ -114,6 +116,21 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
                 "img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         return response
 
+    @app.exception_handler(GovernanceHeld)
+    async def held(request, exc):
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=503, content={"detail": "governance holds or fences execution"})
+
+    def admission():
+        return governance.admission() if governance is not None else nullcontext()
+
+    @app.get("/governance")
+    def governance_status():
+        if governance is None:
+            return {"configured": False}
+        observed = governance.open_generation()
+        return {"configured": True, **observed}
+
     @app.get("/health")
     def health():
         return {"status": "ready"}
@@ -139,8 +156,9 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
     async def start(request: Request):
         args = await body(request, Start)
         scopes = ("files:read", "files:write") if args.allow_file_write else ("files:read",)
-        key = ledger.create(args.prompt, profile="local" if model else "fixture",
-                            max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace)
+        with admission():
+            key = ledger.create(args.prompt, profile="local" if model else "fixture",
+                                max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace)
         return status(ledger, key)
 
     @app.get("/tasks/{key}")
@@ -156,6 +174,8 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
         async with worker:
             try:
                 await engine.run(key)
+            except GovernanceHeld:
+                raise
             except Conflict:
                 if task(key)["state"] != "CANCELLED":
                     raise HTTPException(409, "task changed or already running") from None
@@ -166,7 +186,10 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
         task(key)
         value = await body(request, Approval)
         try:
-            ledger.approve(key, value.operation, value.decision, "local-api-operator")
+            with admission():
+                ledger.approve(key, value.operation, value.decision, "local-api-operator")
+        except GovernanceHeld:
+            raise
         except Conflict:
             raise HTTPException(409, "no matching pending approval") from None
         return status(ledger, key)
@@ -235,6 +258,8 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
         if graph is None:
             raise HTTPException(404,"workflows are not configured")
         plan=await body(request,GraphPlan)
+        if governance is not None:
+            governance.admit()
         try:
             return current_graph(graph.create([Node(**node.model_dump()) for node in plan.nodes],
                                               parallel=plan.parallel,due=plan.due))
@@ -282,8 +307,11 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
         if node["status"]!="WAITING":
             raise HTTPException(409,"no waiting node")
         try:
-            ledger.approve(node["task_id"],value.operation,value.decision,"local-api-operator")
-            graph.resume(key,label)
+            with admission():
+                ledger.approve(node["task_id"],value.operation,value.decision,"local-api-operator")
+                graph.resume(key,label)
+        except GovernanceHeld:
+            raise
         except Conflict:
             raise HTTPException(409,"no matching pending approval") from None
         return inspect_workflow(key)

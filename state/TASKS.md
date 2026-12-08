@@ -1036,3 +1036,15 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
   votes and classification are provided by the Sanhedrin, not this runtime.
   Preserve brain punch-in/out behind a trusted adapter when its contracts are
   supplied; plain MCP content carries no authority. Single release gate stands.
+
+### Local hold follow-through (2026-12-08)
+
+- X03/X10: durable coordinator and broker/worker/queue/graph/recurrence
+  gates for enrolled SQLite runtime paths. Prior agent-coding sandbox
+  CI 48058575707 emitted native evidence (artifact 16165613807).
+- Remaining: merge actuator-specific verified cancellation/status and
+  supervisor handling of abandoned leases. Cover standalone terminal/connector
+  entry points, TUI enrollment and other runtimes before claiming a system-wide
+  hold. Add trusted control ingress and independently observed notification,
+  real human clearance, governed PostgreSQL/multi-host storage and Vault
+  acceptance without inventing Sanhedrin policy.

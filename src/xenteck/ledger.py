@@ -50,6 +50,8 @@ class Ledger:
               id INTEGER PRIMARY KEY, task_id TEXT NOT NULL REFERENCES task(id),
               seq INT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, created REAL NOT NULL,
               UNIQUE(task_id, seq));
+            CREATE TABLE IF NOT EXISTS hold_binding(
+              singleton INTEGER PRIMARY KEY CHECK(singleton=1), enrollment TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS approval(
               task_id TEXT NOT NULL REFERENCES task(id), operation TEXT NOT NULL, expires REAL NOT NULL,
               actor TEXT, decision TEXT, consumed INT NOT NULL DEFAULT 0, PRIMARY KEY(task_id, operation));

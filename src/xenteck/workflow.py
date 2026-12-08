@@ -1,6 +1,6 @@
 """A durable bounded DAG with operator-declared plan and isolated node workspaces."""
 import asyncio
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from .agent_context import AgentIdentityFixture, EVENT as AGENT_EVENT, PROFILE as AGENT_PROFILE, bind, payload_for
 from .engine import Engine
+from .governance import GovernanceHeld, bind_ledger
 from .ledger import Conflict, TERMINAL
 from .models import ScriptedProvider
 from .policy import Broker
@@ -77,8 +78,9 @@ def validate(nodes, max_parallel, due):
 
 
 class Workflow:
-    def __init__(self, ledger, workspace_root, profiles, *, clock=time, extensions=None, fixture_identities=None, fixture_plan=None):
+    def __init__(self, ledger, workspace_root, profiles, *, clock=time, extensions=None, fixture_identities=None, fixture_plan=None, governance=None):
         self.ledger, self.profiles, self.clock, self.extensions = ledger, profiles, clock, extensions
+        self.governance = governance
         if extensions and (extensions.skills or extensions.notices) and extensions.pin is None:
             raise ValueError("workflow extensions must have an exact catalog fingerprint")
         self._fixture_identities = dict(fixture_identities or {})
@@ -92,10 +94,13 @@ class Workflow:
         ):
             raise ValueError("workflow identities require an exact empty fixture catalog")
         self.root = Path(workspace_root).resolve(strict=True)
+        if governance is not None and governance.path.is_relative_to(self.root):
+            raise ValueError("governance state must sit outside graph workspaces")
         if not self.root.is_dir():
             raise ValueError("workflow workspaces require an operator-owned directory")
         if getattr(ledger, "path", None) and Path(ledger.path).resolve().is_relative_to(self.root):
             raise ValueError("keep the operator database outside graph workspaces")
+        bind_ledger(ledger, governance)
         if getattr(ledger, "dialect", "") != "postgres":
             with closing(ledger.connect()) as db:
                 db.executescript(WORKFLOW_SCHEMA + WORKFLOW_EXTENSION_SCHEMA)
@@ -210,11 +215,15 @@ class Workflow:
         for row in blocked:
             self.ledger._append(db,row["id"],"state",{"from":"NEW","to":"CANCELLED","reason":"blocked"})
 
+    def _admission(self, generation=None):
+        bind_ledger(self.ledger, self.governance)
+        return self.governance.admission(generation) if self.governance is not None else nullcontext()
+
     def _claim_batch(self, key, limit, *, fixture_only):
         # SQLite and PostgreSQL already serialize this short ledger mutation.
         # Select all members before work starts; never top up this batch later.
         now = self.clock()
-        with self.ledger.transaction() as db:
+        with self._admission() as generation, self.ledger.transaction() as db:
             graph = self._graph(db, key)
             if graph["cancelled"] or graph["due"] > now:
                 return []
@@ -266,7 +275,8 @@ class Workflow:
                     (uuid4().hex,now+LEASE_SECONDS,key,row["label"])).fetchone()
                 if claimed is None:
                     raise Conflict("workflow changed before batch reservation")
-                claims.append(dict(claimed))
+                binding = {"governance_generation": generation} if generation is not None else {}
+                claims.append(dict(claimed) | binding)
             return claims
 
     def claim(self, key):
@@ -362,7 +372,9 @@ class Workflow:
             workspace = Workspace(path, readonly_prefixes={"inputs"})
             if task["workspace"] != workspace.identity():
                 raise Conflict("node is bound to a different workspace")
-            self._seed(claim, workspace, task["workspace"])
+            generation = claim.get("governance_generation")
+            with self._admission(generation):
+                self._seed(claim, workspace, task["workspace"])
             if task["workspace"] != workspace.identity():
                 raise Conflict("node is bound to a different workspace")
             def verify_claim(owner, task_id):
@@ -370,12 +382,24 @@ class Workflow:
 
             engine = Engine(self.ledger,self.profiles,Broker(workspace.specs()),workspace=workspace.identity(),
                             extensions=self.extensions,
-                            fixture_claim=verify_claim if self._fixture_identities else None)
-            task = await engine.run(task["id"])
+                            fixture_claim=verify_claim if self._fixture_identities else None, governance=self.governance)
+            task = await engine.run(task["id"], generation=generation)
             state = task["state"]
             outcome = state if state in TERMINAL else "WAITING"
             artifact = await workspace.read(claim["output"]) if outcome == "COMPLETE" and claim["output"] else None
-            self.finish(claim,outcome,artifact=artifact)
+            with self._admission(generation):
+                self.finish(claim,outcome,artifact=artifact)
+        except GovernanceHeld:
+            # Requeue the existing durable task, not its effects. If it ran a
+            # tool without a result, Engine will refuse replay on later recovery.
+            with self.ledger.transaction() as db:
+                try:
+                    self._own(db, claim)
+                except Conflict:
+                    return {"label":claim["label"], "status":"CONFLICT"}
+                db.execute("""UPDATE workflow_node SET status='PENDING',lease=NULL,lease_until=NULL,
+                            attempts=attempts-1 WHERE workflow_id=? AND label=?""", (key, claim["label"]))
+            return {"label":claim["label"], "status":"GOVERNANCE_HELD"}
         except (OSError, ValueError) as exc:
             outcome = "FAILED"
             try:

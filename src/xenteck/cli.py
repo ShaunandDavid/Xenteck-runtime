@@ -1,6 +1,7 @@
 """Local operator interface; the operating-system account is the trust boundary."""
 import argparse
 import asyncio
+from contextlib import nullcontext
 import json
 import os
 import shutil
@@ -39,8 +40,10 @@ async def verify_demo(row, events):
 
 
 def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
-                  git_executable=None, python_uses_directory=None, profile_limits=None):
+                  git_executable=None, python_uses_directory=None, profile_limits=None, governance=None):
     # Validate explicit local tool enrollment before opening or creating state.
+    if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
+        raise ValueError("governance state must be outside the tool workspace")
     use_spec = None
     if python_uses_directory is not None:
         from .python_use_tool import selected_use_spec
@@ -50,6 +53,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         ledger = PostgresLedger(postgres_dsn, migrate=migrate)
     else:
         path = Path(db).resolve()
+        if governance is not None and path == governance.path:
+            raise ValueError("governance and task ledger require separate databases")
         if workspace is not None and path.is_relative_to(workspace.root.resolve()):
             raise ValueError("state database must sit outside the tool workspace")
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -74,7 +79,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         from .repository import Repository
         specs.extend(Repository(workspace, git_executable).specs())
     return ledger, Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs),
-                          verifier=verify, workspace=workspace.identity() if workspace else "")
+                          verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance)
 
 
 def require_task_workspace(ledger, task_id, workspace):
@@ -106,7 +111,7 @@ def status(ledger, task_id):
     return result
 
 
-def run_recurrence(args, workspace):
+def run_recurrence(args, workspace, governance=None):
     from .recurring import Recurrence, open_postgres_state, open_private_state, poll_selected, work_once
     if workspace is None or args.local_model or args.git_read:
         raise ValueError("recurring needs an explicit workspace without model or Git options")
@@ -115,7 +120,10 @@ def run_recurrence(args, workspace):
         raise ValueError("explicit approval of this fixed fixture is required")
 
     def execute(state):
-        repeat = Recurrence(state, workspace.identity())
+        if governance is not None and (governance.path.is_relative_to(workspace.root.resolve())
+                                       or (args.db and Path(args.db).resolve() == governance.path)):
+            raise ValueError("governance requires separate state outside the workspace")
+        repeat = Recurrence(state, workspace.identity(), governance=governance)
         if action == "create":
             return repeat.add(args.starts, args.stops, args.interval, approve_fixture=args.approve_fixture)
         if action == "inspect":
@@ -123,7 +131,7 @@ def run_recurrence(args, workspace):
         if action == "tick":
             return repeat.tick(args.schedule_id)
         if action == "work-once":
-            return asyncio.run(work_once(repeat.state, repeat.workspace))
+            return asyncio.run(work_once(repeat.state, repeat.workspace, governance))
         if action == "poll":
             def check():
                 if workspace.identity() != repeat.workspace:
@@ -286,6 +294,8 @@ def main(argv=None):
                         help="Opt into scoped read-only Git for an explicitly trusted checkout")
     parser.add_argument("--python-uses-directory", metavar="DIRECTORY",
                         help="Opt into parse-only Python use lookup for one visible workspace directory")
+    parser.add_argument("--governance-config", metavar="ABS_FILE",
+                        help="Select the trusted private hold coordinator; fail closed if unavailable")
     parser.add_argument("--local-model", help="Use only an operator-selected, already installed Ollama model")
     sub = parser.add_subparsers(dest="command", required=True)
     start = sub.add_parser("start")
@@ -407,8 +417,17 @@ def main(argv=None):
                 identity = select(workspace, args.agent_manifest, args.agent_sha256)
             except OSError:
                 raise ValueError("private agent identity manifest is unavailable") from None
+        governance = None
+        if args.governance_config:
+            from .governance import load_governance
+            if workspace is not None and Path(args.governance_config).resolve().is_relative_to(workspace.root.resolve()):
+                raise ValueError("governance configuration must be outside the workspace")
+            governance = load_governance(args.governance_config)
+        def admission():
+            return governance.admission() if governance is not None else nullcontext()
+
         if args.command == "recurring":
-            print(json.dumps(run_recurrence(args, workspace), ensure_ascii=True))
+            print(json.dumps(run_recurrence(args, workspace, governance), ensure_ascii=True))
             return 0
         dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
         if args.postgres and not dsn:
@@ -422,7 +441,7 @@ def main(argv=None):
             raise ValueError("--git-read requires trusted Git and an explicit workspace")
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn,
                                        migrate=args.command == "migrate", git_executable=trusted_git,
-                                       python_uses_directory=args.python_uses_directory)
+                                       python_uses_directory=args.python_uses_directory, governance=governance)
         if args.command in {"status", "events", "resume", "approve", "cancel"}:
             require_task_workspace(ledger, args.task_id, engine.workspace)
         if args.command == "migrate":
@@ -458,7 +477,8 @@ def main(argv=None):
                                       workspace_root=workspace.root if workspace else None,
                                       workspace_id=engine.workspace)
             elif args.command == "schedule":
-                result = {"job": state.schedule(args.task_id, args.due, workspace=engine.workspace)}
+                with admission():
+                    result = {"job": state.schedule(args.task_id, args.due, workspace=engine.workspace)}
             elif args.command == "jobs":
                 result = state.jobs(engine.workspace)
             elif args.command == "backup":
@@ -496,12 +516,13 @@ def main(argv=None):
                     raise ValueError("project guidance changed; preview and review it again")
             profile = (AGENT_PROFILE if identity is not None else SKILL_PROFILE if skill is not None else
                        "local" if args.local_model else "fixture")
-            task_id = ledger.create(args.prompt, profile=profile, max_turns=args.max_turns,
-                                    scopes=() if (skill is not None or identity is not None) else scopes,
-                                    workspace=engine.workspace, guidance=guidance, skill_reference=skill,
-                                    agent_identity=identity)
+            with admission() as generation:
+                task_id = ledger.create(args.prompt, profile=profile, max_turns=args.max_turns,
+                                        scopes=() if (skill is not None or identity is not None) else scopes,
+                                        workspace=engine.workspace, guidance=guidance, skill_reference=skill,
+                                        agent_identity=identity)
             if not args.queue_only:
-                asyncio.run(engine.run(task_id))
+                asyncio.run(engine.run(task_id, generation=generation))
             result = status(ledger, task_id)
         elif args.command == "events":
             result = ledger.events(args.task_id)
@@ -509,7 +530,8 @@ def main(argv=None):
             if args.command == "resume":
                 asyncio.run(engine.run(args.task_id))
             elif args.command == "approve":
-                ledger.approve(args.task_id, args.operation, args.decision, f"uid:{os.getuid()}")
+                with admission():
+                    ledger.approve(args.task_id, args.operation, args.decision, f"uid:{os.getuid()}")
             elif args.command == "cancel":
                 ledger.cancel(args.task_id)
             result = status(ledger, args.task_id)

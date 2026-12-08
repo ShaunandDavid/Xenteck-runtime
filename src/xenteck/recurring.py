@@ -1,6 +1,6 @@
 """Local recurrence for one deterministic, scope-free task."""
 import asyncio
-from contextlib import closing
+from contextlib import closing, nullcontext
 import json
 import math
 import os
@@ -11,6 +11,7 @@ from time import monotonic
 from uuid import uuid4
 
 from .engine import Engine
+from .governance import GovernanceHeld, bind_ledger
 from .ledger import Conflict, Ledger
 from .models import ModelEvent, ProviderRegistry, ScriptedProvider
 from .policy import Broker
@@ -37,13 +38,13 @@ async def verify(row, events):
             and not any(e["kind"].startswith("tool_") for e in events))
 
 
-def _engine(state, workspace):
+def _engine(state, workspace, governance=None):
     return Engine(state.ledger, ProviderRegistry({PROFILE: provider()}), Broker([]),
-                  verifier=verify, workspace=workspace)
+                  verifier=verify, workspace=workspace, governance=governance)
 
 
-async def work_once(state, workspace):
-    return await once(state, _engine(state, workspace))
+async def work_once(state, workspace, governance=None):
+    return await once(state, _engine(state, workspace, governance))
 
 
 def _check_state_file(path, *, sidecar=False):
@@ -88,12 +89,13 @@ def open_postgres_state(dsn):
 
 
 class Recurrence:
-    def __init__(self, state, workspace):
+    def __init__(self, state, workspace, *, governance=None):
         if not isinstance(state.ledger, Ledger) or getattr(state.ledger, "dialect", "") not in {"", "postgres"}:
             raise ValueError("recurrence requires a local SQLite or PostgreSQL ledger")
         if not workspace:
             raise ValueError("recurrence requires an explicit workspace")
-        self.state, self.workspace = state, workspace
+        self.state, self.workspace, self.governance = state, workspace, governance
+        bind_ledger(state.ledger, governance)
         self.scope = state.workspace_key(workspace)
         if getattr(state.ledger, "dialect", "") != "postgres":
             with state.ledger.transaction() as db:
@@ -155,8 +157,12 @@ class Recurrence:
             db.execute("UPDATE recurring_fixture_v1 SET status=? WHERE id=?", (target, key))
             return self._view(self._row(db, key), now)
 
+    def _admission(self):
+        bind_ledger(self.state.ledger, self.governance)
+        return self.governance.admission() if self.governance is not None else nullcontext()
+
     def tick(self, key):
-        with self.state.ledger.transaction() as db:
+        with self._admission(), self.state.ledger.transaction() as db:
             now = self._now()
             row = self._row(db, key)
             view = self._view(row, now)
@@ -185,7 +191,7 @@ class Recurrence:
         """Claim only the current exact slot while its own schedule is active."""
         if type(lease_seconds) is not int or not 1 <= lease_seconds <= 3600:
             raise ValueError("invalid recurrence job lease")
-        with self.state.ledger.transaction() as db:
+        with self._admission() as generation, self.state.ledger.transaction() as db:
             now = self._now()
             schedule = self._row(db, key)
             if self._view(schedule, now)["status"] != "active" or not schedule["job_id"]:
@@ -212,7 +218,8 @@ class Recurrence:
             row = db.execute("""UPDATE job SET state='RUNNING',lease=?,lease_until=?,attempts=1
                                       WHERE id=? RETURNING *""",
                                    (uuid4().hex, now + lease_seconds, record["id"])).fetchone()
-            return dict(row) | {"slot": schedule["slot"]}
+            binding = {"governance_generation": generation} if generation is not None else {}
+            return dict(row) | {"slot": schedule["slot"]} | binding
 
     def settled(self, key):
         """Distinguish no more slots from an unfinished last slot."""
@@ -232,21 +239,32 @@ class Recurrence:
 async def poll_selected(repeat, key, *, run_seconds, interval, checked_workspace=lambda: None):
     if not 1 <= run_seconds <= 300 or not 0.2 <= interval <= 30:
         raise ValueError("polling requires 1–300 run seconds and a 0.2–30 second interval")
-    engine = _engine(repeat.state, repeat.workspace)
+    engine = _engine(repeat.state, repeat.workspace, repeat.governance)
     deadline = monotonic() + run_seconds
     worked, enqueued = [], []
     while True:
         checked_workspace()
-        selected = repeat.tick(key)
+        try:
+            selected = repeat.tick(key)
+        except GovernanceHeld:
+            reason = 'governance_held'
+            break
         if selected["outcome"] == "enqueued":
             enqueued.append(selected["slot"])
         if selected["status"] != "active":
             reason = selected["status"]
             break
-        job = repeat.claim_selected(key, math.ceil(engine.wall_seconds) + 30)
+        try:
+            job = repeat.claim_selected(key, math.ceil(engine.wall_seconds) + 30)
+        except GovernanceHeld:
+            reason = "governance_held"
+            break
         if job:
             result = await run_claimed(repeat.state, engine, job)
             worked.append({"slot": job["slot"], "outcome": result["outcome"]})
+            if result["outcome"] == "GOVERNANCE_HELD":
+                reason = "governance_held"
+                break
         if repeat.settled(key):
             reason = "slots_exhausted"
             break
