@@ -629,3 +629,9 @@ Keep local npm lock review offline and read-only. Match both exact metadata pins
 Create a linked worktree only inside the same newly built private snapshot bundle, with verified relative links and separate fixed candidate branch. Never add linked worktrees to the source project or reuse a standalone snapshot pin for this mode.
 
 Keep the composed Telegram review rehearsal generated and loopback-only. Notification transport must not authorize or carry proposal data; the separate synthetic signer handles just one fixed proposal. Never turn this fixture into a live identity adapter or signing endpoint.
+
+Keep routine operations automatic only inside explicitly enrolled isolation.
+Qualify agent-facing capabilities through the broker; do not count an operator
+demonstration as agent acceptance. A model report is never verification. Only
+the separately trusted control plane may receive governance trigger decisions
+and authenticated human clearance; do not invent scoring or voting rules.

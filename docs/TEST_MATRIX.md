@@ -1941,3 +1941,17 @@ Three dedicated `test_git_snapshot.py -k worktree` cases verify private relative
 ### Loopback Telegram reminder and independent signed decision
 
 `test_telegram_review_rehearsal.py` independently launches the real composed fixture for allow, deny and lost-ack, checks one/no file effect, verifies forged and replayed proof refusal, and requires a fresh SQLite engine. It also checks input confinement and separately exercises signer refusal for changed proposal, decision and channel.
+
+### Agent-driven coding acceptance (2026-12-08)
+
+- Recording backend: real Git, filesystem, six processes, SQLite, review
+  binding and Ed25519 signatures. False completion and wrong-snapshot evidence
+  are rejected; the launcher refuses workspace overrides or a missing image.
+- Native backend: the sandbox CI runs the README entry point. The dedicated
+  `agent-coding-evidence` artifact must show actual baseline/repair/recovery
+  exits `[1,0,0]`, control exits `[1,1]`, reopened pending request, stale
+  refusal, exactly one publication, and an unchanged original. Local Docker
+  was unavailable, so no local native pass is claimed.
+- Trusted profile limits: wider independently selected capacity preserves
+  scopes; clipped history is labelled; a provider timeout cancels without
+  committing its buffered tool request; invalid configuration is refused.

@@ -835,3 +835,14 @@ not infer real-world effects or grant retry authority.
 ### Composed reminder and out-of-band fixture approval
 
 **Integration-tested locally:** actual loopback Telegram-style delivery followed by a separate ephemeral signer and exact broker decision over reopened SQLite. Verified acknowledgement without authority, deny without effects, and unconfirmed lost acknowledgement with independently valid review. No live transport, real user-presence proof, or Vault acceptance.
+
+### Agent-facing integrated acceptance
+
+The fixed two-file broker coding path has real Git/worker/ledger/signature
+evidence with a recording backend; native Docker witness is required in CI.
+It makes local edits and tests through the model-facing broker rather than
+an operator. It does not qualify arbitrary agent terminals, dependencies,
+worktree management, browser/connector tools or external mutations.
+Trusted profile limits are implemented; global Sanhedrin hold and real
+human clearance, independent Vault acceptance and physical device acceptance
+remain unverified/open. See [scope and evidence](AGENT_CODING_ACCEPTANCE.md).

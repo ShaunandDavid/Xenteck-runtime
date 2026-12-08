@@ -887,6 +887,18 @@ jobs:
           python -m pip install 'uv==0.13.9'
           uv run --locked --extra approval python -m scripts.node_signed_rehearsal --enrollment "$scratch/backend.json" --expect "$expected" > node-signed-receipt.json
           python -c 'import json; d=json.load(open("node-signed-receipt.json")); assert d["receipt_count"]==1 and len(d["checks"])==8 and all(d["checks"].values()) and d["candidate_executed"] is False and d["live_authentication_tested"] is False; print("One synthetic signed Node receipt consumed; no candidate execution")'
+      - name: Reopen and verify the agent-driven two-file repair
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          image="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
+          uv run --locked --extra approval python -m xenteck.agent_coding --image "$image" > agent-coding-evidence.json
+          python -c 'import json; d=json.load(open("agent-coding-evidence.json")); assert d["worker_processes"]==6 and d["pending_reopened"] and d["stale_refused"] and d["test_exit_codes"]==[1,0,0] and d["false_claim_exit_codes"]==[1,1] and d["false_completion_refused"] and d["exact_protected_publications"]==1 and d["original_unchanged"] and not d["live_human_authentication"]; print("Broker drove native isolated tests, reopened pending review, refused stale authority and a false claim, and published once")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-coding-evidence
+          path: agent-coding-evidence.json
+          if-no-files-found: error
       - name: Run the signed staged ESM fixture after reopening the worker
         timeout-minutes: 5
         run: |

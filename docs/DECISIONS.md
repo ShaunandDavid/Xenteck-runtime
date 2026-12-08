@@ -1483,3 +1483,15 @@ Seed one empty-history primary Git snapshot, then create a fixed relative linked
 ### Exercise reminder transport and signing as separate trust paths
 
 Compose the existing one-use loopback reminder and exact signed decision mechanisms without feeding receipt bytes into the broker. Keep the signing key in a separate process limited to one fixed synthetic proposal. Verify final ledger events and actual workspace effect after independent engine reopen.
+
+### Agent-facing milestone and independent governance (2026-12-08)
+
+Use the [broker-driven coding acceptance](AGENT_CODING_ACCEPTANCE.md) as the
+integrated check, not as a substitute for broader terminal or provider
+acceptance. Keep candidate work automatic within the fixture, and require
+signed review only for protected publication. Separate completion evidence
+from inference and resource budgets from grants. Governance triggers and
+human clearance must live outside the model, workspace and notification path;
+a hold requires real runner fencing and reconciliation, not a prompt or
+status label. This adds constraints to the integrated release without replacing
+earlier decisions or inventing Sanhedrin rules.

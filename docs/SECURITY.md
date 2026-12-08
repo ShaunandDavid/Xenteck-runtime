@@ -1352,3 +1352,15 @@ Apply the reviewed source blob selection only to a fresh private local repositor
 ### Composed synthetic reminder and decision witness
 
 Only fixed text crosses anonymous loopback HTTP. The exact signed proof crosses a private local process pipe, the broker receives only the public key, and the signer checks the closed reviewed proposal, identity and decision. Neither acknowledgement nor a copied actor label grants anything. Invalid and replayed proofs fail. The fixture accepts no external destination, credentials or caller workspace, and does not assert human authentication or production readiness.
+
+### Broker-driven acceptance and governance boundary
+
+The generated coding workflow enrolls only its closed edit/test envelope.
+The signer stays in a separate synthetic review process. The exact review
+and runner snapshots are checked before publishing to one new disposable
+destination. No live identity, credentials, daemon access for model tools,
+or general publication authority is added. See
+[hold and fencing requirements](AGENT_CODING_ACCEPTANCE.md#governing-boundary):
+point threshold and failed required unanimity both mandate a system-wide
+hold, authenticated human clearance only; independent adversarial and Vault
+acceptance are still open.

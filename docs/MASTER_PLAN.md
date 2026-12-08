@@ -776,3 +776,7 @@ Make the independent candidate branch and relative worktree inside the already s
 ### Exercise reminder delivery and independent human review together
 
 Compose the closed loopback reminder with a separate ephemeral fixture signer and a locked SQLite review. Verify that notification success, failure and acknowledgement are not decision inputs and that only exact signed approval can produce a disposable effect.
+
+### Architectural alignment (2026-12-08)
+
+Maximum autonomy within enrolled isolation; zero implicit authority outside it. The integrated acceptance uses model-independent inference to exercise the broker, isolated tests, restart, stale-proof refusal, exact protected publication and independent result verification. The Sanhedrin supplies scoring, vote and classification policy; either an intervention threshold or failed required unanimity must latch a durable system-wide hold with authenticated human clearance only. Preserve brain punch-in/punch-out via a scoped adapter. See docs/AGENT_CODING_ACCEPTANCE.md for tested scope, limits, defensive boundaries and open independent acceptance. The earlier model candidates remain historical; model selection is deferred. One integrated release.

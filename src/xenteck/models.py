@@ -75,6 +75,25 @@ def checked_event(event):
 
 
 @dataclass(frozen=True)
+class ProfileLimits:
+    """Trusted launch-time bounds, never populated from task or provider output."""
+    context_bytes: int = DEFAULT_CONTEXT_BYTES
+    output_bytes: int = 2_000
+    history_preview_chars: int = 512
+    tool_result_bytes: int = 2_048
+    provider_seconds: float | None = None
+
+    def __post_init__(self):
+        fields = ((self.context_bytes, MIN_CONTEXT_BYTES, 262_144), (self.output_bytes, 64, 65_536),
+                  (self.history_preview_chars, 64, 16_384), (self.tool_result_bytes, 64, 65_536))
+        if any(type(value) is not int or not lo <= value <= hi for value, lo, hi in fields):
+            raise ValueError("invalid trusted profile byte or preview limits")
+        if self.provider_seconds is not None and (type(self.provider_seconds) not in {int, float}
+                                                   or not 0.1 <= self.provider_seconds <= 300):
+            raise ValueError("invalid trusted provider deadline")
+
+
+@dataclass(frozen=True)
 class Settings:
     profile: str = "fixture"
     context_units: int = DEFAULT_CONTEXT_BYTES
@@ -101,7 +120,8 @@ class ScriptedProvider:
 
 
 class ProviderRegistry:
-    def __init__(self, providers: Mapping[str, ModelProvider], *, context_bytes: Mapping[str, int] | None = None):
+    def __init__(self, providers: Mapping[str, ModelProvider], *, context_bytes: Mapping[str, int] | None = None,
+                 profile_limits: Mapping[str, ProfileLimits] | None = None):
         self._providers = dict(providers)
         if context_bytes is not None and not isinstance(context_bytes, Mapping):
             raise ValueError("provide per-profile context byte ceilings as a mapping")
@@ -109,7 +129,13 @@ class ProviderRegistry:
         if any(profile not in self._providers or type(ceiling) is not int
                or not MIN_CONTEXT_BYTES <= ceiling <= DEFAULT_CONTEXT_BYTES for profile, ceiling in limits.items()):
             raise ValueError("context ceiling must name a registered profile and be 512–8000 bytes")
-        self._context_bytes = limits
+        if profile_limits is not None and not isinstance(profile_limits, Mapping):
+            raise ValueError("provide trusted limits by profile")
+        self._limits = dict(profile_limits or {})
+        if any(profile not in self._providers or profile in limits or type(value) is not ProfileLimits
+               for profile, value in self._limits.items()):
+            raise ValueError("trusted limits must name registered profiles without conflicting ceilings")
+        self._limits.update({profile: ProfileLimits(context_bytes=value) for profile, value in limits.items()})
 
 
     @property
@@ -121,9 +147,13 @@ class ProviderRegistry:
             raise ValueError("unknown model profile")
         return self._providers[profile]
 
-    def settings_for(self, profile: str, *, prior_turns: int) -> Settings:
-        """Build trusted runtime settings, not provider- or task-supplied limits."""
+    def limits_for(self, profile: str) -> ProfileLimits:
         if profile not in self._providers:
             raise ValueError("unknown model profile")
-        return Settings(profile=profile, context_units=self._context_bytes.get(profile, DEFAULT_CONTEXT_BYTES),
+        return self._limits.get(profile, ProfileLimits())
+
+    def settings_for(self, profile: str, *, prior_turns: int) -> Settings:
+        """Build trusted runtime settings, not provider- or task-supplied limits."""
+        limits = self.limits_for(profile)
+        return Settings(profile=profile, context_units=limits.context_bytes, output_units=limits.output_bytes,
                         prior_turns=prior_turns)

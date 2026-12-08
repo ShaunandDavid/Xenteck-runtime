@@ -394,3 +394,20 @@ following the next cursor.
 [Create a linked worktree in a disposable Git snapshot](docs/REPOSITORY.md#create-a-linked-worktree-in-a-disposable-snapshot) without writing to the original checkout.
 
 [Rehearse a Telegram-style reminder and separate signed decision](docs/HUMAN_REVIEW.md#rehearse-the-reminder-and-a-separate-signed-decision) using a disposable local workspace and real loopback HTTP.
+
+### Agent-driven coding acceptance
+
+With Git, Linux, a local Docker daemon and an already loaded digest-pinned
+Python 3.12 image:
+
+```bash
+image="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
+uv run --locked --extra approval python -m xenteck.agent_coding --image "$image"
+```
+
+The simulated agent investigates a generated failing test, patches two files,
+and requests the isolated tests through the broker without an operator doing
+the coding. A synthetic signed review covers only publication to a separate
+disposable candidate. The run verifies a real worker restart, stale-proof
+refusal, one exact publication, an unchanged original and rejection of a false
+completion claim. See the [acceptance workflow and known gaps](docs/AGENT_CODING_ACCEPTANCE.md).

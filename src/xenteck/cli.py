@@ -39,7 +39,7 @@ async def verify_demo(row, events):
 
 
 def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
-                  git_executable=None, python_uses_directory=None):
+                  git_executable=None, python_uses_directory=None, profile_limits=None):
     # Validate explicit local tool enrollment before opening or creating state.
     use_spec = None
     if python_uses_directory is not None:
@@ -73,7 +73,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             raise ValueError("Git read access requires an explicit workspace")
         from .repository import Repository
         specs.extend(Repository(workspace, git_executable).specs())
-    return ledger, Engine(ledger, ProviderRegistry(configured), Broker(specs),
+    return ledger, Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs),
                           verifier=verify, workspace=workspace.identity() if workspace else "")
 
 
