@@ -43,7 +43,8 @@ async def verify_demo(row, events):
 
 def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
-                  seat_budget="standard", wall_seconds=None, model_port=None):
+                  seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
+                  shell_seconds=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -72,6 +73,15 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         raise ValueError(f"wall seconds must be 1 to {MAX_WALL_SECONDS}")
     if model_port is not None and not model:
         raise ValueError("--model-port needs --local-model")
+    shell = None
+    if shell_image is not None:
+        if workspace is None:
+            raise ValueError("the seat shell needs a workspace")
+        from .shell_tool import DEFAULT_SECONDS, ShellTool
+        shell = ShellTool(workspace, shell_image, docker=shutil.which("docker"),
+                          seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds)
+    elif shell_seconds is not None:
+        raise ValueError("--shell-seconds needs --shell-image")
     if model:
         configured["local"] = OllamaProvider(model, port=11434 if model_port is None else model_port,
                                              **({"timeout": 300} if seat_budget == "open" else {}))
@@ -85,6 +95,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         return row["profile"] != "fixture" or await verify_demo(row, events)
 
     specs = workspace.specs() if workspace else []
+    if shell is not None:
+        specs.append(shell.spec())
     if use_spec is not None:
         specs.append(use_spec)
     if git_executable:
@@ -107,10 +119,22 @@ def add_seat_options(parser):
     parser.add_argument("--model-port", type=int,
                         help="Loopback port of the Ollama server (default 11434). Point it at an SSH tunnel "
                              "to use a model on a rented GPU host")
+    parser.add_argument("--shell-image",
+                        help="Offer shell.run: Bash in a networkless container of this preloaded, digest-pinned "
+                             "image (name@sha256:...), with the workspace mounted read-write")
+    parser.add_argument("--shell-seconds", type=int, help="Per-command shell limit in seconds (default 120)")
 
 
 def seat_options(args):
-    return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port}
+    return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
+            "shell_image": args.shell_image, "shell_seconds": args.shell_seconds}
+
+
+def open_seat_scopes(engine):
+    """Scopes an open seat adds: workspace writes, the seat marker and, when configured, the shell."""
+    from .policy import OPEN_SEAT
+    from .shell_tool import NAME, SCOPE
+    return ("files:write", OPEN_SEAT) + ((SCOPE,) if NAME in engine.broker.specs else ())
 
 
 def require_task_workspace(ledger, task_id, workspace):
@@ -544,8 +568,7 @@ def main(argv=None):
             if args.open_seat:
                 if workspace is None or args.require_live_review or skill is not None or identity is not None:
                     raise ValueError("an open seat needs a workspace and excludes live review, skills and identities")
-                from .policy import OPEN_SEAT
-                scopes.extend(item for item in ("files:write", OPEN_SEAT) if item not in scopes)
+                scopes.extend(item for item in open_seat_scopes(engine) if item not in scopes)
             if args.require_live_review:
                 scopes.append(LIVE_REVIEW_SCOPE)
             guidance = None

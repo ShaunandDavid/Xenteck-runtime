@@ -25,7 +25,9 @@ class ToolSpec:
 # every effect stays inside the task's bound workspace. Nothing that leaves the
 # workspace is listed here, and "deny" rules and input validation are untouched.
 OPEN_SEAT = "seat:open"
-WORKSPACE_INTERNAL = frozenset({"files:read", "files:write"})
+# shell:run qualifies only because shell_tool.py runs every command with --network=none
+# and mounts nothing but the workspace; a networked shell must use a different scope.
+WORKSPACE_INTERNAL = frozenset({"files:read", "files:write", "shell:run"})
 OPEN_SEAT_VERSION = "1+open-seat"
 
 

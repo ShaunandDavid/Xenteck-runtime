@@ -1,0 +1,238 @@
+"""Seat shell: Bash in a disposable, networkless container over the bound workspace."""
+import asyncio
+import json
+import os
+from pathlib import Path
+import socket
+import stat
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from xenteck.cli import build_runtime, open_seat_scopes
+from xenteck.engine import Engine
+from xenteck.ledger import Ledger
+from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
+from xenteck.policy import OPEN_SEAT, Broker
+from xenteck.shell_tool import LABEL, NETWORK, SCOPE, ShellTool, ShellUnavailable
+from xenteck.workspace import Workspace
+
+IMAGE = "fixture/shell@sha256:" + "a" * 64
+OPEN = ("files:read", "files:write", OPEN_SEAT, SCOPE)
+FAKE = '''#!{python}
+import json, os, sys
+args = sys.argv[1:]
+while args and (args[0] == "--config" or args[0].startswith("--host=")):
+    args = args[2:] if args[0] == "--config" else args[1:]
+with open({log!r}, "a") as log:
+    log.write(json.dumps(args) + "\\n")
+if args[0] == "run":
+    mount = next(a for a in args if a.startswith("type=bind,src=") and ",dst=/workspace," in a)
+    os.chdir(mount.split(",")[1][len("src="):])
+    os.execv("/bin/bash", ["/bin/bash", "-c", args[-1]])
+'''
+
+
+def shell_call(command):
+    return ModelEvent("tool", call=ToolCall("shell.run", {"command": command}))
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.work = self.root / "work"
+        self.work.mkdir()
+        self.ws = Workspace(self.work)
+        self.log = self.root / "docker.log"
+        self.docker = self.root / "docker"
+        self.docker.write_text(FAKE.format(python=sys.executable, log=str(self.log)))
+        self.docker.chmod(0o755)
+        self.sock = self.root / "docker.sock"
+        server = socket.socket(socket.AF_UNIX)
+        server.bind(str(self.sock))
+        self.addCleanup(server.close)
+
+    def shell(self, **options):
+        return ShellTool(self.ws, IMAGE, docker=str(self.docker), socket=str(self.sock), **options)
+
+    def calls(self):
+        return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
+
+    def removed(self):
+        runs = [args[args.index("--name") + 1] for args in self.calls() if args[0] == "run"]
+        removals = [args[-1] for args in self.calls() if args[:2] == ["rm", "--force"]]
+        return runs, removals
+
+
+class Policy(Base):
+    def test_refuses_root_unpinned_images_and_bad_limits(self):
+        for options in ({"uid": 0}, {"gid": 0}, {"seconds": 0}, {"seconds": 3_601}, {"output_bytes": 10}):
+            with self.assertRaises(ValueError, msg=options):
+                self.shell(**options)
+        for image in ("python:3.12-slim", "", None):
+            with self.assertRaises(ValueError):
+                ShellTool(self.ws, image, docker=str(self.docker), socket=str(self.sock))
+        with self.assertRaises(ValueError):
+            ShellTool(self.ws, IMAGE, docker="docker", socket=str(self.sock))
+
+    def test_container_is_networkless_and_sees_only_the_workspace(self):
+        (self.work / ".git").mkdir()
+        (self.work / ".ssh").mkdir()
+        (self.work / ".env").write_text("SECRET=1")
+        shell = self.shell(uid=1234, gid=2345)
+        argv = shell.argv("xenteck-shell-x", self.root / "cfg", "make test")
+        self.assertEqual(argv[-3:], [IMAGE, "-c", "make test"])
+        for flag in (NETWORK, "--cap-drop=ALL", "--read-only", "--security-opt=no-new-privileges", "--rm",
+                     "--pull=never", "--user=1234:2345", "--workdir=/workspace", "--label", LABEL + "=v1"):
+            self.assertIn(flag, argv)
+        self.assertEqual(NETWORK, "--network=none")
+        mounts = [argv[i + 1] for i, item in enumerate(argv) if item == "--mount"]
+        root = str(self.work.resolve())
+        self.assertEqual(mounts, [
+            f"type=bind,src={root},dst=/workspace,bind-propagation=rprivate",
+            f"type=bind,src={root}/.git,dst=/workspace/.git,readonly,bind-propagation=rprivate",
+            "type=tmpfs,dst=/workspace/.ssh,tmpfs-size=65536",
+            "type=bind,src=/dev/null,dst=/workspace/.env,readonly",
+        ])
+        self.assertFalse(any("docker.sock" in mount for mount in mounts))
+        for bad in ("", "   ", "echo \0 hi", "x" * 20_000):
+            with self.assertRaises(ValueError):
+                shell.argv("xenteck-shell-x", self.root / "cfg", bad)
+        (self.work / ".git").rmdir()
+        (self.work / ".git").symlink_to(self.root)
+        with self.assertRaises(ShellUnavailable):
+            shell.argv("xenteck-shell-x", self.root / "cfg", "ls")
+
+    def test_open_seat_runs_the_shell_without_asking_and_a_plain_grant_still_asks(self):
+        provider = ScriptedProvider({0: (shell_call("echo built > out.txt; echo done"), ModelEvent("done")),
+                                     1: (ModelEvent("text", text="finished"), ModelEvent("done"))})
+        engine = Engine(Ledger(self.root / "a.sqlite"), ProviderRegistry({"fixture": provider}),
+                        Broker([*self.ws.specs(), self.shell().spec()]), workspace=self.ws.identity())
+        task = engine.ledger.create("build it", scopes=OPEN, workspace=self.ws.identity(), profile="fixture")
+        row = asyncio.run(engine.run(task))
+        self.assertEqual(row["state"], "COMPLETE")
+        [result] = [e["payload"] for e in engine.ledger.events(task) if e["kind"] == "tool_result"]
+        self.assertEqual(json.loads(result["content"]),
+                         {"exit_code": 0, "timed_out": False, "truncated": False, "output": "done\n"})
+        self.assertEqual((self.work / "out.txt").read_text(), "built\n")
+        guarded = Engine(Ledger(self.root / "b.sqlite"),
+                         ProviderRegistry({"fixture": ScriptedProvider({0: (shell_call("ls"), ModelEvent("done"))})}),
+                         Broker([self.shell().spec()]), workspace=self.ws.identity())
+        task = guarded.ledger.create("look", scopes=("files:read", SCOPE), workspace=self.ws.identity(),
+                                     profile="fixture")
+        self.assertEqual(asyncio.run(guarded.run(task))["state"], "WAITING_APPROVAL")
+
+    def test_runtime_offers_the_shell_only_when_an_image_is_configured(self):
+        with patch("shutil.which", return_value=str(self.docker)):
+            _, engine = build_runtime(self.root / "a.sqlite", self.ws, None, shell_image=IMAGE, shell_seconds=45)
+            self.assertEqual(engine.broker.specs["shell.run"].timeout, 75)
+            self.assertIn(SCOPE, open_seat_scopes(engine))
+            with self.assertRaises(ValueError):
+                build_runtime(self.root / "b.sqlite", None, None, shell_image=IMAGE)
+        _, plain = build_runtime(self.root / "c.sqlite", self.ws, None)
+        self.assertNotIn("shell.run", plain.broker.specs)
+        self.assertNotIn(SCOPE, open_seat_scopes(plain))
+        with self.assertRaises(ValueError):
+            build_runtime(self.root / "d.sqlite", self.ws, None, shell_seconds=10)
+        with patch("shutil.which", return_value=None), self.assertRaises(ValueError):
+            build_runtime(self.root / "e.sqlite", self.ws, None, shell_image=IMAGE)
+
+
+class Lifecycle(Base):
+    def test_failures_come_back_as_results_and_long_output_keeps_both_ends(self):
+        result = asyncio.run(self.shell().run("echo oops >&2; exit 3"))
+        self.assertEqual(result, {"exit_code": 3, "timed_out": False, "truncated": False, "output": "oops\n"})
+        result = asyncio.run(self.shell(output_bytes=1_024).run("printf 'A%.0s' {1..3000}; printf 'Z%.0s' {1..600}"))
+        self.assertTrue(result["truncated"])
+        self.assertTrue(result["output"].startswith("A" * 512))
+        self.assertTrue(result["output"].endswith("Z" * 512))
+        self.assertIn("[... 2576 bytes omitted ...]", result["output"])
+        runs, removals = self.removed()
+        self.assertEqual(len(runs), 2)
+        self.assertEqual(runs, removals)
+
+    def test_timeout_and_cancel_both_remove_the_container(self):
+        result = asyncio.run(self.shell(seconds=1).run("echo started; sleep 20"))
+        self.assertEqual((result["exit_code"], result["timed_out"], result["output"]), (None, True, "started\n"))
+
+        async def cancelled():
+            running = asyncio.create_task(self.shell().run("sleep 20"))
+            await asyncio.sleep(0.5)
+            running.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await running
+
+        asyncio.run(cancelled())
+        runs, removals = self.removed()
+        self.assertEqual(len(runs), 2)
+        self.assertEqual(runs, removals)
+
+    def test_missing_socket_is_an_operator_problem(self):
+        shell = ShellTool(self.ws, IMAGE, docker=str(self.docker), socket=str(self.root / "absent.sock"))
+        with self.assertRaises(ShellUnavailable):
+            asyncio.run(shell.run("ls"))
+        self.assertEqual(self.calls(), [])
+
+
+@unittest.skipUnless(os.getenv("XENTECK_TEST_SANDBOX_IMAGE") and os.path.exists("/var/run/docker.sock"),
+                     "requires a preloaded digest-pinned image and local Docker")
+class RealDocker(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.work = self.root / "work"
+        self.work.mkdir()
+        self.ws = Workspace(self.work)
+        self.image = os.environ["XENTECK_TEST_SANDBOX_IMAGE"]
+        self.docker = "/usr/bin/docker"
+
+    def shell(self, **options):
+        return ShellTool(self.ws, self.image, docker=self.docker, **options)
+
+    def leftovers(self):
+        return subprocess.run([self.docker, "ps", "--all", "--quiet", "--filter", "label=" + LABEL],
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def test_real_container_writes_the_workspace_and_nothing_else(self):
+        (self.work / ".git").mkdir()
+        config = self.work / ".git" / "config"
+        config.write_bytes(b"[core]\n\tbare = false\n")
+        (self.work / ".env").write_text("SECRET=1\n")
+        result = asyncio.run(self.shell().run(
+            "echo hi > made.txt; id -u; ls /sys/class/net; cat .env; echo '[core] fsmonitor = x' >> .git/config;"
+            " echo git=$?; ln -s /etc/passwd leak; echo ok"))
+        self.assertEqual(result["exit_code"], 0, result)
+        lines = result["output"].splitlines()
+        self.assertEqual(lines[0], str(os.getuid()))
+        self.assertEqual(lines[1], "lo")
+        self.assertNotIn("SECRET=1", result["output"])
+        self.assertIn("git=1", lines)
+        self.assertEqual(lines[-1], "ok")
+        made = self.work / "made.txt"
+        self.assertEqual(made.read_text(), "hi\n")
+        self.assertEqual(made.stat().st_uid, os.getuid())
+        self.assertEqual(config.read_bytes(), b"[core]\n\tbare = false\n")
+        self.assertEqual((self.work / ".env").read_text(), "SECRET=1\n")
+        with self.assertRaises(Exception):
+            asyncio.run(self.ws.read("leak"))
+        self.assertEqual(self.leftovers(), "")
+
+    def test_real_timeout_and_open_seat_run_leave_no_container(self):
+        result = asyncio.run(self.shell(seconds=3).run("echo started; sleep 60"))
+        self.assertEqual((result["timed_out"], result["output"]), (True, "started\n"))
+        self.assertEqual(self.leftovers(), "")
+        provider = ScriptedProvider({0: (shell_call("python3 -c 'print(6*7)' > answer.txt"), ModelEvent("done")),
+                                     1: (ModelEvent("text", text="finished"), ModelEvent("done"))})
+        engine = Engine(Ledger(self.root / "a.sqlite"), ProviderRegistry({"fixture": provider}),
+                        Broker([*self.ws.specs(), self.shell().spec()]), workspace=self.ws.identity(),
+                        wall_seconds=120)
+        task = engine.ledger.create("build it", scopes=OPEN, workspace=self.ws.identity(), profile="fixture")
+        self.assertEqual(asyncio.run(engine.run(task))["state"], "COMPLETE")
+        self.assertEqual((self.work / "answer.txt").read_text(), "42\n")
+        self.assertEqual(self.leftovers(), "")
+        print("Open seat ran Bash in a real networkless container, wrote the workspace and left no container")
+
+
+if __name__ == "__main__":
+    unittest.main()

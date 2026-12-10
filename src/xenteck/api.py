@@ -13,8 +13,7 @@ from starlette.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .cli import add_seat_options, build_runtime, seat_options, status
-from .policy import OPEN_SEAT
+from .cli import add_seat_options, build_runtime, open_seat_scopes, seat_options, status
 from .governance import GovernanceHeld
 from .ledger import Conflict, TERMINAL
 from .inbox import Inbox, MAX_BODY
@@ -159,9 +158,9 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
     @app.post("/tasks", status_code=201)
     async def start(request: Request):
         args = await body(request, Start)
-        scopes = ("files:read", "files:write") if args.allow_file_write or args.open_seat else ("files:read",)
+        scopes = ("files:read", "files:write") if args.allow_file_write else ("files:read",)
         if args.open_seat:
-            scopes += (OPEN_SEAT,)
+            scopes += tuple(item for item in open_seat_scopes(engine) if item not in scopes)
         with admission():
             key = ledger.create(args.prompt, profile="local" if model else "fixture",
                                 max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace)

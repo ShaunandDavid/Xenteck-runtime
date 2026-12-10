@@ -732,6 +732,11 @@ jobs:
           set -euo pipefail
           export XENTECK_TEST_SANDBOX_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
           PYTHONPATH=src python -m unittest discover -s tests -p test_sandbox.py -v
+          PYTHONPATH=src python -m unittest discover -s tests -p test_seat_shell.py -v 2>&1 | tee seat-shell.log
+          grep -Fqx 'Open seat ran Bash in a real networkless container, wrote the workspace and left no container' seat-shell.log
+          grep -Eq '^Ran 9 tests' seat-shell.log
+          grep -Fqx 'OK' seat-shell.log
+          rm seat-shell.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
           grep -Fqx 'Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers' bash-pty.log
           grep -Fqx 'Independent PTY observer verified created, running, exited and not listed without process control' bash-pty.log
