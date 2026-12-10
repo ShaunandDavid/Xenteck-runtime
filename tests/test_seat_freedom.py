@@ -325,6 +325,26 @@ class SeveralCallsPerTurn(Base):
         print("A hold raised by the first call in a turn stopped the calls queued behind it")
 
 
+class TurnCap(Base):
+    def test_cap_is_ten_thousand_and_open_seats_default_to_a_thousand(self):
+        from xenteck.ledger import MAX_TURNS, OPEN_SEAT_TURNS
+        ledger = Ledger(self.db)
+        self.assertEqual(ledger.get(ledger.create("long", max_turns=MAX_TURNS))["max_turns"], 10_000)
+        for bad in (0, MAX_TURNS + 1, True, 5.0):
+            with self.assertRaises(ValueError, msg=bad):
+                ledger.create("long", max_turns=bad)
+        base = [sys.executable, "-m", "xenteck.cli", "--db", str(self.db), "--workspace", str(self.work), "start",
+                "--queue-only"]
+        env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
+        opened = subprocess.run(base + ["--open-seat", "go"], capture_output=True, text=True, env=env, timeout=60)
+        plain = subprocess.run(base + ["go"], capture_output=True, text=True, env=env, timeout=60)
+        chosen = subprocess.run(base + ["--open-seat", "--max-turns", "2500", "go"], capture_output=True, text=True,
+                                env=env, timeout=60)
+        turns = [ledger.get(json.loads(r.stdout)["id"])["max_turns"] for r in (opened, plain, chosen)]
+        self.assertEqual(turns, [OPEN_SEAT_TURNS, 8, 2_500])
+        print("An open seat defaulted to 1,000 turns, a plain task kept 8, and the cap is 10,000")
+
+
 class Reseat(Base):
     def test_a_second_model_takes_over_mid_task_with_the_whole_history(self):
         (self.work / "seed.txt").write_text("seed")

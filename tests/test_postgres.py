@@ -65,6 +65,17 @@ class PostgresTests(unittest.TestCase):
             with self.assertRaises(Conflict):
                 db.approve(task, operation, "allow", "operator")
 
+    def test_long_tasks_pass_the_migrated_turn_check(self):
+        from xenteck.ledger import MAX_TURNS
+        from xenteck.postgres import SCHEMA_VERSION
+        self.assertEqual(SCHEMA_VERSION, 9)
+        key = self.ledger.create("long seat", max_turns=MAX_TURNS, workspace="postgres-turns")
+        self.assertEqual(self.ledger.get(key)["max_turns"], MAX_TURNS)
+        import psycopg
+        with self.assertRaises(psycopg.errors.CheckViolation), self.ledger.transaction() as db:
+            db.execute("UPDATE task SET max_turns=? WHERE id=?", (MAX_TURNS + 1, key))
+        print("PostgreSQL v9 accepted a 10,000-turn task and its own check refused 10,001")
+
     def test_audit_page_reopens_postgres_snapshot_without_cross_workspace_events(self):
         scope = "postgres-audit-fixture"
         key = self.ledger.create("old history", workspace=scope)

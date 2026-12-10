@@ -10,6 +10,12 @@ from .review_notice_schema import FIXTURE_REVIEW_NOTICE_SCHEMA
 from .skill_context import EVENT as SKILL_EVENT, PROFILE as SKILL_PROFILE, payload_for as skill_payload
 from .workflow_schema import IDENTITY_INTAKE_PIN
 
+# Turns are model round trips. Standard tasks default to 8; an open seat defaults to
+# OPEN_SEAT_TURNS so the occupant is limited by wall time and budget, not a small count.
+DEFAULT_TURNS = 8
+OPEN_SEAT_TURNS = 1_000
+MAX_TURNS = 10_000
+
 TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
 LIVE_REVIEW_SCOPE = "review:live"
 AUDIT_PAGE_SIZE = 64
@@ -88,7 +94,7 @@ class Ledger:
                                   agent_identity=agent_identity)
 
     def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None, agent_identity=None):
-        if not 1 <= max_turns <= 100 or not isinstance(prompt, str) or not 0 < len(prompt) <= 32768:
+        if type(max_turns) is not int or not 1 <= max_turns <= MAX_TURNS or not isinstance(prompt, str) or not 0 < len(prompt) <= 32768:
             raise ValueError("invalid task limits or prompt")
         if guidance is not None:
             if not workspace:

@@ -376,7 +376,8 @@ def main(argv=None):
     start.add_argument("--agent-manifest", metavar="ABS_FILE", help="Use one reviewed private tool-free identity")
     start.add_argument("--agent-sha256", help="Exact review fingerprint from 'xenteck agent-profile'")
     start.add_argument("--queue-only", action="store_true")
-    start.add_argument("--max-turns", default=8, type=int)
+    start.add_argument("--max-turns", type=int,
+                       help="Model round trips allowed, 1 to 10000 (default 8, or 1000 on an open seat)")
     for cmd in ("resume", "status", "events", "cancel"):
         sub.add_parser(cmd).add_argument("task_id")
     reseat = sub.add_parser("reseat", help="Hand an unfinished task to another registered model between runs")
@@ -585,7 +586,9 @@ def main(argv=None):
             profile = (AGENT_PROFILE if identity is not None else SKILL_PROFILE if skill is not None else
                        "local" if args.local_model else "fixture")
             with admission() as generation:
-                task_id = ledger.create(args.prompt, profile=profile, max_turns=args.max_turns,
+                from .ledger import DEFAULT_TURNS, OPEN_SEAT_TURNS
+                turns = args.max_turns or (OPEN_SEAT_TURNS if args.open_seat else DEFAULT_TURNS)
+                task_id = ledger.create(args.prompt, profile=profile, max_turns=turns,
                                         scopes=() if (skill is not None or identity is not None) else scopes,
                                         workspace=engine.workspace, guidance=guidance, skill_reference=skill,
                                         agent_identity=identity)

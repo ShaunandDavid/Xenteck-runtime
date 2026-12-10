@@ -13,6 +13,7 @@ from starlette.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .ledger import DEFAULT_TURNS, OPEN_SEAT_TURNS
 from .cli import add_seat_options, build_runtime, open_seat_scopes, seat_options, status
 from .governance import GovernanceHeld
 from .ledger import Conflict, TERMINAL
@@ -29,7 +30,7 @@ class Start(BaseModel):
     prompt: str = Field(min_length=1, max_length=4096)
     allow_file_write: bool = False
     open_seat: bool = False
-    max_turns: int = Field(default=8, ge=1, le=100)
+    max_turns: int | None = Field(default=None, ge=1, le=10_000)
 
 
 class Approval(BaseModel):
@@ -163,7 +164,8 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
             scopes += tuple(item for item in open_seat_scopes(engine) if item not in scopes)
         with admission():
             key = ledger.create(args.prompt, profile="local" if model else "fixture",
-                                max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace)
+                                max_turns=args.max_turns or (OPEN_SEAT_TURNS if args.open_seat else DEFAULT_TURNS),
+                                scopes=scopes, workspace=engine.workspace)
         return status(ledger, key)
 
     @app.get("/tasks/{key}")

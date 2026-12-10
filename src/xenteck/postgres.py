@@ -13,7 +13,7 @@ from .state import JOB_HISTORY_INDEX, MEMORY_NAMESPACE_SQL
 from .recurrence_schema import RECURRENCE_SCHEMA
 from .review_notice_schema import FIXTURE_REVIEW_NOTICE_SCHEMA
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 MIGRATIONS = {
     1: """
     CREATE TABLE task(
@@ -46,6 +46,9 @@ MIGRATIONS = {
     6: RECURRENCE_SCHEMA,
     7: HISTORY_INDEX + ";" + JOB_HISTORY_INDEX,
     8: FIXTURE_REVIEW_NOTICE_SCHEMA,
+    # Lift the 100-turn cap so an open seat can work a long task; MAX_TURNS in ledger.py.
+    9: "ALTER TABLE task DROP CONSTRAINT task_max_turns_check;"
+       "ALTER TABLE task ADD CONSTRAINT task_max_turns_check CHECK(max_turns BETWEEN 1 AND 10000);",
 }
 
 
