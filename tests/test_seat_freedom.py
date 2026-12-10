@@ -90,9 +90,37 @@ class Budgets(Base):
     def test_wire_windows_grow_with_the_budget_and_never_shrink(self):
         registry = ProviderRegistry({"local": ScriptedProvider({})}, profile_limits={"local": OPEN_SEAT_LIMITS})
         self.assertEqual(wire_options(registry.settings_for("local", prior_turns=0)),
-                         {"num_ctx": 109_227, "num_predict": 21_846})
+                         {"num_ctx": 109_227, "num_predict": 16_384})
         small = ProviderRegistry({"local": ScriptedProvider({})}, context_bytes={"local": 512})
         self.assertEqual(wire_options(small.settings_for("local", prior_turns=0)), {"num_ctx": 8000, "num_predict": 2000})
+
+    def test_open_budget_asks_for_one_whole_reply_and_accepts_a_long_one(self):
+        long_answer = "word " * 12_000
+        requests = []
+
+        def transport(body):
+            requests.append(body)
+            if not body["stream"]:
+                return [json.dumps({"done": True, "message": {"content": long_answer}})]
+            # A streamed reply this long would be one frame per token.
+            return [json.dumps({"done": False, "message": {"content": "word "}})] * 12_000 + [
+                json.dumps({"done": True, "message": {"content": ""}})]
+
+        def run(limits):
+            self.db = self.root / f"{uuid4().hex}.sqlite"
+            engine = self.engine({"local": OllamaProvider("fixture-model", transport=transport)},
+                                 limits={"local": limits})
+            task = self.start(engine, profile="local")
+            return engine, task, asyncio.run(engine.run(task))
+
+        _, _, small = run(ProfileLimits())
+        self.assertEqual(small["state"], "FAILED")
+        self.assertTrue(requests[-1]["stream"])
+        engine, task, row = run(OPEN_SEAT_LIMITS)
+        self.assertEqual(row["state"], "COMPLETE")
+        self.assertFalse(requests[-1]["stream"])
+        self.assertEqual(self.events(engine, task, "assistant")[-1]["content"], long_answer)
+        print("Open budget asked the local model for one whole reply and accepted 60,000 characters")
 
     def test_open_budget_shows_the_model_a_large_tool_result_whole(self):
         big = "".join(chr(97 + n % 26) for n in range(40_000))
@@ -343,12 +371,15 @@ class Reseat(Base):
         started = cli("start", "--queue-only", "build it")
         self.assertEqual(started.returncode, 0, started.stderr)
         task = json.loads(started.stdout)["id"]
-        moved = cli("reseat", task, "local")
-        self.assertEqual(moved.returncode, 0, moved.stderr)
         self.assertEqual(Ledger(self.db).get(task)["profile"], "local")
+        moved = cli("reseat", task, "fixture")
+        self.assertEqual(moved.returncode, 0, moved.stderr)
+        self.assertEqual(Ledger(self.db).get(task)["profile"], "fixture")
+        changed = [e["payload"] for e in Ledger(self.db).events(task) if e["kind"] == "seat_changed"]
+        self.assertEqual(changed, [{"from": "local", "to": "fixture", "after_turn": 0}])
         refused = cli("reseat", task, "unregistered")
         self.assertEqual(refused.returncode, 2)
-        self.assertEqual(Ledger(self.db).get(task)["profile"], "local")
+        self.assertEqual(Ledger(self.db).get(task)["profile"], "fixture")
 
 
 if __name__ == "__main__":

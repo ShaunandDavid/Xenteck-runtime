@@ -47,20 +47,20 @@ def wire_options(settings):
     """Token windows grow with the trusted byte budget and never fall below the defaults."""
     context = max(_WIRE_CONTEXT_TOKENS, -(-(settings.context_units + settings.output_units) // 3))
     return {"num_ctx": min(context, _MAX_WIRE_CONTEXT_TOKENS),
-            "num_predict": max(_WIRE_PREDICTION_TOKENS, -(-settings.output_units // 3))}
+            "num_predict": max(_WIRE_PREDICTION_TOKENS, settings.output_units // 4)}
 
 
-def parse(lines, names):
+def parse(lines, names, *, max_line=MAX_LINE):
     ended = False
     seen = 0
     for number, raw in enumerate(lines, start=1):
-        if type(raw) not in {str, bytes} or len(raw) > MAX_LINE:
+        if type(raw) not in {str, bytes} or len(raw) > max_line:
             raise ValueError("invalid provider frame size or type")
         if type(raw) is bytes:
             raw = raw.decode("utf-8")
         count = len(raw.encode("utf-8"))
         seen += count
-        if ended or count > MAX_LINE or seen > MAX_RESPONSE or number > MAX_FRAMES:
+        if ended or count > max_line or seen > MAX_RESPONSE or number > MAX_FRAMES:
             raise ValueError("invalid provider stream size or sequence")
         frame = json.loads(raw, object_pairs_hook=_object, parse_constant=_constant, parse_float=_number)
         if type(frame) is not dict or "error" in frame or type(frame.get("done")) is not bool:
@@ -195,10 +195,15 @@ class OllamaProvider:
             if message["role"] == "tool":
                 wire["tool_name"] = _wire_name(message["name"])
             history.append(wire)
-        body = {"model": self.model, "messages": history, "stream": True, "think": False,
+        options = wire_options(settings)
+        # A streamed reply is one frame per token, so past the default output
+        # window the frame and size caps would cut it short. The reply is fully
+        # buffered before parsing either way, so a large budget asks for it whole.
+        streamed = options["num_predict"] <= _WIRE_PREDICTION_TOKENS
+        body = {"model": self.model, "messages": history, "stream": streamed, "think": False,
                 "tools": [{"type": "function", "function": tool | {"name": _wire_name(tool["name"])}} for tool in tools],
-                "options": wire_options(settings)}
+                "options": options}
         lines = (await asyncio.to_thread(self.transport, body) if self.transport is not None
                  else await self._local_chat(body))
-        for event in parse(lines, names):
+        for event in parse(lines, names, max_line=MAX_LINE if streamed else MAX_RESPONSE):
             yield event

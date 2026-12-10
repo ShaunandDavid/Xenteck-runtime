@@ -1552,8 +1552,13 @@ Same direction as the open seat. Three changes, each with the default path uncha
   default under an open budget). These stay trusted launch-time bounds, so
   every process that runs a task (start, resume, worker) must pass the same
   values. Worker and recurrence leases follow `wall_seconds + 30`. Ollama
-  token windows are derived from the byte budget and never fall below the
-  old 8,000/2,000. The 100-turn cap is unchanged because PostgreSQL enforces
+  token windows are derived from the byte budget (context bytes plus output
+  bytes over 3, output bytes over 4) and never fall below the old
+  8,000/2,000. Past the default output window the adapter asks for one
+  whole reply instead of a stream: a stream is one frame per token, and the
+  fixed 4,096-frame and 1 MiB caps would cut it near 16 KB. The adapter
+  buffered the full reply before parsing either way. The web API and the TUI
+  still build the runtime with the standard budget. The 100-turn cap is unchanged because PostgreSQL enforces
   it in the schema; raising it needs migration 9.
 - **Up to 16 tool calls per turn in an open seat, run strictly in order.**
   Every other task keeps the original one-call contract, which

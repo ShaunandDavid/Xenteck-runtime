@@ -2006,10 +2006,12 @@ Ubuntu 24.04: 10/10. No real model has driven this path.
 
 ## Seat freedom (2026-12-10)
 
-`tests/test_seat_freedom.py`, 16 tests, **Fixture-tested** with scripted
+`tests/test_seat_freedom.py`, 17 tests, **Fixture-tested** with scripted
 models, the real engine, ledger, broker and workspace, and the real Ollama
 adapter over a fake transport (no Ollama server). Budgets: the open budget
-reaches the local profile, the wire windows grow and never shrink, and a
+reaches the local profile, the wire windows grow and never shrink, the open
+budget asks for one whole reply and accepts 60,000 characters that a stream
+of one frame per token could not deliver, and a
 40,000-character tool result reaches the next model request whole under the
 open budget but clipped under the default. Several calls: three run in order
 and pair with their results; single-call turns keep their shape and hash;
@@ -2021,5 +2023,5 @@ nothing; 17 calls fail and 16 complete; the Ollama wire sends both calls
 back in one message; a hold raised by call 1 stops call 2. Reseat: a second
 model takes over mid-task with the first model's history; reseat is refused
 for unregistered profiles, a held worker lock, finished tasks and reviewed
-fixtures; the real CLI reseats a queued task. No real model has run these
+fixtures; the real CLI moves a queued task from `local` to `fixture` and records it. No real model has run these
 paths.

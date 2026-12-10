@@ -842,7 +842,7 @@ no Docker inside the distro so Docker cases skip):
   in order (open seats only; other tasks keep one call per turn), and
   `xenteck reseat TASK PROFILE`. Gap table rows 3, 5, 6 and 8
   in `docs/SEAT_BLUEPRINT.md` now show what changed.
-- `tests/test_seat_freedom.py` 16/16 on WSL2. CI step added after the open
+- `tests/test_seat_freedom.py` 17/17 on WSL2. CI step added after the open
   seat step. Full local suite: 1,109 ran, failures=7, errors=1, the same
   pre-existing local failures as the baseline plus one: `test_provider_boundary`
   case 0 (two calls in one turn must fail). Multi-call was then limited to open
@@ -851,6 +851,9 @@ no Docker inside the distro so Docker cases skip):
   `_handle` and imports; these changes are in `_loop`, the stream, the pending
   queue and a new `reseat`. Expect a clean merge there; `ci.yml` and docs
   will need a hand merge.
+- Known gap: `api.py` and `tui.py` call `build_runtime` without
+  `seat_budget` or `wall_seconds`, so a task started open from the CLI and
+  resumed from the web or TUI runs on the standard budget.
 - Next, in order: `shell.run` in the container backend (needs Docker in WSL
   or iterate on hosted CI); PostgreSQL migration 9 to raise the 100-turn cap;
   first real local model run (needs the hardware answer); then parity rows in
