@@ -30,6 +30,14 @@ jobs:
           grep -Fqx 'Killed broker worker mid-tool left worker and tool leases blocking; each needed its own signed reconcile and the interrupted tool was never replayed' "$scratch/recovery.log"
           grep -Eq '^Ran 6 tests' "$scratch/recovery.log"
           grep -Fqx 'OK' "$scratch/recovery.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_open_seat.py -v 2>&1 | tee "$scratch/seat.log"
+          grep -Fqx 'Open seat wrote, patched and read inside its workspace with no approval and completed' "$scratch/seat.log"
+          grep -Fqx 'Open seat still stopped for approval before an effect that leaves the workspace' "$scratch/seat.log"
+          grep -Fqx 'Open seat was refused three ways when it tried to write outside its workspace' "$scratch/seat.log"
+          grep -Fqx 'Governance hold stopped an open seat mid-work and its next write never ran' "$scratch/seat.log"
+          grep -Eq '^Ran 10 tests' "$scratch/seat.log"
+          grep -Fqx 'OK' "$scratch/seat.log"
       - name: Verify the offline first-run CLI
         run: |
           set -euo pipefail

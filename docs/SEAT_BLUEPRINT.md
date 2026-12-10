@@ -1,0 +1,84 @@
+# Sanhedrin seat harness: blueprint and handoff
+
+Status: **proposed**. Directed by DJ Carriveau (COO) on 2026-12-10. Shaun's
+ratification is not recorded. Copies of the plan are stored in both shared
+brains under "SANHEDRIN SEAT HARNESS - MASTER BLUEPRINT (2026-12-10)".
+
+## The order
+
+Build the best harness available. Where Claude Code and Codex rest today is
+the starting block, no less. Whoever takes the seat (Joseph, Adam, a local
+open-weights model, anyone) sits here, and the occupant may change mid-work,
+so the harness must stay model-neutral and free-flowing. The same runtime
+should lift cleanly into a new repository for other projects. Parity first,
+then bells and whistles. New security build-out is **deferred** by DJ's
+direction; the protections that already exist stay as they are.
+
+## The design rule
+
+Boundaries are enforced by the machine at the edge of the workspace, never by
+approvals or rule lists inside it. Inside its bound workspace the seat works
+freely. Anything that leaves the workspace keeps its existing gate. The
+governance hold is the stop cord and already works on an open seat.
+
+## Measured handcuffs at this commit
+
+| # | Handcuff | Where | State |
+| --- | --- | --- | --- |
+| 1 | Every file write or patch stopped for approval | `workspace.py` specs, risk `ask` | **Lifted for an open seat** (`--open-seat`), Fixture-tested |
+| 2 | No command or shell tool in the seat's catalog | `sandbox.py` is "not registered as a model tool"; Bash exists only in rehearsal fixtures | Missing. Largest gap to parity |
+| 3 | One tool call per model turn; a second call in a turn fails the task as "invalid model event" | `engine.py` stream loop | Missing |
+| 4 | Turn budget: default 8, hard cap 100 | `ledger.py` `create_in`, `cli.py` `--max-turns` | Missing |
+| 5 | Whole run capped at 30 s by default; each tool at 3 s | `Engine(wall_seconds=30)`, `ToolSpec.timeout` | Missing |
+| 6 | Tool results cut to 2,048 bytes (max 65,536); context default 8,000 bytes; output 2,000 units | `models.py` `ProfileLimits`, `Settings` | Missing |
+| 7 | Tool arguments are strings only and every field is required | `policy.py` `ToolSpec.schema` | Missing |
+| 8 | The model profile is fixed when a task is created; no mid-task seat change | `ledger.py` task row, `engine.py` `providers.resolve(row["profile"])` | Missing. The ledger is already a provider-neutral transcript, so this is a small step |
+| 9 | No seat-callable subagent, web fetch or general MCP tool | not checked line by line | Unverified |
+| 10 | No recorded run of a real local model | `ollama.py` exists behind `--local-model` | Unverified |
+
+## Phases
+
+0. **Land what is in flight.** Codex commits and pushes its terminal and MCP
+   hold coverage; merge it with `claude/runtime-build` on one integration
+   branch. Done: one branch, hosted CI green.
+1. **Open room.** Rows 1 to 7 above. Done: a seat finishes a multi-step
+   coding task, including running commands, with no approval inside its
+   workspace.
+2. **Parity with Claude Code and Codex.** `docs/CAPABILITY_MATRIX.md` already
+   has a column for each and is the scoreboard. Subagents and model-chosen
+   teams, compaction, resume, memory, skills, hooks, plan and task list,
+   background jobs, scheduler, worktrees, checkpoints and rewind, headless
+   mode. Done: every row has a general path, not only a fixture.
+3. **Seat handover and tryouts.** Row 8, then one fixed task suite run by
+   every candidate model in the same workspace. Report raw results only. The
+   Sanhedrin sets the bar; the harness invents no thresholds.
+4. **Bells and whistles.** Paper seat and disposable branch seats from save
+   points, a council of seats with a signed record, long-lived identity and
+   memory, beats.
+5. **Harden the outside.** Effect gateway, credential broker, independent
+   Vault qualification. Deferred, not dropped. Nothing merges to `main`
+   before independent Vault acceptance.
+
+Template extraction runs alongside: keep `src/xenteck` free of
+project-specific code so a new project is this repository plus configuration.
+
+## Next steps, in the order I recommend
+
+1. Open-seat budgets (rows 4 to 6): small, testable without Docker.
+2. Several tool calls per turn (row 3): engine change, testable with the
+   scripted provider.
+3. `shell.run` inside the existing container backend (row 2). Needs Docker,
+   which hosted CI has and local WSL does not until Docker Desktop's WSL
+   integration is enabled for Ubuntu. Do not substitute a host shell.
+4. Seat handover (row 8): prove it with two scripted providers swapping
+   mid-task.
+5. First real local model run (row 10): needs the hardware answer.
+
+## Standing constraints
+
+No merge to `main`. No force-push. Do not modify `dot/runtime-build` or
+Codex's worktree. No paid APIs or purchases without approval. No production
+credentials in tests. No invented scoring thresholds or voting procedures.
+No claim of absolute security. Record real results with the seven labels.
+Windows checkouts turn files into CRLF (`core.autocrlf=true`); check
+`git ls-files --eol` before trusting a WSL run.

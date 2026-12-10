@@ -816,3 +816,21 @@ no Docker inside the distro so Docker cases skip):
   failed only while two suites ran concurrently and passed 2/2 alone on both.
 - Hosted CI passed the baseline-failing modules at f12acb7, so treat them as
   local-environment noise until reproduced, not as established defects.
+
+## Open seat and seat blueprint (2026-12-10, claude/runtime-build)
+
+- Hosted CI run 48535026476 passed all five jobs on `claude/runtime-build`
+  at e4d7c7c (restart recovery).
+- DJ directed a new course on 2026-12-10: parity with Claude Code and Codex
+  first, free inside the workspace, model-neutral seat that can change
+  occupant, reusable for other projects, new security build-out deferred.
+  Plan and measured gap table: `docs/SEAT_BLUEPRINT.md`.
+- Built: `--open-seat` (`seat:open` scope) lifts per-action approval for
+  workspace-internal file tools only. `tests/test_open_seat.py` 10/10 on
+  WSL2; neighbouring policy, CLI, governance, API, worker and first-run
+  suites pass locally.
+- Next, in order: open-seat budgets; several tool calls per turn;
+  `shell.run` in the container backend (needs Docker); seat handover between
+  models; first real local model run.
+- Still open from before: Codex's terminal and MCP hold diff is uncommitted
+  in its own worktree; merge of the two branches; Docker WSL integration.

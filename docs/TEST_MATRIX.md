@@ -1989,3 +1989,17 @@ process. An integration case SIGKILLs a real `Engine.run` subprocess while a
 broker tool blocks: worker and tool leases each need their own signed
 reconcile and the resumed task fails instead of replaying the tool.
 Verified locally on WSL2 Ubuntu 24.04 only (14/14 governance tests, twice).
+
+## Open seat (2026-12-10)
+
+`tests/test_open_seat.py`, 10 tests, **Fixture-tested** with the scripted
+provider and the real engine, ledger, broker and workspace; the two command
+tests launch the real CLI. Positive: write, patch and read complete with no
+approval. Negative: the same work without the open seat waits for approval;
+the flag is refused without a workspace or with live review. Adversarial: an
+outbound `ask` tool still waits and never runs; the scope alone grants
+nothing; a `deny` tool stays denied and unlisted; three workspace escapes
+(parent path, absolute path, symlink) fail; malformed calls are rejected.
+Concurrency: two open seats write the same workspace at once. Governance: a
+signed hold raised mid-task stops the next write. Local result on WSL2
+Ubuntu 24.04: 10/10. No real model has driven this path.

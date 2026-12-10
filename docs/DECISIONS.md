@@ -1527,3 +1527,17 @@ observation refuses and the coordinator itself rejects missing identity
 regardless of the observer. Owner absence is not effect confirmation. Old
 stores are not migrated on open; they stay unrecoverable rather than gaining
 schema from an ordinary worker. Terminating a hung but live owner is deferred.
+
+## Open seat: free inside the bound workspace (2026-12-10)
+
+Directed by DJ Carriveau on 2026-12-10; Shaun's ratification is not recorded.
+An operator may start a task with `--open-seat`. The task then carries the
+`seat:open` scope, and the broker answers `allow` instead of `ask` for tools
+whose scope is workspace-internal (`files:read`, `files:write`). Nothing else
+changes: scopes must still be granted, `deny` rules and input validation
+still apply, the workspace boundary still holds, any tool whose effect leaves
+the workspace still asks, and the governance hold still stops the seat. The
+default path is unchanged, so no existing approval behaviour moved. An open
+seat cannot be combined with live review, a reviewed skill or a reviewed
+identity. This is the first step of `docs/SEAT_BLUEPRINT.md`. New security
+build-out is deferred by the same direction; existing protections are kept.

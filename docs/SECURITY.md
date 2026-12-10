@@ -1388,3 +1388,13 @@ cannot see children, containers or peers that outlive an owner, so a
 recovered lease always needs signed human reconciliation. Any process with
 the service's OS identity can still tamper with the store; that limit is
 unchanged. Never treat a recovery record as proof that work stopped.
+
+## Open seat boundary
+
+`--open-seat` removes the per-action approval for file writes and patches
+inside the task's bound workspace and nothing else. It is an operator choice
+recorded on the task, not something a model or a project file can request.
+The seat can now overwrite any writable file in that workspace without a
+human seeing the change first, so bind an open seat only to a workspace
+whose contents may be lost. It gives no network, credential, command or
+out-of-workspace reach. This is not a sandbox and not a security claim.
