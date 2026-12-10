@@ -31,6 +31,27 @@ NETWORK = "--network=none"
 _PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 
+OWNER = LABEL + ".owner"
+
+
+def _started(pid):
+    """Kernel start time of a live process, so a reused pid does not look like the old owner."""
+    try:
+        raw = Path(f"/proc/{pid}/stat").read_text()
+        return raw[raw.rindex(")") + 2:].split()[19]
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def owner():
+    return f"{os.getpid()}:{_started(os.getpid())}"
+
+
+def owner_alive(value):
+    pid, _, started = (value or "").partition(":")
+    return pid.isdigit() and started not in ("", "None") and _started(int(pid)) == started
+
+
 class ShellUnavailable(RuntimeError):
     """The operator's container backend could not run the command; the model cannot fix this."""
 
@@ -55,13 +76,16 @@ class ShellTool:
             raise ValueError("the workspace path has characters the container mount cannot carry")
         self.workspace, self.image, self.docker, self.socket = workspace, image, docker, socket
         self.seconds, self.output_bytes, self.uid, self.gid, self.root = seconds, output_bytes, uid, gid, root
+        self.swept = False
 
     def spec(self):
         return ToolSpec(NAME, "Run one Bash command in a disposable Linux container. The workspace is the working "
                               "directory /workspace and changes to it persist; .git is read-only; there is no "
-                              f"network; each call is a fresh container with a {self.seconds}s limit. Returns "
-                              "exit_code, timed_out, truncated and the combined output.",
-                        {"command": MAX_COMMAND}, SCOPE, "ask", self.run, timeout=self.seconds + 30)
+                              f"network; each call is a fresh container. timeout is optional, in seconds, up to "
+                              f"{self.seconds} (the default). Returns exit_code, timed_out, truncated and the "
+                              "combined output.",
+                        {"command": MAX_COMMAND, "timeout": self.seconds}, SCOPE, "ask", self.run,
+                        timeout=self.seconds + 30, types={"timeout": "integer"}, optional=frozenset({"timeout"}))
 
     def _mounts(self):
         root = Path(self.root)
@@ -91,7 +115,8 @@ class ShellTool:
         if len(command.encode("utf-8")) > MAX_COMMAND:
             raise ValueError("shell command is too long")
         return [self.docker, "--config", str(config), "--host=unix://" + self.socket, "run",
-                "--name", name, "--label", LABEL + "=v1", "--pull=never", "--init", NETWORK,
+                "--name", name, "--label", LABEL + "=v1", "--label", OWNER + "=" + owner(),
+                "--pull=never", "--init", NETWORK,
                 "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", "--memory=4g",
                 "--memory-swap=4g", "--cpus=2", f"--user={self.uid}:{self.gid}", "--read-only",
                 "--tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777", "--env=HOME=/tmp", "--env=TMPDIR=/tmp",
@@ -119,7 +144,26 @@ class ShellTool:
         if code or remaining.strip():
             raise ShellUnavailable("could not confirm the shell container was removed")
 
-    async def run(self, command):
+    async def sweep(self, config):
+        """Remove shell containers whose owning runtime process has died, such as a killed worker.
+
+        Containers owned by a live process, including other workers, are left alone."""
+        code, raw = await self._docker(config, "ps", "--all", "--no-trunc", "--filter", "label=" + LABEL + "=v1",
+                                       "--format", "{{.ID}} {{.Label \"" + OWNER + "\"}}")
+        if code:
+            raise ShellUnavailable("could not list earlier shell containers")
+        removed = 0
+        for line in raw.decode("utf-8", errors="replace").splitlines():
+            identity, _, value = line.strip().partition(" ")
+            if identity and not owner_alive(value.strip()):
+                await self._docker(config, "rm", "--force", identity)
+                removed += 1
+        return removed
+
+    async def run(self, command, timeout=None):
+        if timeout is not None and (type(timeout) is not int or not 1 <= timeout <= self.seconds):
+            raise ValueError(f"timeout must be 1 to {self.seconds} seconds")
+        limit = self.seconds if timeout is None else timeout
         try:
             if not stat.S_ISSOCK(Path(self.socket).stat().st_mode):
                 raise ShellUnavailable("the configured Docker socket is not available")
@@ -130,6 +174,9 @@ class ShellTool:
         head, tail, total, timed_out = bytearray(), bytearray(), 0, False
         with tempfile.TemporaryDirectory(prefix="xt-shell-") as config:
             argv = self.argv(name, config, command)
+            if not self.swept:
+                await self.sweep(config)
+                self.swept = True
             try:
                 proc = await asyncio.create_subprocess_exec(*argv, env={}, stdin=asyncio.subprocess.DEVNULL,
                                                             stdout=asyncio.subprocess.PIPE,
@@ -138,7 +185,7 @@ class ShellTool:
                 raise ShellUnavailable("could not start the configured Docker executable") from None
             try:
                 try:
-                    async with asyncio.timeout(self.seconds):
+                    async with asyncio.timeout(limit):
                         while chunk := await proc.stdout.read(8_192):
                             total += len(chunk)
                             if len(head) < half:

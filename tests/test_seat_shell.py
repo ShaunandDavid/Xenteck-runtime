@@ -28,6 +28,8 @@ while args and (args[0] == "--config" or args[0].startswith("--host=")):
     args = args[2:] if args[0] == "--config" else args[1:]
 with open({log!r}, "a") as log:
     log.write(json.dumps(args) + "\\n")
+if args[0] == "ps" and "--format" in args and os.path.exists({ps!r}):
+    sys.stdout.write(open({ps!r}).read())
 if args[0] == "run":
     mount = next(a for a in args if a.startswith("type=bind,src=") and ",dst=/workspace," in a)
     os.chdir(mount.split(",")[1][len("src="):])
@@ -47,7 +49,8 @@ class Base(unittest.TestCase):
         self.ws = Workspace(self.work)
         self.log = self.root / "docker.log"
         self.docker = self.root / "docker"
-        self.docker.write_text(FAKE.format(python=sys.executable, log=str(self.log)))
+        self.ps = self.root / "ps.txt"
+        self.docker.write_text(FAKE.format(python=sys.executable, log=str(self.log), ps=str(self.ps)))
         self.docker.chmod(0o755)
         self.sock = self.root / "docker.sock"
         server = socket.socket(socket.AF_UNIX)
@@ -144,6 +147,47 @@ class Policy(Base):
             build_runtime(self.root / "e.sqlite", self.ws, None, shell_image=IMAGE)
 
 
+class TypedArguments(Base):
+    def test_shell_takes_an_optional_integer_timeout_and_strict_types(self):
+        from xenteck.policy import ToolSpec
+        spec = self.shell(seconds=60).spec()
+        self.assertEqual(spec.schema()["parameters"], {
+            "type": "object", "additionalProperties": False, "required": ["command"],
+            "properties": {"command": {"type": "string"},
+                           "timeout": {"type": "integer", "minimum": 0, "maximum": 60}}})
+        broker = Broker([spec])
+        scopes = ("files:read", SCOPE)
+        for arguments, outcome in (({"command": "ls"}, "ask"), ({"command": "ls", "timeout": 5}, "ask"),
+                                   ({"command": "ls", "timeout": "5"}, "deny"), ({"command": "ls", "timeout": True}, "deny"),
+                                   ({"command": "ls", "timeout": 61}, "deny"), ({"command": "ls", "timeout": -1}, "deny"),
+                                   ({"timeout": 5}, "deny"), ({"command": "ls", "extra": "x"}, "deny"),
+                                   ({"command": 7}, "deny")):
+            decision, _ = broker.evaluate(ToolCall("shell.run", arguments), scopes)
+            self.assertEqual(decision.outcome, outcome, arguments)
+        for bad in ({"types": {"ghost": "integer"}}, {"types": {"command": "float"}}, {"optional": frozenset({"ghost"})}):
+            with self.assertRaises(ValueError):
+                ToolSpec("x.y", "x", {"command": 9}, "s", "ask", spec.handler, **bad)
+        flag = ToolSpec("x.flag", "x", {"on": 1}, "s", "allow", spec.handler, types={"on": "boolean"})
+        self.assertTrue(flag.accepts({"on": False}))
+        self.assertFalse(flag.accepts({"on": 0}))
+        self.assertEqual(flag.schema()["parameters"]["properties"], {"on": {"type": "boolean"}})
+
+    def test_model_chosen_timeout_cuts_a_command_short(self):
+        provider = ScriptedProvider({0: (ModelEvent("tool", call=ToolCall("shell.run", {"command": "echo a; sleep 20",
+                                                                                      "timeout": 1})),
+                                         ModelEvent("done")),
+                                     1: (ModelEvent("text", text="finished"), ModelEvent("done"))})
+        engine = Engine(Ledger(self.root / "a.sqlite"), ProviderRegistry({"fixture": provider}),
+                        Broker([self.shell().spec()]), workspace=self.ws.identity())
+        task = engine.ledger.create("try", scopes=OPEN, workspace=self.ws.identity(), profile="fixture")
+        self.assertEqual(asyncio.run(engine.run(task))["state"], "COMPLETE")
+        [result] = [e["payload"] for e in engine.ledger.events(task) if e["kind"] == "tool_result"]
+        self.assertEqual(json.loads(result["content"])["timed_out"], True)
+        with self.assertRaises(ValueError):
+            asyncio.run(self.shell(seconds=5).run("ls", timeout=6))
+        print("The model passed an integer timeout to the shell and the call stopped at it")
+
+
 class Lifecycle(Base):
     def test_failures_come_back_as_results_and_long_output_keeps_both_ends(self):
         result = asyncio.run(self.shell().run("echo oops >&2; exit 3"))
@@ -172,6 +216,19 @@ class Lifecycle(Base):
         runs, removals = self.removed()
         self.assertEqual(len(runs), 2)
         self.assertEqual(runs, removals)
+
+    def test_first_command_sweeps_containers_whose_owner_died(self):
+        from xenteck.shell_tool import OWNER, owner
+        self.assertEqual(owner().split(":")[0], str(os.getpid()))
+        argv = self.shell().argv("xenteck-shell-x", self.root / "cfg", "ls")
+        self.assertIn(OWNER + "=" + owner(), argv)
+        self.ps.write_text(f"dead 999999999:12\nlive {owner()}\nold \nreused {os.getpid()}:1\n")
+        shell = self.shell()
+        asyncio.run(shell.run("true"))
+        asyncio.run(shell.run("true"))
+        swept = [args[-1] for args in self.calls() if args[:2] == ["rm", "--force"] and not args[-1].startswith("xenteck-")]
+        self.assertEqual(swept, ["dead", "old", "reused"])
+        print("The first shell command removed containers left by dead owners and kept a live worker's")
 
     def test_missing_socket_is_an_operator_problem(self):
         shell = ShellTool(self.ws, IMAGE, docker=str(self.docker), socket=str(self.root / "absent.sock"))
@@ -223,6 +280,9 @@ class RealDocker(unittest.TestCase):
         self.assertEqual(self.leftovers(), "")
 
     def test_real_timeout_and_open_seat_run_leave_no_container(self):
+        from xenteck.shell_tool import OWNER
+        subprocess.run([self.docker, "create", "--label", LABEL + "=v1", "--label", OWNER + "=999999999:1",
+                        "--name", "xenteck-shell-orphan", self.image, "true"], check=True, capture_output=True)
         result = asyncio.run(self.shell(seconds=3).run("echo started; sleep 60"))
         self.assertEqual((result["timed_out"], result["output"]), (True, "started\n"))
         self.assertEqual(self.leftovers(), "")

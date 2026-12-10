@@ -1,6 +1,6 @@
 """Trusted catalog, validation and policy. The model cannot register handlers."""
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 import json
 
@@ -14,11 +14,43 @@ class ToolSpec:
     risk: str
     handler: Callable[..., Awaitable[object]]
     timeout: float = 3.0
+    # fields maps each argument to its bound: the maximum length of a string, or the
+    # maximum value (minimum 0) of an "integer". types marks the non-string fields as
+    # "integer" or "boolean"; optional fields may be left out and take the handler's default.
+    types: dict = field(default_factory=dict)
+    optional: frozenset = frozenset()
+
+    def __post_init__(self):
+        if not set(self.types) <= set(self.fields) or not set(self.types.values()) <= {"integer", "boolean"}:
+            raise ValueError("tool field types must name declared integer or boolean fields")
+        if not set(self.optional) <= set(self.fields):
+            raise ValueError("optional tool fields must be declared fields")
 
     def schema(self):
+        properties = {}
+        for key, bound in self.fields.items():
+            kind = self.types.get(key, "string")
+            properties[key] = ({"type": "string"} if kind == "string" else
+                               {"type": "integer", "minimum": 0, "maximum": bound} if kind == "integer" else
+                               {"type": "boolean"})
         return {"name": self.name, "description": self.description, "parameters": {
-            "type": "object", "properties": {key: {"type": "string"} for key in self.fields},
-            "required": sorted(self.fields), "additionalProperties": False}}
+            "type": "object", "properties": properties,
+            "required": sorted(set(self.fields) - set(self.optional)), "additionalProperties": False}}
+
+    def accepts(self, args):
+        if not isinstance(args, dict) or not set(args) <= set(self.fields):
+            return False
+        if not set(self.fields) - set(self.optional) <= set(args):
+            return False
+        for key, value in args.items():
+            kind, bound = self.types.get(key, "string"), self.fields[key]
+            if kind == "string" and not (isinstance(value, str) and len(value) <= bound):
+                return False
+            if kind == "integer" and not (type(value) is int and 0 <= value <= bound):
+                return False
+            if kind == "boolean" and type(value) is not bool:
+                return False
+        return True
 
 
 # Operator-selected open seat. It turns "ask" into "allow" only for scopes whose
@@ -50,10 +82,7 @@ class Broker:
         spec = self.specs.get(call.name)
         if spec is None or spec.scope not in scopes or spec.risk not in {"allow", "ask"}:
             return Decision("deny", "not granted by policy"), None
-        args = call.arguments
-        if not isinstance(args, dict) or args.keys() != spec.fields.keys() or any(
-            not isinstance(args[key], str) or len(args[key]) > spec.fields[key] for key in spec.fields
-        ):
+        if not spec.accepts(call.arguments):
             return Decision("deny", "invalid input"), None
         if spec.risk == "ask" and OPEN_SEAT in scopes and spec.scope in WORKSPACE_INTERNAL:
             return Decision("allow", "open seat: effect stays inside the bound workspace", OPEN_SEAT_VERSION), spec
