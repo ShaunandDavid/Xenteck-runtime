@@ -119,3 +119,35 @@ JSON envelope containing `command` (the exact ControlCommand fields) and
 the command against the same store. It does not hold a private key, open a
 network listener or enable ordinary execution. Production notification
 delivery and independent live human presence remain open.
+
+## Orphaned lease recovery after restart (2026-12-09)
+
+A runner that dies (SIGKILL, crash, reboot) before `finish()` used to leave
+its lease `active`/`stop_requested` forever, so clearance was impossible
+with no signed way to resolve it. New stores now record an owner identity
+in the same transaction as each lease: Linux boot ID, PID namespace, PID and
+process start time from `/proc`. If the host cannot provide all four, the
+lease is still admitted but can never be recovered.
+
+During a hold, a separate local process can run
+`xenteck governance-control --config /absolute/private/launch.json recover`.
+For each `stop_requested` lease it moves the lease to `unverified` **only**
+when the recorded owner is provably absent: a different boot, `ENOENT` for
+the PID in the same namespace, or a different start time (PID reuse). Every
+doubt is a refusal: missing identity, unreadable or malformed `/proc`, a
+different namespace, or a live (including unreaped zombie) owner. Each
+recovery is recorded durably (`recoveries`). It never sets `finished`, never
+terminates anything and never claims that children, containers or remote
+peers stopped. Release still needs a signed human `reconcile` per lease and
+signed `clear`. A late call from the original owner cannot settle a
+recovered lease.
+
+| Path | Status |
+| --- | --- |
+| Owner identity written atomically with each lease (new stores) | Implemented, integration-tested (WSL2 Linux, real processes) |
+| `recover` refuses outside a hold, on pre-identity stores and on any doubt | Implemented, fixture-tested |
+| Killed runner: blocking across reopen, recovered to unverified, signed reconcile + clear | Integration-tested (WSL2 Linux); hosted CI pending |
+| Concurrent `recover` processes record one recovery; live owner stays blocking | Integration-tested (WSL2 Linux) |
+| Stores enrolled before this change | Unrecoverable by design; no automatic migration |
+| Hung-but-alive owner, termination of an owner's children | Missing (no pidfd termination in this build) |
+| Cross-host or containerized owners in another PID namespace | Refused; unverified by design |

@@ -1058,3 +1058,14 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
   a separate process. Production notification delivery, live human
   authentication, additional actuator enrollments, supervisor recovery and
   independent system-wide acceptance remain outstanding.
+
+### Hold restart recovery (2026-12-09, claude/runtime-build)
+
+- Done locally: owner identity per lease, `governance-control recover` and
+  `recoveries`, real-process restart/concurrency tests. Needs hosted CI.
+- Open: pidfd-based termination for hung live owners; an upgrade path for
+  stores enrolled before owner identity; supervisor that runs `recover`
+  automatically after restart; multi-host owners.
+- Coordination: Codex has uncommitted terminal/MCP fencing in
+  `codex/runtime-build` (pty_rehearsal, mcp_*, governed_surface, engine).
+  This branch deliberately does not touch those files.

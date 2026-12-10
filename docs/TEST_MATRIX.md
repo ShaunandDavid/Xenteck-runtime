@@ -1972,3 +1972,16 @@ clearance, and the unconfirmed-create race with a recording backend.
 The sandbox job must run the native case that holds an actual pinned Bash
 container and independently verifies its full ID is absent. Local Docker
 was unavailable; do not treat recording transport as native cleanup proof.
+
+### Orphaned lease recovery (2026-12-09)
+
+`test_governance_recovery` starts real runner processes that take a lease
+and block, SIGKILLs and reaps one, and drives `governance-control` as a
+separate process: refusal while alive, blocking state across reopen, refused
+clear, recovery to `unverified` with no effect claim, idempotent rerun,
+governance-key reconcile refused, human reconcile and clear accepted, stale
+generation refused. A concurrent case runs four `recover` processes against
+one dead and one live owner and expects exactly one recovery record. Fixture
+cases parse an adversarial `comm`, and treat start-time change, missing PID,
+reboot, namespace mismatch, unreadable/malformed records, missing boot ID
+and missing identity correctly. Verified locally on WSL2 Ubuntu 24.04 only.

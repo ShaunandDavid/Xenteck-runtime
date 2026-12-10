@@ -1380,3 +1380,11 @@ hold. Preserve their separate review and confinement controls. Exact Docker
 cleanup requires the known resource ID and bound daemon; a readback of an
 empty name alone cannot settle unconfirmed creation. Control reads and signed
 commands remain available locally during hold without granting task authority.
+
+### Orphaned lease recovery boundary
+
+`recover` trusts the host's `/proc` within one PID namespace and boot. It
+cannot see children, containers or peers that outlive an owner, so a
+recovered lease always needs signed human reconciliation. Any process with
+the service's OS identity can still tamper with the store; that limit is
+unchanged. Never treat a recovery record as proof that work stopped.

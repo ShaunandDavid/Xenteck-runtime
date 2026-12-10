@@ -788,3 +788,15 @@ Run test_governance and record dedicated hosted outputs. Core SQLite launch enro
 ### Verify governed actuator admission and separate local control
 
 Prior exact governance push 48061407689 passed all five jobs, eight focused hold tests and native coding artifact 16168522062. New sandbox evidence must stop an actually running pinned Bash container and independently confirm its full ID is absent. Local coverage also checks stale generations, held CLI, signed control and ambiguity before create returns a container ID. Do not use a local readout to claim Shaun received a notice, or a local cancellation to claim external effects stopped. Continue other actuators and independent Vault qualification.
+
+### Hold restart recovery on a parallel branch (2026-12-09)
+
+`claude/runtime-build` branches from f12acb7 alongside `codex/runtime-build`.
+Codex is fencing interactive PTY and direct MCP paths (uncommitted at the
+time of writing); this branch avoids those files. It adds lease owner
+identity and `governance-control recover`/`recoveries` so a runner killed
+before settling no longer deadlocks clearance: recovery only moves provably
+orphaned stop-requested leases to `unverified`, and signed reconcile and
+clear remain required. Verified on WSL2 Linux with real killed processes;
+hosted CI has not run it. Expected merge overlap with Codex: docs and
+`ci.yml` only. Do not claim termination of children or remote effects.

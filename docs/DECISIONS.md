@@ -1512,3 +1512,18 @@ generation as well as their content pins. Allow local cleanup while held;
 treat unconfirmed create or remote cancellation as unresolved. Keep the
 local signed control process separate from ordinary dispatch and reserve live
 human-authentication and notification-delivery claims for independent evidence.
+
+### Recover orphaned hold leases only toward unverified (2026-12-09)
+
+Record owner identity (boot, PID namespace, PID, start time) inside the
+lease transaction and let a local `governance-control recover` mark only
+provably absent owners' stop-requested leases `unverified` during a hold. It
+needs no signature because it never releases anything: it can only make a
+lease require signed human reconciliation, which together with signed
+clearance remains the sole release path. It belongs to the reconciliation
+channel that must stay available during a hold. A false "absent" would
+invite reconciliation while work is still live, so every uncertain
+observation refuses and the coordinator itself rejects missing identity
+regardless of the observer. Owner absence is not effect confirmation. Old
+stores are not migrated on open; they stay unrecoverable rather than gaining
+schema from an ordinary worker. Terminating a hung but live owner is deferred.
