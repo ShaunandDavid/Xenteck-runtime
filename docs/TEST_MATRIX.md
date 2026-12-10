@@ -1984,4 +1984,8 @@ generation refused. A concurrent case runs four `recover` processes against
 one dead and one live owner and expects exactly one recovery record. Fixture
 cases parse an adversarial `comm`, and treat start-time change, missing PID,
 reboot, namespace mismatch, unreadable/malformed records, missing boot ID
-and missing identity correctly. Verified locally on WSL2 Ubuntu 24.04 only.
+and missing identity correctly, and refuse a procfs whose `self` is not this
+process. An integration case SIGKILLs a real `Engine.run` subprocess while a
+broker tool blocks: worker and tool leases each need their own signed
+reconcile and the resumed task fails instead of replaying the tool.
+Verified locally on WSL2 Ubuntu 24.04 only (14/14 governance tests, twice).

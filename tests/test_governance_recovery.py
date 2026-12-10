@@ -32,6 +32,28 @@ if sys.stdin.readline().strip() == "settle":
 """
 
 
+# A real broker worker: its own worker lease plus a nested tool lease that blocks in the handler.
+_BROKER = """
+import asyncio, json, sys
+from xenteck.engine import Engine
+from xenteck.governance import load_governance
+from xenteck.ledger import Ledger
+from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
+from xenteck.policy import Broker, ToolSpec
+
+async def work():
+    print(json.dumps({"tool": "entered"}), flush=True)
+    await asyncio.sleep(60)
+
+spec = ToolSpec("fixture.work", "Blocking fixture effect", {}, "fixture:work", "allow", work, timeout=30)
+calls = {0: (ModelEvent("tool", call=ToolCall("fixture.work", {})), ModelEvent("done")),
+         1: (ModelEvent("text", "unexpected"), ModelEvent("done"))}
+engine = Engine(Ledger(sys.argv[2]), ProviderRegistry({"fixture": ScriptedProvider(calls)}), Broker([spec]),
+                governance=load_governance(sys.argv[1]))
+asyncio.run(engine.run(sys.argv[3]))
+"""
+
+
 @unittest.skipUnless(Ed25519PrivateKey is not None and hasattr(os, "geteuid") and Path("/proc/self/stat").exists(),
                      "requires the approval extra and a Linux /proc")
 class OrphanedLeaseRecovery(unittest.TestCase):
@@ -118,6 +140,43 @@ class OrphanedLeaseRecovery(unittest.TestCase):
         print("Killed governed runner stayed blocking across restart; recovery marked it unverified "
               "and only signed reconcile and clearance released the hold")
 
+    def test_killed_broker_mid_tool_recovers_worker_and_tool_leases_separately(self):
+        from xenteck.engine import Engine
+        from xenteck.ledger import Ledger
+        from xenteck.models import ProviderRegistry, ScriptedProvider
+        from xenteck.policy import Broker
+
+        ledger = Ledger(self.root / "tasks.sqlite")
+        task = ledger.create("Run one blocking governed tool", scopes=("fixture:work",))
+        broker = subprocess.Popen([sys.executable, "-c", _BROKER, str(self.config), str(ledger.path), task],
+                                  stdout=subprocess.PIPE, text=True)
+        self.runners.append(broker)
+        self.assertEqual(json.loads(broker.stdout.readline()), {"tool": "entered"})
+        leases = {item["lane"]: item["id"] for item in self.gate.open_generation()["blocking"]}
+        self.assertEqual(set(leases), {"worker", "tool"})
+        self.gate.submit(*self.signed("trigger", "threshold_reached", 0))
+        self.kill(broker)
+        self.assertEqual(self.statuses(), {leases["worker"]: "stop_requested", leases["tool"]: "stop_requested"})
+        recovered = self.recover()
+        self.assertEqual({lease: item["status"] for lease, item in recovered.items()},
+                         {leases["worker"]: "unverified", leases["tool"]: "unverified"})
+        self.assertEqual(self.control("submit", self.envelope("reconcile", leases["tool"] + ":" + "e" * 64,
+                                                               1)).returncode, 0)
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 2)
+        self.assertEqual(self.control("submit", self.envelope("reconcile", leases["worker"] + ":" + "f" * 64,
+                                                               1)).returncode, 0)
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
+        engine = Engine(ledger, ProviderRegistry({"fixture": ScriptedProvider({})}), Broker([]),
+                        governance=load_governance(self.config))
+        import asyncio
+        after = asyncio.run(engine.run(task, generation=2))
+        self.assertEqual(after["state"], "FAILED")
+        self.assertIn({"code": "unresolved tool operation; manual reconciliation required"},
+                      [event["payload"] for event in ledger.events(task) if event["kind"] == "failure"])
+        self.assertEqual(load_governance(self.config).open_generation()["blocking"], [])
+        print("Killed broker worker mid-tool left worker and tool leases blocking; each needed its own "
+              "signed reconcile and the interrupted tool was never replayed")
+
     def test_only_the_dead_owner_is_recovered_and_concurrent_recovery_records_once(self):
         live, kept = self.runner()
         dead, lost = self.runner()
@@ -179,8 +238,10 @@ class OwnerIdentityFailsClosed(unittest.TestCase):
         self.proc = Path(self.enterContext(TemporaryDirectory()))
         (self.proc / "sys/kernel/random").mkdir(parents=True)
         (self.proc / "sys/kernel/random/boot_id").write_text(self.BOOT + "\n")
-        (self.proc / "self/ns").mkdir(parents=True)
-        os.symlink("pid:[4026531836]", self.proc / "self/ns/pid")
+        # Like procfs, "self" resolves to this process's own PID directory.
+        (self.proc / str(os.getpid()) / "ns").mkdir(parents=True)
+        os.symlink("pid:[4026531836]", self.proc / str(os.getpid()) / "ns/pid")
+        os.symlink(str(os.getpid()), self.proc / "self")
         self.host = ProcessIdentity(self.proc)
 
     def stat(self, pid, comm, start):
@@ -200,6 +261,12 @@ class OwnerIdentityFailsClosed(unittest.TestCase):
         self.assertEqual(self.verdict(boot="1" * 8 + self.BOOT[8:]), ("rebooted", None))
         self.assertEqual(self.verdict(namespace="pid:[1]")[0], None)
         self.assertEqual(self.host.absence(None, None, None, None)[0], None)
+        (self.proc / "self").unlink()
+        os.symlink(str(os.getpid() + 1), self.proc / "self")  # Another namespace's procfs.
+        self.assertEqual(self.verdict(pid=42), (None, "host process identity is unavailable"))
+        self.assertIsNone(self.host.current())
+        (self.proc / "self").unlink()
+        os.symlink(str(os.getpid()), self.proc / "self")
         (self.proc / "41" / "stat").write_bytes(b"41 (truncated")
         self.assertEqual(self.verdict()[0], None)
         if os.geteuid() != 0:

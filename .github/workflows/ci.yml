@@ -27,7 +27,9 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_governance_recovery.py -v 2>&1 | tee "$scratch/recovery.log"
           grep -Fqx 'Killed governed runner stayed blocking across restart; recovery marked it unverified and only signed reconcile and clearance released the hold' "$scratch/recovery.log"
-          grep -Eq '^Ran 5 tests' "$scratch/recovery.log" && grep -Fqx 'OK' "$scratch/recovery.log"
+          grep -Fqx 'Killed broker worker mid-tool left worker and tool leases blocking; each needed its own signed reconcile and the interrupted tool was never replayed' "$scratch/recovery.log"
+          grep -Eq '^Ran 6 tests' "$scratch/recovery.log"
+          grep -Fqx 'OK' "$scratch/recovery.log"
       - name: Verify the offline first-run CLI
         run: |
           set -euo pipefail

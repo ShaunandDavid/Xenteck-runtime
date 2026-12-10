@@ -52,6 +52,9 @@ class ProcessIdentity:
         return value
 
     def namespace(self):
+        # A procfs mounted from another PID namespace indexes different PIDs; refuse it.
+        if os.readlink(self.root / "self") != str(os.getpid()):
+            raise ValueError("process filesystem does not belong to this PID namespace")
         value = os.readlink(self.root / "self" / "ns" / "pid")
         if not _NAMESPACE.fullmatch(value):
             raise ValueError("unrecognized PID namespace")

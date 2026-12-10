@@ -1069,3 +1069,19 @@ Locked local suite: 986 discovered, 870 passed, 116 optional skips (461.817s).
 - Coordination: Codex has uncommitted terminal/MCP fencing in
   `codex/runtime-build` (pty_rehearsal, mcp_*, governed_surface, engine).
   This branch deliberately does not touch those files.
+
+Local results (WSL2 Ubuntu 24.04, Python 3.12.3, uv 0.13.9, `--all-extras`,
+no Docker inside the distro so Docker cases skip):
+
+- Baseline f12acb7: 1,078 ran, 7 failures, 1 error, 156 skipped
+  (extensions scope notice; three git_snapshot worktree cases;
+  python_dependencies drift; python_impact mutation; python_lint recheck;
+  python_preflight drift).
+- This branch: 1,083 ran, 7 failures, 2 errors, 156 skipped. Differences
+  rerun in isolation: source_page stale-input fails 3/3 on the baseline
+  too (pre-existing locally); tui queue-cancel errored 1/3 on the branch,
+  passed 3/3 on baseline and never touches governance (timing);
+  extension_profiles restart passed 3/3 on both; workflow operator flow
+  failed only while two suites ran concurrently and passed 2/2 alone on both.
+- Hosted CI passed the baseline-failing modules at f12acb7, so treat them as
+  local-environment noise until reproduced, not as established defects.

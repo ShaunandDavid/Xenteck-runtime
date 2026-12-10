@@ -144,10 +144,11 @@ recovered lease.
 
 | Path | Status |
 | --- | --- |
-| Owner identity written atomically with each lease (new stores) | Implemented, integration-tested (WSL2 Linux, real processes) |
-| `recover` refuses outside a hold, on pre-identity stores and on any doubt | Implemented, fixture-tested |
-| Killed runner: blocking across reopen, recovered to unverified, signed reconcile + clear | Integration-tested (WSL2 Linux); hosted CI pending |
-| Concurrent `recover` processes record one recovery; live owner stays blocking | Integration-tested (WSL2 Linux) |
+| Owner identity written in the same transaction as each lease (new stores) | Implemented (atomic by construction; no crash-between-inserts test) |
+| `recover` refuses outside a hold, on pre-identity stores, foreign procfs and any doubt | Implemented, fixture-tested |
+| Killed bare lease holder: blocking across reopen, recovered, signed reconcile + clear | Fixture-tested with a real SIGKILL and the real control CLI (WSL2 Linux) |
+| Killed `Engine.run` worker mid-tool: worker and tool leases each need reconcile; tool not replayed | Integration-tested (WSL2 Linux); hosted CI pending |
+| Concurrent `recover` processes record one recovery; live owner stays blocking | Fixture-tested with real processes (WSL2 Linux) |
 | Stores enrolled before this change | Unrecoverable by design; no automatic migration |
 | Hung-but-alive owner, termination of an owner's children | Missing (no pidfd termination in this build) |
 | Cross-host or containerized owners in another PID namespace | Refused; unverified by design |
