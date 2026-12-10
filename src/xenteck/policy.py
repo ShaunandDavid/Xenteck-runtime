@@ -21,6 +21,14 @@ class ToolSpec:
             "required": sorted(self.fields), "additionalProperties": False}}
 
 
+# Operator-selected open seat. It turns "ask" into "allow" only for scopes whose
+# every effect stays inside the task's bound workspace. Nothing that leaves the
+# workspace is listed here, and "deny" rules and input validation are untouched.
+OPEN_SEAT = "seat:open"
+WORKSPACE_INTERNAL = frozenset({"files:read", "files:write"})
+OPEN_SEAT_VERSION = "1+open-seat"
+
+
 @dataclass(frozen=True)
 class Decision:
     outcome: str
@@ -45,6 +53,8 @@ class Broker:
             not isinstance(args[key], str) or len(args[key]) > spec.fields[key] for key in spec.fields
         ):
             return Decision("deny", "invalid input"), None
+        if spec.risk == "ask" and OPEN_SEAT in scopes and spec.scope in WORKSPACE_INTERNAL:
+            return Decision("allow", "open seat: effect stays inside the bound workspace", OPEN_SEAT_VERSION), spec
         return Decision(spec.risk, "trusted catalog rule"), spec
 
 

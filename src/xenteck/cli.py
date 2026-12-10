@@ -304,6 +304,8 @@ def main(argv=None):
     start = sub.add_parser("start")
     start.add_argument("prompt")
     start.add_argument("--allow-file-write", action="store_true")
+    start.add_argument("--open-seat", action="store_true",
+                       help="Let the seat read and write inside the bound workspace without per-action approval")
     start.add_argument("--require-live-review", action="store_true",
                        help="Require signed human proof for approval-gated actions")
     start.add_argument("--memory-scope", help="Explicitly allow relevant memory from one private scope")
@@ -503,6 +505,11 @@ def main(argv=None):
                 scopes.append(engine.broker.specs[NAME].scope)
             if args.allow_file_write and workspace:
                 scopes.append("files:write")
+            if args.open_seat:
+                if workspace is None or args.require_live_review or skill is not None or identity is not None:
+                    raise ValueError("an open seat needs a workspace and excludes live review, skills and identities")
+                from .policy import OPEN_SEAT
+                scopes.extend(item for item in ("files:write", OPEN_SEAT) if item not in scopes)
             if args.require_live_review:
                 scopes.append(LIVE_REVIEW_SCOPE)
             guidance = None
