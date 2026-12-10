@@ -47,11 +47,17 @@ def main(argv=None):
     queue = sub.add_parser("notifications")
     queue.add_argument("--after-generation", type=int, default=0)
     sub.add_parser("submit").add_argument("envelope")
+    sub.add_parser("recover", help="During a hold, mark leases whose owner process is provably absent as unverified")
+    sub.add_parser("recoveries", help="Read recorded owner-absence observations")
     args = parser.parse_args(argv)
     try:
         gate = load_governance(args.config)
         if args.action == "status":
             result = gate.open_generation()
+        elif args.action == "recover":
+            result = gate.recover()
+        elif args.action == "recoveries":
+            result = {"recoveries": gate.recoveries()}
         elif args.action == "notifications":
             result = {"notifications": gate.notifications(after_generation=args.after_generation)}
         else:
