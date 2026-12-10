@@ -77,9 +77,12 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if shell_image is not None:
         if workspace is None:
             raise ValueError("the seat shell needs a workspace")
-        from .shell_tool import DEFAULT_SECONDS, ShellTool
+        from .shell_tool import DEFAULT_SECONDS, OUTPUT_BYTES, ShellTool
+        # The standard budget keeps only the first 2 KB of a result, so keep the shell's
+        # head-and-tail summary inside it; the open budget shows the full 48 KB.
         shell = ShellTool(workspace, shell_image, docker=shutil.which("docker"),
-                          seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds)
+                          seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
+                          output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024)
     elif shell_seconds is not None:
         raise ValueError("--shell-seconds needs --shell-image")
     if model:

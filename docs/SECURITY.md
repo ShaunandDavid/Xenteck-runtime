@@ -1413,7 +1413,9 @@ register models, so an operator controls who can take a seat.
 `shell.run` runs model-written Bash in a container with no network, no
 capabilities, a read-only root filesystem, the host user's uid (never root),
 and only the workspace mounted, with `.git` read-only and `.env`, `.ssh`,
-`.aws` and `.codex` masked. Each call is removed afterwards, including on
+`.aws` and `.codex` masked at the workspace root only. Nested copies, such
+as `app/.env`, are readable inside the container even though the file tools
+hide them. Each call is removed afterwards, including on
 timeout and cancellation. An open seat runs it without approval only because
 the network is off; a networked shell must not inherit that rule. The
 container shares the host kernel, so this is isolation for an operator's own

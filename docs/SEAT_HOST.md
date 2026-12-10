@@ -76,10 +76,13 @@ running task to a different model, stop it between runs and use
 
 `shell.run` runs one Bash command per call in a fresh container: the
 workspace is mounted read-write at `/workspace`, `.git` is read-only,
-`.env`, `.ssh`, `.aws` and `.codex` are hidden, there is no network, and
+`.env`, `.ssh`, `.aws` and `.codex` at the workspace root are hidden (nested
+copies are not), there is no network, and
 the container runs as the runtime's own user. The runtime refuses to start
 the shell as root, so create an ordinary user on the rented box. Commands
 cannot install packages from the internet; bake the toolchain into the image.
+Pass the same `--shell-image` to `resume` and `worker`: a task resumed
+without it has no `shell.run`, and a queued shell call is denied.
 
 ## Before the first rented run
 

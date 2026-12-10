@@ -90,7 +90,7 @@ class ShellTool:
             raise ValueError("give one non-empty Bash command without NUL characters")
         if len(command.encode("utf-8")) > MAX_COMMAND:
             raise ValueError("shell command is too long")
-        return [self.docker, "--config", str(config), "--host=unix://" + self.socket, "run", "--rm",
+        return [self.docker, "--config", str(config), "--host=unix://" + self.socket, "run",
                 "--name", name, "--label", LABEL + "=v1", "--pull=never", "--init", NETWORK,
                 "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", "--memory=4g",
                 "--memory-swap=4g", "--cpus=2", f"--user={self.uid}:{self.gid}", "--read-only",
@@ -158,6 +158,7 @@ class ShellTool:
                         pass
                     await proc.wait()
                 # Killing the client does not stop the container; remove it even when cancelled.
+                # No --rm: the daemon's own auto-remove would race this removal and its check.
                 cleanup = asyncio.ensure_future(self._remove(config, name))
                 try:
                     await asyncio.shield(cleanup)

@@ -84,7 +84,8 @@ class Policy(Base):
         shell = self.shell(uid=1234, gid=2345)
         argv = shell.argv("xenteck-shell-x", self.root / "cfg", "make test")
         self.assertEqual(argv[-3:], [IMAGE, "-c", "make test"])
-        for flag in (NETWORK, "--cap-drop=ALL", "--read-only", "--security-opt=no-new-privileges", "--rm",
+        self.assertNotIn("--rm", argv)
+        for flag in (NETWORK, "--cap-drop=ALL", "--read-only", "--security-opt=no-new-privileges",
                      "--pull=never", "--user=1234:2345", "--workdir=/workspace", "--label", LABEL + "=v1"):
             self.assertIn(flag, argv)
         self.assertEqual(NETWORK, "--network=none")
@@ -128,6 +129,9 @@ class Policy(Base):
         with patch("shutil.which", return_value=str(self.docker)):
             _, engine = build_runtime(self.root / "a.sqlite", self.ws, None, shell_image=IMAGE, shell_seconds=45)
             self.assertEqual(engine.broker.specs["shell.run"].timeout, 75)
+            self.assertEqual(engine.broker.specs["shell.run"].handler.__self__.output_bytes, 1_024)
+            _, opened = build_runtime(self.root / "o.sqlite", self.ws, None, shell_image=IMAGE, seat_budget="open")
+            self.assertEqual(opened.broker.specs["shell.run"].handler.__self__.output_bytes, 49_152)
             self.assertIn(SCOPE, open_seat_scopes(engine))
             with self.assertRaises(ValueError):
                 build_runtime(self.root / "b.sqlite", None, None, shell_image=IMAGE)
