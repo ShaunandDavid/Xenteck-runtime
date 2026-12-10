@@ -879,3 +879,15 @@ no Docker inside the distro so Docker cases skip):
   Docker tests run only in the CI sandbox job.
 - Gaps: no network option; no startup sweep for containers left by a killed
   worker; one fixed resource profile (4 GB, 2 CPUs, 512 processes).
+
+## Turn cap, typed arguments, shell sweep (2026-12-10, Opus 5.5 session)
+
+- Turn cap 10,000 (`ledger.MAX_TURNS`); PostgreSQL schema 9 replaces
+  `task_max_turns_check`. Open seats default to 1,000 turns (CLI and web).
+- `ToolSpec(types=..., optional=...)`: integer and boolean fields, optional
+  fields. `shell.run` takes an optional integer `timeout`.
+- Shell containers carry an owner label; a process's first shell command
+  removes containers whose owner died.
+- Phase 1 rows 1 to 8 are lifted. Next: Phase 2 parity rows in
+  `docs/CAPABILITY_MATRIX.md` (subagents, compaction, web fetch, MCP for the
+  seat), then the first real local-model run.

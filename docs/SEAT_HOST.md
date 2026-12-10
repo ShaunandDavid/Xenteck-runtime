@@ -81,7 +81,8 @@ copies are not), there is no network, and
 the container runs as the runtime's own user. The runtime refuses to start
 the shell as root, so create an ordinary user on the rented box. Commands
 cannot install packages from the internet; bake the toolchain into the image.
-Pass the same `--shell-image` to `resume` and `worker`: a task resumed
+An open seat allows 1,000 model turns by default (`--max-turns`, up to
+10,000). Pass the same `--shell-image` to `resume` and `worker`: a task resumed
 without it has no `shell.run`, and a queued shell call is denied.
 
 ## Before the first rented run

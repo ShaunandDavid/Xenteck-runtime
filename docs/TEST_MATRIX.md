@@ -2050,3 +2050,17 @@ sandbox job with real Docker:** the container wrote the workspace as the host
 uid, saw only `lo`, could not read `.env` or write `.git/config`, its symlink
 to `/etc/passwd` was refused by the host file tools, a timeout and a full
 open-seat engine run left no container. **Unverified:** a rented GPU host.
+
+## Turn cap, typed arguments and shell sweep (2026-12-10)
+
+**Fixture-tested:** the ledger accepts 10,000 turns and refuses 10,001, 0, a
+boolean and a float; the real CLI gave an open seat 1,000 turns, a plain task
+8 and an explicit 2,500; `ToolSpec` typed and optional fields (integer bounds,
+strict booleans, no string-to-number coercion, extra and missing keys
+refused); the model's integer `timeout` stopped a shell command; the first
+shell command removed containers of dead owners (including a reused pid) and
+kept a live owner's. **Tested against a real PostgreSQL server** (pgserver,
+locally and in the CI postgres job): migration 9 accepts a 10,000-turn task
+and the database's own check refuses 10,001. **Integration-tested in the CI
+sandbox job:** an orphaned labelled container is gone after the next shell
+run.

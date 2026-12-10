@@ -1419,6 +1419,8 @@ hide them. Each call is removed afterwards, including on
 timeout and cancellation. An open seat runs it without approval only because
 the network is off; a networked shell must not inherit that rule. The
 container shares the host kernel, so this is isolation for an operator's own
-work, not a boundary against a hostile model. A worker killed mid-command can
-leave a labelled container (`org.xenteck.seat-shell`) behind; no startup sweep
-removes it yet.
+work, not a boundary against a hostile model. Each container carries its owner
+process (pid and kernel start time). A process's first shell command removes
+shell containers whose owner has died, such as one left by a killed worker,
+and leaves containers of live workers alone. Until that first command runs,
+an orphan can keep running.

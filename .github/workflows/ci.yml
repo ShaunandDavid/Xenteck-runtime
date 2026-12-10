@@ -47,7 +47,8 @@ jobs:
           grep -Fqx 'A hold raised by the first call in a turn stopped the calls queued behind it' "$scratch/freedom.log"
           grep -Fqx "A second model took over a task mid-way and continued from the first model's history" "$scratch/freedom.log"
           grep -Fqx 'Open budget asked the local model for one whole reply and accepted 60,000 characters' "$scratch/freedom.log"
-          grep -Eq '^Ran 17 tests' "$scratch/freedom.log"
+          grep -Fqx 'An open seat defaulted to 1,000 turns, a plain task kept 8, and the cap is 10,000' "$scratch/freedom.log"
+          grep -Eq '^Ran 18 tests' "$scratch/freedom.log"
           grep -Fqx 'OK' "$scratch/freedom.log"
           XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_host.py -v 2>&1 | tee "$scratch/host.log"
@@ -644,7 +645,13 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install 'uv==0.13.9'
       - run: uv sync --locked --all-extras
-      - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres.py -v
+      - name: PostgreSQL ledger, including the v9 turn check
+        run: |
+          set -euo pipefail
+          uv run --locked --all-extras python -m unittest discover -s tests -p test_postgres.py -v 2>&1 | tee postgres.log
+          grep -Fqx 'PostgreSQL v9 accepted a 10,000-turn task and its own check refused 10,001' postgres.log
+          grep -Fqx 'OK' postgres.log
+          rm postgres.log
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_task_history.py -v
       - name: Verify private agent roles in actual PostgreSQL
         run: uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_agent_context.py -k PostgresIdentity -v
@@ -734,7 +741,9 @@ jobs:
           PYTHONPATH=src python -m unittest discover -s tests -p test_sandbox.py -v
           PYTHONPATH=src python -m unittest discover -s tests -p test_seat_shell.py -v 2>&1 | tee seat-shell.log
           grep -Fqx 'Open seat ran Bash in a real networkless container, wrote the workspace and left no container' seat-shell.log
-          grep -Eq '^Ran 9 tests' seat-shell.log
+          grep -Fqx 'The model passed an integer timeout to the shell and the call stopped at it' seat-shell.log
+          grep -Fqx 'The first shell command removed containers left by dead owners and kept a live worker'"'"'s' seat-shell.log
+          grep -Eq '^Ran 12 tests' seat-shell.log
           grep -Fqx 'OK' seat-shell.log
           rm seat-shell.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
