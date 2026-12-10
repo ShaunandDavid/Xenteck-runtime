@@ -13,7 +13,8 @@ from starlette.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .cli import build_runtime, status
+from .cli import add_seat_options, build_runtime, seat_options, status
+from .policy import OPEN_SEAT
 from .governance import GovernanceHeld
 from .ledger import Conflict, TERMINAL
 from .inbox import Inbox, MAX_BODY
@@ -28,6 +29,7 @@ class Start(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     prompt: str = Field(min_length=1, max_length=4096)
     allow_file_write: bool = False
+    open_seat: bool = False
     max_turns: int = Field(default=8, ge=1, le=100)
 
 
@@ -68,10 +70,12 @@ async def body(request, schema):
 
 
 def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "127.0.0.1"), postgres_dsn=None, *,
-               workflow_root=None, workflow_profiles=None, console=None, webhook_secret=None, governance=None):
+               workflow_root=None, workflow_profiles=None, console=None, webhook_secret=None, governance=None,
+               seat=None):
     if not token or len(token) < 32:
         raise ValueError("configure a randomly generated operator token of 32 or more characters")
-    ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn, governance=governance)
+    ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn, governance=governance,
+                                   **(seat or {}))
     State(ledger)  # History includes redacted queue metadata.
     if (workflow_root is None) != (workflow_profiles is None):
         raise ValueError("configure both workflow workspaces and profiles")
@@ -155,7 +159,9 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
     @app.post("/tasks", status_code=201)
     async def start(request: Request):
         args = await body(request, Start)
-        scopes = ("files:read", "files:write") if args.allow_file_write else ("files:read",)
+        scopes = ("files:read", "files:write") if args.allow_file_write or args.open_seat else ("files:read",)
+        if args.open_seat:
+            scopes += (OPEN_SEAT,)
         with admission():
             key = ledger.create(args.prompt, profile="local" if model else "fixture",
                                 max_turns=args.max_turns, scopes=scopes, workspace=engine.workspace)
@@ -377,6 +383,8 @@ def main():
     cli.add_argument("--workflow-root")
     cli.add_argument("--workflow-profiles")
     cli.add_argument("--allow-local-model",action="store_true")
+    cli.add_argument("--local-model", help="Run new tasks on an operator-selected, already installed Ollama model")
+    add_seat_options(cli)
     args = cli.parse_args()
     dsn = os.environ.get("XENTECK_POSTGRES_DSN") if args.postgres else None
     if args.postgres and not dsn:
@@ -389,7 +397,8 @@ def main():
         cli.error(str(exc))
     uvicorn.run(create_app(args.db,args.workspace,os.environ.get("XENTECK_OPERATOR_TOKEN"),postgres_dsn=dsn,
                            console=args.console_dir,workflow_root=args.workflow_root,workflow_profiles=profiles,
-                           webhook_secret=os.environ.get("XENTECK_WEBHOOK_SECRET"),governance=gate),
+                           webhook_secret=os.environ.get("XENTECK_WEBHOOK_SECRET"),governance=gate,
+                           model=args.local_model,seat=seat_options(args)),
                 host="127.0.0.1",port=args.port,access_log=False,proxy_headers=False)
 
 

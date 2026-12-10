@@ -43,7 +43,7 @@ async def verify_demo(row, events):
 
 def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
-                  seat_budget="standard", wall_seconds=None):
+                  seat_budget="standard", wall_seconds=None, model_port=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -70,8 +70,11 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         raise ValueError("unknown seat budget")
     if wall_seconds is not None and (type(wall_seconds) is not int or not 1 <= wall_seconds <= MAX_WALL_SECONDS):
         raise ValueError(f"wall seconds must be 1 to {MAX_WALL_SECONDS}")
+    if model_port is not None and not model:
+        raise ValueError("--model-port needs --local-model")
     if model:
-        configured["local"] = OllamaProvider(model, **({"timeout": 300} if seat_budget == "open" else {}))
+        configured["local"] = OllamaProvider(model, port=11434 if model_port is None else model_port,
+                                             **({"timeout": 300} if seat_budget == "open" else {}))
         if seat_budget == "open":
             profile_limits = dict(profile_limits or {}) | {"local": OPEN_SEAT_LIMITS}
     if wall_seconds is None:
@@ -92,6 +95,22 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     return ledger, Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs),
                           verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance,
                           wall_seconds=wall_seconds)
+
+
+def add_seat_options(parser):
+    """Seat flags shared by the CLI, terminal UI and web API, so a host flip is the same everywhere."""
+    parser.add_argument("--seat-budget", choices=("standard", "open"), default="standard",
+                        help="'open' gives the local model large context, output and tool-result budgets; "
+                             "every process that runs the task must pass the same value")
+    parser.add_argument("--wall-seconds", type=int,
+                        help=f"Whole-run time limit, 1 to {MAX_WALL_SECONDS} (default 30, or 3600 with an open budget)")
+    parser.add_argument("--model-port", type=int,
+                        help="Loopback port of the Ollama server (default 11434). Point it at an SSH tunnel "
+                             "to use a model on a rented GPU host")
+
+
+def seat_options(args):
+    return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port}
 
 
 def require_task_workspace(ledger, task_id, workspace):
@@ -312,11 +331,7 @@ def main(argv=None):
     parser.add_argument("--governance-config", metavar="ABS_FILE",
                         help="Select the trusted private hold coordinator; fail closed if unavailable")
     parser.add_argument("--local-model", help="Use only an operator-selected, already installed Ollama model")
-    parser.add_argument("--seat-budget", choices=("standard", "open"), default="standard",
-                        help="'open' gives the local model large context, output and tool-result budgets; "
-                             "every process that runs the task must pass the same value")
-    parser.add_argument("--wall-seconds", type=int,
-                        help=f"Whole-run time limit, 1 to {MAX_WALL_SECONDS} (default 30, or 3600 with an open budget)")
+    add_seat_options(parser)
     sub = parser.add_subparsers(dest="command", required=True)
     start = sub.add_parser("start")
     start.add_argument("prompt")
@@ -463,7 +478,7 @@ def main(argv=None):
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn,
                                        migrate=args.command == "migrate", git_executable=trusted_git,
                                        python_uses_directory=args.python_uses_directory, governance=governance,
-                                       seat_budget=args.seat_budget, wall_seconds=args.wall_seconds)
+                                       **seat_options(args))
         if args.command in {"status", "events", "resume", "approve", "cancel", "reseat"}:
             require_task_workspace(ledger, args.task_id, engine.workspace)
         if args.command == "migrate":

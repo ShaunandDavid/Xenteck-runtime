@@ -19,7 +19,7 @@ from textual.widgets import Button, Checkbox, Footer, Header, Input, Select, Sta
 
 from .bash_recipe_panel import BashRecipePanel, BashRecipeSelection
 from .bash_transcript_panel import BashTranscriptPanel, TranscriptSelection
-from .cli import build_runtime, status
+from .cli import add_seat_options, build_runtime, seat_options, status
 from .execution_receipt import review_receipts
 from .governed_surface import add_options, selected_gate
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
@@ -997,6 +997,7 @@ def main(argv=None):
     parser.add_argument("--workspace", required=True)
     add_options(parser)
     parser.add_argument("--local-model", help="Use an operator-selected, already installed local model")
+    add_seat_options(parser)
     parser.add_argument("--require-live-review", action="store_true", help="Require signed review for new tasks")
     parser.add_argument("--receipt-store", help="Opt into offline test receipts from an absolute private directory")
     parser.add_argument("--workflow-root", help="Opt into progress for an existing original graph root")
@@ -1050,7 +1051,8 @@ def main(argv=None):
             raise ValueError("--show-repository requires trusted local Git")
         repository = Repository(workspace, git) if git is not None else None
         gate = selected_gate(args.governance_config, outside=workspace.root)
-        ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn, governance=gate)
+        ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn, governance=gate,
+                                       **seat_options(args))
         Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
