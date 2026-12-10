@@ -27,12 +27,12 @@ governance hold is the stop cord and already works on an open seat.
 | --- | --- | --- | --- |
 | 1 | Every file write or patch stopped for approval | `workspace.py` specs, risk `ask` | **Lifted for an open seat** (`--open-seat`), Fixture-tested |
 | 2 | No command or shell tool in the seat's catalog | `sandbox.py` is "not registered as a model tool"; Bash exists only in rehearsal fixtures | Missing. Largest gap to parity |
-| 3 | One tool call per model turn; a second call in a turn fails the task as "invalid model event" | `engine.py` stream loop | Missing |
-| 4 | Turn budget: default 8, hard cap 100 | `ledger.py` `create_in`, `cli.py` `--max-turns` | Missing |
-| 5 | Whole run capped at 30 s by default; each tool at 3 s | `Engine(wall_seconds=30)`, `ToolSpec.timeout` | Missing |
-| 6 | Tool results cut to 2,048 bytes (max 65,536); context default 8,000 bytes; output 2,000 units | `models.py` `ProfileLimits`, `Settings` | Missing |
+| 3 | One tool call per model turn; a second call in a turn fails the task as "invalid model event" | `engine.py` stream loop | **Lifted**: up to 16 calls per turn, run strictly in order (`MAX_CALLS_PER_TURN`). Fixture-tested; local-model wire Fixture-tested with a fake transport |
+| 4 | Turn budget: default 8, hard cap 100 | `ledger.py` `create_in`, `cli.py` `--max-turns`, PostgreSQL `CHECK(max_turns BETWEEN 1 AND 100)` | Missing. Raising it needs PostgreSQL schema migration 9; 16 calls per turn eases it meanwhile |
+| 5 | Whole run capped at 30 s by default; each tool at 3 s | `Engine(wall_seconds=30)`, `ToolSpec.timeout` | **Lifted for the run**: `--wall-seconds` (1 to 86,400) and 3,600 s under `--seat-budget open`. Per-tool timeouts unchanged |
+| 6 | Tool results cut to 2,048 bytes (max 65,536); context default 8,000 bytes; output 2,000 units | `models.py` `ProfileLimits`, `Settings` | **Lifted for a local model**: `--seat-budget open` gives 262,144 context bytes, 65,536 output and tool-result bytes, a 65,536-character history preview, 300 s per model call; Ollama token windows grow to match. Defaults unchanged |
 | 7 | Tool arguments are strings only and every field is required | `policy.py` `ToolSpec.schema` | Missing |
-| 8 | The model profile is fixed when a task is created; no mid-task seat change | `ledger.py` task row, `engine.py` `providers.resolve(row["profile"])` | Missing. The ledger is already a provider-neutral transcript, so this is a small step |
+| 8 | The model profile is fixed when a task is created; no mid-task seat change | `ledger.py` task row, `engine.py` `providers.resolve(row["profile"])` | **Lifted**: `xenteck reseat TASK PROFILE` hands an unfinished task to another registered model between runs. Fixture-tested with two scripted models |
 | 9 | No seat-callable subagent, web fetch or general MCP tool | not checked line by line | Unverified |
 | 10 | No recorded run of a real local model | `ollama.py` exists behind `--local-model` | Unverified |
 

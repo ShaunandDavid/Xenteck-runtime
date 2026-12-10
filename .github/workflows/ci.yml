@@ -38,6 +38,16 @@ jobs:
           grep -Fqx 'Governance hold stopped an open seat mid-work and its next write never ran' "$scratch/seat.log"
           grep -Eq '^Ran 10 tests' "$scratch/seat.log"
           grep -Fqx 'OK' "$scratch/seat.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_freedom.py -v 2>&1 | tee "$scratch/freedom.log"
+          grep -Fqx 'Open budget showed the local model a 40,000-character tool result whole' "$scratch/freedom.log"
+          grep -Fqx 'Three tool calls in one turn ran in order and each result paired with its call' "$scratch/freedom.log"
+          grep -Fqx 'Approval on the second of three calls resumed into the third without rerunning the first' "$scratch/freedom.log"
+          grep -Fqx 'A worker lost mid-queue left the started call unresolved and replayed nothing' "$scratch/freedom.log"
+          grep -Fqx 'A hold raised by the first call in a turn stopped the calls queued behind it' "$scratch/freedom.log"
+          grep -Fqx "A second model took over a task mid-way and continued from the first model's history" "$scratch/freedom.log"
+          grep -Eq '^Ran 15 tests' "$scratch/freedom.log"
+          grep -Fqx 'OK' "$scratch/freedom.log"
       - name: Verify the offline first-run CLI
         run: |
           set -euo pipefail

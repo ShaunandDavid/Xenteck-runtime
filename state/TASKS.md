@@ -1103,3 +1103,20 @@ no Docker inside the distro so Docker cases skip):
   models; first real local model run.
 - Still open from before: Codex's terminal and MCP hold diff is uncommitted
   in its own worktree; merge of the two branches; Docker WSL integration.
+
+## Seat freedom (2026-12-10, Opus 5.5 session)
+
+- Built on `claude/runtime-build` on top of the open seat: large budgets
+  (`--seat-budget open`, `--wall-seconds`), up to 16 tool calls per turn run
+  in order, and `xenteck reseat TASK PROFILE`. Gap table rows 3, 5, 6 and 8
+  in `docs/SEAT_BLUEPRINT.md` now show what changed.
+- `tests/test_seat_freedom.py` 15/15 on WSL2. CI step added after the open
+  seat step.
+- Codex overlap: Codex's uncommitted `engine.py` change touches only
+  `_handle` and imports; these changes are in `_loop`, the stream, the pending
+  queue and a new `reseat`. Expect a clean merge there; `ci.yml` and docs
+  will need a hand merge.
+- Next, in order: `shell.run` in the container backend (needs Docker in WSL
+  or iterate on hosted CI); PostgreSQL migration 9 to raise the 100-turn cap;
+  first real local model run (needs the hardware answer); then parity rows in
+  `docs/CAPABILITY_MATRIX.md`.

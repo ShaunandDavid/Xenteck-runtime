@@ -1398,3 +1398,11 @@ The seat can now overwrite any writable file in that workspace without a
 human seeing the change first, so bind an open seat only to a workspace
 whose contents may be lost. It gives no network, credential, command or
 out-of-workspace reach. This is not a sandbox and not a security claim.
+
+## Seat freedom boundary
+
+Large budgets let one model call run up to 300 s and one task up to a day,
+and let a tool result of up to 65,536 bytes reach the model. Several calls
+per turn do not batch policy: each call is evaluated and fenced on its own.
+Reseat changes which registered model reads the task's history; it does not
+register models, so an operator controls who can take a seat.

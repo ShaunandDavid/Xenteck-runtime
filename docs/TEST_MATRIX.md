@@ -2003,3 +2003,22 @@ nothing; a `deny` tool stays denied and unlisted; three workspace escapes
 Concurrency: two open seats write the same workspace at once. Governance: a
 signed hold raised mid-task stops the next write. Local result on WSL2
 Ubuntu 24.04: 10/10. No real model has driven this path.
+
+## Seat freedom (2026-12-10)
+
+`tests/test_seat_freedom.py`, 15 tests, **Fixture-tested** with scripted
+models, the real engine, ledger, broker and workspace, and the real Ollama
+adapter over a fake transport (no Ollama server). Budgets: the open budget
+reaches the local profile, the wire windows grow and never shrink, and a
+40,000-character tool result reaches the next model request whole under the
+open budget but clipped under the default. Several calls: three run in order
+and pair with their results; single-call turns keep their shape and hash;
+identical calls get distinct operations; approval on call 2 of 3 resumes
+into call 3 without rerunning call 1; a denied call mid-queue lets the rest
+run; a worker lost mid-queue leaves the started call unresolved and replays
+nothing; 17 calls fail and 16 complete; the Ollama wire sends both calls
+back in one message; a hold raised by call 1 stops call 2. Reseat: a second
+model takes over mid-task with the first model's history; reseat is refused
+for unregistered profiles, a held worker lock, finished tasks and reviewed
+fixtures; the real CLI reseats a queued task. No real model has run these
+paths.

@@ -1541,3 +1541,29 @@ default path is unchanged, so no existing approval behaviour moved. An open
 seat cannot be combined with live review, a reviewed skill or a reviewed
 identity. This is the first step of `docs/SEAT_BLUEPRINT.md`. New security
 build-out is deferred by the same direction; existing protections are kept.
+
+## Seat freedom: budgets, several calls per turn, reseat (2026-12-10)
+
+Same direction as the open seat. Three changes, each with the default path unchanged:
+
+- **Budgets are launch flags, not task data.** `--seat-budget open` gives the
+  `local` profile large context, output, tool-result and preview budgets and
+  a 300 s model call; `--wall-seconds` sets the whole-run limit (3,600 s by
+  default under an open budget). These stay trusted launch-time bounds, so
+  every process that runs a task (start, resume, worker) must pass the same
+  values. Worker and recurrence leases follow `wall_seconds + 30`. Ollama
+  token windows are derived from the byte budget and never fall below the
+  old 8,000/2,000. The 100-turn cap is unchanged because PostgreSQL enforces
+  it in the schema; raising it needs migration 9.
+- **Up to 16 tool calls per turn, run strictly in order.** All calls are
+  recorded as pending first; each is checked by policy again when its turn
+  comes, exactly like a single pending call, so `ask`, `deny`, governance
+  fencing and crash handling apply per call. Every result, denial or start
+  belongs to the oldest unresolved call. A single-call turn keeps its
+  original event shape, message shape and operation hash; the call index
+  enters the hash only from the second call on. More than 16 calls fails the
+  turn before anything runs.
+- **Reseat between runs.** `xenteck reseat TASK PROFILE` changes the task's
+  model under the worker lock, refuses a running, finished or reviewed-fixture
+  task and an unregistered profile, and records `seat_changed`. The event log
+  is the whole conversation, so the next model continues from it.
