@@ -14,7 +14,7 @@ from .context_window import compact
 from .governance import GovernanceHeld, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
 from .models import ScriptedProvider, ToolCall, checked_event
-from .policy import operation_hash
+from .policy import OPEN_SEAT, operation_hash
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
 from .skill_context import (
@@ -304,6 +304,9 @@ class Engine:
                             "ids": memory_ids, "turn": row["turns"] + 1,
                         })])
                 answer, calls, ended = "", [], False
+                # Several calls per turn are part of the operator-selected open
+                # seat; every other task keeps the original one-call contract.
+                call_limit = MAX_CALLS_PER_TURN if OPEN_SEAT in scopes else 1
                 tools = [] if agent_fixture else self.broker.catalog(scopes)
                 async with asyncio.timeout(limits.provider_seconds), aclosing(provider.generate(messages, tools, settings)) as stream:
                     event_count = 0
@@ -324,7 +327,7 @@ class Engine:
                             answer += event.text
                             if len(answer.encode()) > settings.output_units:
                                 raise ValueError("output limit exceeded")
-                        elif event.kind == "tool" and len(calls) < MAX_CALLS_PER_TURN:
+                        elif event.kind == "tool" and len(calls) < call_limit:
                             if agent_fixture:
                                 raise ValueError("reviewed identity fixture cannot emit a tool call")
                             calls.append(event.call)

@@ -46,7 +46,7 @@ jobs:
           grep -Fqx 'A worker lost mid-queue left the started call unresolved and replayed nothing' "$scratch/freedom.log"
           grep -Fqx 'A hold raised by the first call in a turn stopped the calls queued behind it' "$scratch/freedom.log"
           grep -Fqx "A second model took over a task mid-way and continued from the first model's history" "$scratch/freedom.log"
-          grep -Eq '^Ran 15 tests' "$scratch/freedom.log"
+          grep -Eq '^Ran 16 tests' "$scratch/freedom.log"
           grep -Fqx 'OK' "$scratch/freedom.log"
       - name: Verify the offline first-run CLI
         run: |

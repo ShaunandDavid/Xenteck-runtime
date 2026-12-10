@@ -174,24 +174,39 @@ class SeveralCallsPerTurn(Base):
         self.assertEqual([r["status"] for r in self.events(engine, task, "tool_result")], ["ok", "ok"])
 
     def test_approval_on_the_second_call_resumes_into_the_third(self):
-        provider = ScriptedProvider({0: turn(call("file.read", path="seed.txt"), write("b.txt", "B"),
-                                             call("file.read", path="b.txt")), 1: SAY_DONE})
-        (self.work / "seed.txt").write_text("seed")
-        engine = self.engine({"fixture": provider})
-        task = self.start(engine, scopes=("files:read", "files:write"))
+        sent = []
+
+        async def send(body):
+            sent.append(body)
+            return "sent"
+
+        outbound = ToolSpec("net.send", "Send text to a remote party", {"body": 64}, "net:send", "ask", send)
+        provider = ScriptedProvider({0: turn(write("a.txt", "A"), call("net.send", body="hi"),
+                                             call("file.read", path="a.txt")), 1: SAY_DONE})
+        engine = self.engine({"fixture": provider}, extra=[outbound])
+        task = self.start(engine, scopes=(*OPEN, "net:send"))
         row = asyncio.run(engine.run(task))
         self.assertEqual(row["state"], "WAITING_APPROVAL")
         self.assertEqual(len(self.events(engine, task, "tool_result")), 1)
-        self.assertFalse((self.work / "b.txt").exists())
+        self.assertEqual(sent, [])
         operation = self.events(engine, task, "tool_pending")[1]["operation"]
         engine.ledger.approve(task, operation, "allow", "tester")
         row = asyncio.run(engine.run(task))
         self.assertEqual(row["state"], "COMPLETE")
         results = self.events(engine, task, "tool_result")
-        self.assertEqual([r["name"] for r in results], ["file.read", "file.write", "file.read"])
-        self.assertEqual(json.loads(results[2]["content"]), "B")
+        self.assertEqual([r["name"] for r in results], ["file.write", "net.send", "file.read"])
+        self.assertEqual(json.loads(results[2]["content"]), "A")
+        self.assertEqual(sent, ["hi"])
         self.assertEqual(len(self.events(engine, task, "tool_started")), 3)
         print("Approval on the second of three calls resumed into the third without rerunning the first")
+
+    def test_without_an_open_seat_a_second_call_still_fails_the_turn(self):
+        engine = self.engine({"fixture": ScriptedProvider({0: turn(call("file.read", path="a"),
+                                                                    call("file.read", path="b"))})})
+        task = self.start(engine, scopes=("files:read",))
+        row = asyncio.run(engine.run(task))
+        self.assertEqual(row["state"], "FAILED")
+        self.assertEqual(self.events(engine, task, "tool_pending"), [])
 
     def test_a_denied_call_mid_queue_lets_the_rest_run(self):
         engine = self.engine({"fixture": ScriptedProvider({

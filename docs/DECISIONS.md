@@ -1555,7 +1555,9 @@ Same direction as the open seat. Three changes, each with the default path uncha
   token windows are derived from the byte budget and never fall below the
   old 8,000/2,000. The 100-turn cap is unchanged because PostgreSQL enforces
   it in the schema; raising it needs migration 9.
-- **Up to 16 tool calls per turn, run strictly in order.** All calls are
+- **Up to 16 tool calls per turn in an open seat, run strictly in order.**
+  Every other task keeps the original one-call contract, which
+  `test_provider_boundary` still pins. All calls are
   recorded as pending first; each is checked by policy again when its turn
   comes, exactly like a single pending call, so `ask`, `deny`, governance
   fencing and crash handling apply per call. Every result, denial or start

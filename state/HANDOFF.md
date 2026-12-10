@@ -839,10 +839,14 @@ no Docker inside the distro so Docker cases skip):
 
 - Built on `claude/runtime-build` on top of the open seat: large budgets
   (`--seat-budget open`, `--wall-seconds`), up to 16 tool calls per turn run
-  in order, and `xenteck reseat TASK PROFILE`. Gap table rows 3, 5, 6 and 8
+  in order (open seats only; other tasks keep one call per turn), and
+  `xenteck reseat TASK PROFILE`. Gap table rows 3, 5, 6 and 8
   in `docs/SEAT_BLUEPRINT.md` now show what changed.
-- `tests/test_seat_freedom.py` 15/15 on WSL2. CI step added after the open
-  seat step.
+- `tests/test_seat_freedom.py` 16/16 on WSL2. CI step added after the open
+  seat step. Full local suite: 1,109 ran, failures=7, errors=1, the same
+  pre-existing local failures as the baseline plus one: `test_provider_boundary`
+  case 0 (two calls in one turn must fail). Multi-call was then limited to open
+  seats, and that suite passes again unchanged.
 - Codex overlap: Codex's uncommitted `engine.py` change touches only
   `_handle` and imports; these changes are in `_loop`, the stream, the pending
   queue and a new `reseat`. Expect a clean merge there; `ci.yml` and docs

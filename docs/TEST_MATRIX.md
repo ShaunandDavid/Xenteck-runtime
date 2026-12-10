@@ -2006,15 +2006,16 @@ Ubuntu 24.04: 10/10. No real model has driven this path.
 
 ## Seat freedom (2026-12-10)
 
-`tests/test_seat_freedom.py`, 15 tests, **Fixture-tested** with scripted
+`tests/test_seat_freedom.py`, 16 tests, **Fixture-tested** with scripted
 models, the real engine, ledger, broker and workspace, and the real Ollama
 adapter over a fake transport (no Ollama server). Budgets: the open budget
 reaches the local profile, the wire windows grow and never shrink, and a
 40,000-character tool result reaches the next model request whole under the
 open budget but clipped under the default. Several calls: three run in order
 and pair with their results; single-call turns keep their shape and hash;
-identical calls get distinct operations; approval on call 2 of 3 resumes
-into call 3 without rerunning call 1; a denied call mid-queue lets the rest
+identical calls get distinct operations; without an open seat a second call
+still fails the turn; approval on an outbound call 2 of 3 resumes into call 3
+without rerunning call 1; a denied call mid-queue lets the rest
 run; a worker lost mid-queue leaves the started call unresolved and replays
 nothing; 17 calls fail and 16 complete; the Ollama wire sends both calls
 back in one message; a hold raised by call 1 stops call 2. Reseat: a second
