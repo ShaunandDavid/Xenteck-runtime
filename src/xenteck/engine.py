@@ -15,6 +15,8 @@ from .governance import GovernanceHeld, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
 from .models import ScriptedProvider, ToolCall, checked_event
 from .policy import OPEN_SEAT, operation_hash
+from .seat_agents import CALLER
+from .seat_plan import pinned as pinned_plan
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
 from .skill_context import (
@@ -122,12 +124,14 @@ class Engine:
     async def _handle(self, task_id, call, spec, worker):
         effect = self.governance.begin("tool", generation=worker.generation) if worker is not None else None
         known = False
+        caller = CALLER.set((task_id, worker.generation if worker is not None else None))
         try:
             async with asyncio.timeout(spec.timeout):
                 result = await self._cancellable(task_id, lambda: spec.handler(**call.arguments), worker)
             known = True
             return result
         finally:
+            CALLER.reset(caller)
             if effect is not None:
                 self.governance.finish(effect, effect=True, outcome_known=known)
 
@@ -175,6 +179,7 @@ class Engine:
         if identity is not None:
             system["content"] += AGENT_POLICY
             user["content"] += AGENT_MARKER + identity
+        user["content"] += pinned_plan(events, budget, size([system, user]))
         if size([system, user]) > budget - 64:
             raise ValueError("task prompt exceeds available context")
         return compact(system, user, events, budget, preview_chars=preview_chars)

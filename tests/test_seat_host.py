@@ -63,7 +63,7 @@ class SeatHostOptions(unittest.TestCase):
         plain = client.post("/tasks", headers=headers, json={"prompt": "build it"})
         ledger = Ledger(self.root / "api.sqlite")
         self.assertEqual(json.loads(ledger.get(opened.json()["id"])["scopes"]),
-                         sorted(["files:read", "files:write", OPEN_SEAT]))
+                         sorted(["files:read", "files:write", OPEN_SEAT, "seat:plan", "seat:agents"]))
         self.assertEqual(json.loads(ledger.get(plain.json()["id"])["scopes"]), ["files:read"])
         self.assertEqual(ledger.get(opened.json()["id"])["profile"], "local")
 

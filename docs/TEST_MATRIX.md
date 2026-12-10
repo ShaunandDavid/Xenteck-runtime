@@ -2064,3 +2064,16 @@ locally and in the CI postgres job): migration 9 accepts a 10,000-turn task
 and the database's own check refuses 10,001. **Integration-tested in the CI
 sandbox job:** an orphaned labelled container is gone after the next shell
 run.
+
+## Seat plan and subagents (2026-12-10)
+
+**Fixture-tested:** a saved plan reaches the next turn inside the task
+message and never the system message; it is still there after eight large
+file writes pushed its own call out of the window; only the latest
+successful update counts (failed, denied and unmatched ones do not); a big
+plan with a long prompt is clipped and the task completes; tasks without the
+open seat cannot call it. An open seat delegated a file write to a child and
+read its answer; the child had the parent's scopes minus `seat:agents`; a
+grandchild was denied; cancelling the parent cancelled the running child; a
+governance hold raised inside the child stopped child and parent with no
+later writes; worker leases accept 86,460 s and refuse more.

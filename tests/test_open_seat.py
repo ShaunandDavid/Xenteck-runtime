@@ -204,7 +204,7 @@ class OpenSeatCommand(unittest.TestCase):
         result = self.call("start", "--queue-only", "--open-seat", "build it")
         self.assertEqual(result.returncode, 0, result.stderr)
         scopes = json.loads(Ledger(self.db).get(json.loads(result.stdout)["id"])["scopes"])
-        self.assertEqual(scopes, sorted(["files:read", "files:write", OPEN_SEAT]))
+        self.assertEqual(scopes, sorted(["files:read", "files:write", OPEN_SEAT, "seat:plan", "seat:agents"]))
         plain = self.call("start", "--queue-only", "--allow-file-write", "build it")
         self.assertNotIn(OPEN_SEAT, json.loads(Ledger(self.db).get(json.loads(plain.stdout)["id"])["scopes"]))
 

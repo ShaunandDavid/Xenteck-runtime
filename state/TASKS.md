@@ -1160,3 +1160,24 @@ no Docker inside the distro so Docker cases skip):
 - Phase 1 rows 1 to 8 are lifted. Next: Phase 2 parity rows in
   `docs/CAPABILITY_MATRIX.md` (subagents, compaction, web fetch, MCP for the
   seat), then the first real local-model run.
+
+## Seat plan and subagents (2026-12-10, Opus 5.5 session)
+
+- `plan.update` (`seat_plan.py`, scope `seat:plan`): the seat saves its own
+  working plan; the latest successful one is appended to the task message
+  every turn as model-authored data, so it survives when older turns are
+  dropped. Clipped to a quarter of the budget and to the room the prompt
+  leaves. This stands in for summarizing compaction, which is NOT built:
+  the omission marker still carries no dropped text.
+- `agent.run` (`seat_agents.py`, scope `seat:agents`): an open seat starts a
+  child task (same profile, workspace and scopes minus `seat:agents`, 1 to
+  1,000 turns, default 100) and gets back its id, state, turns and final
+  text. Runs inside the parent's tool call under the parent's governance
+  generation; a hold or parent cancel cancels the child.
+- Worker job leases may now run up to 86,460 s, so a day-long open-seat run
+  is not reclaimed mid-run (the worker already leases wall time plus 30 s).
+- Known gaps: one child at a time; no nested children; a child that stops
+  for approval comes back as WAITING_APPROVAL for the operator; a worker
+  killed mid-child leaves the child non-terminal with no job of its own.
+- Next: background shell jobs, gated web fetch, MCP for the seat,
+  checkpoints and rewind, headless runs; summarizing compaction stays open.

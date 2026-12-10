@@ -126,7 +126,8 @@ class State:
         return key
 
     def claim(self, lease_seconds=60, *, workspace=None, profiles=None, git_enabled=True):
-        if not 1 <= lease_seconds <= 3600:
+        # A worker leases a job for its whole run plus a margin; runs may last up to a day.
+        if not 1 <= lease_seconds <= 86_400 + 60:
             raise ValueError("invalid lease duration")
         if profiles is not None and not 1 <= len(profiles) <= 8:
             raise ValueError("invalid worker profiles")

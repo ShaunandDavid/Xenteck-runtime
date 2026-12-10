@@ -98,6 +98,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         return row["profile"] != "fixture" or await verify_demo(row, events)
 
     specs = workspace.specs() if workspace else []
+    if workspace is not None:
+        from .seat_plan import spec as plan_spec
+        specs.append(plan_spec())
     if shell is not None:
         specs.append(shell.spec())
     if use_spec is not None:
@@ -107,9 +110,14 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             raise ValueError("Git read access requires an explicit workspace")
         from .repository import Repository
         specs.extend(Repository(workspace, git_executable).specs())
-    return ledger, Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs),
-                          verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance,
-                          wall_seconds=wall_seconds)
+    engine = Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs),
+                    verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance,
+                    wall_seconds=wall_seconds)
+    if workspace is not None:
+        from .seat_agents import SeatAgents
+        agents = SeatAgents(engine).spec()
+        engine.broker.specs[agents.name] = agents
+    return ledger, engine
 
 
 def add_seat_options(parser):
@@ -136,8 +144,9 @@ def seat_options(args):
 def open_seat_scopes(engine):
     """Scopes an open seat adds: workspace writes, the seat marker and, when configured, the shell."""
     from .policy import OPEN_SEAT
-    from .shell_tool import NAME, SCOPE
-    return ("files:write", OPEN_SEAT) + ((SCOPE,) if NAME in engine.broker.specs else ())
+    from . import seat_agents, seat_plan, shell_tool
+    return ("files:write", OPEN_SEAT) + tuple(
+        module.SCOPE for module in (seat_plan, shell_tool, seat_agents) if module.NAME in engine.broker.specs)
 
 
 def require_task_workspace(ledger, task_id, workspace):
