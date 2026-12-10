@@ -1,0 +1,76 @@
+# Moving the seat to a rented GPU host
+
+The seat can run on this laptop or on a rented Ubuntu machine with a GPU,
+and switching is a matter of flags. Nothing here rents anything: renting a
+machine is a founder spending decision.
+
+Status: the tunnel path is **Fixture-tested** (the real CLI drove an open
+seat against a fake model server on another loopback port). Running on a
+real rented host is **Unverified**.
+
+## The flags
+
+The CLI (`xenteck`), terminal UI (`python -m xenteck.tui`) and web API
+(`python -m xenteck.api`) accept the same seat flags:
+
+| Flag | What it does |
+| --- | --- |
+| `--local-model LABEL` | Run new tasks on an installed Ollama model, such as `qwen3:32b` |
+| `--model-port PORT` | Loopback port where Ollama answers (default 11434); point it at an SSH tunnel |
+| `--seat-budget open` | Large context, output and tool-result budgets and a 300 s model call |
+| `--wall-seconds N` | Whole-run limit, up to 86,400 (default 30, or 3,600 with an open budget) |
+
+Start a task with `start --open-seat` on the CLI, or `"open_seat": true` in
+`POST /tasks`, to let it work inside its workspace without per-action
+approval. Every process that runs a task (start, resume, worker, web, TUI)
+must pass the same budget flags, because budgets are launch settings.
+
+The runtime only ever talks to Ollama on `127.0.0.1`. Do not expose Ollama's
+port on the public internet; use one of the two layouts below.
+
+## Layout A: everything on the rented host (recommended)
+
+The model, the runtime and the workspace sit on one machine. This also gives
+the seat Docker, which the shell tool will need.
+
+```bash
+# Ubuntu 24.04 with an NVIDIA GPU and driver (most GPU images ship the driver)
+sudo apt-get update && sudo apt-get install -y git docker.io python3-pip
+sudo usermod -aG docker "$USER"   # log out and back in afterwards
+# Install Ollama from https://ollama.com/download/linux (read the script before running it)
+python3 -m pip install --user 'uv==0.13.9'
+git clone https://github.com/ShaunandDavid/Xenteck-runtime.git && cd Xenteck-runtime
+git checkout claude/runtime-build
+uv sync --locked --all-extras
+PYTHONPATH=src uv run --locked python -m unittest discover -s tests -p 'test_seat_*.py' -v
+ollama pull MODEL_LABEL
+mkdir -p ~/seat-work ~/seat-state
+uv run --locked xenteck --db ~/seat-state/ledger.sqlite --workspace ~/seat-work \
+  --local-model MODEL_LABEL --seat-budget open start --open-seat "Your task"
+```
+
+## Layout B: runtime here, model on the rented host
+
+Keep the ledger and workspace on this machine and borrow only the GPU.
+
+```bash
+# On the rented host: install Ollama and pull the model; leave it on 127.0.0.1:11434
+ollama pull MODEL_LABEL
+# On this machine: forward a local port to the host's Ollama and keep it open
+ssh -N -L 11500:127.0.0.1:11434 USER@RENTED_HOST
+# In another terminal on this machine
+xenteck --db STATE --workspace WORK --local-model MODEL_LABEL --model-port 11500 \
+  --seat-budget open start --open-seat "Your task"
+```
+
+To flip back to a model on this machine, drop `--model-port`. To hand a
+running task to a different model, stop it between runs and use
+`xenteck reseat TASK PROFILE`.
+
+## Before the first rented run
+
+- Pick the model during tryouts; this guide does not choose one.
+- Each model has its own maximum context. The open budget asks Ollama for
+  about 109k tokens of context and 16k of output; a model with a smaller
+  window is limited by Ollama.
+- Keep secrets and production credentials off the rented host.

@@ -59,6 +59,10 @@ governance hold is the stop cord and already works on an open seat.
    Vault qualification. Deferred, not dropped. Nothing merges to `main`
    before independent Vault acceptance.
 
+Rented GPU host: expected long term. The seat flips by flags, the same on
+the CLI, terminal UI and web API; see `docs/SEAT_HOST.md`. Layout A (all on
+the rented host) also brings Docker for the shell tool.
+
 Template extraction runs alongside: keep `src/xenteck` free of
 project-specific code so a new project is this repository plus configuration.
 

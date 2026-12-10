@@ -1120,10 +1120,19 @@ no Docker inside the distro so Docker cases skip):
   `_handle` and imports; these changes are in `_loop`, the stream, the pending
   queue and a new `reseat`. Expect a clean merge there; `ci.yml` and docs
   will need a hand merge.
-- Known gap: `api.py` and `tui.py` call `build_runtime` without
-  `seat_budget` or `wall_seconds`, so a task started open from the CLI and
-  resumed from the web or TUI runs on the standard budget.
+- Known gap (closed later the same day by the seat host flip): `api.py` and
+  `tui.py` did not pass the seat budget.
 - Next, in order: `shell.run` in the container backend (needs Docker in WSL
   or iterate on hosted CI); PostgreSQL migration 9 to raise the 100-turn cap;
   first real local model run (needs the hardware answer); then parity rows in
   `docs/CAPABILITY_MATRIX.md`.
+
+## Seat host flip (2026-12-10, Opus 5.5 session)
+
+- DJ expects to rent a GPU machine long term. The seat now flips by flags:
+  `--local-model`, `--model-port` (SSH tunnel), `--seat-budget`,
+  `--wall-seconds`, shared by CLI, TUI and web API (`add_seat_options` in
+  `cli.py`). The web API takes `"open_seat": true`. This closes the earlier
+  web/TUI budget gap. Runbook: `docs/SEAT_HOST.md`.
+- `tests/test_seat_host.py` 4/4 on WSL2 with loopback sockets enabled.
+- Renting is a founder spending decision; nothing was rented.

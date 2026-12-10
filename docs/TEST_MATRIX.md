@@ -2025,3 +2025,14 @@ model takes over mid-task with the first model's history; reseat is refused
 for unregistered profiles, a held worker lock, finished tasks and reviewed
 fixtures; the real CLI moves a queued task from `local` to `fixture` and records it. No real model has run these
 paths.
+
+## Seat host flip (2026-12-10)
+
+`tests/test_seat_host.py`, 4 tests. **Fixture-tested:** `--model-port` points
+the local model at another port and is refused without a model or with an
+invalid port; the CLI, terminal UI and web API all accept the seat flags; the
+web API starts an open-seat task on the local profile. **Fixture-tested with
+real loopback sockets** (`XENTECK_OLLAMA_SOCKET_TEST=1`): the real CLI ran an
+open seat on the open budget against a fake Ollama server on another loopback
+port, standing in for an SSH tunnel, and wrote the file it was asked for.
+**Unverified:** a real rented GPU host and a real model.
