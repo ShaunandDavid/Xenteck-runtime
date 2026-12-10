@@ -1,0 +1,243 @@
+"""Restart recovery for hold leases whose owning runner died before settling."""
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+import json
+import os
+from pathlib import Path
+import signal
+import sqlite3
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from time import time
+import unittest
+from uuid import uuid4
+
+try:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+except ImportError:
+    Ed25519PrivateKey = None
+
+from xenteck.governance import ControlCommand, GovernanceHeld, HoldCoordinator, ProcessIdentity, load_governance
+
+# A trusted runner that takes one lease, reports it and then blocks without settling.
+_RUNNER = """
+import json, sys
+from xenteck.governance import load_governance
+gate = load_governance(sys.argv[1])
+lease = gate.begin("terminal", generation=int(sys.argv[2]))
+print(json.dumps({"lease": lease.lease, "generation": lease.generation}), flush=True)
+if sys.stdin.readline().strip() == "settle":
+    print(json.dumps({"status": gate.finish(lease)}), flush=True)
+"""
+
+
+@unittest.skipUnless(Ed25519PrivateKey is not None and hasattr(os, "geteuid") and Path("/proc/self/stat").exists(),
+                     "requires the approval extra and a Linux /proc")
+class OrphanedLeaseRecovery(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        control = self.root / "control"
+        control.mkdir(mode=0o700)
+        self.system = uuid4().hex
+        self.keys = [Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()]
+        public = [key.public_key().public_bytes_raw() for key in self.keys]
+        self.gate = HoldCoordinator.initialize(control / "hold.sqlite", self.system, *public)
+        self.config = control / "launch.json"
+        self.config.touch(mode=0o600)
+        self.config.write_text(json.dumps({"system": self.system, "store": str(self.gate.path),
+                                           "governance_key": public[0].hex(), "human_key": public[1].hex()}))
+        self.runners = []
+
+    def tearDown(self):
+        for runner in self.runners:
+            if runner.poll() is None:
+                runner.kill()
+            runner.communicate(timeout=5)
+
+    def signed(self, action, detail, key):
+        current = self.gate.open_generation()["generation"]
+        command = ControlCommand(self.system, current, action, detail, uuid4().hex, int(time()) + 45)
+        return command, self.keys[key].sign(command.signable())
+
+    def envelope(self, action, detail, key):
+        command, signature = self.signed(action, detail, key)
+        path = self.config.parent / (command.command + ".json")
+        path.touch(mode=0o600)
+        path.write_text(json.dumps({"command": asdict(command), "signature": signature.hex()}))
+        return str(path)
+
+    def control(self, *args):
+        return subprocess.run([sys.executable, "-m", "xenteck.cli", "governance-control", "--config",
+                               str(self.config), *args], capture_output=True, text=True, timeout=15)
+
+    def runner(self, generation=0):
+        process = subprocess.Popen([sys.executable, "-c", _RUNNER, str(self.config), str(generation)],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.runners.append(process)
+        return process, json.loads(process.stdout.readline())["lease"]
+
+    def kill(self, process):
+        process.send_signal(signal.SIGKILL)
+        process.communicate(timeout=5)  # Reaped: a zombie keeps its /proc entry and stays "running".
+
+    def recover(self):
+        done = self.control("recover")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return {item["lease"]: item for item in json.loads(done.stdout)["leases"]}
+
+    def statuses(self):
+        return {item["id"]: item["status"] for item in load_governance(self.config).open_generation()["blocking"]}
+
+    def test_killed_runner_stays_blocking_until_recovered_reconciled_and_cleared(self):
+        runner, lease = self.runner()
+        self.gate.submit(*self.signed("trigger", "threshold_reached", 0))
+        alive = self.recover()
+        self.assertEqual((alive[lease]["status"], alive[lease]["refused"]),
+                         ("stop_requested", "owner process is still running"))
+        self.kill(runner)
+        self.assertEqual(self.statuses(), {lease: "stop_requested"})  # Fresh process, same durable state.
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 2)
+        recovered = self.recover()[lease]
+        self.assertEqual((recovered["status"], recovered["owner"], recovered["effects_confirmed"]),
+                         ("unverified", "absent", False))
+        self.assertEqual(self.recover(), {})
+        self.assertEqual(self.statuses(), {lease: "unverified"})
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 2)
+        forged = self.control("submit", self.envelope("reconcile", lease + ":" + "c" * 64, 0))
+        self.assertEqual(forged.returncode, 2)
+        self.assertEqual(self.control("submit", self.envelope("reconcile", lease + ":" + "c" * 64, 1)).returncode, 0)
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
+        reopened = load_governance(self.config)
+        self.assertEqual((reopened.admit(), reopened.open_generation()["blocking"]), (2, []))
+        with self.assertRaises(GovernanceHeld):
+            reopened.begin("terminal", generation=0)
+        log = json.loads(self.control("recoveries").stdout)["recoveries"]
+        self.assertEqual([(entry["lease"], entry["reason"], entry["generation"]) for entry in log],
+                         [(lease, "absent", 1)])
+        print("Killed governed runner stayed blocking across restart; recovery marked it unverified "
+              "and only signed reconcile and clearance released the hold")
+
+    def test_only_the_dead_owner_is_recovered_and_concurrent_recovery_records_once(self):
+        live, kept = self.runner()
+        dead, lost = self.runner()
+        self.gate.submit(*self.signed("trigger", "required_unanimity_failed", 0))
+        self.kill(dead)
+        with ThreadPoolExecutor(4) as pool:
+            results = list(pool.map(lambda _: self.control("recover"), range(4)))
+        self.assertTrue(all(result.returncode in (0, 2) for result in results))
+        self.assertTrue(any(result.returncode == 0 for result in results))
+        self.assertEqual(self.statuses(), {kept: "stop_requested", lost: "unverified"})
+        self.assertEqual([entry["lease"] for entry in self.gate.recoveries()], [lost])
+        self.assertEqual(self.control("submit", self.envelope("reconcile", lost + ":" + "d" * 64, 1)).returncode, 0)
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 2)
+        live.stdin.write("settle\n")
+        live.stdin.flush()
+        self.assertEqual(json.loads(live.stdout.readline())["status"], "local_worker_stopped")
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
+
+    def test_recovery_needs_a_hold_and_a_store_with_owner_identity(self):
+        _, lease = self.runner()
+        refused = self.control("recover")
+        self.assertEqual((refused.returncode, refused.stdout), (2, ""))
+        self.assertIn("only available during a hold", refused.stderr)
+        self.assertEqual(self.statuses(), {lease: "active"})
+        legacy_dir = self.root / "legacy"
+        legacy_dir.mkdir(mode=0o700)
+        public = [key.public_key().public_bytes_raw() for key in self.keys]
+        legacy = HoldCoordinator.initialize(legacy_dir / "hold.sqlite", uuid4().hex, *public)
+        with sqlite3.connect(legacy.path) as db:
+            db.executescript("DROP TABLE recovery; DROP TABLE lease_owner;")
+        legacy = HoldCoordinator(legacy.path, legacy.system, *public)
+        legacy.begin("worker")
+        with self.assertRaises(GovernanceHeld):
+            legacy.recover()
+        self.assertEqual(legacy.recoveries(), [])
+        with sqlite3.connect(legacy.path) as db:
+            self.assertEqual({row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")},
+                             {"state", "command", "lease", "notification"})
+
+
+class _Host(ProcessIdentity):
+    """Injected observer: identity for begin(), absence verdict for recover()."""
+    def __init__(self, identity, verdict):
+        super().__init__()
+        self.identity, self.verdict = identity, verdict
+
+    def current(self):
+        return self.identity
+
+    def absence(self, *identity):
+        return self.verdict
+
+
+@unittest.skipUnless(hasattr(os, "geteuid") and hasattr(os, "symlink"), "POSIX-only coordinator")
+class OwnerIdentityFailsClosed(unittest.TestCase):
+    BOOT = "0f0e0d0c-0b0a-4908-8706-050403020100"
+
+    def setUp(self):
+        self.proc = Path(self.enterContext(TemporaryDirectory()))
+        (self.proc / "sys/kernel/random").mkdir(parents=True)
+        (self.proc / "sys/kernel/random/boot_id").write_text(self.BOOT + "\n")
+        (self.proc / "self/ns").mkdir(parents=True)
+        os.symlink("pid:[4026531836]", self.proc / "self/ns/pid")
+        self.host = ProcessIdentity(self.proc)
+
+    def stat(self, pid, comm, start):
+        (self.proc / str(pid)).mkdir(exist_ok=True)
+        rest = ["S"] + ["0"] * 18 + [str(start), "0", "0"]
+        (self.proc / str(pid) / "stat").write_bytes(f"{pid} ({comm}) ".encode() + " ".join(rest).encode() + b"\n")
+
+    def verdict(self, pid=41, start=900, boot=BOOT, namespace="pid:[4026531836]"):
+        return self.host.absence(boot, namespace, pid, start)
+
+    def test_adversarial_comm_and_each_doubt_is_a_refusal(self):
+        self.stat(41, "a) (b ) 7 R", 900)
+        self.assertEqual(self.host.start(41), 900)
+        self.assertEqual(self.verdict(), (None, "owner process is still running"))
+        self.assertEqual(self.verdict(start=899), ("starttime_changed", None))
+        self.assertEqual(self.verdict(pid=42), ("absent", None))
+        self.assertEqual(self.verdict(boot="1" * 8 + self.BOOT[8:]), ("rebooted", None))
+        self.assertEqual(self.verdict(namespace="pid:[1]")[0], None)
+        self.assertEqual(self.host.absence(None, None, None, None)[0], None)
+        (self.proc / "41" / "stat").write_bytes(b"41 (truncated")
+        self.assertEqual(self.verdict()[0], None)
+        if os.geteuid() != 0:
+            self.stat(41, "x", 900)
+            (self.proc / "41" / "stat").chmod(0)
+            self.assertEqual(self.verdict(), (None, "owner process state is unavailable"))
+        (self.proc / "sys/kernel/random/boot_id").write_text("not-a-boot-id\n")
+        self.assertEqual(self.verdict()[0], None)
+        (self.proc / "sys/kernel/random/boot_id").unlink()
+        self.assertEqual(self.verdict(), (None, "host process identity is unavailable"))
+
+    def test_late_owner_cannot_settle_a_recovered_lease_and_unknown_owner_stays_blocking(self):
+        try:
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey as Key
+        except ImportError:
+            self.skipTest("approval extra required")
+        control = Path(self.enterContext(TemporaryDirectory())) / "control"
+        control.mkdir(mode=0o700)
+        keys = [Key.generate(), Key.generate()]
+        public = [key.public_key().public_bytes_raw() for key in keys]
+        system = uuid4().hex
+        HoldCoordinator.initialize(control / "hold.sqlite", system, *public)
+        identity = (self.BOOT, "pid:[4026531836]", 41, 900)
+        gate = HoldCoordinator(control / "hold.sqlite", system, *public, host=_Host(identity, ("absent", None)))
+        recovered = gate.begin("connector")
+        unknown = HoldCoordinator(control / "hold.sqlite", system, *public, host=_Host(None, (None, "unknown")))
+        orphan = unknown.begin("connector")
+        command = ControlCommand(system, 0, "trigger", "threshold_reached", uuid4().hex, int(time()) + 30)
+        gate.submit(command, keys[0].sign(command.signable()))
+        outcome = {item["lease"]: item["status"] for item in gate.recover()["leases"]}
+        self.assertEqual(outcome, {recovered.lease: "unverified", orphan.lease: "stop_requested"})
+        with self.assertRaises(GovernanceHeld):
+            gate.finish(recovered, effect=False)
+        unknown_reader = HoldCoordinator(control / "hold.sqlite", system, *public)
+        self.assertEqual(unknown_reader.recover()["leases"][0]["refused"], "owner identity was not recorded")
+        self.assertEqual({row["id"]: row["status"] for row in gate.open_generation()["blocking"]},
+                         {recovered.lease: "unverified", orphan.lease: "stop_requested"})
+
+
+if __name__ == "__main__":
+    unittest.main()

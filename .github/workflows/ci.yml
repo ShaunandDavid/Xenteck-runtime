@@ -24,6 +24,10 @@ jobs:
             -s tests -p test_governance.py -v | tee "$scratch/hold.log"
           grep -Fqx 'Separate governed CLI processes refused dispatch during a durable hold and refused omitted enrollment' "$scratch/hold.log"
           grep -Fqx 'Native child was reaped after governance hold; unverified effect stayed blocked until signed review' "$scratch/hold.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_governance_recovery.py -v 2>&1 | tee "$scratch/recovery.log"
+          grep -Fqx 'Killed governed runner stayed blocking across restart; recovery marked it unverified and only signed reconcile and clearance released the hold' "$scratch/recovery.log"
+          grep -Eq '^Ran 5 tests' "$scratch/recovery.log" && grep -Fqx 'OK' "$scratch/recovery.log"
       - name: Verify the offline first-run CLI
         run: |
           set -euo pipefail
