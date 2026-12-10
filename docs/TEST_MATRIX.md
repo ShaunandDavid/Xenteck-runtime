@@ -2077,3 +2077,19 @@ read its answer; the child had the parent's scopes minus `seat:agents`; a
 grandchild was denied; cancelling the parent cancelled the running child; a
 governance hold raised inside the child stopped child and parent with no
 later writes; worker leases accept 86,460 s and refuse more.
+
+## Seat summary (2026-12-10)
+
+**Fixture-tested:** with a 6,000-byte context and eight large writes, the
+occupant was asked (with no tools) to summarize before turns dropped, saw
+the oldest uncovered turn while doing so, and later turns showed the summary
+in the task message, never the system message, with the covered turns gone;
+summary requests did not count as turns. A summary reply that tried a tool
+call was recorded as a failure, wrote nothing, was tried at most once per
+turn and stopped after three failures, and the task completed with the plain
+omission marker. A 9,000-character summary was stored clipped at 8,192 and
+shown clipped to the budget. Cancelling during a summary request cancelled
+the task with no summary or failure recorded. Without the scope the
+occupant was never asked; every CLI open seat carries the scope. Rebuilding
+the context from the log gave identical messages, and the verifier saw the
+last real answer, not the summary.

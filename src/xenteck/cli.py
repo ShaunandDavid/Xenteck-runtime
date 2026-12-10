@@ -142,10 +142,11 @@ def seat_options(args):
 
 
 def open_seat_scopes(engine):
-    """Scopes an open seat adds: workspace writes, the seat marker and, when configured, the shell."""
+    """Scopes an open seat adds: workspace writes, the seat marker, self-summaries and, when
+    configured, the plan, the shell and subagents."""
     from .policy import OPEN_SEAT
-    from . import seat_agents, seat_plan, shell_tool
-    return ("files:write", OPEN_SEAT) + tuple(
+    from . import seat_agents, seat_plan, seat_summary, shell_tool
+    return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
         module.SCOPE for module in (seat_plan, shell_tool, seat_agents) if module.NAME in engine.broker.specs)
 
 

@@ -61,6 +61,11 @@ jobs:
           grep -Fqx 'A governance hold raised inside a subagent stopped the subagent and its parent' "$scratch/agents.log"
           grep -Eq '^Ran 6 tests' "$scratch/agents.log"
           grep -Fqx 'OK' "$scratch/agents.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_summary.py -v 2>&1 | tee "$scratch/summary.log"
+          grep -Fqx 'The seat summarized its older turns before they left view and kept working from its summary' "$scratch/summary.log"
+          grep -Eq '^Ran 7 tests' "$scratch/summary.log"
+          grep -Fqx 'OK' "$scratch/summary.log"
           XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_host.py -v 2>&1 | tee "$scratch/host.log"
           grep -Fqx 'CLI ran an open seat on the open budget against a model reached on another loopback port' "$scratch/host.log"

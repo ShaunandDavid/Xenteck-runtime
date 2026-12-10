@@ -1181,3 +1181,26 @@ no Docker inside the distro so Docker cases skip):
   killed mid-child leaves the child non-terminal with no job of its own.
 - Next: background shell jobs, gated web fetch, MCP for the seat,
   checkpoints and rewind, headless runs; summarizing compaction stays open.
+
+## Seat summary (2026-12-10, Opus 5.5 session)
+
+- Summarizing compaction is now built for open seats (`seat_summary.py`,
+  scope `seat:summary`, added by `open_seat_scopes` to every open seat).
+  Before a model turn, if older turns that no summary covers would drop
+  from view, the engine asks the occupant itself, with no tools, to rewrite
+  its summary to cover them (enough that the turns left fit in half the
+  budget). The request shows the oldest uncovered turns, never fewer.
+- Stored as a `context_summary` event `{through, text}` (never an assistant
+  turn, so the verifier and turn pairing never see it); covered turns are
+  then shown only through the summary, in the task message as the model's
+  own text (data, not policy), clipped like the plan. The omission marker is
+  unchanged. Not a model turn: the turn count and operation hashes do not
+  move.
+- A failed attempt (tool call, provider error, empty or incomplete reply, no
+  room) is recorded as `context_summary_failed` and the seat falls back to
+  plain dropping. At most one attempt per model turn, three failures per
+  task, then plain dropping only. Replies are bounded by the profile's
+  output limit and clipped at 8,192 characters.
+- Known gaps: tested with a fixture occupant only; a governance hold during
+  the summary request goes through the same cancellable path as a model
+  turn but has no dedicated test; summary quality depends on the occupant.

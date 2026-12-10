@@ -62,6 +62,11 @@ def _history(events, preview_chars):
     return turns
 
 
+def turns(events, preview_chars=_TEXT_LIMIT):
+    """The saved conversation as complete turns, exactly as compact() renders them."""
+    return _history(events, preview_chars)
+
+
 def compact(system, user, events, budget, *, preview_chars=_TEXT_LIMIT):
     """Fit a contiguous suffix of complete turns with an explicit loss marker.
 
