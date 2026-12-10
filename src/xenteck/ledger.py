@@ -303,6 +303,31 @@ class Ledger:
                 raise Conflict("no matching pending approval")
             self._append(db, task_id, "approval", {"operation": operation, "decision": decision, "actor": actor})
 
+    def reseat(self, task_id, profile):
+        """Hand an unfinished task to another registered model between runs.
+
+        The durable event log is the whole conversation, so the next occupant
+        continues from it. Reviewed fixture profiles keep their own checks and
+        never change seat. Callers hold the task's worker lock.
+        """
+        row = self.get(task_id)
+        if type(profile) is not str or not 0 < len(profile) <= 64:
+            raise ValueError("invalid model profile")
+        if row["state"] in TERMINAL:
+            raise Conflict("finished tasks cannot change seat")
+        if {row["profile"], profile} & {SKILL_PROFILE, AGENT_PROFILE}:
+            raise Conflict("reviewed fixture tasks cannot change seat")
+        if profile == row["profile"]:
+            return row
+        with self.transaction() as db:
+            updated = db.execute("UPDATE task SET profile=?, revision=revision+1 WHERE id=? AND revision=?",
+                                 (profile, row["id"], row["revision"]))
+            if updated.rowcount != 1:
+                raise Conflict("task changed concurrently")
+            self._append(db, row["id"], "seat_changed",
+                         {"from": row["profile"], "to": profile, "after_turn": row["turns"]})
+        return self.get(task_id)
+
     def cancel(self, task_id):
         row = self.get(task_id)
         if row["state"] not in TERMINAL:

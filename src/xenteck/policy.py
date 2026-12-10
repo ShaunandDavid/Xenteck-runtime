@@ -58,7 +58,10 @@ class Broker:
         return Decision(spec.risk, "trusted catalog rule"), spec
 
 
-def operation_hash(task_id, turn, call, version):
-    payload = json.dumps([task_id, turn, call.name, call.arguments, version],
+def operation_hash(task_id, turn, call, version, index=0):
+    # The index separates identical calls in one turn; index 0 keeps the
+    # original single-call hash, so earlier approvals still match.
+    fields = [task_id, turn, call.name, call.arguments, version] + ([index] if index else [])
+    payload = json.dumps(fields,
                          sort_keys=True, separators=(",", ":"), allow_nan=False)
     return sha256(payload.encode()).hexdigest()

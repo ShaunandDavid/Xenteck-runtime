@@ -85,12 +85,20 @@ class ProfileLimits:
 
     def __post_init__(self):
         fields = ((self.context_bytes, MIN_CONTEXT_BYTES, 262_144), (self.output_bytes, 64, 65_536),
-                  (self.history_preview_chars, 64, 16_384), (self.tool_result_bytes, 64, 65_536))
+                  (self.history_preview_chars, 64, 65_536), (self.tool_result_bytes, 64, 65_536))
         if any(type(value) is not int or not lo <= value <= hi for value, lo, hi in fields):
             raise ValueError("invalid trusted profile byte or preview limits")
         if self.provider_seconds is not None and (type(self.provider_seconds) not in {int, float}
                                                    or not 0.1 <= self.provider_seconds <= 300):
             raise ValueError("invalid trusted provider deadline")
+
+
+# Operator-selected large budget for a real model in an open seat. Every value
+# is still a trusted launch-time bound, never taken from a task or a model.
+OPEN_SEAT_LIMITS = ProfileLimits(context_bytes=262_144, output_bytes=65_536, history_preview_chars=65_536,
+                                 tool_result_bytes=65_536, provider_seconds=300)
+OPEN_SEAT_WALL_SECONDS = 3_600
+MAX_WALL_SECONDS = 86_400
 
 
 @dataclass(frozen=True)

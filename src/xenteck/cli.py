@@ -12,7 +12,9 @@ from pathlib import Path
 from .agent_context import AgentIdentityFixture, PROFILE as AGENT_PROFILE
 from .engine import Engine
 from .ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
-from .models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
+from .models import (
+    MAX_WALL_SECONDS, OPEN_SEAT_LIMITS, OPEN_SEAT_WALL_SECONDS, ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall,
+)
 from .ollama import OllamaProvider
 from .policy import Broker
 from .workspace import Workspace
@@ -40,7 +42,8 @@ async def verify_demo(row, events):
 
 
 def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
-                  git_executable=None, python_uses_directory=None, profile_limits=None, governance=None):
+                  git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
+                  seat_budget="standard", wall_seconds=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -63,8 +66,16 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         0: (ModelEvent("text", "The fixture processed the reviewed skill reference without running tools."),
             ModelEvent("done")),
     })}
+    if seat_budget not in {"standard", "open"}:
+        raise ValueError("unknown seat budget")
+    if wall_seconds is not None and (type(wall_seconds) is not int or not 1 <= wall_seconds <= MAX_WALL_SECONDS):
+        raise ValueError(f"wall seconds must be 1 to {MAX_WALL_SECONDS}")
     if model:
-        configured["local"] = OllamaProvider(model)
+        configured["local"] = OllamaProvider(model, **({"timeout": 300} if seat_budget == "open" else {}))
+        if seat_budget == "open":
+            profile_limits = dict(profile_limits or {}) | {"local": OPEN_SEAT_LIMITS}
+    if wall_seconds is None:
+        wall_seconds = OPEN_SEAT_WALL_SECONDS if seat_budget == "open" else 30
 
     async def verify(row, events):
         # General-output acceptance is only nonempty text, not a coding correctness claim.
@@ -79,7 +90,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         from .repository import Repository
         specs.extend(Repository(workspace, git_executable).specs())
     return ledger, Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs),
-                          verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance)
+                          verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance,
+                          wall_seconds=wall_seconds)
 
 
 def require_task_workspace(ledger, task_id, workspace):
@@ -300,6 +312,11 @@ def main(argv=None):
     parser.add_argument("--governance-config", metavar="ABS_FILE",
                         help="Select the trusted private hold coordinator; fail closed if unavailable")
     parser.add_argument("--local-model", help="Use only an operator-selected, already installed Ollama model")
+    parser.add_argument("--seat-budget", choices=("standard", "open"), default="standard",
+                        help="'open' gives the local model large context, output and tool-result budgets; "
+                             "every process that runs the task must pass the same value")
+    parser.add_argument("--wall-seconds", type=int,
+                        help=f"Whole-run time limit, 1 to {MAX_WALL_SECONDS} (default 30, or 3600 with an open budget)")
     sub = parser.add_subparsers(dest="command", required=True)
     start = sub.add_parser("start")
     start.add_argument("prompt")
@@ -320,6 +337,9 @@ def main(argv=None):
     start.add_argument("--max-turns", default=8, type=int)
     for cmd in ("resume", "status", "events", "cancel"):
         sub.add_parser(cmd).add_argument("task_id")
+    reseat = sub.add_parser("reseat", help="Hand an unfinished task to another registered model between runs")
+    reseat.add_argument("task_id")
+    reseat.add_argument("profile", help="A registered profile, such as 'local' or 'fixture'")
     approval = sub.add_parser("approve")
     approval.add_argument("task_id")
     approval.add_argument("operation")
@@ -380,7 +400,7 @@ def main(argv=None):
         if args.workspace_profile is not None:
             if args.git_read:
                 raise ValueError("Git requires an explicit --workspace, not a workspace profile")
-            if args.command not in {"status", "events", "resume", "approve", "cancel", "list"}:
+            if args.command not in {"status", "events", "resume", "approve", "cancel", "reseat", "list"}:
                 raise ValueError("workspace profiles only select existing task commands")
             from .workspace_profile import load
             workspace = load(args.workspace_profile)
@@ -442,8 +462,9 @@ def main(argv=None):
             raise ValueError("--git-read requires trusted Git and an explicit workspace")
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn,
                                        migrate=args.command == "migrate", git_executable=trusted_git,
-                                       python_uses_directory=args.python_uses_directory, governance=governance)
-        if args.command in {"status", "events", "resume", "approve", "cancel"}:
+                                       python_uses_directory=args.python_uses_directory, governance=governance,
+                                       seat_budget=args.seat_budget, wall_seconds=args.wall_seconds)
+        if args.command in {"status", "events", "resume", "approve", "cancel", "reseat"}:
             require_task_workspace(ledger, args.task_id, engine.workspace)
         if args.command == "migrate":
             result = {"schema": "ready"}
@@ -540,6 +561,8 @@ def main(argv=None):
                     ledger.approve(args.task_id, args.operation, args.decision, f"uid:{os.getuid()}")
             elif args.command == "cancel":
                 ledger.cancel(args.task_id)
+            elif args.command == "reseat":
+                engine.reseat(args.task_id, args.profile)
             result = status(ledger, args.task_id)
         print(json.dumps(result, ensure_ascii=True))
         return 1 if isinstance(result, dict) and result.get("state") == "FAILED" else 0

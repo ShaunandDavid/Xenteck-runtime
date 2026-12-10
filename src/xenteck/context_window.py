@@ -15,20 +15,28 @@ def _preview(text, limit):
 
 def _history(events, preview_chars):
     turns = []
-    pending = None
+    queue = []
     for event in events:
         kind, payload = event["kind"], event["payload"]
         if kind == "assistant":
-            if pending is not None:
+            if queue:
                 raise ValueError("saved tool exchange is incomplete")
             content, clipped = _preview(payload["content"], preview_chars)
             turns.append([{"role": "assistant", "content": content + ("\n[Text clipped]" if clipped else "")}])
         elif kind == "tool_pending":
-            if not turns or pending is not None or len(turns[-1]) != 1:
+            if not turns or len(turns[-1]) != 1:
                 raise ValueError("saved tool call has no matching assistant turn")
-            pending = payload
-            turns[-1][0]["tool_call"] = {key: payload[key] for key in ("name", "arguments")}
+            queue.append(payload)
+            message, call = turns[-1][0], {key: payload[key] for key in ("name", "arguments")}
+            # A single call keeps its original shape; several become one list.
+            if "tool_calls" in message:
+                message["tool_calls"].append(call)
+            elif "tool_call" in message:
+                message["tool_calls"] = [message.pop("tool_call"), call]
+            else:
+                message["tool_call"] = call
         elif kind in {"tool_result", "tool_denied"}:
+            pending = queue[0] if queue else None
             if pending is None:
                 if kind != "tool_denied" or not turns or len(turns[-1]) != 1:
                     raise ValueError("saved tool result has no matching call")
@@ -48,8 +56,8 @@ def _history(events, preview_chars):
                     record["content_truncated"] = True
             turns[-1].append({"role": "tool", "name": pending["name"],
                               "content": json.dumps(record, ensure_ascii=False)})
-            pending = None
-    if pending is not None:
+            queue.pop(0)
+    if queue:
         raise ValueError("saved tool exchange is incomplete")
     return turns
 

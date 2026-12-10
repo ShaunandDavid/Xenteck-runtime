@@ -14,6 +14,7 @@ MAX_FRAMES = 4096
 # Local adapter token options are not the runtime UTF-8 byte ceilings.
 _WIRE_CONTEXT_TOKENS = 8_000
 _WIRE_PREDICTION_TOKENS = 2_000
+_MAX_WIRE_CONTEXT_TOKENS = 131_072
 
 
 def _wire_name(name):
@@ -40,6 +41,13 @@ def _number(raw):
     if not math.isfinite(value):
         raise ValueError("nonfinite provider frame value")
     return value
+
+
+def wire_options(settings):
+    """Token windows grow with the trusted byte budget and never fall below the defaults."""
+    context = max(_WIRE_CONTEXT_TOKENS, -(-(settings.context_units + settings.output_units) // 3))
+    return {"num_ctx": min(context, _MAX_WIRE_CONTEXT_TOKENS),
+            "num_predict": max(_WIRE_PREDICTION_TOKENS, -(-settings.output_units // 3))}
 
 
 def parse(lines, names):
@@ -113,7 +121,7 @@ class OllamaProvider:
             raise ValueError("operator must configure an installed model label")
         if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError("invalid port")
-        if type(timeout) not in {int, float} or not 0 < timeout <= 30:
+        if type(timeout) not in {int, float} or not 0 < timeout <= 300:
             raise ValueError("invalid local inference timeout")
         self.model, self.port, self.timeout, self.transport = model, port, timeout, transport
 
@@ -180,16 +188,16 @@ class OllamaProvider:
         history = []
         for message in messages:
             wire = {key: message[key] for key in ("role", "content")}
-            if message.get("tool_call"):
-                call = message["tool_call"]
+            calls = message.get("tool_calls") or ([message["tool_call"]] if message.get("tool_call") else [])
+            if calls:
                 wire["tool_calls"] = [{"type": "function", "function": {
-                    "name": _wire_name(call["name"]), "arguments": call["arguments"]}}]
+                    "name": _wire_name(call["name"]), "arguments": call["arguments"]}} for call in calls]
             if message["role"] == "tool":
                 wire["tool_name"] = _wire_name(message["name"])
             history.append(wire)
         body = {"model": self.model, "messages": history, "stream": True, "think": False,
                 "tools": [{"type": "function", "function": tool | {"name": _wire_name(tool["name"])}} for tool in tools],
-                "options": {"num_ctx": _WIRE_CONTEXT_TOKENS, "num_predict": _WIRE_PREDICTION_TOKENS}}
+                "options": wire_options(settings)}
         lines = (await asyncio.to_thread(self.transport, body) if self.transport is not None
                  else await self._local_chat(body))
         for event in parse(lines, names):

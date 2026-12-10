@@ -38,6 +38,9 @@ async def anext_await(stream):
     return await anext(stream)
 
 
+MAX_CALLS_PER_TURN = 16
+
+
 class TaskCancelled(Exception):
     pass
 
@@ -82,6 +85,16 @@ class Engine:
             except TimeoutError:
                 row = self.ledger.get(task_id)
                 return row if row["state"] in TERMINAL else self._fail(row, "run timed out")
+
+    def reseat(self, task_id, profile):
+        """Change the task's model between runs; refused while a worker holds it."""
+        if self.ledger.get(task_id)["workspace"] != self.workspace:
+            raise Conflict("task is bound to a different workspace")
+        if profile not in self.providers.profiles:
+            raise ValueError("unknown model profile")
+        guard = getattr(self.ledger, "worker_lock", None)
+        with (guard(task_id) if guard else exclusively(self.ledger.path, task_id)):
+            return self.ledger.reseat(task_id, profile)
 
     async def _cancellable(self, task_id, effect, lease=None):
         async def dispatch():
@@ -202,14 +215,17 @@ class Engine:
                     return ledger.get(task_id)
                 return self._change(row, target="COMPLETE", records=[("verified", {})]) if passed else self._fail(row, "verification failed")
 
-            pending = None
+            # Calls from one turn run strictly in order, so every result,
+            # denial or start belongs to the oldest unresolved call.
+            queue = []
             for event in events:
                 if event["kind"] == "tool_pending":
-                    pending = event["payload"]
-                if event["kind"] in {"tool_result", "tool_denied"}:
-                    pending = None
-                if event["kind"] == "tool_started" and pending is not None:
-                    pending = pending | {"started": True}
+                    queue.append(event["payload"])
+                if event["kind"] in {"tool_result", "tool_denied"} and queue:
+                    queue.pop(0)
+                if event["kind"] == "tool_started" and queue:
+                    queue[0] = queue[0] | {"started": True}
+            pending = queue[0] if queue else None
             scopes = set(json.loads(row["scopes"]))
             if pending is not None and row["profile"] == AGENT_PROFILE:
                 return self._fail(row, "reviewed agent identity tasks cannot run tools")
@@ -237,7 +253,8 @@ class Engine:
                 if decision.outcome == "ask" and state != "WAITING_APPROVAL":
                     self._change(row, target="WAITING_APPROVAL", prepare_approval=operation)
                     continue
-                if decision.outcome == "ask" and operation != operation_hash(task_id, row["turns"], call, decision.version):
+                if decision.outcome == "ask" and operation != operation_hash(task_id, row["turns"], call, decision.version,
+                                                                             pending.get("index", 0)):
                     return self._fail(row, "approval no longer matches policy")
                 # Resolve trusted bounds before consuming a grant or starting an effect.
                 try:
@@ -286,7 +303,7 @@ class Engine:
                         row = self._change(row, records=[("memory_context", {
                             "ids": memory_ids, "turn": row["turns"] + 1,
                         })])
-                answer, call, ended = "", None, False
+                answer, calls, ended = "", [], False
                 tools = [] if agent_fixture else self.broker.catalog(scopes)
                 async with asyncio.timeout(limits.provider_seconds), aclosing(provider.generate(messages, tools, settings)) as stream:
                     event_count = 0
@@ -307,10 +324,10 @@ class Engine:
                             answer += event.text
                             if len(answer.encode()) > settings.output_units:
                                 raise ValueError("output limit exceeded")
-                        elif event.kind == "tool" and call is None:
+                        elif event.kind == "tool" and len(calls) < MAX_CALLS_PER_TURN:
                             if agent_fixture:
                                 raise ValueError("reviewed identity fixture cannot emit a tool call")
-                            call = event.call
+                            calls.append(event.call)
                         elif event.kind == "done":
                             ended = True
                         else:
@@ -326,14 +343,24 @@ class Engine:
             if ledger.get(task_id)["state"] == "CANCELLED":
                 return ledger.get(task_id)
             records = [("assistant", {"role": "assistant", "content": answer})]
-            if call is None:
+            binding = {"governance_generation": lease.generation} if lease is not None else {}
+            if not calls:
                 self._change(row, target="VERIFYING", turn=True, records=records)
+            elif len(calls) > 1:
+                # Record every call first; each is checked by policy again when its
+                # turn in the queue comes, exactly like a single pending call.
+                for index, item in enumerate(calls):
+                    decision, _ = self.broker.evaluate(item, scopes)
+                    operation = operation_hash(task_id, row["turns"] + 1, item, decision.version, index)
+                    records.append(("tool_pending", asdict(item) | {"operation": operation}
+                                    | ({"index": index} if index else {}) | binding))
+                self._change(row, turn=True, records=records)
             else:
+                call = calls[0]
                 decision, _ = self.broker.evaluate(call, scopes)
                 if decision.outcome == "deny":
                     records.append(("tool_denied", {"reason": decision.reason}))
                 else:
                     operation = operation_hash(task_id, row["turns"] + 1, call, decision.version)
-                    binding = {"governance_generation": lease.generation} if lease is not None else {}
                     records.append(("tool_pending", asdict(call) | {"operation": operation} | binding))
                 self._change(row, turn=True, records=records)
