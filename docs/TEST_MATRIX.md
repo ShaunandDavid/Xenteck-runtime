@@ -2036,3 +2036,17 @@ real loopback sockets** (`XENTECK_OLLAMA_SOCKET_TEST=1`): the real CLI ran an
 open seat on the open budget against a fake Ollama server on another loopback
 port, standing in for an SSH tunnel, and wrote the file it was asked for.
 **Unverified:** a real rented GPU host and a real model.
+
+## Seat shell (2026-12-10)
+
+`tests/test_seat_shell.py`, 9 tests. **Fixture-tested** against a fake Docker
+client and a real Unix socket: the container policy (no network, no
+capabilities, read-only root, host uid, workspace-only mounts with `.git`
+read-only and secrets masked); root, unpinned images and bad limits refused;
+an open seat runs the shell without approval while a plain grant asks;
+nonzero exits, timeouts and long output come back as results; timeout and
+cancellation both remove the container. **Integration-tested in the CI
+sandbox job with real Docker:** the container wrote the workspace as the host
+uid, saw only `lo`, could not read `.env` or write `.git/config`, its symlink
+to `/etc/passwd` was refused by the host file tools, a timeout and a full
+open-seat engine run left no container. **Unverified:** a rented GPU host.

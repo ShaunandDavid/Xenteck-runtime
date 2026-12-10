@@ -19,6 +19,8 @@ The CLI (`xenteck`), terminal UI (`python -m xenteck.tui`) and web API
 | `--model-port PORT` | Loopback port where Ollama answers (default 11434); point it at an SSH tunnel |
 | `--seat-budget open` | Large context, output and tool-result budgets and a 300 s model call |
 | `--wall-seconds N` | Whole-run limit, up to 86,400 (default 30, or 3,600 with an open budget) |
+| `--shell-image NAME@sha256:...` | Offer `shell.run`: Bash in a disposable networkless container of this pulled image |
+| `--shell-seconds N` | Per-command shell limit, up to 3,600 (default 120) |
 
 Start a task with `start --open-seat` on the CLI, or `"open_seat": true` in
 `POST /tasks`, to let it work inside its workspace without per-action
@@ -45,8 +47,11 @@ uv sync --locked --all-extras
 PYTHONPATH=src uv run --locked python -m unittest discover -s tests -p 'test_seat_*.py' -v
 ollama pull MODEL_LABEL
 mkdir -p ~/seat-work ~/seat-state
+docker pull python:3.12-slim   # or any image with the project's toolchain
+SHELL_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
 uv run --locked xenteck --db ~/seat-state/ledger.sqlite --workspace ~/seat-work \
-  --local-model MODEL_LABEL --seat-budget open start --open-seat "Your task"
+  --local-model MODEL_LABEL --seat-budget open --shell-image "$SHELL_IMAGE" \
+  start --open-seat "Your task"
 ```
 
 ## Layout B: runtime here, model on the rented host
@@ -66,6 +71,15 @@ xenteck --db STATE --workspace WORK --local-model MODEL_LABEL --model-port 11500
 To flip back to a model on this machine, drop `--model-port`. To hand a
 running task to a different model, stop it between runs and use
 `xenteck reseat TASK PROFILE`.
+
+## The shell
+
+`shell.run` runs one Bash command per call in a fresh container: the
+workspace is mounted read-write at `/workspace`, `.git` is read-only,
+`.env`, `.ssh`, `.aws` and `.codex` are hidden, there is no network, and
+the container runs as the runtime's own user. The runtime refuses to start
+the shell as root, so create an ordinary user on the rented box. Commands
+cannot install packages from the internet; bake the toolchain into the image.
 
 ## Before the first rented run
 

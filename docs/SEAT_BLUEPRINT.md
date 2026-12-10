@@ -26,7 +26,7 @@ governance hold is the stop cord and already works on an open seat.
 | # | Handcuff | Where | State |
 | --- | --- | --- | --- |
 | 1 | Every file write or patch stopped for approval | `workspace.py` specs, risk `ask` | **Lifted for an open seat** (`--open-seat`), Fixture-tested |
-| 2 | No command or shell tool in the seat's catalog | `sandbox.py` is "not registered as a model tool"; Bash exists only in rehearsal fixtures | Missing. Largest gap to parity |
+| 2 | No command or shell tool in the seat's catalog | `sandbox.py` is "not registered as a model tool"; Bash exists only in rehearsal fixtures | Lifted 2026-12-10: `shell.run` (`shell_tool.py`) runs Bash in a disposable networkless container over the workspace, auto-allowed on an open seat. Fixture-tested; real Docker runs in the CI sandbox job. No network yet |
 | 3 | One tool call per model turn; a second call in a turn fails the task as "invalid model event" | `engine.py` stream loop | **Lifted in an open seat**: up to 16 calls per turn, run strictly in order (`MAX_CALLS_PER_TURN`); other tasks keep one call per turn. Fixture-tested; local-model wire Fixture-tested with a fake transport |
 | 4 | Turn budget: default 8, hard cap 100 | `ledger.py` `create_in`, `cli.py` `--max-turns`, PostgreSQL `CHECK(max_turns BETWEEN 1 AND 100)` | Missing. Raising it needs PostgreSQL schema migration 9; 16 calls per turn eases it meanwhile |
 | 5 | Whole run capped at 30 s by default; each tool at 3 s | `Engine(wall_seconds=30)`, `ToolSpec.timeout` | **Lifted for the run**: `--wall-seconds` (1 to 86,400) and 3,600 s under `--seat-budget open`. Per-tool timeouts unchanged |

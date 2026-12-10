@@ -1396,8 +1396,9 @@ inside the task's bound workspace and nothing else. It is an operator choice
 recorded on the task, not something a model or a project file can request.
 The seat can now overwrite any writable file in that workspace without a
 human seeing the change first, so bind an open seat only to a workspace
-whose contents may be lost. It gives no network, credential, command or
-out-of-workspace reach. This is not a sandbox and not a security claim.
+whose contents may be lost. It gives no network, credential or
+out-of-workspace reach; its only command reach is the optional container
+shell described under Seat shell boundary. This is not a sandbox and not a security claim.
 
 ## Seat freedom boundary
 
@@ -1406,3 +1407,16 @@ and let a tool result of up to 65,536 bytes reach the model. Several calls
 per turn do not batch policy: each call is evaluated and fenced on its own.
 Reseat changes which registered model reads the task's history; it does not
 register models, so an operator controls who can take a seat.
+
+## Seat shell boundary
+
+`shell.run` runs model-written Bash in a container with no network, no
+capabilities, a read-only root filesystem, the host user's uid (never root),
+and only the workspace mounted, with `.git` read-only and `.env`, `.ssh`,
+`.aws` and `.codex` masked. Each call is removed afterwards, including on
+timeout and cancellation. An open seat runs it without approval only because
+the network is off; a networked shell must not inherit that rule. The
+container shares the host kernel, so this is isolation for an operator's own
+work, not a boundary against a hostile model. A worker killed mid-command can
+leave a labelled container (`org.xenteck.seat-shell`) behind; no startup sweep
+removes it yet.

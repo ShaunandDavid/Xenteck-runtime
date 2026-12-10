@@ -867,3 +867,15 @@ no Docker inside the distro so Docker cases skip):
   web/TUI budget gap. Runbook: `docs/SEAT_HOST.md`.
 - `tests/test_seat_host.py` 4/4 on WSL2 with loopback sockets enabled.
 - Renting is a founder spending decision; nothing was rented.
+
+## Seat shell (2026-12-10, Opus 5.5 session)
+
+- `shell.run` (`src/xenteck/shell_tool.py`): Bash in a disposable
+  networkless container over the workspace, offered when the operator passes
+  `--shell-image NAME@sha256:...` (CLI, TUI and web API). Open seats get
+  `shell:run` and run it without approval; that rule depends on
+  `--network=none`. Blueprint row 2 is lifted.
+- Tests: `tests/test_seat_shell.py` 7 fixture tests pass on WSL2; 2 real
+  Docker tests run only in the CI sandbox job.
+- Gaps: no network option; no startup sweep for containers left by a killed
+  worker; one fixed resource profile (4 GB, 2 CPUs, 512 processes).
