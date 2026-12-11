@@ -22,6 +22,7 @@ The CLI (`xenteck`), terminal UI (`python -m xenteck.tui`) and web API
 | `--shell-image NAME@sha256:...` | Offer `shell.run`, plus background jobs (`shell.start`, `shell.output`, `shell.stop`): Bash in disposable networkless containers of this pulled image |
 | `--shell-seconds N` | Per-command shell limit, up to 3,600 (default 120); also the limit for each background job |
 | `--seat-review` | Second-opinion review: a fresh read-only reviewer on the same model must pass an open seat's finished work before it is accepted (extra model turns) |
+| `--seat-mcp FILE` | Offer the MCP peer tools listed in this private operator file outside the workspace (see below); each call needs approval unless the file marks the tool `allow` |
 
 Start a task with `start --open-seat` on the CLI, or `"open_seat": true` in
 `POST /tasks`, to let it work inside its workspace without per-action
@@ -96,3 +97,30 @@ without it has no `shell.run`, and a queued shell call is denied.
   about 109k tokens of context and 16k of output; a model with a smaller
   window is limited by Ollama.
 - Keep secrets and production credentials off the rented host.
+
+## Seat MCP peers
+
+`--seat-mcp FILE` names a JSON file the operator writes, outside the
+workspace and writable only by its owner:
+
+```json
+{"version": 1, "peers": {"notes": {
+  "command": "/opt/peers/venv/bin/python",
+  "args": ["-m", "notes_server"],
+  "timeout": 8,
+  "tools": {"lookup": {
+    "description": "Look up a term in the team notes",
+    "arguments": {"term": 64},
+    "pin": "<sha256 from inspect>",
+    "risk": "ask"}}}}}
+```
+
+The seat sees `mcp.notes.lookup` with only this description and these
+string arguments (each with its maximum length). Get the pin, without calling
+anything, with `python -m xenteck.seat_mcp inspect FILE notes lookup`, read
+the schema it prints, and copy its `input_schema_sha256`. If the peer later
+advertises a different schema, lists the tool twice or drops it, the call is
+refused before it is sent. `risk` is `ask` by default (every call waits for
+operator approval, even in an open seat); `allow` lets the seat call it
+freely. `cwd` defaults to the file's folder; `env` is not accepted. Every
+process that runs the task must pass the same `--seat-mcp`.

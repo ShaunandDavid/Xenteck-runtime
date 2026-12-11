@@ -2134,3 +2134,18 @@ mid-run did the same. Jobs are offered only with a shell image.
 **Hosted sandbox job (real Docker):** a background job wrote the workspace,
 a foreground `shell.run` saw its file, an unknown job id came back as an
 error, and no container was left once the run ended.
+
+## Seat MCP (2026-12-11)
+
+`tests/test_seat_mcp.py` (11 tests) runs a real MCP stdio peer under
+`python -m`. Covered: an open seat waits for approval, then makes exactly one
+pinned call; an `allow` tool runs without approval; schema drift and a
+duplicate listing are refused before any call; the model's catalog carries
+only operator text and building it contacts no peer; a module planted in the
+workspace is not imported even when the runtime starts inside it; the
+operator file refuses paths in the workspace, a relative command, a missing
+or bad pin, unknown keys, `env`, long timeouts and loose permissions;
+subagent children and the reviewer get no MCP scope; `--seat-mcp` wiring.
+With the hold: a hold committed while the peer is starting stops the call
+before it is sent, a hold during a call stops the seat and ends the peer
+process, and a cancel during a call ends the peer process.

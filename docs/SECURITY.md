@@ -1437,3 +1437,28 @@ applies to `shell.run`. A runtime process that dies leaves its jobs' containers
 to the next process's sweep. The governance record of the `shell.start` call
 itself closes when the call returns, while the job keeps running; only the
 run's worker lease covers a running job.
+
+## Seat MCP boundary
+
+`--seat-mcp` (`seat_mcp.py`) lets the seat call tools on local MCP stdio
+peers that the operator lists in a private file. A peer runs on the host
+with the operator's trust; it is not inside the shell sandbox. So the file,
+the peer executable (as written and where its links lead), every argument
+that names an existing path, and the peer's working directory must be
+outside the workspace, which the seat can write. The peer gets the MCP SDK's
+minimal environment (no runtime secrets), and the operator file accepts no
+`env`. The model sees only the operator's description and argument names,
+never the peer's own text, and each tool is pinned to the input schema the
+operator reviewed. MCP scopes are `mcp:<peer>`, outside the open seat's
+workspace-internal set, so calls default to operator approval. Calls run in
+the engine's tool lane: a hold or cancel stops them, the hold is checked
+again just before the call is sent, and the peer process is ended. Subagent
+children and the reviewer never get MCP scopes. Every peer failure is
+recorded as the single code `SeatMcpError`, so peer text does not reach the
+ledger. Peer output is returned to the model marked `untrusted`.
+
+Known gaps: a call that finishes after a hold commits is recorded "ok" in
+the task ledger while governance marks the effect unverified (true of every
+tool); standalone connector surfaces (`xenteck connectors`, the MCP server
+side) still lack a nested hold fence; HTTP peers and peer credentials are not
+offered to the seat; this is not a security claim about any peer.

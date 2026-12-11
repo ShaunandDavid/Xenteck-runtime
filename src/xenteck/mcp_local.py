@@ -19,30 +19,37 @@ class LocalPeer:
     args: tuple[str, ...]
     allowed_tools: frozenset[str]
     timeout: float = 8.0
+    # Working directory of the peer process. Leave it outside any task workspace: a
+    # "python -m" peer imports modules from its working directory.
+    cwd: str | None = None
 
     def __post_init__(self):
         if not Path(self.command).is_absolute() or not 0 < self.timeout <= 30:
             raise ValueError("configure an absolute operator-supplied executable and bounded timeout")
+        if self.cwd is not None and not Path(self.cwd).is_absolute():
+            raise ValueError("configure an absolute peer working directory")
 
-    async def call(self, name, arguments, *, expected_input_schema_sha256=None):
+    async def call(self, name, arguments, *, expected_input_schema_sha256=None, before_call=None):
         if name not in self.allowed_tools:
             raise PermissionError("MCP tool not approved by operator")
         arguments = checked_call_input(name, arguments, expected_input_schema_sha256)
-        params = StdioServerParameters(command=self.command, args=list(self.args))
+        params = StdioServerParameters(command=self.command, args=list(self.args), cwd=self.cwd)
         failure, result = None, None
         async with asyncio.timeout(self.timeout):
             async with stdio_client(params) as (reader, writer):
                 async with ClientSession(reader, writer) as session:
                     failure, result = await approved_call(session, name, arguments,
-                                                          expected_input_schema_sha256=expected_input_schema_sha256)
+                                                          expected_input_schema_sha256=expected_input_schema_sha256,
+                                                          before_call=before_call)
         if failure:
             raise ValueError(failure)
         return result
 
 
 def checked_call_input(name, arguments, pin):
-    if pin is not None and (name != "read_text" or not input_schema_pin(pin)):
-        raise ValueError("input schema pin requires the existing read_text tool")
+    # A pin may name any enrolled tool: the seat pins every MCP tool it offers.
+    if pin is not None and not input_schema_pin(pin):
+        raise ValueError("invalid input schema pin")
     if (type(arguments) is not dict or len(arguments) > 16 or any(
             type(key) is not str or type(value) is not str or len(value) > 1024
             or len(value.encode("utf-8")) > 1024 for key, value in arguments.items())):
@@ -54,8 +61,12 @@ def checked_call_input(name, arguments, pin):
     return arguments.copy()
 
 
-async def approved_call(session, name, arguments, *, expected_input_schema_sha256=None):
-    """Contract checks for a caller's pre-authorized tool, never a scope grant."""
+async def approved_call(session, name, arguments, *, expected_input_schema_sha256=None, before_call=None):
+    """Contract checks for a caller's pre-authorized tool, never a scope grant.
+
+    before_call, when given, runs after every check and immediately before the call is
+    sent, so a caller can refuse at the last moment (the seat checks for a governance hold).
+    """
     pin = expected_input_schema_sha256
     try:
         arguments = checked_call_input(name, arguments, pin)
@@ -79,6 +90,8 @@ async def approved_call(session, name, arguments, *, expected_input_schema_sha25
                         raise ValueError("tool argument outside pinned length bounds")
     except (OSError, ValueError):
         return "MCP tool contract or input refused", None
+    if before_call is not None:
+        before_call()
     result = await session.call_tool(name, arguments)
     if result.isError:
         return "MCP tool reported an error", None

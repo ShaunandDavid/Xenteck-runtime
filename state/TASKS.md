@@ -1278,3 +1278,20 @@ no Docker inside the distro so Docker cases skip):
   only in the hosted sandbox job; no hold-specific job test (a hold ends the
   run through the same release path as cancel, which is tested); jobs are
   not visible to the operator outside the ledger's tool results.
+
+## Seat MCP (2026-12-11, Opus 5.5 session)
+
+- Codex retired from this project by DJ on 2026-12-11; `claude/runtime-build`
+  is the one runtime branch. Codex's uncommitted fence work (Dec 9) was read,
+  not ported: seat MCP runs on the engine's tool lane, which already holds
+  and cancels. Codex may return later as a teammate.
+- `--seat-mcp FILE` (`seat_mcp.py`): operator-listed MCP stdio peers and
+  tools as `mcp.<peer>.<tool>` in scope `mcp:<peer>`; mandatory schema pin;
+  operator text only; default risk `ask` (open seat does not lift it); file,
+  command, path arguments and cwd outside the workspace; children and the
+  reviewer get no MCP scope. `python -m xenteck.seat_mcp inspect` prints pins.
+- `mcp_local.py`: `LocalPeer` takes `cwd`; `approved_call` takes a
+  `before_call` hook (the seat re-checks the hold there); pins are allowed for
+  any tool, not only `read_text`.
+- Known gaps: only stdio peers; no peer credentials; fake model only; the
+  standalone connector CLI still has no nested hold fence.

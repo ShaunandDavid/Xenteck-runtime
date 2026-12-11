@@ -57,6 +57,7 @@ class Engine:
         self._fixture_claim, self.governance = fixture_claim, governance
         # Set by the runtime when the operator turns on second-opinion review (seat_review.py).
         self.review = False
+        self.mcp_scopes = ()
         # Called with the task id whenever a run of it ends, so its background work stops too.
         self.releases = []
         bind_ledger(ledger, governance)

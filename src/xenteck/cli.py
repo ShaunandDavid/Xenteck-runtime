@@ -44,7 +44,7 @@ async def verify_demo(row, events):
 def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
-                  shell_seconds=None, seat_review=False):
+                  shell_seconds=None, seat_review=False, seat_mcp=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -75,6 +75,12 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         raise ValueError("--model-port needs --local-model")
     if seat_review and workspace is None:
         raise ValueError("--seat-review needs a workspace")
+    mcp = None
+    if seat_mcp is not None:
+        if workspace is None:
+            raise ValueError("--seat-mcp needs a workspace")
+        from .seat_mcp import SeatMcp, load as load_seat_mcp
+        mcp = SeatMcp(load_seat_mcp(seat_mcp, workspace.root))
     shell = None
     if shell_image is not None:
         if workspace is None:
@@ -108,6 +114,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.extend(shell.job_specs())
     if use_spec is not None:
         specs.append(use_spec)
+    if mcp is not None:
+        specs.extend(mcp.specs())
     if git_executable:
         if workspace is None:
             raise ValueError("Git read access requires an explicit workspace")
@@ -123,6 +131,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         engine.review = bool(seat_review)
     if shell is not None:
         engine.releases.append(shell.release)
+    if mcp is not None:
+        mcp.engine = engine
+        engine.mcp_scopes = mcp.scopes()
     return ledger, engine
 
 
@@ -143,21 +154,26 @@ def add_seat_options(parser):
     parser.add_argument("--seat-review", action="store_true",
                         help="Second-opinion review: before an open seat's finished work is accepted, a fresh "
                              "read-only reviewer on the same model must pass it (costs extra model turns)")
+    parser.add_argument("--seat-mcp", metavar="FILE",
+                        help="Offer the operator-approved MCP peer tools listed in this private file outside "
+                             "the workspace; each call needs approval unless the file marks the tool 'allow'")
 
 
 def seat_options(args):
     return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
-            "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review}
+            "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
+            "seat_mcp": args.seat_mcp}
 
 
 def open_seat_scopes(engine):
     """Scopes an open seat adds: workspace writes, the seat marker, self-summaries and, when
-    configured, the plan, the shell, subagents and second-opinion review."""
+    configured, the plan, the shell, subagents, second-opinion review and MCP peers (whose
+    calls still need approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
     from . import seat_agents, seat_plan, seat_review, seat_summary, shell_tool
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
         module.SCOPE for module in (seat_plan, shell_tool, seat_agents) if module.NAME in engine.broker.specs
-    ) + ((seat_review.SCOPE,) if getattr(engine, "review", False) else ())
+    ) + ((seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))
 
 
 def require_task_workspace(ledger, task_id, workspace):

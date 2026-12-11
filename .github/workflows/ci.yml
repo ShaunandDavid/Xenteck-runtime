@@ -73,6 +73,14 @@ jobs:
           grep -Fqx 'A governance hold raised during a review stopped the reviewer and the seat' "$scratch/review.log"
           grep -Eq '^Ran 14 tests' "$scratch/review.log"
           grep -Fqx 'OK' "$scratch/review.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_mcp.py -v 2>&1 | tee "$scratch/seat-mcp.log"
+          grep -Fqx 'An open seat waited for the operator before an MCP peer call, then made exactly one pinned call' "$scratch/seat-mcp.log"
+          grep -Fqx 'A changed or duplicated MCP tool advertisement was refused before any call' "$scratch/seat-mcp.log"
+          grep -Fqx 'A hold committed while an MCP peer was starting stopped the call before it was sent' "$scratch/seat-mcp.log"
+          grep -Fqx 'A governance hold raised during an MCP call stopped the seat and ended the peer process' "$scratch/seat-mcp.log"
+          grep -Eq '^Ran 11 tests' "$scratch/seat-mcp.log"
+          grep -Fqx 'OK' "$scratch/seat-mcp.log"
           XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_host.py -v 2>&1 | tee "$scratch/host.log"
           grep -Fqx 'CLI ran an open seat on the open budget against a model reached on another loopback port' "$scratch/host.log"
