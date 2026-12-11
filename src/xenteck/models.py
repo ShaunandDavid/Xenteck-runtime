@@ -19,6 +19,8 @@ class ModelEvent:
 
 
 DEFAULT_CONTEXT_BYTES = 8_000
+# Operator ceiling for one model call; a reasoning model on a CPU-only host can need minutes.
+MAX_MODEL_SECONDS = 3_600
 MIN_CONTEXT_BYTES = 512
 _MAX_ARGUMENT_BYTES = 1_048_576
 _MAX_ARGUMENT_NODES = 4096
@@ -89,7 +91,7 @@ class ProfileLimits:
         if any(type(value) is not int or not lo <= value <= hi for value, lo, hi in fields):
             raise ValueError("invalid trusted profile byte or preview limits")
         if self.provider_seconds is not None and (type(self.provider_seconds) not in {int, float}
-                                                   or not 0.1 <= self.provider_seconds <= 300):
+                                                   or not 0.1 <= self.provider_seconds <= MAX_MODEL_SECONDS):
             raise ValueError("invalid trusted provider deadline")
 
 
@@ -98,6 +100,34 @@ class ProfileLimits:
 OPEN_SEAT_LIMITS = ProfileLimits(context_bytes=262_144, output_bytes=65_536, history_preview_chars=65_536,
                                  tool_result_bytes=65_536, provider_seconds=300)
 OPEN_SEAT_WALL_SECONDS = 3_600
+# Conservative bytes per token for JSON, code and prose sent to a local model.
+BYTES_PER_TOKEN = 2.5
+MIN_WINDOW_TOKENS = 4_096
+MAX_WINDOW_TOKENS = 131_072
+
+
+class ProviderLimit(ValueError):
+    """A request refused by the runtime's own model-window check; the message is runtime-written."""
+
+
+def fitted_limits(limits, tokens, reserved_bytes):
+    """Shrink trusted byte budgets so a request fits a model window of `tokens`.
+
+    A quarter of the window is kept for the reply; `reserved_bytes` covers the tool
+    schemas and framing that travel outside the message history. Never raises a limit.
+    """
+    if type(tokens) is not int or not MIN_WINDOW_TOKENS <= tokens <= MAX_WINDOW_TOKENS:
+        raise ValueError(f"model context must be {MIN_WINDOW_TOKENS} to {MAX_WINDOW_TOKENS} tokens")
+    predict = tokens // 4
+    room = int((tokens - predict) * BYTES_PER_TOKEN) - reserved_bytes
+    if room < 4_096:
+        raise ValueError(f"a {tokens}-token window leaves no room for history after the offered tools")
+    share = max(64, room // 4)
+    return ProfileLimits(context_bytes=min(limits.context_bytes, room),
+                         output_bytes=min(limits.output_bytes, max(64, predict * 4)),
+                         history_preview_chars=min(limits.history_preview_chars, share),
+                         tool_result_bytes=min(limits.tool_result_bytes, share),
+                         provider_seconds=limits.provider_seconds)
 MAX_WALL_SECONDS = 86_400
 
 

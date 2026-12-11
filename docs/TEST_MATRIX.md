@@ -2185,3 +2185,12 @@ names at any depth versus whole paths, newest first; hidden names, links and
 dependency folders are not listed (a dependency folder is searched only when
 the pattern names it); bad patterns are refused and results are capped at 200
 with a total count; every workspace runtime offers the read-only tool.
+
+## Model window and call time (2026-12-11)
+
+`tests/test_model_window.py` (6 tests): the window cap sets `num_ctx` and
+bounds `num_predict`; a request too large for the window is refused before
+anything is sent; the engine reports the runtime-written reason; fitted
+budgets only ever shrink and refuse a window with no room after the tools;
+the runtime flag fits the open budget; `--model-seconds` sets both the
+provider and engine call limits for either budget, with defaults unchanged.

@@ -6,7 +6,7 @@ import math
 import re
 import socket
 
-from .models import ModelEvent, ToolCall
+from .models import BYTES_PER_TOKEN, MAX_MODEL_SECONDS, MAX_WINDOW_TOKENS, MIN_WINDOW_TOKENS, ModelEvent, ProviderLimit, ToolCall
 
 MAX_LINE = 262_144
 MAX_RESPONSE = 1_048_576
@@ -116,14 +116,18 @@ class _LocalResponse(http.client.HTTPResponse):
 
 
 class OllamaProvider:
-    def __init__(self, model, port=11434, timeout=10, transport=None):
+    def __init__(self, model, port=11434, timeout=10, transport=None, context_tokens=None):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,127}", model):
             raise ValueError("operator must configure an installed model label")
         if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError("invalid port")
-        if type(timeout) not in {int, float} or not 0 < timeout <= 300:
+        if type(timeout) not in {int, float} or not 0 < timeout <= MAX_MODEL_SECONDS:
             raise ValueError("invalid local inference timeout")
+        if context_tokens is not None and (type(context_tokens) is not int
+                                           or not MIN_WINDOW_TOKENS <= context_tokens <= MAX_WINDOW_TOKENS):
+            raise ValueError("invalid model context window")
         self.model, self.port, self.timeout, self.transport = model, port, timeout, transport
+        self.context_tokens = context_tokens
 
     def _read_chat(self, body, connected):
         # The socket is already connected to the one permitted address.
@@ -196,6 +200,11 @@ class OllamaProvider:
                 wire["tool_name"] = _wire_name(message["name"])
             history.append(wire)
         options = wire_options(settings)
+        cap = self.context_tokens
+        if cap is not None:
+            # The operator's window wins over the defaults, so the host never has to
+            # allocate more than it was told it can hold.
+            options = {"num_ctx": cap, "num_predict": min(options["num_predict"], cap // 4)}
         # A streamed reply is one frame per token, so past the default output
         # window the frame and size caps would cut it short. The reply is fully
         # buffered before parsing either way, so a large budget asks for it whole.
@@ -203,6 +212,12 @@ class OllamaProvider:
         body = {"model": self.model, "messages": history, "stream": streamed, "think": False,
                 "tools": [{"type": "function", "function": tool | {"name": _wire_name(tool["name"])}} for tool in tools],
                 "options": options}
+        if cap is not None:
+            # Ollama silently cuts a prompt longer than its window, and the part it
+            # drops can be the system prompt or tool definitions: refuse instead.
+            need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + options["num_predict"]
+            if need > cap:
+                raise ProviderLimit(f"request needs about {need} tokens, over the {cap}-token model window")
         lines = (await asyncio.to_thread(self.transport, body) if self.transport is not None
                  else await self._local_chat(body))
         for event in parse(lines, names, max_line=MAX_LINE if streamed else MAX_RESPONSE):

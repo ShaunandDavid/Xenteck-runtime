@@ -17,6 +17,8 @@ The CLI (`xenteck`), terminal UI (`python -m xenteck.tui`) and web API
 | --- | --- |
 | `--local-model LABEL` | Run new tasks on an installed Ollama model, such as `qwen3:32b` |
 | `--model-port PORT` | Loopback port where Ollama answers (default 11434); point it at an SSH tunnel |
+| `--model-context TOKENS` | Cap the model's context window (4,096 to 131,072) to fit this host's memory; budgets shrink to fit and a request that would not fit fails with the reason instead of being silently cut |
+| `--model-seconds N` | Time allowed for one model call, 1 to 3,600 s (default 10, or 300 with an open budget); a reasoning model on a CPU-only host needs minutes |
 | `--seat-budget open` | Large context, output and tool-result budgets and a 300 s model call |
 | `--wall-seconds N` | Whole-run limit, up to 86,400 (default 30, or 3,600 with an open budget) |
 | `--shell-image NAME@sha256:...` | Offer `shell.run`, plus background jobs (`shell.start`, `shell.output`, `shell.stop`): Bash in disposable networkless containers of this pulled image |
@@ -146,3 +148,27 @@ Checkpoints cover visible files and links; `.git`, `.env`, `.env.*`, `.aws`,
 256 MB per checkpoint, 64 MB per file, 200 checkpoints per task; a workspace
 over the limit fails the task before its first turn rather than running
 without a start checkpoint.
+
+## Small and CPU-only hosts
+
+The open budget asks the model host for a window of about 109k tokens, which
+needs far more memory than a small machine has (Ollama answers with an
+out-of-memory error). Cap it with `--model-context`. On a 6 GB, CPU-only WSL
+box, `qwen3:4b` fits at 16,384 tokens; 32,768 does not. The runtime then
+shrinks the history, tool-result and output budgets to fit the window after
+the offered tool schemas, and checks every request before sending it: a
+request that would not fit fails as `provider failed: ProviderLimit: request
+needs about N tokens, over the W-token model window`, because Ollama would
+otherwise cut the prompt silently and could drop the system prompt or tools.
+
+A reasoning model on a CPU writes thousands of tokens per turn: measured on
+2026-12-11, one `qwen3:4b` turn took 359 s (39 s reading a 1,649-token prompt,
+285 s writing 1,791 tokens at about 6 tokens/s), past the open budget's 300 s
+call limit. This build of `qwen3:4b` reasons even with thinking turned off.
+Raise the call limit with `--model-seconds` and the run limit with
+`--wall-seconds`, for example:
+
+```
+xenteck --db STATE --workspace WORK --local-model qwen3:4b --seat-budget open \
+  --model-context 16384 --model-seconds 1200 --wall-seconds 10800 start --open-seat "..."
+```

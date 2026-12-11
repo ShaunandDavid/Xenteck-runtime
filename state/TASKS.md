@@ -1325,3 +1325,13 @@ no Docker inside the distro so Docker cases skip):
   allow), offered with every workspace; newest first, at most 200 paths,
   50,000 entries scanned, 32 levels; never follows links or lists hidden
   names. Parity with Claude Code's Glob.
+
+## Small-host model flags (2026-12-11, Opus 5.5 session)
+
+- First live run on the WSL `qwen3:4b` (CPU, 6 GB) failed twice, for host
+  reasons: the open budget's ~109k-token window ran Ollama out of memory, and
+  one reasoning turn took 359 s against the 300 s call limit.
+- `--model-context TOKENS` caps the window, fits budgets to it after the tool
+  schemas, and refuses (`ProviderLimit`, reason shown) any request that would
+  not fit instead of letting Ollama cut it. `--model-seconds N` (up to 3,600)
+  raises the per-call limit. Defaults are unchanged.

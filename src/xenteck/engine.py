@@ -13,7 +13,7 @@ from .agent_context import (
 from .context_window import compact, turns as saved_turns
 from .governance import GovernanceHeld, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
-from .models import ScriptedProvider, ToolCall, checked_event
+from .models import ProviderLimit, ScriptedProvider, ToolCall, checked_event
 from .policy import OPEN_SEAT, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
@@ -520,7 +520,8 @@ class Engine:
             except Exception as exc:
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
-                return self._fail(row, f"provider failed: {type(exc).__name__}")
+                reason = f": {exc}" if type(exc) is ProviderLimit else ""
+                return self._fail(row, f"provider failed: {type(exc).__name__}{reason}")
             if ledger.get(task_id)["state"] == "CANCELLED":
                 return ledger.get(task_id)
             records = [("assistant", {"role": "assistant", "content": answer})]

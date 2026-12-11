@@ -45,7 +45,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
-                  web_fetch=False):
+                  web_fetch=False, model_context=None, model_seconds=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -74,6 +74,14 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         raise ValueError(f"wall seconds must be 1 to {MAX_WALL_SECONDS}")
     if model_port is not None and not model:
         raise ValueError("--model-port needs --local-model")
+    if model_context is not None and not model:
+        raise ValueError("--model-context needs --local-model")
+    if model_seconds is not None:
+        from .models import MAX_MODEL_SECONDS
+        if not model:
+            raise ValueError("--model-seconds needs --local-model")
+        if type(model_seconds) is not int or not 1 <= model_seconds <= MAX_MODEL_SECONDS:
+            raise ValueError(f"model seconds must be 1 to {MAX_MODEL_SECONDS}")
     if seat_review and workspace is None:
         raise ValueError("--seat-review needs a workspace")
     mcp = None
@@ -109,9 +117,17 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         raise ValueError("--shell-seconds needs --shell-image")
     if model:
         configured["local"] = OllamaProvider(model, port=11434 if model_port is None else model_port,
-                                             **({"timeout": 300} if seat_budget == "open" else {}))
+                                             context_tokens=model_context,
+                                             **({"timeout": model_seconds} if model_seconds is not None else
+                                                {"timeout": 300} if seat_budget == "open" else {}))
         if seat_budget == "open":
             profile_limits = dict(profile_limits or {}) | {"local": OPEN_SEAT_LIMITS}
+        if model_seconds is not None:
+            from dataclasses import replace
+            from .models import ProfileLimits
+            profile_limits = dict(profile_limits or {})
+            profile_limits["local"] = replace(profile_limits.get("local", ProfileLimits()),
+                                              provider_seconds=model_seconds)
     if wall_seconds is None:
         wall_seconds = OPEN_SEAT_WALL_SECONDS if seat_budget == "open" else 30
 
@@ -141,6 +157,13 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             raise ValueError("Git read access requires an explicit workspace")
         from .repository import Repository
         specs.extend(Repository(workspace, git_executable).specs())
+    if model_context is not None:
+        # Fit the byte budgets to the operator's window: the tool schemas travel outside the
+        # history, so reserve them (plus subagents and framing) before giving history room.
+        from .models import ProfileLimits, fitted_limits
+        reserved = len(json.dumps([spec.schema() for spec in specs]).encode("utf-8")) + 4_096
+        profile_limits = dict(profile_limits or {})
+        profile_limits["local"] = fitted_limits(profile_limits.get("local", ProfileLimits()), model_context, reserved)
     engine = Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs),
                     verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance,
                     wall_seconds=wall_seconds)
@@ -173,6 +196,12 @@ def add_seat_options(parser):
     parser.add_argument("--model-port", type=int,
                         help="Loopback port of the Ollama server (default 11434). Point it at an SSH tunnel "
                              "to use a model on a rented GPU host")
+    parser.add_argument("--model-context", type=int, metavar="TOKENS",
+                        help="Cap the local model's context window (4096 to 131072 tokens) to fit this host's "
+                             "memory; budgets shrink to fit and an oversized request fails instead of being cut")
+    parser.add_argument("--model-seconds", type=int, metavar="N",
+                        help="Time allowed for one local model call, 1 to 3600 seconds (default 10, or 300 with an "
+                             "open budget); raise it for a reasoning model on a slow CPU-only host")
     parser.add_argument("--shell-image",
                         help="Offer shell.run: Bash in a networkless container of this preloaded, digest-pinned "
                              "image (name@sha256:...), with the workspace mounted read-write")
@@ -195,7 +224,8 @@ def add_seat_options(parser):
 def seat_options(args):
     return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
             "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
-            "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch}
+            "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch,
+            "model_context": args.model_context, "model_seconds": args.model_seconds}
 
 
 def open_seat_scopes(engine):
