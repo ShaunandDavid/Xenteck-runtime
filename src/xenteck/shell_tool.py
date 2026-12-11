@@ -5,6 +5,12 @@ nothing else from the host: no network, no Docker socket, no capabilities, a rea
 filesystem and the host user's own uid. Because the network is off, the only lasting effect
 of a command is on the workspace, which is why an open seat may run it without per-call
 approval (see WORKSPACE_INTERNAL in policy.py). A network option must not share that rule.
+
+shell.start runs the same container in the background and returns a job id; shell.output reads
+what it printed since the last read (optionally waiting for it to finish) and shell.stop removes
+it. Jobs live in this runtime process, belong to the task that started them, are capped at
+MAX_JOBS per task and are all stopped when that task's run ends (finished, cancelled, held or
+timed out). A runtime that dies leaves containers the next sweep removes.
 """
 import asyncio
 import os
@@ -15,8 +21,12 @@ import tempfile
 from uuid import uuid4
 
 from .policy import ToolSpec
+from .seat_agents import CALLER
 
 NAME = "shell.run"
+START, OUTPUT, STOP = "shell.start", "shell.output", "shell.stop"
+MAX_JOBS = 4
+MAX_WAIT = 60
 SCOPE = "shell:run"
 LABEL = "org.xenteck.seat-shell"
 MAX_COMMAND = 16_384
@@ -77,6 +87,7 @@ class ShellTool:
         self.workspace, self.image, self.docker, self.socket = workspace, image, docker, socket
         self.seconds, self.output_bytes, self.uid, self.gid, self.root = seconds, output_bytes, uid, gid, root
         self.swept = False
+        self.jobs = {}
 
     def spec(self):
         return ToolSpec(NAME, "Run one Bash command in a disposable Linux container. The workspace is the working "
@@ -160,40 +171,53 @@ class ShellTool:
                 removed += 1
         return removed
 
-    async def run(self, command, timeout=None):
-        if timeout is not None and (type(timeout) is not int or not 1 <= timeout <= self.seconds):
-            raise ValueError(f"timeout must be 1 to {self.seconds} seconds")
-        limit = self.seconds if timeout is None else timeout
+    def _check_socket(self):
         try:
             if not stat.S_ISSOCK(Path(self.socket).stat().st_mode):
                 raise ShellUnavailable("the configured Docker socket is not available")
         except OSError:
             raise ShellUnavailable("the configured Docker socket is not available") from None
+
+    def _limit(self, timeout):
+        if timeout is not None and (type(timeout) is not int or not 1 <= timeout <= self.seconds):
+            raise ValueError(f"timeout must be 1 to {self.seconds} seconds")
+        return self.seconds if timeout is None else timeout
+
+    async def _attached(self, command, limit, captures, started=None):
+        """Run one container to the end (or the limit), feeding its output to every capture.
+
+        Returns (exit code or None, timed out). The container is removed even when cancelled,
+        including a cancel that lands while Docker is still being launched. `started`, if given,
+        is set once the Docker client process exists."""
         name = "xenteck-shell-" + uuid4().hex
-        half = self.output_bytes // 2
-        head, tail, total, timed_out = bytearray(), bytearray(), 0, False
+        timed_out = False
         with tempfile.TemporaryDirectory(prefix="xt-shell-") as config:
             argv = self.argv(name, config, command)
             if not self.swept:
                 await self.sweep(config)
                 self.swept = True
+            spawn = asyncio.ensure_future(asyncio.create_subprocess_exec(
+                *argv, env={}, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT))
+            cancelled = None
             try:
-                proc = await asyncio.create_subprocess_exec(*argv, env={}, stdin=asyncio.subprocess.DEVNULL,
-                                                            stdout=asyncio.subprocess.PIPE,
-                                                            stderr=asyncio.subprocess.STDOUT)
+                try:
+                    proc = await asyncio.shield(spawn)
+                except asyncio.CancelledError as exc:
+                    # Let the launch finish so the container it may have started is removed below.
+                    proc, cancelled = await spawn, exc
             except OSError:
                 raise ShellUnavailable("could not start the configured Docker executable") from None
+            if started is not None:
+                started.set()
             try:
+                if cancelled is not None:
+                    raise cancelled
                 try:
                     async with asyncio.timeout(limit):
                         while chunk := await proc.stdout.read(8_192):
-                            total += len(chunk)
-                            if len(head) < half:
-                                take = half - len(head)
-                                head.extend(chunk[:take])
-                                chunk = chunk[take:]
-                            tail.extend(chunk)
-                            del tail[:-half]
+                            for capture in captures:
+                                capture.feed(chunk)
                         code = await proc.wait()
                 except TimeoutError:
                     timed_out, code = True, None
@@ -214,9 +238,134 @@ class ShellTool:
                     raise
         if code == 125:
             raise ShellUnavailable("local Docker refused to start the shell container")
-        truncated = total > len(head) + len(tail)
-        text = head.decode("utf-8", errors="replace")
+        return code, timed_out
+
+    async def run(self, command, timeout=None):
+        limit = self._limit(timeout)
+        self._check_socket()
+        capture = Capture(self.output_bytes)
+        code, timed_out = await self._attached(command, limit, [capture])
+        return {"exit_code": code, "timed_out": timed_out} | capture.render()
+
+    # Background jobs: the same container, run while the seat keeps working.
+
+    def job_specs(self):
+        return [
+            ToolSpec(START, "Start one Bash command as a background job in the same kind of disposable, networkless "
+                            "container as shell.run, and return its job id at once. Use it for long test runs or "
+                            f"builds while you keep working. At most {MAX_JOBS} jobs run at a time; every job is "
+                            f"stopped when this task's run ends. timeout is optional, in seconds, up to "
+                            f"{self.seconds} (the default).",
+                     {"command": MAX_COMMAND, "timeout": self.seconds}, SCOPE, "ask", self.start,
+                     timeout=60, types={"timeout": "integer"}, optional=frozenset({"timeout"})),
+            ToolSpec(OUTPUT, "Read a background job: whether it is still running, its exit code once finished, and "
+                             "the output it printed since your last read of that job. wait is optional: up to "
+                             f"{MAX_WAIT} seconds to wait for the job to finish first.",
+                     {"job": 64, "wait": MAX_WAIT}, SCOPE, "allow", self.output,
+                     timeout=MAX_WAIT + 30, types={"wait": "integer"}, optional=frozenset({"wait"})),
+            ToolSpec(STOP, "Stop a background job and remove its container; returns its last unread output.",
+                     {"job": 64}, SCOPE, "allow", self.stop, timeout=60),
+        ]
+
+    def _owner(self):
+        caller = CALLER.get()
+        if caller is None:
+            raise ValueError("background jobs belong to a running task")
+        return caller[0]
+
+    def _job(self, job):
+        found = self.jobs.get(job) if isinstance(job, str) else None
+        if found is None or found.owner != self._owner():
+            raise ValueError("no such job for this task")
+        return found
+
+    async def start(self, command, timeout=None):
+        owner = self._owner()
+        limit = self._limit(timeout)
+        if not isinstance(command, str) or not command.strip() or "\0" in command:
+            raise ValueError("give one non-empty Bash command without NUL characters")
+        if sum(job.owner == owner and not job.task.done() for job in self.jobs.values()) >= MAX_JOBS:
+            raise ValueError(f"at most {MAX_JOBS} background jobs run at a time; stop or finish one first")
+        self._check_socket()
+        identity = "job-" + uuid4().hex[:12]
+        job = Job(owner, command, Capture(self.output_bytes))
+        launched = asyncio.Event()
+        job.task = asyncio.create_task(self._attached(command, limit, [job.fresh], launched))
+        self.jobs[identity] = job  # registered first, so release() finds it even if this call is cancelled
+        waiter = asyncio.ensure_future(launched.wait())
+        try:
+            await asyncio.wait({waiter, job.task}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            waiter.cancel()
+        if not launched.is_set():
+            del self.jobs[identity]
+            job.task.result()  # raises why it could not launch
+        return {"job": identity, "running": not job.task.done()}
+
+    async def output(self, job, wait=None):
+        found = self._job(job)
+        if wait is not None:
+            if type(wait) is not int or not 1 <= wait <= MAX_WAIT:
+                raise ValueError(f"wait must be 1 to {MAX_WAIT} seconds")
+            await asyncio.wait({found.task}, timeout=wait)
+        return {"job": job} | found.report()
+
+    async def stop(self, job):
+        found = self._job(job)
+        if not found.task.done():
+            found.stopped = True
+            found.task.cancel()
+            await asyncio.gather(found.task, return_exceptions=True)
+        return {"job": job} | found.report()
+
+    async def release(self, task_id):
+        """Stop every job a task started; the engine calls this when the task's run ends."""
+        mine = [job for job in self.jobs.values() if job.owner == task_id and not job.task.done()]
+        for job in mine:
+            job.stopped = True
+            job.task.cancel()
+        await asyncio.gather(*(job.task for job in mine), return_exceptions=True)
+        for identity in [key for key, job in self.jobs.items() if job.owner == task_id]:
+            del self.jobs[identity]
+
+
+class Capture:
+    """Bounded head and tail of a byte stream; render() starts a fresh capture."""
+
+    def __init__(self, limit):
+        self.half = limit // 2
+        self.head, self.tail, self.total = bytearray(), bytearray(), 0
+
+    def feed(self, chunk):
+        self.total += len(chunk)
+        if len(self.head) < self.half:
+            take = self.half - len(self.head)
+            self.head.extend(chunk[:take])
+            chunk = chunk[take:]
+        self.tail.extend(chunk)
+        del self.tail[:-self.half]
+
+    def render(self):
+        truncated = self.total > len(self.head) + len(self.tail)
+        text = self.head.decode("utf-8", errors="replace")
         if truncated:
-            text += f"\n[... {total - len(head) - len(tail)} bytes omitted ...]\n"
-        text += tail.decode("utf-8", errors="replace")
-        return {"exit_code": code, "timed_out": timed_out, "truncated": truncated, "output": text}
+            text += f"\n[... {self.total - len(self.head) - len(self.tail)} bytes omitted ...]\n"
+        text += self.tail.decode("utf-8", errors="replace")
+        self.head, self.tail, self.total = bytearray(), bytearray(), 0
+        return {"truncated": truncated, "output": text}
+
+
+class Job:
+    def __init__(self, owner, command, fresh):
+        self.owner, self.command, self.fresh = owner, command, fresh
+        self.task, self.stopped = None, False
+
+    def report(self):
+        result = {"running": not self.task.done(), "stopped": self.stopped}
+        if self.task.done() and not self.task.cancelled():
+            error = self.task.exception()
+            if error is not None:
+                result["error"] = type(error).__name__
+            else:
+                result["exit_code"], result["timed_out"] = self.task.result()
+        return result | self.fresh.render()

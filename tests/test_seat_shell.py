@@ -16,7 +16,8 @@ from xenteck.engine import Engine
 from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import OPEN_SEAT, Broker
-from xenteck.shell_tool import LABEL, NETWORK, SCOPE, ShellTool, ShellUnavailable
+from xenteck.seat_agents import CALLER
+from xenteck.shell_tool import LABEL, MAX_JOBS, NETWORK, SCOPE, ShellTool, ShellUnavailable
 from xenteck.workspace import Workspace
 
 IMAGE = "fixture/shell@sha256:" + "a" * 64
@@ -237,6 +238,146 @@ class Lifecycle(Base):
         self.assertEqual(self.calls(), [])
 
 
+class Jobs(Base):
+    """Background jobs: shell.start, shell.output and shell.stop."""
+
+    def assert_cleaned(self, launched):
+        # A job killed at once may never log its own "run" line, but its removal is always logged.
+        runs, removals = self.removed()
+        self.assertEqual(len(set(removals)), launched)
+        self.assertLessEqual(set(runs), set(removals))
+
+    def run_as(self, task, coroutine):
+        async def scoped():
+            token = CALLER.set((task, None))
+            try:
+                return await coroutine()
+            finally:
+                CALLER.reset(token)
+        return scoped()
+
+    def test_job_runs_in_background_and_output_is_read_in_pieces(self):
+        shell = self.shell()
+
+        async def scenario():
+            started = await shell.start("echo one; sleep 1; echo two; exit 4")
+            self.assertEqual(started["running"], True)
+            job = started["job"]
+            await asyncio.sleep(0.5)
+            early = await shell.output(job)
+            final = await shell.output(job, wait=10)
+            again = await shell.output(job)
+            return early, final, again
+
+        early, final, again = asyncio.run(self.run_as("t1", scenario))
+        self.assertEqual((early["running"], early["output"]), (True, "one\n"))
+        self.assertEqual((final["running"], final["exit_code"], final["timed_out"], final["output"]),
+                         (False, 4, False, "two\n"))
+        self.assertEqual(again["output"], "")
+        self.assert_cleaned(1)
+        print("A background shell job ran while the seat kept working and its output was read in pieces")
+
+    def test_stop_removes_the_container_and_jobs_are_capped_per_task(self):
+        shell = self.shell()
+
+        async def scenario():
+            jobs = [(await shell.start("sleep 30"))["job"] for _ in range(MAX_JOBS)]
+            with self.assertRaises(ValueError):
+                await shell.start("sleep 30")
+            stopped = await shell.stop(jobs[0])
+            replacement = await shell.start("sleep 30")
+            await shell.release("t1")
+            return stopped, replacement
+
+        stopped, replacement = asyncio.run(self.run_as("t1", scenario))
+        self.assertEqual((stopped["running"], stopped["stopped"]), (False, True))
+        self.assertNotIn("exit_code", stopped)
+        self.assertTrue(replacement["job"].startswith("job-"))
+        self.assert_cleaned(MAX_JOBS + 1)
+        self.assertEqual(shell.jobs, {})
+
+    def test_jobs_belong_to_the_task_that_started_them(self):
+        shell = self.shell()
+
+        async def scenario():
+            job = (await self.run_as("t1", lambda: shell.start("sleep 30")))["job"]
+            other = (await self.run_as("t2", lambda: shell.start("sleep 30")))["job"]
+            with self.assertRaises(ValueError):
+                await self.run_as("t2", lambda: shell.output(job))
+            with self.assertRaises(ValueError):
+                await self.run_as("t2", lambda: shell.stop(job))
+            with self.assertRaises(ValueError):
+                await shell.start("ls")  # no running task at all
+            await shell.release("t1")
+            self.assertEqual(list(shell.jobs), [other])
+            self.assertTrue((await self.run_as("t2", lambda: shell.output(other)))["running"])
+            await shell.release("t2")
+
+        asyncio.run(scenario())
+        self.assert_cleaned(2)
+
+    def test_a_finished_run_stops_the_jobs_it_left_running(self):
+        shell = self.shell()
+        provider = ScriptedProvider({
+            0: (ModelEvent("tool", call=ToolCall("shell.start", {"command": "sleep 3; echo late > late.txt"})),
+                ModelEvent("done")),
+            1: (ModelEvent("text", text="finished"), ModelEvent("done"))})
+        engine = Engine(Ledger(self.root / "a.sqlite"), ProviderRegistry({"fixture": provider}),
+                        Broker([*self.ws.specs(), shell.spec(), *shell.job_specs()]), workspace=self.ws.identity())
+        engine.releases.append(shell.release)
+        task = engine.ledger.create("build it", scopes=OPEN, workspace=self.ws.identity(), profile="fixture")
+        row = asyncio.run(engine.run(task))
+        self.assertEqual(row["state"], "COMPLETE")
+        [result] = [e["payload"] for e in engine.ledger.events(task) if e["kind"] == "tool_result"]
+        self.assertEqual(result["status"], "ok")
+        self.assertTrue(json.loads(result["content"])["running"])
+        self.assertEqual(shell.jobs, {})
+        self.assert_cleaned(1)
+        import time
+        time.sleep(3.5)
+        self.assertFalse((self.work / "late.txt").exists())
+
+    def test_cancelling_the_task_stops_its_jobs(self):
+        shell = self.shell()
+
+        class Slow:
+            async def generate(self, messages, tools, settings):
+                if settings.prior_turns == 0:
+                    yield ModelEvent("tool", call=ToolCall("shell.start", {"command": "sleep 30"}))
+                else:
+                    await asyncio.sleep(30)
+                yield ModelEvent("done")
+
+        engine = Engine(Ledger(self.root / "a.sqlite"), ProviderRegistry({"fixture": Slow()}),
+                        Broker([*self.ws.specs(), shell.spec(), *shell.job_specs()]), workspace=self.ws.identity())
+        engine.releases.append(shell.release)
+        task = engine.ledger.create("build it", scopes=OPEN, workspace=self.ws.identity(), profile="fixture")
+
+        async def scenario():
+            running = asyncio.create_task(engine.run(task))
+            for _ in range(100):
+                await asyncio.sleep(0.05)
+                if shell.jobs:
+                    break
+            await asyncio.sleep(0.3)
+            engine.ledger.cancel(task)
+            return await asyncio.wait_for(running, 10)
+
+        self.assertEqual(asyncio.run(scenario())["state"], "CANCELLED")
+        self.assertEqual(shell.jobs, {})
+        self.assert_cleaned(1)
+
+    def test_runtime_offers_jobs_with_the_shell(self):
+        with patch("shutil.which", return_value=str(self.docker)):
+            _, engine = build_runtime(self.root / "a.sqlite", self.ws, None, shell_image=IMAGE)
+        for name in ("shell.start", "shell.output", "shell.stop"):
+            self.assertEqual(engine.broker.specs[name].scope, SCOPE)
+        self.assertEqual(len(engine.releases), 1)
+        _, plain = build_runtime(self.root / "c.sqlite", self.ws, None)
+        self.assertNotIn("shell.start", plain.broker.specs)
+        self.assertEqual(plain.releases, [])
+
+
 @unittest.skipUnless(os.getenv("XENTECK_TEST_SANDBOX_IMAGE") and os.path.exists("/var/run/docker.sock"),
                      "requires a preloaded digest-pinned image and local Docker")
 class RealDocker(unittest.TestCase):
@@ -296,6 +437,29 @@ class RealDocker(unittest.TestCase):
         self.assertEqual((self.work / "answer.txt").read_text(), "42\n")
         self.assertEqual(self.leftovers(), "")
         print("Open seat ran Bash in a real networkless container, wrote the workspace and left no container")
+
+    def test_real_background_job_writes_the_workspace_and_is_removed_when_the_run_ends(self):
+        shell = self.shell(seconds=60)
+        provider = ScriptedProvider({
+            0: (ModelEvent("tool", call=ToolCall("shell.start", {"command": "echo early > early.txt; sleep 50"})),
+                ModelEvent("done")),
+            1: (shell_call("for i in $(seq 100); do [ -f early.txt ] && break; sleep 0.2; done; cat early.txt"),
+                ModelEvent("done")),
+            2: (ModelEvent("tool", call=ToolCall("shell.output", {"job": "unknown"})), ModelEvent("done")),
+            3: (ModelEvent("text", text="finished"), ModelEvent("done"))})
+        engine = Engine(Ledger(self.root / "a.sqlite"), ProviderRegistry({"fixture": provider}),
+                        Broker([*self.ws.specs(), shell.spec(), *shell.job_specs()]), workspace=self.ws.identity(),
+                        wall_seconds=120)
+        engine.releases.append(shell.release)
+        task = engine.ledger.create("build it", scopes=OPEN, workspace=self.ws.identity(), profile="fixture")
+        self.assertEqual(asyncio.run(engine.run(task))["state"], "COMPLETE")
+        results = [e["payload"] for e in engine.ledger.events(task) if e["kind"] == "tool_result"]
+        self.assertEqual([r["status"] for r in results], ["ok", "ok", "error"])  # an unknown job id is refused
+        self.assertEqual(json.loads(results[1]["content"])["output"], "early\n")  # a foreground run saw the job's file
+        self.assertEqual((self.work / "early.txt").read_text(), "early\n")
+        self.assertEqual(shell.jobs, {})
+        self.assertEqual(self.leftovers(), "")
+        print("A real background job wrote the workspace and its container was removed when the run ended")
 
 
 if __name__ == "__main__":

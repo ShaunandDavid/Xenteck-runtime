@@ -44,7 +44,7 @@ async def verify_demo(row, events):
 def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
-                  shell_seconds=None):
+                  shell_seconds=None, seat_review=False):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -73,6 +73,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         raise ValueError(f"wall seconds must be 1 to {MAX_WALL_SECONDS}")
     if model_port is not None and not model:
         raise ValueError("--model-port needs --local-model")
+    if seat_review and workspace is None:
+        raise ValueError("--seat-review needs a workspace")
     shell = None
     if shell_image is not None:
         if workspace is None:
@@ -103,6 +105,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.append(plan_spec())
     if shell is not None:
         specs.append(shell.spec())
+        specs.extend(shell.job_specs())
     if use_spec is not None:
         specs.append(use_spec)
     if git_executable:
@@ -117,6 +120,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         from .seat_agents import SeatAgents
         agents = SeatAgents(engine).spec()
         engine.broker.specs[agents.name] = agents
+        engine.review = bool(seat_review)
+    if shell is not None:
+        engine.releases.append(shell.release)
     return ledger, engine
 
 
@@ -134,20 +140,24 @@ def add_seat_options(parser):
                         help="Offer shell.run: Bash in a networkless container of this preloaded, digest-pinned "
                              "image (name@sha256:...), with the workspace mounted read-write")
     parser.add_argument("--shell-seconds", type=int, help="Per-command shell limit in seconds (default 120)")
+    parser.add_argument("--seat-review", action="store_true",
+                        help="Second-opinion review: before an open seat's finished work is accepted, a fresh "
+                             "read-only reviewer on the same model must pass it (costs extra model turns)")
 
 
 def seat_options(args):
     return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
-            "shell_image": args.shell_image, "shell_seconds": args.shell_seconds}
+            "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review}
 
 
 def open_seat_scopes(engine):
     """Scopes an open seat adds: workspace writes, the seat marker, self-summaries and, when
-    configured, the plan, the shell and subagents."""
+    configured, the plan, the shell, subagents and second-opinion review."""
     from .policy import OPEN_SEAT
-    from . import seat_agents, seat_plan, seat_summary, shell_tool
+    from . import seat_agents, seat_plan, seat_review, seat_summary, shell_tool
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
-        module.SCOPE for module in (seat_plan, shell_tool, seat_agents) if module.NAME in engine.broker.specs)
+        module.SCOPE for module in (seat_plan, shell_tool, seat_agents) if module.NAME in engine.broker.specs
+    ) + ((seat_review.SCOPE,) if getattr(engine, "review", False) else ())
 
 
 def require_task_workspace(ledger, task_id, workspace):

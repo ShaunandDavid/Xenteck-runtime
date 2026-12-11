@@ -19,8 +19,9 @@ The CLI (`xenteck`), terminal UI (`python -m xenteck.tui`) and web API
 | `--model-port PORT` | Loopback port where Ollama answers (default 11434); point it at an SSH tunnel |
 | `--seat-budget open` | Large context, output and tool-result budgets and a 300 s model call |
 | `--wall-seconds N` | Whole-run limit, up to 86,400 (default 30, or 3,600 with an open budget) |
-| `--shell-image NAME@sha256:...` | Offer `shell.run`: Bash in a disposable networkless container of this pulled image |
-| `--shell-seconds N` | Per-command shell limit, up to 3,600 (default 120) |
+| `--shell-image NAME@sha256:...` | Offer `shell.run`, plus background jobs (`shell.start`, `shell.output`, `shell.stop`): Bash in disposable networkless containers of this pulled image |
+| `--shell-seconds N` | Per-command shell limit, up to 3,600 (default 120); also the limit for each background job |
+| `--seat-review` | Second-opinion review: a fresh read-only reviewer on the same model must pass an open seat's finished work before it is accepted (extra model turns) |
 
 Start a task with `start --open-seat` on the CLI, or `"open_seat": true` in
 `POST /tasks`, to let it work inside its workspace without per-action

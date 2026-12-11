@@ -1424,3 +1424,14 @@ process (pid and kernel start time). A process's first shell command removes
 shell containers whose owner has died, such as one left by a killed worker,
 and leaves containers of live workers alone. Until that first command runs,
 an orphan can keep running.
+
+Background jobs (`shell.start`) use the same container with the same limits.
+They live in the runtime process, belong to the task that started them (a job
+id from another task is refused), are capped at four per task, and are all
+stopped and removed when that task's run ends for any reason: finished,
+cancelled, timed out or stopped by a governance hold. They are stopped before
+the run's governance lease is released, so a released lease does not leave a
+job of that task running. A cancel that arrives while Docker is still
+launching waits for the launch and then removes the container; this also
+applies to `shell.run`. A runtime process that dies leaves its jobs' containers
+to the next process's sweep.

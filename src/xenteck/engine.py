@@ -17,7 +17,7 @@ from .models import ScriptedProvider, ToolCall, checked_event
 from .policy import OPEN_SEAT, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
-from . import seat_summary
+from . import seat_review, seat_summary
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
 from .skill_context import (
@@ -55,6 +55,10 @@ class Engine:
         self.verifier, self.workspace = verifier, workspace
         self.wall_seconds, self.extensions = wall_seconds, extensions
         self._fixture_claim, self.governance = fixture_claim, governance
+        # Set by the runtime when the operator turns on second-opinion review (seat_review.py).
+        self.review = False
+        # Called with the task id whenever a run of it ends, so its background work stops too.
+        self.releases = []
         bind_ledger(ledger, governance)
 
     async def run(self, task_id, *, generation=None):
@@ -74,8 +78,14 @@ class Engine:
                     async with asyncio.timeout(self.wall_seconds):
                         return await self._loop(task_id, lease)
                 finally:
-                    if lease is not None:
-                        self.governance.finish(lease)
+                    try:
+                        # Background work (shell jobs) stops before the worker's lease ends, so a
+                        # finished lease never leaves an effect of this task still running.
+                        for release in self.releases:
+                            await release(task_id)
+                    finally:
+                        if lease is not None:
+                            self.governance.finish(lease)
             except TaskCancelled:
                 return self.ledger.get(task_id)
             except GovernanceHeld:
@@ -182,6 +192,7 @@ class Engine:
             user["content"] += AGENT_MARKER + identity
         user["content"] += pinned_plan(events, budget, size([system, user]))
         user["content"] += seat_summary.pinned(events, budget, size([system, user]))
+        user["content"] += seat_review.pinned(events, budget, size([system, user]))
         if size([system, user]) > budget - 64:
             raise ValueError("task prompt exceeds available context")
         # Turns a stored summary covers are shown only through that summary; `until`
@@ -189,7 +200,49 @@ class Engine:
         through, _ = seat_summary.latest(events)
         start = seat_summary.turn_start(events, through) if through else 0
         stop = len(events) if until is None else seat_summary.turn_start(events, until)
-        return compact(system, user, events[start:stop], budget, preview_chars=preview_chars)
+        nudge = seat_review.nudge(events) if until is None else None
+        if nudge is None:
+            return compact(system, user, events[start:stop], budget, preview_chars=preview_chars)
+        return [*compact(system, user, events[start:stop], budget - size([nudge]), preview_chars=preview_chars),
+                nudge]
+
+    async def _review(self, task_id, row, events, scopes, lease):
+        """Run the pending second-opinion review (seat_review.py) and record its result."""
+        if not self.review:
+            return self._fail(row, "seat review is not configured in this runtime")
+        ledger = self.ledger
+        child = seat_review.started(events)
+        if child is None:
+            child = ledger.create(seat_review.brief(row, events), profile=row["profile"],
+                                  max_turns=seat_review.REVIEW_TURNS, scopes=seat_review.scopes_for(scopes),
+                                  workspace=row["workspace"])
+            row = self._change(row, records=[(seat_review.STARTED, {"task": child})])
+        generation = lease.generation if lease is not None else None
+        try:
+            if ledger.get(child)["state"] not in TERMINAL:
+                await self._cancellable(task_id, lambda: self.run(child, generation=generation), lease)
+        except BaseException:
+            if ledger.get(child)["state"] not in TERMINAL:
+                ledger.cancel(child)
+            raise
+        if ledger.get(task_id)["state"] == "CANCELLED":
+            return ledger.get(task_id)
+        ended = ledger.get(child)["state"]
+        if ended not in TERMINAL:
+            ledger.cancel(child)  # a reviewer left waiting (for approval, say) gives no verdict
+        answers = [e["payload"].get("content", "") for e in ledger.events(child) if e["kind"] == "assistant"]
+        text = next((answer for answer in reversed(answers) if answer.strip()), "")
+        verdict = seat_review.verdict(text) if ended == "COMPLETE" else "unfinished"
+        result = {"task": child, "verdict": verdict, "state": ended,
+                  "text": text[:seat_review.MAX_FINDINGS]}
+        if len(text) > seat_review.MAX_FINDINGS:
+            result["clipped"] = True
+        if verdict == "pass":
+            return self._change(row, target="VERIFYING", records=[(seat_review.RESULT, result)])
+        if seat_review.rejections(events) + 1 >= seat_review.MAX_REJECTIONS:
+            return self._change(row, target="FAILED", records=[(seat_review.RESULT, result),
+                                                               ("failure", {"code": "review rejected"})])
+        return self._change(row, records=[(seat_review.RESULT, result)])
 
     async def _summarize(self, task_id, row, events, scopes, lease):
         """At most one summary attempt before a model turn, only when turns that no summary
@@ -372,6 +425,11 @@ class Engine:
                 continue
             if state == "WAITING_APPROVAL":
                 return self._fail(row, "pending approval has no operation")
+            if seat_review.due(events):
+                row = await self._review(task_id, row, events, scopes, lease)
+                if row["state"] in TERMINAL:
+                    return row
+                continue
             if row["turns"] >= row["max_turns"]:
                 return self._fail(row, "turn budget exhausted")
             if await self._summarize(task_id, row, events, scopes, lease):
@@ -438,7 +496,10 @@ class Engine:
                 return ledger.get(task_id)
             records = [("assistant", {"role": "assistant", "content": answer})]
             binding = {"governance_generation": lease.generation} if lease is not None else {}
-            if not calls:
+            if not calls and seat_review.SCOPE in scopes and row["profile"] not in {AGENT_PROFILE, SKILL_PROFILE}:
+                # Finished work waits for a second opinion before it may be verified.
+                self._change(row, turn=True, records=[*records, (seat_review.DUE, {})])
+            elif not calls:
                 self._change(row, target="VERIFYING", turn=True, records=records)
             elif len(calls) > 1:
                 # Record every call first; each is checked by policy again when its

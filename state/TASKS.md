@@ -1204,3 +1204,68 @@ no Docker inside the distro so Docker cases skip):
 - Known gaps: tested with a fixture occupant only; a governance hold during
   the summary request goes through the same cancellable path as a model
   turn but has no dedicated test; summary quality depends on the occupant.
+
+## Seat review (2026-12-10, Opus 5.5 session)
+
+- Second-opinion review for open seats (`seat_review.py`, scope
+  `seat:review`, added by `open_seat_scopes` only when the operator passes
+  `--seat-review`, shared by the CLI, terminal UI and web API).
+- When the seat gives a final answer (a turn with no tool calls), the
+  engine records it with a `review_due` marker and keeps the task RUNNING
+  (no new ledger transition). Before the next model turn it creates a
+  reviewer child task (`review_started {task}`) on the same profile and
+  workspace with only read scopes (`files:read`, `git:read`, `seat:open`,
+  `seat:summary`) and up to 40 turns, and runs it through the ordinary
+  engine under the parent's governance generation.
+- The reviewer's brief is written by trusted code from the ledger: the
+  task prompt, the seat's final answer as an unchecked claim, files changed
+  through `file.write`/`file.patch`, and shell commands with exit codes.
+  Shell commands can change files that list does not name.
+- Verdict: the reviewer's final text must start with the exact line
+  `VERDICT: PASS` or `VERDICT: FAIL`. Anything else is a rejection: no
+  verdict line (`unreadable`), or a reviewer that failed, timed out or was
+  left waiting (`unfinished`, and it is cancelled). One reviewer, one
+  pass/fail verdict: no scores, no votes.
+- Pass: `review_result` and the task moves to VERIFYING, where the usual
+  verifier still runs. Reject: `review_result` with the findings; the seat
+  keeps working, its task message shows the latest findings as another
+  model's text (data, not policy) until the next review, and the turn right
+  after a rejection ends with a fixed runtime nudge. After three rejections
+  the task fails with `review rejected`; it never falls back to the seat's
+  own word. A task with the scope on a runtime without review fails closed.
+- Subagents (`agent.run`) and reviewers never carry the scope: only the
+  parent's finished work is reviewed. Cancel or a governance hold during a
+  review cancels the reviewer and stops the seat.
+- Known gaps: fixture occupant only; the reviewer is the seat's own model,
+  so it is only as sharp as that model; a restart mid-review resumes the
+  same reviewer task but this is not separately tested; reviewer turns add
+  model cost.
+
+## Seat shell jobs (2026-12-10, Opus 5.5 session)
+
+- Background jobs for the seat shell (`shell_tool.py`): `shell.start`
+  (scope `shell:run`, risk ask, so an open seat runs it without approval
+  exactly like `shell.run`), `shell.output` and `shell.stop` (risk allow).
+  Offered whenever `--shell-image` is configured.
+- A job is the same networkless, workspace-only container as `shell.run`,
+  driven by an attached Docker client kept in the runtime process. `start`
+  returns once the client process exists. `output` returns running state,
+  exit code once finished, and only the output printed since the last read
+  (head and tail within the shell output limit); `wait` (1 to 60 s) waits
+  for the job first. `stop` removes the container.
+- Ownership: jobs belong to the calling task (the engine's tool-caller
+  context); another task's job id is refused. Four running jobs per task.
+  Each job's limit is the per-command shell limit (`--shell-seconds`).
+- Lifetime: the engine calls `Engine.releases` when a run ends for any
+  reason, before the governance lease is released; the shell registers
+  `release`, which stops and removes every job of that task. A job does not
+  outlive the run that started it; a resumed task starts with no jobs.
+- Fixed in passing: a cancel that landed while Docker was still launching
+  could leave the container behind (also in `shell.run`); the launch is now
+  shielded and the container removed afterwards.
+- Seat review briefs list background commands with exit code
+  "background job".
+- Known gaps: fake-Docker tests locally; the real-container job test runs
+  only in the hosted sandbox job; no hold-specific job test (a hold ends the
+  run through the same release path as cancel, which is tested); jobs are
+  not visible to the operator outside the ledger's tool results.

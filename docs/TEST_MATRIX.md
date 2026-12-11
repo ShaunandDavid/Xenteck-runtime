@@ -2093,3 +2093,37 @@ the task with no summary or failure recorded. Without the scope the
 occupant was never asked; every CLI open seat carries the scope. Rebuilding
 the context from the log gave identical messages, and the verifier saw the
 last real answer, not the summary.
+
+## Seat review (2026-12-10)
+
+**Fixture-tested:** a seat wrote a file and finished; a reviewer child with
+only read scopes (never offered write tools) read it, answered
+`VERDICT: PASS`, and the task completed with the verifier running after the
+review; the review was not a seat turn. A `VERDICT: FAIL` reached the seat's
+next turn as findings in the task message plus a closing nudge; the seat
+fixed the file, a second reviewer passed it, and the findings stayed in view
+until then. Three rejections failed the task with `review rejected` and the
+verifier never ran for it. A verdict that was not on the first line, and a
+reviewer that tried to write (denied, file unchanged), were rejections; a
+reviewer that ran out of turns was recorded as `unfinished`. Cancelling
+during a review cancelled seat and reviewer; a governance hold raised inside
+the reviewer stopped both, with no result recorded and no later seat write.
+Without the scope no review ran; a task with the scope on a runtime without
+review failed closed; subagent children never carried the scope; only
+`--seat-review` adds the scope, and it needs a workspace.
+
+## Seat shell jobs (2026-12-10)
+
+**Fixture-tested (fake Docker):** a background job printed one line, slept
+and printed another; a read while it ran returned only the first line, a
+waiting read returned only the second with exit code 4, and a further read
+returned nothing new; its container was removed. Four jobs ran at once and a
+fifth was refused; a stopped job reported no exit code; every launched
+container was removed, including jobs stopped instantly. Another task could
+not read or stop a job, and a call outside a running task was refused. A
+seat that finished while its job was still running completed, the job was
+stopped and removed, and its later write never happened; cancelling the task
+mid-run did the same. Jobs are offered only with a shell image.
+**Hosted sandbox job (real Docker):** a background job wrote the workspace,
+a foreground `shell.run` saw its file, an unknown job id came back as an
+error, and no container was left once the run ended.

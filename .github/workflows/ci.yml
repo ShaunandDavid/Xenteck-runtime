@@ -66,6 +66,13 @@ jobs:
           grep -Fqx 'The seat summarized its older turns before they left view and kept working from its summary' "$scratch/summary.log"
           grep -Eq '^Ran 7 tests' "$scratch/summary.log"
           grep -Fqx 'OK' "$scratch/summary.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_review.py -v 2>&1 | tee "$scratch/review.log"
+          grep -Fqx "A fresh read-only reviewer passed the seat's finished work before it was accepted" "$scratch/review.log"
+          grep -Fqx 'A rejected review sent its findings back to the seat, which fixed the work and passed' "$scratch/review.log"
+          grep -Fqx 'A governance hold raised during a review stopped the reviewer and the seat' "$scratch/review.log"
+          grep -Eq '^Ran 12 tests' "$scratch/review.log"
+          grep -Fqx 'OK' "$scratch/review.log"
           XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_host.py -v 2>&1 | tee "$scratch/host.log"
           grep -Fqx 'CLI ran an open seat on the open budget against a model reached on another loopback port' "$scratch/host.log"
@@ -759,7 +766,9 @@ jobs:
           grep -Fqx 'Open seat ran Bash in a real networkless container, wrote the workspace and left no container' seat-shell.log
           grep -Fqx 'The model passed an integer timeout to the shell and the call stopped at it' seat-shell.log
           grep -Fqx 'The first shell command removed containers left by dead owners and kept a live worker'"'"'s' seat-shell.log
-          grep -Eq '^Ran 12 tests' seat-shell.log
+          grep -Fqx 'A background shell job ran while the seat kept working and its output was read in pieces' seat-shell.log
+          grep -Fqx 'A real background job wrote the workspace and its container was removed when the run ended' seat-shell.log
+          grep -Eq '^Ran 19 tests' seat-shell.log
           grep -Fqx 'OK' seat-shell.log
           rm seat-shell.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
