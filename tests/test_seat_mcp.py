@@ -255,9 +255,13 @@ class SeatMcpTests(Base):
         refused(lambda peer: peer.update(env={"TOKEN": "x"}))
         if POSIX:
             path = self.config()
-            path.chmod(0o666)
+            path.chmod(0o660)
             with self.assertRaises(ValueError):
                 load(path, self.work)
+            loose = self.operator / "peer-bin"
+            loose.write_text("#!/bin/sh\n")
+            loose.chmod(0o777)
+            refused(lambda peer: peer.update(command=str(loose)))
 
     def test_children_and_reviewer_never_get_mcp(self):
         tools = SeatMcp(load(self.config(risk="allow"), self.work))

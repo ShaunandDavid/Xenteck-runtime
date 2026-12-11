@@ -57,12 +57,16 @@ def _outside(path, workspace, what):
     return resolved
 
 
-def _private(path, what):
-    """The operator's own file, not writable by anyone else (POSIX only)."""
+def _private(path, what, loose=0):
+    """Owned by the operator or root and not writable by others (POSIX only).
+
+    The operator file must not be group- or world-writable. A peer executable may be
+    group-writable (an installed interpreter often is, under a group holding only its
+    owner) but never world-writable."""
     if os.name != "posix":
         return
     info = os.stat(path)
-    if info.st_mode & 0o022 or (stat.S_ISREG(info.st_mode) and info.st_uid not in (os.getuid(), 0)):
+    if info.st_mode & (0o022 & ~loose) or info.st_uid not in (os.getuid(), 0):
         raise ValueError(f"the seat MCP {what} must not be writable by other users")
 
 
@@ -105,7 +109,7 @@ def _peer(name, peer, base, workspace):
     command = os.path.abspath(command)
     if not os.path.isfile(command):
         raise ValueError(f"peer {name}: the command is not a file")
-    _private(command, "peer command")
+    _private(command, "peer command", loose=0o020)
     args = peer.get("args", [])
     if (type(args) is not list or len(args) > 32
             or any(type(arg) is not str or len(arg) > 1024 or "\x00" in arg for arg in args)):
