@@ -17,8 +17,10 @@ from xenteck.models import ModelEvent, ProviderRegistry, ToolCall
 from xenteck.policy import OPEN_SEAT, Broker, ToolSpec
 from xenteck.seat_agents import SeatAgents
 from xenteck.seat_review import (
-    DUE, MARKER, MAX_REJECTIONS, NUDGE, RESULT, SCOPE, STARTED, brief, due, nudge, scopes_for, started, verdict,
+    DUE, INTERRUPTED, MARKER, MAX_BRIEF, MAX_REJECTIONS, NUDGE, RESULT, SCOPE, STARTED, brief, due, nudge,
+    scopes_for, started, verdict,
 )
+from unittest.mock import patch
 from xenteck.workspace import Workspace
 
 try:
@@ -225,9 +227,24 @@ class SeatReview(unittest.TestCase):
         child = self.kinds(engine, task, STARTED)[0]["task"]
         self.assertEqual(self.tasks()[child][0], "CANCELLED")
         self.assertEqual(self.kinds(engine, task, RESULT), [])
+        self.assertEqual(self.kinds(engine, task, INTERRUPTED), [{"task": child}])
+        self.assertIsNone(started(engine.ledger.events(task)))  # a resumed run starts a fresh reviewer
+        self.assertTrue(due(engine.ledger.events(task)))
         self.assertNotIn(task, self.verified)
         self.assertFalse((self.work / "after.txt").exists())
         print("A governance hold raised during a review stopped the reviewer and the seat")
+
+    def test_a_review_that_cannot_start_is_recorded_not_raised(self):
+        desk = Desk({"*": say("Done.")}, [{0: say("VERDICT: PASS")}])
+        engine = self.engine(desk)
+        task = self.start(engine)
+        with patch("xenteck.seat_review.brief", return_value=""):  # the ledger refuses an empty prompt
+            row = asyncio.run(engine.run(task))
+        self.assertEqual(row["state"], "FAILED")
+        results = self.kinds(engine, task, RESULT)
+        self.assertEqual(len(results), MAX_REJECTIONS)
+        self.assertEqual({(r["verdict"], r["state"]) for r in results}, {("unfinished", "NOT_STARTED")})
+        self.assertIn("(the review could not start)", desk.messages(False)[1][1]["content"])
 
     def test_without_the_scope_nothing_changes(self):
         desk = Desk({0: say("Done.")}, [{0: say("VERDICT: FAIL")}])
@@ -292,6 +309,29 @@ class SeatReview(unittest.TestCase):
         self.assertIn('{"command": "pytest", "exit_code": 1}, {"command": "make", "exit_code": "background job"}', text)
         self.assertIn('"all green"', text)
         self.assertTrue(text.startswith(REVIEWER))
+        events = [{"kind": DUE, "payload": {}}, {"kind": STARTED, "payload": {"task": "c"}},
+                  {"kind": INTERRUPTED, "payload": {"task": "c"}}]
+        self.assertIsNone(started(events))
+        self.assertTrue(due(events))
+
+    def test_brief_fits_its_budget_however_much_the_seat_did(self):
+        events = []
+        for index in range(300):
+            events += [{"kind": "tool_pending", "payload": {"name": "file.write", "operation": f"w{index}",
+                                                            "arguments": {"path": f"d/{index:04}/" + "p" * 900}}},
+                       {"kind": "tool_result", "payload": {"name": "file.write", "status": "ok", "operation": f"w{index}"}}]
+        for index in range(60):
+            events += [{"kind": "tool_pending", "payload": {"name": "shell.run", "operation": f"s{index}",
+                                                            "arguments": {"command": "c" * 400}}},
+                       {"kind": "tool_result", "payload": {"name": "shell.run", "status": "ok", "operation": f"s{index}",
+                                                           "content": json.dumps({"exit_code": 0})}}]
+        events.append({"kind": "assistant", "payload": {"content": "a" * 20_000}})
+        row = {"prompt": "p" * 32_000}
+        for limit in (4_000, 30_000, 10 ** 6):
+            text = brief(row, events, limit)
+            self.assertLessEqual(len(text.encode()), min(limit, MAX_BRIEF))
+            self.assertTrue(text.startswith(REVIEWER))
+        self.assertIn("more files left out", brief(row, events, 4_000))
 
 
 if __name__ == "__main__":

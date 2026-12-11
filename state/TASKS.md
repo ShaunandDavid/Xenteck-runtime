@@ -1236,10 +1236,19 @@ no Docker inside the distro so Docker cases skip):
 - Subagents (`agent.run`) and reviewers never carry the scope: only the
   parent's finished work is reviewed. Cancel or a governance hold during a
   review cancels the reviewer and stops the seat.
+- A hold, timeout or other interruption during a review cancels the
+  reviewer and records `review_interrupted`; the next run starts a fresh
+  reviewer and the interruption does not count as a rejection. A crash that
+  records nothing resumes the same reviewer task.
+- The brief is sized to half the reviewer's context (and at most 30,000
+  bytes, under the ledger's 32,768-character prompt limit): command and file
+  lists are trimmed first, then the prompt and answer are clipped. If the
+  reviewer task still cannot be created, the result is recorded as
+  `unfinished`/`NOT_STARTED` (a rejection) instead of crashing the run.
 - Known gaps: fixture occupant only; the reviewer is the seat's own model,
-  so it is only as sharp as that model; a restart mid-review resumes the
-  same reviewer task but this is not separately tested; reviewer turns add
-  model cost.
+  so it is only as sharp as that model; resume after a hold is tested only
+  at the helper level (the hold test checks the interruption record);
+  reviewer turns add model cost.
 
 ## Seat shell jobs (2026-12-10, Opus 5.5 session)
 

@@ -27,6 +27,9 @@ Start a task with `start --open-seat` on the CLI, or `"open_seat": true` in
 `POST /tasks`, to let it work inside its workspace without per-action
 approval. Every process that runs a task (start, resume, worker, web, TUI)
 must pass the same budget flags, because budgets are launch settings.
+The same goes for `--seat-review`: a task started with it and resumed
+without it fails ("seat review is not configured in this runtime") instead
+of skipping its review.
 
 The runtime only ever talks to Ollama on `127.0.0.1`. Do not expose Ollama's
 port on the public internet; use one of the two layouts below.

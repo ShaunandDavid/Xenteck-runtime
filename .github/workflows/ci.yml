@@ -71,7 +71,7 @@ jobs:
           grep -Fqx "A fresh read-only reviewer passed the seat's finished work before it was accepted" "$scratch/review.log"
           grep -Fqx 'A rejected review sent its findings back to the seat, which fixed the work and passed' "$scratch/review.log"
           grep -Fqx 'A governance hold raised during a review stopped the reviewer and the seat' "$scratch/review.log"
-          grep -Eq '^Ran 12 tests' "$scratch/review.log"
+          grep -Eq '^Ran 14 tests' "$scratch/review.log"
           grep -Fqx 'OK' "$scratch/review.log"
           XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_host.py -v 2>&1 | tee "$scratch/host.log"

@@ -2110,7 +2110,14 @@ during a review cancelled seat and reviewer; a governance hold raised inside
 the reviewer stopped both, with no result recorded and no later seat write.
 Without the scope no review ran; a task with the scope on a runtime without
 review failed closed; subagent children never carried the scope; only
-`--seat-review` adds the scope, and it needs a workspace.
+`--seat-review` adds the scope, and it needs a workspace. The hold left a
+`review_interrupted` record, so a resumed run starts a fresh reviewer rather
+than counting the cancelled one as a rejection. A brief for 300 long file
+paths, 60 long commands, a 32,000-character prompt and a 20,000-character
+answer stayed within 4,000 and 30,000 bytes when asked to. A review whose
+task could not be created was recorded as `NOT_STARTED`, the seat saw
+"(the review could not start)", and three such results failed the task
+without an exception.
 
 ## Seat shell jobs (2026-12-10)
 

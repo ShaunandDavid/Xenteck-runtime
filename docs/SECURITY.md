@@ -1434,4 +1434,6 @@ the run's governance lease is released, so a released lease does not leave a
 job of that task running. A cancel that arrives while Docker is still
 launching waits for the launch and then removes the container; this also
 applies to `shell.run`. A runtime process that dies leaves its jobs' containers
-to the next process's sweep.
+to the next process's sweep. The governance record of the `shell.start` call
+itself closes when the call returns, while the job keeps running; only the
+run's worker lease covers a running job.

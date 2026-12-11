@@ -213,9 +213,16 @@ class Engine:
         ledger = self.ledger
         child = seat_review.started(events)
         if child is None:
-            child = ledger.create(seat_review.brief(row, events), profile=row["profile"],
-                                  max_turns=seat_review.REVIEW_TURNS, scopes=seat_review.scopes_for(scopes),
-                                  workspace=row["workspace"])
+            try:
+                # Half the reviewer's context for its brief; the rest is for what it reads.
+                room = self.providers.settings_for(row["profile"], prior_turns=0).context_units // 2
+                child = ledger.create(seat_review.brief(row, events, room), profile=row["profile"],
+                                      max_turns=seat_review.REVIEW_TURNS, scopes=seat_review.scopes_for(scopes),
+                                      workspace=row["workspace"])
+            except ValueError as exc:
+                return self._review_result(row, events, {"task": None, "verdict": "unfinished",
+                                                         "state": "NOT_STARTED", "text": "",
+                                                         "code": type(exc).__name__})
             row = self._change(row, records=[(seat_review.STARTED, {"task": child})])
         generation = lease.generation if lease is not None else None
         try:
@@ -224,6 +231,13 @@ class Engine:
         except BaseException:
             if ledger.get(child)["state"] not in TERMINAL:
                 ledger.cancel(child)
+            try:
+                current = ledger.get(task_id)
+                if current["state"] not in TERMINAL:
+                    # A hold or timeout is not the reviewer's verdict: the next run starts a fresh review.
+                    self._change(current, records=[(seat_review.INTERRUPTED, {"task": child})])
+            except Exception:
+                pass  # best effort; the interrupting exception is the one to report
             raise
         if ledger.get(task_id)["state"] == "CANCELLED":
             return ledger.get(task_id)
@@ -232,12 +246,14 @@ class Engine:
             ledger.cancel(child)  # a reviewer left waiting (for approval, say) gives no verdict
         answers = [e["payload"].get("content", "") for e in ledger.events(child) if e["kind"] == "assistant"]
         text = next((answer for answer in reversed(answers) if answer.strip()), "")
-        verdict = seat_review.verdict(text) if ended == "COMPLETE" else "unfinished"
-        result = {"task": child, "verdict": verdict, "state": ended,
-                  "text": text[:seat_review.MAX_FINDINGS]}
+        result = {"task": child, "verdict": seat_review.verdict(text) if ended == "COMPLETE" else "unfinished",
+                  "state": ended, "text": text[:seat_review.MAX_FINDINGS]}
         if len(text) > seat_review.MAX_FINDINGS:
             result["clipped"] = True
-        if verdict == "pass":
+        return self._review_result(row, events, result)
+
+    def _review_result(self, row, events, result):
+        if result["verdict"] == "pass":
             return self._change(row, target="VERIFYING", records=[(seat_review.RESULT, result)])
         if seat_review.rejections(events) + 1 >= seat_review.MAX_REJECTIONS:
             return self._change(row, target="FAILED", records=[(seat_review.RESULT, result),
