@@ -2213,6 +2213,13 @@ model's reasoning text. `xenteck rewind TASK` then restored the start
 checkpoint exactly (1 file written, 3 unchanged). Lesson taken: post-edit
 parse checks (below); a deterministic acceptance gate is still open.
 
+A second run the same day, with post-edit checks on, called `file.find`
+twice, then `file.read`, then spent its whole 1,200 s third call reasoning
+and failed with `provider failed: TimeoutError` before writing anything; the
+workspace stayed at its start. So the check is verified by tests only, not
+yet by a live model. On this host a turn costs 5 to 20 minutes; a GPU host or
+a non-reasoning model is needed for practical live work.
+
 ## Post-edit parse checks (2026-12-11)
 
 `tests/test_edit_check.py` (3 tests): Python, JSON and TOML verdicts,
