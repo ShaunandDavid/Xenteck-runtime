@@ -66,7 +66,10 @@ def _private(path, what, loose=0):
     if os.name != "posix":
         return
     info = os.stat(path)
-    if info.st_mode & (0o022 & ~loose) or info.st_uid not in (os.getuid(), 0):
+    if info.st_uid not in (os.getuid(), 0):
+        raise ValueError(f"the seat MCP {what} must be owned by you or root "
+                         "(a wrapper script you own can start a shared interpreter)")
+    if info.st_mode & (0o022 & ~loose):
         raise ValueError(f"the seat MCP {what} must not be writable by other users")
 
 

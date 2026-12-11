@@ -116,10 +116,15 @@ class Base(unittest.TestCase):
         self.log = self.root / "peer.jsonl"
         self.release = self.root / "release"
         self.pin = input_contract("lookup", SCHEMA)[1]
+        # Hosted interpreters may belong to another user, which the operator file refuses;
+        # a wrapper the operator owns starts the shared interpreter, as SEAT_HOST.md shows.
+        self.python = self.operator / "python"
+        self.python.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+        self.python.chmod(0o700)
 
     def config(self, variant="valid", risk="ask", **tool):
         body = {"version": 1, "peers": {"notes": {
-            "command": sys.executable,
+            "command": str(self.python),
             "args": ["-m", "seat_peer_fixture", str(self.log), variant, str(self.release), json.dumps(SCHEMA)],
             "timeout": 8,
             "tools": {"lookup": {"description": "Look up a term in the team notes", "arguments": {"term": 64},

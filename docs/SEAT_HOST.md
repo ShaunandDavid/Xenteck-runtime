@@ -122,5 +122,9 @@ the schema it prints, and copy its `input_schema_sha256`. If the peer later
 advertises a different schema, lists the tool twice or drops it, the call is
 refused before it is sent. `risk` is `ask` by default (every call waits for
 operator approval, even in an open seat); `allow` lets the seat call it
-freely. `cwd` defaults to the file's folder; `env` is not accepted. Every
+freely. The file must be yours and writable only by you; the command must be
+owned by you or root and not world-writable. If the interpreter belongs to
+another account (a shared tool cache), point `command` at a two-line wrapper
+you own: `#!/bin/sh` then `exec /path/to/python "$@"`. `cwd` defaults to the
+file's folder; `env` is not accepted. Every
 process that runs the task must pass the same `--seat-mcp`.
