@@ -2162,3 +2162,18 @@ real engine run; the operator lists and rewinds a finished task to its start
 through the CLI, and a running worker blocks the rewind; an oversized
 workspace fails the task before its first turn; the runtime flag offers the
 tools to open seats only, and a subagent child gets no checkpoint scope.
+
+## Seat web fetch (2026-12-11)
+
+`tests/test_seat_web.py` (10 tests, one needing `XENTECK_WEB_TEST=1`): URL
+rules (scheme, port, credentials, spaces, length); private, loopback,
+link-local, metadata, shared, multicast, reserved and mapped addresses are
+refused; a fetch connects to the checked address with the name in Host and
+SNI and returns text with scripts and styles removed and https links; a host
+with any private address, `localhost` and the metadata address are never
+contacted; redirects are reported, not followed; binary is not shown and text
+is bounded; an open seat waits for approval, then fetches once; the runtime
+flag offers the tool to open seats only and children do not get it; a hold
+committed before sending stops the fetch. The real-page test passed locally
+in WSL on 2026-12-11 (https://example.com over verified TLS); CI does not
+run it.

@@ -1,10 +1,10 @@
 """Subagents for an open seat: the occupant starts a child task and gets its answer back.
 
 A child runs in the same workspace, on the same model profile, with the parent's scopes
-minus this one, seat:review, seat:checkpoints and every mcp: scope (so a child cannot
-start children of its own, only the parent's finished work is reviewed, a child cannot
-rewind the parent's workspace, and a child never waits on an MCP approval nobody is
-there to give). It runs to the end inside
+minus this one, seat:review, seat:checkpoints and every mcp: and web: scope (so a child
+cannot start children of its own, only the parent's finished work is reviewed, a child
+cannot rewind the parent's workspace, and a child never waits on an MCP or web approval
+nobody is there to give). It runs to the end inside
 the parent's tool call, one child at a time. The parent receives the child's task id,
 final state and final text; the child's full history stays in the ledger under its own id.
 A child that stops for approval (an effect outside the workspace) is returned as
@@ -26,6 +26,16 @@ MAX_TURNS = 1_000
 # Set by the engine around each tool call: (calling task id, its governance generation or None).
 # The child runs under the parent's generation, so a hold decided since the parent started stops it.
 CALLER = ContextVar("xenteck_tool_caller", default=None)
+
+
+def admit_caller(governance):
+    """Refuse at the last moment before an outside effect once a hold has committed.
+
+    Tools whose effect leaves the workspace (MCP peers, web fetch) call this just before
+    sending, between the engine's own hold checks."""
+    caller = CALLER.get()
+    if governance is not None and caller is not None and caller[1] is not None:
+        governance.admit(caller[1])
 
 
 class SeatAgents:
@@ -53,7 +63,8 @@ class SeatAgents:
         parent = ledger.get(parent_id)
         # A child starts no children of its own and is not reviewed on its own (the parent is).
         scopes = [scope for scope in json.loads(parent["scopes"])
-                  if scope not in {SCOPE, "seat:review", "seat:checkpoints"} and not scope.startswith("mcp:")]
+                  if scope not in {SCOPE, "seat:review", "seat:checkpoints"}
+                  and not scope.startswith(("mcp:", "web:"))]
         child = ledger.create(prompt, profile=parent["profile"], max_turns=turns, scopes=scopes,
                               workspace=parent["workspace"])
         try:

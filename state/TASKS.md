@@ -1307,3 +1307,14 @@ no Docker inside the distro so Docker cases skip):
   worker holds the task, allowed during a hold.
 - Known gaps: no per-turn automatic checkpoints; a rewind does not rewind the
   seat's memory of its turns; concurrent shell jobs; not encrypted.
+
+## Seat web fetch (2026-12-11, Opus 5.5 session)
+
+- `--web-fetch` (`seat_web.py`): `web.fetch(url)`, scope `web:fetch`, risk
+  `ask` always; https only; all resolved addresses must be public; the
+  connection is pinned to the checked address with SNI and certificate checks
+  for the name; redirects returned, not followed; 2 MB read, 48 KB text;
+  untrusted marker; hold re-checked before sending (`seat_agents.admit_caller`,
+  now shared with seat MCP); children and reviewer excluded.
+- Known gaps: no per-host allow list; no JavaScript rendering; real fetch
+  verified locally only.

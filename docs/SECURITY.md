@@ -1478,3 +1478,21 @@ restore (they get no checkpoint scope). Known gaps: a shell job running
 during a restore can write at the same time; a restore stopped part-way by a
 hold or cancel leaves a mix (running it again finishes it); checkpoints are
 not encrypted, so the folder holds copies of workspace files.
+
+## Seat web fetch boundary
+
+`--web-fetch` (`seat_web.py`) offers `web.fetch` in scope `web:fetch` with
+risk `ask`, so every fetch waits for the operator, who sees the exact URL (a
+URL can carry workspace data out). Only `https://` on port 443 without
+credentials in the URL. The name is resolved once and every address must be
+public: loopback, private, shared, link-local (including cloud metadata),
+multicast, reserved and IPv4-mapped forms of those are refused before any
+connection. The request goes to the checked address with TLS verifying the
+certificate for the host name, so DNS rebinding cannot redirect it. Redirects
+are returned, not followed; no cookies, credentials, proxies or environment
+settings are used; at most 2 MB is read and 48 KB of text returned; only
+text, JSON and XML are shown; results are marked untrusted. The hold is
+checked again just before sending. Children and the reviewer never get the
+scope. Known gaps: no per-host allow list (every fetch is approved); HTML is
+reduced to text, so pages built by JavaScript show little; an approved URL can
+still carry data the operator did not notice in it.

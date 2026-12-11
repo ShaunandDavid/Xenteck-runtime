@@ -88,6 +88,13 @@ jobs:
           grep -Fqx "The operator rewound a finished task's workspace to its start" "$scratch/checkpoints.log"
           grep -Eq '^Ran 8 tests' "$scratch/checkpoints.log"
           grep -Fqx 'OK' "$scratch/checkpoints.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_web.py -v 2>&1 | tee "$scratch/web.log"
+          grep -Fqx 'A web fetch never contacted a host that resolves to a private or loopback address' "$scratch/web.log"
+          grep -Fqx 'An open seat waited for the operator before a web fetch, then fetched the approved URL once' "$scratch/web.log"
+          grep -Fqx 'A hold committed before a web fetch was sent stopped it' "$scratch/web.log"
+          grep -Eq '^Ran 10 tests' "$scratch/web.log"
+          grep -Fqx 'OK' "$scratch/web.log"
           XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_host.py -v 2>&1 | tee "$scratch/host.log"
           grep -Fqx 'CLI ran an open seat on the open budget against a model reached on another loopback port' "$scratch/host.log"

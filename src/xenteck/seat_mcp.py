@@ -196,10 +196,8 @@ class SeatMcp:
         return handler
 
     def _check_hold(self):
-        from .seat_agents import CALLER
-        caller = CALLER.get()
-        if self.engine is not None and caller is not None and caller[1] is not None:
-            self.engine.governance.admit(caller[1])
+        from .seat_agents import admit_caller
+        admit_caller(getattr(self.engine, "governance", None))
 
     async def call(self, peer, tool, arguments):
         from .mcp_local import LocalPeer

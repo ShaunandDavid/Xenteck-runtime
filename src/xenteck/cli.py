@@ -44,7 +44,8 @@ async def verify_demo(row, events):
 def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
-                  shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None):
+                  shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
+                  web_fetch=False):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -81,6 +82,13 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             raise ValueError("--seat-mcp needs a workspace")
         from .seat_mcp import SeatMcp, load as load_seat_mcp
         mcp = SeatMcp(load_seat_mcp(seat_mcp, workspace.root))
+    web = None
+    if web_fetch:
+        from importlib.util import find_spec
+        if find_spec("httpx") is None:
+            raise ValueError("--web-fetch needs httpx (install the 'search' extra)")
+        from .seat_web import WebFetch
+        web = WebFetch()
     checkpoints = None
     if checkpoint_dir is not None:
         if workspace is None:
@@ -124,6 +132,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.extend(mcp.specs())
     if checkpoints is not None:
         specs.extend(checkpoints.specs())
+    if web is not None:
+        specs.append(web.spec())
     if git_executable:
         if workspace is None:
             raise ValueError("Git read access requires an explicit workspace")
@@ -142,6 +152,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if mcp is not None:
         mcp.engine = engine
         engine.mcp_scopes = mcp.scopes()
+    if web is not None:
+        web.engine = engine
     if checkpoints is not None:
         checkpoints.ledger = ledger
         engine.starts.append(checkpoints.start)
@@ -169,6 +181,9 @@ def add_seat_options(parser):
     parser.add_argument("--seat-mcp", metavar="FILE",
                         help="Offer the operator-approved MCP peer tools listed in this private file outside "
                              "the workspace; each call needs approval unless the file marks the tool 'allow'")
+    parser.add_argument("--web-fetch", action="store_true",
+                        help="Offer web.fetch: one public https:// page as text, each fetch approved by you "
+                             "with its exact URL shown (needs the 'search' extra)")
     parser.add_argument("--checkpoint-dir", metavar="DIR",
                         help="Save workspace checkpoints in this private folder outside the workspace: each "
                              "open-seat task saves its start, the seat may save and restore, and "
@@ -178,7 +193,7 @@ def add_seat_options(parser):
 def seat_options(args):
     return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
             "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
-            "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir}
+            "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch}
 
 
 def open_seat_scopes(engine):
@@ -186,9 +201,9 @@ def open_seat_scopes(engine):
     configured, the plan, the shell, subagents, second-opinion review and MCP peers (whose
     calls still need approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import seat_agents, seat_checkpoints, seat_plan, seat_review, seat_summary, shell_tool
+    from . import seat_agents, seat_checkpoints, seat_plan, seat_review, seat_summary, seat_web, shell_tool
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
-        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints)
+        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web)
         if module.NAME in engine.broker.specs
     ) + ((seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))
 
