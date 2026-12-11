@@ -95,6 +95,11 @@ jobs:
           grep -Fqx 'A hold committed before a web fetch was sent stopped it' "$scratch/web.log"
           grep -Eq '^Ran 10 tests' "$scratch/web.log"
           grep -Fqx 'OK (skipped=1)' "$scratch/web.log"  # the real-internet test is opt-in
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_find.py -v 2>&1 | tee "$scratch/find.log"
+          grep -Fqx 'file.find matched names and paths by glob, newest first' "$scratch/find.log"
+          grep -Eq '^Ran 4 tests' "$scratch/find.log"
+          grep -Fqx 'OK' "$scratch/find.log"
           XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_host.py -v 2>&1 | tee "$scratch/host.log"
           grep -Fqx 'CLI ran an open seat on the open budget against a model reached on another loopback port' "$scratch/host.log"

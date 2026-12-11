@@ -122,7 +122,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     specs = workspace.specs() if workspace else []
     if workspace is not None:
         from .seat_plan import spec as plan_spec
+        from .seat_find import spec as find_spec
         specs.append(plan_spec())
+        specs.append(find_spec(workspace))
     if shell is not None:
         specs.append(shell.spec())
         specs.extend(shell.job_specs())

@@ -2177,3 +2177,11 @@ flag offers the tool to open seats only and children do not get it; a hold
 committed before sending stops the fetch. The real-page test passed locally
 in WSL on 2026-12-11 (https://example.com over verified TLS); CI does not
 run it.
+
+## file.find (2026-12-11)
+
+`tests/test_seat_find.py` (4 tests): `*`, `**`, `?` and `[set]` patterns,
+names at any depth versus whole paths, newest first; hidden names, links and
+dependency folders are not listed (a dependency folder is searched only when
+the pattern names it); bad patterns are refused and results are capped at 200
+with a total count; every workspace runtime offers the read-only tool.

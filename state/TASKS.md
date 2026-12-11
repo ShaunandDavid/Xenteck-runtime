@@ -1318,3 +1318,10 @@ no Docker inside the distro so Docker cases skip):
   now shared with seat MCP); children and reviewer excluded.
 - Known gaps: no per-host allow list; no JavaScript rendering; real fetch
   verified locally only.
+
+## file.find (2026-12-11, Opus 5.5 session)
+
+- `seat_find.py`: `file.find(pattern)` glob search (scope `files:read`,
+  allow), offered with every workspace; newest first, at most 200 paths,
+  50,000 entries scanned, 32 levels; never follows links or lists hidden
+  names. Parity with Claude Code's Glob.
