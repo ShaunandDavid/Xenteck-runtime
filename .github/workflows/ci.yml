@@ -106,6 +106,11 @@ jobs:
           grep -Fqx 'A request too large for the model window was refused instead of silently cut' "$scratch/window.log"
           grep -Eq '^Ran 6 tests' "$scratch/window.log"
           grep -Fqx 'OK' "$scratch/window.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_edit_check.py -v 2>&1 | tee "$scratch/editcheck.log"
+          grep -Fqx 'A broken Python write was reported to the seat and the patched file parsed' "$scratch/editcheck.log"
+          grep -Eq '^Ran 3 tests' "$scratch/editcheck.log"
+          grep -Fqx 'OK' "$scratch/editcheck.log"
           XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_host.py -v 2>&1 | tee "$scratch/host.log"
           grep -Fqx 'CLI ran an open seat on the open budget against a model reached on another loopback port' "$scratch/host.log"

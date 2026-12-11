@@ -2194,3 +2194,28 @@ anything is sent; the engine reports the runtime-written reason; fitted
 budgets only ever shrink and refuse a window with no room after the tools;
 the runtime flag fits the open budget; `--model-seconds` sets both the
 provider and engine call limits for either budget, with defaults unchanged.
+
+## First live open-seat run on a real local model (2026-12-11)
+
+Host: WSL Ubuntu 24.04, CPU only, 6 GB RAM, Ollama 0.40.21, `qwen3:4b`
+(Q4_K_M, reasons out loud even with thinking off). Flags: `--seat-budget open
+--model-context 16384 --model-seconds 1200 --wall-seconds 10800
+--checkpoint-dir`, `start --open-seat --max-turns 16`. Task: use `file.find`,
+fix the bug in `add()` in `calc.py` (`a - b`), read it again, say what changed.
+
+Result: COMPLETE in 5 turns, 34 minutes. Calls in order: `file.find("*.py")`,
+`file.read calc.py`, `file.write calc.py`, `file.read calc.py`, then the
+answer. The model fixed `-` to `+` but rewrote the whole file and broke the
+docstring (unterminated triple quote, so `calc.py` no longer parsed), then
+reported "the fix works". The runtime accepted it because open-seat
+completion only needs nonempty text; the final answer also carried the
+model's reasoning text. `xenteck rewind TASK` then restored the start
+checkpoint exactly (1 file written, 3 unchanged). Lesson taken: post-edit
+parse checks (below); a deterministic acceptance gate is still open.
+
+## Post-edit parse checks (2026-12-11)
+
+`tests/test_edit_check.py` (3 tests): Python, JSON and TOML verdicts,
+including the exact broken docstring from the live run; other types are not
+checked; parsing a file never runs it; `file.write` and `file.patch` return
+the verdict as `check` in the tool result.

@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import stat
 from uuid import uuid4
 
+from .edit_check import check as edit_check
 from .policy import ToolSpec
 from .python_navigation import python_imports, python_symbols, python_uses
 from .source_discovery import grep_directory, list_directory
@@ -119,7 +120,7 @@ class Workspace:
             if len(data) > MAX_FILE:
                 raise ValueError("file exceeds size limit")
             result = self._write(fd, name, path, data)
-            return result | {"before": expected_sha256, "after": sha256(data).hexdigest()}
+            return self._checked(result | {"before": expected_sha256, "after": sha256(data).hexdigest()}, path, data)
 
     async def replace_if_digest(self, path, expected_sha256, text):
         """Operator-side whole-file replacement for separately approved proposals."""
@@ -141,7 +142,12 @@ class Workspace:
             raise ValueError("file exceeds size limit")
         with self.entry(path) as (fd, name):
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return self._write(fd, name, path, data)
+            return self._checked(self._write(fd, name, path, data), path, data)
+
+    @staticmethod
+    def _checked(result, path, data):
+        verdict = edit_check(path, data)
+        return result if verdict is None else result | {"check": verdict}
 
     @staticmethod
     def _write(fd, name, path, data):

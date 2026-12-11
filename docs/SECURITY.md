@@ -1496,3 +1496,11 @@ checked again just before sending. Children and the reviewer never get the
 scope. Known gaps: no per-host allow list (every fetch is approved); HTML is
 reduced to text, so pages built by JavaScript show little; an approved URL can
 still carry data the operator did not notice in it.
+
+## Post-edit parse checks
+
+After `file.write` and `file.patch`, `edit_check.py` parses `.py`, `.json`
+and `.toml` files and adds a runtime-written verdict (`check`) to the tool
+result. Python is parsed to an AST only, never compiled to code, imported or
+run; deep nesting is caught and reported as not checked. The verdict is
+feedback to the model, not an acceptance gate.

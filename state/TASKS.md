@@ -1335,3 +1335,14 @@ no Docker inside the distro so Docker cases skip):
   schemas, and refuses (`ProviderLimit`, reason shown) any request that would
   not fit instead of letting Ollama cut it. `--model-seconds N` (up to 3,600)
   raises the per-call limit. Defaults are unchanged.
+
+## Live run and post-edit checks (2026-12-11, Opus 5.5 session)
+
+- First live open seat on WSL `qwen3:4b` (CPU): COMPLETE in 5 turns / 34 min;
+  find, read, write, read, answer. It fixed the bug but broke the docstring and
+  claimed success; `xenteck rewind` restored the start. Details in
+  docs/TEST_MATRIX.md.
+- `edit_check.py`: write and patch results now carry a parse-only `check` for
+  Python, JSON and TOML so the model sees a file it broke.
+- Open: a deterministic acceptance gate (refuse completion while a written
+  file fails its check), and stripping reasoning text from final answers.
