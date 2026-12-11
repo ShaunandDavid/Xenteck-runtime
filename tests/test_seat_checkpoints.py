@@ -173,6 +173,9 @@ class SeatCheckpoints(unittest.TestCase):
         return engine, task
 
     def test_operator_rewinds_a_finished_task_to_its_start(self):
+        umask = os.umask(0o022)  # the CLI sets a private umask for its process; restore ours after
+        os.umask(umask)
+        self.addCleanup(os.umask, umask)
         engine, task = self.test_seat_saves_and_restores_its_own_checkpoint()
         args = ["--db", str(self.root / "ledger.sqlite"), "--workspace", str(self.work),
                 "--checkpoint-dir", str(self.store_dir)]
