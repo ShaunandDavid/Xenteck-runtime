@@ -60,6 +60,9 @@ class Engine:
         self.mcp_scopes = ()
         # Called with the task id whenever a run of it ends, so its background work stops too.
         self.releases = []
+        # Called with the task id once the worker's lease is held, before the first turn
+        # (seat_checkpoints saves a task's "start" checkpoint here).
+        self.starts = []
         bind_ledger(ledger, governance)
 
     async def run(self, task_id, *, generation=None):
@@ -76,6 +79,15 @@ class Engine:
             try:
                 lease = self.governance.begin("worker", generation=generation) if self.governance is not None else None
                 try:
+                    for start in self.starts:
+                        try:
+                            await start(task_id)
+                        except ValueError as exc:
+                            row = self.ledger.get(task_id)
+                            if row["state"] == "NEW":  # a new task fails by way of planning
+                                self._change(row, target="PLANNING")
+                                row = self.ledger.get(task_id)
+                            return self._fail(row, f"before the first turn: {exc}")
                     async with asyncio.timeout(self.wall_seconds):
                         return await self._loop(task_id, lease)
                 finally:

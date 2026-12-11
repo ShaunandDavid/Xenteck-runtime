@@ -2149,3 +2149,16 @@ subagent children and the reviewer get no MCP scope; `--seat-mcp` wiring.
 With the hold: a hold committed while the peer is starting stops the call
 before it is sent, a hold during a call stops the seat and ends the peer
 process, and a cancel during a call ends the peer process.
+
+## Seat checkpoints (2026-12-11)
+
+`tests/test_seat_checkpoints.py` (8 tests): a restore puts the visible
+workspace back exactly (contents, modes, links, empty and new directories)
+while hidden names and a FIFO are left alone; a restore never writes through
+a directory the seat replaced with a link; a damaged saved file restores
+nothing; the folder is refused inside the workspace and checkpoints are bound
+to their workspace; the seat saves, breaks and restores its workspace in a
+real engine run; the operator lists and rewinds a finished task to its start
+through the CLI, and a running worker blocks the rewind; an oversized
+workspace fails the task before its first turn; the runtime flag offers the
+tools to open seats only, and a subagent child gets no checkpoint scope.

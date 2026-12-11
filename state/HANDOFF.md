@@ -1026,3 +1026,15 @@ no Docker inside the distro so Docker cases skip):
   any tool, not only `read_text`.
 - Known gaps: only stdio peers; no peer credentials; fake model only; the
   standalone connector CLI still has no nested hold fence.
+
+## Seat checkpoints (2026-12-11, Opus 5.5 session)
+
+- `--checkpoint-dir DIR` (`seat_checkpoints.py`): content-addressed
+  whole-workspace checkpoints outside the workspace; automatic "start" before
+  the first turn (engine `starts` hook; an oversized workspace fails the task
+  then); seat tools `checkpoint.save`, `checkpoint.list`, `checkpoint.restore`
+  (scope `seat:checkpoints`, open seat only, never children); operator
+  `xenteck checkpoints TASK` and `xenteck rewind TASK [N]`, refused while a
+  worker holds the task, allowed during a hold.
+- Known gaps: no per-turn automatic checkpoints; a rewind does not rewind the
+  seat's memory of its turns; concurrent shell jobs; not encrypted.

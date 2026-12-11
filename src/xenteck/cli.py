@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from .agent_context import AgentIdentityFixture, PROFILE as AGENT_PROFILE
-from .engine import Engine
+from .engine import Engine, exclusively
 from .ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
 from .models import (
     MAX_WALL_SECONDS, OPEN_SEAT_LIMITS, OPEN_SEAT_WALL_SECONDS, ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall,
@@ -44,7 +44,7 @@ async def verify_demo(row, events):
 def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False,
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
-                  shell_seconds=None, seat_review=False, seat_mcp=None):
+                  shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -81,6 +81,12 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             raise ValueError("--seat-mcp needs a workspace")
         from .seat_mcp import SeatMcp, load as load_seat_mcp
         mcp = SeatMcp(load_seat_mcp(seat_mcp, workspace.root))
+    checkpoints = None
+    if checkpoint_dir is not None:
+        if workspace is None:
+            raise ValueError("--checkpoint-dir needs a workspace")
+        from .seat_checkpoints import Checkpoints
+        checkpoints = Checkpoints(checkpoint_dir, workspace)
     shell = None
     if shell_image is not None:
         if workspace is None:
@@ -116,6 +122,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.append(use_spec)
     if mcp is not None:
         specs.extend(mcp.specs())
+    if checkpoints is not None:
+        specs.extend(checkpoints.specs())
     if git_executable:
         if workspace is None:
             raise ValueError("Git read access requires an explicit workspace")
@@ -134,6 +142,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if mcp is not None:
         mcp.engine = engine
         engine.mcp_scopes = mcp.scopes()
+    if checkpoints is not None:
+        checkpoints.ledger = ledger
+        engine.starts.append(checkpoints.start)
+        engine.checkpoints = checkpoints
     return ledger, engine
 
 
@@ -157,12 +169,16 @@ def add_seat_options(parser):
     parser.add_argument("--seat-mcp", metavar="FILE",
                         help="Offer the operator-approved MCP peer tools listed in this private file outside "
                              "the workspace; each call needs approval unless the file marks the tool 'allow'")
+    parser.add_argument("--checkpoint-dir", metavar="DIR",
+                        help="Save workspace checkpoints in this private folder outside the workspace: each "
+                             "open-seat task saves its start, the seat may save and restore, and "
+                             "'xenteck rewind' puts a task's workspace back")
 
 
 def seat_options(args):
     return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
             "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
-            "seat_mcp": args.seat_mcp}
+            "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir}
 
 
 def open_seat_scopes(engine):
@@ -170,9 +186,10 @@ def open_seat_scopes(engine):
     configured, the plan, the shell, subagents, second-opinion review and MCP peers (whose
     calls still need approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import seat_agents, seat_plan, seat_review, seat_summary, shell_tool
+    from . import seat_agents, seat_checkpoints, seat_plan, seat_review, seat_summary, shell_tool
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
-        module.SCOPE for module in (seat_plan, shell_tool, seat_agents) if module.NAME in engine.broker.specs
+        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints)
+        if module.NAME in engine.broker.specs
     ) + ((seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))
 
 
@@ -414,8 +431,12 @@ def main(argv=None):
     start.add_argument("--queue-only", action="store_true")
     start.add_argument("--max-turns", type=int,
                        help="Model round trips allowed, 1 to 10000 (default 8, or 1000 on an open seat)")
-    for cmd in ("resume", "status", "events", "cancel"):
+    for cmd in ("resume", "status", "events", "cancel", "checkpoints"):
         sub.add_parser(cmd).add_argument("task_id")
+    rewind = sub.add_parser("rewind", help="Put a task's workspace back to one of its checkpoints "
+                                           "(needs --checkpoint-dir; refused while a worker runs it)")
+    rewind.add_argument("task_id")
+    rewind.add_argument("checkpoint", type=int, nargs="?", default=0, help="Checkpoint number (default 0, the start)")
     reseat = sub.add_parser("reseat", help="Hand an unfinished task to another registered model between runs")
     reseat.add_argument("task_id")
     reseat.add_argument("profile", help="A registered profile, such as 'local' or 'fixture'")
@@ -633,6 +654,19 @@ def main(argv=None):
             result = status(ledger, task_id)
         elif args.command == "events":
             result = ledger.events(args.task_id)
+        elif args.command in {"checkpoints", "rewind"}:
+            store = getattr(engine, "checkpoints", None)
+            if store is None:
+                raise ValueError(f"{args.command} needs --checkpoint-dir")
+            require_task_workspace(ledger, args.task_id, engine.workspace)
+            if args.command == "checkpoints":
+                result = {"task": args.task_id, "checkpoints": store.listing(args.task_id)}
+            else:
+                guard = getattr(ledger, "worker_lock", None)
+                # The operator's own recovery step, like editing files by hand: allowed during a
+                # hold, never while a worker runs the task.
+                with (guard(args.task_id) if guard else exclusively(ledger.path, args.task_id)):
+                    result = asyncio.run(store.restore(args.task_id, args.checkpoint))
         else:
             if args.command == "resume":
                 asyncio.run(engine.run(args.task_id))

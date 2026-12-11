@@ -22,6 +22,7 @@ The CLI (`xenteck`), terminal UI (`python -m xenteck.tui`) and web API
 | `--shell-image NAME@sha256:...` | Offer `shell.run`, plus background jobs (`shell.start`, `shell.output`, `shell.stop`): Bash in disposable networkless containers of this pulled image |
 | `--shell-seconds N` | Per-command shell limit, up to 3,600 (default 120); also the limit for each background job |
 | `--seat-review` | Second-opinion review: a fresh read-only reviewer on the same model must pass an open seat's finished work before it is accepted (extra model turns) |
+| `--checkpoint-dir DIR` | Keep workspace checkpoints in this private folder outside the workspace: each open-seat task saves its start, the seat gets `checkpoint.save`, `checkpoint.list` and `checkpoint.restore`, and `xenteck checkpoints TASK` / `xenteck rewind TASK [N]` let you roll a task's workspace back |
 | `--seat-mcp FILE` | Offer the MCP peer tools listed in this private operator file outside the workspace (see below); each call needs approval unless the file marks the tool `allow` |
 
 Start a task with `start --open-seat` on the CLI, or `"open_seat": true` in
@@ -128,3 +129,19 @@ another account (a shared tool cache), point `command` at a two-line wrapper
 you own: `#!/bin/sh` then `exec /path/to/python "$@"`. `cwd` defaults to the
 file's folder; `env` is not accepted. Every
 process that runs the task must pass the same `--seat-mcp`.
+
+## Checkpoints and rewind
+
+With `--checkpoint-dir DIR`, every open-seat task saves checkpoint 0
+("start") before its first turn, and the seat can save named checkpoints and
+restore any of them. You can list a task's checkpoints with
+`xenteck ... checkpoints TASK` and put its workspace back with
+`xenteck ... rewind TASK [N]` (N defaults to 0, the start). A rewind is
+refused while a worker is running the task, and is allowed during a hold, as
+your own recovery step. Rewinding puts files back; it does not change what the
+seat remembers of its turns, so tell it what you rewound if you resume it.
+Checkpoints cover visible files and links; `.git`, `.env`, `.env.*`, `.aws`,
+`.ssh` and `.codex` are never saved or touched. Limits: 20,000 entries,
+256 MB per checkpoint, 64 MB per file, 200 checkpoints per task; a workspace
+over the limit fails the task before its first turn rather than running
+without a start checkpoint.

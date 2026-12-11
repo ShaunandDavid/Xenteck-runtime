@@ -1,9 +1,10 @@
 """Subagents for an open seat: the occupant starts a child task and gets its answer back.
 
 A child runs in the same workspace, on the same model profile, with the parent's scopes
-minus this one, seat:review and every mcp: scope (so a child cannot start children of
-its own, only the parent's finished work is reviewed, and a child never waits on an MCP
-approval nobody is there to give). It runs to the end inside
+minus this one, seat:review, seat:checkpoints and every mcp: scope (so a child cannot
+start children of its own, only the parent's finished work is reviewed, a child cannot
+rewind the parent's workspace, and a child never waits on an MCP approval nobody is
+there to give). It runs to the end inside
 the parent's tool call, one child at a time. The parent receives the child's task id,
 final state and final text; the child's full history stays in the ledger under its own id.
 A child that stops for approval (an effect outside the workspace) is returned as
@@ -52,7 +53,7 @@ class SeatAgents:
         parent = ledger.get(parent_id)
         # A child starts no children of its own and is not reviewed on its own (the parent is).
         scopes = [scope for scope in json.loads(parent["scopes"])
-                  if scope not in {SCOPE, "seat:review"} and not scope.startswith("mcp:")]
+                  if scope not in {SCOPE, "seat:review", "seat:checkpoints"} and not scope.startswith("mcp:")]
         child = ledger.create(prompt, profile=parent["profile"], max_turns=turns, scopes=scopes,
                               workspace=parent["workspace"])
         try:

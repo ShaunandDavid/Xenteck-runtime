@@ -1462,3 +1462,19 @@ the task ledger while governance marks the effect unverified (true of every
 tool); standalone connector surfaces (`xenteck connectors`, the MCP server
 side) still lack a nested hold fence; HTTP peers and peer credentials are not
 offered to the seat; this is not a security claim about any peer.
+
+## Seat checkpoint boundary
+
+`--checkpoint-dir` (`seat_checkpoints.py`) keeps checkpoints in a private
+(mode 700) folder outside the workspace, so the seat cannot edit its own
+history. Saving and restoring walk the workspace with directory descriptors
+and never follow links: a link is saved as its text and recreated as a link,
+and a restore that meets a link where a directory belongs removes the link
+before writing, so it cannot write outside the workspace. The private names
+the file tools hide are never saved, restored or removed, and special files
+are left alone. Saved contents are content-addressed and every one is checked
+against its SHA-256 before a restore changes anything. Children cannot
+restore (they get no checkpoint scope). Known gaps: a shell job running
+during a restore can write at the same time; a restore stopped part-way by a
+hold or cancel leaves a mix (running it again finishes it); checkpoints are
+not encrypted, so the folder holds copies of workspace files.
