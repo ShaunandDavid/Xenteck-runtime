@@ -861,6 +861,11 @@ governed agent capability.
 Enrolled Bash and PowerShell batches, approved Python tests, named connector
 CLI actions, API and Textual startup share the SQLite fencing policy. Local
 signed control and notification inspection are separate from execution.
-Native Bash qualification is separately required. TTY/PTY variants, other
-actuators and direct peers, delivered alerts, live human presence,
-multi-host governance and independent Vault acceptance remain open.
+Native Bash qualification is separately required. Since 2026-12-12 the
+interactive Bash PTY fixture, direct MCP peers (stdio and loopback HTTP), the
+enrolled MCP servers and seat MCP inspection share the same fencing:
+integration-tested with real peer and runner processes on Linux without
+Docker; the real attached-container case is unverified until hosted CI runs
+it. Other standalone executors (listed in GOVERNANCE_HOLD.md), delivered
+alerts, live human presence, multi-host governance and independent Vault
+acceptance remain open.

@@ -1574,3 +1574,32 @@ Same direction as the open seat. Three changes, each with the default path uncha
   model under the worker lock, refuses a running, finished or reviewed-fixture
   task and an unregistered profile, and records `seat_changed`. The event log
   is the whole conversation, so the next model continues from it.
+
+### Fence direct MCP and PTY paths; settle self-ended failures (2026-12-12)
+
+- **Land Codex's uncommitted fence work instead of rebuilding it.** The diff
+  in Codex's worktree (15 files, SHA-256 `1cc0c67c...06e1`) already fenced
+  the PTY fixture and the direct MCP peers on the existing coordinator.
+  Thirteen files applied to c5cd06e unchanged; `engine.py` and `mcp_local.py`
+  were merged by hand with the seat MCP work. The seat's `before_call` hook
+  stays and runs just before the connector check.
+- **A lease belongs to one task.** A nested MCP request may use the lease of
+  the dispatch that started it, and only from that task. This is how a seat
+  tool's MCP call is covered by the engine's tool lease without a second
+  lease.
+- **A peer is bound to the generation in which it was selected.** After a
+  hold and clearance the operator's code must select the peer again.
+- **Returned or raised by itself means known; interrupted means unknown.**
+  Applied in `Engine._handle` and in the connector lane of
+  `governed_surface.run`. Reason: every ordinary tool error left a blocking
+  lease, and 63 of them stopped a governed runtime with no hold in effect.
+  The coordinator is unchanged and still forces `unverified` when a hold
+  committed during the lease. The terminal lane keeps its stricter rule.
+- **A handler that cannot confirm its cleanup must say so.** An error marked
+  `outcome_unknown` keeps the lease `unverified`. The seat shell marks an
+  unconfirmed container removal this way, and a release that reports it
+  keeps the worker lease `unverified`.
+- **Not decided here.** What to do with leases left blocking outside a hold
+  by timeouts, cancels and killed runners. That changes the coordinator's
+  contract and needs the founders' ruling.
+

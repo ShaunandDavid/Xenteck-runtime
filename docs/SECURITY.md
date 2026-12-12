@@ -1504,3 +1504,30 @@ and `.toml` files and adds a runtime-written verdict (`check`) to the tool
 result. Python is parsed to an AST only, never compiled to code, imported or
 run; deep nesting is caught and reported as not checked. The verdict is
 feedback to the model, not an acceptance gate.
+
+## Hold on direct MCP and interactive terminal paths (2026-12-12)
+
+Under an enrolled launcher, direct MCP clients (`LocalPeer`, `HttpReadPeer`,
+`LocalReferences`), the enrolled MCP servers, `seat_mcp inspect` and the
+interactive Bash PTY fixture now take a lease and check the hold before they
+start a process or send a request; details and evidence are in
+GOVERNANCE_HOLD.md. What this does not give you:
+
+- Enrollment is launch configuration. A process started without
+  `XENTECK_GOVERNANCE_CONFIG` or `--governance-config` is not held. The
+  boundary is that agent code cannot start host commands; the hold does not
+  create that boundary.
+- The MCP SDK gives a stdio child only HOME, LOGNAME, PATH, SHELL, TERM and
+  USER. A server started by an outside MCP client is enrolled only if that
+  client's server entry sets the variable.
+- A cancelled call never proves the peer stopped. A request that had been
+  sent when the hold arrived stays `unverified` until a signed human
+  reconcile. Signed reconcile records that a person reviewed it, not that
+  the effect was undone.
+- A list of standalone commands with no hold check is at the end of
+  GOVERNANCE_HOLD.md.
+- Capacity: an interrupted tool, a cancelled operation or a killed runner
+  leaves a blocking lease even with no hold in effect, and 64 of them stop
+  governed work. Ordinary self-reported failures no longer do. The remaining
+  case needs a ruling (see GOVERNANCE_HOLD.md).
+

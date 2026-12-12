@@ -69,9 +69,11 @@ commit after the local wait is cancelled; that case remains unverified and
 cannot clear. The operator HTTP token can inspect, not grant clearance.
 
 This is **not** completed system-wide enforcement. PostgreSQL governed mode
-is refused; existing ungoverned behavior is unchanged. Other standalone executors, direct connector SDKs, any external/subagent runner
+is refused; existing ungoverned behavior is unchanged. Other standalone executors
+(listed at the end of this page), any external/subagent runner
 not launched in the enrolled workflow, and broader actuator-specific
-cancel/receipt integration still need wiring. Track final independent checks inside each
+cancel/receipt integration still need wiring. The interactive PTY fixture and
+direct MCP peers are covered below (2026-12-12). Track final independent checks inside each
 privileged actuator and verify actual process/container/remote identity and
 cleanup. Multi-host authenticated control, anti-rollback storage, human
 presence, delivery to Shaun and independent Vault acceptance remain mandatory.
@@ -152,3 +154,120 @@ recovered lease.
 | Stores enrolled before this change | Unrecoverable by design; no automatic migration |
 | Hung-but-alive owner, termination of an owner's children | Missing (no pidfd termination in this build) |
 | Cross-host or containerized owners in another PID namespace | Refused; unverified by design |
+
+## Interactive PTY and direct MCP paths (2026-12-12)
+
+Codex wrote these fences on `codex/runtime-build` and never committed them.
+They were ported unchanged from its worktree (diff SHA-256 `1cc0c67c...06e1`)
+onto `claude/runtime-build` at c5cd06e, then reviewed and tested. All of it
+applies only under an enrolled launcher (`XENTECK_GOVERNANCE_CONFIG` or
+`--governance-config`); without enrollment these paths behave as before.
+
+- **Direct MCP clients.** `LocalPeer`, `HttpReadPeer` and `LocalReferences`
+  record the enrollment and generation in which they were selected. Selecting
+  a peer during a hold is refused. Each call takes a `connector` lease (or
+  uses the engine's tool lease when a seat tool makes the call), checks the
+  hold before the transport starts and again before every protocol request,
+  and is cancelled by the hold. A peer object selected before a hold cannot be
+  used after clearance; select it again. A peer selected outside enrollment,
+  or under a different enrolled system, is refused.
+- **MCP servers.** An enrolled `python -m xenteck.mcp_local` or
+  `xenteck.mcp_http` server takes its own lease for each inbound tool,
+  resource or prompt request and refuses them during a hold, whoever the
+  client is. The MCP SDK does not pass the launcher's environment to a stdio
+  child, so a server started by an outside client is enrolled only if that
+  client's server configuration sets `XENTECK_GOVERNANCE_CONFIG`.
+- **Inspection.** `python -m xenteck.seat_mcp inspect` is one connector
+  operation and is refused before the peer process is started.
+- **Interactive Bash PTY fixture.** `python -m xenteck.pty_rehearsal --image`
+  needs `--governance-generation` under enrollment, takes one `terminal`
+  lease per session, checks the hold before container create and before
+  attach, and serializes every write to the PTY with the hold transaction. A
+  hold cancels the attached owner, which removes its container; the lease
+  settles without blocking only after the exact container ID is verified
+  absent at an unchanged Docker endpoint. A create interrupted before an ID
+  was observed stays `unverified`. `--continue-turn` is admitted only under
+  the current generation. `--observe-session` and `--read-evidence` stay
+  available during a hold; they start nothing.
+- **A lease cannot be lent.** A connector lease is bound to the task that
+  holds it. A child task that tries to use it is refused, and a fence is
+  unusable after its dispatch ends.
+
+| Path | Status |
+| --- | --- |
+| Hold ends a real stdio peer process during a direct `LocalPeer` call; the sent request stays `unverified` until signed review | Integration-tested (real processes, process table checked; Linux, no Docker) |
+| Runner of a direct call killed with SIGKILL: blocking, `recover`, signed reconcile and clear | Integration-tested (real processes) |
+| Enrolled `mcp_local` server process refuses reads for a plain SDK client during a hold, serves again after signed clearance | Integration-tested (real server process) |
+| Enrolled HTTP MCP app refuses tool, resource and prompt requests during a hold | Fixture-tested (in-process ASGI transport, Codex) |
+| Held transports never start for `LocalPeer`, `HttpReadPeer`, `LocalReferences` | Fixture-tested (patched transports, Codex) |
+| Hold between two listing pages refuses the next request | Fixture-tested (mock session, Codex) |
+| `seat_mcp inspect` refused before the peer exists; allowed after clearance | Integration-tested (real CLI and peer process) |
+| Peer selection cannot cross enrollment; launcher configuration cannot be replaced | Fixture-tested |
+| Four terminal owner processes race one hold; no write lands after the commit | Integration-tested (real processes) |
+| PTY write refused after the hold; stale generation refused; ambiguous create stays blocking | Fixture-tested (patched Docker, Codex) |
+| PTY continuation admitted only under its reviewed generation | Fixture-tested (patched mailbox) |
+| Real attached Bash container interrupted by a hold and verified absent by a second Docker client | Unverified until hosted CI runs it (needs native Docker; skipped locally) |
+| MCP peers reached over a network, credentials for peers, remote effect of a cancelled call | Missing. A cancelled call never proves the peer stopped. |
+
+## Failures that end by themselves (2026-12-12)
+
+Finding on c5cd06e, measured: with an enrolled coordinator and **no hold**,
+every tool handler that raised an ordinary error (for example a missing
+file) settled its lease as `unverified`. Unverified leases block. After 63
+such failures the coordinator refused all new governed work ("governed work
+capacity exhausted"), and the only exit was to trigger a hold and sign one
+human reconcile per lease. A connector operation that failed after first
+contact behaved the same way.
+
+Rule now applied by the callers (the coordinator itself is unchanged): an
+operation that **returned or raised by itself** was not interrupted, so its
+local outcome is known and its lease settles. An operation that was
+**interrupted from outside** (hold, cancel, timeout) is unknown and stays
+`unverified`. The terminal lane keeps its stricter rule because it can leave a
+process behind: only verified cleanup settles it. `finish()` still returns
+`unverified` whenever a hold committed while the lease was active, so a
+failure that crosses a hold is still held for signed review.
+
+| Path | Status |
+| --- | --- |
+| 70 ordinary tool failures leave no blocking lease | Fixture-tested |
+| Connector failure after contact leaves no blocking lease; terminal failure still does | Fixture-tested |
+| A tool or connector failure that crosses a hold stays `unverified` | Fixture-tested |
+| A real peer that returns an error three times leaves no blocking lease | Integration-tested (real peer process) |
+
+A handler that cannot confirm its own cleanup says so by raising an error
+marked `outcome_unknown`, and its lease stays `unverified`. The seat shell
+does this (`ShellUnconfirmed`) when Docker does not confirm that a container
+was removed. Before this change a background job whose removal failed was
+swallowed by `ShellTool.release`, and the engine settled the task's worker
+lease as stopped: a hold could be cleared while the container might still be
+running. `release` now reports it and the worker lease stays `unverified`.
+
+| Path | Status |
+| --- | --- |
+| Hold stops a running background shell job; removal confirmed; process gone; nothing waits for review | Fixture-tested (stand-in Docker client, real local Bash process) |
+| Unconfirmed job removal under a hold keeps the worker lease `unverified` | Fixture-tested (stand-in Docker client) |
+| Unconfirmed removal after a foreground command keeps the tool lease `unverified` | Fixture-tested (stand-in Docker client) |
+| The same three with a real Docker daemon | Unverified |
+
+**Open, needs a ruling.** With no hold in effect, a tool that hits its own
+timeout, a cancelled operation, or a runner that is killed still leaves a
+blocking lease (`unverified`, or `active` for a killed runner). There is no
+signed way to settle such a lease outside a hold, and all lanes share the
+limit of 64. Enough of them will stop governed work. Options to decide:
+allow signed human reconcile outside a hold; run `recover` under a supervisor
+after restart; or record these as a separate non-blocking state that a later
+hold must still review.
+
+## Standalone entry points with no hold check
+
+Found by text search on 2026-12-12 (entry modules that start a process or
+open a connection and never reference governance), not by reading each file:
+`compose_status`, `dependency_rehearsal`, `document_capture`,
+`git_rehearsal`, `host_preflight`, `node_tests`, `npm_rehearsal`,
+`postgres_backup`, `powershell_rehearsal`, `rehearsal`, `repository`,
+`sandbox`, `search`, `ssh_rehearsal`, `telegram_fixture`,
+`zipapp_rehearsal`. The list is about each module's own command-line entry;
+some of these modules are also used inside governed paths. As commands they
+are operator tools: a governed agent must not be able to reach them, and a
+hold does not stop them.

@@ -644,3 +644,9 @@ A held standalone runner may attempt cleanup, not start a new effect. Record
 local cleanup only after verifying the exact resource identity at the bound
 backend. Use the separate signed local control entry point for hold notices
 and decisions; do not pass signers or control paths into agent workspaces.
+
+A lease belongs to the task that took it. Never hand a fence to another task
+or keep it after its dispatch ends, and select an MCP peer again after a
+clearance. A failure a handler reports by itself is a known outcome; work that
+was interrupted, or whose cleanup was not confirmed, is unknown: mark the
+error `outcome_unknown` and let its lease stay unverified.

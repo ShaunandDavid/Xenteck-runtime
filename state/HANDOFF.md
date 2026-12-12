@@ -1077,3 +1077,35 @@ no Docker inside the distro so Docker cases skip):
   Python, JSON and TOML so the model sees a file it broke.
 - Open: a deterministic acceptance gate (refuse completion while a written
   file fails its check), and stripping reasoning text from final answers.
+
+## Hold on direct MCP, PTY and shell paths (2026-12-12, Fable 5.2 session)
+
+Branch `fable/runtime-build`, seven commits on top of c5cd06e; the last one
+holds these notes. Read docs/GOVERNANCE_HOLD.md (last three sections) first.
+
+- **What was open.** On c5cd06e a hold did not see a direct MCP call at all
+  (no lease), `seat_mcp inspect` started its peer during a hold, an enrolled
+  MCP server kept serving reads during a hold, and the PTY fixture had no
+  fence. Codex had fenced most of this on `codex/runtime-build` and never
+  committed it.
+- **What landed.** Codex's diff, ported from its worktree without changing
+  that worktree (SHA-256 in the commit message), plus an inspect fence. A
+  connector lease is bound to its task; a peer is bound to the generation in
+  which it was selected.
+- **A fault found on the way.** Every ordinary tool error under an enrolled
+  coordinator left a blocking lease, with or without a hold; 63 of them
+  stopped the runtime. Callers now report a self-ended failure as a known
+  outcome. `HoldCoordinator.finish()` is unchanged.
+- **A second one.** A background shell job whose container removal was not
+  confirmed was reported as stopped, so a hold could clear over it. The
+  shell now raises `ShellUnconfirmed`, `release()` returns False and the
+  worker lease stays unverified.
+- **How to check.** `python -m unittest discover -s tests -p
+  test_hold_direct_paths.py -v` (16 tests, no Docker needed, Linux, ordinary
+  user, umask 022). Twelve of them fail on c5cd06e.
+- **Do not claim.** Nothing here proves a remote peer stopped, that a notice
+  reached Shaun, or that a person was present at clearance. The real
+  attached-container case has not run anywhere yet.
+- **Next dependency.** Hosted CI on this branch, then a merge into
+  `claude/runtime-build` by whoever is named integrator, then the ruling on
+  leases left blocking outside a hold.

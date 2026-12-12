@@ -2226,3 +2226,47 @@ a non-reasoning model is needed for practical live work.
 including the exact broken docstring from the live run; other types are not
 checked; parsing a file never runs it; `file.write` and `file.patch` return
 the verdict as `check` in the tool result.
+
+## Hold on direct MCP, PTY and shell paths (2026-12-12)
+
+Environment: Linux container, Python 3.12.3, `uv sync --locked --all-extras`,
+ordinary user, umask 022, no Docker daemon. Docker cases skip here and are
+left to hosted CI.
+
+Baseline first, on an untouched export of c5cd06e: 1,210 tests, 3 failures
+and 1 error, 162 skipped. The failures are three `test_git_snapshot` cases
+("could not prepare the private disposable Git workspace"), already recorded
+as local-only for WSL2. The error is `test_extensions`, caused by a
+group-writable example manifest in the exported copy, not by the code: it
+passes on an ordinary checkout. Running the suite with umask 002 adds 27
+unrelated failures in permission checks; use 022.
+
+`tests/test_hold_direct_paths.py` (16 tests). Real MCP stdio peer processes,
+real runner processes and the separate control CLI; results are read from
+the process table, the lease table and the peer's own log.
+
+| Case | Status |
+| --- | --- |
+| Hold during a direct `LocalPeer` call ends the peer process; request stays unverified; old peer object refused after clearance; new one works | Integration-tested |
+| Runner killed with SIGKILL during a direct call: blocking, `recover`, signed reconcile, clear | Integration-tested |
+| Enrolled `mcp_local` server process refuses a plain SDK client during a hold, serves after clearance | Integration-tested |
+| `seat_mcp inspect` refused before the peer process starts | Integration-tested |
+| Four terminal owner processes race one hold; no write after the commit | Integration-tested |
+| Peer selection cannot cross enrollment; launcher configuration cannot be replaced | Fixture-tested |
+| Lease cannot be borrowed by another task or used after it ends | Fixture-tested |
+| PTY continuation only under its reviewed generation | Fixture-tested |
+| 70 ordinary tool failures leave no blocking lease; a failure that crosses a hold stays unverified; an interrupted tool is unchanged | Fixture-tested |
+| Connector failure settles; terminal failure does not | Fixture-tested |
+| Hold stops a running background shell job; unconfirmed removal keeps the lease unverified (background and foreground) | Fixture-tested (stand-in Docker client, real Bash process) |
+
+On the untouched c5cd06e, 12 of these 16 fail (8 failures, 4 errors); the
+other four pin behavior that already held. Codex's ported cases add 2 tests
+to `test_governance.py` and 6 to `test_governed_surfaces.py`; one of those
+(the real attached Bash container) needs native Docker and is **unverified**
+until hosted CI runs it.
+
+Full suite on this branch: 1,234 tests, 3 failures, 0 errors, 163 skipped, run on the code one line before the final commit. The three failures are the same `test_git_snapshot` cases as the baseline; nothing new fails. After the last one-line change to shell cleanup, `test_seat_shell` (19), `test_hold_direct_paths` (16), `test_governance`, `test_governance_recovery` and `test_governed_surfaces` (27), `test_seat_mcp` (11), `test_open_seat` (10) and `test_seat_freedom` (18) were run again and pass. Hosted CI has not run this branch at the time of writing.
+
+Not verified here: anything with a real Docker daemon, a real model, a
+network MCP peer, native Windows, PostgreSQL governed mode, delivery of a
+hold notice to Shaun, or live human presence at clearance.

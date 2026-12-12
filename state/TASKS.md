@@ -1346,3 +1346,24 @@ no Docker inside the distro so Docker cases skip):
   Python, JSON and TOML so the model sees a file it broke.
 - Open: a deterministic acceptance gate (refuse completion while a written
   file fails its check), and stripping reasoning text from final answers.
+
+## Hold on direct MCP, PTY and shell paths (2026-12-12, Fable 5.2 session)
+
+- Branch `fable/runtime-build`, on top of c5cd06e. Not merged anywhere.
+- Done: Codex's uncommitted fences ported (PTY fixture, direct MCP clients
+  and servers); `seat_mcp inspect` fenced; self-ended failures no longer
+  leave blocking leases; unconfirmed shell container removal keeps its lease
+  unverified; 16 real-process tests; CI evidence step.
+- Needs hosted CI: the real attached Bash container under a hold, and the
+  three shell cases against a real daemon.
+- Needs a founders' ruling: leases left blocking outside a hold by
+  timeouts, cancels and killed runners (64 stop all governed work; nothing
+  but a later hold and signed review settles them).
+- Open: the 16 standalone commands with no hold check (GOVERNANCE_HOLD.md);
+  a supervisor that runs `recover` after restart; network MCP peers and
+  their credentials; delivery of hold notices; multi-host; PostgreSQL
+  governed mode; independent Vault acceptance.
+- Coordination: `engine.py`, `shell_tool.py`, `seat_mcp.py`, `mcp_local.py`
+  and `ci.yml` are touched here and are also active on
+  `claude/runtime-build`. Merge this branch before more work lands on them,
+  or expect a hand merge in `Engine._handle` and `Engine.run`.
