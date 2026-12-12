@@ -231,14 +231,23 @@ def _held(exc):
 async def inspect(path, peer, tool):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
+    from .governed_surface import check_connector, connector_operation
     from .mcp_tool_review import inspect_tool
     config = load(path)[peer]
     pin = config["tools"].get(tool, {}).get("pin")
     params = StdioServerParameters(command=config["command"], args=list(config["args"]), cwd=config["cwd"])
-    async with asyncio.timeout(config["timeout"]):
-        async with stdio_client(params) as (reader, writer):
-            async with ClientSession(reader, writer) as session:
-                return await inspect_tool(session, tool, pin, verify=False)
+
+    @connector_operation
+    async def listed():
+        # Inspection starts the operator's peer on the host. Under an enrolled launcher it
+        # takes a connector lease, and a hold refuses it before the process exists.
+        async with asyncio.timeout(config["timeout"]):
+            check_connector()
+            async with stdio_client(params) as (reader, writer):
+                async with ClientSession(reader, writer) as session:
+                    return await inspect_tool(session, tool, pin, verify=False)
+
+    return await listed()
 
 
 def main(argv=None):
@@ -250,8 +259,11 @@ def main(argv=None):
     look.add_argument("peer")
     look.add_argument("tool")
     args = cli.parse_args(argv)
+    from .governance import GovernanceHeld
     try:
         output = asyncio.run(inspect(args.file, args.peer, args.tool))
+    except GovernanceHeld as exc:
+        cli.exit(2, f"Governance refused the inspection: {exc}\n")
     except KeyError:
         cli.exit(2, "That peer is not in the seat MCP file.\n")
     except (ValueError, OSError) as exc:
