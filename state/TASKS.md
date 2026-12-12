@@ -1357,9 +1357,8 @@ no Docker inside the distro so Docker cases skip):
 - Hosted CI: run 48979626813 on a9eb09e, all five jobs green, including the
   real attached Bash container under a hold. Still unverified: the three
   shell container cases against a real daemon.
-- Needs a founders' ruling: leases left blocking outside a hold by
-  timeouts, cancels and killed runners (64 stop all governed work; nothing
-  but a later hold and signed review settles them).
+- Leases left blocking with no hold in effect by timeouts, cancels and
+  killed runners: settled later the same day, see the next section.
 - Open: the 16 standalone commands with no hold check (GOVERNANCE_HOLD.md);
   a supervisor that runs `recover` after restart; network MCP peers and
   their credentials; delivery of hold notices; multi-host; PostgreSQL
@@ -1368,3 +1367,12 @@ no Docker inside the distro so Docker cases skip):
   and `ci.yml` are touched here and are also active on
   `claude/runtime-build`. Merge this branch before more work lands on them,
   or expect a hand merge in `Engine._handle` and `Engine.run`.
+
+## Settling leases with no hold in effect (2026-12-12, Fable 5.2 session)
+
+- Done on `fable/runtime-build`: signed human reconcile and `recover` work
+  with no hold in effect (`governance.py`), with tests and CI evidence.
+- Open: no batch form of reconcile; no supervisor runs `recover` after a
+  restart; nobody has yet seated a real model with the hold enrolled.
+- Next: one end-to-end drill of an open seat with the hold enrolled: real
+  local model, a hold triggered mid-task, signed clearance, resume.

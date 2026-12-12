@@ -1599,7 +1599,12 @@ Same direction as the open seat. Three changes, each with the default path uncha
   `outcome_unknown` keeps the lease `unverified`. The seat shell marks an
   unconfirmed container removal this way, and a release that reports it
   keeps the worker lease `unverified`.
-- **Not decided here.** What to do with leases left blocking outside a hold
-  by timeouts, cancels and killed runners. That changes the coordinator's
-  contract and needs the founders' ruling.
+- **Leases left blocking outside a hold: signed review may settle them.**
+  Put to Shaun on 2026-12-12 with a recommendation; his answer was "Whatever
+  you think", so the recommendation stands as the ruling until he says
+  otherwise. Signed human `reconcile` is accepted with no hold in effect, and
+  `recover` may mark a provably dead runner's `active` lease `unverified`.
+  Rejected alternatives: a non-blocking state (a later hold could then be
+  cleared over work nobody reviewed) and raising the limit of 64 (it only
+  delays the stop). `clear` still needs a hold; no key gained authority.
 

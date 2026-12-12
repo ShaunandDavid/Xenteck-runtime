@@ -2286,3 +2286,18 @@ Not verified anywhere: the shell container cases against a real Docker
 daemon (the hosted jobs do not set that up for this file), a real model, a
 network MCP peer, native Windows, PostgreSQL governed mode, delivery of a
 hold notice to Shaun, or live human presence at clearance.
+
+## Settling leases with no hold in effect (2026-12-12)
+
+`tests/test_governance_recovery.py` goes from 6 to 7 tests and
+`tests/test_hold_direct_paths.py` from 16 to 17. One existing case changed
+with the rule: `test_recovery_needs_a_hold_...` asserted that `recover` was
+refused outside a hold; it is now
+`test_recovery_never_touches_a_live_owner_and_needs_a_store_with_owner_identity`.
+
+| Case | Status |
+| --- | --- |
+| Runner killed with no hold: recovered, released by signed review alone, generation unchanged | Integration-tested (real SIGKILL and control CLI) |
+| Live runner left `active` by `recover` with no hold, then finishes normally | Integration-tested (real runner process) |
+| Interrupted tool settled by signed review with no hold | Fixture-tested |
+| Capacity exhausted by 64 unverified leases and restored by signed review; `clear` refused with no hold | Fixture-tested |

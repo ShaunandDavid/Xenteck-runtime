@@ -1528,6 +1528,8 @@ GOVERNANCE_HOLD.md. What this does not give you:
   GOVERNANCE_HOLD.md.
 - Capacity: an interrupted tool, a cancelled operation or a killed runner
   leaves a blocking lease even with no hold in effect, and 64 of them stop
-  governed work. Ordinary self-reported failures no longer do. The remaining
-  case needs a ruling (see GOVERNANCE_HOLD.md).
+  governed work. Ordinary self-reported failures no longer do. Since
+  2026-12-12 the human key can settle such a lease with no hold in effect,
+  and `recover` can mark a dead runner's lease for that review. This adds no
+  authority to any other key and does not let anything clear a hold.
 

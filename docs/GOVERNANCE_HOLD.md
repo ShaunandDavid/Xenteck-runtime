@@ -52,7 +52,9 @@ control ingress in this build. Accepted control events are recorded durably.
 - `reconcile`: human signature with `lease_id:evidence_sha256` for one
   unverified effect. This acknowledges separate review of a referenced record;
   the digest does not prove cancellation, completion or reversal. It does not
-  clear an active/stop-requested lease or replay any request.
+  clear an active/stop-requested lease or replay any request. Since
+  2026-12-12 it is also accepted with no hold in effect (see the last
+  sections); it then changes no generation and creates no notification.
 - `clear`: human signature with `human_clearance` for the held generation.
   Clearance fails while any tracked lease is active, stop-requested or
   unverified. Old grants remain stale after the generation advances. A runner
@@ -131,9 +133,11 @@ in the same transaction as each lease: Linux boot ID, PID namespace, PID and
 process start time from `/proc`. If the host cannot provide all four, the
 lease is still admitted but can never be recovered.
 
-During a hold, a separate local process can run
-`xenteck governance-control --config /absolute/private/launch.json recover`.
-For each `stop_requested` lease it moves the lease to `unverified` **only**
+A separate local process can run
+`xenteck governance-control --config /absolute/private/launch.json recover`,
+during a hold and, since 2026-12-12, with no hold in effect.
+For each lease still recorded as running (`stop_requested` during a hold,
+`active` otherwise) it moves the lease to `unverified` **only**
 when the recorded owner is provably absent: a different boot, `ENOENT` for
 the PID in the same namespace, or a different start time (PID reuse). Every
 doubt is a refusal: missing identity, unreadable or malformed `/proc`, a
@@ -147,7 +151,7 @@ recovered lease.
 | Path | Status |
 | --- | --- |
 | Owner identity written in the same transaction as each lease (new stores) | Implemented (atomic by construction; no crash-between-inserts test) |
-| `recover` refuses outside a hold, on pre-identity stores, foreign procfs and any doubt | Implemented, fixture-tested |
+| `recover` refuses on pre-identity stores, foreign procfs and any doubt; with no hold it leaves a live owner `active` | Implemented, fixture-tested (real live runner) |
 | Killed bare lease holder: blocking across reopen, recovered, signed reconcile + clear | Fixture-tested with a real SIGKILL and the real control CLI (WSL2 Linux) |
 | Killed `Engine.run` worker mid-tool: worker and tool leases each need reconcile; tool not replayed | Integration-tested (WSL2 Linux); hosted CI pending |
 | Concurrent `recover` processes record one recovery; live owner stays blocking | Fixture-tested with real processes (WSL2 Linux) |
@@ -250,14 +254,43 @@ running. `release` now reports it and the worker lease stays `unverified`.
 | Unconfirmed removal after a foreground command keeps the tool lease `unverified` | Fixture-tested (stand-in Docker client) |
 | The same three with a real Docker daemon | Unverified |
 
-**Open, needs a ruling.** With no hold in effect, a tool that hits its own
-timeout, a cancelled operation, or a runner that is killed still leaves a
-blocking lease (`unverified`, or `active` for a killed runner). There is no
-signed way to settle such a lease outside a hold, and all lanes share the
-limit of 64. Enough of them will stop governed work. Options to decide:
-allow signed human reconcile outside a hold; run `recover` under a supervisor
-after restart; or record these as a separate non-blocking state that a later
-hold must still review.
+## Settling leases with no hold in effect (2026-12-12)
+
+With no hold in effect, a tool that hits its own timeout, a cancelled
+operation, an unconfirmed cleanup or a killed runner still leaves a blocking
+lease (`unverified`, or `active` for a killed runner), and all lanes share the
+limit of 64. Until this change nothing could settle such a lease outside a
+hold, so enough of them stopped governed work until someone triggered a hold.
+
+Ruling: asked on 2026-12-12 whether his signature should be able to clear
+these without a hold, Shaun left the decision to the recommendation
+("Whatever you think"). The recommendation is applied here:
+
+- **Signed human `reconcile` is accepted with no hold in effect.** Same
+  human key, same command format, same one-use and 120-second rules. It
+  applies only to an `unverified` lease, never to one still recorded as
+  running. It changes no generation, so existing grants stay valid, and it
+  creates no notification. The governance key cannot do it.
+- **`recover` works with no hold in effect.** It moves an `active` lease to
+  `unverified` only when the recorded owner process is provably gone, by the
+  same four-part identity as during a hold. A live owner is left `active`
+  and settles normally afterwards. Recovery still frees nothing by itself:
+  the lease stays blocking until the signed reconcile.
+- **Unchanged.** `clear` still needs a hold. During a hold nothing is
+  different. The limit of 64 stays. Signed reconcile still means a person
+  reviewed the record, not that an effect was undone.
+
+| Path | Status |
+| --- | --- |
+| Runner killed with no hold: `recover`, signed reconcile, capacity back, generation still 0, no notification | Integration-tested (real SIGKILL, real control CLI) |
+| `recover` with no hold leaves a live runner `active`; signed reconcile cannot settle it; it then finishes normally | Integration-tested (real runner process) |
+| Interrupted tool with no hold settled by signed reconcile; governance key and unknown lease refused | Fixture-tested |
+| 64 unverified leases exhaust capacity; signed reconciles restore it; `clear` refused with no hold | Fixture-tested |
+
+**Still open.** One signature per lease, with no batch form: a busy seat
+that is cancelled often will ask for many signatures. Nothing runs
+`recover` automatically after a restart. Both need a decision before a real
+model is seated with the hold enrolled.
 
 ## Standalone entry points with no hold check
 

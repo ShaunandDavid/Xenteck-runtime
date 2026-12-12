@@ -1111,4 +1111,17 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   hold. The first run (48978296661) failed one of the new tests on a fixture
   fault, fixed in a9eb09e.
 - **Next dependency.** A merge into `claude/runtime-build` by whoever is
-  named integrator, then the ruling on leases left blocking outside a hold.
+  named integrator. The question of leases left blocking with no hold in
+  effect was settled later the same day; see the next section.
+
+## Settling leases with no hold in effect (2026-12-12, Fable 5.2 session)
+
+- `HoldCoordinator.submit` accepts a signed human `reconcile` with no hold
+  in effect, and `HoldCoordinator.recover` handles `active` leases of
+  provably dead owners. Nothing else in the coordinator changed.
+- Why: without it, interrupted tools and killed runners held governed
+  capacity until someone triggered a hold.
+- The ruling behind it is recorded in docs/DECISIONS.md with Shaun's words.
+  If he reverses it, revert the one commit that changes `governance.py`.
+- Check: `test_governance_recovery.py` (7) and `test_hold_direct_paths.py`
+  (17).
