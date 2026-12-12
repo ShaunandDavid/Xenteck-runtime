@@ -180,11 +180,16 @@ async def run(gate, lane, invoke, *, generation=None, explicit_dispatch=False):
                 known = True
                 return result
     finally:
+        # A connector operation that returned or raised by itself was not interrupted, so its
+        # local outcome is known even when it failed. A terminal action may leave a process
+        # behind, so only its verified cleanup settles it. Either way finish() still returns
+        # unverified when a hold committed while the lease was active.
+        ended = lane != "terminal" and task.done() and not task.cancelled()
         if not task.done():
             task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         cleanup = lane == "terminal" and fence.verified_local_cleanup
         effect = (fence.dispatched if explicit_dispatch else entered) and not cleanup
-        status = gate.finish(lease, effect=effect, outcome_known=known or not effect)
+        status = gate.finish(lease, effect=effect, outcome_known=known or ended or not effect)
         if known and status != "finished":
             raise GovernanceHeld("operation crossed the hold boundary")

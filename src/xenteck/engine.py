@@ -161,6 +161,16 @@ class Engine:
                 result = await self._cancellable(task_id, invoke, worker)
             known = True
             return result
+        except (GovernanceHeld, TaskCancelled, TimeoutError, asyncio.CancelledError):
+            # Interrupted from outside: what the tool had already started is not established.
+            raise
+        except Exception:
+            # The handler reported its own failure and returned control; nothing was
+            # interrupted. Settling it as unknown would leave a blocking lease for every
+            # ordinary tool error and exhaust governed capacity with no hold in effect.
+            # A hold that committed during the call still makes finish() return unverified.
+            known = True
+            raise
         finally:
             CALLER.reset(caller)
             if effect is not None:
