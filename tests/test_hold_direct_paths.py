@@ -334,9 +334,14 @@ class DirectMcpUnderHold(Enrolled):
     async def test_inspect_refuses_before_starting_the_peer_during_a_hold(self):
         operator = self.root / "operator"
         operator.mkdir()
+        # A hosted interpreter may be writable by others, which the operator file refuses;
+        # a wrapper the operator owns starts it, as in test_seat_mcp.py.
+        python = operator / "python"
+        python.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+        python.chmod(0o700)
         listing = operator / "seat-mcp.json"
         listing.write_text(json.dumps({"version": 1, "peers": {"fx": {
-            "command": sys.executable, "args": [str(self.peer_script), str(self.peer_log), "ok"],
+            "command": str(python), "args": [str(self.peer_script), str(self.peer_log), "ok"],
             "cwd": str(operator), "timeout": 8,
             "tools": {"lookup": {"description": "Look one term up", "arguments": {"term": 64}, "pin": "0" * 64}}}}}))
 
