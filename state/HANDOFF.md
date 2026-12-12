@@ -1080,8 +1080,8 @@ no Docker inside the distro so Docker cases skip):
 
 ## Hold on direct MCP, PTY and shell paths (2026-12-12, Fable 5.2 session)
 
-Branch `fable/runtime-build`, seven commits on top of c5cd06e; the last one
-holds these notes. Read docs/GOVERNANCE_HOLD.md (last three sections) first.
+Branch `fable/runtime-build`, nine commits on top of c5cd06e; the seventh
+and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNANCE_HOLD.md (last three sections) first.
 
 - **What was open.** On c5cd06e a hold did not see a direct MCP call at all
   (no lease), `seat_mcp inspect` started its peer during a hold, an enrolled
@@ -1104,8 +1104,11 @@ holds these notes. Read docs/GOVERNANCE_HOLD.md (last three sections) first.
   test_hold_direct_paths.py -v` (16 tests, no Docker needed, Linux, ordinary
   user, umask 022). Twelve of them fail on c5cd06e.
 - **Do not claim.** Nothing here proves a remote peer stopped, that a notice
-  reached Shaun, or that a person was present at clearance. The real
-  attached-container case has not run anywhere yet.
-- **Next dependency.** Hosted CI on this branch, then a merge into
-  `claude/runtime-build` by whoever is named integrator, then the ruling on
-  leases left blocking outside a hold.
+  reached Shaun, or that a person was present at clearance. The shell
+  container cases have run only against a stand-in Docker client.
+- **Hosted CI.** Run 48979626813 on a9eb09e: all five jobs green, 1,234
+  tests, and the sandbox job ran the real attached Bash container under a
+  hold. The first run (48978296661) failed one of the new tests on a fixture
+  fault, fixed in a9eb09e.
+- **Next dependency.** A merge into `claude/runtime-build` by whoever is
+  named integrator, then the ruling on leases left blocking outside a hold.

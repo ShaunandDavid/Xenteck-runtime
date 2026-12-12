@@ -2262,11 +2262,27 @@ the process table, the lease table and the peer's own log.
 On the untouched c5cd06e, 12 of these 16 fail (8 failures, 4 errors); the
 other four pin behavior that already held. Codex's ported cases add 2 tests
 to `test_governance.py` and 6 to `test_governed_surfaces.py`; one of those
-(the real attached Bash container) needs native Docker and is **unverified**
-until hosted CI runs it.
+(the real attached Bash container) needs native Docker; it is skipped
+locally and ran in hosted CI (below).
 
-Full suite on this branch: 1,234 tests, 3 failures, 0 errors, 163 skipped, run on the code one line before the final commit. The three failures are the same `test_git_snapshot` cases as the baseline; nothing new fails. After the last one-line change to shell cleanup, `test_seat_shell` (19), `test_hold_direct_paths` (16), `test_governance`, `test_governance_recovery` and `test_governed_surfaces` (27), `test_seat_mcp` (11), `test_open_seat` (10) and `test_seat_freedom` (18) were run again and pass. Hosted CI has not run this branch at the time of writing.
+Full suite locally: 1,234 tests, 3 failures, 0 errors, 163 skipped, run on the code one line before commit 1b5a6c2. The three failures are the same `test_git_snapshot` cases as the baseline; nothing new fails. After the last one-line change to shell cleanup, `test_seat_shell` (19), `test_hold_direct_paths` (16), `test_governance`, `test_governance_recovery` and `test_governed_surfaces` (27), `test_seat_mcp` (11), `test_open_seat` (10) and `test_seat_freedom` (18) were run again and pass.
 
-Not verified here: anything with a real Docker daemon, a real model, a
+Hosted CI on this branch:
+
+- Run 48978296661 on 7095a40: four of five jobs passed. `test` failed one
+  case of 1,234, `test_inspect_refuses_before_starting_the_peer_during_a_hold`:
+  the test listed the hosted interpreter as the peer command, and that
+  interpreter is writable by other users, so the operator file refused it. A
+  fault in the test, fixed in a9eb09e by an operator-owned wrapper.
+- Run 48979626813 on a9eb09e: all five jobs passed. `test`: 1,234 tests, OK,
+  163 skipped; the focused step ran the 16 cases and matched its five
+  evidence lines. `sandbox` (native Docker) printed "Interactive Bash hold
+  interrupted the attached owner and an independent Docker client verified
+  removal" and "Native governed Bash stopped, and an independent Docker client
+  verified the exact container was absent". The three `test_git_snapshot`
+  cases that fail locally pass there.
+
+Not verified anywhere: the shell container cases against a real Docker
+daemon (the hosted jobs do not set that up for this file), a real model, a
 network MCP peer, native Windows, PostgreSQL governed mode, delivery of a
 hold notice to Shaun, or live human presence at clearance.

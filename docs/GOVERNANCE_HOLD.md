@@ -206,7 +206,7 @@ applies only under an enrolled launcher (`XENTECK_GOVERNANCE_CONFIG` or
 | Four terminal owner processes race one hold; no write lands after the commit | Integration-tested (real processes) |
 | PTY write refused after the hold; stale generation refused; ambiguous create stays blocking | Fixture-tested (patched Docker, Codex) |
 | PTY continuation admitted only under its reviewed generation | Fixture-tested (patched mailbox) |
-| Real attached Bash container interrupted by a hold and verified absent by a second Docker client | Unverified until hosted CI runs it (needs native Docker; skipped locally) |
+| Real attached Bash container interrupted by a hold and verified absent by a second Docker client | Integration-tested in hosted CI with native Docker (sandbox job, runs 48978296661 and 48979626813); skipped locally |
 | MCP peers reached over a network, credentials for peers, remote effect of a cancelled call | Missing. A cancelled call never proves the peer stopped. |
 
 ## Failures that end by themselves (2026-12-12)

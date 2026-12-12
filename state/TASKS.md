@@ -1354,8 +1354,9 @@ no Docker inside the distro so Docker cases skip):
   and servers); `seat_mcp inspect` fenced; self-ended failures no longer
   leave blocking leases; unconfirmed shell container removal keeps its lease
   unverified; 16 real-process tests; CI evidence step.
-- Needs hosted CI: the real attached Bash container under a hold, and the
-  three shell cases against a real daemon.
+- Hosted CI: run 48979626813 on a9eb09e, all five jobs green, including the
+  real attached Bash container under a hold. Still unverified: the three
+  shell container cases against a real daemon.
 - Needs a founders' ruling: leases left blocking outside a hold by
   timeouts, cancels and killed runners (64 stop all governed work; nothing
   but a later hold and signed review settles them).
