@@ -47,7 +47,8 @@ def main(argv=None):
     queue = sub.add_parser("notifications")
     queue.add_argument("--after-generation", type=int, default=0)
     sub.add_parser("submit").add_argument("envelope")
-    sub.add_parser("recover", help="During a hold, mark leases whose owner process is provably absent as unverified")
+    sub.add_parser("recover", help="Mark leases whose owner process is provably absent as unverified; "
+                                   "works with or without a hold and never touches a live owner")
     sub.add_parser("recoveries", help="Read recorded owner-absence observations")
     args = parser.parse_args(argv)
     try:

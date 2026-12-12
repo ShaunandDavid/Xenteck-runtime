@@ -293,21 +293,23 @@ class HoldCoordinator:
     def recover(self):
         """Reconciliation-channel step for runners that died before settling.
 
-        Only during a hold, only for stop-requested leases whose recorded owner
-        process is provably absent from this host and namespace. The lease becomes
-        unverified: its effects, children and peers remain unknown, so signed human
-        reconciliation and clearance are still required. Nothing is terminated here.
+        Only for leases still recorded as running (stop-requested during a hold, active
+        with no hold) whose recorded owner process is provably absent from this host
+        and namespace. The lease becomes unverified: its effects, children and peers
+        remain unknown, so signed human reconciliation is still required, and clearance
+        too during a hold. Nothing is terminated here. A live owner is never touched.
+
+        With no hold in effect this keeps a killed runner from holding governed
+        capacity until the next hold (2026-12-12).
         """
         if not self._owners:
             raise GovernanceHeld("this enrolled store predates owner identity; recovery is unavailable")
         with self._transaction(write=True) as db:
             row = self._state(db)
-            if row["cause"] is None:
-                raise GovernanceHeld("recovery is only available during a hold")
             outcomes = []
             for lease in db.execute(
-                    "SELECT l.id,l.lane,o.boot,o.namespace,o.pid,o.start FROM lease l "
-                    "LEFT JOIN lease_owner o ON o.lease=l.id WHERE l.status='stop_requested' "
+                    "SELECT l.id,l.lane,l.status,o.boot,o.namespace,o.pid,o.start FROM lease l "
+                    "LEFT JOIN lease_owner o ON o.lease=l.id WHERE l.status IN ('active','stop_requested') "
                     "ORDER BY l.id LIMIT 64").fetchall():
                 identity = (lease["boot"], lease["namespace"], lease["pid"], lease["start"])
                 if any(value is None for value in identity):
@@ -316,10 +318,10 @@ class HoldCoordinator:
                 else:
                     reason, refusal = self._host.absence(*identity)
                 if reason not in _ABSENCE:
-                    outcomes.append({"lease": lease["id"], "lane": lease["lane"], "status": "stop_requested",
+                    outcomes.append({"lease": lease["id"], "lane": lease["lane"], "status": lease["status"],
                                      "refused": refusal or "owner absence not established"})
                     continue
-                db.execute("UPDATE lease SET status='unverified' WHERE id=? AND status='stop_requested'",
+                db.execute("UPDATE lease SET status='unverified' WHERE id=? AND status IN ('active','stop_requested')",
                            (lease["id"],))
                 db.execute("INSERT INTO recovery VALUES (?,?,?,?,?,?,?,?)",
                            (lease["id"], row["generation"], reason, int(self._clock()), *identity))
@@ -375,14 +377,17 @@ class HoldCoordinator:
                 db.execute("UPDATE lease SET status='stop_requested' WHERE status='active'")
                 db.execute("INSERT INTO notification VALUES (?,?,?)", (cmd.command, cmd.generation + 1, cmd.detail))
             else:
-                if row["cause"] is None:
-                    raise GovernanceHeld("no hold to reconcile or clear")
                 if cmd.action == "reconcile":
+                    # Accepted with or without a hold (2026-12-12): the same human key reviews
+                    # one unverified lease. It starts nothing, clears nothing and never applies
+                    # to a lease that is still recorded as running.
                     changed = db.execute("UPDATE lease SET status='human_reconciled' WHERE id=? "
                                          "AND status='unverified'", (cmd.detail.split(":", 1)[0],))
                     if changed.rowcount != 1:
                         raise GovernanceHeld("no matching unresolved lease")
                 else:
+                    if row["cause"] is None:
+                        raise GovernanceHeld("no hold to clear")
                     if db.execute("SELECT 1 FROM lease WHERE status IN (?,?,?)", _BLOCKING).fetchone():
                         raise GovernanceHeld("work has not quiesced or remains unverified")
                     db.execute("UPDATE state SET cause=NULL,generation=generation+1 WHERE singleton=1")

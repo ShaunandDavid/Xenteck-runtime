@@ -442,9 +442,40 @@ class EngineAndSurfaceSettlement(Enrolled):
                         governance=self.gate)
         task = ledger.create("times out", scopes=("fixture:work",))
         await engine.run(task)
-        # Unchanged by this work and recorded as an open question: an interrupted tool is
-        # unknown, and nothing but a later hold and signed review can settle it.
-        self.assertEqual([(lease["lane"], lease["status"]) for lease in self.blocking()], [("tool", "unverified")])
+        # An interrupted tool is unknown. With no hold in effect only the human key can
+        # settle it, and doing so starts nothing and changes no generation.
+        [lease] = self.blocking()
+        self.assertEqual((lease["lane"], lease["status"]), ("tool", "unverified"))
+        review = lease["id"] + ":" + "c" * 64
+        self.assertEqual(self.submit("reconcile", review, 0).returncode, 2)
+        self.assertEqual(self.submit("reconcile", uuid4().hex + ":" + "c" * 64, 1).returncode, 2)
+        self.assertEqual(self.submit("reconcile", review, 1).returncode, 0)
+        state = self.gate.open_generation()
+        self.assertEqual((state["cause"], state["generation"], state["blocking"]), (None, 0, []))
+
+    async def test_signed_review_without_a_hold_restores_exhausted_capacity(self):
+        leases = []
+        for _ in range(64):
+            lease = self.gate.begin("tool")
+            self.assertEqual(self.gate.finish(lease, effect=True, outcome_known=False), "unverified")
+            leases.append(lease.lease)
+        with self.assertRaisesRegex(GovernanceHeld, "capacity exhausted"):
+            self.gate.begin("worker")
+        self.gate.submit(*self.signed("reconcile", leases[0] + ":" + "c" * 64, 1))
+        active = self.gate.begin("worker")  # one review freed one place
+        with self.assertRaisesRegex(GovernanceHeld, "no matching unresolved lease"):
+            self.gate.submit(*self.signed("reconcile", active.lease + ":" + "c" * 64, 1))  # still running
+        with self.assertRaisesRegex(GovernanceHeld, "signature rejected"):
+            self.gate.submit(*self.signed("reconcile", leases[1] + ":" + "c" * 64, 0))  # governance key
+        with self.assertRaisesRegex(GovernanceHeld, "no hold to clear"):
+            self.gate.submit(*self.signed("clear", "human_clearance", 1))
+        self.assertEqual(self.gate.finish(active), "finished")
+        for lease in leases[1:]:
+            self.gate.submit(*self.signed("reconcile", lease + ":" + "c" * 64, 1))
+        state = self.gate.open_generation()
+        self.assertEqual((state["cause"], state["generation"], state["blocking"]), (None, 0, []))
+        self.assertEqual(self.gate.notifications(), [])
+        print("Signed review alone restored governed capacity with no hold in effect")
 
     async def test_connector_failure_settles_but_terminal_failure_and_holds_do_not(self):
         async def fails(fence):

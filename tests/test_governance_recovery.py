@@ -195,12 +195,43 @@ class OrphanedLeaseRecovery(unittest.TestCase):
         self.assertEqual(json.loads(live.stdout.readline())["status"], "local_worker_stopped")
         self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
 
-    def test_recovery_needs_a_hold_and_a_store_with_owner_identity(self):
-        _, lease = self.runner()
-        refused = self.control("recover")
-        self.assertEqual((refused.returncode, refused.stdout), (2, ""))
-        self.assertIn("only available during a hold", refused.stderr)
+    def test_killed_runner_with_no_hold_is_recovered_and_reviewed_without_a_hold(self):
+        runner, lease = self.runner()
+        self.kill(runner)
+        self.assertEqual(self.statuses(), {lease: "active"})  # Dead owner, still counted as running.
+        recovered = self.recover()[lease]
+        self.assertEqual((recovered["status"], recovered["owner"], recovered["effects_confirmed"]),
+                         ("unverified", "absent", False))
+        self.assertEqual(self.statuses(), {lease: "unverified"})
+        review = lease + ":" + "c" * 64
+        self.assertEqual(self.control("submit", self.envelope("reconcile", review, 0)).returncode, 2)
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 2)
+        approved = self.envelope("reconcile", review, 1)
+        self.assertEqual(self.control("submit", approved).returncode, 0)
+        self.assertEqual(self.control("submit", approved).returncode, 2)  # One use.
+        reopened = load_governance(self.config)
+        state = reopened.open_generation()
+        # No hold was triggered and none was cleared: same generation, old grants still valid.
+        self.assertEqual((state["cause"], state["generation"], state["blocking"]), (None, 0, []))
+        self.assertEqual(reopened.finish(reopened.begin("terminal", generation=0)), "finished")
+        self.assertEqual(reopened.notifications(), [])
+        log = json.loads(self.control("recoveries").stdout)["recoveries"]
+        self.assertEqual([(entry["lease"], entry["reason"], entry["generation"]) for entry in log],
+                         [(lease, "absent", 0)])
+        print("Killed governed runner with no hold in effect was recovered and released by signed review alone")
+
+    def test_recovery_never_touches_a_live_owner_and_needs_a_store_with_owner_identity(self):
+        live, lease = self.runner()
+        outside = self.recover()[lease]  # No hold in effect.
+        self.assertEqual((outside["status"], outside["refused"]), ("active", "owner process is still running"))
         self.assertEqual(self.statuses(), {lease: "active"})
+        refused = self.control("submit", self.envelope("reconcile", lease + ":" + "c" * 64, 1))
+        self.assertEqual(refused.returncode, 2)  # Signed review cannot settle work still recorded as running.
+        live.stdin.write("settle\n")
+        live.stdin.flush()
+        self.assertEqual(json.loads(live.stdout.readline())["status"], "finished")
+        self.assertEqual(self.statuses(), {})
+        self.assertEqual(self.gate.recoveries(), [])
         legacy_dir = self.root / "legacy"
         legacy_dir.mkdir(mode=0o700)
         public = [key.public_key().public_bytes_raw() for key in self.keys]

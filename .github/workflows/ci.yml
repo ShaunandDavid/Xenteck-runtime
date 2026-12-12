@@ -28,7 +28,8 @@ jobs:
             -s tests -p test_governance_recovery.py -v 2>&1 | tee "$scratch/recovery.log"
           grep -Fqx 'Killed governed runner stayed blocking across restart; recovery marked it unverified and only signed reconcile and clearance released the hold' "$scratch/recovery.log"
           grep -Fqx 'Killed broker worker mid-tool left worker and tool leases blocking; each needed its own signed reconcile and the interrupted tool was never replayed' "$scratch/recovery.log"
-          grep -Eq '^Ran 6 tests' "$scratch/recovery.log"
+          grep -Fqx 'Killed governed runner with no hold in effect was recovered and released by signed review alone' "$scratch/recovery.log"
+          grep -Eq '^Ran 7 tests' "$scratch/recovery.log"
           grep -Fqx 'OK' "$scratch/recovery.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_open_seat.py -v 2>&1 | tee "$scratch/seat.log"
@@ -88,7 +89,8 @@ jobs:
           grep -Fqx 'Four terminal owners raced one hold; no write landed after the hold committed' "$scratch/direct-paths.log"
           grep -Fqx 'Hold stopped a running background shell job before the task lease settled' "$scratch/direct-paths.log"
           grep -Fqx 'An unconfirmed shell container removal kept the task lease unverified until signed review' "$scratch/direct-paths.log"
-          grep -Eq '^Ran 16 tests' "$scratch/direct-paths.log"
+          grep -Fqx 'Signed review alone restored governed capacity with no hold in effect' "$scratch/direct-paths.log"
+          grep -Eq '^Ran 17 tests' "$scratch/direct-paths.log"
           grep -Fqx 'OK' "$scratch/direct-paths.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_checkpoints.py -v 2>&1 | tee "$scratch/checkpoints.log"
