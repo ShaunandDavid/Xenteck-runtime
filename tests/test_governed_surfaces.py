@@ -164,6 +164,181 @@ class GovernedSurfaces(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((lease["lane"], lease["status"]), ("terminal", "unverified"))
         self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 2)
 
+    async def test_direct_peers_refuse_held_transport_and_allow_new_stdio_read_after_clearance(self):
+        try:
+            from xenteck.mcp_http import HttpReadPeer
+            from xenteck.mcp_local import LocalPeer
+            from xenteck.mcp_reference import LocalReferences, ReferencePolicy
+        except ImportError:
+            self.skipTest("optional MCP SDK required")
+        (self.workspace / "note.txt").write_text("synthetic read")
+        args = ("-m", "xenteck.mcp_local", "--workspace", str(self.workspace))
+        with patch.dict(os.environ, XENTECK_GOVERNANCE_CONFIG=str(self.config)):
+            local = LocalPeer(sys.executable, args, frozenset({"read_text"}))
+            policy = ReferencePolicy(resources=frozenset({"manual"}))
+            refs = LocalReferences(sys.executable, args, policy, (("read_text", None),))
+            http = HttpReadPeer("http://127.0.0.1:8877/mcp", "fixed-synthetic-token-for-loopback-only")
+            self.hold()
+            with (patch("xenteck.mcp_local.stdio_client") as stdio,
+                  patch("xenteck.mcp_reference.stdio_client") as reference,
+                  patch("xenteck.mcp_http.streamable_http_client") as network):
+                for attempt in (local.call("read_text", {"path": "note.txt"}),
+                                http.call("read_text", {"path": "note.txt"}),
+                                http.reference(policy, "discover"), refs.request("read", "manual"),
+                                refs.tool_contract("read_text", verify=False)):
+                    with self.assertRaises(GovernanceHeld):
+                        await attempt
+                for transport in (stdio, reference, network):
+                    transport.assert_not_called()
+            self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
+            with patch("xenteck.mcp_local.stdio_client") as stdio:
+                with self.assertRaises(GovernanceHeld):
+                    await local.call("read_text", {"path": "note.txt"})
+                stdio.assert_not_called()
+            local = LocalPeer(sys.executable, args, frozenset({"read_text"}))
+            with self.assertRaises(PermissionError):
+                await local.call("write_text", {"path": "note.txt"})
+            result = await local.call("read_text", {"path": "note.txt"})
+            self.assertEqual([part.text for part in result.content], ["synthetic read"])
+        self.assertEqual(self.gate.open_generation()["blocking"], [])
+
+    async def test_bound_http_server_refuses_tool_resource_and_prompt_after_launcher_context_exits(self):
+        try:
+            import httpx
+            from xenteck.mcp_http import HttpReadPeer, create_http_app
+            from xenteck.mcp_reference import ReferencePolicy
+        except ImportError:
+            self.skipTest("optional MCP SDK required")
+        token = "fixed-synthetic-token-for-loopback-only"
+        peer = HttpReadPeer("http://127.0.0.1:8877/mcp", token)
+        (self.workspace / "note.txt").write_text("synthetic page")
+        catalog = self.root / "catalog.json"
+        catalog.write_text(json.dumps({"resources": {"manual": "note.txt"},
+                                       "prompts": {"help": {"path": "note.txt", "parameters": []}}}))
+        policy = ReferencePolicy(frozenset({"manual"}), frozenset({"help"}))
+        with patch.dict(os.environ, XENTECK_GOVERNANCE_CONFIG=str(self.config)):
+            app = create_http_app(self.workspace, token, catalog=catalog)
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app)
+            read = await peer.reference(policy, "read", "manual", transport=transport)
+            self.assertEqual(read["text"], "synthetic page")
+            self.hold()
+            with patch.object(Workspace, "read") as source:
+                for request in (peer.call("read_text", {"path": "note.txt"}, transport=transport),
+                                peer.reference(policy, "read", "manual", transport=transport),
+                                peer.reference(policy, "prompt", "help", {}, transport=transport)):
+                    with self.assertRaises(ValueError):
+                        await request
+                source.assert_not_called()
+        self.assertEqual(self.gate.open_generation()["blocking"], [])
+
+    async def test_hold_between_listing_pages_refuses_next_request_in_same_turn(self):
+        try:
+            from mcp import types
+            from xenteck.mcp_local import approved_call
+        except ImportError:
+            self.skipTest("optional MCP SDK required")
+        from unittest.mock import AsyncMock, Mock
+
+        async def page():
+            self.hold()
+            return types.ListToolsResult(tools=[], nextCursor="next-page")
+
+        session = Mock(initialize=AsyncMock(), list_tools=AsyncMock(side_effect=page), call_tool=AsyncMock())
+        with patch.dict(os.environ, XENTECK_GOVERNANCE_CONFIG=str(self.config)):
+            with self.assertRaises(GovernanceHeld):
+                await approved_call(session, "read_text", {"path": "note.txt"})
+        session.list_tools.assert_awaited_once_with()
+        session.call_tool.assert_not_awaited()
+        [lease] = json.loads(self.control("status").stdout)["blocking"]
+        self.assertEqual((lease["lane"], lease["status"]), ("connector", "unverified"))
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 2)
+        self.assertEqual(self.control("submit", self.envelope("reconcile", lease["id"] + ":" + "a" * 64, 1)).returncode, 0)
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
+
+    async def test_held_pty_write_checks_after_writable_notification(self):
+        from xenteck import pty_rehearsal as pty
+
+        reader, writer = os.pipe2(os.O_NONBLOCK)
+        self.addCleanup(os.close, reader)
+        self.addCleanup(os.close, writer)
+
+        async def ready(fd, writing):
+            self.assertEqual((fd, writing), (writer, True))
+            self.hold()
+
+        async def send(fence):
+            await pty._Terminal(writer, fence).send(b"FIXTURE\n")
+
+        with patch.object(pty, "_ready", side_effect=ready):
+            with self.assertRaises(GovernanceHeld):
+                await governed_surface.run(self.gate, "terminal", send, generation=0)
+        with self.assertRaises(BlockingIOError):
+            os.read(reader, 1)
+
+    async def test_pty_stale_generation_refuses_backend_and_ambiguous_create_stays_blocking(self):
+        from xenteck import pty_rehearsal as pty
+
+        self.hold()
+        self.gate.submit(*self.signed("clear", "human_clearance", 1))
+        image = "python@sha256:" + "a" * 64
+        with patch.object(pty, "socket_identity") as socket:
+            for generation in (0, None, True):
+                with self.assertRaises(GovernanceHeld):
+                    await pty.qualify(image, "/usr/bin/docker", governance_config=str(self.config), generation=generation)
+            socket.assert_not_called()
+
+        calls = []
+        async def daemon(args, limit):
+            op = args[4]
+            calls.append(op)
+            if op == "image":
+                return 0, ("sha256:" + "b" * 64).encode()
+            if op == "create":
+                self.hold()
+                await asyncio.Event().wait()
+            self.assertEqual(op, "ps")
+            return 0, b""
+
+        with (patch.object(pty, "socket_identity", return_value="fixed"),
+              patch.object(pty.ProjectTests, "docker", side_effect=daemon)):
+            with self.assertRaises(GovernanceHeld):
+                await asyncio.wait_for(pty.qualify(image, "/usr/bin/docker",
+                                       governance_config=str(self.config), generation=2), 5)
+        self.assertEqual(calls, ["image", "create", "ps"])
+        [lease] = self.gate.open_generation()["blocking"]
+        self.assertEqual((lease["lane"], lease["status"]), ("terminal", "unverified"))
+
+    @unittest.skipUnless(os.environ.get("XENTECK_GOVERNED_BASH_DOCKER") == "1", "requires native Docker")
+    async def test_real_interactive_owner_stops_at_hold_and_exact_container_disappears(self):
+        from xenteck import pty_rehearsal as pty
+
+        observer = pty._check_observer
+        observed = []
+        async def trigger_at_running(directory, state):
+            await observer(directory, state)
+            if state == "running":
+                binding = json.loads((directory / pty._BINDING).read_text())
+                observed.append(binding["container_id"])
+                result = self.control("submit", self.envelope("trigger", "threshold_reached", 0))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                # Owner is still attached and waiting. Only the governance watcher can interrupt this wait.
+                await asyncio.Event().wait()
+
+        with patch.object(pty, "_check_observer", side_effect=trigger_at_running):
+            with self.assertRaises(GovernanceHeld):
+                await asyncio.wait_for(pty.qualify("python@" + bash_job._BASE, "/usr/bin/docker",
+                                       governance_config=str(self.config), generation=0, observe_lifecycle=True), 25)
+        [identity] = observed
+        self.assertRegex(identity, "^[0-9a-f]{64}$")
+        absent = subprocess.check_output(["/usr/bin/docker", "--host=unix:///var/run/docker.sock", "ps",
+                                          "-aq", "--no-trunc", "--filter", "id=" + identity], timeout=5)
+        self.assertEqual(absent.strip(), b"")
+        self.assertEqual(json.loads(self.control("status").stdout)["blocking"], [])
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 0)).returncode, 2)
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
+        print("Interactive Bash hold interrupted the attached owner and an independent Docker client verified removal")
+
     @unittest.skipUnless(os.environ.get("XENTECK_GOVERNED_BASH_DOCKER") == "1", "requires native Docker")
     async def test_real_bash_stops_and_exact_container_is_absent_under_hold(self):
         (self.workspace / "job.sh").write_text("printf 'governed-ready\\n'\nsleep 35\n")

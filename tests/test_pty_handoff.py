@@ -134,7 +134,7 @@ class LocalMailbox(unittest.IsolatedAsyncioTestCase):
                     async def finish(self):
                         box["state"] = "exited"
 
-                async def attached(_base, identity, scenario, callback, *, prefix):
+                async def attached(_base, identity, scenario, callback, *, prefix, fence=None):
                     self.assertEqual(identity, IDENTITY)
                     box["state"] = "running"
                     return await _exchange(Terminal(), scenario, "FIRST", "SECOND", callback)

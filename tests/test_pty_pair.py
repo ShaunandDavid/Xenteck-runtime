@@ -59,7 +59,7 @@ class PairedPTY(unittest.IsolatedAsyncioTestCase):
                 return 0, b""
             self.fail(f"unexpected Docker operation: {op}")
 
-        async def attached(base, identity, scenario, callback, *, prefix):
+        async def attached(base, identity, scenario, callback, *, prefix, fence=None):
             self.assertIn(prefix, {"A", "B"})
             self.assertEqual(scenario, {"A": "two_turns", "B": "invalid"}[prefix])
             containers[identity] = ("running", None)

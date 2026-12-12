@@ -8,6 +8,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.server.fastmcp import FastMCP
 
+from . import governed_surface
+from .governed_surface import check_connector, connector_operation, peer_enrollment_field, peer_operation
 from .mcp_tool_review import input_contract, input_schema_pin, select_listed_tool
 from .workspace import Workspace, workspace_path_parts
 
@@ -22,6 +24,7 @@ class LocalPeer:
     # Working directory of the peer process. Leave it outside any task workspace: a
     # "python -m" peer imports modules from its working directory.
     cwd: str | None = None
+    _enrollment: tuple | None = peer_enrollment_field()
 
     def __post_init__(self):
         if not Path(self.command).is_absolute() or not 0 < self.timeout <= 30:
@@ -29,6 +32,7 @@ class LocalPeer:
         if self.cwd is not None and not Path(self.cwd).is_absolute():
             raise ValueError("configure an absolute peer working directory")
 
+    @peer_operation
     async def call(self, name, arguments, *, expected_input_schema_sha256=None, before_call=None):
         if name not in self.allowed_tools:
             raise PermissionError("MCP tool not approved by operator")
@@ -36,6 +40,7 @@ class LocalPeer:
         params = StdioServerParameters(command=self.command, args=list(self.args), cwd=self.cwd)
         failure, result = None, None
         async with asyncio.timeout(self.timeout):
+            check_connector()
             async with stdio_client(params) as (reader, writer):
                 async with ClientSession(reader, writer) as session:
                     failure, result = await approved_call(session, name, arguments,
@@ -61,6 +66,7 @@ def checked_call_input(name, arguments, pin):
     return arguments.copy()
 
 
+@connector_operation
 async def approved_call(session, name, arguments, *, expected_input_schema_sha256=None, before_call=None):
     """Contract checks for a caller's pre-authorized tool, never a scope grant.
 
@@ -92,6 +98,7 @@ async def approved_call(session, name, arguments, *, expected_input_schema_sha25
         return "MCP tool contract or input refused", None
     if before_call is not None:
         before_call()
+    check_connector()
     result = await session.call_tool(name, arguments)
     if result.isError:
         return "MCP tool reported an error", None
@@ -104,18 +111,20 @@ def create_server(workspace, *, catalog=None, allow_path_tool=True, **options):
     from .mcp_reference import register
 
     root = Workspace(workspace)
+    gate = governed_surface.selected_gate(None, outside=root.root)
     peer = FastMCP("XenTeck workspace",**options)
 
     async def read_text(path: str) -> str:
         """Read UTF-8 text from the workspace configured by the operator."""
         try:
+            check_connector()
             return await root.read(path)
         except (ValueError, OSError):
             raise ValueError("file unavailable under workspace policy") from None
 
     if allow_path_tool:
-        peer.tool()(read_text)
-    register(peer, root, catalog)
+        peer.tool()(governed_surface.connector_handler(gate, read_text))
+    register(peer, root, catalog, gate=gate)
     return peer
 
 

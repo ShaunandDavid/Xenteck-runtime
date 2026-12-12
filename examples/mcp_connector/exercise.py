@@ -10,6 +10,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.types import TextContent
 
+from xenteck.governed_surface import check_connector, connector_operation
 from xenteck.mcp_local import approved_call
 from xenteck.mcp_tool_review import input_schema_pin, inspect_tool
 
@@ -19,6 +20,7 @@ VIRTUAL_PATHS = ("starter.txt", "maintenance.txt")
 PEER = Path(__file__).resolve().with_name("catalog_peer.py")
 
 
+@connector_operation
 async def exercise(action, revision, name=None, pin=None):
     if action not in {"review", "read"} or revision not in {"baseline", "revised"}:
         raise ValueError("select a fixed demonstration action and revision")
@@ -30,6 +32,7 @@ async def exercise(action, revision, name=None, pin=None):
                                           "-I", "-S", "-X", "utf8", str(PEER), revision],
             cwd=cwd)
         async with asyncio.timeout(8):
+            check_connector()
             async with stdio_client(params) as (reader, writer):
                 async with ClientSession(reader, writer) as session:
                     if action == "review":

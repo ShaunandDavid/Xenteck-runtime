@@ -11,6 +11,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.exceptions import McpError
 from starlette.responses import PlainTextResponse
 
+from .governed_surface import check_connector, peer_enrollment_field, peer_operation
 from .mcp_local import approved_call, checked_call_input, create_server
 from .mcp_reference import reference_request, validate_request
 
@@ -59,6 +60,7 @@ class HttpReadPeer:
     endpoint: str
     token: str = field(repr=False)
     timeout: float = 8.0
+    _enrollment: tuple | None = peer_enrollment_field()
 
     def __post_init__(self):
         _validate_token(self.token)
@@ -68,6 +70,7 @@ class HttpReadPeer:
             or url.query or url.fragment or url.netloc!=f"127.0.0.1:{url.port}"):
             raise ValueError("MCP endpoint must be a literal loopback /mcp URL")
 
+    @peer_operation
     async def call(self, name, arguments, *, expected_input_schema_sha256=None, transport=None):
         if name!="read_text":
             raise PermissionError("HTTP peer only permits read_text")
@@ -76,6 +79,7 @@ class HttpReadPeer:
         async with asyncio.timeout(self.timeout):
             async with httpx.AsyncClient(trust_env=False,follow_redirects=False,transport=transport,
                                          headers={"authorization":"Bearer "+self.token}) as client:
+                check_connector()
                 async with streamable_http_client(self.endpoint,http_client=client,
                                                   terminate_on_close=False) as (read,write,_):
                     async with ClientSession(read,write) as session:
@@ -85,12 +89,14 @@ class HttpReadPeer:
             raise ValueError(failure)
         return result
 
+    @peer_operation
     async def reference(self, policy, operation, name=None, arguments=None, *, transport=None):
         validate_request(policy, operation, name, arguments)
         error, result = None, None
         async with asyncio.timeout(self.timeout):
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False, transport=transport,
                                          headers={"authorization": "Bearer " + self.token}) as client:
+                check_connector()
                 async with streamable_http_client(self.endpoint, http_client=client,
                                                   terminate_on_close=False) as (read, write, _):
                     async with ClientSession(read, write) as session:

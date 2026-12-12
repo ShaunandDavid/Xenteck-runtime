@@ -1,7 +1,7 @@
 """Exercise a fixed Bash PTY protocol; never accept commands or project files."""
 import argparse
 import asyncio
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 import errno
 import json
 import os
@@ -14,6 +14,8 @@ import tempfile
 import tty
 from uuid import uuid4
 
+from . import governed_surface
+from .governance import GovernanceHeld
 from .execution_receipt import _private_dir, _read, _write, socket_identity
 from .project_tests import ProjectTests
 from .pty_evidence import LifecycleEvidence, read_evidence
@@ -182,8 +184,9 @@ async def _ready(fd, writing=False):
 
 
 class _Terminal:
-    def __init__(self, fd):
+    def __init__(self, fd, fence=None):
         self.fd = fd
+        self.fence = fence
         self.pending = bytearray()
         self.received = 0
 
@@ -229,7 +232,9 @@ class _Terminal:
         while data:
             await _ready(self.fd, writing=True)
             try:
-                data = data[os.write(self.fd, data):]
+                with self.fence.local_action() if self.fence is not None else nullcontext():
+                    count = os.write(self.fd, data)
+                data = data[count:]
             except BlockingIOError:
                 continue
 
@@ -294,13 +299,15 @@ async def _background_exchange(terminal, scenario, nonce, challenge):
             "child_reaped": True, "pty_exit_code": shell_code}
 
 
-async def _attached(base, identity, scenario, observe=None, *, prefix=""):
+async def _attached(base, identity, scenario, observe=None, *, prefix="", fence=None):
     first, second = (prefix + uuid4().hex[:10].upper() for _ in range(2))
     master, slave = pty.openpty()
     proc = None
     try:
         tty.setraw(slave)
         os.set_blocking(master, False)
+        if fence is not None:
+            fence.check()
         proc = await asyncio.create_subprocess_exec(*base, "start", "--attach", "--interactive", identity,
                                                     env={}, stdin=slave, stdout=slave, stderr=slave)
         os.close(slave)
@@ -308,9 +315,9 @@ async def _attached(base, identity, scenario, observe=None, *, prefix=""):
         if scenario in _BACKGROUND_CASES:
             while second == first:
                 second = uuid4().hex[:10].upper()
-            summary = await _background_exchange(_Terminal(master), scenario, first, second)
+            summary = await _background_exchange(_Terminal(master, fence), scenario, first, second)
         else:
-            summary = await _exchange(_Terminal(master), scenario, first, second, observe)
+            summary = await _exchange(_Terminal(master, fence), scenario, first, second, observe)
         if scenario != "deadline":
             await proc.wait()
         return summary
@@ -423,7 +430,7 @@ class _Pair:
 
 
 async def _rehearse(base, socket, endpoint, image, image_id, scenario, observation_dir=None, evidence=None,
-                    *, pair=None, slot="", handoff=None, announce=None):
+                    *, pair=None, slot="", handoff=None, announce=None, fence=None):
     name = "xenteck-pty-" + uuid4().hex
     identity = None
     container_verified = False
@@ -461,6 +468,9 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
 
     try:
         async with asyncio.timeout(WINDOW + 12 if handoff is not None else 12):
+            if fence is not None:
+                fence.check()
+                fence.dispatched = True
             code, out = await call(*_create([], name, image, background=background))
             if code or not re.fullmatch(rb"[0-9a-f]{64}", out.strip()):
                 raise SandboxUnavailable("Docker refused the pinned PTY container")
@@ -480,7 +490,7 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
                 raise SandboxUnavailable("local Docker socket changed before PTY attach")
             callback = overlap if pair is not None else pause if handoff is not None else (
                 observe if observation_dir is not None else None)
-            summary = await _attached(base, identity, scenario, callback, prefix=slot)
+            summary = await _attached(base, identity, scenario, callback, prefix=slot, fence=fence)
             if scenario != "deadline":
                 code, raw = await call("inspect", "--type=container", identity)
                 if code:
@@ -499,18 +509,22 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     finally:
         try:
             async with asyncio.timeout(5):
-                if pair is not None or handoff is not None:
+                if fence is not None or pair is not None or handoff is not None:
                     if container_verified:
                         await call("rm", "--force", identity)
                 elif identity or not background:
                     await call("rm", "--force", identity or name)
                 subjects = [f"name=^/{name}$"]
-                if (background and identity) or ((pair is not None or handoff is not None) and container_verified):
+                if identity and (fence is not None or background or pair is not None or handoff is not None):
                     subjects.append(f"id={identity}")
                 for subject in subjects:
                     code, remaining = await call("ps", "--all", "--quiet", "--filter", subject)
                     if code or remaining.strip():
                         raise SandboxUnavailable("could not verify disposable PTY container removal")
+                if fence is not None and container_verified:
+                    if socket_identity(socket) != endpoint:
+                        raise SandboxUnavailable("local Docker socket changed during PTY cleanup")
+                    fence.local_cleanup_confirmed()
         except TimeoutError:
             raise SandboxUnavailable("could not verify disposable PTY container removal before deadline") from None
     if observation_dir is not None:
@@ -524,12 +538,12 @@ async def _rehearse(base, socket, endpoint, image, image_id, scenario, observati
     return result
 
 
-async def _qualify_pair(base, socket, endpoint, image, image_id):
+async def _qualify_pair(base, socket, endpoint, image, image_id, *, rehearse=_rehearse):
     pair = _Pair()
     slots = {"A": "two_turns", "B": "invalid"}
     # Let each member finish its own verified cleanup, even when the peer fails.
     results = await asyncio.gather(*(
-        _rehearse(base, socket, endpoint, image, image_id, case, pair=pair, slot=slot)
+        rehearse(base, socket, endpoint, image, image_id, case, pair=pair, slot=slot)
         for slot, case in slots.items()), return_exceptions=True)
     if any(isinstance(result, BaseException) for result in results) or not pair.ready.is_set():
         raise SandboxUnavailable("paired PTY overlap, outcomes or cleanup could not be verified")
@@ -538,7 +552,21 @@ async def _qualify_pair(base, socket, endpoint, image, image_id):
 
 
 async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False, evidence_directory=None,
-                  background_jobs=False, paired_sessions=False, handoff_directory=None, announce=None):
+                  background_jobs=False, paired_sessions=False, handoff_directory=None, announce=None,
+                  governance_config=None, generation=None):
+    gate = governed_surface.selected_gate(governance_config)
+    if gate is not None:
+        if type(generation) is not int or not 0 <= generation < 2**62:
+            raise GovernanceHeld("an enrolled PTY requires its reviewed governance generation")
+        gate.admit(generation)
+    elif generation is not None:
+        raise GovernanceHeld("a generation requires enrolled governance")
+
+    async def rehearse(*args, **kwargs):
+        async def member(fence):
+            return await _rehearse(*args, **kwargs, fence=fence)
+        return await governed_surface.run(gate, "terminal", member, generation=generation, explicit_dispatch=True)
+
     if not re.fullmatch(_IMAGE, image) or not Path(executable).is_absolute() or not Path(socket).is_absolute():
         raise ValueError("use a locally preloaded digest-pinned Python image and absolute Docker paths")
     if handoff_directory is not None and (observe_lifecycle or evidence_directory is not None
@@ -566,25 +594,26 @@ async def qualify(image, executable, socket=_SOCKET, *, observe_lifecycle=False,
             raise SandboxUnavailable("approved Python image is not available locally")
         if handoff_directory is not None:
             handoff = Continuation(handoff_directory)
-            outcome = await _rehearse(base, socket, endpoint, image, image_id, "two_turns",
+            outcome = await rehearse(base, socket, endpoint, image, image_id, "two_turns",
                                       handoff=handoff, announce=announce)
             return {"status": "isolated_bash_pty_handoff_fixture", "operator_shell_enabled": False, **outcome}
         if paired_sessions:
-            return await _qualify_pair(base, socket, endpoint, image, image_id)
+            return await _qualify_pair(base, socket, endpoint, image, image_id, rehearse=rehearse)
         cases = {}
         for scenario in (_BACKGROUND_CASES if background_jobs else _CASES):
             if observe_lifecycle and scenario == "two_turns":
                 with tempfile.TemporaryDirectory(prefix="xenteck-pty-binding-") as private:
                     evidence = LifecycleEvidence(evidence_directory) if evidence_directory is not None else None
-                    cases[scenario] = await _rehearse(base, socket, endpoint, image, image_id, scenario, Path(private), evidence)
+                    cases[scenario] = await rehearse(base, socket, endpoint, image, image_id, scenario, Path(private), evidence)
             else:
-                cases[scenario] = await _rehearse(base, socket, endpoint, image, image_id, scenario)
+                cases[scenario] = await rehearse(base, socket, endpoint, image, image_id, scenario)
     status = "isolated_bash_background_fixture" if background_jobs else "isolated_bash_pty_fixture"
     return {"status": status, "cases": cases, "operator_shell_enabled": False}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    governed_surface.add_options(parser, epoch=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--image")
     mode.add_argument("--observe-session", help="Read private known fixture status with no process control")
@@ -618,8 +647,12 @@ def main(argv=None):
         return 0
     if args.continue_turn:
         try:
-            result = submit(args.continue_turn, args.expect)
-        except (OSError, ValueError, RecursionError):
+            gate = governed_surface.selected_gate(args.governance_config)
+            if (gate is not None) != (args.governance_generation is not None):
+                raise GovernanceHeld("enrolled PTY continuation requires its reviewed generation")
+            with gate.admission(args.governance_generation) if gate is not None else nullcontext():
+                result = submit(args.continue_turn, args.expect)
+        except (GovernanceHeld, OSError, ValueError, RecursionError):
             parser.exit(2, "Invalid, unavailable, or already submitted private continuation.\n")
         print(json.dumps(result, sort_keys=True))
         return 0
@@ -629,10 +662,11 @@ def main(argv=None):
     try:
         result = ({"observed": asyncio.run(observe_session(args.observe_session, docker))}
                   if args.observe_session else asyncio.run(qualify(args.image, docker, observe_lifecycle=args.observe_lifecycle,
+                                       governance_config=args.governance_config, generation=args.governance_generation,
                                        evidence_directory=args.evidence_directory, background_jobs=args.background_jobs,
                                        paired_sessions=args.paired_sessions, handoff_directory=args.handoff_directory,
                                        announce=lambda record: print(json.dumps(record, sort_keys=True), flush=True))))
-    except (SandboxUnavailable, OSError, TimeoutError, ValueError, RecursionError) as exc:
+    except (GovernanceHeld, SandboxUnavailable, OSError, TimeoutError, ValueError, RecursionError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result, sort_keys=True))
     return 0

@@ -7,6 +7,7 @@ import re
 
 from mcp.types import PaginatedRequestParams
 
+from .governed_surface import check_connector, connector_operation
 from .document_capture import _private, _read_at, _stable_root, _unchanged
 from .local_paths import _path, _root
 from .openapi_connector import _read_json
@@ -79,11 +80,14 @@ def input_contract(name, schema):
     return {"fields": fields, "additional_properties": additional}, sha256(encoded).hexdigest()
 
 
+@connector_operation
 async def select_listed_tool(session, name):
     """Return one exact advertisement only after a complete bounded listing."""
+    check_connector()
     await session.initialize()
     found, cursor, seen = None, None, set()
     for _ in range(_PAGES):
+        check_connector()
         page = (await session.list_tools() if cursor is None else
                 await session.list_tools(params=PaginatedRequestParams(cursor=cursor)))
         if len(page.tools) > _PAGE_ROWS or len(page.model_dump_json().encode("utf-8")) > _PAGE_BYTES:

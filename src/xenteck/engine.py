@@ -11,6 +11,7 @@ from .agent_context import (
     PROFILE as AGENT_PROFILE, payload_for as agent_payload,
 )
 from .context_window import compact, turns as saved_turns
+from .governed_surface import Fence, connector_scope
 from .governance import GovernanceHeld, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
 from .models import ProviderLimit, ScriptedProvider, ToolCall, checked_event
@@ -147,17 +148,25 @@ class Engine:
 
     async def _handle(self, task_id, call, spec, worker):
         effect = self.governance.begin("tool", generation=worker.generation) if worker is not None else None
+        async def invoke():
+            if effect is None:
+                return await spec.handler(**call.arguments)
+            with connector_scope(Fence(self.governance, effect)):
+                return await spec.handler(**call.arguments)
+
         known = False
         caller = CALLER.set((task_id, worker.generation if worker is not None else None))
         try:
             async with asyncio.timeout(spec.timeout):
-                result = await self._cancellable(task_id, lambda: spec.handler(**call.arguments), worker)
+                result = await self._cancellable(task_id, invoke, worker)
             known = True
             return result
         finally:
             CALLER.reset(caller)
             if effect is not None:
-                self.governance.finish(effect, effect=True, outcome_known=known)
+                status = self.governance.finish(effect, effect=True, outcome_known=known)
+                if known and status == "unverified":
+                    raise GovernanceHeld("tool crossed the hold boundary")
 
     def _change(self, row, *, target=None, records=(), **kwargs):
         notices=self.extensions.records(target) if self.extensions and target is not None else []

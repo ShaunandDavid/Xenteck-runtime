@@ -1013,6 +1013,7 @@ jobs:
             -s tests -p test_governed_surfaces.py -v | tee "$scratch/governed-surfaces.log"
           grep -Fqx 'Independent local control read retained notices during hold and accepted only signed clearance' "$scratch/governed-surfaces.log"
           grep -Fqx 'Native governed Bash stopped, and an independent Docker client verified the exact container was absent' "$scratch/governed-surfaces.log"
+          grep -Fqx 'Interactive Bash hold interrupted the attached owner and an independent Docker client verified removal' "$scratch/governed-surfaces.log"
       - name: Reopen and verify the agent-driven two-file repair
         timeout-minutes: 5
         run: |

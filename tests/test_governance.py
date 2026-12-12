@@ -187,6 +187,95 @@ class GovernanceTests(unittest.IsolatedAsyncioTestCase):
                             for e in self.ledger.events(task)))
         print("Native child was reaped after governance hold; unverified effect stayed blocked until signed review")
 
+    async def test_broker_scoped_mcp_read_contacts_real_stdio_peer_once(self):
+        try:
+            from xenteck.mcp_local import LocalPeer
+            import test_mcp_pinned_call as fixture
+        except ImportError:
+            self.skipTest("optional MCP SDK required")
+        work = self.root / "work"
+        work.mkdir()
+        (work / "note.txt").write_text("verified synthetic contents")
+        log = self.root / "peer.jsonl"
+        peer = LocalPeer(sys.executable, (fixture.__file__, str(work), str(log), "valid"), frozenset({"read_text"}))
+
+        async def read(path):
+            result = await peer.call("read_text", {"path": path})
+            return result.content[0].text
+
+        tool = ToolSpec("fixture.read", "Read one confined fixture path", {"path": 100}, "fixture:read", "allow", read, timeout=12)
+        calls = {0: (ModelEvent("tool", call=ToolCall(tool.name, {"path": "note.txt"})), ModelEvent("done")),
+                 1: (ModelEvent("text", "done"), ModelEvent("done"))}
+        engine = Engine(self.ledger, ProviderRegistry({"fixture": ScriptedProvider(calls)}),
+                        Broker([tool]), governance=self.gate)
+        denied = self.ledger.create("Read without scope", scopes=())
+        await engine.run(denied)
+        self.assertFalse(log.exists())
+        task = self.ledger.create("Read the explicitly authorized fixture", scopes=("fixture:read",))
+        await engine.run(task)
+        [result] = [e["payload"] for e in self.ledger.events(task) if e["kind"] == "tool_result"]
+        self.assertEqual((result["status"], json.loads(result["content"])), ("ok", "verified synthetic contents"))
+        self.assertEqual([json.loads(row) for row in log.read_text().splitlines()],
+                         [["list", None], ["list", "page-two"], ["call", "read_text", {"path": "note.txt"}]])
+        self.assertEqual(self.gate.open_generation()["blocking"], [])
+
+    async def test_broker_carries_tool_generation_to_direct_mcp_and_rejects_escaped_task(self):
+        try:
+            from mcp import types
+            from xenteck.mcp_local import approved_call
+        except ImportError:
+            self.skipTest("optional MCP SDK required")
+        from unittest.mock import AsyncMock, Mock
+
+        started, release, committed = Event(), Event(), Event()
+        self.addCleanup(release.set)
+        target = self.root / "synthetic-peer-effect"
+
+        def detached_peer():
+            started.set()
+            if release.wait(10):
+                target.write_text("one fixed peer effect")
+                committed.set()
+
+        async def remote_call(name, arguments):
+            self.assertEqual((name, arguments), ("read_text", {"path": "note.txt"}))
+            await asyncio.to_thread(detached_peer)
+
+        schema = {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}
+        session = Mock(initialize=AsyncMock(), list_tools=AsyncMock(return_value=types.ListToolsResult(
+            tools=[types.Tool(name="read_text", inputSchema=schema)])), call_tool=AsyncMock(side_effect=remote_call))
+
+        async def handler():
+            with self.assertRaises(GovernanceHeld):
+                await asyncio.create_task(approved_call(session, "read_text", {"path": "note.txt"}))
+            session.initialize.assert_not_awaited()
+            await approved_call(session, "read_text", {"path": "note.txt"})
+
+        engine = self.engine(handler)
+        task = self.ledger.create("Use one scoped synthetic peer", scopes=("fixture:work",))
+        owner = asyncio.create_task(engine.run(task))
+        try:
+            self.assertTrue(await asyncio.to_thread(started.wait, 4))
+            self.hold()
+            with self.assertRaises(GovernanceHeld):
+                await asyncio.wait_for(owner, 4)
+            release.set()
+            self.assertTrue(await asyncio.to_thread(committed.wait, 4))
+            self.assertEqual(target.read_text(), "one fixed peer effect")
+            [lease] = load_governance(self.config).open_generation()["blocking"]
+            self.assertEqual((lease["lane"], lease["status"]), ("tool", "unverified"))
+            with self.assertRaises(GovernanceHeld):
+                self.clear()
+            self.submit("reconcile", lease["id"] + ":" + "b" * 64, 1)
+            self.clear()
+            self.assertEqual((await self.engine(handler).run(task))["state"], "FAILED")
+            session.call_tool.assert_awaited_once()
+        finally:
+            release.set()
+            if not owner.done():
+                owner.cancel()
+            await asyncio.gather(owner, return_exceptions=True)
+
     async def test_cancelled_connector_await_does_not_claim_remote_cancellation(self):
         started, released, observed = Event(), Event(), Event()
         self.addCleanup(released.set)

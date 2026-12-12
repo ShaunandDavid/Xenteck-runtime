@@ -16,6 +16,8 @@ from mcp.shared.exceptions import McpError
 from mcp.types import PaginatedRequestParams, TextContent, TextResourceContents
 from pydantic import AnyUrl
 
+from .governed_surface import check_connector, connector_handler, connector_operation, peer_enrollment_field, peer_operation
+from .governance import GovernanceHeld
 from .profiles import read_json
 from .mcp_tool_review import enrollment, inspect_tool, private_registry
 
@@ -60,7 +62,7 @@ def _catalog_map(value):
     return value
 
 
-def register(server, workspace, catalog_path):
+def register(server, workspace, catalog_path, *, gate=None):
     """Enable only the exact approved catalog items; absent config registers nothing."""
     if catalog_path is None:
         return
@@ -80,10 +82,11 @@ def register(server, workspace, catalog_path):
     def resource_reader(path):
         async def read():
             try:
+                check_connector()
                 return _bounded(await workspace.read(path))
             except (OSError, ValueError):
                 raise ValueError("enrolled reference is unavailable") from None
-        return read
+        return connector_handler(gate, read)
 
     def prompt_reader(path, parameters):
         async def render(**arguments):
@@ -91,13 +94,14 @@ def register(server, workspace, catalog_path):
             if set(arguments) != set(parameters):
                 raise ValueError("template argument names must match the catalog")
             try:
+                check_connector()
                 template = Template(_bounded(await workspace.read(path)))
                 if not template.is_valid() or set(template.get_identifiers()) != set(parameters):
                     raise ValueError("template no longer matches its declared parameters")
                 return _bounded(_LABEL + template.substitute(arguments))
             except (OSError, ValueError, KeyError):
                 raise ValueError("enrolled template is unavailable") from None
-        return render
+        return connector_handler(gate, render)
 
     for name, path in resources.items():
         validate_path(path)
@@ -151,6 +155,7 @@ async def _discover(fetch, enrolled, identifiers):
     found, seen = set(), set()
     params = None
     for _ in range(_MAX_DISCOVERY_PAGES):
+        check_connector()
         page = await fetch(params=params) if params is not None else await fetch()
         _protocol_bound(page)
         found.update(enrolled.intersection(identifiers(page)))
@@ -167,8 +172,10 @@ async def _discover(fetch, enrolled, identifiers):
     raise ValueError("peer reference discovery exceeded its page limit")
 
 
+@connector_operation
 async def reference_request(session, policy, operation, name=None, arguments=None):
     validate_request(policy, operation, name, arguments)
+    check_connector()
     await session.initialize()
     if operation == "discover":
         resource_uris = {_URI + name: name for name in policy.resources}
@@ -181,6 +188,7 @@ async def reference_request(session, policy, operation, name=None, arguments=Non
         return {"resources": resources, "prompts": prompts}
     if operation == "read":
         uri = _URI + name
+        check_connector()
         result = await session.read_resource(AnyUrl(uri))
         _protocol_bound(result)
         if (len(result.contents) != 1 or not isinstance(result.contents[0], TextResourceContents)
@@ -188,6 +196,7 @@ async def reference_request(session, policy, operation, name=None, arguments=Non
             raise ValueError("peer did not return the enrolled plain-text reference")
         text = _bounded(result.contents[0].text)
         return {"source": uri, "text": text, "untrusted": True}
+    check_connector()
     result = await session.get_prompt(name, arguments)
     _protocol_bound(result)
     if (len(result.messages) != 1 or result.messages[0].role != "user"
@@ -202,6 +211,7 @@ class LocalReferences:
     argv: tuple[str, ...]
     policy: ReferencePolicy
     tool_pins: tuple = ()
+    _enrollment: tuple | None = peer_enrollment_field()
 
     def __post_init__(self):
         if (not isinstance(self.executable, str) or not Path(self.executable).is_absolute()
@@ -220,10 +230,12 @@ class LocalReferences:
         validate_request(self.policy, operation, name, arguments)
         return await self._request(lambda session: reference_request(session, self.policy, operation, name, arguments))
 
+    @peer_operation
     async def _request(self, run, **stdio_options):
         params = StdioServerParameters(command=self.executable, args=list(self.argv))
         error, result = None, None
         async with asyncio.timeout(10):
+            check_connector()
             async with stdio_client(params, **stdio_options) as (read, write):
                 async with ClientSession(read, write) as session:
                     try:
@@ -276,7 +288,7 @@ def main(argv=None):
         else:
             values = json.loads(args.arguments) if args.operation == "prompt" else None
             result = asyncio.run(peer.request(args.operation, getattr(args, "name", None), values))
-    except (McpError, OSError, ValueError, TimeoutError, ExceptionGroup):
+    except (GovernanceHeld, McpError, OSError, ValueError, TimeoutError, ExceptionGroup):
         if review:
             cli.exit(2, "Tool contract review refused: check the private enrollment, peer listing and input schema pin.\n")
         cli.exit(2, "Reference request was denied or unavailable.\n")
