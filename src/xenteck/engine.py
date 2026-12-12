@@ -92,14 +92,16 @@ class Engine:
                     async with asyncio.timeout(self.wall_seconds):
                         return await self._loop(task_id, lease)
                 finally:
+                    confirmed = False
                     try:
                         # Background work (shell jobs) stops before the worker's lease ends, so a
-                        # finished lease never leaves an effect of this task still running.
-                        for release in self.releases:
-                            await release(task_id)
+                        # finished lease never leaves an effect of this task still running. A
+                        # release that returns False, or does not return, could not confirm that.
+                        results = [await release(task_id) for release in self.releases]
+                        confirmed = all(result is not False for result in results)
                     finally:
                         if lease is not None:
-                            self.governance.finish(lease)
+                            self.governance.finish(lease, effect=not confirmed, outcome_known=confirmed)
             except TaskCancelled:
                 return self.ledger.get(task_id)
             except GovernanceHeld:
@@ -164,12 +166,13 @@ class Engine:
         except (GovernanceHeld, TaskCancelled, TimeoutError, asyncio.CancelledError):
             # Interrupted from outside: what the tool had already started is not established.
             raise
-        except Exception:
+        except Exception as exc:
             # The handler reported its own failure and returned control; nothing was
             # interrupted. Settling it as unknown would leave a blocking lease for every
             # ordinary tool error and exhaust governed capacity with no hold in effect.
             # A hold that committed during the call still makes finish() return unverified.
-            known = True
+            # A handler that could not confirm its own cleanup says so (outcome_unknown).
+            known = not getattr(exc, "outcome_unknown", False)
             raise
         finally:
             CALLER.reset(caller)

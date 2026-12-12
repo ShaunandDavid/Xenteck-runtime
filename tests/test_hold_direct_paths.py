@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import socket
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -38,9 +39,29 @@ from xenteck.engine import Engine
 from xenteck.governance import ControlCommand, GovernanceHeld, HoldCoordinator
 from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
-from xenteck.policy import Broker, ToolSpec
+from xenteck.policy import OPEN_SEAT, Broker, ToolSpec
+from xenteck.shell_tool import SCOPE as SHELL_SCOPE, ShellTool
+from xenteck.workspace import Workspace
 
 LINUX = sys.platform == "linux"
+SHELL_IMAGE = "fixture/shell@sha256:" + "a" * 64
+
+# A stand-in Docker client: "run" becomes a real local Bash process in the workspace, every
+# call is logged, and while the marker file exists the daemon still lists the container.
+FAKE_DOCKER = '''#!{python}
+import json, os, sys
+args = sys.argv[1:]
+while args and (args[0] == "--config" or args[0].startswith("--host=")):
+    args = args[2:] if args[0] == "--config" else args[1:]
+with open({log!r}, "a") as log:
+    log.write(json.dumps(args) + "\\n")
+if args[0] == "ps" and "--quiet" in args and os.path.exists({stuck!r}):
+    sys.stdout.write("f" * 64 + "\\n")
+if args[0] == "run":
+    mount = next(a for a in args if a.startswith("type=bind,src=") and ",dst=/workspace," in a)
+    os.chdir(mount.split(",")[1][len("src="):])
+    os.execv("/bin/bash", ["/bin/bash", "-c", args[-1]])
+'''
 
 # A real MCP stdio server. It logs every start, listing and call with its own PID.
 PEER = r'''
@@ -469,6 +490,90 @@ class EngineAndSurfaceSettlement(Enrolled):
                 use()
         self.assertIsNone(governed_surface._connector.get())
         self.assertEqual(self.blocking(), [])
+
+
+@unittest.skipUnless(LINUX and os.getuid() != 0, "the seat shell refuses to run as root")
+class SeatShellUnderHold(Enrolled):
+    def setUp(self):
+        super().setUp()
+        self.work = self.root / "work"
+        self.work.mkdir()
+        self.ws = Workspace(self.work)
+        self.docker_log, self.stuck = self.root / "docker.log", self.root / "container-still-listed"
+        self.docker = self.root / "docker"
+        self.docker.write_text(FAKE_DOCKER.format(python=sys.executable, log=str(self.docker_log),
+                                                  stuck=str(self.stuck)))
+        self.docker.chmod(0o755)
+        self.sock = self.root / "docker.sock"
+        server = socket.socket(socket.AF_UNIX)
+        server.bind(str(self.sock))
+        self.addCleanup(server.close)
+
+    def seat(self, provider):
+        shell = ShellTool(self.ws, SHELL_IMAGE, docker=str(self.docker), socket=str(self.sock))
+        engine = Engine(Ledger(self.root / "seat.sqlite"), ProviderRegistry({"fixture": provider}),
+                        Broker([*self.ws.specs(), shell.spec(), *shell.job_specs()]),
+                        workspace=self.ws.identity(), governance=self.gate)
+        engine.releases.append(shell.release)
+        task = engine.ledger.create("build it", scopes=("files:read", "files:write", OPEN_SEAT, SHELL_SCOPE),
+                                    workspace=self.ws.identity(), profile="fixture")
+        return shell, engine, task
+
+    def removals(self):
+        calls = [json.loads(line) for line in self.docker_log.read_text().splitlines()]
+        return [args[-1] for args in calls if args[:2] == ["rm", "--force"]]
+
+    async def held_job(self):
+        """An open seat starts a background job and keeps thinking; then a hold arrives."""
+        class Slow:
+            async def generate(self, messages, tools, settings):
+                if settings.prior_turns == 0:
+                    yield ModelEvent("tool", call=ToolCall("shell.start", {"command": "sleep 2; echo late > late.txt"}))
+                else:
+                    await asyncio.sleep(30)
+                yield ModelEvent("done")
+
+        shell, engine, task = self.seat(Slow())
+        running = asyncio.create_task(engine.run(task))
+        await self.until(lambda: shell.jobs, 10, "the background job to start")
+        await asyncio.sleep(0.3)
+        return shell, running
+
+    async def test_hold_stops_a_running_background_job_before_the_task_lease_settles(self):
+        shell, running = await self.held_job()
+        trigger = await asyncio.to_thread(self.submit, "trigger", "threshold_reached", 0)
+        self.assertEqual(trigger.returncode, 0, trigger.stderr)
+        with self.assertRaises(GovernanceHeld):
+            await asyncio.wait_for(running, 15)
+        self.assertEqual(shell.jobs, {})
+        self.assertEqual(len(self.removals()), 1)
+        self.assertEqual(self.blocking(), [])  # removal was confirmed, so nothing waits for review
+        await asyncio.sleep(2.5)
+        self.assertFalse((self.work / "late.txt").exists())  # the job's process really ended
+        self.reconcile_and_clear([])
+        print("Hold stopped a running background shell job before the task lease settled")
+
+    async def test_unconfirmed_job_removal_keeps_the_task_lease_unverified_under_hold(self):
+        shell, running = await self.held_job()
+        self.stuck.touch()  # from now on the daemon keeps listing the container
+        trigger = await asyncio.to_thread(self.submit, "trigger", "threshold_reached", 0)
+        self.assertEqual(trigger.returncode, 0, trigger.stderr)
+        with self.assertRaises(GovernanceHeld):
+            await asyncio.wait_for(running, 15)
+        leases = self.blocking()
+        self.assertEqual([(lease["lane"], lease["status"]) for lease in leases], [("worker", "unverified")])
+        self.reconcile_and_clear(leases)
+        print("An unconfirmed shell container removal kept the task lease unverified until signed review")
+
+    async def test_unconfirmed_removal_after_a_foreground_command_is_not_settled_as_a_plain_failure(self):
+        calls = {0: (ModelEvent("tool", call=ToolCall("shell.run", {"command": "echo hi"})), ModelEvent("done")),
+                 1: (ModelEvent("text", "finished"), ModelEvent("done"))}
+        shell, engine, task = self.seat(ScriptedProvider(calls))
+        self.stuck.touch()
+        self.assertEqual((await engine.run(task))["state"], "COMPLETE")
+        [result] = [event["payload"] for event in engine.ledger.events(task) if event["kind"] == "tool_result"]
+        self.assertEqual((result["status"], result["code"]), ("error", "ShellUnconfirmed"))
+        self.assertEqual([(lease["lane"], lease["status"]) for lease in self.blocking()], [("tool", "unverified")])
 
 
 @unittest.skipUnless(LINUX, "requires Linux process identity")

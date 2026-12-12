@@ -66,6 +66,15 @@ class ShellUnavailable(RuntimeError):
     """The operator's container backend could not run the command; the model cannot fix this."""
 
 
+class ShellUnconfirmed(ShellUnavailable):
+    """Docker did not confirm that a shell container was removed, so it may still be running.
+
+    The engine reads outcome_unknown: under an enrolled hold coordinator the lease of the tool
+    call, or of the task that owned a background job, stays unverified until signed review."""
+
+    outcome_unknown = True
+
+
 class ShellTool:
     def __init__(self, workspace, image, *, docker, socket="/var/run/docker.sock", seconds=DEFAULT_SECONDS,
                  output_bytes=OUTPUT_BYTES, uid=None, gid=None):
@@ -149,11 +158,14 @@ class ShellTool:
         return proc.returncode, out
 
     async def _remove(self, config, name):
-        await self._docker(config, "rm", "--force", name)
-        code, remaining = await self._docker(config, "ps", "--all", "--quiet", "--no-trunc",
-                                             "--filter", "name=^/" + name + "$")
+        try:
+            await self._docker(config, "rm", "--force", name)
+            code, remaining = await self._docker(config, "ps", "--all", "--quiet", "--no-trunc",
+                                                 "--filter", "name=^/" + name + "$")
+        except (ShellUnavailable, OSError):
+            raise ShellUnconfirmed("could not confirm the shell container was removed") from None
         if code or remaining.strip():
-            raise ShellUnavailable("could not confirm the shell container was removed")
+            raise ShellUnconfirmed("could not confirm the shell container was removed")
 
     async def sweep(self, config):
         """Remove shell containers whose owning runtime process has died, such as a killed worker.
@@ -319,14 +331,20 @@ class ShellTool:
         return {"job": job} | found.report()
 
     async def release(self, task_id):
-        """Stop every job a task started; the engine calls this when the task's run ends."""
-        mine = [job for job in self.jobs.values() if job.owner == task_id and not job.task.done()]
+        """Stop every job a task started; the engine calls this when the task's run ends.
+
+        Returns False when the removal of any of the task's job containers was not
+        confirmed, including a job that had already ended that way. The engine then leaves
+        the task's lease unverified instead of reporting that its work stopped."""
+        owned = [job for job in self.jobs.values() if job.owner == task_id]
+        mine = [job for job in owned if not job.task.done()]
         for job in mine:
             job.stopped = True
             job.task.cancel()
         await asyncio.gather(*(job.task for job in mine), return_exceptions=True)
         for identity in [key for key, job in self.jobs.items() if job.owner == task_id]:
             del self.jobs[identity]
+        return not any(job.unconfirmed() for job in owned)
 
 
 class Capture:
@@ -359,6 +377,10 @@ class Job:
     def __init__(self, owner, command, fresh):
         self.owner, self.command, self.fresh = owner, command, fresh
         self.task, self.stopped = None, False
+
+    def unconfirmed(self):
+        return (self.task.done() and not self.task.cancelled()
+                and isinstance(self.task.exception(), ShellUnconfirmed))
 
     def report(self):
         result = {"running": not self.task.done(), "stopped": self.stopped}
