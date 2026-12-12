@@ -92,25 +92,35 @@ class _Layout:
         if self.kind(parts) != "regular":
             raise ValueError("select a bounded regular Python file")
         if parts not in self.files:
-            expected = self.probes[parts][1]
-            with _parent(self.fd, parts[:-1]) as parent:
-                flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-                with os.fdopen(os.open(parts[-1], flags, dir_fd=parent), "rb") as stream:
-                    opened = os.fstat(stream.fileno())
-                    if _file_stamp(opened) != expected:
-                        raise ValueError("Python layout changed during inspection")
-                    if self.byte_limit is not None and opened.st_size + self.bytes_read > self.byte_limit:
-                        raise ValueError("Python dependency walk exceeds the aggregate byte budget")
-                    data = stream.read(_MAX_SOURCE + 1)
-                    if len(data) != opened.st_size or _file_stamp(os.fstat(stream.fileno())) != expected:
-                        raise ValueError("Python layout changed during inspection")
+            limit = _MAX_SOURCE if self.byte_limit is None else self.byte_limit - self.bytes_read
+            data = self._read_file(parts, limit)
             self.files[parts] = data
             self.bytes_read += len(data)
         return self.files[parts]
 
+    def _read_file(self, parts, limit):
+        expected = self.probes[parts][1]
+        with _parent(self.fd, parts[:-1]) as parent:
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            with os.fdopen(os.open(parts[-1], flags, dir_fd=parent), "rb") as stream:
+                opened = os.fstat(stream.fileno())
+                if _file_stamp(opened) != expected:
+                    raise ValueError("Python layout changed during inspection")
+                if opened.st_size > limit:
+                    raise ValueError("Python dependency walk exceeds the aggregate byte budget")
+                data = stream.read(_MAX_SOURCE + 1)
+                if len(data) != opened.st_size or _file_stamp(os.fstat(stream.fileno())) != expected:
+                    raise ValueError("Python layout changed during inspection")
+        return data
+
     def unchanged(self):
         if any(self._stat(parts) != stamp for parts, stamp in self.probes.items()):
             raise ValueError("Python layout changed during inspection")
+
+        # A same-length overwrite can share both timestamps on a coarse clock.
+        for parts, original in self.files.items():
+            if self._read_file(parts, len(original)) != original:
+                raise ValueError("Python source changed during inspection")
 
     def candidate(self, parts, kind):
         raw = self.read(parts)

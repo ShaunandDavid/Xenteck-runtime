@@ -19,11 +19,6 @@ _SITE_LIMIT = 256
 _REVIEW = "bounded_static_local_python_impact_v1"
 
 
-def _directory_stamp(layout, parts):
-    with _parent(layout.fd, parts) as fd:
-        return _file_stamp(os.fstat(fd))
-
-
 def _inventory(layout, scan):
     pending = [scan]
     snapshots, files = {}, []
@@ -167,9 +162,11 @@ def review_impact(workspace, path, import_root, scan, expected_sha256, depth, *,
         # Confirm the target parses even if it is not in the selected scan.
         _tree(raw)
         if picked is None:
-            seen, directories, omissions = _inventory(layout, scan_parts)
+            inventory = _inventory(layout, scan_parts)
+            seen, _, ignored = inventory
+            omissions = ignored.copy()
         else:
-            seen, directories, omissions = picked, {}, Counter()
+            seen, omissions = picked, Counter()
             for candidate, expected in picked.items():
                 # Validate the complete exact selection before graph construction.
                 if not hmac.compare_digest(sha256(layout.read(candidate)).hexdigest(), expected):
@@ -207,7 +204,7 @@ def review_impact(workspace, path, import_root, scan, expected_sha256, depth, *,
             if sites > _SITE_LIMIT:
                 raise ValueError("Python impact scan exceeds the exact import site budget")
             edges.extend(_site_rows(rows, name, digest, omissions))
-        if any(_directory_stamp(layout, directory) != stamp for directory, stamp in directories.items()):
+        if picked is None and _inventory(layout, scan_parts) != inventory:
             raise ValueError("Python impact inventory changed during inspection")
         result = {"target": path, "source_sha256": expected_sha256, "import_root": import_root,
                   "scan": scan, "depth": depth, "resolution": _REVIEW, "inspected_files": len(sources),
