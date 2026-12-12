@@ -82,6 +82,13 @@ jobs:
           grep -Eq '^Ran 11 tests' "$scratch/seat-mcp.log"
           grep -Fqx 'OK' "$scratch/seat-mcp.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hold_direct_paths.py -v 2>&1 | tee "$scratch/direct-paths.log"
+          grep -Fqx 'Hold ended a real MCP stdio peer process; its sent request stayed unverified until signed review' "$scratch/direct-paths.log"
+          grep -Fqx 'Killed runner of a direct MCP call stayed blocking across the hold; recovery and signed review cleared it' "$scratch/direct-paths.log"
+          grep -Fqx 'Four terminal owners raced one hold; no write landed after the hold committed' "$scratch/direct-paths.log"
+          grep -Eq '^Ran 13 tests' "$scratch/direct-paths.log"
+          grep -Fqx 'OK' "$scratch/direct-paths.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_checkpoints.py -v 2>&1 | tee "$scratch/checkpoints.log"
           grep -Fqx 'A checkpoint rewound the visible workspace exactly and left hidden and special files alone' "$scratch/checkpoints.log"
           grep -Fqx 'The seat saved a checkpoint, broke the workspace, and restored its checkpoint' "$scratch/checkpoints.log"
