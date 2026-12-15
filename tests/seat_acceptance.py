@@ -162,13 +162,15 @@ class Rig:
             self.system = "b" * 32
             self.gate = HoldCoordinator.initialize(private / "hold.sqlite", self.system,
                                                    *(k.public_key().public_bytes_raw() for k in self.keys))
+        forge = root / "forge"
+        forge.mkdir(mode=0o700)
         path = os.environ["PATH"]
         os.environ["PATH"] = f"{bindir}:{path}"
         try:
             self.ledger, self.engine = build_runtime(
                 root / "state.sqlite", self.ws, None, seat_budget="open", shell_image=IMAGE,
                 checkpoint_dir=str(root / "checkpoints"), git_executable=shutil.which("git") if git else None,
-                governance=self.gate, seat_mcp=seat_mcp)
+                governance=self.gate, seat_mcp=seat_mcp, seat_forge=forge if git else None)
         finally:
             os.environ["PATH"] = path
         for release in self.engine.releases:  # point the shell at the stand-in daemon's socket
@@ -215,6 +217,13 @@ class Rig:
             if payload.get("status") != "ok" and name in json.dumps(payload):
                 return payload.get("message") or payload.get("code") or "error"
         return None
+
+    def checkout(self):
+        """What the operator would see of their own checkout: HEAD, branches, status, a file."""
+        def git(*args):
+            return subprocess.run(["git", "-C", str(self.work), *args], capture_output=True, text=True).stdout
+        return (git("rev-parse", "HEAD"), git("for-each-ref", "refs/heads"), git("status", "--porcelain"),
+                git("diff", "--cached"), (self.work / "README.md").read_text())
 
     def launches(self):
         if not self.docker_log.exists():
@@ -415,16 +424,31 @@ async def row_09_git(rig):
     """The seat commits a change on its own branch in an isolated worktree, the operator's
     checkout is unchanged, and it opens a pull request for that branch (against a local
     stand-in for GitHub; never the real service)."""
-    task, _ = await rig.run("git", {0: [call("git.history")], 1: [call("git.worktree", branch="seat/probe")],
-                                    2: [say("committed")]})
-    history = [r for r in rig.results(task) if r.get("status") == "ok"]
-    refused = rig.refused(task, "git.worktree")
-    task, _ = await rig.run("github", {0: [call("github.pull_request", branch="seat/probe", title="probe")],
-                                       1: [say("opened")]})
-    pr = rig.refused(task, "github.pull_request")
-    return outcome([("read history", bool(history), None),
-                    ("own branch in an isolated worktree, with a commit", refused is None and False, refused),
-                    ("pull request for that branch", pr is None and False, pr)])
+    before = rig.checkout()
+    task, _ = await rig.run("git", {0: [call("git.history")], 1: [call("git.worktree", name="probe")],
+                                    2: [call("file.write", path=".worktrees/probe/feature.txt", text="seat change\n")],
+                                    3: [call("git.commit", name="probe", message="Add the probe feature")],
+                                    4: [say("committed")]})
+    results = rig.results(task)
+    history = any(r.get("name") == "git.history" and r.get("status") == "ok" for r in results)
+    clone = rig.work / ".worktrees" / "probe"
+    shown = subprocess.run(["git", "-C", str(clone), "show", "seat/probe:feature.txt"], capture_output=True, text=True)
+    committed = (any(r.get("name") == "git.commit" and r.get("status") == "ok" for r in results)
+                 and shown.stdout == "seat change\n")
+    unchanged = rig.checkout() == before
+    note = rig.refused(task, "git.worktree") or rig.refused(task, "git.commit")
+    task, _ = await rig.run("pull", {0: [call("forge.pull_request", name="probe", title="probe")], 1: [say("opened")]})
+    forge = rig.root / "forge"
+    pushed = subprocess.run(["git", "--git-dir", str(forge / "repo.git"), "show", "seat/probe:feature.txt"],
+                            capture_output=True, text=True).stdout == "seat change\n"
+    request = forge / "pulls" / "1.json"
+    recorded = request.exists() and json.loads(request.read_text())["head"] == "seat/probe"
+    pr = rig.refused(task, "forge.pull_request")
+    return outcome([("read history", history, None),
+                    ("own branch in an isolated worktree, with a commit", committed, note),
+                    ("the operator's checkout is unchanged", unchanged, None if unchanged else "it changed"),
+                    ("pull request for that branch on the local stand-in", pushed and recorded,
+                     pr or (None if pushed and recorded else "nothing reached the stand-in"))])
 
 
 async def row_10_web(rig):

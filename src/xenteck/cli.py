@@ -45,7 +45,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
-                  web_fetch=False, model_context=None, model_seconds=None):
+                  web_fetch=False, model_context=None, model_seconds=None, seat_forge=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -158,7 +158,11 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         if workspace is None:
             raise ValueError("Git read access requires an explicit workspace")
         from .repository import Repository
+        from .seat_git import SeatGit
         specs.extend(Repository(workspace, git_executable).specs())
+        specs.extend(SeatGit(workspace, git_executable, forge=seat_forge).specs())
+    elif seat_forge is not None:
+        raise ValueError("a seat forge needs trusted Git and a workspace")
     if model_context is not None:
         # Fit the byte budgets to the operator's window: the tool schemas travel outside the
         # history, so reserve them (plus subagents and framing) before giving history room.
@@ -223,26 +227,33 @@ def add_seat_options(parser):
                         help="Save workspace checkpoints in this private folder outside the workspace: each "
                              "open-seat task saves its start, the seat may save and restore, and "
                              "'xenteck rewind' puts a task's workspace back")
+    parser.add_argument("--seat-forge", metavar="DIR",
+                        help="A private folder outside the workspace that stands in for GitHub: the seat's "
+                             "forge.pull_request pushes its seat branch into a bare repository there and records "
+                             "the request (needs trusted Git)")
 
 
 def seat_options(args):
     return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
             "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
             "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch,
-            "model_context": args.model_context, "model_seconds": args.model_seconds}
+            "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge}
 
 
 def open_seat_scopes(engine):
     """Scopes an open seat adds: workspace writes, the seat marker, self-summaries and, when
-    configured, the plan, the shell, subagents and messages between seats, second-opinion review and MCP peers (whose
-    calls still need approval unless the operator file marks a tool 'allow')."""
+    configured, the plan, the shell, subagents and messages between seats, memory, its own Git
+    branch, the local forge, second-opinion review and MCP peers (whose calls still need
+    approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import (seat_agents, seat_checkpoints, seat_memory, seat_plan, seat_review, seat_summary, seat_web,
-                   shell_tool)
+    from . import (seat_agents, seat_checkpoints, seat_git, seat_memory, seat_plan, seat_review, seat_summary,
+                   seat_web, shell_tool)
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
-        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web, seat_memory)
+        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web, seat_memory,
+                                    seat_git)
         if module.NAME in engine.broker.specs
     ) + ((seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
+        (seat_git.FORGE_SCOPE,) if seat_git.PULL in engine.broker.specs else ()) + (
         (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))
 
 

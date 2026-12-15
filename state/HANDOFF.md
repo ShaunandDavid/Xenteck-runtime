@@ -1160,3 +1160,14 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The operator reads and removes them with the existing commands, scope
   `seat`, in the same workspace: `recall seat`, `memory-list seat`,
   `memory-export seat`, `forget seat <id>` (checked in cli.py, not run).
+
+## Row 9: seat Git and local forge (2026-12-15, Opus 5.5 attended chat)
+
+- Not a linked worktree on purpose: AGENTS.md forbids adding linked
+  worktrees to the source project, and the read tools refuse `commondir`.
+  The clone is standalone under `.worktrees/` and excluded via
+  `.git/info/exclude`.
+- Local clone and push need `GIT_ALLOW_PROTOCOL=file` and
+  `protocol.file.allow=always`; only those two commands get them.
+- `--no-tags` was dropped from the clone: it writes `remote.origin.tagOpt`,
+  which the config allowlist refuses.
