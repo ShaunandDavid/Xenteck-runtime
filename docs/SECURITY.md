@@ -1558,3 +1558,23 @@ granted only with an open seat. A workspace keeps at most 500 seat notes of
 up to 4,000 characters. A note written by one task can steer a later task's
 model the same way a file in the workspace can; it cannot widen what the
 later task is allowed to do.
+
+### Seat Git and the local forge (2026-12-15)
+
+`git.worktree` clones the workspace repository into `.worktrees/<name>`
+inside the workspace, a standalone clone and not a linked worktree, so the
+operator's repository gains only one line in `.git/info/exclude`. `git.commit`
+commits in that clone as the fixed identity "XenTeck seat".
+`forge.pull_request` exists only when the operator passes `--seat-forge`, a
+private folder outside the workspace; it pushes the seat branch and its base
+into a bare repository there without forcing and records the request as a
+file. Nothing contacts GitHub or any other host.
+
+The seat's shell mounts the workspace read-write, so it can change the
+clone's `.git`. Host Git therefore runs with no system or global config,
+hooks off, fsmonitor off, no credential helper, every transport refused
+except local files for the clone and the forge push, and before each command
+the clone's own configuration must pass the same allowlist as the read tools
+(no filters, includes, hooks paths or external object stores); a `.git`
+that is not a real directory, a clone moved off its seat branch, or a
+`.worktrees` that is a link is refused. Commit messages travel on stdin.

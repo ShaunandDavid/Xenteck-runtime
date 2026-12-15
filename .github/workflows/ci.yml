@@ -64,6 +64,12 @@ jobs:
           grep -Fqx 'Seat notes stayed in their own workspace and operator notes were never shown to the seat' "$scratch/memory.log"
           grep -Eq '^Ran 6 tests' "$scratch/memory.log"
           grep -Fqx 'OK' "$scratch/memory.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_git.py -v 2>&1 | tee "$scratch/seat-git.log"
+          grep -Fqx "The seat committed on its own branch in an isolated clone and the operator's checkout was unchanged" "$scratch/seat-git.log"
+          grep -Fqx "A pull request reached only the operator's local forge and a diverged branch was never forced" "$scratch/seat-git.log"
+          grep -Eq '^Ran 6 tests' "$scratch/seat-git.log"
+          grep -Fqx 'OK' "$scratch/seat-git.log"
           grep -Fqx 'OK' "$scratch/plan.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_agents.py -v 2>&1 | tee "$scratch/agents.log"

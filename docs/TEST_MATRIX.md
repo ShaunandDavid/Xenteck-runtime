@@ -2345,3 +2345,13 @@ Found while building it:
 | Ranking by matching words then newest; bounds; forget; 500-note limit | Fixture-tested |
 | Without `seat:memory` the tools are refused | Fixture-tested |
 | Scoreboard: 8 of 16 PASS (rows 1, 3, 4, 5, 6, 7, 12, 14) | Fixture-tested |
+
+## Row 9: seat Git and the local forge (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| The seat clones, edits and commits on `seat/<name>`; operator HEAD, branches, status, index and files unchanged; no linked worktree records | Fixture-tested (real Git) |
+| Pull request pushes base and seat branch into the forge's bare repository and records it; a diverged branch is not forced | Fixture-tested (real Git) |
+| Tampered clone refused: fsmonitor, filter, include, `.git` file to the operator repo, branch switched, `.worktrees` link | Fixture-tested (real Git) |
+| Names, messages, empty commits, forge placement and privacy checked | Fixture-tested |
+| Scoreboard: 9 of 16 PASS (rows 1, 3, 4, 5, 6, 7, 9, 12, 14) | Fixture-tested |
