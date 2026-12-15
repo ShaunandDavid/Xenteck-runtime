@@ -58,6 +58,12 @@ jobs:
             -s tests -p test_seat_plan.py -v 2>&1 | tee "$scratch/plan.log"
           grep -Fqx "The seat's saved plan stayed in view after its older turns were dropped" "$scratch/plan.log"
           grep -Eq '^Ran 5 tests' "$scratch/plan.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_memory.py -v 2>&1 | tee "$scratch/memory.log"
+          grep -Fqx 'A note one seat task saved was found by a later task in the same workspace' "$scratch/memory.log"
+          grep -Fqx 'Seat notes stayed in their own workspace and operator notes were never shown to the seat' "$scratch/memory.log"
+          grep -Eq '^Ran 6 tests' "$scratch/memory.log"
+          grep -Fqx 'OK' "$scratch/memory.log"
           grep -Fqx 'OK' "$scratch/plan.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_agents.py -v 2>&1 | tee "$scratch/agents.log"

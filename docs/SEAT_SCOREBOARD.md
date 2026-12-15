@@ -8,7 +8,7 @@ worked by the seat itself through the real engine with a scripted model. The pas
 line of every row is the docstring of its probe in `tests/seat_acceptance.py`. A row
 is done only at PASS. These rows measure the harness, not any model.
 
-**7 of 16 rows pass.**
+**8 of 16 rows pass.**
 
 | # | Capability | Result | What held and what did not |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ is done only at PASS. These rows measure the harness, not any model.
 | 9 | Git, GitHub and isolated worktrees | PARTIAL | read history: yes; own branch in an isolated worktree, with a commit: no (the seat has no git.worktree tool; engine: not granted by policy); pull request for that branch: no (the seat has no github.pull_request tool; engine: not granted by policy) |
 | 10 | Internet research and controlled browser operation | FAIL | web search by the seat: no (the seat has no web.search tool; engine: not granted by policy); controlled browser: no (no browser tool) |
 | 11 | MCP, extensible tools, skills and connectors | PARTIAL | MCP peer tool: yes; skills: no (the seat has no skill.list tool; engine: not granted by policy) |
-| 12 | Persistent memory and context management | FAIL | note saved by one task and recalled by the next: no (the seat has no memory.save tool; engine: not granted by policy) |
+| 12 | Persistent memory and context management | PASS | note saved by one task and recalled by the next: yes |
 | 13 | Subagents, agent-to-agent collaboration and durable workflows | PARTIAL | both answers returned: yes; children work at the same time: no (children ran one after another); one seat sends another a message: no (the seat has no agent.message tool; engine: not granted by policy) |
 | 14 | Human-in-the-loop intervention | PASS | hold while the model thinks stops it, nothing runs while held: yes; that task resumes after signed clearance: yes; hold while a tool runs stops it, nothing runs while held: yes; that task resumes after signed review and clearance: yes |
 | 15 | Local and remote operation | PARTIAL | task driven through the web API: yes; reachable from another host, authenticated and encrypted: no (binds 127.0.0.1 only and serves no TLS; an SSH tunnel is the documented way) |

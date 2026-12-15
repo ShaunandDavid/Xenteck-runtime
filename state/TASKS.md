@@ -1398,3 +1398,10 @@ no Docker inside the distro so Docker cases skip):
 - Scoreboard: 7 of 16 PASS.
 - Open: resume before the review still fails the task instead of waiting;
   a real model in this drill (laptop, attended).
+
+## Row 12: seat memory (2026-12-15, Opus 5.5 attended chat)
+
+- Done on `opus/row12-memory`: `memory.save`, `memory.search`,
+  `memory.forget` for the open seat (`seat_memory.py`). Scoreboard 8 of 16.
+- Open: notes are found by words, not meaning (no embeddings); no operator
+  view of seat notes beyond the existing memory inventory and export.

@@ -1150,3 +1150,13 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   COMPLETE with `unknown` and still check the call was not replayed.
 - The ruling is in docs/DECISIONS.md and Opie Brain
   (`runtime_row14_resume_ruling_20261215`). To reverse it, revert the commit.
+
+## Row 12: seat memory (2026-12-15, Opus 5.5 attended chat)
+
+- `seat_memory.SeatMemory` wraps `State` with the fixed scope `seat` and the
+  workspace identity; `build_runtime` adds its three tools whenever a
+  workspace is bound, and `open_seat_scopes` grants `seat:memory`.
+- `State.count` is new (used for the 500-note limit).
+- The operator reads and removes them with the existing commands, scope
+  `seat`, in the same workspace: `recall seat`, `memory-list seat`,
+  `memory-export seat`, `forget seat <id>` (checked in cli.py, not run).

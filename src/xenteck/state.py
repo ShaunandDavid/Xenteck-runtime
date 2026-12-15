@@ -77,6 +77,13 @@ class State:
                      AND instr(lower(content), lower(?))>0 ORDER BY created DESC, id LIMIT ?""",
                 (self.workspace_key(workspace), scope, self.clock(), term, limit))]
 
+    def count(self, scope, *, workspace=""):
+        self.validate_scope(scope)
+        with closing(self.ledger.connect()) as db:
+            return db.execute("""SELECT count(*) AS n FROM memory WHERE workspace=? AND scope=?
+                                 AND (expires IS NULL OR expires>?)""",
+                              (self.workspace_key(workspace), scope, self.clock())).fetchone()["n"]
+
     def inventory(self, scope, *, workspace="", after="", limit=50):
         self.validate_scope(scope)
         if not 1 <= limit <= 100 or (after and not re.fullmatch(r"[0-9a-f]{32}", after)):

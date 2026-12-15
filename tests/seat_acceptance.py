@@ -455,9 +455,15 @@ async def row_12_memory(rig):
     """The seat saves a note in one task and recalls it in a later task in the same
     workspace, without the operator carrying it over. (Context compaction inside one task
     exists and has its own tests; it is not counted here.)"""
-    task, _ = await rig.run("memory", {0: [call("memory.save", key="probe", text="remember me")], 1: [say("saved")]})
+    task, _ = await rig.run("memory-save", {0: [call("memory.save", text="the probe service listens on port 8123")],
+                                            1: [say("saved")]})
     refused = rig.refused(task, "memory.save")
-    return outcome([("note saved by one task and recalled by the next", refused is None and False, refused)])
+    later, row = await rig.run("memory-recall", {0: [call("memory.search", query="probe port")], 1: [say("recalled")]})
+    recalled = row["state"] == "COMPLETE" and any(
+        r.get("name") == "memory.search" and r.get("status") == "ok" and "8123" in text_of(r)
+        for r in rig.results(later))
+    note = refused or rig.refused(later, "memory.search") or (None if recalled else "the later task did not get it back")
+    return outcome([("note saved by one task and recalled by the next", refused is None and recalled, note)])
 
 
 async def row_13_subagents(rig):
