@@ -1567,3 +1567,18 @@ no Docker inside the distro so Docker cases skip):
   49624673811) took about 15 s longer than a green run between row 10's
   search and row 15, which points to the second; the next failure's note
   will say. The 15-second allowance is unchanged until that note confirms it.
+
+## "CI pending" labels checked against hosted CI (2026-12-15, Opus 5.5 hourly run)
+
+- Done (docs only): the 14 "CI pending" labels in `docs/TEST_MATRIX.md`,
+  `docs/CAPABILITY_MATRIX.md` and `docs/GOVERNANCE_HOLD.md` checked against
+  the log of push 49631682471 on d8c07a7. Five were already followed by their
+  exact runs. The other nine named tests ran there, not skipped; each now
+  says so (follow-up paragraphs in TEST_MATRIX, Integration-tested in the
+  other two). Summary table at the end of TEST_MATRIX.
+- Not checked: whether those tests passed on the commits that first added
+  them.
+- For the record: that run's test job spent 16 minutes in "Verify offline
+  speech with real FFmpeg and Flite" because apt fetched ffmpeg's 66 MB from
+  the Azure mirror at roughly 60-70 KB/s; it did not hang and the step passed.
+  No step timeout added: it would turn a slow pass into a failure.

@@ -1354,3 +1354,17 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   `startup_failure` names an exit, a signal or a silent `STARTUP_SECONDS`
   wait; known stderr markers still come first and stderr stays private.
   Control: `test_a_browser_that_hangs_or_exits_while_starting_says_which`.
+
+## Checking a status label against hosted CI (2026-12-15, Opus 5.5 hourly run)
+
+- The full suite (`unittest discover -s tests -v`) runs every module, but
+  socket-gated modules skip there and run only in their own pinned step with
+  the gate set (for example `XENTECK_OLLAMA_SOCKET_TEST=1` for
+  `test_ollama_transport.py`). Read a module's outcome from the whole job
+  log, not only the full-suite step.
+- Textual and MCP tests interleave log output with the unittest lines, so
+  the `ok` can land several lines after the test name. Count the outcome
+  that appears between one test name and the next.
+- `TEST_MATRIX.md` is a log: when later CI settles an old "pending" entry,
+  add a follow-up paragraph with the same bold title right after it rather
+  than rewriting the old one.
