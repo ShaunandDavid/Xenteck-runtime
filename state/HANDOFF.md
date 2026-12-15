@@ -1378,3 +1378,17 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   lines are still right.
 - GitHub refuses `rerun-failed-jobs` from this integration (HTTP 403), so a
   red run on a commit stays red; a new real commit is the only fresh run.
+
+## Measuring the signed hold submit under load (2026-12-15, Opus 5.5 hourly run)
+
+- Method, to repeat it: in a scratch folder, enroll a store as `Enrolled.enroll`
+  in `tests/test_hold_direct_paths.py` does, start four copies of its `WRITER`
+  under the strace wrapper above with `start_new_session=True`, wait until at
+  least two are writing, write a signed trigger envelope as
+  `Enrolled.envelope` does (reading the generation may itself need a retry),
+  then run `python -m xenteck.cli governance-control --config ... submit ...`
+  once, under the same wrapper, and read its exit code.
+- Kill each writer's process group, not the Popen: SIGKILL to strace detaches
+  its tracee and the writer keeps running on the deleted folder.
+- At 80 ms delay the writers fence each other until one is left; measure there
+  with one live writer.

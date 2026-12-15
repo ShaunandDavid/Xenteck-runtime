@@ -1607,3 +1607,25 @@ no Docker inside the distro so Docker cases skip):
   disk a hold submit can fail with "store unavailable" and must be retried.
   Lengthening the timeout or changing the journal mode is a change to the
   hold store; left for Shaun or the attended chat.
+
+## Signed hold submit under the same slow-disk load, measured (2026-12-15, Opus 5.5 hourly run)
+
+- Measured (scratch harness, not a committed test): an enrolled store, the
+  race test's `WRITER` script unchanged as four governed writers, fsync and
+  fdatasync delayed by strace injection, and ONE real
+  `xenteck governance-control submit` of a signed trigger per trial, counted
+  from its exit code. Non-root user, umask 022, Python 3.12, live head c1c6474.
+- Result: 49 of 49 first-try submits accepted, none refused. 25 ms delay:
+  7 of 7 after all four writers had written (three or four still live at
+  the submit) with the CLI not delayed, then 15 of 15 with two to four
+  writers live and the CLI delayed too (about 0.26 s per submit). 40 ms: 15 of 15 with one to three writers live (about 0.36 s).
+  80 ms: 9 of 9 with one writer live (about 0.47 s); two writers never kept
+  writing at 80 ms in 15 tries. No delay: 3 of 3.
+- Same runs reproduced the writers' own fencing: at 25 ms with all four
+  required, 13 of 20 trials had a writer exit with 1 or 3 and the four never
+  all wrote within 30 s.
+- So the earlier note that a hold submit "can fail ... and must be retried"
+  stays possible by the code (one try, 0.25 s wait, no retry) but was not
+  observed under the load that fences writers. Not tested: a real slow disk,
+  more than four writers, other governed surfaces, other machines. The lock
+  wait and the CLI's lack of retry are unchanged and still Shaun's decision.
