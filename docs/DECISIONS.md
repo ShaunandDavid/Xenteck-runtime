@@ -1608,3 +1608,18 @@ Same direction as the open seat. Three changes, each with the default path uncha
   cleared over work nobody reviewed) and raising the limit of 64 (it only
   delays the stop). `clear` still needs a hold; no key gained authority.
 
+
+### Resume a task after signed review of its interrupted call (2026-12-15)
+
+- **Ruling.** Shaun, 2026-12-15 8:00 AM Eastern, "Yes yes yes lol", to:
+  "when you sign the review of a stuck call, the task continues and the
+  model is told that call may or may not have happened".
+- **Choice.** Name the tool lease in the task ledger in the same change as
+  the start, and release only on `human_reconciled` for that lease. Taking
+  the lease before recording the start also removes a window where a hold
+  left a call started with no lease at all.
+- **Rejected.** Releasing on clearance alone (a clearance is not a review of
+  this call); re-running the call (its first run may have taken effect);
+  treating a known-outcome lease with a lost result as released (nobody
+  reviewed it); waiting instead of failing when resume comes before the
+  review (left for its own decision).

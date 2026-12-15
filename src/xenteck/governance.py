@@ -282,6 +282,18 @@ class HoldCoordinator:
             db.execute("UPDATE lease SET status=? WHERE id=?", (status, lease.lease))
             return status
 
+    def settlement(self, lease):
+        """Read one lease's recorded status, or None if this store never issued it.
+
+        An observation of the record only: never evidence of what the lease's work did.
+        """
+        if type(lease) is not WorkLease or type(lease.lease) is not str or type(lease.generation) is not int:
+            raise ValueError("invalid execution lease")
+        with self._transaction() as db:
+            self._state(db)
+            row = db.execute("SELECT generation,status FROM lease WHERE id=?", (lease.lease,)).fetchone()
+            return None if row is None or row["generation"] != lease.generation else row["status"]
+
     def open_generation(self):
         with self._transaction() as db:
             row = self._state(db)

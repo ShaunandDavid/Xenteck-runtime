@@ -23,7 +23,7 @@ Native PostgreSQL recovery is operator-only and accepts only local connection se
 
 CLI reference memory is off by default and uses one operator-granted scope persisted per task. Excerpts stay in the model input as labelled untrusted data, not policy. The audit records IDs and turn numbers only; the model may still echo private inputs in its normal outputs. Deletion affects future retrieval and does not redact prior outputs. Only grant necessary content to an authorized local provider.
 
-The local worker accepts no network requests and cannot create or approve tasks. It claims only its configured workspace and profiles. A re-claimed job with an uncertain started tool operation fails closed for operator reconciliation. Planned Telegram and MCP brain review surfaces must authenticate a human actor and bind the approval to the exact operation; bot/agent text and memory are never approval.
+The local worker accepts no network requests and cannot create or approve tasks. It claims only its configured workspace and profiles. A re-claimed job with an uncertain started tool operation fails closed for operator reconciliation, unless a person signed the review of that call's own tool lease; then the call is recorded as outcome unknown, never run again, and the task continues (2026-12-15). Planned Telegram and MCP brain review surfaces must authenticate a human actor and bind the approval to the exact operation; bot/agent text and memory are never approval.
 
 The optional signed human-review broker defaults to no enrolled actor. It requires an independently authenticated human transport identity plus an operation-, digest- and channel-bound expiring signature. Only public verifier keys reside in the broker. Every accepted grant is short-lived and consumed once through the same approval ledger. Fixture integration does not establish production transport trust, enrolled identity or actual human presence; do not treat it as deployment approval or an absolute security guarantee.
 
@@ -1533,3 +1533,15 @@ GOVERNANCE_HOLD.md. What this does not give you:
   and `recover` can mark a dead runner's lease for that review. This adds no
   authority to any other key and does not let anything clear a hold.
 
+
+### Resume after signed review of an interrupted call (2026-12-15)
+
+Approved by Shaun on 2026-12-15. A started call with no result is released
+only by a signed human `reconcile` of the exact tool lease the task ledger
+names for it. Release records an `unknown` outcome, runs nothing again and
+synthesizes no completion; the model is told the effect is unknown and may
+act on that. This widens what one human signature does (it now lets that
+task continue), not what any key may sign. Anything that can write the task
+ledger could already change what the engine does next; the lease record
+gives it no new authority, because the hold store, not the ledger, decides
+whether that lease was reviewed.

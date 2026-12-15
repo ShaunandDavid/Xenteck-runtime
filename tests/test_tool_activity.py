@@ -44,6 +44,20 @@ class ToolProjection(unittest.TestCase):
         for excluded in ("PRIVATE", "COMPLETE", _OP, "not authorized"):
             self.assertNotIn(excluded, text)
 
+    def test_a_reviewed_unknown_outcome_is_labelled_and_the_lease_record_stays_out(self):
+        events = [
+            event(1, "tool_started", name="shell.run", operation=_OP),
+            event(2, "tool_lease", operation=_OP, lease="PRIVATE LEASE", generation=0),
+            event(3, "tool_result", name="shell.run", operation=_OP, status="unknown", reason="PRIVATE REASON"),
+            event(4, "tool_result", name="shell.run", operation=_OP, status="unknown", code="NotAReason"),
+        ]
+        self.assertEqual(observed_tool_activity(events), ([
+            (1, "shell.run", "Dispatch recorded"),
+            (3, "shell.run", "Outcome unknown: reviewed by a person"),
+        ], 1))
+        for excluded in ("PRIVATE", _OP):
+            self.assertNotIn(excluded, activity_text(events))
+
     def test_invalid_and_outside_window_records_are_not_rendered(self):
         events = [event(1, "tool_started", name="old.tool", operation=_OP)]
         events.extend(event(i, "state", to="RUNNING") for i in range(2, WINDOW))

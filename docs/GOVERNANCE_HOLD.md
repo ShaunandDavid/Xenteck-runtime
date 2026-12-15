@@ -304,3 +304,51 @@ open a connection and never reference governance), not by reading each file:
 some of these modules are also used inside governed paths. As commands they
 are operator tools: a governed agent must not be able to reach them, and a
 hold does not stop them.
+
+## Resuming a task after signed review of an interrupted call (2026-12-15)
+
+Before this change a hold that landed while a tool was running stopped
+everything correctly, but the task could never finish: on resume the engine
+found the call started with no result and failed the task ("unresolved tool
+operation; manual reconciliation required"). The person's signed review of
+the lease in the hold store never reached the task ledger.
+
+Ruling: put to Shaun on 2026-12-15 ("when you sign the review of a stuck
+call, the task continues and the model is told that call may or may not
+have happened"). His answer at 8:00 AM Eastern: "Yes yes yes lol".
+
+- **The ledger names the call's lease.** The engine takes the tool lease
+  before it records the start, and records a `tool_lease` event (operation,
+  lease, generation) in the same ledger change as `tool_started`. A hold that
+  lands before the lease is taken now leaves the call unstarted, so it is
+  refused as "execution grant predates governance" on resume instead of
+  being stuck.
+- **Only a signed review of that exact lease releases the call.** On resume,
+  a started call with no result continues only if the hold store records its
+  own lease as `human_reconciled`. The engine then records a `tool_result`
+  with status `unknown` and a fixed reason, never runs the call again, makes
+  up no completion notice, and lets the model go on. The model is told the
+  call was interrupted, a person reviewed it, and whether it took effect is
+  unknown.
+- **Everything else still fails closed, exactly as before.** No lease
+  record, no coordinator, a lease still running or `unverified`, a review of
+  a different lease, or a lease that settled with a known outcome whose
+  result was lost: the task fails with the same code. During a hold, resume
+  is refused before it reaches the call.
+- **Unchanged.** The coordinator's commands, keys and statuses; `clear`
+  still needs every blocking lease settled; a signature still means a person
+  reviewed the record, not that an effect was undone.
+
+| Path | Status |
+| --- | --- |
+| Hold mid-call; resume refused while held; signed review of that lease; clear; task completes with `unknown` and the call ran once | Fixture-tested |
+| Lost worker mid-call with no hold: unreviewed lease fails closed; a review of another call's lease releases only that call | Fixture-tested |
+| Call settled with a known outcome but its result lost: not released | Fixture-tested |
+| Killed broker process mid-tool: the ledger names the reviewed tool lease; resume completes with `unknown`, not replayed | Integration-tested (real SIGKILL, real control CLI) |
+| Real native child and direct MCP peer cases now complete with `unknown` after signed review | Fixture-tested |
+| Scoreboard row 14: hold while `shell.run` runs, signed review, clear, the same task resumes and finishes | Fixture-tested (stand-in Docker) |
+
+**Still open.** A resume before the person signs fails the task (as before)
+instead of waiting for the review; a waiting state would be kinder to a busy
+seat and needs its own decision. A real model has not yet been seated for
+this drill.

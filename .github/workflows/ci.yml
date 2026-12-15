@@ -24,6 +24,9 @@ jobs:
             -s tests -p test_governance.py -v | tee "$scratch/hold.log"
           grep -Fqx 'Separate governed CLI processes refused dispatch during a durable hold and refused omitted enrollment' "$scratch/hold.log"
           grep -Fqx 'Native child was reaped after governance hold; unverified effect stayed blocked until signed review' "$scratch/hold.log"
+          grep -Fqx "A hold mid-call stopped the task; after signed review of that call's own lease it resumed, the model was told the outcome is unknown, and the call never ran again" "$scratch/hold.log"
+          grep -Fqx 'Without a signed review of its own lease a started call still failed closed; a review of another call released only that call' "$scratch/hold.log"
+          grep -Fqx 'A call whose lease settled with a known outcome but lost its result was not released' "$scratch/hold.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_governance_recovery.py -v 2>&1 | tee "$scratch/recovery.log"
           grep -Fqx 'Killed governed runner stayed blocking across restart; recovery marked it unverified and only signed reconcile and clearance released the hold' "$scratch/recovery.log"

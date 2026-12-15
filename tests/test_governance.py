@@ -15,8 +15,9 @@ try:
 except ImportError:
     Ed25519PrivateKey = None
 
-from xenteck.engine import Engine
-from xenteck.governance import ControlCommand, GovernanceHeld, HoldCoordinator, load_governance
+from xenteck.context_window import turns as saved_turns
+from xenteck.engine import LEASE_EVENT, UNKNOWN_OUTCOME, Engine
+from xenteck.governance import ControlCommand, GovernanceHeld, HoldCoordinator, WorkLease, load_governance
 from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import Broker, ToolSpec
@@ -181,11 +182,102 @@ class GovernanceTests(unittest.IsolatedAsyncioTestCase):
             self.submit("reconcile", evidence, 0)
         self.submit("reconcile", evidence, 1)
         self.clear()
-        self.assertEqual((await engine.run(task))["state"], "FAILED")
+        # The signed review releases the task, not the call (ruling of 2026-12-15).
+        self.assertEqual((await engine.run(task))["state"], "COMPLETE")
         self.assertEqual(len(calls), 1)
-        self.assertTrue(any(e["payload"].get("code") == "unresolved tool operation; manual reconciliation required"
-                            for e in self.ledger.events(task)))
+        self.assertEqual([e["payload"]["status"] for e in self.ledger.events(task) if e["kind"] == "tool_result"],
+                         ["unknown"])
         print("Native child was reaped after governance hold; unverified effect stayed blocked until signed review")
+
+    async def _lost_mid_call(self, calls, *, hold=False):
+        """Start one long call, then stop it mid-call by a hold or by losing the worker."""
+        entered = asyncio.Event()
+
+        async def handler():
+            calls.append("ran")
+            entered.set()
+            await asyncio.sleep(60)
+
+        task = self.ledger.create("Run one long call", scopes=("fixture:work",))
+        running = asyncio.create_task(self.engine(handler).run(task))
+        await asyncio.wait_for(entered.wait(), 3)
+        if hold:
+            self.hold()
+            with self.assertRaises(GovernanceHeld):
+                await asyncio.wait_for(running, 4)
+        else:
+            running.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await running
+        [named] = [e["payload"] for e in self.ledger.events(task) if e["kind"] == LEASE_EVENT]
+        self.assertEqual(self.gate.settlement(WorkLease(named["generation"], named["lease"])), "unverified")
+        return task, named, handler
+
+    async def test_signed_review_of_the_calls_own_lease_resumes_the_task_with_an_unknown_outcome(self):
+        calls = []
+        task, named, handler = await self._lost_mid_call(calls, hold=True)
+        [blocking] = self.gate.open_generation()["blocking"]
+        self.assertEqual((blocking["id"], blocking["lane"]), (named["lease"], "tool"))
+        # Held and unreviewed: resuming is refused, without failing the task or running the call again.
+        with self.assertRaises(GovernanceHeld):
+            await self.engine(handler).run(task)
+        self.assertEqual(self.ledger.get(task)["state"], "RUNNING")
+        self.submit("reconcile", named["lease"] + ":" + "d" * 64, 1)
+        self.clear()
+        row = await self.engine(handler).run(task)
+        self.assertEqual((row["state"], calls), ("COMPLETE", ["ran"]))
+        events = self.ledger.events(task)
+        [result] = [e["payload"] for e in events if e["kind"] == "tool_result"]
+        self.assertEqual(result, {"name": "fixture.work", "operation": named["operation"], "status": "unknown",
+                                  "reason": UNKNOWN_OUTCOME})
+        self.assertFalse(any(e["kind"] == "failure" for e in events))
+        told = [message["content"] for turn in saved_turns(events) for message in turn if message["role"] == "tool"]
+        self.assertEqual([json.loads(content) for content in told],
+                         [{"name": "fixture.work", "status": "unknown", "reason": UNKNOWN_OUTCOME}])
+        self.assertEqual(self.gate.settlement(WorkLease(named["generation"], named["lease"])), "human_reconciled")
+        print("A hold mid-call stopped the task; after signed review of that call's own lease it resumed, "
+              "the model was told the outcome is unknown, and the call never ran again")
+
+    async def test_without_a_signed_review_of_its_own_lease_a_started_call_still_fails_closed(self):
+        calls = []
+        first, mine, handler = await self._lost_mid_call(calls)
+        second, other, _ = await self._lost_mid_call(calls)
+        # A review of another call's lease releases that call only.
+        self.submit("reconcile", other["lease"] + ":" + "e" * 64, 1)
+        row = await self.engine(handler).run(first)
+        self.assertEqual(row["state"], "FAILED")
+        self.assertIn({"code": "unresolved tool operation; manual reconciliation required"},
+                      [e["payload"] for e in self.ledger.events(first) if e["kind"] == "failure"])
+        self.assertEqual(self.gate.settlement(WorkLease(mine["generation"], mine["lease"])), "unverified")
+        self.assertEqual((await self.engine(handler).run(second))["state"], "COMPLETE")
+        self.assertEqual(calls, ["ran", "ran"])
+        print("Without a signed review of its own lease a started call still failed closed; "
+              "a review of another call released only that call")
+
+    async def test_a_call_that_settled_but_lost_its_result_is_not_released(self):
+        class Lost(BaseException):
+            pass
+
+        class Losing(Engine):
+            def _change(self, row, **kwargs):
+                if any(kind == "tool_result" for kind, _ in kwargs.get("records", ())):
+                    raise Lost()
+                return super()._change(row, **kwargs)
+
+        async def handler():
+            return "done"
+
+        task = self.ledger.create("Finish a call, then lose its result", scopes=("fixture:work",))
+        engine = self.engine(handler)
+        losing = Losing(engine.ledger, engine.providers, engine.broker, governance=self.gate)
+        with self.assertRaises(Lost):
+            await losing.run(task)
+        [named] = [e["payload"] for e in self.ledger.events(task) if e["kind"] == LEASE_EVENT]
+        self.assertEqual(self.gate.settlement(WorkLease(named["generation"], named["lease"])), "finished")
+        with self.assertRaises(GovernanceHeld):
+            self.submit("reconcile", named["lease"] + ":" + "f" * 64, 1)
+        self.assertEqual((await self.engine(handler).run(task))["state"], "FAILED")
+        print("A call whose lease settled with a known outcome but lost its result was not released")
 
     async def test_broker_scoped_mcp_read_contacts_real_stdio_peer_once(self):
         try:
@@ -268,7 +360,10 @@ class GovernanceTests(unittest.IsolatedAsyncioTestCase):
                 self.clear()
             self.submit("reconcile", lease["id"] + ":" + "b" * 64, 1)
             self.clear()
-            self.assertEqual((await self.engine(handler).run(task))["state"], "FAILED")
+            # Released by the signed review, with an unknown outcome; the peer is not called again.
+            self.assertEqual((await self.engine(handler).run(task))["state"], "COMPLETE")
+            self.assertEqual([e["payload"]["status"] for e in self.ledger.events(task) if e["kind"] == "tool_result"],
+                             ["unknown"])
             session.call_tool.assert_awaited_once()
         finally:
             release.set()

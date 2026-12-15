@@ -12,7 +12,7 @@ from .agent_context import (
 )
 from .context_window import compact, turns as saved_turns
 from .governed_surface import Fence, connector_scope
-from .governance import GovernanceHeld, bind_ledger
+from .governance import GovernanceHeld, WorkLease, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
 from .models import ProviderLimit, ScriptedProvider, ToolCall, checked_event
 from .policy import OPEN_SEAT, operation_hash
@@ -43,6 +43,12 @@ async def anext_await(stream):
 
 
 MAX_CALLS_PER_TURN = 16
+# Names the tool lease of a started call, in the same ledger change as its start.
+LEASE_EVENT = "tool_lease"
+# What the model is told in place of a result once a person has signed the review of an
+# interrupted call's own lease (Grandpa's ruling of 2026-12-15).
+UNKNOWN_OUTCOME = ("this call was interrupted before its result was recorded; a person reviewed it "
+                   "and released the task, but whether it took effect is unknown")
 
 
 class TaskCancelled(Exception):
@@ -148,8 +154,21 @@ class Engine:
         if lease is not None:
             self.governance.admit(lease.generation)
 
-    async def _handle(self, task_id, call, spec, worker):
-        effect = self.governance.begin("tool", generation=worker.generation) if worker is not None else None
+    def _released(self, record):
+        """True only when a person signed the review of this exact call's own tool lease.
+
+        Nothing else releases a started call with no result: no lease record, no hold
+        coordinator, a lease still running or unverified, or a lease that settled with a
+        known outcome whose result was lost. Those keep failing closed.
+        """
+        if self.governance is None or type(record) is not dict:
+            return False
+        lease, generation = record.get("lease"), record.get("generation")
+        if type(lease) is not str or type(generation) is not int:
+            return False
+        return self.governance.settlement(WorkLease(generation, lease)) == "human_reconciled"
+
+    async def _handle(self, task_id, call, spec, worker, effect):
         async def invoke():
             if effect is None:
                 return await spec.handler(**call.arguments)
@@ -418,6 +437,9 @@ class Engine:
                     queue.pop(0)
                 if event["kind"] == "tool_started" and queue:
                     queue[0] = queue[0] | {"started": True}
+                if (event["kind"] == LEASE_EVENT and queue
+                        and event["payload"].get("operation") == queue[0].get("operation")):
+                    queue[0] = queue[0] | {"lease": event["payload"]}
             pending = queue[0] if queue else None
             scopes = set(json.loads(row["scopes"]))
             if pending is not None and row["profile"] == AGENT_PROFILE:
@@ -426,7 +448,14 @@ class Engine:
                 return self._fail(row, "reviewed skill tasks cannot run tools")
             if pending is not None:
                 if pending.get("started"):
-                    return self._fail(row, "unresolved tool operation; manual reconciliation required")
+                    if not self._released(pending.get("lease")):
+                        return self._fail(row, "unresolved tool operation; manual reconciliation required")
+                    # The person's signature releases the task, not the call: it is never run
+                    # again, and no completion notice is made up for it.
+                    self._change(row, records=[("tool_result", {
+                        "name": pending["name"], "operation": pending["operation"], "status": "unknown",
+                        "reason": UNKNOWN_OUTCOME})])
+                    continue
                 call = ToolCall(pending["name"], pending["arguments"])
                 if lease is not None and pending.get("governance_generation") != lease.generation:
                     self._change(row, target="RUNNING" if state == "WAITING_APPROVAL" else None,
@@ -454,12 +483,26 @@ class Engine:
                     limits = self.providers.limits_for(row["profile"])
                 except ValueError:
                     return self._fail(row, "unknown model profile")
-                row = self._change(row, target="RUNNING" if state == "WAITING_APPROVAL" else None,
-                                    records=[("tool_started", {"name": call.name, "operation": operation}),
-                                             *self._tool_notices("before_tool", spec.name)],
-                                    consume=operation if decision.outcome == "ask" else None)
+                # The tool lease comes before the start is recorded, so a hold that lands
+                # first leaves the call unstarted instead of started with no lease to review.
+                effect = self.governance.begin("tool", generation=lease.generation) if lease is not None else None
+                started = [("tool_started", {"name": call.name, "operation": operation})]
+                if effect is not None:
+                    started.append((LEASE_EVENT, {"operation": operation, "lease": effect.lease,
+                                                  "generation": effect.generation}))
                 try:
-                    result = await self._handle(task_id, call, spec, lease)
+                    row = self._change(row, target="RUNNING" if state == "WAITING_APPROVAL" else None,
+                                        records=[*started, *self._tool_notices("before_tool", spec.name)],
+                                        consume=operation if decision.outcome == "ask" else None)
+                except BaseException:
+                    if effect is not None:
+                        try:
+                            self.governance.finish(effect)  # nothing started: a known outcome
+                        except GovernanceHeld:
+                            pass  # the lease stays blocking for recovery and review
+                    raise
+                try:
+                    result = await self._handle(task_id, call, spec, lease, effect)
                     serialized = json.dumps(result, allow_nan=False)
                     payload = {"name": call.name, "content": serialized[:limits.tool_result_bytes], "status": "ok"}
                     # json.dumps uses ASCII escapes; the slice is a byte bound.

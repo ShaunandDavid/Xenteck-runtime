@@ -34,6 +34,9 @@ def _label(kind, data):
         if (data.get("status") == "error" and keys == {"name", "operation", "status", "code"}
                 and isinstance(data["code"], str)):
             return name, "Result recorded: error"
+        # Recorded after a signed human review of an interrupted call; never a completion.
+        if data.get("status") == "unknown" and keys == {"name", "operation", "status", "reason"}:
+            return name, "Outcome unknown: reviewed by a person"
     return None
 
 

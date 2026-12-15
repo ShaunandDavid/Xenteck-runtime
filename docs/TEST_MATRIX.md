@@ -2324,3 +2324,14 @@ Found while building it:
   ("unresolved tool operation; manual reconciliation required"); signed
   review and clearance in the hold store do not reach the task ledger.
   Measured in row 14, not fixed.
+
+## Row 14: resume after signed review of an interrupted call (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| Hold mid-call, resume refused while held, signed review of that lease, task completes with `unknown`, call ran once, model told | Fixture-tested |
+| Unreviewed lease fails closed; another lease's review releases only its own call | Fixture-tested |
+| Known-outcome lease with a lost result is not released | Fixture-tested |
+| Killed broker mid-tool: ledger names the reviewed lease; resume completes, not replayed | Integration-tested (real processes) |
+| Terminal activity shows "Outcome unknown: reviewed by a person" and hides the lease record | Fixture-tested |
+| Scoreboard: 7 of 16 PASS (row 14 joins 1, 3, 4, 5, 6, 7) | Fixture-tested |

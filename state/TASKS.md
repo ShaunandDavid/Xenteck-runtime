@@ -1389,3 +1389,12 @@ no Docker inside the distro so Docker cases skip):
 - Rule for every row: change the probe only to name the builder's real tool
   or arguments, never to lower its pass line. Regenerate the scoreboard in
   the same commit. A PASS row must never go back.
+
+## Row 14: resume after signed review (2026-12-15, Opus 5.5 attended chat)
+
+- Done on `opus/row14-resume`: the engine names each call's tool lease in
+  the ledger and, after a signed human review of exactly that lease, records
+  the call as outcome unknown and continues. Approved by Shaun 2026-12-15.
+- Scoreboard: 7 of 16 PASS.
+- Open: resume before the review still fails the task instead of waiting;
+  a real model in this drill (laptop, attended).

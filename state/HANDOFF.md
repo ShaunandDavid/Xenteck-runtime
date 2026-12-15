@@ -1137,3 +1137,16 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   the interrupted call as "outcome unknown" and go on. That touches what
   the hold promises, so it stops for Shaun before it lands.
 - Shell containers now keep Python's cache in their own /tmp (0794c26).
+
+## Row 14: resume after signed review (2026-12-15, Opus 5.5 attended chat)
+
+- `Engine._loop` takes the tool lease before recording `tool_started` and
+  records `tool_lease` (operation, lease, generation) in the same change.
+  `Engine._released` asks `HoldCoordinator.settlement` for that exact lease;
+  only `human_reconciled` releases the call, as a `tool_result` with status
+  `unknown` and the fixed `UNKNOWN_OUTCOME` reason. Nothing else changed in
+  the coordinator.
+- Four older tests expected FAILED after signed review; they now expect
+  COMPLETE with `unknown` and still check the call was not replayed.
+- The ruling is in docs/DECISIONS.md and Opie Brain
+  (`runtime_row14_resume_ruling_20261215`). To reverse it, revert the commit.

@@ -650,3 +650,7 @@ or keep it after its dispatch ends, and select an MCP peer again after a
 clearance. A failure a handler reports by itself is a known outcome; work that
 was interrupted, or whose cleanup was not confirmed, is unknown: mark the
 error `outcome_unknown` and let its lease stay unverified.
+
+A started call with no result continues only after a signed human review of
+the exact tool lease the task ledger names for it. Record it as outcome
+unknown, never run it again and never synthesize a completion for it.

@@ -166,13 +166,21 @@ class OrphanedLeaseRecovery(unittest.TestCase):
         self.assertEqual(self.control("submit", self.envelope("reconcile", leases["worker"] + ":" + "f" * 64,
                                                                1)).returncode, 0)
         self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
-        engine = Engine(ledger, ProviderRegistry({"fixture": ScriptedProvider({})}), Broker([]),
+        # The ledger names the tool lease the person reviewed; with no tool spec here at all,
+        # resuming cannot run the call again (ruling of 2026-12-15).
+        from xenteck.engine import LEASE_EVENT
+        from xenteck.models import ModelEvent
+        self.assertEqual([event["payload"]["lease"] for event in ledger.events(task) if event["kind"] == LEASE_EVENT],
+                         [leases["tool"]])
+        engine = Engine(ledger, ProviderRegistry({"fixture": ScriptedProvider({
+            1: (ModelEvent("text", "Resumed after review."), ModelEvent("done"))})}), Broker([]),
                         governance=load_governance(self.config))
         import asyncio
         after = asyncio.run(engine.run(task, generation=2))
-        self.assertEqual(after["state"], "FAILED")
-        self.assertIn({"code": "unresolved tool operation; manual reconciliation required"},
-                      [event["payload"] for event in ledger.events(task) if event["kind"] == "failure"])
+        self.assertEqual(after["state"], "COMPLETE")
+        self.assertEqual([(event["kind"], event["payload"].get("status")) for event in ledger.events(task)
+                          if event["kind"] in {"tool_started", "tool_result", "failure"}],
+                         [("tool_started", None), ("tool_result", "unknown")])
         self.assertEqual(load_governance(self.config).open_generation()["blocking"], [])
         print("Killed broker worker mid-tool left worker and tool leases blocking; each needed its own "
               "signed reconcile and the interrupted tool was never replayed")
