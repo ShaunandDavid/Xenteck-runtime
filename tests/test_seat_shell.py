@@ -90,7 +90,8 @@ class Policy(Base):
         self.assertEqual(argv[-3:], [IMAGE, "-c", "make test"])
         self.assertNotIn("--rm", argv)
         for flag in (NETWORK, "--cap-drop=ALL", "--read-only", "--security-opt=no-new-privileges",
-                     "--pull=never", "--user=1234:2345", "--workdir=/workspace", "--label", LABEL + "=v1"):
+                     "--pull=never", "--user=1234:2345", "--workdir=/workspace", "--label", LABEL + "=v1",
+                     "--env=PYTHONPYCACHEPREFIX=/tmp/pycache"):
             self.assertIn(flag, argv)
         self.assertEqual(NETWORK, "--network=none")
         mounts = [argv[i + 1] for i, item in enumerate(argv) if item == "--mount"]

@@ -140,7 +140,10 @@ class ShellTool:
                 "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", "--memory=4g",
                 "--memory-swap=4g", "--cpus=2", f"--user={self.uid}:{self.gid}", "--read-only",
                 "--tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777", "--env=HOME=/tmp", "--env=TMPDIR=/tmp",
-                "--env=PATH=" + _PATH, "--env=LANG=C.UTF-8", "--workdir=/workspace", "--log-driver=none",
+                "--env=PATH=" + _PATH, "--env=LANG=C.UTF-8",
+                # Python's bytecode cache goes to this container's own /tmp, never the workspace:
+                # a same-size edit inside the same second would otherwise run the old cached code.
+                "--env=PYTHONPYCACHEPREFIX=/tmp/pycache", "--workdir=/workspace", "--log-driver=none",
                 "--entrypoint=/bin/bash", *self._mounts(), self.image, "-c", command]
 
     async def _docker(self, config, *args):
