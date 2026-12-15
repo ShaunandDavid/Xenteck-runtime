@@ -116,6 +116,9 @@ class _LocalResponse(http.client.HTTPResponse):
 
 
 class OllamaProvider:
+    PATH = "/api/chat"
+    SERVER = "Ollama"
+
     def __init__(self, model, port=11434, timeout=10, transport=None, context_tokens=None):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,127}", model):
             raise ValueError("operator must configure an installed model label")
@@ -137,12 +140,12 @@ class OllamaProvider:
         conn.auto_open = False
         conn.sock = connected
         try:
-            conn.request("POST", "/api/chat", body=body,
+            conn.request("POST", self.PATH, body=body,
                          headers={"Content-Type": "application/json", "Connection": "close",
                                   "Accept-Encoding": "identity"})
             with conn.getresponse() as response:
                 if response.status != 200:
-                    raise ValueError("local Ollama returned a non-200 response")
+                    raise ValueError(f"local {self.SERVER} returned a non-200 response")
                 transfer = response.headers.get_all("Transfer-Encoding") or []
                 lengths = response.headers.get_all("Content-Length") or []
                 encodings = response.headers.get_all("Content-Encoding") or []
@@ -157,10 +160,7 @@ class OllamaProvider:
                 raw = response.read(MAX_RESPONSE + 1)
                 if len(raw) > MAX_RESPONSE or (declared is not None and len(raw) != declared):
                     raise ValueError("incomplete or oversized local inference response")
-                lines = raw.split(b"\n", MAX_FRAMES)
-                if not lines[-1]:
-                    lines.pop()
-                return lines
+                return raw
         finally:
             conn.close()
 
@@ -218,7 +218,11 @@ class OllamaProvider:
             need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + options["num_predict"]
             if need > cap:
                 raise ProviderLimit(f"request needs about {need} tokens, over the {cap}-token model window")
-        lines = (await asyncio.to_thread(self.transport, body) if self.transport is not None
-                 else await self._local_chat(body))
+        if self.transport is not None:
+            lines = await asyncio.to_thread(self.transport, body)
+        else:
+            lines = (await self._local_chat(body)).split(b"\n", MAX_FRAMES)
+            if not lines[-1]:
+                lines.pop()
         for event in parse(lines, names, max_line=MAX_LINE if streamed else MAX_RESPONSE):
             yield event

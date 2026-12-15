@@ -879,3 +879,10 @@ job). `deps.install` installs a Python package named in the operator's
 network, into `.seat-packages/python`, which the shell puts on `PYTHONPATH`
 (Fixture-tested with a stand-in Docker; Integration-tested in the real seat
 image in hosted CI). Missing: Node and PowerShell package installs.
+
+**OpenAI-compatible local servers (2026-12-15).** `--model-protocol openai`
+talks to `/v1/chat/completions` (llama.cpp's server, vLLM, LM Studio) on
+literal loopback with no API key, beside the Ollama adapter, using the same
+one-address transport and framing checks (`openai_compat.py`). A seat task
+completes through a synthetic peer (Fixture-tested over real loopback HTTP).
+Missing: streaming replies on this protocol, and a run against a real server.

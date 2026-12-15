@@ -2365,3 +2365,12 @@ Found while building it:
 | Allow-listed install with the stand-in; wheelhouse mounted only for the install; `PYTHONPATH` set | Fixture-tested |
 | Off-list and malformed names refused before any container; wheelhouse and list ownership checked | Fixture-tested |
 | Scoreboard: 11 of 16 PASS (rows 1 to 9, 12, 14) | Fixture-tested |
+
+## Row 16: OpenAI-compatible adapter (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| A seat task completes through a synthetic `/v1/chat/completions` peer on loopback; no Authorization header; `stream: false` | Fixture-tested (real loopback HTTP) |
+| Strict reply parsing; tool results paired to their own call ids; window limit refused before sending | Fixture-tested |
+| Ollama transport tests unchanged after the shared transport refactor | Fixture-tested |
+| Scoreboard: 12 of 16 PASS | Fixture-tested |

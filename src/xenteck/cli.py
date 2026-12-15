@@ -46,7 +46,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
-                  seat_packages=None):
+                  seat_packages=None, model_protocol="ollama"):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -73,6 +73,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         raise ValueError("unknown seat budget")
     if wall_seconds is not None and (type(wall_seconds) is not int or not 1 <= wall_seconds <= MAX_WALL_SECONDS):
         raise ValueError(f"wall seconds must be 1 to {MAX_WALL_SECONDS}")
+    if model_protocol not in {"ollama", "openai"}:
+        raise ValueError("the model protocol is ollama or openai")
+    if model_protocol != "ollama" and not model:
+        raise ValueError("--model-protocol needs a local model")
     if model_port is not None and not model:
         raise ValueError("--model-port needs --local-model")
     if model_context is not None and not model:
@@ -119,10 +123,14 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     elif seat_packages is not None:
         raise ValueError("--seat-packages needs --shell-image")
     if model:
-        configured["local"] = OllamaProvider(model, port=11434 if model_port is None else model_port,
-                                             context_tokens=model_context,
-                                             **({"timeout": model_seconds} if model_seconds is not None else
-                                                {"timeout": 300} if seat_budget == "open" else {}))
+        if model_protocol == "openai":
+            from .openai_compat import DEFAULT_PORT as default_port, OpenAICompatProvider as provider
+        else:
+            provider, default_port = OllamaProvider, 11434
+        configured["local"] = provider(model, port=default_port if model_port is None else model_port,
+                                       context_tokens=model_context,
+                                       **({"timeout": model_seconds} if model_seconds is not None else
+                                          {"timeout": 300} if seat_budget == "open" else {}))
         if seat_budget == "open":
             profile_limits = dict(profile_limits or {}) | {"local": OPEN_SEAT_LIMITS}
         if model_seconds is not None:
@@ -207,6 +215,10 @@ def add_seat_options(parser):
     parser.add_argument("--model-port", type=int,
                         help="Loopback port of the Ollama server (default 11434). Point it at an SSH tunnel "
                              "to use a model on a rented GPU host")
+    parser.add_argument("--model-protocol", choices=("ollama", "openai"), default="ollama",
+                        help="How to talk to the local model server: Ollama's own API (default, port 11434) or the "
+                             "OpenAI-compatible /v1/chat/completions that llama.cpp, vLLM and LM Studio serve "
+                             "(default port 8080); loopback only, no API key")
     parser.add_argument("--model-context", type=int, metavar="TOKENS",
                         help="Cap the local model's context window (4096 to 131072 tokens) to fit this host's "
                              "memory; budgets shrink to fit and an oversized request fails instead of being cut")
@@ -245,7 +257,7 @@ def seat_options(args):
             "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
             "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch,
             "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge,
-            "seat_packages": args.seat_packages}
+            "seat_packages": args.seat_packages, "model_protocol": args.model_protocol}
 
 
 def open_seat_scopes(engine):

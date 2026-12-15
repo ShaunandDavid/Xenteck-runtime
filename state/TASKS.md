@@ -1420,3 +1420,10 @@ no Docker inside the distro so Docker cases skip):
   `--seat-packages DIR`, image ids accepted by `--shell-image`.
   Scoreboard 11 of 16.
 - Open: npm and PowerShell module installs; a published, signed seat image.
+
+## Row 16: OpenAI-compatible adapter (2026-12-15, Opus 5.5 attended chat)
+
+- Done on `opus/row16-openai`: `--model-protocol openai` (`openai_compat.py`).
+  Scoreboard 12 of 16.
+- Open: a run against a real llama.cpp or vLLM server on the laptop
+  (attended); streaming on this protocol.

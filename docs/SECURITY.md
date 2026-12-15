@@ -1594,3 +1594,12 @@ container as `shell.run`, with the wheelhouse mounted read-only for that one
 container. Dependencies resolve only from that wheelhouse: whatever the
 operator puts in the folder is the whole supply, and only listed names can be
 asked for. Installed code runs only inside the seat's container.
+
+### OpenAI-compatible model servers (2026-12-15)
+
+`--model-protocol openai` keeps the Ollama adapter's limits: one connection to
+127.0.0.1 on the operator's port, no redirects, no reconnects, the same
+response framing and size checks, no API key or Authorization header, no
+cloud endpoint. Replies are parsed strictly (duplicate keys, NaN and
+non-object tool arguments refused). A model reply is a proposal; the broker
+still decides every tool call.
