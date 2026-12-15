@@ -1171,3 +1171,12 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   `protocol.file.allow=always`; only those two commands get them.
 - `--no-tags` was dropped from the clone: it writes `remote.origin.tagOpt`,
   which the config allowlist refuses.
+
+## Rows 2 and 8: seat image and allow-listed installs (2026-12-15, Opus 5.5 attended chat)
+
+- Build: `docker build --tag xenteck-seat:local infra/seat`, then run the
+  seat with `--shell-image $(docker image inspect --format '{{.Id}}'
+  xenteck-seat:local)`.
+- The probe's stand-in Docker now maps `/workspace` in `--env` values and a
+  `/packages` mount, so the stand-in runs host pip (`/usr/bin/python3 -m pip`).
+  If a runner has no pip for its system Python, row 8 would read PARTIAL there.

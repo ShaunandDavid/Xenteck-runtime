@@ -1578,3 +1578,19 @@ the clone's own configuration must pass the same allowlist as the read tools
 (no filters, includes, hooks paths or external object stores); a `.git`
 that is not a real directory, a clone moved off its seat branch, or a
 `.worktrees` that is a link is refused. Commit messages travel on stdin.
+
+### Seat image and allow-listed installs (2026-12-15)
+
+The seat image recipe pins both base images by digest and PowerShell by the
+SHA-256 Microsoft publishes; Debian packages are not version-pinned, so the
+operator pins the image they built (`--shell-image sha256:<id>`, now accepted
+beside `name@sha256:...`; both are immutable). The seat never builds or pulls.
+
+`deps.install` takes one package name, checks it against `allow.txt` in the
+operator's wheelhouse (a folder outside the workspace, owned by the operator
+and not writable by others, as is the list) before any container starts, and
+runs pip with `--no-index --find-links /packages` in the same networkless
+container as `shell.run`, with the wheelhouse mounted read-only for that one
+container. Dependencies resolve only from that wheelhouse: whatever the
+operator puts in the folder is the whole supply, and only listed names can be
+asked for. Installed code runs only inside the seat's container.

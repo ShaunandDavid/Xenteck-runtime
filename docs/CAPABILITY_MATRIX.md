@@ -869,3 +869,13 @@ real attached-container case with native Docker in hosted CI (run
 48979626813). Other standalone executors (listed in GOVERNANCE_HOLD.md), delivered
 alerts, live human presence, multi-host governance and independent Vault
 acceptance remain open.
+
+**Seat image and allow-listed installs (2026-12-15).** `infra/seat/Dockerfile`
+builds one shell image with Python 3.12, Node 24, Bash and PowerShell 7.6.10
+from digest-pinned bases and Microsoft's published SHA-256; hosted CI builds it
+and runs all four in the real networkless shell (Integration-tested, sandbox
+job). `deps.install` installs a Python package named in the operator's
+`allow.txt` from the wheels in `--seat-packages DIR`, with no index and no
+network, into `.seat-packages/python`, which the shell puts on `PYTHONPATH`
+(Fixture-tested with a stand-in Docker; Integration-tested in the real seat
+image in hosted CI). Missing: Node and PowerShell package installs.
