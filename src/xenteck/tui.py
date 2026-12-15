@@ -529,6 +529,7 @@ class Cockpit(App[None]):
         self.bash_recipe = bash_recipe
         self.pty_history = Path(pty_history) if pty_history is not None else None
         self.selected = None
+        self._shown = None  # the task #tasks last showed with the app's agreement
         self.active = None
         self._task_options = None
         self._audit_snapshot = None
@@ -637,10 +638,17 @@ class Cockpit(App[None]):
             if options != self._task_options:
                 self._task_options = options
                 selector.set_options(options)
-            if self.selected not in {key for _, key in options}:
+            keys = {key for _, key in options}
+            if self.selected not in keys:
                 self.selected = options[0][1] if options else None
-            if self.selected is not None and selector.value != self.selected:
-                selector.value = self.selected
+            # A task the operator picked whose Select.Changed has not reached select_task yet:
+            # leave it for select_task instead of putting the old task back over it.
+            current = selector.value
+            picked = isinstance(current, str) and current in keys and current != self._shown
+            if not picked:
+                if self.selected is not None and current != self.selected:
+                    selector.value = self.selected
+                self._shown = self.selected
             self.refresh_selected()
             queue = self.state.jobs(self.engine.workspace, limit=30)
             view = _json(queue) if queue else "No queued jobs in this workspace."
@@ -700,7 +708,7 @@ class Cockpit(App[None]):
     def select_task(self, event):
         self._clear_private_pages()
         if isinstance(event.value, str):
-            self.selected = event.value
+            self.selected = self._shown = event.value
             try:
                 self.refresh_selected()
             except (Conflict, KeyError, OSError, ValueError) as exc:

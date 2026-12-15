@@ -243,6 +243,33 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.ledger.get(protected)["state"], "WAITING_APPROVAL")
             self.assertFalse((self.root / "result.txt").exists())
 
+    async def test_timer_refresh_keeps_a_task_pick_not_yet_handled(self):
+        """The 1 s refresh can run after the operator picks a task in #tasks and before
+        Select.Changed reaches select_task. It must not put the old task back (that race made
+        test_terminal_queue_cancel_scope_and_protected_local_allow time out in hosted CI). A
+        selection the app makes itself still reaches the list."""
+        first = self.ledger.create("first", workspace=self.engine.workspace)
+        second = self.ledger.create("second", workspace=self.engine.workspace)
+        async with self.app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            selector = self.app.query_one("#tasks", Select)
+            start = self.app.selected
+            self.assertIn(start, (first, second))
+            picked = first if start == second else second
+            selector.value = picked  # the operator's pick; its Changed message is still queued
+            self.app.refresh_views()  # the timer runs first
+            async with asyncio.timeout(4):
+                while self.app.selected != picked:
+                    await pilot.pause(0.02)
+            for _ in range(3):
+                await pilot.pause(0.02)
+            self.assertEqual((self.app.selected, selector.value), (picked, picked))
+
+            self.app.selected = start  # as queueing a new task does: the app moves the selection
+            self.app.refresh_views()
+            await pilot.pause()
+            self.assertEqual((self.app.selected, selector.value), (start, start))
+
     async def test_modal_stale_approval_cannot_mutate_and_escape_backs_out(self):
         task = self.ledger.create("test stale review", scopes=("files:read", "files:write"),
                                   workspace=self.engine.workspace)
