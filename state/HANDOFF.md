@@ -1296,3 +1296,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   time", or a startup sentence); the engine still records only the class.
   Control: `RowTenFailureNote` in `tests/test_seat_acceptance.py`. The next
   failure names which one; fix the cause from that, not before.
+
+## Scoreboard script on a clean machine (2026-12-15, Opus 5.5 hourly run)
+
+- `tests/seat_acceptance.py` `main()` now returns 1 when any row is not PASS
+  and prints `Not every row passes: <n> (<status>), ...` to stderr after the
+  table. The earlier note "read the N of 16 line, not the exit code" no
+  longer applies. `--write` still writes the file first. Nothing in CI
+  calls `main()`. `tests/test_seat_acceptance.py` uses `table()`, so CI's
+  scoreboard check is unchanged.
+- `Rig.seat_browser` keeps the path `installed_browser()` chose (None when
+  none was found). When it is None, row 10's note is `NO_BROWSER`. A
+  browser that was found but failed still reports its own sentence, as before.

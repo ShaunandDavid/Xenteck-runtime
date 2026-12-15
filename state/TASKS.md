@@ -1504,3 +1504,19 @@ no Docker inside the distro so Docker cases skip):
 - Open for the guide: row 10 needs Chrome or Chromium on PATH (or
   `XENTECK_SEAT_BROWSER`); without one it reads PARTIAL, 15 of 16, and the
   script still exits 0.
+
+## Scoreboard script on a clean machine (2026-12-15, Opus 5.5 hourly run)
+
+- Fixture-tested: `python tests/seat_acceptance.py` exits 1 unless every
+  row passes and names the rows short of PASS on stderr ("Not every row
+  passes: 10 (PARTIAL)"); it still prints the table and writes it with
+  `--write`. With no Chrome or Chromium, row 10's note now names the
+  missing browser instead of the engine's "not granted by policy".
+  Controls: `CleanMachineRepeat` in `tests/test_seat_acceptance.py`.
+- Integration-tested locally (non-root, `umask 022`, Python 3.12.3 from the
+  uv pin): with Chrome, 16 of 16 and exit 0; with a PATH holding no
+  browser, 15 of 16, exit 1, row 10 PARTIAL with the new note.
+- No pass line, runtime code or committed scoreboard row changed. This
+  closes the "script still exits 0" item above. The guide's own text
+  (README, `docs/SEAT_DRILL.md` on `opus/hold-drill`) is the attended
+  chat's to update.
