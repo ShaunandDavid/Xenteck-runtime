@@ -1582,3 +1582,28 @@ no Docker inside the distro so Docker cases skip):
   speech with real FFmpeg and Flite" because apt fetched ffmpeg's 66 MB from
   the Azure mirror at roughly 60-70 KB/s; it did not hang and the step passed.
   No step timeout added: it would turn a slow pass into a failure.
+
+## Hold race test: writers fenced by a busy store on a slow disk (2026-12-15, Opus 5.5 hourly run)
+
+- Found: the pull_request CI run 49648496445 on bf83eef (docs only) failed
+  `test_hold_direct_paths` `test_no_write_lands_after_the_hold_commits_across_processes`
+  ("timed out waiting for every writer to be writing"); the same test passed
+  in that job's full suite. An earlier failure of the same test (CI
+  49555308990, one lease `stop_requested` instead of `unverified`) is the
+  same family.
+- Cause, reproduced locally (not yet confirmed from a CI log): every hold
+  store transaction opens SQLite with a 0.25 s busy timeout and turns a
+  locked database into "governance store is unavailable; execution fenced".
+  The four writers commit about 500 times a second each; when fsync is slow,
+  a writer starting up (`load_governance`, exit 1) or taking its lease
+  (exit 3) waits longer than 0.25 s and is fenced before it writes. With
+  fsync delayed 25 ms (strace fault injection) both CI symptoms appear; with
+  15 ms or none, the test passes every time.
+- Fixture-tested: the test now names each writer's exit code, line count and
+  last error line in its failure messages (control: the 25 ms and 40 ms
+  injected runs above). Pass line unchanged.
+- Needs a decision (not changed here): the same 0.25 s limit applies to the
+  signed hold trigger itself, so under heavy governed write traffic on a slow
+  disk a hold submit can fail with "store unavailable" and must be retried.
+  Lengthening the timeout or changing the journal mode is a change to the
+  hold store; left for Shaun or the attended chat.

@@ -1368,3 +1368,13 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `TEST_MATRIX.md` is a log: when later CI settles an old "pending" entry,
   add a follow-up paragraph with the same bold title right after it rather
   than rewriting the old one.
+
+## Slow-disk contention in the hold store (2026-12-15, Opus 5.5 hourly run)
+
+- To reproduce the hold race test's CI failures locally, wrap each writer in
+  `strace -f -qq -o /dev/null -e trace=fsync,fdatasync -e inject=fsync,fdatasync:delay_exit=25000`
+  (a local copy of the test only). Under the wrapper `writer.pid` is strace's,
+  so the line counts in the failure message read 0; the exit codes and error
+  lines are still right.
+- GitHub refuses `rerun-failed-jobs` from this integration (HTTP 403), so a
+  red run on a commit stays red; a new real commit is the only fresh run.

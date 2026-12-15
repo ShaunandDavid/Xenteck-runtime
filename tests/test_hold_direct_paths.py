@@ -6,6 +6,7 @@ lease table and the peer's own request log. Docker cases live in
 test_governed_surfaces.py and run only where native Docker is available.
 """
 import asyncio
+from collections import Counter
 from contextlib import redirect_stdout
 from dataclasses import asdict
 import io
@@ -139,7 +140,8 @@ async def work(fence):
 
 try:
     asyncio.run(governed_surface.run(gate, "terminal", work, generation=int(sys.argv[3])))
-except GovernanceHeld:
+except GovernanceHeld as exc:
+    print(f"GovernanceHeld: {exc}", file=sys.stderr)
     sys.exit(3)
 sys.exit(9)
 '''
@@ -619,8 +621,12 @@ class TerminalWritesRaceTheHold(Enrolled):
         script.write_text(WRITER)
         target = self.root / "terminal.log"
         target.touch()
-        writers = [subprocess.Popen([sys.executable, str(script), str(self.config), str(target), "0"],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _ in range(4)]
+        errors = [self.root / f"writer{number}.err" for number in range(4)]
+        writers = []
+        for path in errors:
+            with open(path, "wb") as stderr:
+                writers.append(subprocess.Popen([sys.executable, str(script), str(self.config), str(target), "0"],
+                                                stdout=subprocess.DEVNULL, stderr=stderr))
         for writer in writers:
             self.addCleanup(lambda writer=writer: writer.poll() is None and writer.kill())
 
@@ -628,17 +634,34 @@ class TerminalWritesRaceTheHold(Enrolled):
             pids = {line.split()[0] for line in target.read_text().splitlines()}
             return len(pids) == len(writers) and target.stat().st_size > 2_000
 
-        await self.until(every_writer_wrote, 20, "every writer to be writing")
+        def said(before=None):
+            """What each writer did, for a failure message: exit code, lines written, its last error line."""
+            counts = Counter(line.split()[0] for line in target.read_text().splitlines())
+            report = []
+            for number, (writer, path) in enumerate(zip(writers, errors)):
+                lines = path.read_text(errors="replace").strip().splitlines()
+                report.append(f"writer {number}: exit {writer.poll()}, {counts[str(writer.pid)]} lines, "
+                              f"{lines[-1][:200] if lines else 'nothing on stderr'}")
+            if before is not None:
+                report.append(f"exit codes just before the hold: {before}")
+            return "; ".join(report)
+
+        try:
+            await self.until(every_writer_wrote, 20, "every writer to be writing")
+        except self.failureException:
+            raise self.failureException("timed out waiting for every writer to be writing: " + said()) from None
+        before = [writer.poll() for writer in writers]
         self.hold()
         committed, size = monotonic_ns(), target.stat().st_size
         codes = await asyncio.gather(*(asyncio.to_thread(writer.wait, 15) for writer in writers))
-        self.assertEqual(codes, [3] * len(writers))
+        self.assertEqual(codes, [3] * len(writers), said(before))
         self.assertEqual(target.stat().st_size, size)  # nothing was written after the commit returned
         stamps = [int(line.split()[1]) for line in target.read_text().splitlines()]
         self.assertGreater(len(stamps), 40)
         self.assertLess(max(stamps), committed)
         leases = self.blocking()
-        self.assertEqual([(lease["lane"], lease["status"]) for lease in leases], [("terminal", "unverified")] * 4)
+        self.assertEqual([(lease["lane"], lease["status"]) for lease in leases], [("terminal", "unverified")] * 4,
+                         said(before))
         self.reconcile_and_clear(leases)
         print("Four terminal owners raced one hold; no write landed after the hold committed")
 
