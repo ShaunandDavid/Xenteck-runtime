@@ -1520,3 +1520,17 @@ no Docker inside the distro so Docker cases skip):
   closes the "script still exits 0" item above. The guide's own text
   (README, `docs/SEAT_DRILL.md` on `opus/hold-drill`) is the attended
   chat's to update.
+
+## Cockpit task pick and the timer (2026-12-15, Opus 5.5 hourly run)
+
+- Fixture-tested (real Textual app): when the cockpit's 1-second refresh
+  runs after the operator picks a task in the task list but before the
+  pick is handled, the pick now stands. Before, the old task came back.
+  A selection the app makes itself still reaches the list. Control:
+  `test_timer_refresh_keeps_a_task_pick_not_yet_handled` in
+  `tests/test_tui.py`, which timed out before the fix.
+- This was the cause of the hosted-CI flake in
+  `test_terminal_queue_cancel_scope_and_protected_local_allow` (seen on
+  2026-12-15 at 14:11Z and 18:24Z). Locally all TUI test modules and the
+  three other cockpit test modules pass, and the once-flaky test passed
+  5 of 5.

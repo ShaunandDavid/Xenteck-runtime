@@ -1308,3 +1308,20 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `Rig.seat_browser` keeps the path `installed_browser()` chose (None when
   none was found). When it is None, row 10's note is `NO_BROWSER`. A
   browser that was found but failed still reports its own sentence, as before.
+
+## Cockpit task pick and the timer (2026-12-15, Opus 5.5 hourly run)
+
+- `Cockpit.refresh_views` used to set `#tasks` to `self.selected` whenever
+  they differed. Textual posts `Select.Changed` from the value watcher and
+  delivers it later, so a timer tick in between reverted the operator's
+  pick. Two Changed messages (the pick, then the revert) then ended on the
+  old task.
+- Now `self._shown` holds the task the list last showed with the app's
+  agreement (set by `refresh_views` and `select_task`). A list value that is
+  a current task and differs from `_shown` is a pick not yet handled, and
+  the timer leaves it for `select_task`. When the app moves `self.selected`
+  itself (queueing at the `#queue` handler), the list still shows `_shown`,
+  so the timer syncs it as before.
+- If you add code that sets `self.selected` and must show it at once, leave
+  `_shown` alone so the next refresh pushes it. Set `_shown` only where the
+  list's value and `self.selected` are known to agree.
