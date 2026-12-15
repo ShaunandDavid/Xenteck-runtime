@@ -70,6 +70,12 @@ jobs:
           grep -Fqx "A pull request reached only the operator's local forge and a diverged branch was never forced" "$scratch/seat-git.log"
           grep -Eq '^Ran 6 tests' "$scratch/seat-git.log"
           grep -Fqx 'OK' "$scratch/seat-git.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_deps.py -v 2>&1 | tee "$scratch/seat-deps.log"
+          grep -Fqx "An allow-listed package installed from the operator's wheelhouse and the seat's shell imported it" "$scratch/seat-deps.log"
+          grep -Fqx "A package off the operator's allow list was refused before any container started" "$scratch/seat-deps.log"
+          grep -Eq '^Ran 4 tests' "$scratch/seat-deps.log"
+          grep -Fqx 'OK' "$scratch/seat-deps.log"
           grep -Fqx 'OK' "$scratch/plan.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_agents.py -v 2>&1 | tee "$scratch/agents.log"
@@ -842,6 +848,14 @@ jobs:
           grep -Eq '^Ran 22 tests' seat-shell.log
           grep -Fqx 'OK' seat-shell.log
           rm seat-shell.log
+          docker build --tag xenteck-seat:ci infra/seat
+          export XENTECK_TEST_SEAT_IMAGE="$(docker image inspect --format '{{.Id}}' xenteck-seat:ci)"
+          PYTHONPATH=src python -m unittest discover -s tests -p test_seat_image.py -v 2>&1 | tee seat-image.log
+          grep -Fqx 'The seat image ran Python, Node, Bash and PowerShell in a networkless container' seat-image.log
+          grep -Fqx 'The seat image installed an allow-listed package from the wheelhouse with no network and imported it' seat-image.log
+          grep -Eq '^Ran 3 tests' seat-image.log
+          grep -Fqx 'OK' seat-image.log
+          rm seat-image.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
           grep -Fqx 'Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers' bash-pty.log
           grep -Fqx 'Independent PTY observer verified created, running, exited and not listed without process control' bash-pty.log

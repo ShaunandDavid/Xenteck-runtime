@@ -2355,3 +2355,13 @@ Found while building it:
 | Tampered clone refused: fsmonitor, filter, include, `.git` file to the operator repo, branch switched, `.worktrees` link | Fixture-tested (real Git) |
 | Names, messages, empty commits, forge placement and privacy checked | Fixture-tested |
 | Scoreboard: 9 of 16 PASS (rows 1, 3, 4, 5, 6, 7, 9, 12, 14) | Fixture-tested |
+
+## Rows 2 and 8: seat image and allow-listed installs (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| Image recipe builds; Python, Node, Bash and PowerShell run in the real networkless shell; files belong to the operator | Integration-tested (hosted sandbox job) |
+| Allow-listed wheel installs offline in the real seat image and imports | Integration-tested (hosted sandbox job) |
+| Allow-listed install with the stand-in; wheelhouse mounted only for the install; `PYTHONPATH` set | Fixture-tested |
+| Off-list and malformed names refused before any container; wheelhouse and list ownership checked | Fixture-tested |
+| Scoreboard: 11 of 16 PASS (rows 1 to 9, 12, 14) | Fixture-tested |

@@ -75,11 +75,13 @@ class Policy(Base):
         for options in ({"uid": 0}, {"gid": 0}, {"seconds": 0}, {"seconds": 3_601}, {"output_bytes": 10}):
             with self.assertRaises(ValueError, msg=options):
                 self.shell(**options)
-        for image in ("python:3.12-slim", "", None):
+        for image in ("python:3.12-slim", "", None, "sha256:" + "a" * 63, "sha256:" + "A" * 64, "latest@sha256:x"):
             with self.assertRaises(ValueError):
                 ShellTool(self.ws, image, docker=str(self.docker), socket=str(self.sock))
         with self.assertRaises(ValueError):
             ShellTool(self.ws, IMAGE, docker="docker", socket=str(self.sock))
+        # A local image id is as immutable as a repository digest (a seat image built here).
+        ShellTool(self.ws, "sha256:" + "b" * 64, docker=str(self.docker), socket=str(self.sock))
 
     def test_container_is_networkless_and_sees_only_the_workspace(self):
         (self.work / ".git").mkdir()

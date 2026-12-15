@@ -45,7 +45,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
-                  web_fetch=False, model_context=None, model_seconds=None, seat_forge=None):
+                  web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
+                  seat_packages=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -112,9 +113,11 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         # head-and-tail summary inside it; the open budget shows the full 48 KB.
         shell = ShellTool(workspace, shell_image, docker=shutil.which("docker"),
                           seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
-                          output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024)
+                          output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, packages=seat_packages)
     elif shell_seconds is not None:
         raise ValueError("--shell-seconds needs --shell-image")
+    elif seat_packages is not None:
+        raise ValueError("--seat-packages needs --shell-image")
     if model:
         configured["local"] = OllamaProvider(model, port=11434 if model_port is None else model_port,
                                              context_tokens=model_context,
@@ -146,6 +149,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if shell is not None:
         specs.append(shell.spec())
         specs.extend(shell.job_specs())
+        if shell.packages is not None:
+            specs.append(shell.deps_spec())
     if use_spec is not None:
         specs.append(use_spec)
     if mcp is not None:
@@ -211,8 +216,9 @@ def add_seat_options(parser):
                         help="Time allowed for one local model call, 1 to 3600 seconds (default 10, or 300 with an "
                              "open budget); raise it for a reasoning model on a slow CPU-only host")
     parser.add_argument("--shell-image",
-                        help="Offer shell.run: Bash in a networkless container of this preloaded, digest-pinned "
-                             "image (name@sha256:...), with the workspace mounted read-write")
+                        help="Offer shell.run: Bash in a networkless container of this preloaded, pinned image "
+                             "(name@sha256:..., or the sha256:... id of an image built from infra/seat), with the "
+                             "workspace mounted read-write")
     parser.add_argument("--shell-seconds", type=int, help="Per-command shell limit in seconds (default 120)")
     parser.add_argument("--seat-review", action="store_true",
                         help="Second-opinion review: before an open seat's finished work is accepted, a fresh "
@@ -227,6 +233,9 @@ def add_seat_options(parser):
                         help="Save workspace checkpoints in this private folder outside the workspace: each "
                              "open-seat task saves its start, the seat may save and restore, and "
                              "'xenteck rewind' puts a task's workspace back")
+    parser.add_argument("--seat-packages", metavar="DIR",
+                        help="Offer deps.install: Python packages named in DIR/allow.txt, installed from the wheels "
+                             "in that private folder outside the workspace (no network, no package index)")
     parser.add_argument("--seat-forge", metavar="DIR",
                         help="A private folder outside the workspace that stands in for GitHub: the seat's "
                              "forge.pull_request pushes its seat branch into a bare repository there and records "
@@ -237,7 +246,8 @@ def seat_options(args):
     return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
             "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
             "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch,
-            "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge}
+            "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge,
+            "seat_packages": args.seat_packages}
 
 
 def open_seat_scopes(engine):
@@ -254,6 +264,7 @@ def open_seat_scopes(engine):
         if module.NAME in engine.broker.specs
     ) + ((seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
         (seat_git.FORGE_SCOPE,) if seat_git.PULL in engine.broker.specs else ()) + (
+        (shell_tool.DEPS_SCOPE,) if shell_tool.DEPS in engine.broker.specs else ()) + (
         (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))
 
 

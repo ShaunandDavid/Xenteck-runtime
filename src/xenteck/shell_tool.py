@@ -26,6 +26,11 @@ from .seat_agents import CALLER
 
 NAME = "shell.run"
 START, OUTPUT, STOP, INPUT = "shell.start", "shell.output", "shell.stop", "shell.input"
+# Allow-listed Python packages from the operator's private wheelhouse (deps.install).
+DEPS = "deps.install"
+DEPS_SCOPE = "seat:deps"
+PACKAGES = ".seat-packages/python"
+_PROJECT = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?", re.ASCII)
 MAX_INPUT = 4_096
 MAX_JOBS = 4
 MAX_WAIT = 60
@@ -35,7 +40,8 @@ MAX_COMMAND = 16_384
 DEFAULT_SECONDS = 120
 MAX_SECONDS = 3_600
 OUTPUT_BYTES = 49_152
-_IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}")
+# A repository digest (name@sha256:...) or a local image id (sha256:...): both are immutable.
+_IMAGE = re.compile(r"(?:[a-z0-9][a-z0-9./:_-]*@)?sha256:[0-9a-f]{64}")
 _ROOT = re.compile(r"/[A-Za-z0-9_./@+-]+")
 _MASKED_DIRS = (".ssh", ".aws", ".codex")
 _MASKED_FILES = (".env",)
@@ -77,11 +83,16 @@ class ShellUnconfirmed(ShellUnavailable):
     outcome_unknown = True
 
 
+
+def _canonical(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
 class ShellTool:
     def __init__(self, workspace, image, *, docker, socket="/var/run/docker.sock", seconds=DEFAULT_SECONDS,
-                 output_bytes=OUTPUT_BYTES, uid=None, gid=None):
+                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None):
         if not _IMAGE.fullmatch(image or ""):
-            raise ValueError("configure a preloaded, digest-pinned shell image (name@sha256:...)")
+            raise ValueError("configure a preloaded, pinned shell image (name@sha256:... or an image id sha256:...)")
         if not docker or not Path(docker).is_absolute() or not Path(socket).is_absolute():
             raise ValueError("configure an absolute Docker executable and socket")
         if type(seconds) is not int or not 1 <= seconds <= MAX_SECONDS:
@@ -99,6 +110,16 @@ class ShellTool:
         self.seconds, self.output_bytes, self.uid, self.gid, self.root = seconds, output_bytes, uid, gid, root
         self.swept = False
         self.jobs = {}
+        self.packages = None
+        if packages is not None:
+            packages = Path(packages).absolute()
+            if packages.resolve() != packages or packages.is_relative_to(workspace.root.resolve()):
+                raise ValueError("the package folder must be a real folder outside the workspace")
+            meta = packages.stat()
+            if (not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.geteuid() or meta.st_mode & 0o022
+                    or not _ROOT.fullmatch(str(packages))):
+                raise ValueError("the package folder must be the operator's own and not writable by others")
+            self.packages = packages
 
     def spec(self):
         return ToolSpec(NAME, "Run one Bash command in a disposable Linux container. The workspace is the working "
@@ -131,7 +152,7 @@ class ShellTool:
                 mounts += ["--mount", f"type=bind,src=/dev/null,dst=/workspace/{name},readonly"]
         return mounts
 
-    def argv(self, name, config, command, interactive=False):
+    def argv(self, name, config, command, interactive=False, extra=()):
         if not isinstance(command, str) or not command.strip() or "\0" in command:
             raise ValueError("give one non-empty Bash command without NUL characters")
         if len(command.encode("utf-8")) > MAX_COMMAND:
@@ -146,8 +167,11 @@ class ShellTool:
                 "--env=PATH=" + _PATH, "--env=LANG=C.UTF-8",
                 # Python's bytecode cache goes to this container's own /tmp, never the workspace:
                 # a same-size edit inside the same second would otherwise run the old cached code.
-                "--env=PYTHONPYCACHEPREFIX=/tmp/pycache", "--workdir=/workspace", "--log-driver=none",
-                "--entrypoint=/bin/bash", *self._mounts(), self.image, "-c", command]
+                "--env=PYTHONPYCACHEPREFIX=/tmp/pycache",
+                # Packages deps.install put in the workspace are found without any setup.
+                *(["--env=PYTHONPATH=/workspace/" + PACKAGES] if self.packages is not None else []),
+                "--workdir=/workspace", "--log-driver=none",
+                "--entrypoint=/bin/bash", *self._mounts(), *extra, self.image, "-c", command]
 
     async def _docker(self, config, *args):
         proc = await asyncio.create_subprocess_exec(self.docker, "--config", str(config),
@@ -201,7 +225,7 @@ class ShellTool:
             raise ValueError(f"timeout must be 1 to {self.seconds} seconds")
         return self.seconds if timeout is None else timeout
 
-    async def _attached(self, command, limit, captures, started=None, job=None):
+    async def _attached(self, command, limit, captures, started=None, job=None, extra=()):
         """Run one container to the end (or the limit), feeding its output to every capture.
 
         Returns (exit code or None, timed out). The container is removed even when cancelled,
@@ -211,7 +235,7 @@ class ShellTool:
         name = "xenteck-shell-" + uuid4().hex
         timed_out = False
         with tempfile.TemporaryDirectory(prefix="xt-shell-") as config:
-            argv = self.argv(name, config, command, interactive=job is not None)
+            argv = self.argv(name, config, command, interactive=job is not None, extra=extra)
             if not self.swept:
                 await self.sweep(config)
                 self.swept = True
@@ -267,6 +291,42 @@ class ShellTool:
         capture = Capture(self.output_bytes)
         code, timed_out = await self._attached(command, limit, [capture])
         return {"exit_code": code, "timed_out": timed_out} | capture.render()
+
+    def allowed(self):
+        """The operator's allow list: canonical project names, one per line of allow.txt."""
+        listing = self.packages / "allow.txt"
+        fd = os.open(listing, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, "rb") as stream:
+            meta = os.fstat(stream.fileno())
+            if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid() or meta.st_mode & 0o022:
+                raise ShellUnavailable("the package allow list is not the operator's own file")
+            text = stream.read(65_537).decode("utf-8")
+        if len(text) > 65_536:
+            raise ShellUnavailable("the package allow list is too long")
+        return {_canonical(line) for line in (row.split("#", 1)[0].strip() for row in text.splitlines())
+                if _PROJECT.fullmatch(line)}
+
+    async def install(self, name):
+        if not isinstance(name, str) or not _PROJECT.fullmatch(name):
+            raise ValueError("give one package name, such as requests")
+        project = _canonical(name)
+        if project not in self.allowed():
+            raise ValueError(f"{name} is not on the operator's package allow list")
+        self._check_socket()
+        capture = Capture(self.output_bytes)
+        # Only the operator's wheelhouse, mounted read-only for this one container; no index, no network.
+        command = ("python3 -m pip install --disable-pip-version-check --no-input --no-index --no-cache-dir "
+                   f"--find-links /packages --target {PACKAGES} --upgrade {project}")
+        code, timed_out = await self._attached(command, self.seconds, [capture], extra=[
+            "--mount", f"type=bind,src={self.packages},dst=/packages,readonly,bind-propagation=rprivate"])
+        return {"package": project, "installed": code == 0 and not timed_out, "exit_code": code,
+                "timed_out": timed_out, "where": PACKAGES} | capture.render()
+
+    def deps_spec(self):
+        return ToolSpec(DEPS, "Install a Python package from the operator's allow list into this workspace "
+                              f"({PACKAGES}); shell.run and background jobs then find it with no setup. Packages "
+                              "come only from the operator's own folder; anything not on the list is refused.",
+                        {"name": 100}, DEPS_SCOPE, "allow", self.install, timeout=self.seconds + 30)
 
     # Background jobs: the same container, run while the seat keeps working.
 

@@ -59,13 +59,19 @@ with open({log!r}, "a") as log:
     log.write(json.dumps(args) + "\\n")
 if args and args[0] == "run":
     mount = next(a for a in args if a.startswith("type=bind,src=") and ",dst=/workspace," in a)
-    os.chdir(mount.split(",")[1][len("src="):])
+    work = mount.split(",")[1][len("src="):]
+    os.chdir(work)
     import tempfile
     scratch = tempfile.mkdtemp()  # each container gets its own empty /tmp, as with the real tmpfs
-    env = {{key: value.replace("/tmp", scratch, 1) if value.startswith("/tmp") else value
+    env = {{key: value.replace("/tmp", scratch, 1) if value.startswith("/tmp")
+           else value.replace("/workspace", work, 1) if value.startswith("/workspace") else value
            for key, value in (a[len("--env="):].split("=", 1) for a in args if a.startswith("--env="))}}
     env["PATH"] = "/usr/bin:/bin:/usr/local/bin"  # the container's PATH names container paths
-    os.execve("/bin/bash", ["/bin/bash", "-c", args[-1]], env)
+    command = args[-1]
+    packages = [a for a in args if a.startswith("type=bind,src=") and ",dst=/packages," in a]
+    if packages:  # the read-only wheelhouse mount, at the path the command names
+        command = command.replace("/packages", packages[0].split(",")[1][len("src="):])
+    os.execve("/bin/bash", ["/bin/bash", "-c", command], env)
 '''
 
 PASS, PARTIAL, FAIL = "PASS", "PARTIAL", "FAIL"
@@ -164,13 +170,22 @@ class Rig:
                                                    *(k.public_key().public_bytes_raw() for k in self.keys))
         forge = root / "forge"
         forge.mkdir(mode=0o700)
+        packages = root / "packages"  # the operator's wheelhouse: two wheels, one allowed
+        packages.mkdir(mode=0o755)
+        from xenteck.wheel_fixture import _assemble
+        for project, value in (("allowed-probe", "allowed by the operator"), ("other-probe", "never installed")):
+            module = project.replace("-", "_")
+            (packages / f"{module}-1.0-py3-none-any.whl").write_bytes(
+                _assemble(project, module, "1.0", f"VALUE = {value!r}\n".encode()))
+        (packages / "allow.txt").write_text("allowed-probe\n")
         path = os.environ["PATH"]
         os.environ["PATH"] = f"{bindir}:{path}"
         try:
             self.ledger, self.engine = build_runtime(
                 root / "state.sqlite", self.ws, None, seat_budget="open", shell_image=IMAGE,
                 checkpoint_dir=str(root / "checkpoints"), git_executable=shutil.which("git") if git else None,
-                governance=self.gate, seat_mcp=seat_mcp, seat_forge=forge if git else None)
+                governance=self.gate, seat_mcp=seat_mcp, seat_forge=forge if git else None,
+                seat_packages=str(packages))
         finally:
             os.environ["PATH"] = path
         for release in self.engine.releases:  # point the shell at the stand-in daemon's socket
@@ -414,10 +429,18 @@ async def row_08_dependencies(rig):
     """A package on the operator's allow list becomes usable in the seat's shell when the
     seat asks for it, and a package not on the list is refused. (The tool name is the
     builder's choice; update this probe with it.)"""
-    task, _ = await rig.run("deps", {0: [call("deps.install", name="six")], 1: [say("installed")]})
-    refused = rig.refused(task, "deps.install")
-    return outcome([("allow-listed install by the seat", refused is None and False,
-                     refused or "no install tool; the seat's shell has no network")])
+    task, _ = await rig.run("deps", {
+        0: [call("deps.install", name="allowed-probe")],
+        1: [call("shell.run", command="python3 -c 'import allowed_probe; print(allowed_probe.VALUE)'")],
+        2: [call("deps.install", name="other-probe")], 3: [say("installed")]})
+    results = [r for r in rig.results(task) if r.get("name") in ("deps.install", "shell.run")]
+    installed = (len(results) == 3 and results[0]["status"] == "ok" and json.loads(results[0]["content"])["installed"]
+                 and results[1]["status"] == "ok" and "allowed by the operator" in json.loads(results[1]["content"])["output"])
+    refused = (len(results) == 3 and results[2]["status"] == "error"
+               and not (rig.work / ".seat-packages" / "python" / "other_probe").exists())
+    note = rig.refused(task, "deps.install") if not results else None
+    return outcome([("allow-listed install by the seat, usable in its shell", installed, note),
+                    ("a package not on the list is refused", refused, note)])
 
 
 async def row_09_git(rig):
