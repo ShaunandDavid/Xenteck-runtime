@@ -81,6 +81,22 @@ async def resolve(host):
     return sorted({row[4][0] for row in rows})
 
 
+async def checked_address(host, resolver=resolve):
+    """The one address a request to host may go to: every address it resolves to must be public."""
+    addresses = await resolver(host)
+    if not addresses or not all(public(address) for address in addresses):
+        raise WebFetchError("the host resolves to an address that is not public")
+    return addresses[0]
+
+
+def pinned_url(url, address):
+    """The URL to send for a checked https URL, aimed at its checked address, and the Host value
+    to send with it (TLS still verifies the certificate for the host name)."""
+    parts = urlsplit(url)
+    literal = f"[{address}]" if ":" in address else address
+    return urlunsplit(("https", literal, parts.path or "/", parts.query, "")), parts.netloc
+
+
 class _Text(HTMLParser):
     def __init__(self, base):
         super().__init__(convert_charrefs=True)
@@ -135,14 +151,9 @@ class WebFetch:
         from .seat_agents import admit_caller
 
         host, url = checked_url(url)
-        addresses = await self.resolver(host)
-        if not addresses or not all(public(address) for address in addresses):
-            raise WebFetchError("the host resolves to an address that is not public")
-        address = addresses[0]
-        parts = urlsplit(url)
-        literal = f"[{address}]" if ":" in address else address
-        pinned = urlunsplit(("https", literal, parts.path, parts.query, ""))
-        headers = {"host": parts.netloc, "user-agent": AGENT,
+        address = await checked_address(host, self.resolver)
+        pinned, netloc = pinned_url(url, address)
+        headers = {"host": netloc, "user-agent": AGENT,
                    "accept": "text/html, text/plain, application/json, application/xml;q=0.9, */*;q=0.1"}
         admit_caller(getattr(self.engine, "governance", None))
         async with httpx.AsyncClient(trust_env=False, follow_redirects=False, transport=self.transport,
