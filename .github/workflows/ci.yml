@@ -189,6 +189,13 @@ jobs:
           grep -Fqx 'CLI ran an open seat on the open budget against a model reached on another loopback port' "$scratch/host.log"
           grep -Eq '^Ran 4 tests' "$scratch/host.log"
           grep -Fqx 'OK' "$scratch/host.log"
+          XENTECK_OLLAMA_SOCKET_TEST=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hold_drill.py -v 2>&1 | tee "$scratch/drill.log"
+          grep -Fqx 'The hold drill stopped a loopback model mid-call, refused a run while held, and resumed the same task to COMPLETE after signed clearance' "$scratch/drill.log"
+          grep -Fqx 'A model that only answered in text passed the hold drill and the report said it did not do the task' "$scratch/drill.log"
+          grep -Fqx 'A model that finished before the hold could land made the drill exit 2' "$scratch/drill.log"
+          grep -Eq '^Ran 7 tests' "$scratch/drill.log"
+          grep -Fqx 'OK' "$scratch/drill.log"
       - name: Verify the offline first-run CLI
         run: |
           set -euo pipefail

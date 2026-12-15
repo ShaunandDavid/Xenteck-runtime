@@ -46,6 +46,11 @@ def say(report, step, **detail):
 
 
 def main(argv=None):
+    return asyncio.run(drill(parser().parse_args(argv)))
+
+
+def parser():
+    """The drill's arguments; tests/test_hold_drill.py parses the guide's commands with it."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", required=True, help="A new folder for the drill (must not exist)")
     parser.add_argument("--model", required=True, help="An installed model label, such as qwen3:4b")
@@ -55,8 +60,7 @@ def main(argv=None):
     parser.add_argument("--model-context", type=int, default=8192)
     parser.add_argument("--hold-after", type=float, default=30.0,
                         help="Seconds into the run to trigger the hold if no tool result came first")
-    args = parser.parse_args(argv)
-    return asyncio.run(drill(args))
+    return parser
 
 
 async def drill(args):
