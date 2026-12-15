@@ -1376,3 +1376,16 @@ no Docker inside the distro so Docker cases skip):
   restart; nobody has yet seated a real model with the hold enrolled.
 - Next: one end-to-end drill of an open seat with the hold enrolled: real
   local model, a hold triggered mid-task, signed clearance, resume.
+
+## Seat scoreboard (2026-12-15, Opus 5.5 session)
+
+- Done: Stage 1 of the run plan. `docs/SEAT_SCOREBOARD.md`, 5 of 16 PASS.
+- Red rows, in the plan's order of work: 14 (resume after a hold during a
+  tool), 3 (input to a running process), 13 (parallel children, messages),
+  12 (memory), 9 (git write, worktrees, pull requests), 8 (dependency
+  install), 10 (web search, browser), 11 (skills), 2 (seat image with
+  Python, Node, Bash, PowerShell), 15 (remote reach), 16 (OpenAI-compatible
+  adapter).
+- Rule for every row: change the probe only to name the builder's real tool
+  or arguments, never to lower its pass line. Regenerate the scoreboard in
+  the same commit. A PASS row must never go back.

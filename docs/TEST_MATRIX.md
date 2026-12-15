@@ -2301,3 +2301,26 @@ refused outside a hold; it is now
 | Live runner left `active` by `recover` with no hold, then finishes normally | Integration-tested (real runner process) |
 | Interrupted tool settled by signed review with no hold | Fixture-tested |
 | Capacity exhausted by 64 unverified leases and restored by signed review; `clear` refused with no hold | Fixture-tested |
+
+## Seat scoreboard (2026-12-15)
+
+`tests/seat_acceptance.py` runs one fixed task per agent-facing capability from
+the engineering handoff of 2026-12-10, worked by the seat itself through the
+real engine with a scripted model. `docs/SEAT_SCOREBOARD.md` is generated from
+it and guarded by `tests/test_seat_acceptance.py`. At 32081b8: 5 of 16 PASS,
+8 PARTIAL, 3 FAIL. Three consecutive local runs were identical (about 14 s).
+
+What it does not prove: anything about a real model; container isolation
+(checked from launch arguments here and by the hosted real-Docker jobs);
+language availability (row 2 checks for an image recipe, it runs nothing).
+
+Found while building it:
+- The seat shell let Python write `__pycache__` into the workspace; a
+  same-size edit within the same second then ran the old code. Fixed in
+  0794c26 (`PYTHONPYCACHEPREFIX=/tmp/pycache` in the container). Before:
+  5 of 6 probe runs failed. After: 8 of 8 passed.
+- A governance hold that lands while a tool is running leaves the task's
+  operation started but unfinished. On resume the engine fails the task
+  ("unresolved tool operation; manual reconciliation required"); signed
+  review and clearance in the hold store do not reach the task ledger.
+  Measured in row 14, not fixed.

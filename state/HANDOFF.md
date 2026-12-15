@@ -1125,3 +1125,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   If he reverses it, revert the one commit that changes `governance.py`.
 - Check: `test_governance_recovery.py` (7) and `test_hold_direct_paths.py`
   (17).
+
+## Seat scoreboard (2026-12-15, Opus 5.5 session)
+
+- Read `docs/SEAT_SCOREBOARD.md` first. It is the run plan's scoreboard and
+  decides what is next. Regenerate it with
+  `python tests/seat_acceptance.py --write` (Linux, ordinary user).
+- The most important red part: row 14's hold during a running tool. The
+  task cannot continue after signed review. A fix must keep fail-closed:
+  only a signed human review of that exact lease may let the engine record
+  the interrupted call as "outcome unknown" and go on. That touches what
+  the hold promises, so it stops for Shaun before it lands.
+- Shell containers now keep Python's cache in their own /tmp (0794c26).
