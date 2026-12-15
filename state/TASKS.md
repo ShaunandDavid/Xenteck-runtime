@@ -1629,3 +1629,23 @@ no Docker inside the distro so Docker cases skip):
   observed under the load that fences writers. Not tested: a real slow disk,
   more than four writers, other governed surfaces, other machines. The lock
   wait and the CLI's lack of retry are unchanged and still Shaun's decision.
+
+## Row 10 in hosted CI: the browser's first start hangs (2026-12-15, Opus 5.5 hourly run)
+
+- Seen: pull_request run 49663165384 on 6364163 (notes only) failed
+  `test_committed_scoreboard_matches_a_fresh_run` with row 10 PARTIAL,
+  "controlled browser: no (BrowserError: the browser did not answer within
+  15 seconds of starting)". That is the 15-second hang the startup sentence
+  was added to tell apart from an exit.
+- Evidence it is the job's first Chrome start, not the page: in the same job
+  the five `SeatBrowserLive` tests that followed about 25 s later each
+  started the same google-chrome and passed in about 0.2 to 1.6 s. The
+  scoreboard test took 23.9 s there against 9.1, 9.7 and 17.0 s in three
+  green test jobs of the last hour (49658066405, 49653682021, 49653671871).
+- Fourth hosted-CI failure of row 10 in four different runs (49573295813,
+  49599639542, 49624673811, 49663165384). The run plan's stop "the same row
+  failing in three different runs" applies, so no fix is built here. Options
+  for Shaun or the attended chat: warm Chrome once in CI before the test step
+  and print how long that cold start took (CI only; the runtime's limit is
+  unchanged), or raise `STARTUP_SECONDS` (15) inside the browser tool's 40 s
+  visit budget (`SECONDS - 5`), which shortens what is left for the page.
