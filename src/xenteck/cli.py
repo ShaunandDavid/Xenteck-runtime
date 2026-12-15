@@ -169,8 +169,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                     wall_seconds=wall_seconds)
     if workspace is not None:
         from .seat_agents import SeatAgents
-        agents = SeatAgents(engine).spec()
-        engine.broker.specs[agents.name] = agents
+        agents = SeatAgents(engine)
+        for spec in agents.specs():
+            engine.broker.specs[spec.name] = spec
+        engine.releases.append(agents.release)  # background subagents stop when their parent's run ends
         engine.review = bool(seat_review)
     if shell is not None:
         engine.releases.append(shell.release)
@@ -230,14 +232,15 @@ def seat_options(args):
 
 def open_seat_scopes(engine):
     """Scopes an open seat adds: workspace writes, the seat marker, self-summaries and, when
-    configured, the plan, the shell, subagents, second-opinion review and MCP peers (whose
+    configured, the plan, the shell, subagents and messages between seats, second-opinion review and MCP peers (whose
     calls still need approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
     from . import seat_agents, seat_checkpoints, seat_plan, seat_review, seat_summary, seat_web, shell_tool
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
         module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web)
         if module.NAME in engine.broker.specs
-    ) + ((seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))
+    ) + ((seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
+        (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))
 
 
 def require_task_workspace(ledger, task_id, workspace):

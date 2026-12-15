@@ -464,14 +464,26 @@ async def row_13_subagents(rig):
     """The seat hands two pieces of work to subagents that work at the same time and gets
     both answers back, and one seat can send another a message while both work. (Durable
     operator workflows exist as their own DAG feature and are not counted here.)"""
-    windows = {}
+    windows, parent = {}, {}
 
-    def child(name):
-        return {0: [call("file.write", path=f"{name}.txt", text=name)], 1: [say(f"{name} done")]}
+    def children():
+        return [json.loads(r["content"])["task"] for r in rig.results(parent["id"])
+                if r.get("name") == "agent.start" and r.get("status") == "ok"]
 
-    scripts = {"parent": {0: [call("agent.run", prompt="child-a"), call("agent.run", prompt="child-b")],
-                          1: [say("both back")]},
-               "child-a": child("a"), "child-b": child("b")}
+    def heard(inbox):
+        texts = [m.get("text") for m in inbox.get("messages", [])] if isinstance(inbox, dict) else []
+        return [say("a done, heard " + (texts[0] if texts else "nothing"))]
+
+    # Both children are started in one turn and run in the background; while they work the
+    # parent sends child-a a message, which child-a reads from its inbox and answers in its reply.
+    scripts = {"parent": {0: [call("agent.start", prompt="child-a"), call("agent.start", prompt="child-b")],
+                          1: lambda _: [call("agent.message", to=children()[0], text="status?")],
+                          2: lambda _: [call("agent.wait", task=children()[0], wait=30)],
+                          3: lambda _: [call("agent.wait", task=children()[1], wait=30)],
+                          4: [say("both back")]},
+               "child-a": {0: [call("file.write", path="a.txt", text="a")], 1: [call("agent.inbox", wait=20)],
+                           2: heard},
+               "child-b": {0: [call("file.write", path="b.txt", text="b")], 1: [say("b done")]}}
     provider = rig.seat(scripts)
     original = provider.generate
 
@@ -485,17 +497,21 @@ async def row_13_subagents(rig):
         window[1] = time.monotonic()
 
     provider.generate = timed
-    task = rig.task("parent")
+    task = parent["id"] = rig.task("parent")
     row = await rig.engine.run(task)
-    answers = [r for r in rig.results(task) if r.get("status") == "ok" and "done" in text_of(r)]
+    waits = [json.loads(r["content"]) for r in rig.results(task) if r.get("name") == "agent.wait" and r.get("status") == "ok"]
+    answers = [w for w in waits if w.get("state") == "COMPLETE" and "done" in w.get("output", "")]
     a, b = windows.get("child-a"), windows.get("child-b")
     overlap = bool(a and b and a[1] and b[1] and a[0] < b[1] and b[0] < a[1])
-    task, _ = await rig.run("message", {0: [call("agent.message", to="child-a", text="status?")], 1: [say("sent")]})
-    message = rig.refused(task, "agent.message")
+    refused = rig.refused(task, "agent.message")
+    sent = [json.loads(r["content"]) for r in rig.results(task) if r.get("name") == "agent.message" and r.get("status") == "ok"]
+    inbox = [r for kid in children()[:1] for r in rig.results(kid) if r.get("name") == "agent.inbox"]
+    delivered = (bool(sent) and sent[0].get("running") is True and bool(inbox) and "status?" in text_of(inbox[-1])
+                 and task in text_of(inbox[-1]) and any("heard status?" in w.get("output", "") for w in answers))
     return outcome([("both answers returned", len(answers) >= 2 and row["state"] == "COMPLETE", None),
                     ("children work at the same time", overlap,
                      None if overlap else "children ran one after another"),
-                    ("one seat sends another a message", message is None and False, message)])
+                    ("one seat sends another a message", refused is None and delivered, refused)])
 
 
 async def row_14_human_in_the_loop(rig):
