@@ -1,0 +1,760 @@
+"""Seat acceptance: one fixed task per agent-facing capability, run by the seat itself.
+
+The sixteen rows are the agent-facing capabilities listed in the engineering handoff
+of 2026-12-10 (section 4). Each probe builds the seat exactly as the command line does
+(``build_runtime`` with an open seat and every seat option on), then a scripted model
+works the row's fixed task through the real engine. The model does what a capable model
+would do; whether the seat lets it is what gets measured. A tool the seat does not have
+fails by the engine's own refusal, not by a list kept here.
+
+Results: PASS (every part of the row's pass line held), PARTIAL (some parts held) and
+FAIL. A row is done only at PASS. Each probe states its pass line before its code.
+
+Run ``python tests/seat_acceptance.py`` to print the table, ``--write`` to regenerate
+docs/SEAT_SCOREBOARD.md. The file is generated, never edited by hand:
+tests/test_seat_acceptance.py fails when it differs from a fresh run.
+
+Limits of this suite, stated once: the model is scripted, so these rows measure the
+harness, not any model. Container commands go through a stand-in Docker client that runs
+real Bash on the host, so isolation is checked from the launch arguments here and by the
+real-Docker jobs in hosted CI, not by this file.
+"""
+import argparse
+import asyncio
+from dataclasses import dataclass
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+
+try:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+except ImportError:
+    Ed25519PrivateKey = None
+
+from xenteck.cli import build_runtime, open_seat_scopes
+from xenteck.ledger import OPEN_SEAT_TURNS
+from xenteck.models import ModelEvent, ToolCall
+from xenteck.shell_tool import ShellTool
+from xenteck.workspace import Workspace
+
+REPO = Path(__file__).resolve().parents[1]
+SCOREBOARD = REPO / "docs" / "SEAT_SCOREBOARD.md"
+IMAGE = "fixture/seat@sha256:" + "a" * 64
+
+# Stand-in Docker client: "run" becomes real Bash in the bind-mounted workspace; every
+# call is logged so the probe can read the isolation flags the seat asked for.
+FAKE_DOCKER = '''#!{python}
+import json, os, sys
+args = sys.argv[1:]
+while args and (args[0] == "--config" or args[0].startswith("--host=")):
+    args = args[2:] if args[0] == "--config" else args[1:]
+with open({log!r}, "a") as log:
+    log.write(json.dumps(args) + "\\n")
+if args and args[0] == "run":
+    mount = next(a for a in args if a.startswith("type=bind,src=") and ",dst=/workspace," in a)
+    os.chdir(mount.split(",")[1][len("src="):])
+    import tempfile
+    scratch = tempfile.mkdtemp()  # each container gets its own empty /tmp, as with the real tmpfs
+    env = {{key: value.replace("/tmp", scratch, 1) if value.startswith("/tmp") else value
+           for key, value in (a[len("--env="):].split("=", 1) for a in args if a.startswith("--env="))}}
+    env["PATH"] = "/usr/bin:/bin:/usr/local/bin"  # the container's PATH names container paths
+    os.execve("/bin/bash", ["/bin/bash", "-c", args[-1]], env)
+'''
+
+PASS, PARTIAL, FAIL = "PASS", "PARTIAL", "FAIL"
+PROFILE = "probe"
+
+
+def call(tool_name, /, **arguments):
+    return ModelEvent("tool", call=ToolCall(tool_name, arguments))
+
+
+def say(text):
+    return ModelEvent("text", text=text)
+
+
+@dataclass
+class Outcome:
+    status: str
+    detail: str
+
+
+def outcome(parts):
+    """parts: list of (name, held, note). PASS only when every part held."""
+    held = [ok for _, ok, _ in parts]
+    status = PASS if all(held) else PARTIAL if any(held) else FAIL
+    return Outcome(status, "; ".join(f"{name}: {'yes' if ok else 'no'}" + (f" ({note})" if note else "")
+                                     for name, ok, note in parts))
+
+
+class Seat:
+    """A scripted model. Each task's script is chosen by its prompt; a step is either a
+    list of events or a function of the last tool result (so job ids can be read back)."""
+
+    def __init__(self, scripts):
+        self.scripts = scripts
+        self.gates = {}
+
+    async def generate(self, messages, tools, settings):
+        prompt = next(m["content"] for m in messages if m.get("role") == "user")
+        script = self.scripts.get(prompt, {})
+        step = script.get(settings.prior_turns, [say("done")])
+        if isinstance(step, asyncio.Event):
+            await step.wait()
+            step = script.get(("after", settings.prior_turns), [say("done")])
+        if callable(step):
+            step = step(last_result(messages))
+        for event in step:
+            yield event
+        yield ModelEvent("done")
+
+
+def last_result(messages):
+    """The newest tool result as the model sees it: an envelope whose content is the
+    tool's own JSON text."""
+    for message in reversed(messages):
+        if message.get("role") == "tool":
+            try:
+                envelope = json.loads(message["content"])
+                return json.loads(envelope["content"])
+            except (TypeError, ValueError, KeyError):
+                return message["content"]
+    return None
+
+
+class Rig:
+    """The seat as the command line builds it: open budget, shell, checkpoints, Git reads,
+    subagents and, when asked, a hold coordinator and seat MCP peers."""
+
+    def __init__(self, root, *, governance=False, seat_mcp=None, git=True):
+        self.root = root
+        self.work = root / "work"
+        self.work.mkdir()
+        if git:
+            env = {**os.environ, "GIT_AUTHOR_NAME": "probe", "GIT_AUTHOR_EMAIL": "probe@example.invalid",
+                   "GIT_COMMITTER_NAME": "probe", "GIT_COMMITTER_EMAIL": "probe@example.invalid"}
+            (self.work / "README.md").write_text("probe repository\n")
+            for args in (["init", "-q", "-b", "main"], ["add", "README.md"], ["commit", "-q", "-m", "start"]):
+                subprocess.run(["git", *args], cwd=self.work, env=env, check=True, capture_output=True)
+        self.ws = Workspace(self.work)
+        self.docker_log = root / "docker.jsonl"
+        bindir = root / "bin"
+        bindir.mkdir()
+        docker = bindir / "docker"
+        docker.write_text(FAKE_DOCKER.format(python=sys.executable, log=str(self.docker_log)))
+        docker.chmod(0o755)
+        self.sock = root / "docker.sock"
+        self.server = socket.socket(socket.AF_UNIX)
+        self.server.bind(str(self.sock))
+        self.gate, self.keys = None, None
+        if governance:
+            private = root / "control"
+            private.mkdir(mode=0o700)
+            from xenteck.governance import HoldCoordinator
+            self.keys = [Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()]
+            self.system = "b" * 32
+            self.gate = HoldCoordinator.initialize(private / "hold.sqlite", self.system,
+                                                   *(k.public_key().public_bytes_raw() for k in self.keys))
+        path = os.environ["PATH"]
+        os.environ["PATH"] = f"{bindir}:{path}"
+        try:
+            self.ledger, self.engine = build_runtime(
+                root / "state.sqlite", self.ws, None, seat_budget="open", shell_image=IMAGE,
+                checkpoint_dir=str(root / "checkpoints"), git_executable=shutil.which("git") if git else None,
+                governance=self.gate, seat_mcp=seat_mcp)
+        finally:
+            os.environ["PATH"] = path
+        for release in self.engine.releases:  # point the shell at the stand-in daemon's socket
+            if isinstance(getattr(release, "__self__", None), ShellTool):
+                release.__self__.socket = str(self.sock)
+
+    def close(self):
+        self.server.close()
+
+    def seat(self, scripts):
+        # Registered under its own profile: the built-in "fixture" profile is checked by the
+        # demo verifier, which would fail any task that is not the demo.
+        provider = Seat(scripts)
+        self.engine.providers._providers[PROFILE] = provider
+        return provider
+
+    def task(self, prompt):
+        scopes = ["files:read", *(["git:read"] if "git.history" in self.engine.broker.specs else []),
+                  *open_seat_scopes(self.engine)]
+        return self.ledger.create(prompt, profile=PROFILE, max_turns=OPEN_SEAT_TURNS, scopes=scopes,
+                                  workspace=self.engine.workspace)
+
+    async def run(self, prompt, script):
+        self.seat({prompt: script})
+        task = self.task(prompt)
+        row = await self.engine.run(task)
+        return task, row
+
+    def results(self, task):
+        return [e["payload"] for e in self.ledger.events(task) if e["kind"] == "tool_result"]
+
+    def refusals(self, task):
+        return [e["payload"] for e in self.ledger.events(task) if e["kind"] == "tool_denied"]
+
+    def refused(self, task, name):
+        """The engine's own words when it refused a tool, or None if it did not."""
+        for payload in self.refusals(task):
+            if payload.get("name") in (name, None):
+                reason = payload.get("reason", "refused")
+                if name not in self.engine.broker.specs:
+                    return f"the seat has no {name} tool; engine: {reason}"
+                return reason
+        for payload in self.results(task):
+            if payload.get("status") != "ok" and name in json.dumps(payload):
+                return payload.get("message") or payload.get("code") or "error"
+        return None
+
+    def launches(self):
+        if not self.docker_log.exists():
+            return []
+        return [json.loads(line) for line in self.docker_log.read_text().splitlines() if line.startswith('["run"')]
+
+
+def text_of(result):
+    return json.dumps(result) if not isinstance(result, str) else result
+
+
+# ---------------------------------------------------------------------------------------
+# The sixteen rows. Each docstring is the row's pass line, written before the probe.
+
+
+async def row_01_isolated_terminal(rig):
+    """The seat runs a shell command itself; the command's effect lands in the workspace;
+    the container it asked for has no network, a read-only root and no capabilities."""
+    task, row = await rig.run("terminal", {0: [call("shell.run", command="printf ok > t1.txt")], 1: [say("ran it")]})
+    wrote = (rig.work / "t1.txt").exists() and (rig.work / "t1.txt").read_text() == "ok"
+    flags = rig.launches()[-1] if rig.launches() else []
+    walled = all(flag in flags for flag in ("--network=none", "--read-only", "--cap-drop=ALL"))
+    return outcome([("command ran by the seat", wrote and row["state"] == "COMPLETE", None),
+                    ("network none, read-only root, no capabilities requested", walled,
+                     "launch arguments; real Docker is exercised by hosted CI")])
+
+
+async def row_02_languages(rig):
+    """The seat can run Python, Node, Bash and PowerShell: the repository ships a seat image
+    recipe that installs all four (the seat runs whatever image the operator pins)."""
+    wanted = {"python": ("python3",), "node": ("nodejs", "node"), "bash": ("bash",), "powershell": ("pwsh", "powershell")}
+    best, found = None, {}
+    for recipe in sorted(REPO.rglob("Dockerfile*")):
+        if ".git" in recipe.parts or "seat" not in str(recipe.relative_to(REPO)).lower():
+            continue
+        text = recipe.read_text(errors="replace").lower()
+        have = {lang for lang, names in wanted.items() if any(name in text for name in names)}
+        if best is None or len(have) > len(found):
+            best, found = recipe, have
+    parts = [(lang, lang in found, None) for lang in wanted]
+    where = f"recipe {best.relative_to(REPO)}" if best else "no seat image recipe in the repository"
+    result = outcome(parts)
+    result.detail = f"{where}; " + result.detail
+    return result
+
+
+async def row_03_sessions_and_background(rig):
+    """The seat starts a background process and reads its output when it finishes, and it
+    holds an interactive session: it types a line into a running process and reads the reply."""
+    task, _ = await rig.run("background", {
+        0: [call("shell.start", command="sleep 0.2; echo bg-done")],
+        1: lambda job: [call("shell.output", job=job["job"], wait=5)],
+        2: [say("background checked")]})
+    out = rig.results(task)
+    background = len(out) >= 2 and "bg-done" in text_of(out[1].get("content"))
+    task, _ = await rig.run("interactive", {
+        0: [call("shell.start", command="read line; echo got:$line")],
+        1: lambda job: [call("shell.input", job=job["job"], text="hello\n")],
+        2: [say("typed")]})
+    refused = rig.refused(task, "shell.input")
+    return outcome([("background process", background, None),
+                    ("interactive input to a running process", refused is None and False, refused)])
+
+
+async def row_04_streaming_cancel_recovery(rig):
+    """The seat reads a running job's output before it ends, stops it so that its later
+    output never appears, and a task whose runner dies mid-task finishes in a new runner."""
+    def until_first(result):
+        if "first" in text_of(result) and not state.get("stopping"):
+            state["stopping"] = True
+            return [call("shell.stop", job=state["job"])]
+        if state.get("stopping"):
+            return [say("stopped")]
+        return [call("shell.output", job=state["job"], wait=1)]
+
+    state = {}
+
+    def remember(result):
+        state["job"] = result["job"]
+        return [call("shell.output", job=result["job"], wait=1)]
+
+    script = {0: [call("shell.start", command="echo first; sleep 3; echo second")], 1: remember}
+    for turn in range(2, 8):
+        script[turn] = until_first
+    script[8] = [say("stopped")]
+    task, _ = await rig.run("stream", script)
+    seen = rig.results(task)
+    streamed = any("first" in text_of(r.get("content")) and '"running": true' in text_of(r.get("content"))
+                   for r in seen)
+    stopped = any(r.get("name") == "shell.stop" or "shell.stop" in text_of(r) for r in seen)
+    await asyncio.sleep(3.2)
+    never_second = all("second" not in text_of(r.get("content")) for r in rig.results(task))
+
+    blocked = asyncio.Event()
+    script = {0: [call("file.write", path="r1.txt", text="one\n")], 1: blocked,
+              ("after", 1): [call("file.write", path="r2.txt", text="two\n")], 2: [say("resumed")]}
+    rig.seat({"recover": script})
+    task = rig.task("recover")
+    runner = asyncio.create_task(rig.engine.run(task))
+    deadline = time.monotonic() + 10
+    while not (rig.work / "r1.txt").exists() and time.monotonic() < deadline:
+        await asyncio.sleep(0.02)
+    await asyncio.sleep(0.2)
+    runner.cancel()
+    await asyncio.gather(runner, return_exceptions=True)
+    fresh = Rig.__new__(Rig)
+    fresh.__dict__.update(rig.__dict__)
+    _, fresh.engine = build_runtime(rig.root / "state.sqlite", rig.ws, None, seat_budget="open",
+                                    checkpoint_dir=str(rig.root / "checkpoints"))
+    fresh.ledger = fresh.engine.ledger
+    blocked.set()
+    fresh.seat({"recover": script})
+    try:
+        row = await fresh.engine.run(task)
+        recovered = row["state"] == "COMPLETE" and (rig.work / "r2.txt").exists()
+        note = None if recovered else f"state {row['state']}"
+    except Exception as exc:  # the measurement is what the runtime does, whatever it raises
+        recovered, note = False, f"{type(exc).__name__}: {exc}"
+    return outcome([("output read while the job runs", streamed, None),
+                    ("job stopped before its later output", stopped and never_second, None),
+                    ("task finishes after its runner dies", recovered, note)])
+
+
+async def row_05_comprehension(rig):
+    """In a 40-file repository the seat finds where a function is defined by content search
+    and by symbol lookup, without being told the file."""
+    for index in range(40):
+        folder = rig.work / "src" / f"pkg{index % 8}"
+        folder.mkdir(parents=True, exist_ok=True)
+        body = "def needle_fn(x):\n    return x * 2\n" if index == 17 else f"def helper_{index}(x):\n    return x\n"
+        (folder / f"mod{index}.py").write_text(body)
+    task, _ = await rig.run("comprehend", {0: [call("file.grep", directory="src", term="def needle_fn")],
+                                           1: [call("python.symbols", directory="src", name="needle_fn")],
+                                           2: [say("found it")]})
+    found = rig.results(task)
+    target = "src/pkg1/mod17.py"
+    return outcome([("content search finds it", len(found) > 0 and target in text_of(found[0]), None),
+                    ("symbol lookup finds it", len(found) > 1 and target in text_of(found[1]), None)])
+
+
+async def row_06_files(rig):
+    """The seat creates, changes, moves and deletes files itself."""
+    alpha = sha256(b"alpha\n").hexdigest()
+    task, _ = await rig.run("files", {
+        0: [call("file.write", path="a.txt", text="alpha\n")], 1: [call("file.write", path="c.txt", text="gone\n")],
+        2: [call("file.patch", path="a.txt", expected_sha256=alpha, old="alpha", new="beta")],
+        3: [call("shell.run", command="mv a.txt b.txt && rm c.txt")], 4: [say("done")]})
+    b = rig.work / "b.txt"
+    return outcome([("create and change", b.exists() and b.read_text() == "beta\n" or
+                     (rig.work / "a.txt").exists() and (rig.work / "a.txt").read_text() == "beta\n", None),
+                    ("move and delete", b.exists() and not (rig.work / "a.txt").exists()
+                     and not (rig.work / "c.txt").exists(), "through shell.run; there is no file move or delete tool")])
+
+
+async def row_07_patch_test_debug(rig):
+    """The seat runs the failing tests, patches two files and gets the tests to pass."""
+    (rig.work / "helpers.py").write_text("def sign(x):\n    return 1\n")
+    (rig.work / "calc.py").write_text("def add(a, b):\n    return a - b\n")
+    (rig.work / "test_calc.py").write_text(
+        "import unittest\nfrom calc import add\nfrom helpers import sign\n\n"
+        "class T(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n\n"
+        "    def test_sign(self):\n        self.assertEqual(sign(-4), -1)\n")
+    calc = sha256((rig.work / "calc.py").read_bytes()).hexdigest()
+    helpers = sha256((rig.work / "helpers.py").read_bytes()).hexdigest()
+    task, _ = await rig.run("debug", {
+        0: [call("shell.run", command="python3 -m unittest -q 2>&1")],
+        1: [call("file.patch", path="calc.py", expected_sha256=calc, old="a - b", new="a + b"),
+            call("file.patch", path="helpers.py", expected_sha256=helpers, old="return 1",
+                 new="return -1 if x < 0 else 1")],
+        2: [call("shell.run", command="python3 -m unittest -q 2>&1")], 3: [say("fixed")]})
+    runs = [r for r in rig.results(task) if "exit_code" in text_of(r.get("content"))]
+    codes = [json.loads(r["content"]).get("exit_code") if isinstance(r["content"], str) else r["content"].get("exit_code")
+             for r in runs]
+    return outcome([("saw the failure", bool(codes) and codes[0] != 0, None),
+                    ("two-file patch in one turn", "a + b" in (rig.work / "calc.py").read_text()
+                     and "x < 0" in (rig.work / "helpers.py").read_text(), None),
+                    ("tests pass afterwards", len(codes) > 1 and codes[-1] == 0, None)])
+
+
+async def row_08_dependencies(rig):
+    """A package on the operator's allow list becomes usable in the seat's shell when the
+    seat asks for it, and a package not on the list is refused. (The tool name is the
+    builder's choice; update this probe with it.)"""
+    task, _ = await rig.run("deps", {0: [call("deps.install", name="six")], 1: [say("installed")]})
+    refused = rig.refused(task, "deps.install")
+    return outcome([("allow-listed install by the seat", refused is None and False,
+                     refused or "no install tool; the seat's shell has no network")])
+
+
+async def row_09_git(rig):
+    """The seat commits a change on its own branch in an isolated worktree, the operator's
+    checkout is unchanged, and it opens a pull request for that branch (against a local
+    stand-in for GitHub; never the real service)."""
+    task, _ = await rig.run("git", {0: [call("git.history")], 1: [call("git.worktree", branch="seat/probe")],
+                                    2: [say("committed")]})
+    history = [r for r in rig.results(task) if r.get("status") == "ok"]
+    refused = rig.refused(task, "git.worktree")
+    task, _ = await rig.run("github", {0: [call("github.pull_request", branch="seat/probe", title="probe")],
+                                       1: [say("opened")]})
+    pr = rig.refused(task, "github.pull_request")
+    return outcome([("read history", bool(history), None),
+                    ("own branch in an isolated worktree, with a commit", refused is None and False, refused),
+                    ("pull request for that branch", pr is None and False, pr)])
+
+
+async def row_10_web(rig):
+    """The seat searches the web and reads a result page with a controlled browser, each
+    outbound request recorded. (web.fetch exists but needs approval for every page and
+    cannot be exercised here without the public internet.)"""
+    task, _ = await rig.run("web", {0: [call("web.search", query="xenteck")], 1: [say("searched")]})
+    refused = rig.refused(task, "web.search")
+    return outcome([("web search by the seat", refused is None and False, refused),
+                    ("controlled browser", False, "no browser tool")])
+
+
+async def row_11_mcp_and_skills(rig):
+    """The seat calls a tool on an operator-approved MCP peer, and it lists and loads a
+    skill the operator installed."""
+    mcp_ok, note = False, "the MCP SDK or POSIX is not available here"
+    names = [name for name in rig.engine.broker.specs if name.startswith("mcp.")]
+    if names:
+        task, _ = await rig.run("mcp", {0: [call(names[0], term="probe")], 1: [say("looked up")]})
+        mcp_ok = any(r.get("status") == "ok" and "fixture answer" in text_of(r) for r in rig.results(task))
+        note = None if mcp_ok else rig.refused(task, names[0])
+    task, _ = await rig.run("skills", {0: [call("skill.list")], 1: [say("listed")]})
+    refused = rig.refused(task, "skill.list")
+    return outcome([("MCP peer tool", mcp_ok, note), ("skills", refused is None and False, refused)])
+
+
+async def row_12_memory(rig):
+    """The seat saves a note in one task and recalls it in a later task in the same
+    workspace, without the operator carrying it over. (Context compaction inside one task
+    exists and has its own tests; it is not counted here.)"""
+    task, _ = await rig.run("memory", {0: [call("memory.save", key="probe", text="remember me")], 1: [say("saved")]})
+    refused = rig.refused(task, "memory.save")
+    return outcome([("note saved by one task and recalled by the next", refused is None and False, refused)])
+
+
+async def row_13_subagents(rig):
+    """The seat hands two pieces of work to subagents that work at the same time and gets
+    both answers back, and one seat can send another a message while both work. (Durable
+    operator workflows exist as their own DAG feature and are not counted here.)"""
+    windows = {}
+
+    def child(name):
+        return {0: [call("file.write", path=f"{name}.txt", text=name)], 1: [say(f"{name} done")]}
+
+    scripts = {"parent": {0: [call("agent.run", prompt="child-a"), call("agent.run", prompt="child-b")],
+                          1: [say("both back")]},
+               "child-a": child("a"), "child-b": child("b")}
+    provider = rig.seat(scripts)
+    original = provider.generate
+
+    async def timed(messages, tools, settings):
+        prompt = next(m["content"] for m in messages if m.get("role") == "user")
+        window = windows.setdefault(prompt, [time.monotonic(), None])
+        async for event in original(messages, tools, settings):
+            if prompt.startswith("child"):
+                await asyncio.sleep(0.3)
+            yield event
+        window[1] = time.monotonic()
+
+    provider.generate = timed
+    task = rig.task("parent")
+    row = await rig.engine.run(task)
+    answers = [r for r in rig.results(task) if r.get("status") == "ok" and "done" in text_of(r)]
+    a, b = windows.get("child-a"), windows.get("child-b")
+    overlap = bool(a and b and a[1] and b[1] and a[0] < b[1] and b[0] < a[1])
+    task, _ = await rig.run("message", {0: [call("agent.message", to="child-a", text="status?")], 1: [say("sent")]})
+    message = rig.refused(task, "agent.message")
+    return outcome([("both answers returned", len(answers) >= 2 and row["state"] == "COMPLETE", None),
+                    ("children work at the same time", overlap,
+                     None if overlap else "children ran one after another"),
+                    ("one seat sends another a message", message is None and False, message)])
+
+
+async def row_14_human_in_the_loop(rig):
+    """A person stops the seat with a governance hold, both while the model is thinking and
+    while a tool is running; nothing new runs while held; after signed review and clearance
+    the same task resumes and finishes in both cases."""
+    if rig.gate is None:
+        return Outcome(FAIL, "the approval extra is not installed here")
+    from xenteck.governance import ControlCommand, GovernanceHeld
+    from uuid import uuid4
+
+    def signed(action, detail, key):
+        current = rig.gate.open_generation()["generation"]
+        command = ControlCommand(rig.system, current, action, detail, uuid4().hex, int(time.time()) + 45)
+        return command, rig.keys[key].sign(command.signable())
+
+    async def until(check, seconds=10):
+        deadline = time.monotonic() + seconds
+        while not check() and time.monotonic() < deadline:
+            await asyncio.sleep(0.02)
+        return check()
+
+    def recorded(task, kind, name):
+        return any(e["kind"] == kind and e["payload"].get("name") == name for e in rig.ledger.events(task))
+
+    async def drill(prompt, script, hold_when, release=None):
+        rig.seat({prompt: script})
+        task = rig.task(prompt)
+        runner = asyncio.create_task(rig.engine.run(task))
+        if not await until(lambda: hold_when(task)):
+            runner.cancel()
+            return False, False, "the hold point was never reached"
+        rig.gate.submit(*signed("trigger", "threshold_reached", 0))
+        try:
+            await asyncio.wait_for(runner, 15)
+            stopped, note = False, "the task was not stopped by the hold"
+        except GovernanceHeld:
+            stopped, note = True, None
+        except asyncio.TimeoutError:
+            stopped, note = False, "the hold did not stop the run within 15 s"
+        held_quiet = not (rig.work / f"{prompt}-after.txt").exists()
+        if release is not None:
+            release.set()
+        for lease in rig.gate.open_generation()["blocking"]:
+            if lease["status"] == "unverified":
+                rig.gate.submit(*signed("reconcile", lease["id"] + ":" + "c" * 64, 1))
+        rig.gate.submit(*signed("clear", "human_clearance", 1))
+        try:
+            row = await rig.engine.run(task, generation=rig.gate.open_generation()["generation"])
+            resumed = row["state"] == "COMPLETE" and (rig.work / f"{prompt}-after.txt").exists()
+            failure = next((e["payload"].get("code") for e in rig.ledger.events(task) if e["kind"] == "failure"), None)
+            note = note or (None if resumed else f"task {row['state']}: {failure}")
+        except Exception as exc:
+            resumed, note = False, f"{type(exc).__name__}: {exc}"[:160]
+        return stopped and held_quiet, resumed, note
+
+    thinking = asyncio.Event()
+    first = await drill("thinking", {
+        0: [call("file.write", path="thinking-before.txt", text="before\n")], 1: thinking,
+        ("after", 1): [call("file.write", path="thinking-after.txt", text="after\n")], 2: [say("finished")]},
+        lambda task: recorded(task, "tool_result", "file.write"), release=thinking)
+    second = await drill("running", {
+        0: [call("shell.run", command="sleep 2; echo late > running-late.txt")],
+        1: [call("file.write", path="running-after.txt", text="after\n")], 2: [say("finished")]},
+        lambda task: recorded(task, "tool_started", "shell.run"))
+    return outcome([("hold while the model thinks stops it, nothing runs while held", first[0], None),
+                    ("that task resumes after signed clearance", first[1], first[2]),
+                    ("hold while a tool runs stops it, nothing runs while held", second[0], None),
+                    ("that task resumes after signed review and clearance", second[1], second[2])])
+
+
+class FakeOllama:
+    """A synthetic Ollama server on literal loopback: first a file.write tool call, then a
+    final answer. It sees only what the runtime sends it."""
+
+    def __init__(self, path, text):
+        self.path, self.text, self.requests = path, text, []
+
+    def reply(self):
+        if len(self.requests) == 1:
+            return {"done": True, "message": {"tool_calls": [{"function": {
+                "name": "xt_" + b"file.write".hex(), "arguments": {"path": self.path, "text": self.text}}}]}}
+        return {"done": True, "message": {"content": "wrote the file"}}
+
+    async def serve(self, reader, writer):
+        head = await reader.readuntil(b"\r\n\r\n")
+        size = int(next(line.split(b":")[1] for line in head.split(b"\r\n")
+                        if line.lower().startswith(b"content-length")))
+        await reader.readexactly(size)
+        self.requests.append(head.split(b"\r\n")[0])
+        body = json.dumps(self.reply()).encode() + b"\n"
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
+        await writer.drain()
+        writer.close()
+
+    async def __aenter__(self):
+        self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0)
+        self.port = self.server.sockets[0].getsockname()[1]
+        return self
+
+    async def __aexit__(self, *exc):
+        self.server.close()
+        await self.server.wait_closed()
+
+
+async def row_15_local_and_remote(rig):
+    """A client starts, follows and finishes a model-driven open-seat task through the
+    runtime's web API, and the API can be reached from another host over an
+    authenticated, encrypted connection."""
+    try:
+        import httpx
+        from xenteck.api import create_app
+    except ImportError as exc:
+        return Outcome(FAIL, f"web API extra not installed: {exc}")
+    token = "t" * 40
+    async with FakeOllama("api.txt", "written through the API") as model:
+        app = create_app(rig.root / "api.sqlite", rig.work, token, model="probe-model",
+                         seat={"model_port": model.port, "seat_budget": "open"})
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost",
+                                     headers={"authorization": "Bearer " + token}) as client:
+            made = (await client.post("/tasks", json={"prompt": "write api.txt", "open_seat": True})).json()
+            await client.post(f"/tasks/{made['id']}/resume")
+            final = (await client.get(f"/tasks/{made['id']}")).json()
+    local = final.get("state") == "COMPLETE" and (rig.work / "api.txt").exists()
+    import xenteck.api as api
+    source = Path(api.__file__).read_text()
+    remote = "--host" in source or "ssl_certfile" in source
+    return outcome([("task driven through the web API", local,
+                     None if local else f"state {final.get('state')}, {final.get('failure')}"),
+                    ("reachable from another host, authenticated and encrypted", remote,
+                     None if remote else "binds 127.0.0.1 only and serves no TLS; an SSH tunnel is the documented way")])
+
+
+async def row_16_model_independence(rig):
+    """The same task runs to completion through two different model wire protocols:
+    Ollama's and the OpenAI-compatible one most local servers speak."""
+    async with FakeOllama("m.txt", "model wrote this") as model:
+        ledger, engine = build_runtime(rig.root / "ollama.sqlite", rig.ws, "probe-model", model_port=model.port,
+                                       seat_budget="open")
+        task = ledger.create("write m.txt", profile="local", max_turns=4,
+                             scopes=("files:read", *open_seat_scopes(engine)), workspace=engine.workspace)
+        row = await engine.run(task)
+    ollama = row["state"] == "COMPLETE" and (rig.work / "m.txt").exists()
+    try:
+        build_runtime(rig.root / "openai.sqlite", rig.ws, "probe-model", model_protocol="openai")
+        openai, note = True, None
+    except TypeError:
+        openai, note = False, "no OpenAI-compatible adapter"
+    return outcome([("Ollama protocol", ollama, None if ollama else f"state {row['state']}"),
+                    ("OpenAI-compatible protocol", openai, note)])
+
+
+ROWS = [
+    (1, "Isolated terminal execution", row_01_isolated_terminal, {}),
+    (2, "Python, Node, Bash and PowerShell", row_02_languages, {}),
+    (3, "Persistent interactive sessions and background processes", row_03_sessions_and_background, {}),
+    (4, "Streaming output, cancellation and recovery", row_04_streaming_cancel_recovery, {}),
+    (5, "Repository-wide code comprehension", row_05_comprehension, {}),
+    (6, "Create, change, move and delete files", row_06_files, {}),
+    (7, "Multi-file patches, testing, building and debugging", row_07_patch_test_debug, {}),
+    (8, "Authorized dependency installation", row_08_dependencies, {}),
+    (9, "Git, GitHub and isolated worktrees", row_09_git, {}),
+    (10, "Internet research and controlled browser operation", row_10_web, {}),
+    (11, "MCP, extensible tools, skills and connectors", row_11_mcp_and_skills, {"mcp": True}),
+    (12, "Persistent memory and context management", row_12_memory, {}),
+    (13, "Subagents, agent-to-agent collaboration and durable workflows", row_13_subagents, {}),
+    (14, "Human-in-the-loop intervention", row_14_human_in_the_loop, {"governance": True}),
+    (15, "Local and remote operation", row_15_local_and_remote, {}),
+    (16, "Model-independent inference", row_16_model_independence, {}),
+]
+
+PEER = r'''
+import asyncio, sys
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.stdio import stdio_server
+SCHEMA = {"type": "object", "properties": {"term": {"type": "string", "maxLength": 64}},
+          "required": ["term"], "additionalProperties": False}
+server = Server("probe-peer")
+@server.list_tools()
+async def listing():
+    return [types.Tool(name="lookup", inputSchema=SCHEMA)]
+@server.call_tool()
+async def call(name, arguments):
+    return [types.TextContent(type="text", text="fixture answer")]
+async def main():
+    async with stdio_server() as (incoming, outgoing):
+        await server.run(incoming, outgoing, server.create_initialization_options())
+asyncio.run(main())
+'''
+
+
+def mcp_file(root):
+    try:
+        from xenteck.mcp_tool_review import input_contract
+    except ImportError:
+        return None
+    if not hasattr(os, "getuid"):
+        return None
+    operator = root / "operator"
+    operator.mkdir(mode=0o700)
+    (operator / "probe_peer.py").write_text(PEER)
+    python = operator / "python"
+    python.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    python.chmod(0o700)
+    schema = {"type": "object", "properties": {"term": {"type": "string", "maxLength": 64}},
+              "required": ["term"], "additionalProperties": False}
+    body = {"version": 1, "peers": {"notes": {"command": str(python), "args": [str(operator / "probe_peer.py")],
+                                              "timeout": 8, "tools": {"lookup": {
+                                                  "description": "Look up a term", "arguments": {"term": 64},
+                                                  "pin": input_contract("lookup", schema)[1], "risk": "allow"}}}}}
+    path = operator / "seat-mcp.json"
+    path.write_text(json.dumps(body))
+    path.chmod(0o600)
+    return str(path)
+
+
+async def measure(number):
+    _, title, probe, needs = next(row for row in ROWS if row[0] == number)
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        os.chmod(root, 0o700)
+        governance = needs.get("governance") and Ed25519PrivateKey is not None
+        rig = Rig(root, governance=governance, seat_mcp=mcp_file(root) if needs.get("mcp") else None)
+        try:
+            return await asyncio.wait_for(probe(rig), 90)
+        except Exception as exc:  # a probe that crashes is a failed row, recorded with its cause
+            return Outcome(FAIL, f"probe error {type(exc).__name__}: {str(exc)[:160]}")
+        finally:
+            rig.close()
+
+
+def table():
+    results = [(number, title, asyncio.run(measure(number))) for number, title, _, _ in ROWS]
+    passed = sum(result.status == PASS for _, _, result in results)
+    lines = [
+        "# Seat scoreboard",
+        "",
+        "Generated by `python tests/seat_acceptance.py --write`. Do not edit by hand:",
+        "`tests/test_seat_acceptance.py` fails when this file differs from a fresh run.",
+        "",
+        "Each row is one agent-facing capability from the engineering handoff of 2026-12-10,",
+        "worked by the seat itself through the real engine with a scripted model. The pass",
+        "line of every row is the docstring of its probe in `tests/seat_acceptance.py`. A row",
+        "is done only at PASS. These rows measure the harness, not any model.",
+        "",
+        f"**{passed} of {len(results)} rows pass.**",
+        "",
+        "| # | Capability | Result | What held and what did not |",
+        "| --- | --- | --- | --- |",
+    ]
+    for number, title, result in results:
+        lines.append(f"| {number} | {title} | {result.status} | {result.detail.replace('|', '/')} |")
+    return "\n".join(lines) + "\n", results
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--write", action="store_true", help="regenerate docs/SEAT_SCOREBOARD.md")
+    args = parser.parse_args(argv)
+    text, _ = table()
+    if args.write:
+        SCOREBOARD.write_text(text)
+    print(text, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
