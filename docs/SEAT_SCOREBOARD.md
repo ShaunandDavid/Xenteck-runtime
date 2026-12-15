@@ -8,12 +8,12 @@ worked by the seat itself through the real engine with a scripted model. The pas
 line of every row is the docstring of its probe in `tests/seat_acceptance.py`. A row
 is done only at PASS. These rows measure the harness, not any model.
 
-**8 of 16 rows pass.**
+**9 of 16 rows pass.**
 
 | # | Capability | Result | What held and what did not |
 | --- | --- | --- | --- |
 | 1 | Isolated terminal execution | PASS | command ran by the seat: yes; network none, read-only root, no capabilities requested: yes (launch arguments; real Docker is exercised by hosted CI) |
-| 2 | Python, Node, Bash and PowerShell | FAIL | no seat image recipe in the repository; python: no; node: no; bash: no; powershell: no |
+| 2 | Python, Node, Bash and PowerShell | PASS | recipe infra/seat/Dockerfile; python: yes; node: yes; bash: yes; powershell: yes |
 | 3 | Persistent interactive sessions and background processes | PASS | background process: yes; interactive input to a running process: yes |
 | 4 | Streaming output, cancellation and recovery | PASS | output read while the job runs: yes; job stopped before its later output: yes; task finishes after its runner dies: yes |
 | 5 | Repository-wide code comprehension | PASS | content search finds it: yes; symbol lookup finds it: yes |

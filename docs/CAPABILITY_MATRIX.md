@@ -113,6 +113,13 @@ installation.
   145644738057 observed the pinned containerd manifest, structured
   pipeline result, stopping error, kernel nonroot/isolation state and
   cleanup. No native Windows or general script execution claim.
+- **Seat image with Python, Node, Bash and PowerShell (2026-12-15):**
+  `infra/seat/Dockerfile` builds from the three images this repository
+  already pins (Python 3.12, Node 24, and the .NET SDK image with
+  PowerShell 7.6.10) and fetches nothing while building. The sandbox job
+  builds it and runs all four through the seat's own `shell.run` with its
+  isolation flags (`test_seat_image.py`). Scoreboard row 2. Not covered:
+  native Windows, arm64, and an operator registry for the built image.
 - **Fixture-tested Bash background jobs:** isolated opt-in terminal
   protocol with foreground work during a fixed child, normal owner
   completion, cooperative cancellation, and unsupported request refusal.

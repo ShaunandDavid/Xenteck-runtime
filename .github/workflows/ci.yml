@@ -815,6 +815,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: docker pull python:3.12-slim
+      - name: Build the seat image recipe and run Python, Node, Bash and PowerShell through the seat shell
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -t xenteck-seat:ci infra/seat
+          export XENTECK_TEST_SEAT_IMAGE_ID="$(docker image inspect --format '{{.Id}}' xenteck-seat:ci)"
+          PYTHONPATH=src python -m unittest discover -s tests -p test_seat_image.py -v 2>&1 | tee seat-image.log
+          grep -Fqx 'The seat shell ran Python, Node, Bash and PowerShell from the seat image recipe' seat-image.log
+          grep -Fqx 'The seat image recipe uses only pinned images from this repository and fetches nothing' seat-image.log
+          grep -Eq '^Ran 4 tests' seat-image.log
+          grep -Fqx 'OK' seat-image.log
+          rm seat-image.log
+          docker image rm xenteck-seat:ci
       - run: |
           set -euo pipefail
           export XENTECK_TEST_SANDBOX_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
