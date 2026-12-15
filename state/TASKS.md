@@ -1469,3 +1469,17 @@ no Docker inside the distro so Docker cases skip):
   public pages (attended run).
 - Missing: clicking, typing and sessions across pages; the browser in a
   container instead of on the host under Chromium's sandbox.
+
+## Scoreboard with the hold enrolled (2026-12-15, Opus 5.5 hourly run)
+
+- Fixture-tested: every scoreboard row runs with a governance hold
+  coordinator enrolled (before, only row 14 did); rows 4, 15 and 16 hand
+  it to the runtimes they build. A new "Hold enrolled" column is read from
+  the coordinator's store after each probe; a row that is not "yes" is at
+  most PARTIAL. 16 of 16 PASS, every row "yes". Branch
+  `opus/scoreboard-hold-enrolled`.
+- Unverified: the same with a real model in the seat (the laptop hold
+  drill covers one task, not all sixteen rows).
+- Missing: a hold landing mid-work in every row (only row 14 and the
+  per-tool hold tests do that); the 16 standalone operator commands still
+  have no hold check (needs Shaun's decision).

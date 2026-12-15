@@ -2401,3 +2401,22 @@ Found while building it:
 | The browser reaches nothing by itself: loopback image, iframe, WebSocket, worker fetch, popup and beacon all fail; without the network flags the same page reaches loopback (negative control, run once locally) | Integration-tested (real Chromium) |
 | Redirects come back through the same rules; a page waits for approval; a hold during the load stops the page before the next fetch | Integration-tested (real Chromium) |
 | Scoreboard: 16 of 16 PASS | Fixture-tested |
+
+## Seat scoreboard with the hold enrolled (2026-12-15)
+
+The run plan's done line asks for every scoreboard row at PASS "with the hold
+enrolled". Until this change only row 14 enrolled a hold coordinator; rows 1
+to 13, 15 and 16 ran with none.
+
+| Check | Status |
+| --- | --- |
+| Every row's rig enrolls a hold coordinator; the runtimes rows 4, 15 and 16 build for themselves get the same one | Fixture-tested |
+| After each probe the coordinator's own store shows a worker lease and a tool lease taken, none left active, stop-requested or unverified, and no hold in effect; row 2 runs no task and says so | Fixture-tested |
+| 16 of 16 PASS with "Hold enrolled: yes" on every row; three consecutive local runs identical (about 17 s) | Fixture-tested |
+| Controls: work with no lease, a lease left open, a hold left in effect, and no coordinator each read "no" | Fixture-tested |
+| Negative control, run once locally: row 16 with the hold left out of its two model runtimes reads PARTIAL, "no task took a worker lease from the coordinator" | Fixture-tested |
+
+What it does not prove: anything about a real model; that a hold landing in
+the middle of each row's work stops it (row 14 and the per-tool hold tests
+cover that, not this check); the 16 standalone operator commands, which do
+not check the hold (`GOVERNANCE_HOLD.md`).
