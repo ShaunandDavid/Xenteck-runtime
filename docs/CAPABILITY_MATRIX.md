@@ -901,3 +901,15 @@ The scoreboard serves the real API on every interface and reaches it at the
 host's own network address: 200 with the token, 401 without, nothing over
 plain HTTP (Fixture-tested with a throwaway certificate). Missing: a test from
 a second machine, certificate issuance, and client certificates.
+
+**Seat web search and controlled browser (2026-12-15).** `--seat-search
+ORIGIN` gives an open seat `web.search` through the operator's own SearXNG on
+literal loopback, each query approved (Fixture-tested against a stand-in
+service over real loopback HTTP). `--seat-browser PATH` gives it
+`browser.open`: a real headless Chromium with no network of its own opens one
+approved public https page; the runtime fetches only that origin's GET
+requests from the checked public address, refuses the rest and lists every
+request (Integration-tested with real Chromium against a stand-in origin:
+the page's script ran; loopback, WebSocket, worker and popup traffic reached
+nothing). Missing: clicking, typing and multi-page sessions; a run against
+the public internet and a real SearXNG.

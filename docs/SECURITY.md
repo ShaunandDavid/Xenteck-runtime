@@ -1623,3 +1623,40 @@ guards every route. TLS here means a certificate the operator provides; the
 runtime issues none, pins none and does not ask clients for certificates.
 Exposing the API puts the token on the network path: use a long random token
 and a network you control.
+
+### Seat web search and controlled browser (2026-12-15)
+
+`--seat-search ORIGIN` (`seat_search.py`) offers `web.search` in scope
+`web:search`, risk `ask`: every query waits for the operator, who sees its
+exact text (a query can carry workspace data to the search engines behind
+the service). The runtime talks only to the operator's own SearXNG at a
+literal loopback origin, through `search.SearxngSearch` (no redirects, proxy
+or environment settings, credentials, a 256 KB reply limit), and returns at
+most 8 results with public http(s) URLs, marked untrusted.
+
+`--seat-browser PATH` (`seat_browser.py`) offers `browser.open` in scope
+`web:browse`, risk `ask`: every page waits for the operator, who sees the
+exact URL. The URL and its host follow web.fetch's rules (https, port 443,
+no credentials, every resolved address public). The operator names the
+Chromium binary; the runtime never looks for one. The browser runs with
+Chromium's own sandbox (the tool refuses root), a new empty profile that is
+deleted afterwards, an empty environment apart from HOME, PATH, LANG and
+TMPDIR, and no debugging port: it is driven over its pipe. It has no network
+of its own: every host name resolves to nothing, all traffic (loopback
+included) goes to a proxy that does not exist, and WebRTC may not send UDP
+around it; extensions, sync, background updates and downloads are off. Every
+request the page makes is paused and decided by the runtime: a GET on the
+approved page's own origin is fetched by the runtime from the one public
+address checked before the browser started, with no cookies or credentials
+and redirects handed back to the browser (which asks again); everything else
+is refused. At most 48 requests, 2 MB per response and 8 MB per page. The
+result lists every request with its decision, and the page's title, rendered
+text (48 KB) and links, all marked untrusted. The hold is checked before
+each fetch; a hold stops the page and the browser is killed. Children and
+the reviewer never get either scope.
+
+Known gaps: the page runs its own scripts inside Chromium's sandbox on the
+host (not in a container); requests made by workers and other windows are not
+listed, though they reach nothing (no network); the approved origin sees
+whatever the page's scripts put in same-origin GET URLs; there is no per-site
+allow list, cookie jar, form filling, clicking or downloads.

@@ -1454,3 +1454,17 @@ no Docker inside the distro so Docker cases skip):
   real local model's memory limits.
 - Missing: nested subagents, messages outside one family, a seat stopping
   one child it started (only the parent's run end stops them).
+
+## Row 10: web search and a controlled browser (2026-12-15, Opus 5.5 hourly run)
+
+- Integration-tested (real headless Chromium, stand-in origin, scripted
+  model): `browser.open` (`--seat-browser PATH`, `seat_browser.py`) opens one
+  approved page; the runtime fetches only that origin's GETs, refuses the
+  rest and lists every request; the browser reaches nothing by itself.
+- Fixture-tested (stand-in SearXNG over real loopback HTTP): `web.search`
+  (`--seat-search ORIGIN`, `seat_search.py`), each query approved.
+- Scoreboard: 16 of 16 PASS on `opus/row10-web`.
+- Unverified: a real model choosing these tools; a real SearXNG; real
+  public pages (attended run).
+- Missing: clicking, typing and sessions across pages; the browser in a
+  container instead of on the host under Chromium's sandbox.

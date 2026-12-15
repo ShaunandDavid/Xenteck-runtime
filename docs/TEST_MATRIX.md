@@ -2390,3 +2390,14 @@ Found while building it:
 | Loopback by default; other addresses refused without TLS, key privacy, or a server name | Fixture-tested |
 | Real API over TLS on 0.0.0.0, reached at the host's network address: 200 with token, 401 without, nothing over plain HTTP | Fixture-tested (real uvicorn, throwaway certificate) |
 | Scoreboard: 15 of 16 PASS (all but 10) | Fixture-tested |
+
+## Row 10: web search and a controlled browser (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| The seat's query waits for approval, then reaches the operator's loopback search service once; results cited and untrusted | Fixture-tested (real loopback HTTP, stand-in SearXNG) |
+| Bad queries refused before any request; a hold before sending stops the query | Fixture-tested |
+| Real headless Chromium runs the page's script; only same-origin GETs are fetched, by the runtime, from the pinned address; other origins, POST and images elsewhere refused; every request listed | Integration-tested (real Chromium, stand-in origin) |
+| The browser reaches nothing by itself: loopback image, iframe, WebSocket, worker fetch, popup and beacon all fail; without the network flags the same page reaches loopback (negative control, run once locally) | Integration-tested (real Chromium) |
+| Redirects come back through the same rules; a page waits for approval; a hold during the load stops the page before the next fetch | Integration-tested (real Chromium) |
+| Scoreboard: 16 of 16 PASS | Fixture-tested |

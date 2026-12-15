@@ -1228,3 +1228,17 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   a writer that exits on the hold settles its lease.
 - `opus/row02-08-seat-image` (hourly run) duplicated rows 2 and 8, which
   landed from the attended chat first. It is abandoned, not merged.
+
+## Row 10: web search and a controlled browser (2026-12-15, Opus 5.5 hourly run)
+
+- `browser.open` launches the operator's Chromium with `posix_spawn` and
+  speaks DevTools over `--remote-debugging-pipe` (fds 3 and 4, NUL framed).
+  The page's requests are paused with `Fetch.enable` and answered with
+  `Fetch.fulfillRequest` (runtime-fetched) or `Fetch.failRequest`; the
+  browser itself has no route out (`--host-resolver-rules`, a dead proxy).
+- The probe and `test_seat_browser.py` find a browser from
+  `XENTECK_SEAT_BROWSER` or PATH (chromium, google-chrome, ...); hosted CI
+  uses the runner's own Chrome. Without one, row 10 reads PARTIAL and the
+  live browser tests skip (the CI step greps their lines, so CI would fail).
+- `seat_web.checked_address` and `pinned_url` are shared by web.fetch and
+  the browser.
