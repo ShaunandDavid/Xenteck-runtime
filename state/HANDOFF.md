@@ -1320,7 +1320,7 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   agreement (set by `refresh_views` and `select_task`). A list value that is
   a current task and differs from `_shown` is a pick not yet handled, and
   the timer leaves it for `select_task`. When the app moves `self.selected`
-  itself (queueing at the `#queue` handler), the list still shows `_shown`,
+  itself (`perform` on the start and queue buttons), the list still shows `_shown`,
   so the timer syncs it as before.
 - If you add code that sets `self.selected` and must show it at once, leave
   `_shown` alone so the next refresh pushes it. Set `_shown` only where the
