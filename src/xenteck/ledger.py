@@ -17,6 +17,9 @@ OPEN_SEAT_TURNS = 1_000
 MAX_TURNS = 10_000
 
 TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
+# Records another seat may add to a working task (seat_agents.py): who started it, the
+# messages sent to it and how far it has read them. Never a tool, state or approval record.
+NOTES = frozenset({"agent_parent", "agent_message", "agent_inbox_read"})
 LIVE_REVIEW_SCOPE = "review:live"
 AUDIT_PAGE_SIZE = 64
 TERMINAL_AUDIT_ROWS = 40
@@ -263,6 +266,21 @@ class Ledger:
             if target:
                 self._append(db, row["id"], "state", {"from": old, "to": target})
         return self.get(row["id"])
+
+    def note(self, task_id, kind, payload):
+        """Append a seat-to-seat record to a task that is still working, without touching its
+        state or revision, so the task's own worker is never disturbed by it. Only the kinds in
+        NOTES are accepted; the model view (context_window) ignores them. Returns the seq."""
+        if kind not in NOTES:
+            raise ValueError("not a note kind")
+        with self.transaction() as db:
+            row = db.execute("SELECT state FROM task WHERE id=?", (task_id,)).fetchone()
+            if row is None:
+                raise KeyError(task_id)
+            if row["state"] in TERMINAL:
+                raise Conflict("task has finished")
+            self._append(db, task_id, kind, payload)
+            return db.execute("SELECT MAX(seq) AS seq FROM event WHERE task_id=?", (task_id,)).fetchone()["seq"]
 
     def decision(self, task_id, operation):
         with closing(self.connect()) as db:

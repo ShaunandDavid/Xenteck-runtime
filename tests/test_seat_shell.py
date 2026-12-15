@@ -429,10 +429,14 @@ class Jobs(Base):
         for name in ("shell.start", "shell.output", "shell.stop", "shell.input"):
             self.assertEqual(engine.broker.specs[name].scope, SCOPE)
         self.assertIn("shell.input", engine.broker.specs)
-        self.assertEqual(len(engine.releases), 1)
+
+        def shell_releases(runtime):  # subagents register a release of their own
+            return [r for r in runtime.releases if isinstance(getattr(r, "__self__", None), ShellTool)]
+
+        self.assertEqual(len(shell_releases(engine)), 1)
         _, plain = build_runtime(self.root / "c.sqlite", self.ws, None)
         self.assertNotIn("shell.start", plain.broker.specs)
-        self.assertEqual(plain.releases, [])
+        self.assertEqual(shell_releases(plain), [])
 
 
 @unittest.skipUnless(os.getenv("XENTECK_TEST_SANDBOX_IMAGE") and os.path.exists("/var/run/docker.sock"),
