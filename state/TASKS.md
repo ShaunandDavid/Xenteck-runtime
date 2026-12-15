@@ -1561,3 +1561,9 @@ no Docker inside the distro so Docker cases skip):
 - Correction to the note above: row 10 landed at 14:59Z (16 of 16). Left
   for "done": independent acceptance before `main`; the wall items wait for
   Shaun's decision.
+- Fixture-tested: row 10's startup failure now says which of two things
+  happened: the browser exited (with its status or signal), or it never
+  answered within 15 seconds. Both hosted-CI failures (runs 49599639542 and
+  49624673811) took about 15 s longer than a green run between row 10's
+  search and row 15, which points to the second; the next failure's note
+  will say. The 15-second allowance is unchanged until that note confirms it.

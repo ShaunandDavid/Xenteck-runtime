@@ -102,7 +102,8 @@ class RowTenFailureNote(unittest.TestCase):
         with mock.patch.dict(os.environ, {"XENTECK_SEAT_BROWSER": shutil.which("false")}):
             result = asyncio.run(seat_acceptance.measure(10))
         self.assertNotEqual(result.status, seat_acceptance.PASS)
-        self.assertIn("controlled browser: no (BrowserError: the browser stopped while starting)", result.detail)
+        self.assertIn("controlled browser: no (BrowserError: the browser exited with status 1 while starting)",
+                      result.detail)
         self.assertIn("web search by the seat: yes", result.detail)
 
 

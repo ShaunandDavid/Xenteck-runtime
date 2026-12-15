@@ -1347,3 +1347,10 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `parser()` in the drill is the one source for its arguments.
   `GuideMatchesTheTools` parses every drill command in `docs/SEAT_DRILL.md`
   with it and checks the exit table, so change the guide with the script.
+- Row 10's two hosted-CI failures were both in row 10's own browser start,
+  likely the job's first google-chrome launch; the later live browser tests
+  in the same jobs started it in about a second. `_launch` now reads whether
+  the browser had already ended (wait status) before killing it, and
+  `startup_failure` names an exit, a signal or a silent `STARTUP_SECONDS`
+  wait; known stderr markers still come first and stderr stays private.
+  Control: `test_a_browser_that_hangs_or_exits_while_starting_says_which`.

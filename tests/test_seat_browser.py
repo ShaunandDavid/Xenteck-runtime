@@ -128,6 +128,33 @@ class SeatBrowserRules(unittest.TestCase):
         log.write_text("x" * 100_000 + "unrecognised trouble at /home/someone\n")
         self.assertEqual(startup_failure(str(log)), "the browser stopped while starting")
         self.assertEqual(startup_failure(str(self.root / "absent.log")), "the browser stopped while starting")
+        # A hang and an exit read differently (row 10 hung twice in hosted CI with only the line above).
+        absent = str(self.root / "absent.log")
+        self.assertEqual(startup_failure(absent, timed_out=True, seconds=15),
+                         "the browser did not answer within 15 seconds of starting")
+        self.assertEqual(startup_failure(absent, status=1 << 8), "the browser exited with status 1 while starting")
+        self.assertEqual(startup_failure(absent, status=9), "the browser was stopped by signal 9 while starting")
+        log.write_text("[1:1:ERROR] No usable sandbox!\n")
+        self.assertTrue(startup_failure(str(log), timed_out=True, seconds=15).startswith("Chromium's sandbox"))
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0 or not shutil.which("false")
+                     or not shutil.which("sleep"), "the seat browser refuses root; this needs false(1) and sleep(1)")
+    def test_a_browser_that_hangs_or_exits_while_starting_says_which(self):
+        from unittest import mock
+        import xenteck.seat_browser as seat_browser
+
+        hangs = self.root / "hangs"
+        hangs.write_text(f"#!/bin/sh\nexec {shutil.which('sleep')} 60\n")
+        hangs.chmod(0o755)
+        site = Site()
+        with mock.patch.object(seat_browser, "STARTUP_SECONDS", 1):
+            for binary, sentence in ((str(hangs), "the browser did not answer within 1 seconds of starting"),
+                                     (shutil.which("false"), "the browser exited with status 1 while starting")):
+                browser = SeatBrowser(binary, resolver=public_dns, transport=site.transport())
+                with self.subTest(binary), self.assertRaises(BrowserError) as caught:
+                    asyncio.run(browser.open("https://docs.example.org/seat"))
+                self.assertEqual(str(caught.exception), sentence)
+        self.assertEqual(site.requests, [])
 
     def test_bad_urls_and_private_hosts_never_start_a_browser(self):
         site = Site()

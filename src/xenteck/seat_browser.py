@@ -44,6 +44,7 @@ MAX_LISTED = 100
 LOAD_SECONDS = 20
 SETTLE_SECONDS = 0.5
 QUIET_SECONDS = 3
+STARTUP_SECONDS = 15  # for the browser's first answer on the pipe
 SECONDS = 45
 _PASS_HEADERS = ("content-type", "location", "content-language")
 _FLAGS = (
@@ -395,24 +396,50 @@ class SeatBrowser:
         transport, protocol = await loop.connect_write_pipe(asyncio.streams.FlowControlMixin,
                                                             os.fdopen(ours_out, "wb", 0))
         pipe = _Pipe(reader, asyncio.StreamWriter(transport, protocol, None, loop), incoming)
+        seconds = STARTUP_SECONDS
         try:
-            await asyncio.wait_for(pipe.call("Browser.getVersion"), 15)
+            await asyncio.wait_for(pipe.call("Browser.getVersion"), seconds)
         except BaseException as exc:
             pipe.close()
+            # Whether the browser ended by itself (its pipe closed) or was still running and silent
+            # (the wait ran out) tells a crash from a hang; read that before the kill below.
+            status = None
+            if isinstance(exc, BrowserError):
+                for _ in range(20):
+                    status = _ended(pid)
+                    if status is not None:
+                        break
+                    await asyncio.sleep(0.05)
             try:
                 os.killpg(pid, signal.SIGKILL)
-                os.waitpid(pid, 0)
-            except (ProcessLookupError, ChildProcessError):
+            except ProcessLookupError:
                 pass
+            if status is None:
+                try:
+                    os.waitpid(pid, 0)
+                except ChildProcessError:
+                    pass
             if isinstance(exc, (BrowserError, TimeoutError)):
-                raise BrowserError(startup_failure(os.path.join(profile, ERRORS))) from None
+                raise BrowserError(startup_failure(os.path.join(profile, ERRORS), status=status, seconds=seconds,
+                                                   timed_out=isinstance(exc, TimeoutError))) from None
             raise
         return pid, pipe
 
 
-def startup_failure(path):
+def _ended(pid):
+    """The wait status of a browser that already ended, or None while it still runs."""
+    try:
+        done, status = os.waitpid(pid, os.WNOHANG)
+    except ChildProcessError:
+        return None
+    return status if done else None
+
+
+def startup_failure(path, *, timed_out=False, status=None, seconds=STARTUP_SECONDS):
     """A fixed sentence for why the browser stopped while starting. The browser's own error
-    output stays private: it is only matched against known causes, never returned."""
+    output stays private: it is only matched against known causes, never returned. Failing
+    those, the sentence says whether the browser exited (with its status or signal) or never
+    answered within `seconds`; those are process facts, not the browser's words."""
     try:
         with open(path, "rb") as stream:
             stream.seek(max(0, os.fstat(stream.fileno()).st_size - 65536))
@@ -422,4 +449,11 @@ def startup_failure(path):
     for marker, sentence in _STARTUP_FAILURES:
         if marker in text:
             return sentence
+    if status is not None:
+        if os.WIFSIGNALED(status):
+            return f"the browser was stopped by signal {os.WTERMSIG(status)} while starting"
+        if os.WIFEXITED(status):
+            return f"the browser exited with status {os.WEXITSTATUS(status)} while starting"
+    if timed_out:
+        return f"the browser did not answer within {seconds} seconds of starting"
     return "the browser stopped while starting"
