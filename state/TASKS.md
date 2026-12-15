@@ -1427,3 +1427,10 @@ no Docker inside the distro so Docker cases skip):
   Scoreboard 12 of 16.
 - Open: a run against a real llama.cpp or vLLM server on the laptop
   (attended); streaming on this protocol.
+
+## Row 11: seat skills (2026-12-15, Opus 5.5 attended chat)
+
+- Done on `opus/row11-skills`: `skill.list`, `skill.load`, `--seat-skills DIR`
+  (`seat_skills.py`). Scoreboard 14 of 16.
+- Left: row 10 (web search and a controlled browser) and row 15 (remote
+  reach, authenticated and encrypted).

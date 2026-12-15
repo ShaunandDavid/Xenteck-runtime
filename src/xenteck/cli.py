@@ -46,7 +46,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
-                  seat_packages=None, model_protocol="ollama"):
+                  seat_packages=None, model_protocol="ollama", seat_skills=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -151,9 +151,13 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         from .seat_plan import spec as plan_spec
         from .seat_find import spec as find_spec
         from .seat_memory import SeatMemory
+        from .seat_skills import SeatSkills
         specs.append(plan_spec())
         specs.append(find_spec(workspace))
         specs.extend(SeatMemory(ledger, workspace.identity()).specs())
+        specs.extend(SeatSkills(workspace, seat_skills).specs())
+    elif seat_skills is not None:
+        raise ValueError("--seat-skills needs a workspace")
     if shell is not None:
         specs.append(shell.spec())
         specs.extend(shell.job_specs())
@@ -248,6 +252,10 @@ def add_seat_options(parser):
     parser.add_argument("--seat-packages", metavar="DIR",
                         help="Offer deps.install: Python packages named in DIR/allow.txt, installed from the wheels "
                              "in that private folder outside the workspace (no network, no package index)")
+    parser.add_argument("--seat-skills", metavar="DIR",
+                        help="Skills you installed for the seat: a private folder outside the workspace with one "
+                             "folder per skill holding a SKILL.md; the seat lists and reads them as reference text "
+                             "(the project's own skills/ folder is always offered)")
     parser.add_argument("--seat-forge", metavar="DIR",
                         help="A private folder outside the workspace that stands in for GitHub: the seat's "
                              "forge.pull_request pushes its seat branch into a bare repository there and records "
@@ -259,7 +267,8 @@ def seat_options(args):
             "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
             "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch,
             "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge,
-            "seat_packages": args.seat_packages, "model_protocol": args.model_protocol}
+            "seat_packages": args.seat_packages, "model_protocol": args.model_protocol,
+            "seat_skills": args.seat_skills}
 
 
 def open_seat_scopes(engine):
@@ -268,11 +277,11 @@ def open_seat_scopes(engine):
     branch, the local forge, second-opinion review and MCP peers (whose calls still need
     approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import (seat_agents, seat_checkpoints, seat_git, seat_memory, seat_plan, seat_review, seat_summary,
-                   seat_web, shell_tool)
+    from . import (seat_agents, seat_checkpoints, seat_git, seat_memory, seat_plan, seat_review, seat_skills,
+                   seat_summary, seat_web, shell_tool)
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
         module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web, seat_memory,
-                                    seat_git)
+                                    seat_git, seat_skills)
         if module.NAME in engine.broker.specs
     ) + ((seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
         (seat_git.FORGE_SCOPE,) if seat_git.PULL in engine.broker.specs else ()) + (

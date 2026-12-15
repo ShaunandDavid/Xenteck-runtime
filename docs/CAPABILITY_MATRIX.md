@@ -886,3 +886,9 @@ literal loopback with no API key, beside the Ollama adapter, using the same
 one-address transport and framing checks (`openai_compat.py`). A seat task
 completes through a synthetic peer (Fixture-tested over real loopback HTTP).
 Missing: streaming replies on this protocol, and a run against a real server.
+
+**Seat skills (2026-12-15).** `skill.list` and `skill.load` let an open seat
+list and read Markdown skills from the project's `skills/` folder and from
+the operator's private `--seat-skills DIR`, through `local_skills.py`'s
+origin and byte rechecks (Fixture-tested). Skills are reference text: nothing
+in them runs, installs or grants. Missing: skill-provided scripts or tools.

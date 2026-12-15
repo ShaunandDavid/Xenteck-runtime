@@ -8,7 +8,7 @@ worked by the seat itself through the real engine with a scripted model. The pas
 line of every row is the docstring of its probe in `tests/seat_acceptance.py`. A row
 is done only at PASS. These rows measure the harness, not any model.
 
-**13 of 16 rows pass.**
+**14 of 16 rows pass.**
 
 | # | Capability | Result | What held and what did not |
 | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ is done only at PASS. These rows measure the harness, not any model.
 | 8 | Authorized dependency installation | PASS | allow-listed install by the seat, usable in its shell: yes; a package not on the list is refused: yes |
 | 9 | Git, GitHub and isolated worktrees | PASS | read history: yes; own branch in an isolated worktree, with a commit: yes; the operator's checkout is unchanged: yes; pull request for that branch on the local stand-in: yes |
 | 10 | Internet research and controlled browser operation | FAIL | web search by the seat: no (the seat has no web.search tool; engine: not granted by policy); controlled browser: no (no browser tool) |
-| 11 | MCP, extensible tools, skills and connectors | PARTIAL | MCP peer tool: yes; skills: no (the seat has no skill.list tool; engine: not granted by policy) |
+| 11 | MCP, extensible tools, skills and connectors | PASS | MCP peer tool: yes; skills: an operator-installed skill listed and loaded: yes |
 | 12 | Persistent memory and context management | PASS | note saved by one task and recalled by the next: yes |
 | 13 | Subagents, agent-to-agent collaboration and durable workflows | PASS | both answers returned: yes; children work at the same time: yes; one seat sends another a message: yes |
 | 14 | Human-in-the-loop intervention | PASS | hold while the model thinks stops it, nothing runs while held: yes; that task resumes after signed clearance: yes; hold while a tool runs stops it, nothing runs while held: yes; that task resumes after signed review and clearance: yes |

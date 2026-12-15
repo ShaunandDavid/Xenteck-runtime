@@ -178,6 +178,11 @@ class Rig:
             (packages / f"{module}-1.0-py3-none-any.whl").write_bytes(
                 _assemble(project, module, "1.0", f"VALUE = {value!r}\n".encode()))
         (packages / "allow.txt").write_text("allowed-probe\n")
+        skills = root / "skills"  # the operator's own installed skills, private, outside the workspace
+        (skills / "probe-skill").mkdir(parents=True)
+        skills.chmod(0o700)
+        (skills / "probe-skill" / "SKILL.md").write_text(
+            "---\nname: probe-skill\ndescription: How the probe checks its work\n---\nRun the probe checklist.\n")
         path = os.environ["PATH"]
         os.environ["PATH"] = f"{bindir}:{path}"
         try:
@@ -185,7 +190,7 @@ class Rig:
                 root / "state.sqlite", self.ws, None, seat_budget="open", shell_image=IMAGE,
                 checkpoint_dir=str(root / "checkpoints"), git_executable=shutil.which("git") if git else None,
                 governance=self.gate, seat_mcp=seat_mcp, seat_forge=forge if git else None,
-                seat_packages=str(packages))
+                seat_packages=str(packages), seat_skills=str(skills))
         finally:
             os.environ["PATH"] = path
         for release in self.engine.releases:  # point the shell at the stand-in daemon's socket
@@ -493,9 +498,16 @@ async def row_11_mcp_and_skills(rig):
         task, _ = await rig.run("mcp", {0: [call(names[0], term="probe")], 1: [say("looked up")]})
         mcp_ok = any(r.get("status") == "ok" and "fixture answer" in text_of(r) for r in rig.results(task))
         note = None if mcp_ok else rig.refused(task, names[0])
-    task, _ = await rig.run("skills", {0: [call("skill.list")], 1: [say("listed")]})
-    refused = rig.refused(task, "skill.list")
-    return outcome([("MCP peer tool", mcp_ok, note), ("skills", refused is None and False, refused)])
+    task, _ = await rig.run("skills", {0: [call("skill.list")], 1: [call("skill.load", skill="global:probe-skill")],
+                                       2: [say("read it")]})
+    results = {r.get("name"): r for r in rig.results(task)}
+    listed = results.get("skill.list", {}).get("status") == "ok" and "global:probe-skill" in text_of(results["skill.list"])
+    loaded = (results.get("skill.load", {}).get("status") == "ok"
+              and "Run the probe checklist" in json.loads(results["skill.load"]["content"])["markdown"])
+    refused = rig.refused(task, "skill.list") or rig.refused(task, "skill.load")
+    return outcome([("MCP peer tool", mcp_ok, note),
+                    ("skills: an operator-installed skill listed and loaded", listed and loaded,
+                     refused or (None if listed and loaded else "not listed or not loaded"))])
 
 
 async def row_12_memory(rig):

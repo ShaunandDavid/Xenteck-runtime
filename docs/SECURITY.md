@@ -1603,3 +1603,12 @@ response framing and size checks, no API key or Authorization header, no
 cloud endpoint. Replies are parsed strictly (duplicate keys, NaN and
 non-object tool arguments refused). A model reply is a proposal; the broker
 still decides every tool call.
+
+### Seat skills (2026-12-15)
+
+`skill.list` and `skill.load` read only the project's `skills/` folder and the
+operator's `--seat-skills` folder (private, outside the workspace), one
+bounded single-link SKILL.md per skill, rechecked for origin and bytes while
+read. The Markdown returns as tool output, untrusted reference text; no
+snippet runs, nothing installs and no permission follows from it. A project
+skill is project text the seat itself could have written.

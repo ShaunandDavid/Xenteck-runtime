@@ -2374,3 +2374,11 @@ Found while building it:
 | Strict reply parsing; tool results paired to their own call ids; window limit refused before sending | Fixture-tested |
 | Ollama transport tests unchanged after the shared transport refactor | Fixture-tested |
 | Scoreboard: 13 of 16 PASS (all but 10, 11 and 15), with row 13 from the hourly run | Fixture-tested |
+
+## Row 11: seat skills (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| The seat lists project and operator-installed skills and reads one | Fixture-tested |
+| Malformed ids, missing and linked skills, a shared or in-workspace operator folder refused | Fixture-tested |
+| Scoreboard: 14 of 16 PASS (all but 10 and 15) | Fixture-tested |

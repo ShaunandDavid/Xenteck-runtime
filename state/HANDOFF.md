@@ -1187,3 +1187,10 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   `_read_chat` now returns raw bytes and Ollama splits lines in `generate`.
 - Default port 8080 (llama.cpp). vLLM serves 8000 and LM Studio 1234: pass
   `--model-port`.
+
+## Row 11: seat skills (2026-12-15, Opus 5.5 attended chat)
+
+- `SeatSkills` wraps `LocalSkills`; `skill.load` reads without the operator
+  review pin (the seat reads reference text; the pin stays for the operator's
+  `skills show`). The open seat's pinned scope lists now include
+  `seat:skills`.
