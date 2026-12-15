@@ -2390,3 +2390,15 @@ Found while building it:
 | Loopback by default; other addresses refused without TLS, key privacy, or a server name | Fixture-tested |
 | Real API over TLS on 0.0.0.0, reached at the host's network address: 200 with token, 401 without, nothing over plain HTTP | Fixture-tested (real uvicorn, throwaway certificate) |
 | Scoreboard: 15 of 16 PASS (all but 10) | Fixture-tested |
+
+## Hold drill with a real local model (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| Signed hold stops a real in-flight model call (qwen3:4b, Ollama, CPU, WSL2): 0.04 s after the trigger | Integration-tested (real model, laptop, attended) |
+| A run during the hold is refused; no tool starts while held | Integration-tested (real model) |
+| After signed clearance the same task resumes and completes; the model wrote both requested files | Integration-tested (real model) |
+| A real model running the drill in hosted CI | Missing (no model there by design) |
+
+Report: `scripts/hold_drill.py` at 083b214, root on the laptop; times in the report come from
+the WSL clock, which ran about 4 minutes behind UTC that morning.

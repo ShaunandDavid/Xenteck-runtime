@@ -1200,3 +1200,12 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `api.serving()` returns uvicorn's listen options and the trusted Host list.
   The probe's HTTP clients set `trust_env=False`: a proxy in the environment
   otherwise swallows the request to the host's own address.
+
+## Real-model hold drill (2026-12-15, Opus 5.5 attended chat)
+
+- Run it with the laptop's WSL venv: `PYTHONPATH=src ~/xr-dev-venv/bin/python
+  scripts/hold_drill.py --root ~/drill-runN --model qwen3:4b --hold-after 60`
+  (WSL has no python3-venv; that uv-made venv already holds every extra).
+- One CPU model turn takes 8 to 10 minutes there. Start it detached
+  (`setsid nohup ... &`) and read the log; the PowerShell bridge times out
+  near 30 seconds per call.

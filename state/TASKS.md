@@ -1441,3 +1441,10 @@ no Docker inside the distro so Docker cases skip):
   `--server-name` for the web API (`api.serving`). Scoreboard 15 of 16.
 - Left: row 10 (web search and a controlled browser), offered to the hourly
   run; a check from a second real machine (attended, laptop).
+
+## Real-model hold drill and clean-machine guide (2026-12-15, Opus 5.5 attended chat)
+
+- Done: `scripts/hold_drill.py` passed on the laptop with qwen3:4b (hold landed
+  0.04 s after the trigger mid-call; resume completed; model did the task).
+- Done: `docs/SEAT_DRILL.md` (scoreboard, seat image, drill), linked from the README.
+- Left for "done": row 10 (hourly run); independent acceptance before `main`.
