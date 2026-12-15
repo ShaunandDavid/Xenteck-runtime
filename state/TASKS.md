@@ -1484,3 +1484,23 @@ no Docker inside the distro so Docker cases skip):
 - Missing: a hold landing mid-work in every row (only row 14 and the
   per-tool hold tests do that); the 16 standalone operator commands still
   have no hold check (needs Shaun's decision).
+
+## Clean-machine repeat of the seat guide (2026-12-15, Opus 5.5 hourly run)
+
+- Integration-tested on a cloud box (fresh non-root user, empty caches,
+  fresh clones, `umask 022`): the README's quick smoke test
+  (`fixture_passed`) and step 1 of the seat guide (the scoreboard) on
+  `claude/runtime-build` d3e625b: 16 of 16, identical to the committed
+  table. The guide itself (`docs/SEAT_DRILL.md`) is on the attended chat's
+  `opus/hold-drill` 60e027e, not yet landed.
+- Fixed here: `.python-version` names 3.12. Without it, on that box (its
+  `python3` is 3.13) the guide's first command, `uv sync --locked
+  --all-extras`, failed because `pgserver` 0.1.4 ships only cp312 wheels.
+  Guarded by `tests/test_python_pin.py`.
+- Unverified on that box: step 2 (the seat image build). Its proxy refuses
+  plain-HTTP Debian mirrors, so `apt-get update` failed inside the build;
+  hosted CI's sandbox job runs the same build and image test on every push.
+  Step 3 needs a real local model (laptop, attended).
+- Open for the guide: row 10 needs Chrome or Chromium on PATH (or
+  `XENTECK_SEAT_BROWSER`); without one it reads PARTIAL, 15 of 16, and the
+  script still exits 0.

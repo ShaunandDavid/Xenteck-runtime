@@ -1273,3 +1273,18 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   which `BrowserError` it was is not known. If it repeats, record the
   message (startup, "the browser stopped" or a refused DevTools call)
   before changing anything.
+
+## Clean-machine repeat of the seat guide (2026-12-15, Opus 5.5 hourly run)
+
+- `.python-version` (3.12) is read by uv: `uv sync` and `uv run` pick 3.12
+  even when the machine's `python3` is newer, and download a managed 3.12
+  if none is installed. `requires-python` stays `>=3.12`; CI still sets up
+  3.12. `tests/test_python_pin.py` fails if the pin, the workflows'
+  `python-version` or a CPython-only locked wheel set drift apart; its
+  negative control names `pgserver` for 3.13. If you move to 3.13, change
+  all three together and check `pgserver` first.
+- Seen on the clean run: `tests/seat_acceptance.py` exits 0 even when a row
+  fails, so read the "N of 16 rows pass" line, not the exit code. With no
+  browser found, row 10's reason reads "the seat has no browser.open tool;
+  engine: not granted by policy", which does not say that no browser was
+  found.
