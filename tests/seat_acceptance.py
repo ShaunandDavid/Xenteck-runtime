@@ -670,6 +670,22 @@ class FakeOllama:
         await self.server.wait_closed()
 
 
+class FakeOpenAI(FakeOllama):
+    """The same two replies in the OpenAI-compatible chat-completions form that llama.cpp,
+    vLLM and LM Studio serve, at /v1/chat/completions on literal loopback."""
+
+    def reply(self):
+        if not self.requests[-1].startswith(b"POST /v1/chat/completions "):
+            return {"error": {"message": "wrong path"}}
+        if len(self.requests) == 1:
+            return {"choices": [{"index": 0, "finish_reason": "tool_calls", "message": {
+                "role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {
+                    "name": "xt_" + b"file.write".hex(),
+                    "arguments": json.dumps({"path": self.path, "text": self.text})}}]}}]}
+        return {"choices": [{"index": 0, "finish_reason": "stop",
+                             "message": {"role": "assistant", "content": "wrote the file"}}]}
+
+
 async def row_15_local_and_remote(rig):
     """A client starts, follows and finishes a model-driven open-seat task through the
     runtime's web API, and the API can be reached from another host over an
@@ -701,20 +717,22 @@ async def row_15_local_and_remote(rig):
 async def row_16_model_independence(rig):
     """The same task runs to completion through two different model wire protocols:
     Ollama's and the OpenAI-compatible one most local servers speak."""
-    async with FakeOllama("m.txt", "model wrote this") as model:
-        ledger, engine = build_runtime(rig.root / "ollama.sqlite", rig.ws, "probe-model", model_port=model.port,
-                                       seat_budget="open")
-        task = ledger.create("write m.txt", profile="local", max_turns=4,
-                             scopes=("files:read", *open_seat_scopes(engine)), workspace=engine.workspace)
-        row = await engine.run(task)
-    ollama = row["state"] == "COMPLETE" and (rig.work / "m.txt").exists()
+    async def through(peer, name, **options):
+        async with peer(f"{name}.txt", "model wrote this") as model:
+            ledger, engine = build_runtime(rig.root / f"{name}.sqlite", rig.ws, "probe-model", model_port=model.port,
+                                           seat_budget="open", **options)
+            task = ledger.create(f"write {name}.txt", profile="local", max_turns=4,
+                                 scopes=("files:read", *open_seat_scopes(engine)), workspace=engine.workspace)
+            row = await engine.run(task)
+        done = row["state"] == "COMPLETE" and (rig.work / f"{name}.txt").exists()
+        return done, None if done else f"state {row['state']}"
+
     try:
-        build_runtime(rig.root / "openai.sqlite", rig.ws, "probe-model", model_protocol="openai")
-        openai, note = True, None
+        openai = await through(FakeOpenAI, "openai", model_protocol="openai")
     except TypeError:
-        openai, note = False, "no OpenAI-compatible adapter"
-    return outcome([("Ollama protocol", ollama, None if ollama else f"state {row['state']}"),
-                    ("OpenAI-compatible protocol", openai, note)])
+        openai = (False, "no OpenAI-compatible adapter")
+    ollama = await through(FakeOllama, "m")
+    return outcome([("Ollama protocol", *ollama), ("OpenAI-compatible protocol", *openai)])
 
 
 ROWS = [

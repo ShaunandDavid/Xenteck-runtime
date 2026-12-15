@@ -1180,3 +1180,10 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The probe's stand-in Docker now maps `/workspace` in `--env` values and a
   `/packages` mount, so the stand-in runs host pip (`/usr/bin/python3 -m pip`).
   If a runner has no pip for its system Python, row 8 would read PARTIAL there.
+
+## Row 16: OpenAI-compatible adapter (2026-12-15, Opus 5.5 attended chat)
+
+- `OpenAICompatProvider` subclasses `OllamaProvider` for the transport only;
+  `_read_chat` now returns raw bytes and Ollama splits lines in `generate`.
+- Default port 8080 (llama.cpp). vLLM serves 8000 and LM Studio 1234: pass
+  `--model-port`.

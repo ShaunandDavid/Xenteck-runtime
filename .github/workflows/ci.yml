@@ -76,6 +76,11 @@ jobs:
           grep -Fqx "A package off the operator's allow list was refused before any container started" "$scratch/seat-deps.log"
           grep -Eq '^Ran 4 tests' "$scratch/seat-deps.log"
           grep -Fqx 'OK' "$scratch/seat-deps.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_openai_compat.py -v 2>&1 | tee "$scratch/openai-compat.log"
+          grep -Fqx 'A seat task completed through an OpenAI-compatible server on loopback with no API key' "$scratch/openai-compat.log"
+          grep -Eq '^Ran 4 tests' "$scratch/openai-compat.log"
+          grep -Fqx 'OK' "$scratch/openai-compat.log"
           grep -Fqx 'OK' "$scratch/plan.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_agents.py -v 2>&1 | tee "$scratch/agents.log"
