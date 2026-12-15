@@ -748,6 +748,11 @@ control, forged totals, stale/missing/linked and unknown cases. The
 actual review CLI is audit-guarded against network, processes or writes
 and does not output report remediation text. Exact draft CI pending.
 
+**Combined release evidence:** hosted CI on the live head, not the original
+draft: push 49631682471 on d8c07a7 (2026-12-15) passed all five jobs; its
+full suite in test job 152854203728 ran all four cases, none skipped, and
+printed the review CLI marker.
+
 **Base CLI first run:** three tests drive the actual command from an
 unrelated directory with optional imports disabled, and check two allowed
 writes, no denied write, the original pending ledger, replay protection,
@@ -755,11 +760,22 @@ cleanup, invalid paths and a deliberately wrong patch. A non-editable base
 install also ran the executable successfully from outside the checkout with
 a minimal environment. Exact draft CI pending.
 
+**Base CLI first run:** hosted CI on the live head, not the original draft:
+push 49631682471 on d8c07a7 (2026-12-15) passed all five jobs; test job
+152854203728 ran all three cases twice (full suite and the pinned first-run
+step), none skipped, and its installed-base step ran `xenteck first-run` from
+an unrelated directory with a minimal environment.
+
 **Shared provider boundary:** four tests drive a disposable SQLite runtime.
 They check malformed or ambiguous normalized and wire turns, detached argument
 bytes even when the provider reuses a dict, and exact approval, reopen and
 no replay for both fixture provider paths. The injected wire transport makes
 no live model request. Exact draft CI pending.
+
+**Shared provider boundary:** hosted CI on the live head, not the original
+draft: push 49631682471 on d8c07a7 (2026-12-15) passed all five jobs; test job
+152854203728 ran all four cases twice (full suite and the pinned
+provider-boundary step), none skipped.
 
 **Local inference transport:** five real SQLite and loopback cases with a
 synthetic HTTP peer. It independently observes disconnect after user
@@ -767,21 +783,42 @@ cancellation, either deadline and continued response bytes. Truncated fixed
 and chunked bodies and redirects dispatch nothing. Exact approval and resume
 pass on complete fixed and chunked bodies. Exact draft CI pending.
 
+**Local inference transport:** hosted CI on the live head, not the original
+draft: push 49631682471 on d8c07a7 (2026-12-15) passed all five jobs. The full
+suite skips these five cases (they need `XENTECK_OLLAMA_SOCKET_TEST=1`); the
+pinned local-inference step in test job 152854203728 sets it, ran all five,
+none skipped, and printed both of its markers.
+
 **MCP stdio tool review:** three cases include actual CLI and SDK exchanges
 with a separate peer that logs list versus call requests. Preview, recheck and
 drift are distinct; unenrolled names, unsafe registry, duplicate names, bad
 cursors, incomplete listings and unsupported schemas fail closed. Exact draft
 CI pending.
 
+**MCP stdio tool review:** hosted CI on the live head, not the original
+draft: push 49631682471 on d8c07a7 (2026-12-15) passed all five jobs; test job
+152854203728 ran all three cases twice (full suite and the pinned tool-review
+step), none skipped.
+
 **Pinned MCP read:** four cases verify actual stdio call counts and confined
 file contents, authenticated in-process Streamable HTTP parity, refusal before
 call on stale/duplicate/incomplete cases, and detached arguments. Exact draft
 CI pending.
 
+**Pinned MCP read:** hosted CI on the live head, not the original draft:
+push 49631682471 on d8c07a7 (2026-12-15) passed all five jobs; test job
+152854203728 ran all four cases twice (full suite and the pinned MCP read
+step), none skipped.
+
 **Terminal commands:** three real Textual pilot cases exercise keyboard help,
 view navigation and focus, unknown and disabled commands, no hidden source or
 workflow inspection, and separate review opening. Prompt, ledger events and
 workspace bytes remain unchanged. Exact draft CI pending.
+
+**Terminal commands:** hosted CI on the live head, not the original draft:
+push 49631682471 on d8c07a7 (2026-12-15) passed all five jobs; test job
+152854203728 ran all three cases twice (full suite and the pinned slash
+navigation step), none skipped.
 
 Terminal history: two real Textual/SQLite tests cover explicit keyboard search,
 consecutive keyboard advances across ten-row keyset pages with tied timestamps, profile/state/ID filters, foreign
@@ -2445,3 +2482,32 @@ the WSL clock, which ran about 4 minutes behind UTC that morning.
 | Guide steps 2 and 3 on a clean machine | Unverified here (step 2: this box's proxy refuses plain-HTTP Debian mirrors; hosted CI's sandbox job builds the image. Step 3: only the laptop run above used a real model) |
 
 What it does not prove: anything about a real model. The scripted server is not a model.
+
+## "CI pending" labels checked against hosted CI (2026-12-15)
+
+Fourteen labels in `TEST_MATRIX.md`, `CAPABILITY_MATRIX.md` and
+`GOVERNANCE_HOLD.md` still said that hosted CI was pending. Each named test was
+looked up in the log of push 49631682471 on d8c07a7 (claude/runtime-build,
+2026-12-15, all five jobs passed; test job 152854203728). A test counts only
+if the log shows it `ok`, not skipped.
+
+| Label | Tests | Result |
+| --- | --- | --- |
+| Terminal pending review (TEST_MATRIX) | `test_pending_panel.py` | Already followed by its exact run (47517046676); unchanged |
+| Combined release evidence (TEST_MATRIX) | `test_release_evidence.py`, 4 | Ran, none skipped; follow-up added |
+| Base CLI first run (TEST_MATRIX) | `test_first_run.py`, 3, and the installed-base step | Ran, none skipped; follow-up added |
+| Shared provider boundary (TEST_MATRIX) | `test_provider_boundary.py`, 4 | Ran, none skipped; follow-up added |
+| Local inference transport (TEST_MATRIX) | `test_ollama_transport.py`, 5 | Skipped in the full suite (needs `XENTECK_OLLAMA_SOCKET_TEST=1`); ran in its pinned step, none skipped; follow-up added |
+| MCP stdio tool review (TEST_MATRIX) | `test_mcp_tool_review.py`, 3 | Ran, none skipped; follow-up added |
+| Pinned MCP read (TEST_MATRIX) | `test_mcp_pinned_call.py`, 4 | Ran, none skipped; follow-up added |
+| Terminal commands (TEST_MATRIX) | `test_tui_commands.py`, 3 | Ran, none skipped; follow-up added |
+| Forward Python dependency navigation (CAPABILITY_MATRIX) | | Already followed by its exact run (47524146090); unchanged |
+| Bounded transitive Python view (CAPABILITY_MATRIX) | | Already followed by its exact run (47526265719); unchanged |
+| Pinned one-file Git preview (CAPABILITY_MATRIX) | | Already followed by its exact run (47569068657); unchanged |
+| Terminal committed text (CAPABILITY_MATRIX) | | Already followed by its exact run (47572552165); unchanged |
+| Same-file composition of two review bundles (CAPABILITY_MATRIX) | `test_compose_lines.py`, 5 | Ran twice (full suite and pinned step), none skipped; label now Integration-tested |
+| Killed `Engine.run` worker mid-tool (GOVERNANCE_HOLD) | `test_governance_recovery.py`, 7 | Ran twice, none skipped, markers pinned; label now Integration-tested, and the two neighbouring rows now name hosted CI too |
+
+What it does not prove: that these tests passed on the commits that first
+added them (only the live head was checked), or anything beyond what each
+test already asserts. Docs only; no code or test changed.

@@ -152,9 +152,14 @@ recovered lease.
 | --- | --- |
 | Owner identity written in the same transaction as each lease (new stores) | Implemented (atomic by construction; no crash-between-inserts test) |
 | `recover` refuses on pre-identity stores, foreign procfs and any doubt; with no hold it leaves a live owner `active` | Implemented, fixture-tested (real live runner) |
-| Killed bare lease holder: blocking across reopen, recovered, signed reconcile + clear | Fixture-tested with a real SIGKILL and the real control CLI (WSL2 Linux) |
-| Killed `Engine.run` worker mid-tool: worker and tool leases each need reconcile; tool not replayed | Integration-tested (WSL2 Linux); hosted CI pending |
-| Concurrent `recover` processes record one recovery; live owner stays blocking | Fixture-tested with real processes (WSL2 Linux) |
+| Killed bare lease holder: blocking across reopen, recovered, signed reconcile + clear | Fixture-tested with a real SIGKILL and the real control CLI (WSL2 Linux and hosted CI) |
+| Killed `Engine.run` worker mid-tool: worker and tool leases each need reconcile; tool not replayed | Integration-tested (WSL2 Linux and hosted CI) |
+| Concurrent `recover` processes record one recovery; live owner stays blocking | Fixture-tested with real processes (WSL2 Linux and hosted CI) |
+
+Hosted CI evidence for the three rows above: CI's governance step runs
+`tests/test_governance_recovery.py` and requires its markers, `Ran 7 tests`
+and `OK`; push 49631682471 on d8c07a7 (2026-12-15) passed all five jobs, and
+its test job ran all seven cases, none skipped.
 | Stores enrolled before this change | Unrecoverable by design; no automatic migration |
 | Hung-but-alive owner, termination of an owner's children | Missing (no pidfd termination in this build) |
 | Cross-host or containerized owners in another PID namespace | Refused; unverified by design |
