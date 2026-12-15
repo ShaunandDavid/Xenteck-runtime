@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -21,6 +22,68 @@ class Scoreboard(unittest.TestCase):
         self.assertEqual(committed, text, "docs/SEAT_SCOREBOARD.md is out of date: run "
                          "'python tests/seat_acceptance.py --write' and commit the result with the change. "
                          "Never turn a PASS row into anything else.")
+        # The plan's done line: every row at PASS with the governance hold enrolled.
+        ungoverned = [(number, result.hold) for number, _, result in results if not result.governed]
+        self.assertEqual(ungoverned, [], "every scoreboard row must run with the governance hold enrolled")
+        print("Every scoreboard row ran with the governance hold enrolled and left no lease open")
+
+
+@unittest.skipUnless(seat_acceptance.Ed25519PrivateKey is not None, "needs the approval extra")
+class HoldRecord(unittest.TestCase):
+    """The scoreboard's hold column reads the coordinator's own store. These controls show it
+    is not vacuous: it fails a row whose work never went through the coordinator, a row that
+    left a lease open, a row that left a hold in effect, and a row with no coordinator."""
+
+    def setUp(self):
+        from xenteck.governance import HoldCoordinator
+        self.tmp = TemporaryDirectory()
+        private = Path(self.tmp.name) / "control"
+        private.mkdir(mode=0o700)
+        self.keys = [seat_acceptance.Ed25519PrivateKey.generate() for _ in range(2)]
+        self.system = "c" * 32
+        self.gate = HoldCoordinator.initialize(private / "hold.sqlite", self.system,
+                                               *(k.public_key().public_bytes_raw() for k in self.keys))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def work(self, *lanes):
+        for lane in lanes:
+            self.gate.finish(self.gate.begin(lane))
+
+    def test_settled_task_and_tool_leases_count_as_governed(self):
+        self.work("worker", "tool", "tool")
+        self.assertEqual(seat_acceptance.hold_record(self.gate), (True, "yes"))
+
+    def test_work_that_never_took_a_lease_is_not_governed(self):
+        governed, text = seat_acceptance.hold_record(self.gate)
+        self.assertFalse(governed)
+        self.assertEqual(text, "no: no task took a worker lease from the coordinator")
+        self.work("worker")
+        governed, text = seat_acceptance.hold_record(self.gate)
+        self.assertFalse(governed)
+        self.assertEqual(text, "no: no tool call took a lease from the coordinator")
+
+    def test_a_lease_left_open_is_not_governed(self):
+        self.work("worker", "tool")
+        self.gate.begin("tool")
+        self.assertEqual(seat_acceptance.hold_record(self.gate), (False, "no: 1 lease left active"))
+
+    def test_a_hold_left_in_effect_is_not_governed(self):
+        from uuid import uuid4
+        import time
+        from xenteck.governance import ControlCommand
+        self.work("worker", "tool")
+        command = ControlCommand(self.system, 0, "trigger", "threshold_reached", uuid4().hex, int(time.time()) + 45)
+        self.gate.submit(command, self.keys[0].sign(command.signable()))
+        self.assertEqual(seat_acceptance.hold_record(self.gate), (False, "no: a hold is still in effect"))
+
+    def test_a_row_that_runs_no_task_says_so(self):
+        self.assertEqual(seat_acceptance.hold_record(self.gate, tasks=False), (True, "yes (no task runs in this row)"))
+
+    def test_no_coordinator_is_not_governed(self):
+        self.assertEqual(seat_acceptance.hold_record(None),
+                         (False, "no: the hold could not be enrolled (approval extra not installed)"))
 
 
 if __name__ == "__main__":

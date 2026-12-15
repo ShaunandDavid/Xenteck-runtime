@@ -10,6 +10,14 @@ fails by the engine's own refusal, not by a list kept here.
 Results: PASS (every part of the row's pass line held), PARTIAL (some parts held) and
 FAIL. A row is done only at PASS. Each probe states its pass line before its code.
 
+Every row runs with a governance hold coordinator enrolled, as a governed seat runs: the
+rig enrolls one with two throwaway signing keys, and every runtime a probe builds (the
+recovered runner in row 4, the web API in row 15, the model adapters in row 16) is handed
+the same coordinator. After each probe the hold column reads the coordinator's own store:
+every task took a worker lease, every tool call took a tool lease, each was settled, and
+no hold is left in effect. A row whose hold column is not "yes" is at most PARTIAL, so the
+hold condition is added to every row's pass line and never relaxes one.
+
 Run ``python tests/seat_acceptance.py`` to print the table, ``--write`` to regenerate
 docs/SEAT_SCOREBOARD.md. The file is generated, never edited by hand:
 tests/test_seat_acceptance.py fails when it differs from a fresh run.
@@ -104,6 +112,8 @@ def say(text):
 class Outcome:
     status: str
     detail: str
+    governed: bool = False  # filled in by measure() from the hold coordinator's store
+    hold: str = "not measured"
 
 
 def outcome(parts):
@@ -112,6 +122,35 @@ def outcome(parts):
     status = PASS if all(held) else PARTIAL if any(held) else FAIL
     return Outcome(status, "; ".join(f"{name}: {'yes' if ok else 'no'}" + (f" ({note})" if note else "")
                                      for name, ok, note in parts))
+
+
+def hold_record(gate, tasks=True):
+    """Whether a row's work ran under the enrolled hold, read from the coordinator's own
+    store and never changed: every task took a worker lease and every tool call a tool lease
+    (when the row runs a task at all), no lease is left active, stop-requested or unverified,
+    and no hold is left in effect. Returns (governed, the text for the hold column)."""
+    if gate is None:
+        return False, "no: the hold could not be enrolled (approval extra not installed)"
+    import sqlite3
+    from contextlib import closing
+    now = gate.open_generation()  # the coordinator's own answer for the hold and its open leases
+    if now["cause"] is not None:
+        return False, "no: a hold is still in effect"
+    if now["blocking"]:
+        counts = {}
+        for lease in now["blocking"]:
+            counts[lease["status"]] = counts.get(lease["status"], 0) + 1
+        return False, "no: " + ", ".join(f"{n} lease{'s' if n > 1 else ''} left {status}"
+                                         for status, n in sorted(counts.items()))
+    with closing(sqlite3.connect(gate.path.as_uri() + "?mode=ro", uri=True)) as db:
+        lanes = {lane for (lane,) in db.execute("SELECT DISTINCT lane FROM lease")}
+    if not tasks:
+        return True, "yes (no task runs in this row)" if not lanes else "yes"
+    if "worker" not in lanes:
+        return False, "no: no task took a worker lease from the coordinator"
+    if "tool" not in lanes:
+        return False, "no: no tool call took a lease from the coordinator"
+    return True, "yes"
 
 
 class Seat:
@@ -151,8 +190,8 @@ def last_result(messages):
 
 class Rig:
     """The seat as the command line builds it: open budget, shell, checkpoints, Git reads,
-    subagents, web search through a loopback search service, a browser and, when asked, a
-    hold coordinator and seat MCP peers."""
+    subagents, web search through a loopback search service, a browser, the enrolled hold
+    coordinator (measure() always asks for it) and, when asked, seat MCP peers."""
 
     def __init__(self, root, *, governance=False, seat_mcp=None, git=True):
         self.root = root
@@ -394,7 +433,7 @@ async def row_04_streaming_cancel_recovery(rig):
     fresh = Rig.__new__(Rig)
     fresh.__dict__.update(rig.__dict__)
     _, fresh.engine = build_runtime(rig.root / "state.sqlite", rig.ws, None, seat_budget="open",
-                                    checkpoint_dir=str(rig.root / "checkpoints"))
+                                    checkpoint_dir=str(rig.root / "checkpoints"), governance=rig.gate)
     fresh.ledger = fresh.engine.ledger
     blocked.set()
     fresh.seat({"recover": script})
@@ -815,7 +854,7 @@ async def row_15_local_and_remote(rig):
     token = "t" * 40
     async with FakeOllama("api.txt", "written through the API") as model:
         app = create_app(rig.root / "api.sqlite", rig.work, token, model="probe-model",
-                         seat={"model_port": model.port, "seat_budget": "open"})
+                         seat={"model_port": model.port, "seat_budget": "open"}, governance=rig.gate)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost",
                                      headers={"authorization": "Bearer " + token}) as client:
             made = (await client.post("/tasks", json={"prompt": "write api.txt", "open_seat": True})).json()
@@ -883,7 +922,8 @@ async def remote_reach(rig, token):
         listen, names = serving("0.0.0.0", cert, key, [address])
     except ValueError as exc:
         return False, str(exc)
-    app = create_app(rig.root / "remote.sqlite", rig.work, token, allowed_hosts=names)
+    app = create_app(rig.root / "remote.sqlite", rig.work, token, allowed_hosts=names,
+                     governance=getattr(rig, "gate", None))
     server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="error", access_log=False, lifespan="off",
                                            **listen))
     running = asyncio.create_task(server.serve())
@@ -919,7 +959,7 @@ async def row_16_model_independence(rig):
     async def through(peer, name, **options):
         async with peer(f"{name}.txt", "model wrote this") as model:
             ledger, engine = build_runtime(rig.root / f"{name}.sqlite", rig.ws, "probe-model", model_port=model.port,
-                                           seat_budget="open", **options)
+                                           seat_budget="open", governance=rig.gate, **options)
             task = ledger.create(f"write {name}.txt", profile="local", max_turns=4,
                                  scopes=("files:read", *open_seat_scopes(engine)), workspace=engine.workspace)
             row = await engine.run(task)
@@ -936,7 +976,7 @@ async def row_16_model_independence(rig):
 
 ROWS = [
     (1, "Isolated terminal execution", row_01_isolated_terminal, {}),
-    (2, "Python, Node, Bash and PowerShell", row_02_languages, {}),
+    (2, "Python, Node, Bash and PowerShell", row_02_languages, {"tasks": False}),
     (3, "Persistent interactive sessions and background processes", row_03_sessions_and_background, {}),
     (4, "Streaming output, cancellation and recovery", row_04_streaming_cancel_recovery, {}),
     (5, "Repository-wide code comprehension", row_05_comprehension, {}),
@@ -948,7 +988,7 @@ ROWS = [
     (11, "MCP, extensible tools, skills and connectors", row_11_mcp_and_skills, {"mcp": True}),
     (12, "Persistent memory and context management", row_12_memory, {}),
     (13, "Subagents, agent-to-agent collaboration and durable workflows", row_13_subagents, {}),
-    (14, "Human-in-the-loop intervention", row_14_human_in_the_loop, {"governance": True}),
+    (14, "Human-in-the-loop intervention", row_14_human_in_the_loop, {}),
     (15, "Local and remote operation", row_15_local_and_remote, {}),
     (16, "Model-independent inference", row_16_model_independence, {}),
 ]
@@ -1004,14 +1044,19 @@ async def measure(number):
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         os.chmod(root, 0o700)
-        governance = needs.get("governance") and Ed25519PrivateKey is not None
-        rig = Rig(root, governance=governance, seat_mcp=mcp_file(root) if needs.get("mcp") else None)
+        # Every row runs with the hold enrolled; without the approval extra none can.
+        rig = Rig(root, governance=Ed25519PrivateKey is not None,
+                  seat_mcp=mcp_file(root) if needs.get("mcp") else None)
         try:
-            return await asyncio.wait_for(probe(rig), 90)
+            result = await asyncio.wait_for(probe(rig), 90)
         except Exception as exc:  # a probe that crashes is a failed row, recorded with its cause
-            return Outcome(FAIL, f"probe error {type(exc).__name__}: {str(exc)[:160]}")
+            result = Outcome(FAIL, f"probe error {type(exc).__name__}: {str(exc)[:160]}")
         finally:
             rig.close()
+        result.governed, result.hold = hold_record(rig.gate, tasks=needs.get("tasks", True))
+        if not result.governed and result.status == PASS:
+            result.status = PARTIAL  # the capability held, but not with the hold enrolled
+        return result
 
 
 def table():
@@ -1028,13 +1073,19 @@ def table():
         "line of every row is the docstring of its probe in `tests/seat_acceptance.py`. A row",
         "is done only at PASS. These rows measure the harness, not any model.",
         "",
+        "Every row runs with a governance hold coordinator enrolled. \"Hold enrolled\" is read from",
+        "the coordinator's own store after the probe: every task took a worker lease and every",
+        "tool call a tool lease, each was settled, and no hold is left in effect. A row that is",
+        "not \"yes\" there is at most PARTIAL.",
+        "",
         f"**{passed} of {len(results)} rows pass.**",
         "",
-        "| # | Capability | Result | What held and what did not |",
-        "| --- | --- | --- | --- |",
+        "| # | Capability | Result | Hold enrolled | What held and what did not |",
+        "| --- | --- | --- | --- | --- |",
     ]
     for number, title, result in results:
-        lines.append(f"| {number} | {title} | {result.status} | {result.detail.replace('|', '/')} |")
+        lines.append(f"| {number} | {title} | {result.status} | {result.hold.replace('|', '/')} | "
+                     f"{result.detail.replace('|', '/')} |")
     return "\n".join(lines) + "\n", results
 
 
