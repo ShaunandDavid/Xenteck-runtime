@@ -120,6 +120,14 @@ installation.
   builds it and runs all four through the seat's own `shell.run` with its
   isolation flags (`test_seat_image.py`). Scoreboard row 2. Not covered:
   native Windows, arm64, and an operator registry for the built image.
+- **Allow-listed package install by the seat (2026-12-15):** with
+  `--seat-packages FILE`, `deps.install` installs only the pure-Python
+  wheels a private operator file lists, each checked against its SHA-256
+  pin, unpacked outside the workspace with unsafe paths, links and
+  platform code refused, and mounted read-only on `PYTHONPATH` in the seat
+  shell. The sandbox job imports one in a real networkless container
+  (`test_seat_packages.py`). Scoreboard row 8. Not covered: npm packages,
+  platform wheels, dependency resolution, any download.
 - **Fixture-tested Bash background jobs:** isolated opt-in terminal
   protocol with foreground work during a fixed child, normal owner
   completion, cooperative cancellation, and unsupported request refusal.

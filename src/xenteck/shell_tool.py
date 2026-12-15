@@ -40,6 +40,7 @@ _ROOT = re.compile(r"/[A-Za-z0-9_./@+-]+")
 _MASKED_DIRS = (".ssh", ".aws", ".codex")
 _MASKED_FILES = (".env",)
 NETWORK = "--network=none"
+PACKAGES = "/opt/xenteck/python"  # seat_packages.MOUNT
 _PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 
@@ -79,7 +80,7 @@ class ShellUnconfirmed(ShellUnavailable):
 
 class ShellTool:
     def __init__(self, workspace, image, *, docker, socket="/var/run/docker.sock", seconds=DEFAULT_SECONDS,
-                 output_bytes=OUTPUT_BYTES, uid=None, gid=None):
+                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None):
         if not _IMAGE.fullmatch(image or ""):
             raise ValueError("configure a preloaded, digest-pinned shell image (name@sha256:...)")
         if not docker or not Path(docker).is_absolute() or not Path(socket).is_absolute():
@@ -97,6 +98,10 @@ class ShellTool:
             raise ValueError("the workspace path has characters the container mount cannot carry")
         self.workspace, self.image, self.docker, self.socket = workspace, image, docker, socket
         self.seconds, self.output_bytes, self.uid, self.gid, self.root = seconds, output_bytes, uid, gid, root
+        # Packages the operator allowed (seat_packages.py), mounted read-only and put on PYTHONPATH.
+        self.packages = None if packages is None else str(Path(packages).resolve())
+        if self.packages is not None and not _ROOT.fullmatch(self.packages):
+            raise ValueError("the packages path has characters the container mount cannot carry")
         self.swept = False
         self.jobs = {}
 
@@ -129,6 +134,8 @@ class ShellTool:
                 if not stat.S_ISREG(path.lstat().st_mode):
                     raise ShellUnavailable(f"the workspace {name} is not a plain file")
                 mounts += ["--mount", f"type=bind,src=/dev/null,dst=/workspace/{name},readonly"]
+        if self.packages is not None:
+            mounts += ["--mount", f"type=bind,src={self.packages},dst={PACKAGES},readonly,bind-propagation=rprivate"]
         return mounts
 
     def argv(self, name, config, command, interactive=False):
@@ -147,6 +154,7 @@ class ShellTool:
                 # Python's bytecode cache goes to this container's own /tmp, never the workspace:
                 # a same-size edit inside the same second would otherwise run the old cached code.
                 "--env=PYTHONPYCACHEPREFIX=/tmp/pycache", "--workdir=/workspace", "--log-driver=none",
+                *(["--env=PYTHONPATH=" + PACKAGES] if self.packages is not None else []),
                 "--entrypoint=/bin/bash", *self._mounts(), self.image, "-c", command]
 
     async def _docker(self, config, *args):

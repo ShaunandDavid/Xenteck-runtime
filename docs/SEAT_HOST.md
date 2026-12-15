@@ -27,6 +27,7 @@ The CLI (`xenteck`), terminal UI (`python -m xenteck.tui`) and web API
 | `--web-fetch` | Offer `web.fetch`: one public `https://` page as text; every fetch waits for your approval with the exact URL shown (needs the `search` extra) |
 | `--checkpoint-dir DIR` | Keep workspace checkpoints in this private folder outside the workspace: each open-seat task saves its start, the seat gets `checkpoint.save`, `checkpoint.list` and `checkpoint.restore`, and `xenteck checkpoints TASK` / `xenteck rewind TASK [N]` let you roll a task's workspace back |
 | `--seat-mcp FILE` | Offer the MCP peer tools listed in this private operator file outside the workspace (see below); each call needs approval unless the file marks the tool `allow` |
+| `--seat-packages FILE` | Offer `deps.install`: the seat may install only the pure-Python wheels this private operator file lists, each pinned by SHA-256 (format in `src/xenteck/seat_packages.py`); installed packages import in the seat shell from a read-only folder. Needs `--shell-image`. A seat image with Python, Node, Bash and PowerShell is in `infra/seat/Dockerfile` |
 
 Start a task with `start --open-seat` on the CLI, or `"open_seat": true` in
 `POST /tasks`, to let it work inside its workspace without per-action

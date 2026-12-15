@@ -843,6 +843,14 @@ jobs:
           grep -Eq '^Ran 22 tests' seat-shell.log
           grep -Fqx 'OK' seat-shell.log
           rm seat-shell.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_seat_packages.py -v 2>&1 | tee seat-packages.log
+          grep -Fqx 'An allow-listed wheel was checked against its pin and installed outside the workspace' seat-packages.log
+          grep -Fqx 'Packages off the allow list, bad names and a wheel that changed after pinning were refused' seat-packages.log
+          grep -Fqx 'Wheels with unsafe paths, links, platform code or no metadata were refused' seat-packages.log
+          grep -Fqx 'A real networkless seat shell imported the allow-listed package from its read-only mount' seat-packages.log
+          grep -Eq '^Ran 6 tests' seat-packages.log
+          grep -Fqx 'OK' seat-packages.log
+          rm seat-packages.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
           grep -Fqx 'Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers' bash-pty.log
           grep -Fqx 'Independent PTY observer verified created, running, exited and not listed without process control' bash-pty.log

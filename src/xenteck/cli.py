@@ -45,7 +45,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   git_executable=None, python_uses_directory=None, profile_limits=None, governance=None,
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
-                  web_fetch=False, model_context=None, model_seconds=None):
+                  web_fetch=False, model_context=None, model_seconds=None, seat_packages=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -90,6 +90,12 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             raise ValueError("--seat-mcp needs a workspace")
         from .seat_mcp import SeatMcp, load as load_seat_mcp
         mcp = SeatMcp(load_seat_mcp(seat_mcp, workspace.root))
+    packages = None
+    if seat_packages is not None:
+        if workspace is None or shell_image is None:
+            raise ValueError("--seat-packages needs --shell-image: packages are used from the seat shell")
+        from .seat_packages import SeatPackages, load as load_seat_packages
+        packages = SeatPackages(load_seat_packages(seat_packages, workspace.root), workspace.root)
     web = None
     if web_fetch:
         from importlib.util import find_spec
@@ -112,7 +118,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         # head-and-tail summary inside it; the open budget shows the full 48 KB.
         shell = ShellTool(workspace, shell_image, docker=shutil.which("docker"),
                           seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
-                          output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024)
+                          output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024,
+                          packages=packages.site if packages is not None else None)
     elif shell_seconds is not None:
         raise ValueError("--shell-seconds needs --shell-image")
     if model:
@@ -152,6 +159,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.extend(checkpoints.specs())
     if web is not None:
         specs.append(web.spec())
+    if packages is not None:
+        specs.append(packages.spec())
     if git_executable:
         if workspace is None:
             raise ValueError("Git read access requires an explicit workspace")
@@ -217,6 +226,10 @@ def add_seat_options(parser):
     parser.add_argument("--web-fetch", action="store_true",
                         help="Offer web.fetch: one public https:// page as text, each fetch approved by you "
                              "with its exact URL shown (needs the 'search' extra)")
+    parser.add_argument("--seat-packages", metavar="FILE",
+                        help="Offer deps.install: the seat may install only the pure-Python wheels this private "
+                             "file outside the workspace lists, each pinned by SHA-256; they import in the seat "
+                             "shell from a read-only folder (needs --shell-image)")
     parser.add_argument("--checkpoint-dir", metavar="DIR",
                         help="Save workspace checkpoints in this private folder outside the workspace: each "
                              "open-seat task saves its start, the seat may save and restore, and "
@@ -227,7 +240,8 @@ def seat_options(args):
     return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
             "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
             "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch,
-            "model_context": args.model_context, "model_seconds": args.model_seconds}
+            "model_context": args.model_context, "model_seconds": args.model_seconds,
+            "seat_packages": args.seat_packages}
 
 
 def open_seat_scopes(engine):
@@ -235,9 +249,10 @@ def open_seat_scopes(engine):
     configured, the plan, the shell, subagents and messages between seats, second-opinion review and MCP peers (whose
     calls still need approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import seat_agents, seat_checkpoints, seat_plan, seat_review, seat_summary, seat_web, shell_tool
+    from . import (seat_agents, seat_checkpoints, seat_packages, seat_plan, seat_review, seat_summary, seat_web,
+                   shell_tool)
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
-        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web)
+        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web, seat_packages)
         if module.NAME in engine.broker.specs
     ) + ((seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
         (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))

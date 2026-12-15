@@ -64,6 +64,10 @@ if args and args[0] == "run":
     scratch = tempfile.mkdtemp()  # each container gets its own empty /tmp, as with the real tmpfs
     env = {{key: value.replace("/tmp", scratch, 1) if value.startswith("/tmp") else value
            for key, value in (a[len("--env="):].split("=", 1) for a in args if a.startswith("--env="))}}
+    # Other bind mounts: a variable naming the container path names the host source here.
+    for parts in (a.split(",") for a in args if a.startswith("type=bind,src=") and ",dst=/workspace" not in a):
+        source, target = parts[1][len("src="):], parts[2][len("dst="):]
+        env = {{key: source + value[len(target):] if value.startswith(target) else value for key, value in env.items()}}
     env["PATH"] = "/usr/bin:/bin:/usr/local/bin"  # the container's PATH names container paths
     os.execve("/bin/bash", ["/bin/bash", "-c", args[-1]], env)
 '''
@@ -133,7 +137,7 @@ class Rig:
     """The seat as the command line builds it: open budget, shell, checkpoints, Git reads,
     subagents and, when asked, a hold coordinator and seat MCP peers."""
 
-    def __init__(self, root, *, governance=False, seat_mcp=None, git=True):
+    def __init__(self, root, *, governance=False, seat_mcp=None, git=True, seat_packages=None):
         self.root = root
         self.work = root / "work"
         self.work.mkdir()
@@ -168,7 +172,7 @@ class Rig:
             self.ledger, self.engine = build_runtime(
                 root / "state.sqlite", self.ws, None, seat_budget="open", shell_image=IMAGE,
                 checkpoint_dir=str(root / "checkpoints"), git_executable=shutil.which("git") if git else None,
-                governance=self.gate, seat_mcp=seat_mcp)
+                governance=self.gate, seat_mcp=seat_mcp, seat_packages=seat_packages)
         finally:
             os.environ["PATH"] = path
         for release in self.engine.releases:  # point the shell at the stand-in daemon's socket
@@ -405,10 +409,18 @@ async def row_08_dependencies(rig):
     """A package on the operator's allow list becomes usable in the seat's shell when the
     seat asks for it, and a package not on the list is refused. (The tool name is the
     builder's choice; update this probe with it.)"""
-    task, _ = await rig.run("deps", {0: [call("deps.install", name="six")], 1: [say("installed")]})
-    refused = rig.refused(task, "deps.install")
-    return outcome([("allow-listed install by the seat", refused is None and False,
-                     refused or "no install tool; the seat's shell has no network")])
+    task, _ = await rig.run("deps", {0: [call("deps.install", name="six")],
+                                     1: [call("shell.run", command="python3 -c 'import six; print(six.MARK)'")],
+                                     2: [call("deps.install", name="left-pad")], 3: [say("installed")]})
+    installs = [r for r in rig.results(task) if r.get("name") == "deps.install"]
+    refused = rig.refused(task, "deps.install") if not installs else (
+        None if installs[0].get("status") == "ok" else installs[0].get("code", "error"))
+    ran = [r for r in rig.results(task) if r.get("name") == "shell.run" and r.get("status") == "ok"]
+    usable = bool(ran) and SIX_MARK in text_of(ran[0].get("content"))
+    kept_out = len(installs) > 1 and installs[1].get("status") == "error"
+    return outcome([("allow-listed install by the seat, usable in its shell", refused is None and usable,
+                     refused or (None if usable else "installed but not importable in the shell")),
+                    ("a package not on the list is refused", kept_out, None)])
 
 
 async def row_09_git(rig):
@@ -672,7 +684,7 @@ ROWS = [
     (5, "Repository-wide code comprehension", row_05_comprehension, {}),
     (6, "Create, change, move and delete files", row_06_files, {}),
     (7, "Multi-file patches, testing, building and debugging", row_07_patch_test_debug, {}),
-    (8, "Authorized dependency installation", row_08_dependencies, {}),
+    (8, "Authorized dependency installation", row_08_dependencies, {"packages": True}),
     (9, "Git, GitHub and isolated worktrees", row_09_git, {}),
     (10, "Internet research and controlled browser operation", row_10_web, {}),
     (11, "MCP, extensible tools, skills and connectors", row_11_mcp_and_skills, {"mcp": True}),
@@ -729,13 +741,37 @@ def mcp_file(root):
     return str(path)
 
 
+SIX_MARK = "six from the operator allow list"
+
+
+def packages_file(root):
+    """The operator's allow list: one pure-Python wheel ("six", a synthetic stand-in built
+    here, since the probe has no package index) pinned by its SHA-256."""
+    try:
+        from xenteck.wheel_fixture import _assemble
+    except ImportError:
+        return None
+    operator = root / "operator-packages"
+    operator.mkdir(mode=0o700)
+    wheel = operator / "six-1.17.0-py3-none-any.whl"
+    wheel.write_bytes(_assemble("six", "six", "1.17.0", f'MARK = "{SIX_MARK}"\n'.encode()))
+    wheel.chmod(0o600)
+    body = {"version": 1, "install": str(root / "installed-packages"),
+            "python": {"six": {"wheel": str(wheel), "sha256": sha256(wheel.read_bytes()).hexdigest()}}}
+    path = operator / "seat-packages.json"
+    path.write_text(json.dumps(body))
+    path.chmod(0o600)
+    return str(path)
+
+
 async def measure(number):
     _, title, probe, needs = next(row for row in ROWS if row[0] == number)
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         os.chmod(root, 0o700)
         governance = needs.get("governance") and Ed25519PrivateKey is not None
-        rig = Rig(root, governance=governance, seat_mcp=mcp_file(root) if needs.get("mcp") else None)
+        rig = Rig(root, governance=governance, seat_mcp=mcp_file(root) if needs.get("mcp") else None,
+                  seat_packages=packages_file(root) if needs.get("packages") else None)
         try:
             return await asyncio.wait_for(probe(rig), 90)
         except Exception as exc:  # a probe that crashes is a failed row, recorded with its cause
