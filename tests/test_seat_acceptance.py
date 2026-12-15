@@ -1,9 +1,12 @@
 """The seat scoreboard is generated, never edited: it must match a fresh run of every probe."""
+import asyncio
 import os
 from pathlib import Path
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seat_acceptance  # noqa: E402
@@ -84,6 +87,21 @@ class HoldRecord(unittest.TestCase):
     def test_no_coordinator_is_not_governed(self):
         self.assertEqual(seat_acceptance.hold_record(None),
                          (False, "no: the hold could not be enrolled (approval extra not installed)"))
+
+
+@unittest.skipUnless(sys.platform == "linux" and os.getuid() != 0 and shutil.which("false"),
+                     "the seat runs only on Linux, refuses root, and this control needs false(1)")
+class RowTenFailureNote(unittest.TestCase):
+    """Row 10 failed twice in hosted CI with only "BrowserError" to show (the engine records
+    the error's class, not its message). The probe now puts the browser's own fixed sentence
+    in the row's note. Control: a "browser" that exits at once must read as that sentence."""
+
+    def test_a_browser_that_stops_is_named_by_its_own_sentence(self):
+        with mock.patch.dict(os.environ, {"XENTECK_SEAT_BROWSER": shutil.which("false")}):
+            result = asyncio.run(seat_acceptance.measure(10))
+        self.assertNotEqual(result.status, seat_acceptance.PASS)
+        self.assertIn("controlled browser: no (BrowserError: the browser stopped while starting)", result.detail)
+        self.assertIn("web search by the seat: yes", result.detail)
 
 
 if __name__ == "__main__":

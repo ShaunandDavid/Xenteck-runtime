@@ -29,7 +29,7 @@ real-Docker jobs in hosted CI, not by this file.
 """
 import argparse
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 import json
 import os
@@ -594,9 +594,20 @@ async def row_10_web(rig):
         return ["93.184.216.34"]
 
     browser = rig.engine.broker.specs.get("browser.open")
+    browser_failures = []  # the browser's own fixed sentence: the engine records only the error's class
     if browser is not None:
-        browser.handler.__self__.transport = httpx.MockTransport(origin)
-        browser.handler.__self__.resolver = fixture_dns
+        seat_browser = browser.handler.__self__
+        seat_browser.transport = httpx.MockTransport(origin)
+        seat_browser.resolver = fixture_dns
+
+        async def open_and_name_failure(**arguments):
+            try:
+                return await seat_browser.open(**arguments)
+            except Exception as exc:
+                browser_failures.append(f"{type(exc).__name__}: {exc}")
+                raise
+
+        rig.engine.broker.specs["browser.open"] = replace(browser, handler=open_and_name_failure)
     server = await asyncio.start_server(searxng, sock=rig.search_sock)
     try:
         task, _, approved = await rig.run_approved("web", {
@@ -613,6 +624,8 @@ async def row_10_web(rig):
                 and "q=xenteck+seat+notes" in queries[0] and [r["url"] for r in found["results"]] == [WEB_PAGE])
     page = ok.get("browser.open")
     browsed, note = False, rig.refused(task, "browser.open") or "no browser on this host"
+    if browser_failures:
+        note = "; ".join(browser_failures)
     if isinstance(page, dict):
         listed = {(r.get("method"), r.get("url")): r.get("decision") for r in page.get("requests", [])}
         fetched = sorted(url for (_, url), decision in listed.items() if decision == "fetched")
