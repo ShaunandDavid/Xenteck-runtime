@@ -1334,3 +1334,16 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - One CPU model turn takes 8 to 10 minutes there. Start it detached
   (`setsid nohup ... &`) and read the log; the PowerShell bridge times out
   near 30 seconds per call.
+
+## Hold drill under test (2026-12-15, Opus 5.5 hourly run)
+
+- `tests/test_hold_drill.py` starts `scripts/hold_drill.py` as a subprocess
+  with `PYTHONPATH=src`, as the guide does. Like `test_seat_host.py` it needs
+  `XENTECK_OLLAMA_SOCKET_TEST=1`; CI runs it in the governance step with three
+  pinned sentences and `Ran 7 tests`.
+- `ScriptedOllama` stalls its first chat call until the client hangs up (a
+  peek on the socket reads end of file); `hung_up` is how the test knows the
+  runtime dropped the call it was in. Later calls take replies from `script`.
+- `parser()` in the drill is the one source for its arguments.
+  `GuideMatchesTheTools` parses every drill command in `docs/SEAT_DRILL.md`
+  with it and checks the exit table, so change the guide with the script.

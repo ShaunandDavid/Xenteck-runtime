@@ -2432,3 +2432,16 @@ not check the hold (`GOVERNANCE_HOLD.md`).
 
 Report: `scripts/hold_drill.py` at 083b214, root on the laptop; times in the report come from
 the WSL clock, which ran about 4 minutes behind UTC that morning.
+
+## Hold drill script under test, and the seat guide (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| `scripts/hold_drill.py`, started as the guide starts it, against a scripted Ollama on literal loopback whose first call never answers: the hold lands mid-call, the runtime hangs up that call, the run stops within 5 s of the signed trigger, a run while held is refused, no tool starts while held, and after signed clearance the same task resumes to COMPLETE with both files | Fixture-tested |
+| Control: a model that answers only in text after the hold passes the hold; the report says `model_did_the_task: false` | Fixture-tested |
+| Control: a model that finishes before the hold can land makes the drill exit 2 | Fixture-tested |
+| Control, run once locally: the earlier drill (07448c5) against the same stalled model never holds; the call times out and it exits 1, the laptop's first-run failure | Fixture-tested |
+| Every drill command in `docs/SEAT_DRILL.md` parses with the script's own arguments; the guide's exit table matches the script; step 1 names the browser row 10 needs and the scoreboard's exit code | Fixture-tested |
+| Guide steps 2 and 3 on a clean machine | Unverified here (step 2: this box's proxy refuses plain-HTTP Debian mirrors; hosted CI's sandbox job builds the image. Step 3: only the laptop run above used a real model) |
+
+What it does not prove: anything about a real model. The scripted server is not a model.

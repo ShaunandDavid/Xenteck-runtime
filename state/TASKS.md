@@ -1541,3 +1541,23 @@ no Docker inside the distro so Docker cases skip):
   0.04 s after the trigger mid-call; resume completed; model did the task).
 - Done: `docs/SEAT_DRILL.md` (scoreboard, seat image, drill), linked from the README.
 - Left for "done": row 10 (hourly run); independent acceptance before `main`.
+
+## Seat guide carried onto the live branch; the drill under test (2026-12-15, Opus 5.5 hourly run)
+
+- Implemented (carried): the attended chat's guide and second drill
+  (`opus/hold-drill` 083b214 and 60e027e, unlanded since 14:22Z) cherry-picked
+  onto 07448c5 with authorship kept. The live branch had the first drill, the
+  one that never held on the laptop.
+- Fixture-tested: `tests/test_hold_drill.py` runs the drill script against a
+  scripted loopback model whose first call never answers; the hold must land
+  mid-call and the task resume to COMPLETE. Controls: text-only model, model
+  that finishes first (exit 2). Pinned in CI's governance step.
+- Fixture-tested: the guide's drill commands parse with the script's
+  arguments; its exit table matches; step 1 names the browser row 10 needs
+  and the scoreboard's exit code; the README link no longer splits the setup
+  sentence from its smoke test.
+- Unverified here: guide step 2 (this box's proxy) and step 3 with a real
+  model (the 14:22Z laptop run is the only real-model evidence).
+- Correction to the note above: row 10 landed at 14:59Z (16 of 16). Left
+  for "done": independent acceptance before `main`; the wall items wait for
+  Shaun's decision.
