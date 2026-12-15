@@ -1405,3 +1405,11 @@ no Docker inside the distro so Docker cases skip):
   `memory.forget` for the open seat (`seat_memory.py`). Scoreboard 8 of 16.
 - Open: notes are found by words, not meaning (no embeddings); no operator
   view of seat notes beyond the existing memory inventory and export.
+
+## Row 9: seat Git and local forge (2026-12-15, Opus 5.5 attended chat)
+
+- Done on `opus/row09-git`: `git.worktree`, `git.commit`,
+  `forge.pull_request` (`seat_git.py`), `--seat-forge DIR`. Scoreboard 9 of 16.
+- Open: a live GitHub adapter needs a decision on credentials (a stop under
+  the run plan); bringing a seat branch back into the operator's checkout is
+  the operator's step today.
