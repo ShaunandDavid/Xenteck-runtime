@@ -1,5 +1,7 @@
 """The seat scoreboard is generated, never edited: it must match a fresh run of every probe."""
 import asyncio
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import os
 from pathlib import Path
 import shutil
@@ -102,6 +104,61 @@ class RowTenFailureNote(unittest.TestCase):
         self.assertNotEqual(result.status, seat_acceptance.PASS)
         self.assertIn("controlled browser: no (BrowserError: the browser stopped while starting)", result.detail)
         self.assertIn("web search by the seat: yes", result.detail)
+
+
+class CleanMachineRepeat(unittest.TestCase):
+    """Found by repeating the seat guide on a clean machine (2026-12-15): with no browser
+    installed, row 10's note blamed policy ("not granted by policy") instead of the missing
+    browser, and the script exited 0 although a row was short of PASS.
+
+    Pass lines: with no Chrome or Chromium, row 10 is not PASS and its note names the missing
+    browser and how to supply one, while the web search part still reads yes; the script
+    exits 1 unless every row passes, names the rows short of PASS on stderr, and still prints
+    the table (and writes it with --write) either way."""
+
+    def test_no_browser_on_path_or_in_the_variable_is_found_as_none(self):
+        with TemporaryDirectory() as empty, mock.patch.dict(os.environ, {"PATH": empty}):
+            os.environ.pop("XENTECK_SEAT_BROWSER", None)
+            self.assertIsNone(seat_acceptance.installed_browser())
+
+    @unittest.skipUnless(sys.platform == "linux" and os.getuid() != 0,
+                         "the seat runs only on Linux and refuses to run as root")
+    def test_row_10_with_no_browser_names_the_missing_browser(self):
+        with mock.patch.object(seat_acceptance, "installed_browser", return_value=None):
+            result = asyncio.run(seat_acceptance.measure(10))
+        self.assertEqual(result.status, seat_acceptance.PARTIAL)
+        self.assertIn("controlled browser: no (no Chrome or Chromium on PATH or in XENTECK_SEAT_BROWSER, "
+                      "so the seat has no browser.open tool)", result.detail)
+        self.assertIn("web search by the seat: yes", result.detail)
+        self.assertNotIn("not granted by policy", result.detail)
+
+    @staticmethod
+    def fake_table(*statuses):
+        results = [(number, f"row {number}", seat_acceptance.Outcome(status, "detail"))
+                   for number, status in enumerate(statuses, 1)]
+        return "the table\n", results
+
+    def run_main(self, argv, *statuses):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(seat_acceptance, "table", return_value=self.fake_table(*statuses)), \
+                redirect_stdout(out), redirect_stderr(err):
+            code = seat_acceptance.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_exit_code_is_0_only_when_every_row_passes(self):
+        P, PART, F = seat_acceptance.PASS, seat_acceptance.PARTIAL, seat_acceptance.FAIL
+        self.assertEqual(self.run_main([], P, P, P), (0, "the table\n", ""))
+        self.assertEqual(self.run_main([], P, PART, P),
+                         (1, "the table\n", "Not every row passes: 2 (PARTIAL)\n"))
+        self.assertEqual(self.run_main([], F, P, PART),
+                         (1, "the table\n", "Not every row passes: 1 (FAIL), 3 (PARTIAL)\n"))
+
+    def test_write_still_writes_the_table_when_a_row_is_short_of_pass(self):
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "SEAT_SCOREBOARD.md"
+            with mock.patch.object(seat_acceptance, "SCOREBOARD", target):
+                code, out, _ = self.run_main(["--write"], seat_acceptance.PASS, seat_acceptance.PARTIAL)
+            self.assertEqual((code, out, target.read_text()), (1, "the table\n", "the table\n"))
 
 
 if __name__ == "__main__":

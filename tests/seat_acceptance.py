@@ -19,8 +19,10 @@ no hold is left in effect. A row whose hold column is not "yes" is at most PARTI
 hold condition is added to every row's pass line and never relaxes one.
 
 Run ``python tests/seat_acceptance.py`` to print the table, ``--write`` to regenerate
-docs/SEAT_SCOREBOARD.md. The file is generated, never edited by hand:
-tests/test_seat_acceptance.py fails when it differs from a fresh run.
+docs/SEAT_SCOREBOARD.md. It exits 1, naming the rows on stderr, unless every row passes.
+The file is generated, never edited by hand: tests/test_seat_acceptance.py fails when it
+differs from a fresh run. Row 10 needs Chrome or Chromium on PATH or named by
+XENTECK_SEAT_BROWSER; without one it is not PASS and its note says so.
 
 Limits of this suite, stated once: the model is scripted, so these rows measure the
 harness, not any model. Container commands go through a stand-in Docker client that runs
@@ -84,6 +86,7 @@ if args and args[0] == "run":
 
 PASS, PARTIAL, FAIL = "PASS", "PARTIAL", "FAIL"
 PROFILE = "probe"
+NO_BROWSER = "no Chrome or Chromium on PATH or in XENTECK_SEAT_BROWSER, so the seat has no browser.open tool"
 
 
 def installed_browser():
@@ -220,6 +223,7 @@ class Rig:
         from importlib.util import find_spec
         outside = {} if find_spec("httpx") is None else {
             "seat_search": f"http://127.0.0.1:{self.search_sock.getsockname()[1]}", "seat_browser": installed_browser()}
+        self.seat_browser = outside.get("seat_browser")  # None: no browser found, so no browser.open tool
         self.gate, self.keys = None, None
         if governance:
             private = root / "control"
@@ -624,6 +628,8 @@ async def row_10_web(rig):
                 and "q=xenteck+seat+notes" in queries[0] and [r["url"] for r in found["results"]] == [WEB_PAGE])
     page = ok.get("browser.open")
     browsed, note = False, rig.refused(task, "browser.open") or "no browser on this host"
+    if browser is None and rig.seat_browser is None:  # the cause, not the engine's refusal that follows from it
+        note = NO_BROWSER
     if browser_failures:
         note = "; ".join(browser_failures)
     if isinstance(page, dict):
@@ -1106,10 +1112,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--write", action="store_true", help="regenerate docs/SEAT_SCOREBOARD.md")
     args = parser.parse_args(argv)
-    text, _ = table()
+    text, results = table()
     if args.write:
         SCOREBOARD.write_text(text)
     print(text, end="")
+    short = [f"{number} ({result.status})" for number, _, result in results if result.status != PASS]
+    if short:  # a clean-machine repeat can trust the exit code, not only the "N of 16" line
+        print(f"Not every row passes: {', '.join(short)}", file=sys.stderr)
+        return 1
     return 0
 
 
