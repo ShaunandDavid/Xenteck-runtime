@@ -1264,3 +1264,12 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   "no task took a worker lease from the coordinator".
 - `remote_reach` uses `getattr(rig, "gate", None)`, because
   `test_api_remote.py` calls it with a bare namespace.
+- Seen once in hosted CI (run 49573295813, the same code before the
+  rebase): row 10's controlled browser failed with `BrowserError` and no
+  page request, so the scoreboard read 15 of 16 and the test job failed.
+  The pull-request run on that same commit and both runs on f33e1e4
+  passed; 14 local runs of row 10 with the hold enrolled, 6 of them under
+  CPU load, all passed. The engine records only the error's class, so
+  which `BrowserError` it was is not known. If it repeats, record the
+  message (startup, "the browser stopped" or a refused DevTools call)
+  before changing anything.

@@ -1476,8 +1476,9 @@ no Docker inside the distro so Docker cases skip):
   coordinator enrolled (before, only row 14 did); rows 4, 15 and 16 hand
   it to the runtimes they build. A new "Hold enrolled" column is read from
   the coordinator's store after each probe; a row that is not "yes" is at
-  most PARTIAL. 16 of 16 PASS, every row "yes". Branch
-  `opus/scoreboard-hold-enrolled`.
+  most PARTIAL. 16 of 16 PASS, every row "yes". Landed on
+  `claude/runtime-build` f33e1e4 (from `opus/scoreboard-hold-enrolled-r2`),
+  hosted CI 49574400514 and 49574419060 all five jobs green.
 - Unverified: the same with a real model in the seat (the laptop hold
   drill covers one task, not all sixteen rows).
 - Missing: a hold landing mid-work in every row (only row 14 and the
