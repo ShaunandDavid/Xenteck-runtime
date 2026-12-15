@@ -1242,3 +1242,11 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   live browser tests skip (the CI step greps their lines, so CI would fail).
 - `seat_web.checked_address` and `pinned_url` are shared by web.fetch and
   the browser.
+- First hosted CI run (49564050500) failed every live browser test: the
+  runner's PATH offers a bare Chromium build (`chromium`, no setuid sandbox
+  helper) and Ubuntu 24.04 restricts unprivileged user namespaces
+  (`kernel.apparmor_restrict_unprivileged_userns = 1`), so its sandbox could
+  not start. Tests now try packaged Chrome first (`google-chrome`, which has
+  the helper), and a startup failure is named with a fixed sentence
+  (`seat_browser.startup_failure`). An operator on such a host must name a
+  Chrome build with the helper; the tool never turns the sandbox off.

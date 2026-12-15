@@ -1463,7 +1463,8 @@ no Docker inside the distro so Docker cases skip):
   rest and lists every request; the browser reaches nothing by itself.
 - Fixture-tested (stand-in SearXNG over real loopback HTTP): `web.search`
   (`--seat-search ORIGIN`, `seat_search.py`), each query approved.
-- Scoreboard: 16 of 16 PASS on `opus/row10-web`.
+- Scoreboard: 16 of 16 PASS. Landed on `claude/runtime-build` 80fac86,
+  hosted CI 49566342562 all five jobs green (1,291 tests).
 - Unverified: a real model choosing these tools; a real SearXNG; real
   public pages (attended run).
 - Missing: clicking, typing and sessions across pages; the browser in a
