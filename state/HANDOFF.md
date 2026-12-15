@@ -1288,3 +1288,11 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   browser found, row 10's reason reads "the seat has no browser.open tool;
   engine: not granted by policy", which does not say that no browser was
   found.
+- Row 10's `BrowserError` repeated in hosted CI (pull-request run
+  49599639542 on 42a9786, which touches no runtime or browser code; the
+  live browser tests in the same job passed). The probe now puts the
+  browser's own fixed sentence in row 10's note when it fails ("the browser
+  stopped", "the browser refused <method>", "the browser did not finish in
+  time", or a startup sentence); the engine still records only the class.
+  Control: `RowTenFailureNote` in `tests/test_seat_acceptance.py`. The next
+  failure names which one; fix the cause from that, not before.
