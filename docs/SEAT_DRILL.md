@@ -2,7 +2,9 @@
 
 Three checks, in order of what they need. Run them as an ordinary user (not root) with
 `umask 022`, in a trusted checkout of the review branch, on Linux or Windows WSL2, with
-Python 3.12, [uv](https://docs.astral.sh/uv/) and Git.
+Python 3.12, [uv](https://docs.astral.sh/uv/) and Git. The repository's `.python-version`
+names 3.12, so uv uses it even where `python3` is newer (on 3.13 the sync fails: `pgserver`
+ships only 3.12 wheels).
 
 ```bash
 uv sync --locked --all-extras
@@ -10,7 +12,7 @@ umask 022
 unset PYTHONUNBUFFERED
 ```
 
-## 1. The seat scoreboard (no model, no Docker)
+## 1. The seat scoreboard (a browser, no model, no Docker)
 
 ```bash
 PYTHONPATH=src uv run --locked --no-sync python tests/seat_acceptance.py
@@ -19,8 +21,13 @@ PYTHONPATH=src uv run --locked --no-sync python tests/seat_acceptance.py
 It works each of the sixteen agent-facing capabilities through the real engine with a
 scripted model and prints the table in [SEAT_SCOREBOARD.md](SEAT_SCOREBOARD.md). Docker is
 replaced by a stand-in that runs the container's command on this machine, so this needs
-`/usr/bin/python3` with pip for row 8. It takes under a minute. `--write` regenerates the
-committed file; `tests/test_seat_acceptance.py` fails when the two differ.
+`/usr/bin/python3` with pip for row 8. Row 10 drives a real headless browser: it needs
+Chrome or Chromium on PATH, or the browser's path in `XENTECK_SEAT_BROWSER`; without one,
+row 10 reads PARTIAL and its note says no browser was found. It takes under a minute.
+
+The script exits 0 only when all sixteen rows pass. Otherwise it exits 1 and names the rows
+short of PASS on stderr, for example `Not every row passes: 10 (PARTIAL)`. `--write`
+regenerates the committed file; `tests/test_seat_acceptance.py` fails when the two differ.
 
 ## 2. The seat image (Docker, network for the build only)
 
@@ -58,6 +65,11 @@ signed governance hold in effect. It prints one JSON line per step and a final r
 `model_did_the_task` and `files` in the report measure the model, not the hold: a small model
 may answer in text without calling a tool. On a CPU-only machine one model turn can take
 several minutes; raise `--model-seconds` if a turn times out.
+
+Hosted CI runs this same script on every push against a scripted model on loopback whose
+first call never answers (`tests/test_hold_drill.py`): the hold must land mid-call and the
+task must resume to COMPLETE. That checks the drill and the hold; only a real model run
+like the one below shows what a model does.
 
 ### What it showed on 2026-12-15
 

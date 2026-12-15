@@ -35,10 +35,10 @@ XenTeck is a self-hosted workspace for running and reviewing AI-assisted coding 
 
 ## Try it locally (Linux or Windows WSL2)
 
-In a trusted checkout of the review branch, with Python 3.12 and uv available:
-
 To repeat the open seat's scoreboard, build its four-language image, and run the
 governance hold drill against a real local model, follow [SEAT_DRILL.md](docs/SEAT_DRILL.md).
+
+In a trusted checkout of the review branch, with Python 3.12 and uv available:
 
 For the quickest smoke test, install only the locked base package. The check
 runs offline against generated files and a disposable SQLite ledger.
