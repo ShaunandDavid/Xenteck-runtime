@@ -1325,3 +1325,12 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - If you add code that sets `self.selected` and must show it at once, leave
   `_shown` alone so the next refresh pushes it. Set `_shown` only where the
   list's value and `self.selected` are known to agree.
+
+## Real-model hold drill (2026-12-15, Opus 5.5 attended chat)
+
+- Run it with a venv that holds every extra: `PYTHONPATH=src <venv>/bin/python
+  scripts/hold_drill.py --root <new folder> --model qwen3:4b --hold-after 60`
+  (the laptop's WSL has no python3-venv; a uv-made venv works).
+- One CPU model turn takes 8 to 10 minutes there. Start it detached
+  (`setsid nohup ... &`) and read the log; the PowerShell bridge times out
+  near 30 seconds per call.

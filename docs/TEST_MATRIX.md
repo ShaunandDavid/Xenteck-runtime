@@ -2420,3 +2420,15 @@ What it does not prove: anything about a real model; that a hold landing in
 the middle of each row's work stops it (row 14 and the per-tool hold tests
 cover that, not this check); the 16 standalone operator commands, which do
 not check the hold (`GOVERNANCE_HOLD.md`).
+
+## Hold drill with a real local model (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| Signed hold stops a real in-flight model call (qwen3:4b, Ollama, CPU, WSL2): 0.04 s after the trigger | Integration-tested (real model, laptop, attended) |
+| A run during the hold is refused; no tool starts while held | Integration-tested (real model) |
+| After signed clearance the same task resumes and completes; the model wrote both requested files | Integration-tested (real model) |
+| A real model running the drill in hosted CI | Missing (no model there by design) |
+
+Report: `scripts/hold_drill.py` at 083b214, root on the laptop; times in the report come from
+the WSL clock, which ran about 4 minutes behind UTC that morning.

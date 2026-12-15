@@ -1534,3 +1534,10 @@ no Docker inside the distro so Docker cases skip):
   2026-12-15 at 14:11Z and 18:24Z). Locally all TUI test modules and the
   three other cockpit test modules pass, and the once-flaky test passed
   5 of 5.
+
+## Real-model hold drill and clean-machine guide (2026-12-15, Opus 5.5 attended chat)
+
+- Done: `scripts/hold_drill.py` passed on the laptop with qwen3:4b (hold landed
+  0.04 s after the trigger mid-call; resume completed; model did the task).
+- Done: `docs/SEAT_DRILL.md` (scoreboard, seat image, drill), linked from the README.
+- Left for "done": row 10 (hourly run); independent acceptance before `main`.
