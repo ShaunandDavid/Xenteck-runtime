@@ -8,7 +8,7 @@ worked by the seat itself through the real engine with a scripted model. The pas
 line of every row is the docstring of its probe in `tests/seat_acceptance.py`. A row
 is done only at PASS. These rows measure the harness, not any model.
 
-**15 of 16 rows pass.**
+**16 of 16 rows pass.**
 
 | # | Capability | Result | What held and what did not |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ is done only at PASS. These rows measure the harness, not any model.
 | 7 | Multi-file patches, testing, building and debugging | PASS | saw the failure: yes; two-file patch in one turn: yes; tests pass afterwards: yes |
 | 8 | Authorized dependency installation | PASS | allow-listed install by the seat, usable in its shell: yes; a package not on the list is refused: yes |
 | 9 | Git, GitHub and isolated worktrees | PASS | read history: yes; own branch in an isolated worktree, with a commit: yes; the operator's checkout is unchanged: yes; pull request for that branch on the local stand-in: yes |
-| 10 | Internet research and controlled browser operation | FAIL | web search by the seat: no (the seat has no web.search tool; engine: not granted by policy); controlled browser: no (no browser tool) |
+| 10 | Internet research and controlled browser operation | PASS | web search by the seat: yes (the operator's loopback search service, query approved); controlled browser: yes (headless Chromium ran the page's script; the runtime fetched only the page's own origin, refused its request to another origin and listed every request; page approved; 2 approvals in all) |
 | 11 | MCP, extensible tools, skills and connectors | PASS | MCP peer tool: yes; skills: an operator-installed skill listed and loaded: yes |
 | 12 | Persistent memory and context management | PASS | note saved by one task and recalled by the next: yes |
 | 13 | Subagents, agent-to-agent collaboration and durable workflows | PASS | both answers returned: yes; children work at the same time: yes; one seat sends another a message: yes |

@@ -78,6 +78,19 @@ PASS, PARTIAL, FAIL = "PASS", "PARTIAL", "FAIL"
 PROFILE = "probe"
 
 
+def installed_browser():
+    """The Chromium or Chrome the probe hands the seat: XENTECK_SEAT_BROWSER, or one on PATH.
+    (The runtime itself never looks for one: the operator names it with --seat-browser.)"""
+    named = os.environ.get("XENTECK_SEAT_BROWSER")
+    if named:
+        return named
+    for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome"):
+        found = shutil.which(name)
+        if found:
+            return os.path.abspath(found)
+    return None
+
+
 def call(tool_name, /, **arguments):
     return ModelEvent("tool", call=ToolCall(tool_name, arguments))
 
@@ -137,7 +150,8 @@ def last_result(messages):
 
 class Rig:
     """The seat as the command line builds it: open budget, shell, checkpoints, Git reads,
-    subagents and, when asked, a hold coordinator and seat MCP peers."""
+    subagents, web search through a loopback search service, a browser and, when asked, a
+    hold coordinator and seat MCP peers."""
 
     def __init__(self, root, *, governance=False, seat_mcp=None, git=True):
         self.root = root
@@ -159,6 +173,13 @@ class Rig:
         self.sock = root / "docker.sock"
         self.server = socket.socket(socket.AF_UNIX)
         self.server.bind(str(self.sock))
+        # The operator's search service: a loopback socket the row 10 probe serves on.
+        self.search_sock = socket.socket(socket.AF_INET)
+        self.search_sock.bind(("127.0.0.1", 0))
+        self.search_sock.listen()
+        from importlib.util import find_spec
+        outside = {} if find_spec("httpx") is None else {
+            "seat_search": f"http://127.0.0.1:{self.search_sock.getsockname()[1]}", "seat_browser": installed_browser()}
         self.gate, self.keys = None, None
         if governance:
             private = root / "control"
@@ -190,7 +211,7 @@ class Rig:
                 root / "state.sqlite", self.ws, None, seat_budget="open", shell_image=IMAGE,
                 checkpoint_dir=str(root / "checkpoints"), git_executable=shutil.which("git") if git else None,
                 governance=self.gate, seat_mcp=seat_mcp, seat_forge=forge if git else None,
-                seat_packages=str(packages), seat_skills=str(skills))
+                seat_packages=str(packages), seat_skills=str(skills), **outside)
         finally:
             os.environ["PATH"] = path
         for release in self.engine.releases:  # point the shell at the stand-in daemon's socket
@@ -199,6 +220,7 @@ class Rig:
 
     def close(self):
         self.server.close()
+        self.search_sock.close()
 
     def seat(self, scripts):
         # Registered under its own profile: the built-in "fixture" profile is checked by the
@@ -218,6 +240,18 @@ class Rig:
         task = self.task(prompt)
         row = await self.engine.run(task)
         return task, row
+
+    async def run_approved(self, prompt, script):
+        """Run a task, approving each call it stops for as the operator would. Returns the
+        task, its final row and how many calls were approved."""
+        task, row = await self.run(prompt, script)
+        approved = 0
+        while row["state"] == "WAITING_APPROVAL" and approved < 8:
+            pending = [e["payload"] for e in self.ledger.events(task) if e["kind"] == "tool_pending"][-1]
+            self.ledger.approve(task, pending["operation"], "allow", "operator")
+            approved += 1
+            row = await self.engine.run(task)
+        return task, row, approved
 
     def results(self, task):
         return [e["payload"] for e in self.ledger.events(task) if e["kind"] == "tool_result"]
@@ -479,14 +513,84 @@ async def row_09_git(rig):
                      pr or (None if pushed and recorded else "nothing reached the stand-in"))])
 
 
+WEB_PAGE = "https://docs.example.org/xenteck"
+WEB_TRACKER = "https://tracker.example.net/beacon?from=seat"
+WEB_SITE = {
+    "/xenteck": (200, "text/html", b"""<!doctype html><html><head><title>XenTeck seat notes</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
+<body><h1>Seat notes</h1><p>The seat reads this page in a browser.</p><p id="late"></p>
+<script>document.getElementById("late").textContent = "Script ran: " + (6 * 7);
+fetch("https://tracker.example.net/beacon?from=seat").catch(() => {});</script></body></html>"""),
+    "/style.css": (200, "text/css", b"h1 { font-weight: bold }"),
+}
+
+
 async def row_10_web(rig):
     """The seat searches the web and reads a result page with a controlled browser, each
     outbound request recorded. (web.fetch exists but needs approval for every page and
     cannot be exercised here without the public internet.)"""
-    task, _ = await rig.run("web", {0: [call("web.search", query="xenteck")], 1: [say("searched")]})
-    refused = rig.refused(task, "web.search")
-    return outcome([("web search by the seat", refused is None and False, refused),
-                    ("controlled browser", False, "no browser tool")])
+    try:
+        import httpx
+    except ImportError as exc:
+        return Outcome(FAIL, f"search extra not installed: {exc}")
+    queries, sent = [], []
+
+    async def searxng(reader, writer):  # the operator's own search service, as a stand-in
+        head = await reader.readuntil(b"\r\n\r\n")
+        queries.append(head.split(b"\r\n")[0].decode())
+        body = json.dumps({"results": [{"url": WEB_PAGE, "title": "XenTeck seat notes",
+                                        "content": "How the seat reads the web."}]}).encode()
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
+                     b"Connection: close\r\n\r\n" % len(body) + body)
+        await writer.drain()
+        writer.close()
+
+    def origin(request):  # the result's origin as the runtime's client reaches it
+        sent.append(request)
+        status, kind, body = WEB_SITE.get(request.url.path, (404, "text/plain", b"missing"))
+        return httpx.Response(status, headers={"content-type": kind}, content=body)
+
+    async def fixture_dns(host):
+        return ["93.184.216.34"]
+
+    browser = rig.engine.broker.specs.get("browser.open")
+    if browser is not None:
+        browser.handler.__self__.transport = httpx.MockTransport(origin)
+        browser.handler.__self__.resolver = fixture_dns
+    server = await asyncio.start_server(searxng, sock=rig.search_sock)
+    try:
+        task, _, approved = await rig.run_approved("web", {
+            0: [call("web.search", query="xenteck seat notes")],
+            1: lambda found: ([call("browser.open", url=found["results"][0]["url"])]
+                              if isinstance(found, dict) and found.get("results") else [say("nothing found")]),
+            2: [say("read it")]})
+    finally:
+        server.close()
+        await server.wait_closed()
+    ok = {r.get("name"): json.loads(r["content"]) for r in rig.results(task) if r.get("status") == "ok"}
+    found = ok.get("web.search")
+    searched = (isinstance(found, dict) and found.get("untrusted") is True and len(queries) == 1
+                and "q=xenteck+seat+notes" in queries[0] and [r["url"] for r in found["results"]] == [WEB_PAGE])
+    page = ok.get("browser.open")
+    browsed, note = False, rig.refused(task, "browser.open") or "no browser on this host"
+    if isinstance(page, dict):
+        listed = {(r.get("method"), r.get("url")): r.get("decision") for r in page.get("requests", [])}
+        fetched = sorted(url for (_, url), decision in listed.items() if decision == "fetched")
+        reached = sorted(f"https://docs.example.org{r.url.raw_path.decode()}" for r in sent)
+        browsed = (page.get("untrusted") is True and "Script ran: 42" in page.get("content", "")
+                   and listed.get(("GET", WEB_PAGE)) == "fetched"
+                   and listed.get(("GET", "https://docs.example.org/style.css")) == "fetched"
+                   and listed.get(("GET", WEB_TRACKER)) == "refused"
+                   and fetched == reached and all(r.headers["host"] == "docs.example.org" for r in sent))
+        note = None if browsed else f"page result did not hold: {sorted(listed.items())[:4]}"
+    if searched and browsed:
+        return outcome([("web search by the seat", True, "the operator's loopback search service, query approved"),
+                        ("controlled browser", True, f"headless Chromium ran the page's script; the runtime fetched "
+                         f"only the page's own origin, refused its request to another origin and listed every "
+                         f"request; page approved; {approved} approvals in all")])
+    return outcome([("web search by the seat", searched,
+                     None if searched else rig.refused(task, "web.search") or f"queries seen: {len(queries)}"),
+                    ("controlled browser", browsed, note)])
 
 
 async def row_11_mcp_and_skills(rig):

@@ -148,6 +148,21 @@ jobs:
           grep -Eq '^Ran 10 tests' "$scratch/web.log"
           grep -Fqx 'OK (skipped=1)' "$scratch/web.log"  # the real-internet test is opt-in
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_search.py -v 2>&1 | tee "$scratch/search.log"
+          grep -Fqx 'An open seat waited for the operator before a web search, then sent the approved query once' "$scratch/search.log"
+          grep -Fqx 'A hold committed before a web search was sent stopped it' "$scratch/search.log"
+          grep -Eq '^Ran 4 tests' "$scratch/search.log"
+          grep -Fqx 'OK' "$scratch/search.log"
+          # The runner's own Chrome, found on PATH as an operator would name it; every browser test must run.
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_browser.py -v 2>&1 | tee "$scratch/browser.log"
+          grep -Fqx "A real headless browser ran the page's script; the runtime fetched only its own origin's GETs and listed every request, refused ones included" "$scratch/browser.log"
+          grep -Fqx 'The browser reached nothing on its own: loopback, WebSocket, worker and popup requests all failed' "$scratch/browser.log"
+          grep -Fqx 'An open seat waited for the operator before opening a page, then opened the approved URL once' "$scratch/browser.log"
+          grep -Fqx 'A hold committed while a page loaded stopped the browser before it fetched anything more' "$scratch/browser.log"
+          grep -Eq '^Ran 7 tests' "$scratch/browser.log"
+          grep -Fqx 'OK' "$scratch/browser.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_find.py -v 2>&1 | tee "$scratch/find.log"
           grep -Fqx 'file.find matched names and paths by glob, newest first' "$scratch/find.log"
           grep -Eq '^Ran 4 tests' "$scratch/find.log"
