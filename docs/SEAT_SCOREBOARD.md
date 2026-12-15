@@ -8,23 +8,28 @@ worked by the seat itself through the real engine with a scripted model. The pas
 line of every row is the docstring of its probe in `tests/seat_acceptance.py`. A row
 is done only at PASS. These rows measure the harness, not any model.
 
+Every row runs with a governance hold coordinator enrolled. "Hold enrolled" is read from
+the coordinator's own store after the probe: every task took a worker lease and every
+tool call a tool lease, each was settled, and no hold is left in effect. A row that is
+not "yes" there is at most PARTIAL.
+
 **16 of 16 rows pass.**
 
-| # | Capability | Result | What held and what did not |
-| --- | --- | --- | --- |
-| 1 | Isolated terminal execution | PASS | command ran by the seat: yes; network none, read-only root, no capabilities requested: yes (launch arguments; real Docker is exercised by hosted CI) |
-| 2 | Python, Node, Bash and PowerShell | PASS | recipe infra/seat/Dockerfile; python: yes; node: yes; bash: yes; powershell: yes |
-| 3 | Persistent interactive sessions and background processes | PASS | background process: yes; interactive input to a running process: yes |
-| 4 | Streaming output, cancellation and recovery | PASS | output read while the job runs: yes; job stopped before its later output: yes; task finishes after its runner dies: yes |
-| 5 | Repository-wide code comprehension | PASS | content search finds it: yes; symbol lookup finds it: yes |
-| 6 | Create, change, move and delete files | PASS | create and change: yes; move and delete: yes (through shell.run; there is no file move or delete tool) |
-| 7 | Multi-file patches, testing, building and debugging | PASS | saw the failure: yes; two-file patch in one turn: yes; tests pass afterwards: yes |
-| 8 | Authorized dependency installation | PASS | allow-listed install by the seat, usable in its shell: yes; a package not on the list is refused: yes |
-| 9 | Git, GitHub and isolated worktrees | PASS | read history: yes; own branch in an isolated worktree, with a commit: yes; the operator's checkout is unchanged: yes; pull request for that branch on the local stand-in: yes |
-| 10 | Internet research and controlled browser operation | PASS | web search by the seat: yes (the operator's loopback search service, query approved); controlled browser: yes (headless Chromium ran the page's script; the runtime fetched only the page's own origin, refused its request to another origin and listed every request; page approved; 2 approvals in all) |
-| 11 | MCP, extensible tools, skills and connectors | PASS | MCP peer tool: yes; skills: an operator-installed skill listed and loaded: yes |
-| 12 | Persistent memory and context management | PASS | note saved by one task and recalled by the next: yes |
-| 13 | Subagents, agent-to-agent collaboration and durable workflows | PASS | both answers returned: yes; children work at the same time: yes; one seat sends another a message: yes |
-| 14 | Human-in-the-loop intervention | PASS | hold while the model thinks stops it, nothing runs while held: yes; that task resumes after signed clearance: yes; hold while a tool runs stops it, nothing runs while held: yes; that task resumes after signed review and clearance: yes |
-| 15 | Local and remote operation | PASS | task driven through the web API: yes; reachable from another host, authenticated and encrypted: yes |
-| 16 | Model-independent inference | PASS | Ollama protocol: yes; OpenAI-compatible protocol: yes |
+| # | Capability | Result | Hold enrolled | What held and what did not |
+| --- | --- | --- | --- | --- |
+| 1 | Isolated terminal execution | PASS | yes | command ran by the seat: yes; network none, read-only root, no capabilities requested: yes (launch arguments; real Docker is exercised by hosted CI) |
+| 2 | Python, Node, Bash and PowerShell | PASS | yes (no task runs in this row) | recipe infra/seat/Dockerfile; python: yes; node: yes; bash: yes; powershell: yes |
+| 3 | Persistent interactive sessions and background processes | PASS | yes | background process: yes; interactive input to a running process: yes |
+| 4 | Streaming output, cancellation and recovery | PASS | yes | output read while the job runs: yes; job stopped before its later output: yes; task finishes after its runner dies: yes |
+| 5 | Repository-wide code comprehension | PASS | yes | content search finds it: yes; symbol lookup finds it: yes |
+| 6 | Create, change, move and delete files | PASS | yes | create and change: yes; move and delete: yes (through shell.run; there is no file move or delete tool) |
+| 7 | Multi-file patches, testing, building and debugging | PASS | yes | saw the failure: yes; two-file patch in one turn: yes; tests pass afterwards: yes |
+| 8 | Authorized dependency installation | PASS | yes | allow-listed install by the seat, usable in its shell: yes; a package not on the list is refused: yes |
+| 9 | Git, GitHub and isolated worktrees | PASS | yes | read history: yes; own branch in an isolated worktree, with a commit: yes; the operator's checkout is unchanged: yes; pull request for that branch on the local stand-in: yes |
+| 10 | Internet research and controlled browser operation | PASS | yes | web search by the seat: yes (the operator's loopback search service, query approved); controlled browser: yes (headless Chromium ran the page's script; the runtime fetched only the page's own origin, refused its request to another origin and listed every request; page approved; 2 approvals in all) |
+| 11 | MCP, extensible tools, skills and connectors | PASS | yes | MCP peer tool: yes; skills: an operator-installed skill listed and loaded: yes |
+| 12 | Persistent memory and context management | PASS | yes | note saved by one task and recalled by the next: yes |
+| 13 | Subagents, agent-to-agent collaboration and durable workflows | PASS | yes | both answers returned: yes; children work at the same time: yes; one seat sends another a message: yes |
+| 14 | Human-in-the-loop intervention | PASS | yes | hold while the model thinks stops it, nothing runs while held: yes; that task resumes after signed clearance: yes; hold while a tool runs stops it, nothing runs while held: yes; that task resumes after signed review and clearance: yes |
+| 15 | Local and remote operation | PASS | yes | task driven through the web API: yes; reachable from another host, authenticated and encrypted: yes |
+| 16 | Model-independent inference | PASS | yes | Ollama protocol: yes; OpenAI-compatible protocol: yes |
