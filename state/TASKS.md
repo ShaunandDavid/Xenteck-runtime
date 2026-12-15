@@ -1398,3 +1398,16 @@ no Docker inside the distro so Docker cases skip):
 - Scoreboard: 7 of 16 PASS.
 - Open: resume before the review still fails the task instead of waiting;
   a real model in this drill (laptop, attended).
+
+## Row 13: subagents at the same time, messages between seats (2026-12-15, Opus 5.5 hourly run)
+
+- Integration-tested (real engine, scripted model): `agent.start` runs up to
+  four children in the background at once, `agent.wait` reads each back;
+  `agent.message` and `agent.inbox` carry text between a parent, its
+  children and their siblings while they work, each message read once.
+  Landed on `claude/runtime-build` 75c44ac, hosted CI 49551032530 green.
+- Scoreboard: 8 of 16 PASS (13 and 14).
+- Unverified: a real model choosing these tools; many children under a
+  real local model's memory limits.
+- Missing: nested subagents, messages outside one family, a seat stopping
+  one child it started (only the parent's run end stops them).

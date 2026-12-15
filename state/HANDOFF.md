@@ -1150,3 +1150,22 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   COMPLETE with `unknown` and still check the call was not replayed.
 - The ruling is in docs/DECISIONS.md and Opie Brain
   (`runtime_row14_resume_ruling_20261215`). To reverse it, revert the commit.
+
+## Row 13: subagents at the same time, messages between seats (2026-12-15, Opus 5.5 hourly run)
+
+- `seat_agents.py`: `agent.run` is unchanged. `agent.start` launches a child
+  as a background asyncio task in a fresh context (no inherited caller or
+  tool fence) under the parent's governance generation; the child's own
+  run holds its own worker lease. `SeatAgents.release` is registered in
+  `engine.releases` and cancels a task's background children when its run
+  ends, as `ShellTool.release` does for jobs. `agent.wait` on an unfinished
+  child that no runner holds (the parent's runner ended) starts it again.
+- Messages: `Ledger.note` appends `agent_parent`, `agent_message` and
+  `agent_inbox_read` records to a working task without changing its state
+  or revision, so the recipient's worker is never disturbed; finished tasks
+  refuse notes. `context_window` ignores these kinds; the model sees a
+  message only through `agent.inbox`, as untrusted tool output.
+- Scope: children keep the new `seat:messages`, still lose `seat:agents`.
+  Reviewers get neither (`seat_review.READ_SCOPES`).
+- Check: `test_seat_agents.py` (13 tests, five CI evidence lines) and the
+  scoreboard's row 13 probe.
