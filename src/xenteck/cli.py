@@ -139,8 +139,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if workspace is not None:
         from .seat_plan import spec as plan_spec
         from .seat_find import spec as find_spec
+        from .seat_memory import SeatMemory
         specs.append(plan_spec())
         specs.append(find_spec(workspace))
+        specs.extend(SeatMemory(ledger, workspace.identity()).specs())
     if shell is not None:
         specs.append(shell.spec())
         specs.extend(shell.job_specs())
@@ -235,9 +237,10 @@ def open_seat_scopes(engine):
     configured, the plan, the shell, subagents and messages between seats, second-opinion review and MCP peers (whose
     calls still need approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import seat_agents, seat_checkpoints, seat_plan, seat_review, seat_summary, seat_web, shell_tool
+    from . import (seat_agents, seat_checkpoints, seat_memory, seat_plan, seat_review, seat_summary, seat_web,
+                   shell_tool)
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
-        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web)
+        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web, seat_memory)
         if module.NAME in engine.broker.specs
     ) + ((seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
         (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))

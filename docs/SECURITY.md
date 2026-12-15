@@ -1545,3 +1545,16 @@ task continue), not what any key may sign. Anything that can write the task
 ledger could already change what the engine does next; the lease record
 gives it no new authority, because the hold store, not the ledger, decides
 whether that lease was reviewed.
+
+### Seat memory (2026-12-15)
+
+`memory.save`, `memory.search` and `memory.forget` let an open seat keep its
+own notes across tasks. They read and write only the fixed scope `seat` of
+the memory store, namespaced by the bound workspace identity: another
+workspace never sees them and operator notes in other scopes are never read
+or changed. A note is the model's own earlier text; it comes back as tool
+output, untrusted data, and grants nothing. The scope `seat:memory` is
+granted only with an open seat. A workspace keeps at most 500 seat notes of
+up to 4,000 characters. A note written by one task can steer a later task's
+model the same way a file in the workspace can; it cannot widen what the
+later task is allowed to do.

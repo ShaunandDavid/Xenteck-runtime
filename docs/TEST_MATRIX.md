@@ -2335,3 +2335,13 @@ Found while building it:
 | Killed broker mid-tool: ledger names the reviewed lease; resume completes, not replayed | Integration-tested (real processes) |
 | Terminal activity shows "Outcome unknown: reviewed by a person" and hides the lease record | Fixture-tested |
 | Scoreboard: 7 of 16 PASS (row 14 joins 1, 3, 4, 5, 6, 7) | Fixture-tested |
+
+## Row 12: seat memory (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| One task saves a note, a later task in the same workspace finds it; the later prompt did not carry it | Fixture-tested |
+| Another workspace sees nothing; operator notes in other scopes are never shown | Fixture-tested |
+| Ranking by matching words then newest; bounds; forget; 500-note limit | Fixture-tested |
+| Without `seat:memory` the tools are refused | Fixture-tested |
+| Scoreboard: 8 of 16 PASS (rows 1, 3, 4, 5, 6, 7, 12, 14) | Fixture-tested |
