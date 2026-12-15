@@ -22,7 +22,7 @@ from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ToolCall
 from xenteck.policy import OPEN_SEAT, Broker
 from xenteck.seat_agents import CALLER
-from xenteck.seat_browser import SCOPE, BrowserError, SeatBrowser
+from xenteck.seat_browser import SCOPE, BrowserError, SeatBrowser, startup_failure
 from xenteck.seat_web import WebFetchError
 from xenteck.workspace import Workspace
 
@@ -37,7 +37,8 @@ def installed_browser():
     named = os.environ.get("XENTECK_SEAT_BROWSER")
     if named:
         return named
-    for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome"):
+    # Packaged Chrome first: it ships Chromium's setuid sandbox helper, which bare Chromium builds lack.
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"):
         found = shutil.which(name)
         if found:
             return os.path.abspath(found)
@@ -119,6 +120,14 @@ class SeatBrowserRules(unittest.TestCase):
         for bad in ("chromium", str(self.root / "absent"), str(self.root)):
             with self.subTest(bad), self.assertRaises(ValueError):
                 build_runtime(self.root / "rt3.sqlite", self.ws, seat_browser=bad)
+
+    def test_startup_failures_are_named_without_the_browser_s_own_words(self):
+        log = self.root / "errors.log"
+        log.write_text("[1:1:ERROR] No usable sandbox! secret-path /home/someone\n")
+        self.assertTrue(startup_failure(str(log)).startswith("Chromium's sandbox is not available"))
+        log.write_text("x" * 100_000 + "unrecognised trouble at /home/someone\n")
+        self.assertEqual(startup_failure(str(log)), "the browser stopped while starting")
+        self.assertEqual(startup_failure(str(self.root / "absent.log")), "the browser stopped while starting")
 
     def test_bad_urls_and_private_hosts_never_start_a_browser(self):
         site = Site()

@@ -69,6 +69,16 @@ _READ_PAGE = """(() => {
 })()""" % MAX_LINKS
 
 
+ERRORS = "browser-errors.log"  # the browser's own error output, kept in its private profile
+_STARTUP_FAILURES = (
+    ("No usable sandbox", "Chromium's sandbox is not available on this host: use a Chrome build with its "
+                          "setuid sandbox helper, or a host that allows unprivileged user namespaces"),
+    ("without --no-sandbox", "Chromium refuses to run as root with its sandbox on"),
+    ("Missing X server", "this browser build has no headless mode"),
+    ("error while loading shared libraries", "the browser is missing system libraries"),
+)
+
+
 class BrowserError(ValueError):
     """A refused or failed page; its message names the rule, never page content."""
 
@@ -366,7 +376,8 @@ class SeatBrowser:
         actions = [(os.POSIX_SPAWN_DUP2, high[0], 3), (os.POSIX_SPAWN_DUP2, high[1], 4),
                    (os.POSIX_SPAWN_OPEN, 0, os.devnull, os.O_RDONLY, 0),
                    (os.POSIX_SPAWN_OPEN, 1, os.devnull, os.O_WRONLY, 0),
-                   (os.POSIX_SPAWN_OPEN, 2, os.devnull, os.O_WRONLY, 0)]
+                   (os.POSIX_SPAWN_OPEN, 2, os.path.join(profile, ERRORS), os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+                    0o600)]
         env = {"HOME": profile, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "TMPDIR": profile}
         try:
             pid = os.posix_spawn(self.binary, [self.binary, *_FLAGS, f"--user-data-dir={profile}", "about:blank"],
@@ -386,12 +397,29 @@ class SeatBrowser:
         pipe = _Pipe(reader, asyncio.StreamWriter(transport, protocol, None, loop), incoming)
         try:
             await asyncio.wait_for(pipe.call("Browser.getVersion"), 15)
-        except BaseException:
+        except BaseException as exc:
             pipe.close()
             try:
                 os.killpg(pid, signal.SIGKILL)
                 os.waitpid(pid, 0)
             except (ProcessLookupError, ChildProcessError):
                 pass
+            if isinstance(exc, (BrowserError, TimeoutError)):
+                raise BrowserError(startup_failure(os.path.join(profile, ERRORS))) from None
             raise
         return pid, pipe
+
+
+def startup_failure(path):
+    """A fixed sentence for why the browser stopped while starting. The browser's own error
+    output stays private: it is only matched against known causes, never returned."""
+    try:
+        with open(path, "rb") as stream:
+            stream.seek(max(0, os.fstat(stream.fileno()).st_size - 65536))
+            text = stream.read().decode("utf-8", "replace")
+    except OSError:
+        text = ""
+    for marker, sentence in _STARTUP_FAILURES:
+        if marker in text:
+            return sentence
+    return "the browser stopped while starting"

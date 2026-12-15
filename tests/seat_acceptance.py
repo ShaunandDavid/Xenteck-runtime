@@ -84,7 +84,8 @@ def installed_browser():
     named = os.environ.get("XENTECK_SEAT_BROWSER")
     if named:
         return named
-    for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome"):
+    # Packaged Chrome first: it ships Chromium's setuid sandbox helper, which bare Chromium builds lack.
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"):
         found = shutil.which(name)
         if found:
             return os.path.abspath(found)
