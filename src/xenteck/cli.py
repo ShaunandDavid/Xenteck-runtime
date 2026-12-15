@@ -46,7 +46,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   seat_budget="standard", wall_seconds=None, model_port=None, shell_image=None,
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
-                  seat_packages=None, model_protocol="ollama", seat_skills=None):
+                  seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
+                  seat_browser=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -102,6 +103,22 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             raise ValueError("--web-fetch needs httpx (install the 'search' extra)")
         from .seat_web import WebFetch
         web = WebFetch()
+    finder = None
+    if seat_search is not None:
+        from importlib.util import find_spec
+        if find_spec("httpx") is None:
+            raise ValueError("--seat-search needs httpx (install the 'search' extra)")
+        from .seat_search import SeatSearch
+        finder = SeatSearch(seat_search)
+    browser = None
+    if seat_browser is not None:
+        from importlib.util import find_spec
+        if find_spec("httpx") is None:
+            raise ValueError("--seat-browser needs httpx (install the 'search' extra)")
+        if not (os.path.isabs(seat_browser) and os.path.isfile(seat_browser) and os.access(seat_browser, os.X_OK)):
+            raise ValueError("--seat-browser needs the absolute path of an executable Chromium or Chrome")
+        from .seat_browser import SeatBrowser
+        browser = SeatBrowser(seat_browser)
     checkpoints = None
     if checkpoint_dir is not None:
         if workspace is None:
@@ -171,6 +188,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.extend(checkpoints.specs())
     if web is not None:
         specs.append(web.spec())
+    if finder is not None:
+        specs.append(finder.spec())
+    if browser is not None:
+        specs.append(browser.spec())
     if git_executable:
         if workspace is None:
             raise ValueError("Git read access requires an explicit workspace")
@@ -202,8 +223,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if mcp is not None:
         mcp.engine = engine
         engine.mcp_scopes = mcp.scopes()
-    if web is not None:
-        web.engine = engine
+    for outside in (web, finder, browser):
+        if outside is not None:
+            outside.engine = engine
     if checkpoints is not None:
         checkpoints.ledger = ledger
         engine.starts.append(checkpoints.start)
@@ -245,6 +267,15 @@ def add_seat_options(parser):
     parser.add_argument("--web-fetch", action="store_true",
                         help="Offer web.fetch: one public https:// page as text, each fetch approved by you "
                              "with its exact URL shown (needs the 'search' extra)")
+    parser.add_argument("--seat-search", metavar="ORIGIN",
+                        help="Offer web.search through your own SearXNG at this literal loopback origin "
+                             "(http://127.0.0.1:PORT, JSON output on), each query approved by you with its exact "
+                             "text shown (needs the 'search' extra)")
+    parser.add_argument("--seat-browser", metavar="PATH",
+                        help="Offer browser.open: one public https:// page in a headless Chromium at this absolute "
+                             "path, each page approved by you; the browser has no network of its own and every "
+                             "request it makes is fetched or refused, and listed, by the runtime (needs the "
+                             "'search' extra; not as root)")
     parser.add_argument("--checkpoint-dir", metavar="DIR",
                         help="Save workspace checkpoints in this private folder outside the workspace: each "
                              "open-seat task saves its start, the seat may save and restore, and "
@@ -268,7 +299,7 @@ def seat_options(args):
             "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch,
             "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge,
             "seat_packages": args.seat_packages, "model_protocol": args.model_protocol,
-            "seat_skills": args.seat_skills}
+            "seat_skills": args.seat_skills, "seat_search": args.seat_search, "seat_browser": args.seat_browser}
 
 
 def open_seat_scopes(engine):
@@ -277,11 +308,11 @@ def open_seat_scopes(engine):
     branch, the local forge, second-opinion review and MCP peers (whose calls still need
     approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import (seat_agents, seat_checkpoints, seat_git, seat_memory, seat_plan, seat_review, seat_skills,
-                   seat_summary, seat_web, shell_tool)
+    from . import (seat_agents, seat_browser, seat_checkpoints, seat_git, seat_memory, seat_plan, seat_review,
+                   seat_search, seat_skills, seat_summary, seat_web, shell_tool)
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
         module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web, seat_memory,
-                                    seat_git, seat_skills)
+                                    seat_git, seat_skills, seat_search, seat_browser)
         if module.NAME in engine.broker.specs
     ) + ((seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
         (seat_git.FORGE_SCOPE,) if seat_git.PULL in engine.broker.specs else ()) + (
