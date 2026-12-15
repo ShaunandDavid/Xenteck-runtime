@@ -270,13 +270,20 @@ async def row_03_sessions_and_background(rig):
         2: [say("background checked")]})
     out = rig.results(task)
     background = len(out) >= 2 and "bg-done" in text_of(out[1].get("content"))
+    state = {}
+
+    def typed(job):
+        state["job"] = job["job"]
+        return [call("shell.input", job=job["job"], text="hello\n")]
+
     task, _ = await rig.run("interactive", {
-        0: [call("shell.start", command="read line; echo got:$line")],
-        1: lambda job: [call("shell.input", job=job["job"], text="hello\n")],
-        2: [say("typed")]})
+        0: [call("shell.start", command="read line; echo got:$line")], 1: typed,
+        2: lambda _: [call("shell.output", job=state["job"], wait=5)], 3: [say("typed")]})
     refused = rig.refused(task, "shell.input")
+    replies = [r for r in rig.results(task) if r.get("name") == "shell.output"]
+    answered = bool(replies) and "got:hello" in text_of(replies[-1].get("content"))
     return outcome([("background process", background, None),
-                    ("interactive input to a running process", refused is None and False, refused)])
+                    ("interactive input to a running process", refused is None and answered, refused)])
 
 
 async def row_04_streaming_cancel_recovery(rig):

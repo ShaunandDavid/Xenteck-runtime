@@ -7,8 +7,9 @@ of a command is on the workspace, which is why an open seat may run it without p
 approval (see WORKSPACE_INTERNAL in policy.py). A network option must not share that rule.
 
 shell.start runs the same container in the background and returns a job id; shell.output reads
-what it printed since the last read (optionally waiting for it to finish) and shell.stop removes
-it. Jobs live in this runtime process, belong to the task that started them, are capped at
+what it printed since the last read (optionally waiting for it to finish), shell.input types text
+into its standard input (only jobs have one; shell.run never does) and shell.stop removes it.
+Jobs live in this runtime process, belong to the task that started them, are capped at
 MAX_JOBS per task and are all stopped when that task's run ends (finished, cancelled, held or
 timed out). A runtime that dies leaves containers the next sweep removes.
 """
@@ -24,7 +25,8 @@ from .policy import ToolSpec
 from .seat_agents import CALLER
 
 NAME = "shell.run"
-START, OUTPUT, STOP = "shell.start", "shell.output", "shell.stop"
+START, OUTPUT, STOP, INPUT = "shell.start", "shell.output", "shell.stop", "shell.input"
+MAX_INPUT = 4_096
 MAX_JOBS = 4
 MAX_WAIT = 60
 SCOPE = "shell:run"
@@ -129,14 +131,15 @@ class ShellTool:
                 mounts += ["--mount", f"type=bind,src=/dev/null,dst=/workspace/{name},readonly"]
         return mounts
 
-    def argv(self, name, config, command):
+    def argv(self, name, config, command, interactive=False):
         if not isinstance(command, str) or not command.strip() or "\0" in command:
             raise ValueError("give one non-empty Bash command without NUL characters")
         if len(command.encode("utf-8")) > MAX_COMMAND:
             raise ValueError("shell command is too long")
+        # A background job keeps its standard input open for shell.input; shell.run never does.
         return [self.docker, "--config", str(config), "--host=unix://" + self.socket, "run",
                 "--name", name, "--label", LABEL + "=v1", "--label", OWNER + "=" + owner(),
-                "--pull=never", "--init", NETWORK,
+                *(["--interactive"] if interactive else []), "--pull=never", "--init", NETWORK,
                 "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", "--memory=4g",
                 "--memory-swap=4g", "--cpus=2", f"--user={self.uid}:{self.gid}", "--read-only",
                 "--tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777", "--env=HOME=/tmp", "--env=TMPDIR=/tmp",
@@ -198,22 +201,23 @@ class ShellTool:
             raise ValueError(f"timeout must be 1 to {self.seconds} seconds")
         return self.seconds if timeout is None else timeout
 
-    async def _attached(self, command, limit, captures, started=None):
+    async def _attached(self, command, limit, captures, started=None, job=None):
         """Run one container to the end (or the limit), feeding its output to every capture.
 
         Returns (exit code or None, timed out). The container is removed even when cancelled,
         including a cancel that lands while Docker is still being launched. `started`, if given,
-        is set once the Docker client process exists."""
+        is set once the Docker client process exists. A `job` gets the container's standard
+        input as a pipe; every other run gets none."""
         name = "xenteck-shell-" + uuid4().hex
         timed_out = False
         with tempfile.TemporaryDirectory(prefix="xt-shell-") as config:
-            argv = self.argv(name, config, command)
+            argv = self.argv(name, config, command, interactive=job is not None)
             if not self.swept:
                 await self.sweep(config)
                 self.swept = True
             spawn = asyncio.ensure_future(asyncio.create_subprocess_exec(
-                *argv, env={}, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT))
+                *argv, env={}, stdin=asyncio.subprocess.PIPE if job is not None else asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT))
             cancelled = None
             try:
                 try:
@@ -223,6 +227,8 @@ class ShellTool:
                     proc, cancelled = await spawn, exc
             except OSError:
                 raise ShellUnavailable("could not start the configured Docker executable") from None
+            if job is not None:
+                job.stdin = proc.stdin
             if started is not None:
                 started.set()
             try:
@@ -280,6 +286,12 @@ class ShellTool:
                      timeout=MAX_WAIT + 30, types={"wait": "integer"}, optional=frozenset({"wait"})),
             ToolSpec(STOP, "Stop a background job and remove its container; returns its last unread output.",
                      {"job": 64}, SCOPE, "allow", self.stop, timeout=60),
+            ToolSpec(INPUT, "Type text into a running background job's standard input, as a person would at a "
+                            "terminal; end a line with '\\n'. close is optional: true ends its input afterwards, "
+                            "like Ctrl-D. Use it for programs that ask questions or read commands, then read "
+                            f"the replies with {OUTPUT}. Up to {MAX_INPUT} bytes per call.",
+                     {"job": 64, "text": MAX_INPUT, "close": 1}, SCOPE, "ask", self.input,
+                     timeout=30, types={"close": "boolean"}, optional=frozenset({"close"})),
         ]
 
     def _owner(self):
@@ -305,7 +317,7 @@ class ShellTool:
         identity = "job-" + uuid4().hex[:12]
         job = Job(owner, command, Capture(self.output_bytes))
         launched = asyncio.Event()
-        job.task = asyncio.create_task(self._attached(command, limit, [job.fresh], launched))
+        job.task = asyncio.create_task(self._attached(command, limit, [job.fresh], launched, job=job))
         self.jobs[identity] = job  # registered first, so release() finds it even if this call is cancelled
         waiter = asyncio.ensure_future(launched.wait())
         try:
@@ -324,6 +336,25 @@ class ShellTool:
                 raise ValueError(f"wait must be 1 to {MAX_WAIT} seconds")
             await asyncio.wait({found.task}, timeout=wait)
         return {"job": job} | found.report()
+
+    async def input(self, job, text, close=False):
+        found = self._job(job)
+        if not isinstance(text, str) or "\0" in text or len(text.encode("utf-8")) > MAX_INPUT:
+            raise ValueError(f"give at most {MAX_INPUT} bytes of text without NUL characters")
+        if type(close) is not bool:
+            raise ValueError("close must be true or false")
+        stdin = found.stdin
+        if found.task.done() or stdin is None or stdin.is_closing():
+            raise ValueError("this job is no longer reading input")
+        data = text.encode("utf-8")
+        try:
+            stdin.write(data)
+            await stdin.drain()
+            if close:
+                stdin.close()
+        except (BrokenPipeError, ConnectionResetError):
+            raise ValueError("this job stopped reading input") from None
+        return {"job": job, "written": len(data), "closed": close, "running": not found.task.done()}
 
     async def stop(self, job):
         found = self._job(job)
@@ -379,7 +410,7 @@ class Capture:
 class Job:
     def __init__(self, owner, command, fresh):
         self.owner, self.command, self.fresh = owner, command, fresh
-        self.task, self.stopped = None, False
+        self.task, self.stopped, self.stdin = None, False, None
 
     def unconfirmed(self):
         return (self.task.done() and not self.task.cancelled()

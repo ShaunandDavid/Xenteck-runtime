@@ -17,7 +17,7 @@ from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import OPEN_SEAT, Broker
 from xenteck.seat_agents import CALLER
-from xenteck.shell_tool import LABEL, MAX_JOBS, NETWORK, SCOPE, ShellTool, ShellUnavailable
+from xenteck.shell_tool import LABEL, MAX_INPUT, MAX_JOBS, NETWORK, SCOPE, ShellTool, ShellUnavailable
 from xenteck.workspace import Workspace
 
 IMAGE = "fixture/shell@sha256:" + "a" * 64
@@ -278,6 +278,61 @@ class Jobs(Base):
         self.assert_cleaned(1)
         print("A background shell job ran while the seat kept working and its output was read in pieces")
 
+    def test_seat_types_into_a_running_job_and_reads_the_replies(self):
+        shell = self.shell()
+
+        async def scenario():
+            job = (await shell.start("read a; echo got:$a; read b; echo got:$b"))["job"]
+            first = await shell.input(job, "one\n")
+            second = await shell.input(job, "two\n")
+            replies = await shell.output(job, wait=10)
+            fed = (await shell.start("cat"))["job"]
+            await shell.input(fed, "piped\n", close=True)
+            ended = await shell.output(fed, wait=10)
+            return first, second, replies, ended
+
+        first, second, replies, ended = asyncio.run(self.run_as("t1", scenario))
+        self.assertEqual((first["written"], first["closed"], second["written"]), (4, False, 4))
+        self.assertEqual((replies["running"], replies["exit_code"], replies["output"]),
+                         (False, 0, "got:one\ngot:two\n"))
+        self.assertEqual((ended["running"], ended["exit_code"], ended["output"]), (False, 0, "piped\n"))
+        runs = [args for args in self.calls() if args[0] == "run"]
+        self.assertTrue(all("--interactive" in args for args in runs))
+        self.assert_cleaned(2)
+        print("The seat typed lines into a running job and read its replies")
+
+    def test_input_refuses_finished_foreign_and_oversized_jobs_and_shell_run_has_no_input(self):
+        shell = self.shell()
+
+        async def scenario():
+            done = (await shell.start("true"))["job"]
+            await shell.output(done, wait=10)
+            with self.assertRaisesRegex(ValueError, "no longer reading input"):
+                await shell.input(done, "late\n")
+            live = (await shell.start("sleep 30"))["job"]
+            for bad in ("x" * (MAX_INPUT + 1), "nul\0"):
+                with self.assertRaises(ValueError):
+                    await shell.input(live, bad)
+            with self.assertRaises(ValueError):
+                await shell.input(live, "x", close="yes")
+            closed = await shell.input(live, "", close=True)
+            with self.assertRaisesRegex(ValueError, "no longer reading input"):
+                await shell.input(live, "again\n")
+            await shell.release("t1")
+            return live, closed
+
+        live, closed = asyncio.run(self.run_as("t1", scenario))
+        self.assertEqual((closed["written"], closed["closed"]), (0, True))
+
+        async def stranger():
+            with self.assertRaisesRegex(ValueError, "no such job"):
+                await shell.input(live, "hello\n")
+
+        asyncio.run(self.run_as("t2", stranger))
+        asyncio.run(shell.run("cat"))  # stdin is closed: cat ends at once instead of waiting
+        run_args = [args for args in self.calls() if args[0] == "run"][-1]
+        self.assertNotIn("--interactive", run_args)
+
     def test_stop_removes_the_container_and_jobs_are_capped_per_task(self):
         shell = self.shell()
 
@@ -371,8 +426,9 @@ class Jobs(Base):
     def test_runtime_offers_jobs_with_the_shell(self):
         with patch("shutil.which", return_value=str(self.docker)):
             _, engine = build_runtime(self.root / "a.sqlite", self.ws, None, shell_image=IMAGE)
-        for name in ("shell.start", "shell.output", "shell.stop"):
+        for name in ("shell.start", "shell.output", "shell.stop", "shell.input"):
             self.assertEqual(engine.broker.specs[name].scope, SCOPE)
+        self.assertIn("shell.input", engine.broker.specs)
         self.assertEqual(len(engine.releases), 1)
         _, plain = build_runtime(self.root / "c.sqlite", self.ws, None)
         self.assertNotIn("shell.start", plain.broker.specs)
@@ -461,6 +517,25 @@ class RealDocker(unittest.TestCase):
         self.assertEqual(shell.jobs, {})
         self.assertEqual(self.leftovers(), "")
         print("A real background job wrote the workspace and its container was removed when the run ended")
+
+    def test_real_container_job_reads_lines_the_seat_types(self):
+        shell = self.shell(seconds=60)
+
+        async def scenario():
+            token = CALLER.set(("t1", None))
+            try:
+                job = (await shell.start("read a; echo got:$a; python3 -c 'print(input()[::-1])'"))["job"]
+                await shell.input(job, "hello\n")
+                await shell.input(job, "drawer\n", close=True)
+                return await shell.output(job, wait=30)
+            finally:
+                await shell.release("t1")
+                CALLER.reset(token)
+
+        result = asyncio.run(scenario())
+        self.assertEqual((result["exit_code"], result["output"]), (0, "got:hello\nreward\n"), result)
+        self.assertEqual(self.leftovers(), "")
+        print("A real container job read the lines the seat typed and was removed")
 
 
 if __name__ == "__main__":

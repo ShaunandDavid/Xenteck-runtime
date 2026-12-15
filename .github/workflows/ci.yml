@@ -817,7 +817,9 @@ jobs:
           grep -Fqx 'The first shell command removed containers left by dead owners and kept a live worker'"'"'s' seat-shell.log
           grep -Fqx 'A background shell job ran while the seat kept working and its output was read in pieces' seat-shell.log
           grep -Fqx 'A real background job wrote the workspace and its container was removed when the run ended' seat-shell.log
-          grep -Eq '^Ran 19 tests' seat-shell.log
+          grep -Fqx 'The seat typed lines into a running job and read its replies' seat-shell.log
+          grep -Fqx 'A real container job read the lines the seat typed and was removed' seat-shell.log
+          grep -Eq '^Ran 22 tests' seat-shell.log
           grep -Fqx 'OK' seat-shell.log
           rm seat-shell.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
