@@ -717,13 +717,95 @@ async def row_15_local_and_remote(rig):
             await client.post(f"/tasks/{made['id']}/resume")
             final = (await client.get(f"/tasks/{made['id']}")).json()
     local = final.get("state") == "COMPLETE" and (rig.work / "api.txt").exists()
-    import xenteck.api as api
-    source = Path(api.__file__).read_text()
-    remote = "--host" in source or "ssl_certfile" in source
+    remote, note = await remote_reach(rig, token)
     return outcome([("task driven through the web API", local,
                      None if local else f"state {final.get('state')}, {final.get('failure')}"),
-                    ("reachable from another host, authenticated and encrypted", remote,
-                     None if remote else "binds 127.0.0.1 only and serves no TLS; an SSH tunnel is the documented way")])
+                    ("reachable from another host, authenticated and encrypted", remote, note)])
+
+
+def local_address():
+    """This host's own non-loopback IPv4 address (a UDP connect sends nothing), or None."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("10.255.255.255", 1))
+        except OSError:
+            return None
+        address = probe.getsockname()[0]
+    return None if address.startswith("127.") or address == "0.0.0.0" else address
+
+
+def self_signed(folder, address):
+    """A throwaway certificate for one IP address, and its private key (mode 600)."""
+    from datetime import datetime, timedelta, timezone
+    import ipaddress
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "xenteck probe")])
+    now = datetime.now(timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(minutes=5))
+            .not_valid_after(now + timedelta(hours=1))
+            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(address))]), critical=False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(key, hashes.SHA256()))
+    folder.mkdir(mode=0o700)
+    (folder / "cert.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    fd = os.open(folder / "key.pem", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                       serialization.NoEncryption()))
+    return folder / "cert.pem", folder / "key.pem"
+
+
+async def remote_reach(rig, token):
+    """Serve the real API on every interface over TLS, then reach it at this host's own
+    network address: with the token it answers, without it 401, and plain HTTP gets nothing."""
+    try:
+        import ssl
+        import httpx
+        import uvicorn
+        from xenteck.api import create_app, serving
+    except ImportError as exc:
+        return False, f"web API or approval extra not installed: {exc}"
+    address = local_address()
+    if address is None:
+        return False, "this host has no network address other than loopback to test from"
+    cert, key = self_signed(rig.root / "tls", address)
+    try:
+        listen, names = serving("0.0.0.0", cert, key, [address])
+    except ValueError as exc:
+        return False, str(exc)
+    app = create_app(rig.root / "remote.sqlite", rig.work, token, allowed_hosts=names)
+    server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="error", access_log=False, lifespan="off",
+                                           **listen))
+    running = asyncio.create_task(server.serve())
+    try:
+        for _ in range(200):
+            if server.started or running.done():
+                break
+            await asyncio.sleep(0.02)
+        if not server.started:
+            return False, "the server did not start"
+        port = server.servers[0].sockets[0].getsockname()[1]
+        trust = ssl.create_default_context(cafile=str(cert))
+        async with httpx.AsyncClient(verify=trust, timeout=5, trust_env=False) as client:
+            allowed = (await client.get(f"https://{address}:{port}/tasks",
+                                        headers={"authorization": "Bearer " + token})).status_code
+            anonymous = (await client.get(f"https://{address}:{port}/tasks")).status_code
+        async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
+            try:
+                await client.get(f"http://{address}:{port}/tasks", headers={"authorization": "Bearer " + token})
+                plain = "answered"
+            except httpx.HTTPError:
+                plain = "refused"
+    finally:
+        server.should_exit = True
+        await asyncio.gather(running, return_exceptions=True)
+    reached = (allowed, anonymous, plain) == (200, 401, "refused")
+    return reached, None if reached else f"token {allowed}, no token {anonymous}, plain HTTP {plain}"
 
 
 async def row_16_model_independence(rig):

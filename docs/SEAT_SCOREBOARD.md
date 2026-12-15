@@ -8,7 +8,7 @@ worked by the seat itself through the real engine with a scripted model. The pas
 line of every row is the docstring of its probe in `tests/seat_acceptance.py`. A row
 is done only at PASS. These rows measure the harness, not any model.
 
-**14 of 16 rows pass.**
+**15 of 16 rows pass.**
 
 | # | Capability | Result | What held and what did not |
 | --- | --- | --- | --- |
@@ -26,5 +26,5 @@ is done only at PASS. These rows measure the harness, not any model.
 | 12 | Persistent memory and context management | PASS | note saved by one task and recalled by the next: yes |
 | 13 | Subagents, agent-to-agent collaboration and durable workflows | PASS | both answers returned: yes; children work at the same time: yes; one seat sends another a message: yes |
 | 14 | Human-in-the-loop intervention | PASS | hold while the model thinks stops it, nothing runs while held: yes; that task resumes after signed clearance: yes; hold while a tool runs stops it, nothing runs while held: yes; that task resumes after signed review and clearance: yes |
-| 15 | Local and remote operation | PARTIAL | task driven through the web API: yes; reachable from another host, authenticated and encrypted: no (binds 127.0.0.1 only and serves no TLS; an SSH tunnel is the documented way) |
+| 15 | Local and remote operation | PASS | task driven through the web API: yes; reachable from another host, authenticated and encrypted: yes |
 | 16 | Model-independent inference | PASS | Ollama protocol: yes; OpenAI-compatible protocol: yes |

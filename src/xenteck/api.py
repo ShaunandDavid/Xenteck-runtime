@@ -2,8 +2,11 @@
 import asyncio
 from contextlib import nullcontext
 import hmac
+import ipaddress
 import json
 import os
+import re
+import stat
 import sqlite3
 from pathlib import Path
 
@@ -367,6 +370,39 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
     return app
 
 
+_SERVER_NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",
+                          re.ASCII)
+
+
+def serving(host="127.0.0.1", tls_cert=None, tls_key=None, server_names=()):
+    """Where and how to serve. Loopback by default; any other address only over TLS, with the
+    names clients will use. Every request still needs the operator token."""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        raise ValueError("--host must be an IP address, such as 0.0.0.0 or a LAN address") from None
+    for name in server_names:
+        try:
+            ipaddress.ip_address(name)
+        except ValueError:
+            if not _SERVER_NAME.fullmatch(name) or len(name) > 253:
+                raise ValueError(f"--server-name {name!r} is not a host name or IP address") from None
+    if (tls_cert is None) != (tls_key is None):
+        raise ValueError("give both --tls-cert and --tls-key")
+    if not address.is_loopback and tls_cert is None:
+        raise ValueError("serving beyond this machine needs TLS: give --tls-cert and --tls-key")
+    if not address.is_loopback and not server_names:
+        raise ValueError("serving beyond this machine needs the name or address clients use: give --server-name")
+    if tls_key is not None:
+        meta = os.stat(tls_key, follow_symlinks=False)
+        if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid() or meta.st_mode & 0o077:
+            raise ValueError("the TLS key must be a private file (mode 600) owned by the operator")
+        if not stat.S_ISREG(os.stat(tls_cert).st_mode):
+            raise ValueError("the TLS certificate must be a file")
+    options = {"host": str(address)} | ({"ssl_certfile": str(tls_cert), "ssl_keyfile": str(tls_key)} if tls_cert else {})
+    return options, list(dict.fromkeys(["localhost", "127.0.0.1", *server_names]))
+
+
 def main():
     import argparse
     import uvicorn
@@ -380,6 +416,13 @@ def main():
     from .governed_surface import add_options, selected_gate
     add_options(cli)
     cli.add_argument("--port", type=int, default=8765)
+    cli.add_argument("--host", default="127.0.0.1",
+                     help="Address to listen on (default 127.0.0.1). Anything else, such as 0.0.0.0 for other "
+                          "machines, needs --tls-cert, --tls-key and --server-name; the operator token is always required")
+    cli.add_argument("--tls-cert", help="TLS certificate (PEM) to serve HTTPS")
+    cli.add_argument("--tls-key", help="Private key for --tls-cert (PEM, mode 600)")
+    cli.add_argument("--server-name", action="append", default=[],
+                     help="A host name or address clients use to reach this server (repeatable)")
     cli.add_argument("--console-dir")
     cli.add_argument("--workflow-root")
     cli.add_argument("--workflow-profiles")
@@ -394,13 +437,14 @@ def main():
     profiles=load_profiles(args.workflow_profiles,allow_local=args.allow_local_model) if args.workflow_profiles else None
     try:
         gate = selected_gate(args.governance_config, outside=args.workspace)
+        listen, names = serving(args.host, args.tls_cert, args.tls_key, args.server_name)
     except (GovernanceHeld, OSError, ValueError) as exc:
         cli.error(str(exc))
     uvicorn.run(create_app(args.db,args.workspace,os.environ.get("XENTECK_OPERATOR_TOKEN"),postgres_dsn=dsn,
                            console=args.console_dir,workflow_root=args.workflow_root,workflow_profiles=profiles,
                            webhook_secret=os.environ.get("XENTECK_WEBHOOK_SECRET"),governance=gate,
-                           model=args.local_model,seat=seat_options(args)),
-                host="127.0.0.1",port=args.port,access_log=False,proxy_headers=False)
+                           model=args.local_model,seat=seat_options(args),allowed_hosts=names),
+                **listen,port=args.port,access_log=False,proxy_headers=False)
 
 
 if __name__ == "__main__":

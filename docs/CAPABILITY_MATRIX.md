@@ -892,3 +892,12 @@ list and read Markdown skills from the project's `skills/` folder and from
 the operator's private `--seat-skills DIR`, through `local_skills.py`'s
 origin and byte rechecks (Fixture-tested). Skills are reference text: nothing
 in them runs, installs or grants. Missing: skill-provided scripts or tools.
+
+**Remote reach for the web API (2026-12-15).** `xenteck-api --host 0.0.0.0
+--tls-cert C --tls-key K --server-name NAME` serves HTTPS beyond loopback; any
+non-loopback address without TLS and a server name is refused at startup, the
+key must be a private file, and every request still needs the operator token.
+The scoreboard serves the real API on every interface and reaches it at the
+host's own network address: 200 with the token, 401 without, nothing over
+plain HTTP (Fixture-tested with a throwaway certificate). Missing: a test from
+a second machine, certificate issuance, and client certificates.

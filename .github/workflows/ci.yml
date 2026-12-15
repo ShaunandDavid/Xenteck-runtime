@@ -86,6 +86,11 @@ jobs:
           grep -Fqx "The seat listed the operator's installed skills and read one as reference text" "$scratch/seat-skills.log"
           grep -Eq '^Ran 3 tests' "$scratch/seat-skills.log"
           grep -Fqx 'OK' "$scratch/seat-skills.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_api_remote.py -v 2>&1 | tee "$scratch/api-remote.log"
+          grep -Fqx "The API answered at this host's network address over TLS with the token, refused without it, and gave nothing over plain HTTP" "$scratch/api-remote.log"
+          grep -Eq '^Ran 2 tests' "$scratch/api-remote.log"
+          grep -Fqx 'OK' "$scratch/api-remote.log"
           grep -Fqx 'OK' "$scratch/plan.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_agents.py -v 2>&1 | tee "$scratch/agents.log"

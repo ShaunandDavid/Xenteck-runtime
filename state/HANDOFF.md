@@ -1194,3 +1194,9 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   review pin (the seat reads reference text; the pin stays for the operator's
   `skills show`). The open seat's pinned scope lists now include
   `seat:skills`.
+
+## Row 15: remote reach (2026-12-15, Opus 5.5 attended chat)
+
+- `api.serving()` returns uvicorn's listen options and the trusted Host list.
+  The probe's HTTP clients set `trust_env=False`: a proxy in the environment
+  otherwise swallows the request to the host's own address.

@@ -1612,3 +1612,14 @@ bounded single-link SKILL.md per skill, rechecked for origin and bytes while
 read. The Markdown returns as tool output, untrusted reference text; no
 snippet runs, nothing installs and no permission follows from it. A project
 skill is project text the seat itself could have written.
+
+### Serving the web API beyond loopback (2026-12-15)
+
+Default unchanged: 127.0.0.1. `--host` with any other address requires
+`--tls-cert`, `--tls-key` (a regular file, owned by the operator, mode 600)
+and at least one `--server-name`, which joins `localhost` and `127.0.0.1` in
+the trusted Host list. The operator token (32 or more characters) still
+guards every route. TLS here means a certificate the operator provides; the
+runtime issues none, pins none and does not ask clients for certificates.
+Exposing the API puts the token on the network path: use a long random token
+and a network you control.

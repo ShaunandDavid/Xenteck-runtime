@@ -1434,3 +1434,10 @@ no Docker inside the distro so Docker cases skip):
   (`seat_skills.py`). Scoreboard 14 of 16.
 - Left: row 10 (web search and a controlled browser) and row 15 (remote
   reach, authenticated and encrypted).
+
+## Row 15: remote reach (2026-12-15, Opus 5.5 attended chat)
+
+- Done on `opus/row15-remote`: `--host`, `--tls-cert`, `--tls-key`,
+  `--server-name` for the web API (`api.serving`). Scoreboard 15 of 16.
+- Left: row 10 (web search and a controlled browser), offered to the hourly
+  run; a check from a second real machine (attended, laptop).

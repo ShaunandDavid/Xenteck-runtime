@@ -2382,3 +2382,11 @@ Found while building it:
 | The seat lists project and operator-installed skills and reads one | Fixture-tested |
 | Malformed ids, missing and linked skills, a shared or in-workspace operator folder refused | Fixture-tested |
 | Scoreboard: 14 of 16 PASS (all but 10 and 15) | Fixture-tested |
+
+## Row 15: remote reach (2026-12-15)
+
+| Check | Status |
+| --- | --- |
+| Loopback by default; other addresses refused without TLS, key privacy, or a server name | Fixture-tested |
+| Real API over TLS on 0.0.0.0, reached at the host's network address: 200 with token, 401 without, nothing over plain HTTP | Fixture-tested (real uvicorn, throwaway certificate) |
+| Scoreboard: 15 of 16 PASS (all but 10) | Fixture-tested |
