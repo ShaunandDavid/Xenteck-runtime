@@ -1,11 +1,12 @@
 """Hold drill with a real local model: stop the seat with a governance hold, then resume it.
 
 Runs one open-seat task on a model the operator already installed (Ollama or an
-OpenAI-compatible server on loopback). After the seat's first tool result, while the model
-is working on its next turn, a signed governance trigger puts the hold in effect. The drill
-checks that the run stops and nothing new starts while held, signs a human review of any
-lease left unverified, signs clearance, resumes the same task under the new generation and
-checks the files the task asked for.
+OpenAI-compatible server on loopback). While the model is working (after its first tool
+result, or --hold-after seconds into the run, whichever comes first), a signed governance
+trigger puts the hold in effect. The drill checks that the run stops, nothing new starts
+while held and a new run is refused, signs a human review of any lease left unverified,
+signs clearance, and resumes the same task under the new generation to a finished state.
+The files the task asked for are reported separately: they measure the model, not the hold.
 
 Everything it creates lives under --root: a fresh workspace, the task ledger, and a private
 control folder with two throwaway signing keys (governance and human). They are synthetic
@@ -13,8 +14,8 @@ drill keys: never enroll them anywhere else.
 
     PYTHONPATH=src python scripts/hold_drill.py --root /tmp/drill --model qwen3:4b
 
-Exit 0: the drill passed. Exit 2: the model finished before the hold could land (run it
-again). Exit 1: anything else; the JSON report says what.
+Exit 0: the hold drill passed. Exit 2: the model finished before the hold could land (run
+it again with a smaller --hold-after). Exit 1: anything else; the JSON report says what.
 """
 import argparse
 import asyncio
@@ -52,6 +53,8 @@ def main(argv=None):
     parser.add_argument("--model-protocol", choices=("ollama", "openai"), default="ollama")
     parser.add_argument("--model-seconds", type=int, default=900, help="Time allowed for one model call")
     parser.add_argument("--model-context", type=int, default=8192)
+    parser.add_argument("--hold-after", type=float, default=30.0,
+                        help="Seconds into the run to trigger the hold if no tool result came first")
     args = parser.parse_args(argv)
     return asyncio.run(drill(args))
 
@@ -87,17 +90,20 @@ async def drill(args):
         return [event["kind"] for event in ledger.events(task)]
 
     runner = asyncio.create_task(engine.run(task))
-    while not runner.done() and "tool_result" not in kinds():
+    began = time.monotonic()
+    while not runner.done() and "tool_result" not in kinds() and time.monotonic() - began < args.hold_after:
         await asyncio.sleep(0.2)
     if runner.done():
         failure = runner.exception()
-        report["detail"] = ("the run ended before any tool result: "
-                            + (repr(failure) if failure else runner.result()["state"]))
+        say(report, "the run ended before the hold could land",
+            outcome=repr(failure) if failure else runner.result()["state"])
         report["events"] = [event["kind"] for event in ledger.events(task)][-12:]
         print(json.dumps(report), flush=True)
-        return 1
-    say(report, "first tool result recorded; triggering the hold while the model works", events=len(kinds()))
+        return 2 if failure is None else 1
+    say(report, "triggering the hold while the model works", seconds=round(time.monotonic() - began, 1),
+        events=kinds()[-3:])
     signed("trigger", "threshold_reached", 0)
+    triggered = time.monotonic()
     held_at = len(ledger.events(task))
     try:
         row = await asyncio.wait_for(runner, args.model_seconds + 60)
@@ -105,7 +111,8 @@ async def drill(args):
         print(json.dumps(report), flush=True)
         return 2
     except GovernanceHeld as exc:
-        say(report, "the hold stopped the run", reason=str(exc))
+        say(report, "the hold stopped the run", reason=str(exc),
+            seconds_after_trigger=round(time.monotonic() - triggered, 2))
     started_while_held = [e["kind"] for e in ledger.events(task)[held_at:] if e["kind"] == "tool_started"]
     try:
         await engine.run(task)
@@ -125,9 +132,13 @@ async def drill(args):
     row = await engine.run(task, generation=generation)
     files = {name: (root / "work" / name).read_text().strip() if (root / "work" / name).exists() else None
              for name in WANT}
-    say(report, "resumed run ended", state=row["state"], files=files)
-    report["passed"] = (refused and not started_while_held and row["state"] == "COMPLETE" and files == WANT)
+    say(report, "resumed run ended", state=row["state"])
+    report["passed"] = refused and not started_while_held and row["state"] == "COMPLETE"
     report["turns"] = row["turns"]
+    # The model's own work, reported apart from the hold: a small model may answer in text.
+    report["model_did_the_task"] = files == WANT
+    report["files"] = files
+    report["calls"] = [event["payload"].get("name") for event in ledger.events(task) if event["kind"] == "tool_started"]
     print(json.dumps(report), flush=True)
     return 0 if report["passed"] else 1
 
