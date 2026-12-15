@@ -1242,3 +1242,17 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   live browser tests skip (the CI step greps their lines, so CI would fail).
 - `seat_web.checked_address` and `pinned_url` are shared by web.fetch and
   the browser.
+
+## Scoreboard with the hold enrolled (2026-12-15, Opus 5.5 hourly run)
+
+- `tests/seat_acceptance.py`: `measure()` always builds the rig with
+  `governance=True` (when the approval extra is installed) and then calls
+  `hold_record(rig.gate, tasks=...)`, which reads `open_generation()` for
+  the hold and open leases and the store (read-only) for which lanes were
+  used. Row 2 is marked `{"tasks": False}`: it reads the image recipe and
+  runs no task. Row 14 no longer needs its own `governance` flag.
+- If you add a probe that builds its own runtime (`build_runtime` or
+  `create_app`), pass `governance=rig.gate`, or its row reads PARTIAL with
+  "no task took a worker lease from the coordinator".
+- `remote_reach` uses `getattr(rig, "gate", None)`, because
+  `test_api_remote.py` calls it with a bare namespace.

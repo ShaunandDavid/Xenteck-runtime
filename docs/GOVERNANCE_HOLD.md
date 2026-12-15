@@ -352,3 +352,12 @@ have happened"). His answer at 8:00 AM Eastern: "Yes yes yes lol".
 instead of waiting for the review; a waiting state would be kinder to a busy
 seat and needs its own decision. A real model has not yet been seated for
 this drill.
+
+## The seat scoreboard runs with the hold enrolled (2026-12-15)
+
+Every row of `docs/SEAT_SCOREBOARD.md` now runs with a hold coordinator
+enrolled, not only row 14. After each probe the scoreboard reads the
+coordinator's own store and fails the row's hold column unless every task
+took a worker lease, every tool call took a tool lease, all were settled
+and no hold is left in effect. This changes the test suite only: no
+runtime code, command, key or status of the hold changed.
