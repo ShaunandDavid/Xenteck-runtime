@@ -1200,3 +1200,31 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `api.serving()` returns uvicorn's listen options and the trusted Host list.
   The probe's HTTP clients set `trust_env=False`: a proxy in the environment
   otherwise swallows the request to the host's own address.
+
+## Row 13: subagents at the same time, messages between seats (2026-12-15, Opus 5.5 hourly run)
+
+- `seat_agents.py`: `agent.run` is unchanged. `agent.start` launches a child
+  as a background asyncio task in a fresh context (no inherited caller or
+  tool fence) under the parent's governance generation; the child's own
+  run holds its own worker lease. `SeatAgents.release` is registered in
+  `engine.releases` and cancels a task's background children when its run
+  ends, as `ShellTool.release` does for jobs. `agent.wait` on an unfinished
+  child that no runner holds (the parent's runner ended) starts it again.
+- Messages: `Ledger.note` appends `agent_parent`, `agent_message` and
+  `agent_inbox_read` records to a working task without changing its state
+  or revision, so the recipient's worker is never disturbed; finished tasks
+  refuse notes. `context_window` ignores these kinds; the model sees a
+  message only through `agent.inbox`, as untrusted tool output.
+- Scope: children keep the new `seat:messages`, still lose `seat:agents`.
+  Reviewers get neither (`seat_review.READ_SCOPES`).
+- Check: `test_seat_agents.py` (13 tests, five CI evidence lines) and the
+  scoreboard's row 13 probe.
+- Seen once in hosted CI (run 49555308990, step "Verify durable governance
+  fencing"): `test_hold_direct_paths` `test_no_write_lands_after_the_hold_
+  commits_across_processes` read one of four terminal leases as
+  `stop_requested` instead of `unverified` after all four writers had
+  exited with code 3. The same test passed in that job's full suite step,
+  in later runs and locally. Not investigated; if it repeats, look at how
+  a writer that exits on the hold settles its lease.
+- `opus/row02-08-seat-image` (hourly run) duplicated rows 2 and 8, which
+  landed from the attended chat first. It is abandoned, not merged.
