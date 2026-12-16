@@ -1731,3 +1731,25 @@ no Docker inside the distro so Docker cases skip):
   cockpit's git views should check the hold; whether the PostgreSQL refusal
   should come before the connection (and before `migrate`); whether
   `xenteck recurring create` should pass admission like `xenteck schedule`.
+
+## Lease owner identity under a crash inside its transaction (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "owner identity written in the same
+  transaction as each lease" Implemented, with no crash-between-inserts test.
+  A lease durable without its owner row would make `recover` refuse it
+  forever, and a hold could not clear without hand-editing the store.
+- New case in `tests/test_governance_recovery.py` (now 8 tests): a real
+  runner's `begin()` runs through the store's own SQLite connection, wrapped
+  only to stop at one point, and is SIGKILLed after the lease insert and,
+  separately, after both inserts before commit. Each time a fresh process
+  sees nothing blocking, `recover` finds nothing, no lease or owner row
+  stays, and the next lease is taken with its owner. Control: killed just
+  after commit, the lease stays `active` with its owner and `recover` marks
+  it `unverified` (owner `absent`).
+- Label now Fixture-tested (local run as an ordinary user: 8 of 8, the new
+  case 15 of 15; hosted CI in the room entry for this landing). Mutation
+  check, scratch only: committing between the inserts fails the case with
+  leases missing their owner row. CI pins the marker and `Ran 8 tests`.
+- Not covered: power loss or reordered disk writes (SIGKILL keeps the OS
+  page cache), pre-identity stores, and crashes inside `finish()` or
+  `recover()`. No runtime code changed; nothing about what the hold promises.

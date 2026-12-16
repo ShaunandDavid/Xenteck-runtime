@@ -1430,3 +1430,19 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - Local runs on a fresh cloud box: an ordinary user's `uv sync` needs the
   session's proxy variables and a readable copy of the proxy CA bundle in
   `SSL_CERT_FILE`; `su -` drops both.
+
+## Killing a runner inside the hold store's transaction (2026-12-16, Opus 5.5 hourly run)
+
+- `_INSIDE_BEGIN` in `tests/test_governance_recovery.py` replaces
+  `sqlite3.connect` in the child before importing the hold store, so the
+  store's own connection is wrapped. The wrapper only pauses (prints the
+  lease id and sleeps); every statement still runs unchanged. It matches
+  statements by their opening text (`INSERT INTO lease VALUES`,
+  `INSERT INTO lease_owner`): if `HoldCoordinator.begin` changes that SQL,
+  the runner returns without pausing and the case fails on its first
+  check (`at` is "returned"), not silently.
+- Read the store through a governed process (`statuses()`) before the raw
+  `rows()` check: the first reader after a mid-transaction kill rolls back
+  SQLite's hot journal, which a scratch check saw on disk after each kill.
+- Revert scratch mutations as the repo owner: root's git refuses a
+  repository owned by the ordinary user ("dubious ownership").
