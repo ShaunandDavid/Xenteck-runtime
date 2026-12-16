@@ -2561,3 +2561,10 @@ What it does not prove: power loss or a disk that reorders writes (SIGKILL
 leaves the OS page cache intact), stores enrolled before owner identity
 (unrecoverable by design), or anything about `finish()` and `recover()`'s own
 transactions. Test, CI pin and labels only; no runtime code changed.
+
+## Row 10's first browser start and the busy-store signer (2026-12-16)
+
+| Check | Status |
+| --- | --- |
+| The browser's first start has its own 30 s budget; the page keeps 40 s; the tool's bound covers both | Fixture-tested |
+| A signed hold sent while the store is busy lands once it frees; a replay is refused | Integration-tested (real CLI process) |

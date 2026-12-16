@@ -1702,3 +1702,9 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - In the Bash case the script sleeps 3 s after "ready" so the test's client can
   list the running container before the flood; `ps` can lag a container's
   first output (see the 09:06Z run's note above).
+
+## Row 10's start budget and the busy-store signer (2026-12-16, Opus 5.5 attended chat)
+
+- `seat_browser.SECONDS` is now `STARTUP_SECONDS + VISIT_SECONDS + 5` (75 s).
+- `governance_control.submit` and opening the store for `submit` retry only
+  on GovernanceHeld caused by sqlite3.OperationalError locked or busy.

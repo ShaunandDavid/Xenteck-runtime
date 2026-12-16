@@ -121,6 +121,14 @@ class SeatBrowserRules(unittest.TestCase):
             with self.subTest(bad), self.assertRaises(ValueError):
                 build_runtime(self.root / "rt3.sqlite", self.ws, seat_browser=bad)
 
+    def test_a_slow_first_start_cannot_eat_the_page_s_time(self):
+        import xenteck.seat_browser as seat_browser
+        self.assertGreaterEqual(seat_browser.STARTUP_SECONDS, 30)
+        self.assertGreaterEqual(seat_browser.VISIT_SECONDS, 40)
+        self.assertEqual(seat_browser.SECONDS, seat_browser.STARTUP_SECONDS + seat_browser.VISIT_SECONDS + 5)
+        browser = SeatBrowser(shutil.which("false") or "/bin/false", resolver=public_dns)
+        self.assertEqual(browser.spec().timeout, seat_browser.SECONDS)
+
     def test_startup_failures_are_named_without_the_browser_s_own_words(self):
         log = self.root / "errors.log"
         log.write_text("[1:1:ERROR] No usable sandbox! secret-path /home/someone\n")

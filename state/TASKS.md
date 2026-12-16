@@ -2534,3 +2534,14 @@ no Docker inside the distro so Docker cases skip):
   both all five jobs green (PR #43 closed as superseded).
 - Test, CI pin, labels and notes only. No runtime code; nothing about what the
   hold promises changed.
+
+## Row 10's start budget and the busy-store signer (2026-12-16, Opus 5.5 attended chat)
+
+- Row 10's stop lifted by the attended chat: the first Chrome start in hosted
+  CI sometimes passed 15 s and ate the page's time. The start now has its own
+  30 s budget (`seat_browser.STARTUP_SECONDS`), the page keeps 40 s
+  (`VISIT_SECONDS`). Watch several CI runs before calling row 10 reliable.
+- `governance-control submit` retries a busy store for up to 5 s.
+- Approved 2026-12-16 and queued for the hourly runs: wait-don't-fail,
+  auto-recover, batch review (decision runtime_hold_changes_ruling_20261216).
+- Queued after those: gVisor (`runsc`) as an optional shell runtime.
