@@ -1,0 +1,261 @@
+"""The seat's shell in the solid room: the light shell's tools, served on the room machine.
+
+shell.run, shell.start, shell.output, shell.input and shell.stop keep the names, fields, bounds
+and time limits of shell_tool.ShellTool (P9 in docs/SOLID_ROOM.md), so the model and the
+scoreboard see one seat. What changes is where a command runs: as the room's ordinary account,
+in the room's workspace folder, through room_channel.RoomChannel (key-pinned SSH), never on the
+operator's machine (P3, P4). There is no fallback: when the room is not configured, not
+reachable or refused, the tool fails and nothing runs anywhere.
+
+The scope is never shell:run. The light shell's commands have no network, which is why an open
+seat may run them without asking (policy.WORKSPACE_INTERNAL). A room's network is its own
+machine's business, so:
+- a room whose settings make no claim (network "open") gets scope shell:room: every call that
+  runs something asks the operator, open seat or not;
+- a room whose settings say its network is closed, and whose probe from the room confirmed it
+  (room_channel.RoomChannel.check), gets scope shell:room-closed, which an open seat may run
+  without asking: its effects stay on the room machine, as the light shell's stay in the
+  workspace. Until the allow-list gateway (run plan A7) exists, "closed" means nothing out.
+Reading and stopping a job ask nothing, as in the light room.
+
+Background jobs belong to the task that started them, at most MAX_JOBS at a time, and all are
+stopped when that task's run ends (finished, cancelled, held or timed out). A job is stopped
+with every process it started (the room's job supervisor); when the room does not confirm that,
+the call raises RoomUnconfirmed (outcome_unknown) and release() returns False, so the engine
+leaves the lease unverified for signed review, as it does for an unconfirmed container. Just
+before a command or input is sent, the hold is checked again (governed_surface.check_connector).
+"""
+import asyncio
+from dataclasses import replace
+
+from .governed_surface import check_connector
+from .policy import ToolSpec
+from .room_channel import RoomChannel, RoomRefused, RoomUnavailable, RoomUnconfirmed, new_job_id
+from .seat_agents import CALLER
+from .shell_tool import (DEFAULT_SECONDS, INPUT, MAX_COMMAND, MAX_INPUT, MAX_JOBS, MAX_SECONDS, MAX_WAIT, NAME,
+                         OUTPUT, OUTPUT_BYTES, START, STOP, Capture, Job)
+
+SCOPE = "shell:room"
+CLOSED_SCOPE = "shell:room-closed"
+
+
+class RoomJob(Job):
+    """A light-room Job record whose process is a job on the room."""
+
+    def __init__(self, owner, command, fresh, room_id):
+        super().__init__(owner, command, fresh)
+        self.room_id, self.closed = room_id, False
+
+    def unconfirmed(self):
+        return (self.task.done() and not self.task.cancelled()
+                and getattr(self.task.exception(), "outcome_unknown", False))
+
+
+class SolidShell:
+    def __init__(self, channel, *, seconds=DEFAULT_SECONDS, output_bytes=OUTPUT_BYTES):
+        if not isinstance(channel, RoomChannel):
+            raise ValueError("the solid shell needs a room channel")
+        if type(seconds) is not int or not 1 <= seconds <= MAX_SECONDS:
+            raise ValueError(f"shell seconds must be 1 to {MAX_SECONDS}")
+        if type(output_bytes) is not int or not 1_024 <= output_bytes <= 1_048_576:
+            raise ValueError("invalid shell output limit")
+        self.channel, self.seconds, self.output_bytes = channel, seconds, output_bytes
+        self.scope = CLOSED_SCOPE if channel.settings.network == "closed" else SCOPE
+        self.jobs = {}
+        self.packages = None  # deps.install has no room version yet
+
+    def spec(self):
+        return ToolSpec(NAME, "Run one Bash command on the solid room: a separate Linux machine where you work as "
+                              "an ordinary account in its workspace folder, which is the working directory; "
+                              "changes there persist. timeout is optional, in "
+                              f"seconds, up to {self.seconds} (the default). Returns exit_code, timed_out, truncated "
+                              "and the combined output.",
+                        {"command": MAX_COMMAND, "timeout": self.seconds}, self.scope, "ask", self.run,
+                        timeout=self.seconds + 30, types={"timeout": "integer"}, optional=frozenset({"timeout"}))
+
+    def job_specs(self):
+        return [
+            ToolSpec(START, "Start one Bash command as a background job on the solid room, in the same workspace "
+                            "folder as shell.run, and return its job id at once. Use it for long test runs or "
+                            f"builds while you keep working. At most {MAX_JOBS} jobs run at a time; every job is "
+                            f"stopped when this task's run ends. timeout is optional, in seconds, up to "
+                            f"{self.seconds} (the default).",
+                     {"command": MAX_COMMAND, "timeout": self.seconds}, self.scope, "ask", self.start,
+                     timeout=60, types={"timeout": "integer"}, optional=frozenset({"timeout"})),
+            ToolSpec(OUTPUT, "Read a background job: whether it is still running, its exit code once finished, and "
+                             "the output it printed since your last read of that job. wait is optional: up to "
+                             f"{MAX_WAIT} seconds to wait for the job to finish first.",
+                     {"job": 64, "wait": MAX_WAIT}, self.scope, "allow", self.output,
+                     timeout=MAX_WAIT + 30, types={"wait": "integer"}, optional=frozenset({"wait"})),
+            ToolSpec(STOP, "Stop a background job and every process it started; returns its last unread output.",
+                     {"job": 64}, self.scope, "allow", self.stop, timeout=60),
+            ToolSpec(INPUT, "Type text into a running background job's standard input, as a person would at a "
+                            "terminal; end a line with '\\n'. close is optional: true ends its input afterwards, "
+                            "like Ctrl-D. Use it for programs that ask questions or read commands, then read "
+                            f"the replies with {OUTPUT}. Up to {MAX_INPUT} bytes per call.",
+                     {"job": 64, "text": MAX_INPUT, "close": 1}, self.scope, "ask", self.input,
+                     timeout=30, types={"close": "boolean"}, optional=frozenset({"close"})),
+        ]
+
+    def _limit(self, timeout):
+        if timeout is not None and (type(timeout) is not int or not 1 <= timeout <= self.seconds):
+            raise ValueError(f"timeout must be 1 to {self.seconds} seconds")
+        return self.seconds if timeout is None else timeout
+
+    @staticmethod
+    def _command(command):
+        if not isinstance(command, str) or not command.strip() or "\0" in command:
+            raise ValueError("give one non-empty Bash command without NUL characters")
+        if len(command.encode("utf-8")) > MAX_COMMAND:
+            raise ValueError("shell command is too long")
+        return command
+
+    async def _launch(self, command, limit, room_id, interactive):
+        """Start the room job. A cancel that lands meanwhile lets the start finish, then stops
+        it; a connection lost while the start was on its way stops whatever it may have started.
+        A room that refused, or a room helper that answered with a reason, started nothing.
+        The caller checks the hold (check_connector) in its own dispatch task first."""
+        launch = asyncio.ensure_future(self.channel.start(command, limit, interactive=interactive, job=room_id))
+        try:
+            await asyncio.shield(launch)
+        except asyncio.CancelledError:
+            try:
+                await launch
+            except Exception:
+                pass
+            await self.channel.stop_confirmed(room_id)
+            raise
+        except RoomRefused:
+            raise
+        except RoomUnavailable:
+            await self.channel.stop_confirmed(room_id)
+            raise
+
+    async def run(self, command, timeout=None):
+        limit = self._limit(timeout)
+        self._command(command)
+        room_id = new_job_id()
+        await self.channel.check()
+        check_connector()
+        await self._launch(command, limit, room_id, interactive=False)
+        capture = Capture(self.output_bytes)
+        code, timed_out = await self.channel.follow(room_id, limit, [capture])
+        return {"exit_code": code, "timed_out": timed_out} | capture.render()
+
+    def _owner(self):
+        caller = CALLER.get()
+        if caller is None:
+            raise ValueError("background jobs belong to a running task")
+        return caller[0]
+
+    def _job(self, job):
+        found = self.jobs.get(job) if isinstance(job, str) else None
+        if found is None or found.owner != self._owner():
+            raise ValueError("no such job for this task")
+        return found
+
+    async def start(self, command, timeout=None):
+        owner = self._owner()
+        limit = self._limit(timeout)
+        self._command(command)
+        if sum(job.owner == owner and not job.task.done() for job in self.jobs.values()) >= MAX_JOBS:
+            raise ValueError(f"at most {MAX_JOBS} background jobs run at a time; stop or finish one first")
+        identity = "job-" + new_job_id()[:12]
+        job = RoomJob(owner, command, Capture(self.output_bytes), new_job_id())
+        await self.channel.check()
+        check_connector()
+        launched = asyncio.ensure_future(self._launch(command, limit, job.room_id, interactive=True))
+        job.task = launched  # registered first, so release() waits for a launch this call leaves behind
+        self.jobs[identity] = job
+        try:
+            await asyncio.shield(launched)
+        except BaseException:
+            if not launched.done():
+                launched.cancel()
+            await asyncio.gather(launched, return_exceptions=True)
+            if not launched.cancelled() and launched.exception() is None:
+                # The room job started, but this call was cut short before it could be followed.
+                job.task = asyncio.ensure_future(self.channel.stop_confirmed(job.room_id))
+                await asyncio.gather(job.task, return_exceptions=True)
+            if not job.unconfirmed():
+                del self.jobs[identity]
+            raise
+        job.task = asyncio.create_task(self.channel.follow(job.room_id, limit, [job.fresh]))
+        return {"job": identity, "running": not job.task.done()}
+
+    async def output(self, job, wait=None):
+        found = self._job(job)
+        if wait is not None:
+            if type(wait) is not int or not 1 <= wait <= MAX_WAIT:
+                raise ValueError(f"wait must be 1 to {MAX_WAIT} seconds")
+            await asyncio.wait({found.task}, timeout=wait)
+        return {"job": job} | found.report()
+
+    async def input(self, job, text, close=False):
+        found = self._job(job)
+        if not isinstance(text, str) or "\0" in text or len(text.encode("utf-8")) > MAX_INPUT:
+            raise ValueError(f"give at most {MAX_INPUT} bytes of text without NUL characters")
+        if type(close) is not bool:
+            raise ValueError("close must be true or false")
+        if found.task.done() or found.closed:
+            raise ValueError("this job is no longer reading input")
+        data = text.encode("utf-8")
+        check_connector()
+        try:
+            await self.channel.input(found.room_id, data, close=close)
+        except RoomRefused:
+            raise
+        except RoomUnavailable:
+            raise RoomUnconfirmed("could not confirm whether the input reached the job") from None
+        except Exception as exc:
+            if "no longer reading input" in str(exc) or "not reading its input" in str(exc):
+                raise ValueError("this job is no longer reading input") from None
+            raise
+        found.closed = close
+        return {"job": job, "written": len(data), "closed": close, "running": not found.task.done()}
+
+    async def stop(self, job):
+        found = self._job(job)
+        if not found.task.done():
+            found.stopped = True
+            found.task.cancel()
+            await asyncio.gather(found.task, return_exceptions=True)
+        return {"job": job} | found.report()
+
+    async def release(self, task_id):
+        """Stop every job a task started; the engine calls this when the task's run ends.
+
+        Returns False when the room did not confirm that every process of the task's jobs is
+        gone, including a job that had already ended that way."""
+        owned = [job for job in self.jobs.values() if job.owner == task_id]
+        mine = [job for job in owned if not job.task.done()]
+        for job in mine:
+            job.stopped = True
+            job.task.cancel()
+        await asyncio.gather(*(job.task for job in mine), return_exceptions=True)
+        for identity in [key for key, job in self.jobs.items() if job.owner == task_id]:
+            del self.jobs[identity]
+        return not any(job.unconfirmed() for job in owned)
+
+
+class NoSolidRoomVersionYet(RuntimeError):
+    """The tool has no solid-room version yet, so in the solid room it refuses (P5)."""
+
+
+def refuse_outside_room(specs, keep):
+    """P5: in the solid room, every tool not named in keep keeps its name and fields, says in its
+    description that it refuses, and refuses every call. It never runs on the operator's machine
+    and never falls back to the light room. The model sees the error code NoSolidRoomVersionYet."""
+    refused = []
+    for spec in specs:
+        if spec.name in keep:
+            refused.append(spec)
+            continue
+
+        async def refuse(*_args, **_kwargs):
+            raise NoSolidRoomVersionYet("this tool has no solid-room version yet")
+
+        refused.append(replace(spec, handler=refuse, description=(
+            "Not available in the solid room yet: every call is refused (NoSolidRoomVersionYet). "
+            + spec.description)))
+    return refused
