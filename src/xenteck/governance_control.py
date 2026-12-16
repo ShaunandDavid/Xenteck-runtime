@@ -13,6 +13,8 @@ from .governance import ControlCommand, GovernanceHeld, load_governance
 # A signed command that meets a busy store is refused before anything is written, so the same
 # signed bytes are tried again for this long. Its one-use id and 120 s expiry still apply.
 SUBMIT_RETRY_SECONDS = 5.0
+# Room for one signed review naming REVIEW_LIMIT leases (about 6.6 KB), with margin.
+ENVELOPE_LIMIT = 8192
 
 
 def _busy(exc):
@@ -49,8 +51,8 @@ def _read_envelope(path):
                 or stat.S_IMODE(meta.st_mode) != 0o600 or meta.st_nlink != 1
                 or path.parent.stat().st_mode & 0o077):
             raise ValueError("signed envelope must be a private standalone file")
-        raw = stream.read(2049)
-    if len(raw) > 2048:
+        raw = stream.read(ENVELOPE_LIMIT + 1)
+    if len(raw) > ENVELOPE_LIMIT:
         raise ValueError("signed envelope exceeds limit")
 
     def reject_duplicates(pairs):
@@ -75,7 +77,9 @@ def main(argv=None):
     sub.add_parser("status")
     queue = sub.add_parser("notifications")
     queue.add_argument("--after-generation", type=int, default=0)
-    sub.add_parser("submit").add_argument("envelope")
+    sub.add_parser("submit", help="Submit one signed command; a reconcile may name up to 64 "
+                                  "lease_id:evidence_sha256 entries, separated by commas, all or nothing"
+                   ).add_argument("envelope")
     sub.add_parser("recover", help="Mark leases whose owner process is provably absent as unverified; "
                                    "works with or without a hold and never touches a live owner")
     sub.add_parser("recoveries", help="Read recorded owner-absence observations")
