@@ -1966,8 +1966,9 @@ no Docker inside the distro so Docker cases skip):
   the hold) and running the handler before the hold check (refused, but
   inotify saw `note.txt` opened three times).
 - CI: pinned in the test job's governance step after the held-transport
-  case (pass line, "Ran 1 test", OK). Hosted CI: in the room entry for
-  this landing.
+  case (pass line, "Ran 1 test", OK). Hosted CI on 5db9218: push
+  49729593356 and pull_request 49729598502, all five jobs green in each
+  (named by the 06:06Z run, checked with the GitHub API).
 - Also named the hosted CI runs that two labels still called "not yet
   run": d0e7027 (push 49726247250, pull_request 49726263175) and the
   04:06Z run's 978dbbd (push 49722535700, pull_request 49722556806; its
@@ -1975,3 +1976,55 @@ no Docker inside the distro so Docker cases skip):
   GitHub API and the job logs.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
+
+## PTY write after a hold and stale generation, with a real Docker daemon (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "PTY write refused after the hold;
+  stale generation refused; ambiguous create stays blocking" Fixture-tested
+  (patched Docker; the write case used an `os.pipe`, not a PTY or a
+  container). The ambiguous create got a real-Docker case on 978dbbd; this
+  adds the other two, in the sandbox job (`XENTECK_GOVERNED_BASH_DOCKER=1`):
+  - Write after the hold. A real attached two-turn Bash PTY container
+    acknowledges its first field (`FIRST`). The test's hook on the PTY's
+    writable notification, for the second field, runs the control CLI's
+    trigger and returns only after it committed, so nothing else runs
+    before the write's own hold check. `qualify` raises `GovernanceHeld`;
+    there was no second writable wait; the runtime's Docker calls were
+    `image, create, inspect, start, rm, ps, ps`. The runtime's docker is a
+    wrapper (`RM_WITNESS`) that reads the daemon's state of the container
+    0.5 s before passing `rm` on: `running`, so Bash never got its second
+    field (it prints DONE and exits 0 at once when it does). A second
+    Docker client then finds the container gone; no lease blocks; the
+    governance key cannot clear, the human key can. Control after
+    clearance, same wrapper: the two-turn session gets both fields and the
+    daemon records `exited 0`.
+  - Stale generation. After a hold and clearance through the control CLI
+    (generation 2), `qualify` with generation 0, 1, `None` or `True` is
+    refused and the wrapper logs no Docker call at all; the set of
+    containers with the PTY label is unchanged; nothing blocks. Control:
+    generation 2 runs all four fixture cases through the same wrapper (4
+    creates, 4 witnessed removals) and leaves nothing behind.
+- Local evidence: Docker 29.10.1 on this cloud box, ordinary user, umask
+  022; the CI step replayed whole 4 of 4 (14 tests, 5 Docker cases); the
+  write case alone 3 more times (witness `running 0` each time). Two
+  scratch mutations of `src/xenteck/pty_rehearsal.py`, both reverted, each
+  fail one case: the write's hold check replaced with `nullcontext()` (the
+  daemon showed `exited 0`: Bash got the field after the hold) and
+  `qualify`'s up-front generation check removed (four `image inspect`
+  calls reached the daemon under stale or missing generations).
+- Measured, not a change: with `qualify`'s up-front check removed, the
+  lease check in `governed_surface.run` still stopped each stale call
+  before `create`; the up-front check is what keeps a stale generation
+  from reaching Docker at all.
+- CI: the sandbox job's governed-surfaces step pins both pass lines.
+  Hosted CI on e0b0913: push 49733058425 and pull_request 49733088874,
+  all five jobs green in each; each sandbox job ran 14 tests in that step
+  and printed both pass lines. Landed on `claude/runtime-build` by
+  fast-forward from 5db9218.
+- Also named the hosted CI runs that the 05:06Z run's labels for
+  `tests/test_mcp_http_server_hold.py` still called "not yet run": push
+  49729593356 and pull_request 49729598502 on 5db9218, all five jobs green
+  in each, checked with the GitHub API.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed. PTY continuation under its reviewed
+  generation stays fixture-tested (patched mailbox).

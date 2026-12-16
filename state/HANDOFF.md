@@ -1532,3 +1532,20 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The prompt text comes back behind the reference banner ("Untrusted
   reference text. ..."); the test compares the part after the last blank
   line.
+
+## A wrapper that witnesses the daemon before `rm` (2026-12-16, Opus 5.5 hourly run)
+
+- `RM_WITNESS` in `tests/test_governed_surfaces.py` logs each Docker
+  subcommand the runtime runs and, for `rm`, sleeps 0.5 s, records
+  `docker inspect --format '{{json .State}}'` for the container, then
+  execs the real `rm`. The sleep is what separates "the second field never
+  reached Bash" (`running`) from "it arrived and Bash is about to answer"
+  (`exited 0` after the sleep). Killing the owner's attached client did not
+  end Bash on this box (no EOF exit 20 seen); the test accepts either.
+- The write case's hook on `pty._ready` calls the control CLI with a
+  blocking `subprocess.run` on purpose: the event loop cannot run the
+  hold watcher until the trigger has committed, so the only thing that can
+  stop the write is `_Terminal.send`'s own `fence.local_action()`.
+- The first send makes one writable wait, so the second wait is the
+  second field. If `_Terminal.send` ever splits a record, that count
+  changes.
