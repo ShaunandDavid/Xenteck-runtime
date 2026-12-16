@@ -34,6 +34,10 @@ jobs:
           grep -Fqx 'Without a signed review of its own lease a started call still failed closed; a review of another call released only that call' "$scratch/hold.log"
           grep -Fqx 'A call whose lease settled with a known outcome but lost its result was not released' "$scratch/hold.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_governance_submit_retry.py -v 2>&1 | tee "$scratch/submit-retry.log"
+          grep -Fqx 'A signed hold sent while the store was busy landed once the store freed; a replay was refused' "$scratch/submit-retry.log"
+          grep -Eq '^Ran 2 tests' "$scratch/submit-retry.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_governance_recovery.py -v 2>&1 | tee "$scratch/recovery.log"
           grep -Fqx 'Killed governed runner stayed blocking across restart; recovery marked it unverified and only signed reconcile and clearance released the hold' "$scratch/recovery.log"
           grep -Fqx 'Killed broker worker mid-tool left worker and tool leases blocking; each needed its own signed reconcile and the interrupted tool was never replayed' "$scratch/recovery.log"

@@ -44,8 +44,12 @@ MAX_LISTED = 100
 LOAD_SECONDS = 20
 SETTLE_SECONDS = 0.5
 QUIET_SECONDS = 3
-STARTUP_SECONDS = 15  # for the browser's first answer on the pipe
-SECONDS = 45
+# A cold first start on a busy host can take far longer than a warm one (hosted CI saw a first
+# start pass 15 s while the next five took under 2 s), so it gets a budget of its own and can no
+# longer eat the time the page needs.
+STARTUP_SECONDS = 30  # for the browser's first answer on the pipe
+VISIT_SECONDS = 40  # everything after that answer: the page, its requests and settling
+SECONDS = STARTUP_SECONDS + VISIT_SECONDS + 5
 _PASS_HEADERS = ("content-type", "location", "content-language")
 _FLAGS = (
     "--headless", "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check",
@@ -284,7 +288,7 @@ class SeatBrowser:
         governance = getattr(self.engine, "governance", None)
         admit_caller(governance)
         try:
-            async with asyncio.timeout(SECONDS - 5):
+            async with asyncio.timeout(STARTUP_SECONDS + VISIT_SECONDS):
                 return await self._visit(url, host, address, governance)
         except TimeoutError:
             raise BrowserError("the browser did not finish in time") from None

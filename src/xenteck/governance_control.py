@@ -4,9 +4,38 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import stat
+import time
 
 from .governance import ControlCommand, GovernanceHeld, load_governance
+
+# A signed command that meets a busy store is refused before anything is written, so the same
+# signed bytes are tried again for this long. Its one-use id and 120 s expiry still apply.
+SUBMIT_RETRY_SECONDS = 5.0
+
+
+def _busy(exc):
+    cause = exc.__cause__
+    return isinstance(cause, sqlite3.OperationalError) and any(
+        word in str(cause).lower() for word in ("locked", "busy"))
+
+
+def _patiently(step, *, seconds=SUBMIT_RETRY_SECONDS, clock=time.monotonic, sleep=time.sleep):
+    deadline = clock() + seconds
+    while True:
+        try:
+            return step()
+        except GovernanceHeld as exc:
+            if not _busy(exc) or clock() >= deadline:
+                raise
+            sleep(0.1)
+
+
+def submit(gate, command, signature, **options):
+    """Submit one signed command, retrying only while the store is busy. Any other refusal
+    (bad signature, stale generation, replay, expiry, no matching lease) is final at once."""
+    return _patiently(lambda: gate.submit(command, signature), **options)
 
 
 def _read_envelope(path):
@@ -52,7 +81,9 @@ def main(argv=None):
     sub.add_parser("recoveries", help="Read recorded owner-absence observations")
     args = parser.parse_args(argv)
     try:
-        gate = load_governance(args.config)
+        # Opening reads the store too, so a signer meeting a busy store waits there as well.
+        gate = (_patiently(lambda: load_governance(args.config)) if args.action == "submit"
+                else load_governance(args.config))
         if args.action == "status":
             result = gate.open_generation()
         elif args.action == "recover":
@@ -63,7 +94,7 @@ def main(argv=None):
             result = {"notifications": gate.notifications(after_generation=args.after_generation)}
         else:
             command, signature = _read_envelope(args.envelope)
-            result = {"accepted": True, "generation": gate.submit(command, signature)}
+            result = {"accepted": True, "generation": submit(gate, command, signature)}
     except (GovernanceHeld, OSError, ValueError, ImportError, RecursionError) as exc:
         parser.exit(2, f"Governance control refused: {exc}\n")
     print(json.dumps(result, sort_keys=True))

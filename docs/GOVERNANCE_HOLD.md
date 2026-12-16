@@ -595,3 +595,21 @@ coordinator's own store and fails the row's hold column unless every task
 took a worker lease, every tool call took a tool lease, all were settled
 and no hold is left in effect. This changes the test suite only: no
 runtime code, command, key or status of the hold changed.
+
+## A signed command that meets a busy store (2026-12-16)
+
+The 21:06Z run of 2026-12-15 found that `governance-control submit` gave up at
+once when the hold store was busy (SQLite's 0.25 s lock wait), so a signed hold
+could bounce while governed processes kept the store busy, and the signer had
+to send it again. Now `submit` retries the same signed bytes for up to 5 s, but
+only while the store reports itself locked or busy, which happens before
+anything is written. Every other refusal (signature, generation, replay,
+expiry, no matching lease) is final at once. The one-use command id and the
+120 s expiry are unchanged, so a retry can never apply a command twice.
+Decided by the attended chat under Grandpa's standing "pick the best one and do
+it"; it changes no promise of the hold.
+
+| Path | Status |
+| --- | --- |
+| A trigger sent while another connection holds the store exclusively lands once it frees; a replay is refused | Integration-tested (real SQLite lock, real control CLI process) |
+| Only a busy store is retried, and only for its window | Fixture-tested |

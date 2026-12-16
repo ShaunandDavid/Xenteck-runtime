@@ -1681,3 +1681,9 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The late-write check waits until 2 s after the child's 8 s sleep would
   have ended, measured from when its start was seen, so a slow drill only
   shortens the wait.
+
+## Row 10's start budget and the busy-store signer (2026-12-16, Opus 5.5 attended chat)
+
+- `seat_browser.SECONDS` is now `STARTUP_SECONDS + VISIT_SECONDS + 5` (75 s).
+- `governance_control.submit` and opening the store for `submit` retry only
+  on GovernanceHeld caused by sqlite3.OperationalError locked or busy.
