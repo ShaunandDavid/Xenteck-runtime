@@ -44,6 +44,27 @@ if rest[:1] == ["create"]:
 os.execv({docker!r}, [{docker!r}, *args])
 '''
 
+# The runtime's docker for the PTY write and stale-generation cases: every call is logged, and
+# just before the runtime's own `rm` the wrapper waits, then records what the daemon says about
+# that container. Had Bash received its second field it would have printed DONE and exited 0.
+RM_WITNESS = '''#!{python}
+import json, os, subprocess, sys, time
+args = sys.argv[1:]
+rest = args
+while rest and (rest[0] == "--config" or rest[0].startswith("--host=")):
+    rest = rest[2:] if rest[0] == "--config" else rest[1:]
+with open({log!r}, "a") as log:
+    log.write(json.dumps(rest[:1]) + "\\n")
+if rest[:1] == ["rm"]:
+    time.sleep(0.5)  # long enough for Bash to answer and exit, had its second field arrived
+    seen = subprocess.run([{docker!r}, "--host=unix:///var/run/docker.sock", "inspect", "--type=container",
+                           "--format", "{{{{json .State}}}}", rest[-1]], capture_output=True)
+    with open({witness!r}, "a") as out:
+        out.write(json.dumps({{"id": rest[-1], "code": seen.returncode,
+                              "state": seen.stdout.decode("ascii", "replace").strip()}}) + "\\n")
+os.execv({docker!r}, [{docker!r}, *args])
+'''
+
 
 @unittest.skipUnless(Ed25519PrivateKey is not None, "optional approval extra required")
 class GovernedSurfaces(unittest.IsolatedAsyncioTestCase):
@@ -384,6 +405,121 @@ class GovernedSurfaces(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(self.control("status").stdout)["blocking"], [])
         print("A hold cut off a real PTY create before the runtime saw the container's id; the terminal lease "
               "stayed unverified while an independent Docker client listed that created, never-started container")
+
+    def witnessed_docker(self):
+        """The RM_WITNESS wrapper around the real docker, its call log and its witness file."""
+        log, witness, wrapper = self.root / "calls.jsonl", self.root / "witness.jsonl", self.root / "docker"
+        wrapper.write_text(RM_WITNESS.format(python=sys.executable, log=str(log), witness=str(witness),
+                                             docker="/usr/bin/docker"))
+        wrapper.chmod(0o755)
+        return wrapper, log, witness
+
+    @staticmethod
+    def lines(path):
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    @unittest.skipUnless(os.environ.get("XENTECK_GOVERNED_BASH_DOCKER") == "1", "requires native Docker")
+    async def test_real_pty_write_after_the_hold_never_reaches_bash(self):
+        """The write-after-hold case with a real attached Bash PTY container. Bash has
+        acknowledged its first field. After the PTY reports it is writable for the second, the
+        hold is committed through the separate control CLI, and nothing else runs before the
+        write's own check. That write is refused: the daemon's record of the container just
+        before the runtime removes it shows Bash never got its second field, an independent
+        Docker client then finds the container gone, and no lease waits for review. Control,
+        after signed clearance and through the same wrapper: the reviewed generation's
+        two-turn session gets both fields and the daemon records Bash's exit 0."""
+        from xenteck import pty_rehearsal as pty
+
+        own = ["/usr/bin/docker", "--host=unix:///var/run/docker.sock"]
+        image = "python@" + bash_job._BASE
+        wrapper, log, witness = self.witnessed_docker()
+        real_ready, writable = pty._ready, []
+
+        async def ready(fd, writing=False):
+            await real_ready(fd, writing)
+            if writing:
+                writable.append(fd)
+                if len(writable) == 2:
+                    # The PTY is writable for the second field. The trigger is a separate process
+                    # and this coroutine does not yield until it has committed.
+                    trigger = self.control("submit", self.envelope("trigger", "threshold_reached", 0))
+                    self.assertEqual(trigger.returncode, 0, trigger.stderr)
+
+        with patch.object(pty, "_ready", side_effect=ready):
+            with self.assertRaises(GovernanceHeld):
+                await asyncio.wait_for(pty.qualify(image, str(wrapper), governance_config=str(self.config),
+                                                   generation=0), 25)
+        self.assertEqual(len(writable), 2)  # the refused write was not retried
+        self.assertEqual([call[0] for call in self.lines(log)], ["image", "create", "inspect", "start", "rm", "ps", "ps"])
+        [seen] = self.lines(witness)
+        identity = seen["id"]
+        self.addCleanup(subprocess.run, own + ["rm", "--force", identity], capture_output=True, timeout=10)
+        self.assertRegex(identity, r"\A[0-9a-f]{64}\Z")
+        self.assertEqual(seen["code"], 0)
+        state = json.loads(seen["state"])
+        # Bash is still waiting for its second field, or read end-of-input when the owner's
+        # attached client was killed (exit 20). DONE would have been exit 0.
+        self.assertIn((state["Status"], state["ExitCode"]), {("running", 0), ("exited", 20)}, state)
+        listed = subprocess.run(own + ["ps", "--all", "--quiet", "--no-trunc", "--filter", "id=" + identity],
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual((listed.returncode, listed.stdout.strip()), (0, ""))
+        self.assertEqual(json.loads(self.control("status").stdout)["blocking"], [])
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 0)).returncode, 2)
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
+
+        log.unlink()
+        witness.unlink()
+        outcome = await asyncio.wait_for(pty.qualify(image, str(wrapper), governance_config=str(self.config),
+                                                     generation=2), 60)
+        self.assertEqual(outcome["cases"]["two_turns"]["outcome"], "state_preserved")
+        done = json.loads(self.lines(witness)[0]["state"])
+        self.assertEqual((done["Status"], done["ExitCode"]), ("exited", 0))
+        self.assertEqual(self.gate.open_generation()["blocking"], [])
+        print("A hold committed between a real PTY's writable signal and the second write refused that write; "
+              "the daemon showed Bash never got its second field, and an independent Docker client saw the "
+              "container gone")
+
+    @unittest.skipUnless(os.environ.get("XENTECK_GOVERNED_BASH_DOCKER") == "1", "requires native Docker")
+    async def test_real_pty_with_a_stale_generation_makes_no_docker_call(self):
+        """The stale-generation case with a real Docker daemon. After a hold and signed
+        clearance through the control CLI (generation 2), a PTY rehearsal asked for generation
+        0 or 1, no generation, or a non-integer is refused before any Docker call: the wrapper
+        that logs every call the runtime makes logs none, and an independent Docker client lists
+        no new PTY container. Control: the reviewed generation runs the whole fixture through
+        the same wrapper and leaves no container and no lease behind."""
+        from xenteck import pty_rehearsal as pty
+
+        own = ["/usr/bin/docker", "--host=unix:///var/run/docker.sock"]
+        image = "python@" + bash_job._BASE
+        wrapper, log, witness = self.witnessed_docker()
+
+        def fixtures():
+            listed = subprocess.run(own + ["ps", "--all", "--quiet", "--no-trunc", "--filter", "label=" + pty._LABEL],
+                                    capture_output=True, text=True, timeout=10, check=True)
+            return set(listed.stdout.split())
+
+        before = fixtures()
+        for action, cause, key in (("trigger", "threshold_reached", 0), ("clear", "human_clearance", 1)):
+            result = self.control("submit", self.envelope(action, cause, key))
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.gate.open_generation()["generation"], 2)
+        for generation in (0, 1, None, True):
+            with self.assertRaises(GovernanceHeld):
+                await pty.qualify(image, str(wrapper), governance_config=str(self.config), generation=generation)
+        self.assertEqual(self.lines(log), [])
+        self.assertEqual(fixtures(), before)
+        self.assertEqual(self.gate.open_generation()["blocking"], [])
+
+        outcome = await asyncio.wait_for(pty.qualify(image, str(wrapper), governance_config=str(self.config),
+                                                     generation=2), 60)
+        self.assertEqual((outcome["status"], set(outcome["cases"])), ("isolated_bash_pty_fixture", set(pty._CASES)))
+        calls = [call[0] for call in self.lines(log)]
+        self.assertEqual((calls.count("create"), calls.count("rm")), (len(pty._CASES), len(pty._CASES)))
+        self.assertEqual(len(self.lines(witness)), len(pty._CASES))
+        self.assertEqual(fixtures(), before)
+        self.assertEqual(self.gate.open_generation()["blocking"], [])
+        print("After a hold and signed clearance, a real PTY rehearsal with a stale, missing or non-integer "
+              "generation made no Docker call and created no container; the reviewed generation ran the whole fixture")
 
     @unittest.skipUnless(os.environ.get("XENTECK_GOVERNED_BASH_DOCKER") == "1", "requires native Docker")
     async def test_real_interactive_owner_stops_at_hold_and_exact_container_disappears(self):
