@@ -211,6 +211,11 @@ jobs:
           grep -Fqx 'A hold refused direct MCP peers before any transport: no peer process started and no connection reached a real listener; after signed clearance fresh peers did both' "$scratch/held-transports.log"
           grep -Eq '^Ran 1 test in' "$scratch/held-transports.log"
           grep -Fqx 'OK' "$scratch/held-transports.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_mcp_http_server_hold.py -v 2>&1 | tee "$scratch/http-server-hold.log"
+          grep -Fqx 'An enrolled HTTP MCP server process refused tool, resource and prompt requests during a hold and served them again after signed clearance' "$scratch/http-server-hold.log"
+          grep -Eq '^Ran 1 test in' "$scratch/http-server-hold.log"
+          grep -Fqx 'OK' "$scratch/http-server-hold.log"
       - name: Verify the offline first-run CLI
         run: |
           set -euo pipefail
