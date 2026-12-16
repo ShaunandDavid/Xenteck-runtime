@@ -2,6 +2,7 @@
 import json
 
 from .reference_context import size
+from .seat_brief import NUDGE, NUDGE_EVENT
 
 _TEXT_LIMIT = 512
 _DENIED = "[Runtime observation: a tool request was refused without execution.]"
@@ -23,6 +24,11 @@ def _history(events, preview_chars):
                 raise ValueError("saved tool exchange is incomplete")
             content, clipped = _preview(payload["content"], preview_chars)
             turns.append([{"role": "assistant", "content": content + ("\n[Text clipped]" if clipped else "")}])
+        elif kind == NUDGE_EVENT:
+            # The runtime's one request to use the tools, kept after the answer it followed.
+            if queue or not turns:
+                raise ValueError("saved runtime nudge has no matching answer")
+            turns[-1].append({"role": "user", "content": NUDGE})
         elif kind == "tool_pending":
             if not turns or len(turns[-1]) != 1:
                 raise ValueError("saved tool call has no matching assistant turn")
