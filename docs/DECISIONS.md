@@ -1755,6 +1755,16 @@ Same direction as the open seat. Three changes, each with the default path uncha
   call whose runner is still alive is not stuck yet, so a list naming it
   reviews nothing, and the refused bytes are not used up; once that runner
   has died and been recovered, the same signature lands.
+- **A settled lease, an already reviewed lease and a lease named twice,
+  shown with real processes (2026-12-16, Opus 5.5 hourly run; test only, no
+  change to this ruling's scope).** `tests/test_batch_review_refusals_real.py`
+  builds on the same words ("One signature reviews a named list of stuck
+  calls at once") and on this entry's "All or nothing" and "one-use command
+  id": a call that settled with a known outcome is not stuck, a call already
+  reviewed is no longer stuck, and a list naming one lease twice is not a
+  well-formed list, so each such list reviews nothing, not even the stuck
+  call it also names, and uses up no command id; the same id then carries a
+  list of stuck calls only.
 
 
 ### A signed command that meets a busy store (2026-12-16)

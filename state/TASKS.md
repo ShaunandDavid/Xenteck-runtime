@@ -3154,3 +3154,43 @@ no Docker inside the distro so Docker cases skip):
   cleanup's SIGKILL ends a stopped process). 4 of 4 with the delayed fsync;
   the whole file 6 of 6 runs as an ordinary user, the last its CI block
   replayed as written.
+
+## Batch review refusals of a settled, a reviewed and a repeated lease, with real processes (2026-12-16, Opus 5.5 hourly run, 18:06Z)
+
+- Fallback item (plan v6 items 1-5 built; item 6 waits on Grandpa; the
+  17:06Z run holds the live-runner busy test). The batch review row "a list
+  naming a lease that is running, settled, unknown, already reviewed or
+  named twice ... changes nothing and uses up no command id" was
+  Fixture-tested; real-process tests already covered running, unknown and
+  the governance key, but not a settled lease, an already reviewed lease, a
+  lease named twice, or a command id surviving a refusal. Test, CI pin and
+  notes only; no runtime code, nothing about what the hold promises.
+- Integration-tested locally (`tests/test_batch_review_refusals_real.py`,
+  1 test, Linux, ordinary user, umask 022, `PYTHONUNBUFFERED` unset,
+  Python 3.12.3; 11 of 11 runs, the last the CI block replayed as written):
+  three runner processes, each the real engine enrolled only
+  through `XENTECK_GOVERNANCE_CONFIG`, each asking its own real stdio peer.
+  One peer answers (its tool and worker leases settle `finished`, the task
+  completes); two never answer and their runners are SIGKILLed mid-call;
+  `governance-control recover` marks their four leases `unverified`; one
+  of their tool leases is reviewed alone. Three human envelopes under one
+  command id, each naming the other unverified tool lease first, then the
+  settled lease, the reviewed lease, or the same lease again, are each
+  refused whole by `governance-control submit` (exact messages pinned), no
+  lease changes, no command is recorded. A fourth envelope under the same
+  id naming only the three unverified leases is accepted at generation 0;
+  its replay and the first refused file sent again are refused as
+  replayed. Nothing blocks, no notification, each peer saw one call. All
+  nine batch review tests pass together.
+- Scratch mutations, each reverted, each failing it: a list applied in
+  part; a settled lease made reviewable; an already reviewed lease made
+  reviewable; no check for a lease named twice; a refused list recording
+  its command id.
+- No runner is alive while the control CLI writes, so the slow-disk
+  fencing recorded above ("A control command can fence a live runner on a
+  slow disk") cannot meet this test.
+- Docs: one row each right after the first fixture row of the batch review
+  tables in GOVERNANCE_HOLD.md and TEST_MATRIX.md; a bullet at the end of
+  the "Batch review" entry in DECISIONS.md. CI: the governance step runs the
+  file right after the batch-review-running block and pins its pass line,
+  "Ran 1 test" and OK. Hosted CI: not yet run when this was written.
