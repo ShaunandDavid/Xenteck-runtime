@@ -1647,6 +1647,15 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Kept failing closed.** No lease record, no hold coordinator, a lease the
   store never issued, and a lease that settled with a known outcome whose
   result was lost: nothing can review these, so a wait would never end.
+- **No lease record, shown with real processes (2026-12-16, Opus 5.5 hourly
+  run; test only, no change to this ruling's scope).** The way such a start
+  arises outside a test is a runner with no hold enrolled that dies mid-call
+  before the operator enrolls one. `tests/test_no_lease_record_real.py`
+  builds on this ruling's words above ("A task resumed before you sign waits
+  for your review instead of failing for good"): nothing can be signed for a
+  call that never had a lease, so after enrollment the governed resume fails
+  it closed, and the ledger's sticky enrollment refuses unenrolled work from
+  then on, so no new start without a lease can arise in that ledger.
 - **Rejected.** A new task state for the wait (more transitions for every
   surface to learn, and the ruling asked for the task unchanged); recording
   the wait on every resume (a busy queue or operator would fill the ledger);
