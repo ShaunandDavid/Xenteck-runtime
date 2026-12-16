@@ -960,6 +960,17 @@ jobs:
           grep -Eq '^Ran 3 tests' seat-image.log
           grep -Fqx 'OK' seat-image.log
           rm seat-image.log
+          # gVisor from its official apt repository; free, and only for this job's own Docker.
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq runsc
+          sudo /usr/bin/runsc install
+          sudo systemctl reload docker
+          XENTECK_TEST_SHELL_RUNTIME=runsc PYTHONPATH=src python -m unittest discover -s tests -p test_seat_gvisor.py -v 2>&1 | tee seat-gvisor.log
+          grep -Fqx 'The seat shell ran under gVisor: its kernel answered as gVisor and all four languages ran' seat-gvisor.log
+          grep -Eq '^Ran 2 tests' seat-gvisor.log
+          grep -Fqx 'OK' seat-gvisor.log
+          rm seat-gvisor.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_pty_rehearsal.py -v | tee bash-pty.log
           grep -Fqx 'Real isolated Bash PTY preserved two inputs in one process and removed all four fixture containers' bash-pty.log
           grep -Fqx 'Independent PTY observer verified created, running, exited and not listed without process control' bash-pty.log

@@ -1660,3 +1660,14 @@ host (not in a container); requests made by workers and other windows are not
 listed, though they reach nothing (no network); the approved origin sees
 whatever the page's scripts put in same-origin GET URLs; there is no per-site
 allow list, cookie jar, form filling, clicking or downloads.
+
+### gVisor as an optional seat runtime (2026-12-16)
+
+`--shell-runtime runsc` runs every seat container under gVisor, whose own
+kernel stands between the seat's code and the host's, so a kernel bug inside
+the container meets gVisor instead of the host. Every other container setting
+is unchanged (no network, read-only root, no capabilities, ordinary user,
+limits). runsc must be installed and registered with Docker by the operator;
+only `runsc` is accepted. The default stays Docker's own runtime. This hardens
+the defendants' cell; the trusted side (hold store, keys, control CLI) never
+runs in these containers.

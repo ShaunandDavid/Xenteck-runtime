@@ -2487,3 +2487,8 @@ no Docker inside the distro so Docker cases skip):
 - Approved 2026-12-16 and queued for the hourly runs: wait-don't-fail,
   auto-recover, batch review (decision runtime_hold_changes_ruling_20261216).
 - Queued after those: gVisor (`runsc`) as an optional shell runtime.
+
+## gVisor seat runtime (2026-12-16, Opus 5.5 attended chat)
+
+- Built on `opus/gvisor-runtime`: `--shell-runtime runsc`; hosted sandbox job
+  installs gVisor and runs `tests/test_seat_gvisor.py`. Laptop check pending.
