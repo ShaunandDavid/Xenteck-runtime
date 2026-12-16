@@ -1179,6 +1179,19 @@ jobs:
           grep -Fqx "A hold stopped a real foreground shell container; after signed review of that call's own lease the same task resumed, the call was recorded unknown and never ran again, and the next command ran in a new real container" "$scratch/shell-hold-docker.log"
           grep -Eq '^Ran 4 tests' "$scratch/shell-hold-docker.log"
           grep -Fqx 'OK' "$scratch/shell-hold-docker.log"
+      - name: Settle a real terminal failure only when its container is confirmed gone
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          XENTECK_GOVERNED_BASH_DOCKER=1 uv run --locked --all-extras python -m unittest discover \
+            -s tests -p test_terminal_failure_real_docker.py -v 2>&1 | tee "$scratch/terminal-failure.log"
+          grep -Fqx 'A real project test that ended itself with status 3 failed its terminal run; the runtime removed the container, an independent Docker client confirmed it gone, and the terminal lease settled with nothing to review' "$scratch/terminal-failure.log"
+          grep -Fqx 'A real Bash job that printed past its output limit failed while its container still ran; the runtime removed the container, an independent Docker client confirmed it gone, and the terminal lease settled with nothing to review' "$scratch/terminal-failure.log"
+          grep -Fqx "A real project test that ended itself with status 3, whose container removal the runtime could not confirm, kept its terminal lease unverified with no hold while the exited container stayed on the daemon; only the human key's review of that lease settled it" "$scratch/terminal-failure.log"
+          grep -Eq '^Ran 3 tests' "$scratch/terminal-failure.log"
+          grep -Fqx 'OK' "$scratch/terminal-failure.log"
       - name: Reopen and verify the agent-driven two-file repair
         timeout-minutes: 5
         run: |
