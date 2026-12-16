@@ -2029,6 +2029,7 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `context_window` renders `work_nudge` as a user message right after the
   answer it followed, permanently; a saved nudge with no answer before it, or
   inside an open tool exchange, is refused as a damaged record.
-- Solid room (A3): give `SolidShell` a `brief_room` string (for example
-  "Room: solid. Your shell runs Bash on a separate machine ..."); `room_line`
-  picks it up. Do not reuse `LIGHT_ROOM` for it.
+- Solid room: `SolidShell.brief_room` is its line (it reads the shell's own
+  scope, so "closed" appears only when the settings said so; the probe runs
+  later, at the first call). When A4 part 2 gives files a room version, update
+  its last sentence if no tool refuses any more. Never reuse `LIGHT_ROOM`.
