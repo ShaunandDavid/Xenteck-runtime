@@ -1669,3 +1669,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   clearance both 0 and 1 are stale grants; the case checks both.
 - The control CLI is the only signer path: `submit` reads the current
   generation from `status` before each signed command.
+
+## The native child drill (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_hold_midcall_resume_real.py` now has one `drill(kind, ...)`
+  for both cases; the runner takes the kind (`peer` or `child`) and the
+  script to run. Both tools share the scope `fixture:work`.
+- The child tool's `finally` (fixture code, as in `test_governance.py`)
+  terminates the child and appends `["ended", returncode, pid]` to the same
+  log the child writes; the case expects exactly `start` then `ended -15`.
+- The late-write check waits until 2 s after the child's 8 s sleep would
+  have ended, measured from when its start was seen, so a slow drill only
+  shortens the wait.

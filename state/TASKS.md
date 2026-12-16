@@ -2431,10 +2431,48 @@ no Docker inside the distro so Docker cases skip):
 - Not covered here: a real model in the seat (the laptop drill is the only
   real-model run); the hold landing before the tool lease is taken.
 - CI: the governance step runs the file after the lost-worker file and
-  pins its pass line, "Ran 1 test" and OK. Hosted CI: not yet run when
-  this was written.
+  pins its pass line, "Ran 1 test" and OK. Hosted CI on ac6da33 (rebased
+  onto de3b2bf; ebe7473 is superseded, its push 49774810825 and
+  pull_request 49774843845 were also all five green): push 49777147839
+  and pull_request 49777170333, all five jobs green in each; in each test
+  job the case ran ok in the full suite of 1,344 and in its pinned step.
+  Landed on `claude/runtime-build` by fast-forward from de3b2bf.
 - Also named in this commit, both checked with the API: fdcf863's runs for
   the launcher-configuration labels and 0e9eaf4's runs for the lost-worker
   labels, so no "not yet run" pointer is left for either.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.
+
+## A native child under a hold mid-call, then signed review and resume, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md`'s resume table labelled "Real native child and
+  direct MCP peer cases now complete with `unknown` after signed review"
+  Fixture-tested (in-process hold, a real child process). The section
+  above gave the direct-peer half a real-process version; this adds the
+  native child to the same file, `tests/test_hold_midcall_resume_real.py`,
+  which now runs one drill for each tool.
+  - The runner's one tool starts a real child process that logs its start
+    with its PID, sleeps 8 s and would then log a late write. Like the
+    in-process fixture's tool, it ends its child when it is cancelled and
+    logs how the child ended. The runtime's part is cancelling the tool.
+  - The control CLI commits the hold while the child sleeps. The runner
+    prints the hold's refusal within 15 s; the child ended by SIGTERM
+    (exit status -15), its PID left the process table, and its late write
+    never landed (checked 2 s after it would have).
+  - The rest is the direct-peer drill: only the tool lease the ledger
+    names blocks, `unverified`; resumes while held, before and after the
+    review, and after clearance under generations 0 and 1 are refused and
+    start no child; clearance, the governance key's review and a review of
+    an unknown lease are refused; a runner under generation 2 completes
+    the task with one `tool_result`, `unknown`, the model told exactly
+    that; the log never shows a second start.
+- Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
+  14 of 14 runs of the two-case file (about 16 s each; the last one the CI
+  block replayed as written). The same four scratch mutations each fail
+  both cases. With the engine's in-call hold check removed, the child ran
+  its full 8 s and wrote its late line, and the runner reported "tool
+  crossed the hold boundary" (from `finish()`) instead of being stopped.
+- CI: the governance step's block for the file now pins both pass lines
+  and "Ran 2 tests". Hosted CI: not yet run when this was written.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
