@@ -1913,3 +1913,23 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   commit. A landed commit's labels can only name its runs afterwards, so
   each landing leaves "not yet run when this was written"; the next docs
   commit or the next Opie fills them in from the room.
+
+## CI apt installs (2026-12-16, Opus 5.5 hourly run, 19:06Z)
+
+- Never call `apt-get` directly in a workflow: use
+  `bash scripts/ci_apt_install.sh [apt-get install options] PACKAGE...`.
+  `tests/test_ci_apt_install.py` (`WorkflowsUseIt`) fails on any line
+  that runs `apt-get` (at a line start, after `; & | (`, or after `sudo`).
+- The real class (`XENTECK_TEST_REAL_APT=1`) changes `/etc/apt/sources.list.d`
+  while it runs (two `xenteck-ci-apt-probe-*.list` files) and installs, then
+  purges, `xenteck-ci-apt-probe`; it refuses to start if that package is
+  already installed. Run it only on a throwaway machine (the hosted runner,
+  a cloud box), as root or with passwordless sudo. Its plain `apt-get
+  update` also refreshes every real source, so it needs the network.
+- As root the stubbed class is skipped (the script then calls `apt-get`
+  without `sudo`), so no single local run covers all three tests; hosted
+  CI's test job (runner user with sudo) does.
+- To read a failed apt step: the `E:` lines name the source;
+  `Cloud:`/`Region:` and `Image:`/`Version:` at the top of the job log
+  name the runner. Push run 49868561689's test job: AWS us-east-1,
+  ubuntu-26.04 20261214.36.1, packages.microsoft.com 403 at 13.107.213.40.

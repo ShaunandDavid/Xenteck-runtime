@@ -2629,3 +2629,16 @@ runner and control CLI processes). Pinned in CI's governance step.
 | A killed runner's 64 recovered leases reviewed by one envelope through `governance-control submit`; refusals change nothing; envelope over 2,048 bytes accepted, over 8,192 refused | Integration-tested (real processes; local as an ordinary user; hosted CI: push 49805693365 and pull_request 49805729343 on c4e3633, all five jobs green; again in push 49811172024 and pull_request 49811185152 on faf2bfc (after the rebase onto d71db9a), all five jobs green) |
 | The same under a hold, then clearance | Integration-tested (real processes; hosted CI: push 49805693365 and pull_request 49805729343 on c4e3633, all five jobs green; again in push 49811172024 and pull_request 49811185152 on faf2bfc (after the rebase onto d71db9a), all five jobs green) |
 | A list naming a dead runner's recovered lease and a live (paused) runner's running lease is refused through the control CLI, reviews nothing and records no command; after the second runner dies and is recovered, the same signed bytes are accepted; their replay is refused (`tests/test_batch_review_running_real.py`, added 2026-12-16) | Integration-tested (real processes; local as an ordinary user, 7 of 7 runs, and 4 of 4 with the control CLI's fsync delayed 300 ms; hosted CI on the paused version: push 49847209598 and pull_request 49847250867 on fc03036, both all five jobs green; since 2026-12-16 B is stopped only outside its own hold-store reads (`pause_outside`), 6 of 6 runs locally, the last the CI block replayed, and in hosted CI push 49863389755 and pull_request 49863403991 on 08b6623, both all five jobs green) |
+
+## CI apt installs and a failing apt source (2026-12-16)
+
+`tests/test_ci_apt_install.py`, 3 tests, and `scripts/ci_apt_install.sh`.
+The test job runs the file with `XENTECK_TEST_REAL_APT=1` right before the
+speech step and pins both pass lines, "Ran 3 tests" and OK.
+
+| Check | Status |
+| --- | --- |
+| A failed `apt-get update` prints a CI warning and the install still runs; the install's exit status decides; no packages is a usage error that calls nothing | Fixture-tested (stand-in `sudo` and `apt-get`; local as an ordinary user) |
+| No workflow runs `apt-get` itself; the speech step's ffmpeg and the sandbox job's runsc go through the script | Fixture-tested (reads `.github/workflows`) |
+| Real apt: a broken local source makes `apt-get update` exit 100; through the script a package the test built still installs from a local repository; the probe and both sources are removed afterwards | Integration-tested locally as root (Ubuntu 24.04, two runs); hosted CI: not yet run when this was written |
+| A real third-party source answering 403 on a hosted runner (the failure of push run 49868561689) | Unverified: cannot be caused on demand; the broken local source makes the same `apt-get update` exit 100 |
