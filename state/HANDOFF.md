@@ -1621,3 +1621,21 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The cockpit control runs `python -m xenteck.tui` with no terminal; it
   creates its ledger before the app starts, and the test kills it once the
   ledger exists.
+
+## Real peers that fail by themselves (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_self_ended_failures_real.py` is a plain `unittest.TestCase`
+  (no event loop in the test process); every governed call runs in a
+  runner process started with `python -c`, enrolled only through
+  `XENTECK_GOVERNANCE_CONFIG`. The runners' trigger helper strips that
+  variable before calling `governance-control submit --config ...`, so
+  the control process is the operator's, not the launcher's.
+- The connector crossing hook replaces `xenteck.mcp_local.stdio_client`
+  in the runner with a wrapper that delegates and then commits the hold
+  after the original's exit. It relies on `LocalPeer.call` running no
+  `await` between leaving `stdio_client` and raising its `ValueError`
+  (`asyncio.timeout`'s exit does not yield). If `LocalPeer.call` gains one
+  there, the watcher can cancel first and the case would still pass
+  without exercising `finish()`; rerun the `finish()` mutation then.
+- The trigger envelope is signed for generation 0 and expires 45 s after
+  it is written; the test writes it right before starting the runner.
