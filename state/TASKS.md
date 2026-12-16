@@ -3363,5 +3363,12 @@ no Docker inside the distro so Docker cases skip):
   429 Too Many Requests", on Azure (westus2) and AWS (us-west-2) runners.
   Docker Hub's refusals lasted at least from 20:36Z to 21:09Z (runs on
   other branches failed the same way at 21:02Z and 21:08Z); the first run
-  seen past it was 49909180263 (21:27Z, its deploy-fixture green). The
-  commit carrying this note gets new runs.
+  seen past it was 49909180263 (21:27Z, its deploy-fixture green).
+- Hosted CI on d3cf27f (the note above): push 49909565783 and pull_request
+  49909573918, both all five jobs green; each test job ran 1,388 tests and
+  printed every pass line of the three files twice (full suite and pinned
+  governance steps); no "Hold race:" line. The 21:06Z run had landed 663fda9
+  (the solid room's design note and room channel) meanwhile, so this was
+  rebased onto it as opus/hold-tests-slow-disk-r2 (conflicts only at the
+  ends of this file and state/HANDOFF.md, both sides kept); that commit's own
+  runs are the pointer for what landed.
