@@ -1578,6 +1578,21 @@ a crashed runner's lease reaches the review list without the operator's
 step. The stderr report is local and carries lease ids and owner verdicts
 only.
 
+### Batch review of unverified leases (2026-12-16)
+
+Approved by Shaun on 2026-12-16 ("Batch review": "One signature reviews a
+named list of stuck calls at once, instead of one signature per call."). One
+signed human `reconcile` may name up to 64 `lease_id:evidence_sha256`
+entries. It is all or nothing: if any named lease is not `unverified`, nothing
+in the list is reviewed. The human key, the 120 s expiry and the one-use
+command id are unchanged, and `clear` is still its own signed command. What
+this changes is how many leases one human signature can settle, not what any
+key may sign: a person who signs a list is attesting to having reviewed every
+record on it. The signer's tooling should show each lease before signing; a
+list assembled by a process the person does not check could carry a lease
+nobody reviewed, which is the same risk as a single review signed blind. The
+control CLI reads envelopes of up to 8,192 bytes (was 2,048).
+
 ### Seat memory (2026-12-15)
 
 `memory.save`, `memory.search` and `memory.forget` let an open seat keep its

@@ -2676,3 +2676,43 @@ no Docker inside the distro so Docker cases skip):
   SECURITY.md with the ruling's words, TEST_MATRIX.md. CI: the governance
   step runs the file and pins its five pass lines, "Ran 5 tests" and OK.
   Hosted CI: not yet run when this was written.
+
+  step pins the new pass lines. Hosted CI: not yet run when this was written.
+
+## Batch review: one signature for a named list of leases (2026-12-16, Opus 5.5 hourly run, 13:06Z)
+
+- Plan v6 item 4, approved in decision runtime_hold_changes_ruling_20261216
+  ("Batch review": "One signature reviews a named list of stuck calls at once,
+  instead of one signature per call").
+- Implemented: `HoldCoordinator.submit` accepts a `reconcile` whose detail is
+  up to `REVIEW_LIMIT` (64) `lease_id:evidence_sha256` entries joined by
+  commas; a lease named twice is refused; every named lease must be
+  `unverified` or the transaction rolls back and nothing is reviewed. Human
+  key, 120 s expiry and one-use id unchanged; a single review is a list of
+  one. `governance-control submit` reads envelopes up to 8,192 bytes (was
+  2,048).
+- Fixture-tested: all or nothing (governance key, running, settled, unknown,
+  already reviewed and duplicate leases each change nothing and use up no
+  command id); 64 accepted, 65 and malformed lists refused; under a hold the
+  review keeps the generation and `clear` follows; two tasks stopped mid-call
+  by a hold released by one review, each completing with `unknown`.
+- Integration-tested (real runner and control CLI processes): a runner
+  holding 64 leases killed with SIGKILL, `recover`, refusals through
+  `governance-control submit` that change nothing, then one human envelope
+  (over 2,048 bytes) naming all 64 accepted at generation 0; the same under a
+  hold with clearance after. Hosted CI: not yet run.
+- Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
+  `PYTHONUNBUFFERED` unset: the file 8 of 8 runs plus the CI block replayed as
+  written; test_governance, test_governance_recovery,
+  test_governance_submit_retry, test_no_hold_review_real,
+  test_hold_direct_paths, test_lost_worker_fail_closed_real,
+  test_hold_midcall_resume_real and test_self_ended_failures_real all OK.
+  Scratch mutations, each reverted, fail the file: skipping a non-matching
+  lease instead of refusing the list, reviewing only the first lease of the
+  list, the envelope limit back at 2,048, the list bound raised past 64.
+- Docs: GOVERNANCE_HOLD.md (control protocol bullet, recovery paragraph, new
+  section with table), SECURITY.md, DECISIONS.md (ruling words), TEST_MATRIX.md.
+- Not done here: plan v6 item 3 (auto-recover; prepared by the 12:06Z run).
+  Item 2 (wait, don't fail) landed as 72b43ec while this was built; this
+  branch was rebased onto it. No signer tool exists in the repo: an
+  independent signer builds the envelope, as before.
