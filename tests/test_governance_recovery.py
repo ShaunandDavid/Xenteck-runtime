@@ -1,5 +1,6 @@
 """Restart recovery for hold leases whose owning runner died before settling."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import asdict
 import json
 import os
@@ -51,6 +52,50 @@ calls = {0: (ModelEvent("tool", call=ToolCall("fixture.work", {})), ModelEvent("
 engine = Engine(Ledger(sys.argv[2]), ProviderRegistry({"fixture": ScriptedProvider(calls)}), Broker([spec]),
                 governance=load_governance(sys.argv[1]))
 asyncio.run(engine.run(sys.argv[3]))
+"""
+
+
+# A trusted runner stopped at one point inside begin()'s own transaction, then killed by the test.
+# It wraps the store's real SQLite connection only to pause; every statement still runs unchanged.
+_INSIDE_BEGIN = """
+import json, sqlite3, sys, time
+point = sys.argv[3]
+connect = sqlite3.connect
+
+class Pausing:
+    def __init__(self, db):
+        object.__setattr__(self, "_db", db)
+        object.__setattr__(self, "_lease", None)
+
+    def __getattr__(self, name):
+        return getattr(self._db, name)
+
+    def __setattr__(self, name, value):
+        setattr(self._db, name, value)
+
+    def _pause(self, where):
+        print(json.dumps({"lease": self._lease, "at": where}), flush=True)
+        time.sleep(60)
+
+    def execute(self, sql, *args):
+        if sql.startswith("INSERT INTO lease VALUES"):
+            object.__setattr__(self, "_lease", args[0][0])
+        if sql.startswith("INSERT INTO lease_owner") and point == "between_inserts":
+            self._pause(point)
+        result = self._db.execute(sql, *args)
+        if sql.startswith("INSERT INTO lease_owner") and point == "before_commit":
+            self._pause(point)
+        return result
+
+    def commit(self):
+        self._db.commit()
+        if self._lease is not None and point == "after_commit":
+            self._pause(point)
+
+sqlite3.connect = lambda *args, **kwargs: Pausing(connect(*args, **kwargs))
+from xenteck.governance import load_governance
+load_governance(sys.argv[1]).begin("terminal", generation=int(sys.argv[2]))
+print(json.dumps({"lease": None, "at": "returned"}), flush=True)
 """
 
 
@@ -110,6 +155,23 @@ class OrphanedLeaseRecovery(unittest.TestCase):
 
     def statuses(self):
         return {item["id"]: item["status"] for item in load_governance(self.config).open_generation()["blocking"]}
+
+    def killed_inside_begin(self, point):
+        process = subprocess.Popen([sys.executable, "-c", _INSIDE_BEGIN, str(self.config), "0", point],
+                                   stdout=subprocess.PIPE, text=True)
+        self.runners.append(process)
+        stopped = json.loads(process.stdout.readline())
+        self.assertEqual(stopped["at"], point)
+        self.assertRegex(stopped["lease"], r"^[0-9a-f]{32}$")  # Its lease insert ran in that transaction.
+        self.kill(process)
+        return stopped["lease"]
+
+    def rows(self):
+        """Every lease row with whether its owner row exists, and the owner row count, read raw."""
+        with closing(sqlite3.connect(self.gate.path)) as db:
+            leases = {row[0]: (row[1], bool(row[2])) for row in db.execute(
+                "SELECT l.id, l.status, o.lease IS NOT NULL FROM lease l LEFT JOIN lease_owner o ON o.lease=l.id")}
+            return leases, db.execute("SELECT count(*) FROM lease_owner").fetchone()[0]
 
     def test_killed_runner_stays_blocking_until_recovered_reconciled_and_cleared(self):
         runner, lease = self.runner()
@@ -254,6 +316,36 @@ class OrphanedLeaseRecovery(unittest.TestCase):
         with sqlite3.connect(legacy.path) as db:
             self.assertEqual({row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")},
                              {"state", "command", "lease", "notification"})
+
+    def test_runner_killed_inside_its_lease_transaction_never_leaves_a_lease_without_its_owner(self):
+        """Pass line: a runner SIGKILLed inside begin()'s transaction, after its lease insert
+        and before its owner insert, or after both inserts and before commit, leaves neither
+        row in the store; a fresh process sees nothing blocking, recover finds nothing, and
+        the store takes the next lease with its owner at once. Control: a runner killed just
+        after that commit leaves its lease active with its owner row, and recover marks it
+        unverified because the owner is absent."""
+        for point in ("between_inserts", "before_commit"):
+            with self.subTest(point=point):
+                lost = self.killed_inside_begin(point)
+                self.assertEqual(self.statuses(), {})  # A fresh process reads the store first.
+                self.assertEqual(self.recover(), {})
+                leases, owners = self.rows()
+                self.assertNotIn(lost, leases)
+                self.assertEqual((leases, owners), ({}, 0))
+        reopened = load_governance(self.config)
+        taken = reopened.begin("terminal", generation=0)
+        self.assertEqual(self.rows(), ({taken.lease: ("active", True)}, 1))
+        self.assertEqual(reopened.finish(taken), "finished")
+        durable = self.killed_inside_begin("after_commit")
+        self.assertEqual(self.statuses(), {durable: "active"})
+        leases, owners = self.rows()
+        self.assertEqual((leases[durable], owners), (("active", True), 2))
+        self.assertTrue(all(owned for _, owned in leases.values()))
+        recovered = self.recover()[durable]
+        self.assertEqual((recovered["status"], recovered["owner"], recovered["effects_confirmed"]),
+                         ("unverified", "absent", False))
+        print("Runner killed inside its lease transaction left no lease and no owner row; "
+              "killed after commit, its lease kept its owner and was recovered as unverified")
 
 
 class _Host(ProcessIdentity):

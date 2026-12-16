@@ -2511,3 +2511,36 @@ if the log shows it `ok`, not skipped.
 What it does not prove: that these tests passed on the commits that first
 added them (only the live head was checked), or anything beyond what each
 test already asserts. Docs only; no code or test changed.
+
+## Lease owner identity survives a crash inside its transaction (2026-12-16)
+
+`GOVERNANCE_HOLD.md` labelled "owner identity written in the same transaction
+as each lease" as Implemented, atomic by construction, with no
+crash-between-inserts test. If a lease could become durable without its owner
+row, `recover` would refuse it forever ("owner identity was not recorded") and
+a hold could never clear without hand-editing the store.
+
+`test_runner_killed_inside_its_lease_transaction_never_leaves_a_lease_without_its_owner`
+in `tests/test_governance_recovery.py` (now 8 tests) starts a real runner that
+calls `begin()` through the store's own SQLite connection, wrapped only to stop
+at one point, and SIGKILLs it there:
+
+| Kill point | Expected and observed |
+| --- | --- |
+| After the lease insert, before the owner insert | No lease row, no owner row; nothing blocking; `recover` finds nothing |
+| After both inserts, before commit | Same |
+| After the next lease is taken in-process | That lease has its owner; the store admitted it at once |
+| Control: just after commit | Lease `active` with its owner row; `recover` marks it `unverified`, owner `absent` |
+
+Local runs as an ordinary user (umask 022): 8 of 8 in the file; the new case 15
+of 15 in a row. A scratch check (not committed) saw SQLite's rollback journal on
+disk after each in-transaction kill (12,824 and 21,032 bytes), so the next
+reader's rollback is what the case exercises. Mutation check (scratch copy, not
+committed): committing between the two inserts makes the case fail with leases
+whose owner row is missing. CI pins its marker and `Ran 8 tests`; hosted CI
+result in the room entry for this landing.
+
+What it does not prove: power loss or a disk that reorders writes (SIGKILL
+leaves the OS page cache intact), stores enrolled before owner identity
+(unrecoverable by design), or anything about `finish()` and `recover()`'s own
+transactions. Test, CI pin and labels only; no runtime code changed.

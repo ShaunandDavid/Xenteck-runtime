@@ -150,7 +150,7 @@ recovered lease.
 
 | Path | Status |
 | --- | --- |
-| Owner identity written in the same transaction as each lease (new stores) | Implemented (atomic by construction; no crash-between-inserts test) |
+| Owner identity written in the same transaction as each lease (new stores) | Fixture-tested with a real SIGKILL inside `begin()`'s transaction, between the two inserts and after both before commit: neither row stays, and the next lease is taken at once; control: killed just after commit, the lease keeps its owner and `recover` marks it unverified (2026-12-16; hosted CI in the room entry for this landing) |
 | `recover` refuses on pre-identity stores, foreign procfs and any doubt; with no hold it leaves a live owner `active` | Implemented, fixture-tested (real live runner) |
 | Killed bare lease holder: blocking across reopen, recovered, signed reconcile + clear | Fixture-tested with a real SIGKILL and the real control CLI (WSL2 Linux and hosted CI) |
 | Killed `Engine.run` worker mid-tool: worker and tool leases each need reconcile; tool not replayed | Integration-tested (WSL2 Linux and hosted CI) |
@@ -158,8 +158,10 @@ recovered lease.
 
 Hosted CI evidence for the three rows above: CI's governance step runs
 `tests/test_governance_recovery.py` and requires its markers, `Ran 7 tests`
-and `OK`; push 49631682471 on d8c07a7 (2026-12-15) passed all five jobs, and
-its test job ran all seven cases, none skipped.
+(now `Ran 8 tests`, see below) and `OK`; push 49631682471 on d8c07a7
+(2026-12-15) passed all five jobs, and its test job ran all seven cases then
+in the file, none skipped. The eighth case (2026-12-16) is the
+crash-inside-the-transaction row above; its marker is pinned in the same step.
 | Stores enrolled before this change | Unrecoverable by design; no automatic migration |
 | Hung-but-alive owner, termination of an owner's children | Missing (no pidfd termination in this build) |
 | Cross-host or containerized owners in another PID namespace | Refused; unverified by design |
