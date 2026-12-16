@@ -2402,7 +2402,7 @@ Ruling: decision `runtime_hold_changes_ruling_20261216`, "Wait, don't fail".
 | Started call with no lease record, hold enrolled: still FAILED, no wait record | Fixture-tested (`tests/test_governance.py`) |
 | Known-outcome lease with a lost result: still FAILED, no wait record | Fixture-tested (`tests/test_governance.py`) |
 | Queue: the job waits for the operator and is not claimed again, also not after the review; the operator's resume completes the task; the next claim settles the job `DONE` | Fixture-tested (`tests/test_governance.py`) |
-| Two runner processes killed mid-call with no hold, real peers: a resume before recovery waits (`active`) and starts no peer; after `recover` and the second call's review, the first still waits (one record, `unverified`) while the second completes with `unknown`; after its own review the first completes with `unknown`; each peer saw one call (`tests/test_lost_worker_fail_closed_real.py`, rewritten 2026-12-16) | Integration-tested (Linux, local as an ordinary user; hosted CI: not yet run when this was written) |
+| Two runner processes killed mid-call with no hold, real peers: a resume before recovery waits (`active`) and starts no peer; after `recover` and the second call's review, the first still waits (one record, `unverified`) while the second completes with `unknown`; after its own review the first completes with `unknown`; each peer saw one call (`tests/test_lost_worker_fail_closed_real.py`, rewritten 2026-12-16) | Integration-tested (Linux, local as an ordinary user; hosted CI: push 49800732878 and pull_request 49800750949 on 72b43ec, all five jobs green in each) |
 
 ## Startup recovery (2026-12-16)
 

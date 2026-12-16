@@ -2640,7 +2640,9 @@ no Docker inside the distro so Docker cases skip):
   `_released` mean the check before this change.
 - Docs: GOVERNANCE_HOLD.md (new section and table), SECURITY.md, DECISIONS.md
   (with the ruling's words), TEST_MATRIX.md, QUEUE.md. CI: the governance
-  step pins the new pass lines. Hosted CI: not yet run when this was written.
+  step pins the new pass lines. Hosted CI: push 49800732878 and pull_request 49800750949 on 72b43ec, all five jobs green in each (landed 2026-12-16
+  13:13Z); before the rebase onto 8161cd7, push 49796218947 and pull_request
+  49796659872 on 08ec443 were also all five green.
 
 ## Startup recovery in governed processes (2026-12-16, Opus 5.5 hourly run)
 
