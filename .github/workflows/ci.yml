@@ -58,6 +58,11 @@ jobs:
           grep -Eq '^Ran 6 tests' "$scratch/batch-review.log"
           grep -Fqx 'OK' "$scratch/batch-review.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_batch_review_resume_real.py -v 2>&1 | tee "$scratch/batch-review-resume.log"
+          grep -Fqx "A hold committed by the control CLI stopped two runner processes mid-call to real peers; one signed envelope naming both calls' leases was accepted after a list naming one of them and a lease the store never issued was refused and changed nothing; after signed clearance fresh runners completed both tasks, the model was told each outcome is unknown, and neither call ran again" "$scratch/batch-review-resume.log"
+          grep -Eq '^Ran 1 test' "$scratch/batch-review-resume.log"
+          grep -Fqx 'OK' "$scratch/batch-review-resume.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_no_hold_review_real.py -v 2>&1 | tee "$scratch/no-hold-review.log"
           grep -Fqx "A real runner's tool call to a real peer was interrupted by the engine's timeout with no hold in effect; its lease stayed unverified until a signed human review through the control CLI, which refused the governance key, an unknown lease and a clear with no hold" "$scratch/no-hold-review.log"
           grep -Fqx '64 real peer calls cancelled by their caller exhausted governed capacity with no hold in effect: a fresh call was refused before its peer started. One signed human review let the next call through; a review of that call while it ran was refused; signed reviews of the rest restored capacity with generation 0 and no notification' "$scratch/no-hold-review.log"

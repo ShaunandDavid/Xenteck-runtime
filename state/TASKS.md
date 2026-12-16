@@ -2679,3 +2679,12 @@ no Docker inside the distro so Docker cases skip):
   Item 2 (wait, don't fail) landed as 72b43ec while this was built; this
   branch was rebased onto it. No signer tool exists in the repo: an
   independent signer builds the envelope, as before.
+- Added after the first push: `tests/test_batch_review_resume_real.py`
+  (1 test) gives the two-task case real processes: two runner processes
+  stopped mid-call to real peers by a hold through the control CLI, refused
+  lists change nothing, one human envelope reviews both leases, and after
+  clearance fresh runners complete both tasks with `unknown`; each peer saw
+  one call. Local 8 of 8 as an ordinary user; reviewing only the first lease
+  of a list, and applying part of a list, each fail it. It reuses the peer
+  and runner of `tests/test_hold_midcall_resume_real.py` by import. CI block
+  right after the batch review block.
