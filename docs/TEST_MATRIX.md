@@ -2385,6 +2385,7 @@ Found while building it:
 | Unreviewed lease fails closed; another lease's review releases only its own call | Fixture-tested |
 | The same with two runner processes killed mid-call with no hold, real peers, `recover` and review through the control CLI, and each resume in a fresh runner (`tests/test_lost_worker_fail_closed_real.py`, 1 test, added 2026-12-16) | Integration-tested (Linux, local as an ordinary user, 7 of 7 runs; hosted CI: push 49764676123 and pull_request 49764706771 on 0e9eaf4, all five jobs green in each) |
 | Known-outcome lease with a lost result is not released | Fixture-tested |
+| The same with a runner process killed by SIGKILL (its own hook) right after its call to a real stdio peer returned and the tool lease settled `finished`, before the result reached the ledger; no hold; a signed review of the settled lease refused, a fresh runner fails the task closed and starts no peer; `recover` and review of the worker lease leave nothing blocking (`tests/test_lost_result_not_released_real.py`, added 2026-12-16, not one of the 16 counted below) | Integration-tested (real runner, peer and control CLI processes; local as an ordinary user, 11 of 11 runs; hosted CI: not yet run when this was written) |
 | Killed broker mid-tool: ledger names the reviewed lease; resume completes, not replayed | Integration-tested (real processes) |
 | Terminal activity shows "Outcome unknown: reviewed by a person" and hides the lease record | Fixture-tested |
 | Scoreboard: 7 of 16 PASS (row 14 joins 1, 3, 4, 5, 6, 7) | Fixture-tested |
