@@ -62,6 +62,39 @@ class Units(unittest.TestCase):
         self.assertNotIn("Room:", seat_brief.brief(["file.read"], None))
 
 
+class SolidRoomLine(unittest.TestCase):
+    """The solid room (--seat-room) states its own room line; building the runtime contacts no room."""
+
+    def test_the_solid_room_names_itself_and_its_network_never_the_light_room(self):
+        from xenteck.cli import build_runtime
+        from xenteck.workspace import Workspace
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            keys = root / "keys"
+            keys.mkdir(mode=0o700)
+            (keys / "known-host").write_text("[127.0.0.1]:2222 ssh-ed25519 AAAA\n")
+            (keys / "client").write_text("not a key\n")
+            (keys / "client").chmod(0o600)
+            (root / "work").mkdir()
+            lines = {}
+            for network in ("open", "closed"):
+                settings = keys / f"room-{network}.json"
+                settings.write_text(json.dumps({"host": "127.0.0.1", "port": 2222, "user": "room",
+                                                "known_hosts": str(keys / "known-host"),
+                                                "identity": str(keys / "client"), "test_room": True,
+                                                "network": network}))
+                settings.chmod(0o600)
+                _, engine = build_runtime(root / f"{network}.sqlite", Workspace(root / "work"), seat_budget="open",
+                                          seat_room=str(settings))
+                lines[network] = engine.room
+        self.assertTrue(lines["open"].startswith("Room: solid. Your shell runs Bash on a separate Linux machine"))
+        self.assertIn("each command waits for the operator's approval", lines["open"])
+        self.assertIn("its network is closed", lines["closed"])
+        for line in lines.values():
+            self.assertNotIn("container", line)
+            self.assertNotEqual(line, seat_brief.LIGHT_ROOM)
+
+
 @unittest.skipUnless(sys.platform == "linux" and os.getuid() != 0,
                      "the seat runs only on Linux and its shell refuses to run as root")
 class SeatBrief(unittest.TestCase):

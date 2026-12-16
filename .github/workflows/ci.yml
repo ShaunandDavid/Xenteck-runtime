@@ -582,7 +582,7 @@ jobs:
           trap 'rm -rf "$scratch"' EXIT
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_seat_brief.py -v 2>&1 | tee "$scratch/seat-brief.log"
           grep -Fqx "Working brief: an open-seat task started with the seat's brief (its room, its tool families, how to work, when to stop and the untrusted-output sentence) inside the small-context budget; every other task kept the one sentence; a text-only first answer was asked once to use the tools, the seat then did the work, and a second text-only answer was taken as final." "$scratch/seat-brief.log"
-          grep -Eq '^Ran 9 tests' "$scratch/seat-brief.log"
+          grep -Eq '^Ran 10 tests' "$scratch/seat-brief.log"
           grep -Fqx 'OK' "$scratch/seat-brief.log"
       - name: Verify CI apt installs survive a failing apt source the step does not use
         run: |

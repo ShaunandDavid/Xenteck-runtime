@@ -64,6 +64,15 @@ class SolidShell:
         self.jobs = {}
         self.packages = None  # deps.install has no room version yet
 
+    @property
+    def brief_room(self):
+        """The room line of the open seat's working brief (seat_brief.room_line)."""
+        network = ("its network is closed" if self.scope == CLOSED_SCOPE else
+                   "its network is not stated closed, so each command waits for the operator's approval")
+        return ("Room: solid. Your shell runs Bash on a separate Linux machine as an ordinary account, in its "
+                f"workspace folder, which persists; {network}. A tool not available in the solid room refuses "
+                "every call.")
+
     def spec(self):
         return ToolSpec(NAME, "Run one Bash command on the solid room: a separate Linux machine where you work as "
                               "an ordinary account in its workspace folder, which is the working directory; "
