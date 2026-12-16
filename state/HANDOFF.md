@@ -1841,7 +1841,8 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   the test can check the process is gone. The pipe-closing case patches
   `_Pipe.call` to wait for the stand-in's marker before the first command;
   that only fixes the order, the code under test is unchanged.
-- `RowTenSilentFirstStart` points `XENTECK_SEAT_BROWSER` at a wrapper that
+- `SilentFirstStartOfRowTen` (named to sort after `Scoreboard`, so row 10
+  stays a CI job's first real browser start) points `XENTECK_SEAT_BROWSER` at a wrapper that
   sleeps on its first start and `exec`s the real browser after, and patches
   `STARTS` to (1, 30) so the test takes about 2 s.
 - Reading a CI log for row 10: the scoreboard's search request line
