@@ -2730,6 +2730,9 @@ no Docker inside the distro so Docker cases skip):
   hold with clearance after. Hosted CI: push 49805693365 and pull_request
   49805729343 on c4e3633 (before the rebase onto d71db9a), both all five jobs
   green; the real two-task test's push 49806343722 on 1df67dd, all five green.
+  Both files again in push 49811172024 and pull_request 49811185152 on faf2bfc
+  (rebased onto d71db9a), all five green; d71db9a's and then 3f23866's
+  landings each forced a rebase (-r3, -r4).
 - Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
   `PYTHONUNBUFFERED` unset: the file 8 of 8 runs plus the CI block replayed as
   written; test_governance, test_governance_recovery,
