@@ -3,18 +3,26 @@
 `tests/test_governance.py` proves this in-process: a hold committed while a tool runs stops the
 task, resuming while held is refused, a person reviews that call's own lease, the hold is cleared
 and the same task completes with the call recorded as `unknown`, run once. Here the task runs in a
-runner process (the real engine, enrolled only through `XENTECK_GOVERNANCE_CONFIG`) whose one tool
-asks a real stdio MCP peer process that receives `tools/call` and never answers. The hold, every
+runner process (the real engine, enrolled only through `XENTECK_GOVERNANCE_CONFIG`). The hold, every
 review and the clearance go through the separate control CLI; nothing is patched. Each resume runs
-in a fresh runner process.
+in a fresh runner process. Two tools, one case each:
 
-The peer is a few lines of standard-library JSON-RPC that logs every message with its PID the moment
-it arrives, and exits when its input closes.
+- a direct MCP peer: the tool asks a real stdio peer process that receives `tools/call` and never
+  answers. The peer is a few lines of standard-library JSON-RPC that logs every message with its PID
+  the moment it arrives, and exits when its input closes;
+- a native child: the tool starts a real child process that logs its start, sleeps, and would then
+  log a late write. Like the in-process case, the tool ends its child when it is cancelled.
 
-Pass line: a hold committed by the control CLI stopped a runner process mid-call to a real peer;
-resuming while held, and after clearance under a generation from before it, was refused and started
-no peer; after a signed human review of the call's own lease and signed clearance a fresh runner
-completed the task, the model was told the outcome is unknown, and the call never ran again.
+Pass lines:
+- a hold committed by the control CLI stopped a runner process mid-call to a real peer; resuming
+  while held, and after clearance under a generation from before it, was refused and started no
+  peer; after a signed human review of the call's own lease and signed clearance a fresh runner
+  completed the task, the model was told the outcome is unknown, and the call never ran again.
+- a hold committed by the control CLI stopped a runner process while its native child ran: the
+  child was ended and its later write never landed; resuming while held, and after clearance under
+  a generation from before it, was refused and started no child; after a signed human review of the
+  call's own lease and signed clearance a fresh runner completed the task, the model was told the
+  outcome is unknown, and the child never ran again.
 """
 from dataclasses import asdict
 import json
@@ -46,6 +54,7 @@ LINUX = sys.platform == "linux"
 BOUND = 120  # the tool's and the engine's own limits, in seconds
 PEER_BOUND = 30  # the peer client's own timeout: LocalPeer's maximum
 STOPPED = 15  # seconds from the committed hold to the runner's exit; only the hold can stop it this soon
+LATE = 8  # seconds the native child sleeps before its late write
 
 # A real stdio MCP peer. Argument: log. Every message is logged with the PID before any answer. It
 # never answers tools/call; it waits for its input to close and exits.
@@ -87,10 +96,29 @@ for line in sys.stdin:
         reply(msg, {})
 '''
 
+# A real native child. Arguments: log, seconds. It logs its start with its PID, sleeps, and then
+# logs a late write.
+CHILD = r'''
+import json, os, sys, time
+
+log, seconds = sys.argv[1], float(sys.argv[2])
+
+
+def note(*row):
+    with open(log, "a", encoding="utf-8") as stream:
+        stream.write(json.dumps([*row, os.getpid()]) + "\n")
+
+
+note("start")
+time.sleep(seconds)
+note("late")
+'''
+
 # A governed engine run of one task in its own process, enrolled only through
-# XENTECK_GOVERNANCE_CONFIG, under the generation given ("-" for none). Its one tool asks the peer.
-# The model asks for the tool on turn 0 and says "done" on turn 1, so a resume after the call goes
-# straight to turn 1. It prints the task's state, or the hold's refusal.
+# XENTECK_GOVERNANCE_CONFIG, under the generation given ("-" for none). Its one tool asks the peer
+# ("peer") or runs the native child ("child"); a cancelled child tool ends its child, then logs how
+# the child ended. The model asks for the tool on turn 0 and says "done" on turn 1, so a resume
+# after the call goes straight to turn 1. It prints the task's state, or the hold's refusal.
 RUNNER = r'''
 import asyncio, json, os, sys
 from xenteck.engine import Engine
@@ -100,17 +128,31 @@ from xenteck.mcp_local import LocalPeer
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import Broker, ToolSpec
 
-state, task, peer, log, generation, bound, peer_bound = sys.argv[1:8]
+state, task, kind, script, log, generation, bound, peer_bound, late = sys.argv[1:10]
 bound, peer_bound = int(bound), int(peer_bound)
 
 
 async def ask(term):
-    client = LocalPeer(sys.executable, (peer, log), frozenset({"lookup"}), timeout=peer_bound)
+    client = LocalPeer(sys.executable, (script, log), frozenset({"lookup"}), timeout=peer_bound)
     result = await client.call("lookup", {"term": term})
     return result.content[0].text
 
 
-tool = ToolSpec("fixture.peer", "Ask the fixture peer", {"term": 64}, "fixture:peer", "allow", ask, timeout=bound)
+async def child(term):
+    proc = await asyncio.create_subprocess_exec(sys.executable, script, log, late)
+    try:
+        await proc.wait()
+    finally:
+        if proc.returncode is None:
+            proc.terminate()
+            await asyncio.wait_for(proc.wait(), 3)
+        with open(log, "a", encoding="utf-8") as stream:
+            stream.write(json.dumps(["ended", proc.returncode, proc.pid]) + "\n")
+    return "done"
+
+
+handler = ask if kind == "peer" else child
+tool = ToolSpec("fixture." + kind, "Run the fixture", {"term": 64}, "fixture:work", "allow", handler, timeout=bound)
 calls = {0: (ModelEvent("tool", call=ToolCall(tool.name, {"term": "x"})), ModelEvent("done")),
          1: (ModelEvent("text", "done"), ModelEvent("done"))}
 engine = Engine(Ledger(state), ProviderRegistry({"fixture": ScriptedProvider(calls)}), Broker([tool]),
@@ -150,8 +192,6 @@ class HoldMidCallResumeReal(unittest.TestCase):
         self.config.touch(mode=0o600)
         self.config.write_text(json.dumps({"system": self.system, "store": str(self.gate.path),
                                            "governance_key": public[0].hex(), "human_key": public[1].hex()}))
-        self.peer = self.root / "peer.py"
-        self.peer.write_text(PEER)
         self.env = dict(os.environ, XENTECK_GOVERNANCE_CONFIG=str(self.config))
         self.runners = []
         self.addCleanup(self.stop_runners)
@@ -188,15 +228,14 @@ class HoldMidCallResumeReal(unittest.TestCase):
     def review(self, lease, key):
         return self.submit("reconcile", lease + ":" + "e" * 64, key)
 
-    @staticmethod
-    def log(path):
-        if not path.exists():
+    def log(self):
+        if not self.trace.exists():
             return []
-        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        return [json.loads(line) for line in self.trace.read_text(encoding="utf-8").splitlines()]
 
     def runner(self, generation="-"):
-        return [sys.executable, "-c", RUNNER, str(self.state), self.task, str(self.peer), str(self.peer_log),
-                str(generation), str(BOUND), str(PEER_BOUND)]
+        return [sys.executable, "-c", RUNNER, str(self.state), self.task, self.kind, str(self.script),
+                str(self.trace), str(generation), str(BOUND), str(PEER_BOUND), str(LATE)]
 
     def resume(self, generation="-"):
         """A fresh runner process; returns what it printed."""
@@ -208,22 +247,27 @@ class HoldMidCallResumeReal(unittest.TestCase):
     def assert_refused_and_nothing_started(self, generation, rows):
         self.assertEqual(self.resume(generation), {"held": HELD})
         self.assertEqual(Ledger(self.state).get(self.task)["state"], "RUNNING")
-        self.assertEqual(self.log(self.peer_log), rows)  # no peer process started, nothing reached one
+        self.assertEqual(self.log(), rows)  # no peer or child process started, nothing reached one
 
-    def test_hold_mid_call_then_signed_review_of_its_lease_resumes_the_task(self):
-        self.state, self.peer_log = self.root / "task.sqlite", self.root / "peer.jsonl"
-        self.task = Ledger(self.state).create("ask the peer once", scopes=("fixture:peer",))
+    def drill(self, kind, script, reached):
+        """Hold mid-call, review, clear, resume. Returns the log once the hold has stopped the call,
+        the call's own process id and when the call was seen under way."""
+        self.kind, self.script = kind, self.root / f"{kind}.py"
+        self.script.write_text(script)
+        self.state, self.trace = self.root / "task.sqlite", self.root / f"{kind}.jsonl"
+        self.task = Ledger(self.state).create("run the fixture once", scopes=("fixture:work",))
         self.assertEqual(self.status()["generation"], 0)
         first = subprocess.Popen(self.runner(), env=self.env, cwd=self.root, stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, text=True)
         self.runners.append(first)
         deadline = monotonic() + 30
-        while not any(row[0] == "tools/call" for row in self.log(self.peer_log)):
-            self.assertIsNone(first.poll(), "the runner ended before its call reached the peer")
-            self.assertLess(monotonic(), deadline, "the call never reached the peer")
+        while not any(row[0] == reached for row in self.log()):
+            self.assertIsNone(first.poll(), "the runner ended before its call was under way")
+            self.assertLess(monotonic(), deadline, "the call was never under way")
             sleep(0.05)
-        peer_pid = self.log(self.peer_log)[0][-1]
-        self.assertTrue(alive(peer_pid))
+        seen = monotonic()
+        pid = self.log()[0][-1]
+        self.assertTrue(alive(pid))
         self.assertEqual(sorted((lane, status) for _, lane, status in self.statuses()),
                          [("tool", "active"), ("worker", "active")])
 
@@ -237,8 +281,8 @@ class HoldMidCallResumeReal(unittest.TestCase):
         self.assertEqual(json.loads(out.splitlines()[-1]), {"held": HELD})
         self.assertLess(stopped, STOPPED, "the runner was not stopped by the hold")
         deadline = monotonic() + 10
-        while alive(peer_pid):
-            self.assertLess(monotonic(), deadline, "the peer outlived the held call")
+        while alive(pid):
+            self.assertLess(monotonic(), deadline, "the call's process outlived the held call")
             sleep(0.05)
 
         # The ledger names the call's lease; it is the only lease left blocking, and it is unverified.
@@ -251,9 +295,9 @@ class HoldMidCallResumeReal(unittest.TestCase):
         held = self.status()
         self.assertEqual((held["cause"], held["generation"]), ("threshold_reached", 1))
         self.assertEqual(self.statuses(), [(named["lease"], "tool", "unverified")])
-        rows = self.log(self.peer_log)
+        rows = self.log()
         self.assertEqual([row[0] for row in rows].count("start"), 1)
-        self.assertEqual([row[0] for row in rows].count("tools/call"), 1)
+        self.assertEqual([row[0] for row in rows].count(reached), 1)
 
         # Held and unreviewed: resuming is refused before it reaches the call, and starts nothing.
         self.assert_refused_and_nothing_started("-", rows)
@@ -282,20 +326,37 @@ class HoldMidCallResumeReal(unittest.TestCase):
         events = Ledger(self.state).events(self.task)
         self.assertFalse(any(e["kind"] == "failure" for e in events))
         [result] = [e["payload"] for e in events if e["kind"] == "tool_result"]
-        self.assertEqual(result, {"name": "fixture.peer", "operation": named["operation"], "status": "unknown",
+        self.assertEqual(result, {"name": "fixture." + kind, "operation": named["operation"], "status": "unknown",
                                   "reason": UNKNOWN_OUTCOME})
         told = [json.loads(message["content"]) for turn in saved_turns(events) for message in turn
                 if message["role"] == "tool"]
-        self.assertEqual(told, [{"name": "fixture.peer", "status": "unknown", "reason": UNKNOWN_OUTCOME}])
+        self.assertEqual(told, [{"name": "fixture." + kind, "status": "unknown", "reason": UNKNOWN_OUTCOME}])
         self.assertEqual([e["kind"] for e in events].count("tool_started"), 1)
-        # The call never ran again: one peer process, one call, and no later message at all.
-        self.assertEqual(self.log(self.peer_log), rows)
         self.assertEqual(self.gate.settlement(WorkLease(named["generation"], named["lease"])), "human_reconciled")
         self.assertEqual(self.statuses(), [])
+        return rows, pid, seen
+
+    def test_hold_mid_call_then_signed_review_of_its_lease_resumes_the_task(self):
+        rows, _, _ = self.drill("peer", PEER, "tools/call")
+        # The call never ran again: one peer process, one call, and no later message at all.
+        self.assertEqual(self.log(), rows)
         print("A hold committed by the control CLI stopped a runner process mid-call to a real peer; resuming "
               "while held, and after clearance under a generation from before it, was refused and started no "
               "peer; after a signed human review of the call's own lease and signed clearance a fresh runner "
               "completed the task, the model was told the outcome is unknown, and the call never ran again")
+
+    def test_hold_mid_native_child_then_signed_review_of_its_lease_resumes_the_task(self):
+        rows, pid, seen = self.drill("child", CHILD, "start")
+        # The tool ended its child when the hold cancelled it: by a signal, before its late write.
+        self.assertEqual(rows, [["start", pid], ["ended", -15, pid]])
+        sleep(max(0, seen + LATE + 2 - monotonic()))
+        # The later write never landed, and the child never ran again.
+        self.assertEqual(self.log(), rows)
+        print("A hold committed by the control CLI stopped a runner process while its native child ran: the child "
+              "was ended and its later write never landed; resuming while held, and after clearance under a "
+              "generation from before it, was refused and started no child; after a signed human review of the "
+              "call's own lease and signed clearance a fresh runner completed the task, the model was told the "
+              "outcome is unknown, and the child never ran again")
 
 
 if __name__ == "__main__":
