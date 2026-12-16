@@ -2174,8 +2174,12 @@ no Docker inside the distro so Docker cases skip):
   signature per peer timeout and touch what the hold promises, so I did not.
 - CI: the governance step runs the new file after the recovery file and
   pins both pass lines, "Ran 2 tests" and OK; the seat-mcp block pins the
-  measured line and "Ran 12 tests". Hosted CI: not yet run when this was
-  written.
+  measured line and "Ran 12 tests". Hosted CI on 3ba5842 (rebased onto
+  4dcc1ba; the first push f7b232b is superseded): push 49751933349 and
+  pull_request 49753510494, all five jobs green in each; in the push run's test
+  job the new file ran 2 tests in its pinned step (29 s), the seat file 12,
+  and the full suite 1,337. Landed on `claude/runtime-build` by
+  fast-forward from 4dcc1ba.
 - Tests, CI pins, labels and notes only. No runtime code; nothing about
   what the hold promises changed.
 
