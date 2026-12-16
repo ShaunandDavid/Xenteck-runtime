@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from .agent_context import AgentIdentityFixture, PROFILE as AGENT_PROFILE
+from .acceptance import CHECK as ACCEPTANCE_CHECK, NOT_CHECKED, RESULT as ACCEPTANCE_RESULT
 from .engine import Engine, awaiting_review, exclusively
 from .ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
 from .models import (
@@ -181,8 +182,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         wall_seconds = OPEN_SEAT_WALL_SECONDS if seat_budget == "open" else 30
 
     async def verify(row, events):
-        # General-output acceptance is only nonempty text, not a coding correctness claim.
-        return row["profile"] != "fixture" or await verify_demo(row, events)
+        # General output is accepted on nonempty text, which checks nothing: the record says
+        # "not checked" unless the task carries the operator's own acceptance check.
+        return await verify_demo(row, events) if row["profile"] == "fixture" else NOT_CHECKED
 
     specs = workspace.specs() if workspace else []
     if workspace is not None:
@@ -392,6 +394,10 @@ def status(ledger, task_id):
                                   if event["kind"] == "failure"), "")
     if row["state"] == "COMPLETE":
         result["answer"] = next(event["payload"]["content"] for event in reversed(events) if event["kind"] == "assistant")
+    if any(event["kind"] == ACCEPTANCE_CHECK for event in events):
+        # Only a task that carries the operator's check reports how it went.
+        result["acceptance"] = next((event["payload"]["result"] for event in reversed(events)
+                                     if event["kind"] == ACCEPTANCE_RESULT), "not yet run")
     return result
 
 
@@ -602,6 +608,13 @@ def main(argv=None):
     start.add_argument("--agent-manifest", metavar="ABS_FILE", help="Use one reviewed private tool-free identity")
     start.add_argument("--agent-sha256", help="Exact review fingerprint from 'xenteck agent-profile'")
     start.add_argument("--queue-only", action="store_true")
+    start.add_argument("--check-command", metavar="COMMAND",
+                       help="Acceptance check: a command that must exit 0 in the seat's shell when the seat "
+                            "says it is done (needs --shell-image or a solid room)")
+    start.add_argument("--check-file", metavar="PATH", action="append", default=[],
+                       help="Acceptance check: a workspace file that must exist and be readable (repeatable)")
+    start.add_argument("--check-text", metavar=("PATH", "TEXT"), nargs=2, action="append", default=[],
+                       help="Acceptance check: a workspace file that must hold exactly this text (repeatable)")
     start.add_argument("--max-turns", type=int,
                        help="Model round trips allowed, 1 to 10000 (default 8, or 1000 on an open seat)")
     for cmd in ("resume", "status", "events", "cancel", "checkpoints"):
@@ -820,13 +833,25 @@ def main(argv=None):
                     raise ValueError("project guidance changed; preview and review it again")
             profile = (AGENT_PROFILE if identity is not None else SKILL_PROFILE if skill is not None else
                        "local" if args.local_model else "fixture")
+            check = None
+            if args.check_command is not None or args.check_file or args.check_text:
+                if args.check_command is not None and "shell.run" not in engine.broker.specs:
+                    raise ValueError("--check-command needs the seat's shell (--shell-image or a solid room)")
+                if (args.check_file or args.check_text) and "file.read" not in engine.broker.specs:
+                    raise ValueError("--check-file and --check-text need a workspace")
+                check = {}
+                if args.check_command is not None:
+                    check["command"] = args.check_command
+                if args.check_file or args.check_text:
+                    check["files"] = ([{"path": path} for path in args.check_file]
+                                      + [{"path": path, "text": text} for path, text in args.check_text])
             with admission() as generation:
                 from .ledger import DEFAULT_TURNS, OPEN_SEAT_TURNS
                 turns = args.max_turns or (OPEN_SEAT_TURNS if args.open_seat else DEFAULT_TURNS)
                 task_id = ledger.create(args.prompt, profile=profile, max_turns=turns,
                                         scopes=() if (skill is not None or identity is not None) else scopes,
                                         workspace=engine.workspace, guidance=guidance, skill_reference=skill,
-                                        agent_identity=identity)
+                                        agent_identity=identity, check=check)
             if not args.queue_only:
                 asyncio.run(engine.run(task_id, generation=generation))
             result = status(ledger, task_id)

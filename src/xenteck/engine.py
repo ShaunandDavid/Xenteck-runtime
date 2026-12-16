@@ -15,10 +15,10 @@ from .governed_surface import Fence, connector_scope
 from .governance import GovernanceHeld, WorkLease, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
 from .models import ProviderLimit, ScriptedProvider, ToolCall, checked_event
-from .policy import OPEN_SEAT, operation_hash
+from .policy import OPEN_SEAT, ToolSpec, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
-from . import seat_review, seat_summary
+from . import acceptance, seat_review, seat_summary
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
 from .skill_context import (
@@ -60,8 +60,9 @@ _REVIEWABLE = frozenset({"active", "stop_requested", "unverified"})
 
 
 def awaiting_review(row, events):
-    """The waiting record of a task whose started call waits for its lease's signed review, else None."""
-    if row["state"] != "RUNNING":
+    """The waiting record of a task whose started call, or acceptance check, waits for its lease's
+    signed review, else None."""
+    if row["state"] not in {"RUNNING", "VERIFYING"}:
         return None
     waiting = None
     for event in events:
@@ -70,6 +71,8 @@ def awaiting_review(row, events):
         elif (event["kind"] == "tool_result" and waiting is not None
               and event["payload"].get("operation") == waiting.get("operation")):
             waiting = None
+        elif event["kind"] in {acceptance.STARTED, acceptance.RESULT}:
+            waiting = None  # a new check began after the review, or the check ended
     return waiting
 
 
@@ -222,6 +225,69 @@ class Engine:
                 status = self.governance.finish(effect, effect=True, outcome_known=known)
                 if known and status == "unverified":
                     raise GovernanceHeld("tool crossed the hold boundary")
+
+    async def _accept(self, task_id, row, events, check, verdict, lease):
+        """Run the operator's acceptance check through the seat's own tools, under a tool lease.
+
+        A check that was started and never recorded a result was interrupted (a hold, a lost
+        runner): while its lease can still be reviewed the task waits, unchanged; after a person
+        signed the review of that lease the check runs again from the start; otherwise it fails
+        closed, exactly like an interrupted tool call.
+        """
+        started = [e["payload"] for e in events if e["kind"] == acceptance.STARTED]
+        if started:
+            record = started[-1]
+            settled = self._review_status(record)
+            if settled in _REVIEWABLE:
+                if not any(e["kind"] == AWAITING_REVIEW and e["payload"].get("lease") == record["lease"]
+                           for e in events):
+                    row = self._change(row, records=[(AWAITING_REVIEW, {
+                        "name": acceptance.NAME, "operation": record["operation"], "lease": record["lease"],
+                        "generation": record["generation"], "status": settled})])
+                return row
+            if settled != "human_reconciled":
+                return self._fail(row, "unresolved acceptance check; manual reconciliation required")
+        operation = f"acceptance-{len(started) + 1}"
+        effect = self.governance.begin("tool", generation=lease.generation) if lease is not None else None
+        named = {"operation": operation}
+        if effect is not None:
+            named |= {"lease": effect.lease, "generation": effect.generation}
+        try:
+            row = self._change(row, records=[(acceptance.STARTED, named)])
+        except BaseException:
+            if effect is not None:
+                try:
+                    self.governance.finish(effect)  # nothing started: a known outcome
+                except GovernanceHeld:
+                    pass
+            raise
+        specs = self.broker.specs
+        shell = specs.get("shell.run")
+        seconds = (shell.timeout if shell is not None and "command" in check else 0) + 10 * len(check.get("files", ())) + 30
+
+        async def run_check():
+            return await acceptance.run(check, specs)
+
+        try:
+            result = await self._handle(task_id, ToolCall(acceptance.NAME, {}),
+                                        ToolSpec(acceptance.NAME, "The operator's acceptance check", {},
+                                                 "acceptance:check", "allow", run_check, timeout=seconds),
+                                        lease, effect)
+        except (GovernanceHeld, TaskCancelled):
+            raise
+        except TimeoutError:
+            result = {"result": "failed", "by": [part for part in ("command", "files") if part in check],
+                      "reason": "the check timed out"}
+        if self.ledger.get(task_id)["state"] == "CANCELLED":
+            return self.ledger.get(task_id)
+        result = {"operation": operation} | result
+        if verdict is not acceptance.NOT_CHECKED and result["result"] == "passed":
+            result["by"] = ["verifier", *result["by"]]
+        if result["result"] == "passed":
+            return self._change(row, target="COMPLETE", records=[(acceptance.RESULT, result), ("verified", {})])
+        # One change: the record never holds a result without the failure it causes.
+        return self._change(row, target="FAILED", records=[(acceptance.RESULT, result),
+                                                           ("failure", {"code": acceptance.FAILED})])
 
     def _change(self, row, *, target=None, records=(), **kwargs):
         notices=self.extensions.records(target) if self.extensions and target is not None else []
@@ -440,15 +506,26 @@ class Engine:
             if state == "VERIFYING":
                 try:
                     answer = next(e["payload"]["content"] for e in reversed(events) if e["kind"] == "assistant")
-                    passed = bool(answer.strip()) and (self.verifier is None or await self._cancellable(
-                        task_id, lambda: self.verifier(row, events), lease))
+                    # A verifier returns True when it checked the work and it passed, False when it
+                    # failed, acceptance.NOT_CHECKED when it accepts without checking anything.
+                    verdict = (False if not answer.strip() else acceptance.NOT_CHECKED if self.verifier is None
+                               else await self._cancellable(task_id, lambda: self.verifier(row, events), lease))
                 except (GovernanceHeld, TaskCancelled):
                     raise
                 except Exception:
-                    passed = False
+                    verdict = False
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
-                return self._change(row, target="COMPLETE", records=[("verified", {})]) if passed else self._fail(row, "verification failed")
+                if verdict is not acceptance.NOT_CHECKED and not verdict:
+                    return self._fail(row, "verification failed")
+                check = acceptance.of(events)
+                if check is not None:
+                    return await self._accept(task_id, row, events, check, verdict, lease)
+                if verdict is acceptance.NOT_CHECKED:
+                    # Completes on its answer, as before, but the record never claims it was checked.
+                    return self._change(row, target="COMPLETE", records=[(acceptance.RESULT, {"result": "not_checked"})])
+                return self._change(row, target="COMPLETE", records=[
+                    (acceptance.RESULT, {"result": "passed", "by": ["verifier"]}), ("verified", {})])
 
             # Calls from one turn run strictly in order, so every result,
             # denial or start belongs to the oldest unresolved call.
