@@ -2123,3 +2123,58 @@ no Docker inside the distro so Docker cases skip):
   49742432637, pull_request 49742467971) but could not land after 2ebe2c1.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
+
+## Settling interrupted work with no hold, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "Interrupted tool with no hold settled
+  by signed reconcile; governance key and unknown lease refused" and "64
+  unverified leases exhaust capacity; signed reconciles restore it; `clear`
+  refused with no hold" Fixture-tested: an in-process handler that never
+  returns, and 64 leases opened and finished by calling the coordinator
+  directly. `tests/test_no_hold_review_real.py` adds real-process versions.
+  No hold is ever in effect; every review goes through the separate control
+  CLI; the peers are a few lines of standard-library JSON-RPC so 64 can run
+  at once on a small runner, each logging every message with its PID.
+  - Engine timeout: a separate runner process runs the real engine,
+    enrolled only through `XENTECK_GOVERNANCE_CONFIG`; its one tool asks a
+    real peer that receives `tools/call` and never answers; the engine's
+    1.5 s tool timeout interrupts it. The peer process is gone; one `tool`
+    lease is `unverified`. The governance key's reconcile, a reconcile of an
+    unknown lease and a `clear` are refused; the human key's reconcile is
+    accepted at generation 0; nothing blocks; no notification; the peer saw
+    no new process or call.
+  - Capacity: one runner process starts 64 governed `LocalPeer` calls to 64
+    real peers, waits until all 64 have logged `tools/call`, and cancels
+    them. 64 `connector` leases `unverified`, every peer process gone. A
+    fresh runner is refused with "governed work capacity exhausted" before
+    its peer starts. The same three refusals. One human reconcile frees one
+    place; the next runner's call starts, a reconcile of its running lease
+    is refused, and it finishes with the peer's answer. 63 more human
+    reconciles leave nothing blocking, generation 0, no notification.
+- Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
+  7 of 7 runs of the file (about 27 s each); the two CI blocks I changed
+  replayed as written. Four scratch mutations, all reverted, each fail the
+  case they target: a cancelled connector call settled as known
+  (`governed_surface.run`), the engine's own tool timeout treated as the
+  handler's failure (`engine._handle`), the 64-lease limit lifted, and
+  reconcile accepted for a running lease (`governance.submit`).
+- MEASURED GAP, NOT CHANGED (decision for Grandpa): a peer call that reached
+  the peer and outlived the peer's OWN timeout is not treated as
+  interrupted. `LocalPeer.call`'s `asyncio.timeout` raises inside the
+  governed operation, so `governed_surface.run` counts it as raised by
+  itself; a direct call settles its `connector` lease as finished (scratch
+  run). In the seat, `seat_mcp` turns that `TimeoutError` into
+  `SeatMcpError` (the tool timeout is the peer's plus a 5 s margin, so the
+  peer's always fires first) and the engine settles the tool lease as the
+  handler's own failure: the task completes and nothing waits for review.
+  `docs/GOVERNANCE_HOLD.md` says a timeout is unknown and stays
+  `unverified`. A new case in `tests/test_seat_mcp.py` pins today's
+  behaviour with a real peer process so the gap stays visible; it must
+  change with the code if the rule is enforced. Enforcing it would add one
+  signature per peer timeout and touch what the hold promises, so I did not.
+- CI: the governance step runs the new file after the recovery file and
+  pins both pass lines, "Ran 2 tests" and OK; the seat-mcp block pins the
+  measured line and "Ran 12 tests". Hosted CI: not yet run when this was
+  written.
+- Tests, CI pins, labels and notes only. No runtime code; nothing about
+  what the hold promises changed.
