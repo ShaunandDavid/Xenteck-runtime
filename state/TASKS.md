@@ -2438,3 +2438,56 @@ no Docker inside the distro so Docker cases skip):
   labels, so no "not yet run" pointer is left for either.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
+
+## Terminal failures that end by themselves, with a real Docker daemon (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md`'s "Connector failure after contact leaves no
+  blocking lease; terminal failure still does" kept its terminal half
+  fixture-tested (an in-process coroutine that raises).
+  `tests/test_terminal_failure_real_docker.py` (3 tests) adds a real version
+  with no hold. Each terminal action is the real operator command in its own
+  process, enrolled only through `XENTECK_GOVERNANCE_CONFIG`; each failure is
+  the container's own; the test's own Docker client checks the daemon.
+  - `python -m xenteck.project_tests --stream --receipt-dir ...` runs a project
+    test that ends its interpreter with status 3. The runner refuses the
+    status ("container did not return an expected test exit status"), removes
+    the container its receipt names and confirms it gone at the same endpoint;
+    the terminal lease settles `finished`; nothing blocks, generation 0, no
+    notification. Control first: a passing test exits 0 the same way.
+  - `bash-job run --stream` runs a script that prints past its 32,768-byte
+    output limit and then sleeps 50 s. The run fails within seconds; the
+    container the test's client saw running is gone; the lease settles
+    `finished`.
+  - The project test failure again, with the runtime's docker a wrapper that
+    refuses only `rm`: "could not verify container removal: <name>", the
+    exited container (status 3) stays listed, the terminal lease is
+    `unverified` and blocking with no hold. The operator removes the container
+    (settles nothing by itself); `clear`, the governance key's review and an
+    unknown lease's review are refused; the human key's review of that lease
+    settles it (`human_reconciled`); the next run settles by itself.
+- Correction to the 09:06Z run's scoping note in the room: a Bash script's own
+  exit status is never a failure. `bash-job` passes `allowed_exits=range(256)`;
+  every exit code is a known outcome. The output limit is the Bash failure used
+  here.
+- Local evidence: this cloud box, Docker 29.10.1, Python 3.12.3, ordinary user
+  in the docker group, umask 022, `PYTHONUNBUFFERED` unset: 10 of 10 runs (about
+  12 s each; the last one the CI step replayed as written). Without
+  `XENTECK_GOVERNED_BASH_DOCKER=1` all 3 skip, so the test job's full suite
+  only counts them as skipped. Scratch mutations, each reverted:
+  `governed_surface.run` counting a self-ended terminal failure as known
+  (unconfirmed case fails: lease `finished`), `project_tests` never calling
+  `local_cleanup_confirmed` (project test case fails: `unverified`),
+  `docker_batch` never calling it (Bash case fails: `unverified`), and
+  `ProjectTests.cleanup` skipping its readback (unconfirmed case fails). Removing
+  only `docker_batch`'s by-name readback changes nothing: its by-id readback
+  still runs, and the real removal succeeds anyway.
+- Not covered: the Bash batch path's unconfirmed half (its docker is fixed at
+  `/usr/bin/docker`); a real removal failure (daemon error, lost socket), since
+  the refusal comes from the wrapper.
+- CI: a new sandbox-job step right after the seat shell hold step runs the file
+  with `XENTECK_GOVERNED_BASH_DOCKER=1` and pins its three pass lines, "Ran 3
+  tests" and OK. The project tests use the pinned Bash image
+  (`bash_job.IMAGE`), which the sandbox job already pulls. Hosted CI: not yet
+  run when this was written.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what the
+  hold promises changed.
