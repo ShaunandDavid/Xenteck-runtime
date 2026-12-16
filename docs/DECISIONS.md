@@ -1669,6 +1669,18 @@ Same direction as the open seat. Three changes, each with the default path uncha
   still sign"): a live owner is not a crashed runner, so startup recovery
   leaves its leases alone and the task waits; once the owner is gone the
   next startup marks them, and one signature ("Batch review") reviews both.
+- **A resume while the runner still works the call, shown with real
+  processes (2026-12-16, Opus 5.5 hourly run; test only, no change to the
+  scope of this ruling or of "Auto-recover").** The ruling's words are "A
+  task resumed before you sign waits for your review instead of failing for
+  good." A task whose runner is still alive mid-call has nothing to sign
+  yet: `tests/test_live_runner_busy_real.py` shows a governed CLI resume
+  refused as busy by the task's worker lock before it reads the call, with
+  no wait recorded, no lease issued and no peer started; startup recovery
+  leaves the live runner's leases alone ("It releases nothing; you still
+  sign", from "Auto-recover"), a signed review of the running lease is
+  refused, and the runner finishes the call with its real result. The wait
+  applies only once the runner that started the call has ended.
 - **Rejected.** A new task state for the wait (more transitions for every
   surface to learn, and the ruling asked for the task unchanged); recording
   the wait on every resume (a busy queue or operator would fill the ledger);

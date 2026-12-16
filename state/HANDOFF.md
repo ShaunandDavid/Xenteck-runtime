@@ -1866,3 +1866,23 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - Reading a CI log for row 10: the scoreboard's search request line
   (`q=xenteck+seat+notes`) marks the start of row 10's browser; the next
   INFO line (row 15's `POST http://localhost/tasks`) comes after row 10 ends.
+
+## The live-runner busy test and pausing a runner safely (2026-12-16, Opus 5.5 hourly run, 17:06Z)
+
+- `tests/test_live_runner_busy_real.py` has its own PEER (answers
+  `tools/call` only once a gate file exists; exits if its runner dies) and
+  RUNNER; it does not import `test_auto_recover_real`, whose peer never
+  answers.
+- `holds_lock(pid, path)` reads `/proc/locks` and matches the pid and the
+  file's inode only (not the device field). Lines with `->` are waiters and
+  are skipped. The runner
+  also holds POSIX locks on the ledger (WAL keeps a shared lock on the
+  database and locks on `-shm`), on other inodes, so they do not count.
+- `pause_outside(process, store)` is the way to pause a live runner in any
+  real test that writes the hold store while the runner lives. A plain
+  SIGSTOP is not enough: see "A runner stopped inside its own hold-store
+  read keeps every commit out" in state/TASKS.md. The batch running-lease
+  test imports it from this file.
+- To see the race: loop SIGSTOP / check `holds_lock` / SIGCONT until it
+  holds, then run a governed `resume`: it ends "governance store is
+  unavailable; execution fenced" after the 5 s busy-store window.

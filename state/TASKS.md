@@ -3075,3 +3075,64 @@ no Docker inside the distro so Docker cases skip):
   command can fence a live runner on a slow disk" (a fourth test hit
   today). Nothing here touches the hold; not changed. This commit gets new
   runs.
+
+## A resume while the runner still works the call, with real processes (2026-12-16, Opus 5.5 hourly run, 17:06Z)
+
+- Fallback item (plan v6 items 1-5 done or claimed, item 6 waiting on
+  Grandpa): prepared by the 14:06Z run as `opus/live-runner-busy-real-prep`
+  (a2d9a85, draft PR #64) and finished here. Real-process companion of
+  GOVERNANCE_HOLD.md's fixture row "A tool lease left `active` with an owner
+  that is still alive": the landed real row covers an owner whose run had
+  ended; this one covers an owner still running the task. Test, CI pin and
+  notes only: no runtime code, nothing about what the hold promises.
+- Integration-tested locally (`tests/test_live_runner_busy_real.py`, 1 test,
+  Linux, ordinary user, umask 022, `PYTHONUNBUFFERED` unset, Python 3.12.3,
+  6 of 6 runs of the final version, the last the CI block replayed as
+  written): a runner process alive mid-call to a real stdio peer holds the
+  task's worker lock, its worker and tool leases `active`. Two governed CLI
+  `resume` processes report that startup recovery refused both leases
+  ("owner process is still running") and are refused as busy ("task has a
+  running worker", exit 2) before they read the call: no ledger event, no
+  lease issued, no peer started. The human review of the running lease is
+  refused. The runner then completes with the peer's real result: no wait
+  record, no failure, both leases `finished`, nothing blocking, one call.
+- Scratch mutations, each reverted, each failing it (measured on the final
+  version): the worker lock not taken (the resume ran and exited 0); the
+  live owner counted as absent (startup recovery marked the leases
+  `unverified`); a review accepted for an `active` lease.
+- Docs: one row each in GOVERNANCE_HOLD.md and TEST_MATRIX.md right after the
+  live-owner real rows; a bullet under the "Wait, don't fail" entry in
+  DECISIONS.md. CI: the governance step runs the file right after the
+  startup-recovery-busy block and pins its pass line, "Ran 1 test" and OK.
+- Hosted CI: not yet run when this was written.
+
+## A runner stopped inside its own hold-store read keeps every commit out (2026-12-16, Opus 5.5 hourly run, 17:06Z)
+
+- Found while finishing the test above: the SIGSTOP pause that the batch
+  running-lease test (landed fc03036) and the prepared live-runner test used
+  could land while the runner held a shared lock on the hold store. A live
+  runner reads the store every 50 ms (`HoldCoordinator.admit` in a deferred
+  read transaction). Stopped inside that read, it keeps the lock for as long
+  as it stays stopped, and no other process can commit a write transaction
+  on the store (rollback journal), not even `BEGIN IMMEDIATE; COMMIT` with no
+  change: checked directly on SQLite 3.45.1 (the runtime's) and 3.53.1.
+- Reproduced with the real test: a variant that stops the runner until
+  `/proc/locks` shows it holding a POSIX lock on the store's inode, then runs
+  the same resume, failed 3 of 3 ("governance store is unavailable;
+  execution fenced" instead of "task has a running worker"), after 2,617 to
+  4,759 stops each. In 20,000 rapid plain stops of a real mid-call runner,
+  1,522 landed holding a lock; one caught that way (after 10,104 stops) made
+  a commit from another connection fail.
+- Test fix (no runtime change): `pause_outside` in
+  `tests/test_live_runner_busy_real.py` stops the runner, and if
+  `/proc/locks` shows it holding a lock on the store, continues it and stops
+  it again. 0 of 20,000 stops held a lock; 200 of 200 commits from another
+  connection went through while it was stopped. The batch running-lease
+  test now imports it (its live runner B was exposed the same way: the
+  control CLI's `recover` commits real writes while B is stopped); 6 of 6
+  runs locally, the last its CI block replayed.
+- Not changed: the store's journal mode and 0.25 s lock wait (same note as
+  "A control command can fence a live runner on a slow disk" above: a
+  hold-store change for Shaun or the attended chat). Outside tests nothing
+  stops a runner with SIGSTOP, but a runner descheduled for long inside its
+  read has the same effect for that long.
