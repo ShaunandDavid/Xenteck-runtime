@@ -2249,7 +2249,9 @@ reported "the fix works". The runtime accepted it because open-seat
 completion only needs nonempty text; the final answer also carried the
 model's reasoning text. `xenteck rewind TASK` then restored the start
 checkpoint exactly (1 file written, 3 unchanged). Lesson taken: post-edit
-parse checks (below); a deterministic acceptance gate is still open.
+parse checks (below); a deterministic acceptance gate was still open then. It
+exists since 2026-12-16 (plan v7 B2): the operator's acceptance check, below
+("The acceptance check").
 
 A second run the same day, with post-edit checks on, called `file.find`
 twice, then `file.read`, then spent its whole 1,200 s third call reasoning
@@ -2695,3 +2697,50 @@ line, "Ran 1 test" and OK; it also runs in the full suite.
 | Scratch mutations of `src/xenteck/workspace.py`, each reverted, each failing the test with a BREACH line: read without the single-link check; write without it; the final open following links; `..` allowed; private names checked only at the top level; `.ssh` not private. Absolute paths allowed by the first check alone is still refused by the second (`PurePosixPath.is_absolute` and the empty first part), so that mutation passes | Fixture-tested |
 | The audit's exact list of 25 | Unverified: the audit (Brain document, 2026-12-16) kept only the count and the categories; this list covers every category the run plan names |
 | The solid room's file tools against the same 25 | Missing (plan v7 A4 part 2; needs A3's room setting) |
+
+## The acceptance check (2026-12-16, Opus 5.5 hourly run, 23:06Z; plan v7 item 7, B2)
+
+`tests/test_acceptance_check.py` (10 tests; pass line pinned in its own test-job
+step). Fixture-tested with a scripted model, a stand-in `shell.run` and the real
+workspace file tools; the hold cases use a real hold coordinator store with
+signed commands.
+
+- No check and no checking verifier: COMPLETE, one `acceptance` event
+  `not_checked`, no `verified`; status output unchanged for such tasks.
+- A verifier that checks (returns True) records `passed` by `verifier`, then
+  `verified`; one that returns `acceptance.NOT_CHECKED` records `not_checked`;
+  one that returns False fails as before.
+- A command and three files (exact text, SHA-256, exists): the command ran once
+  in the seat's shell, each file was read through `file.read`; `passed`, then
+  `verified` directly after it; status says `"acceptance": "passed"`.
+- A failing command: `failed`, its exit code and the last 2,000 characters of
+  output recorded, the task FAILED with "acceptance check failed", no
+  `verified`.
+- Files that differ, are missing, are behind the wall (`.env`), use a parent
+  path or an absolute bench path: each failed with its reason; no file content
+  other than the operator's own check text reached the record; the bench file
+  untouched.
+- A command check in a seat with no `shell.run` fails closed with that reason;
+  the command line refuses `--check-command` without a shell at creation.
+- Malformed checks (16 shapes) refused at creation; a good one recorded once.
+- Hold: a hold during the check stopped it (GovernanceHeld), the check's tool
+  lease was the one blocking lease; resume while held refused; after signed
+  reconcile of that lease and clearance the same task checked again and
+  completed; nothing blocking left.
+- Lost runner: the check's lease left unverified; the queue settled the job as
+  WAITING_OPERATOR and did not claim it again; a resume recorded the wait once
+  and ran nothing; after the signed review the resume checked again and
+  completed, and the queue settled the job DONE.
+- Scoreboard rows 1, 6 and 7 now carry real operator checks (a file's exact
+  text; a shell command plus a file; the project's tests) and each requires
+  `passed` and `verified` in its record; 16 of 16 still pass.
+
+Local as an ordinary user (umask 022, absolute `PYTHONPATH`,
+`PYTHONUNBUFFERED` unset). Nine scratch mutations (not_checked recorded as
+verified, the check ignored, a nonzero exit passing, file text not compared, no
+lease for the check, a reviewable check run again instead of waiting, the queue
+claiming a waiting check, a checking verifier's pass ignored, a missing file
+passing) each failed the file. Hosted CI: not yet run when this was written.
+Unverified: the solid room (A3, not landed when this was written) serving the
+check's `shell.run` and refusing its `file.read`; no live model has run a task
+with a check.
