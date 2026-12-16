@@ -1678,3 +1678,18 @@ no Docker inside the distro so Docker cases skip):
   nothing about what the hold promises. Whether any of the 29 should check
   the hold stays Shaun's decision. The 12 entries that mention the hold were
   not re-read for whether every path of each checks it.
+
+## Row 10: fifth hosted-CI failure, same first-start hang (2026-12-16, Opus 5.5 hourly run)
+
+- Push run 49681941389 on f06fc37 (opus/standalone-list-check: docs, one
+  new test and a CI pin; nothing the scoreboard reads) failed only
+  `test_committed_scoreboard_matches_a_fresh_run`, 1 of 1,319. Row 10 read
+  PARTIAL with "BrowserError: the browser did not answer within 15 seconds
+  of starting". Same signature as the fourth: the scoreboard test ran about
+  20 s (00:20:55 to 00:21:15Z), and the five `SeatBrowserLive` tests that
+  followed started Chrome and passed in under 2 s each. Postgres, console,
+  sandbox and deploy-fixture jobs passed.
+- Failures so far, each in a different run: 49573295813, 49599639542,
+  49624673811, 49663165384, 49681941389. The stop called on 2026-12-15
+  stands: no row 10 fix is built until Shaun or the attended chat picks one
+  of the two options recorded above.
