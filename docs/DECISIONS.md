@@ -1656,6 +1656,19 @@ Same direction as the open seat. Three changes, each with the default path uncha
   call that never had a lease, so after enrollment the governed resume fails
   it closed, and the ledger's sticky enrollment refuses unenrolled work from
   then on, so no new start without a lease can arise in that ledger.
+- **A lease whose owner is still alive, shown with real processes
+  (2026-12-16, Opus 5.5 hourly run; test only, no change to the scope of
+  this ruling or of "Auto-recover" and "Batch review").** Such a lease
+  arises outside a test when the hold store is busy from the middle of a
+  call until the run has ended (another program holding it locked): the
+  call is fenced and neither lease can be settled, while the process that
+  owns them lives on. `tests/test_live_owner_wait_real.py` builds on this
+  ruling's words ("A task resumed before you sign waits for your review
+  instead of failing for good") and on "Auto-recover"'s ("the runtime marks
+  crashed runners' work for your review by itself. It releases nothing; you
+  still sign"): a live owner is not a crashed runner, so startup recovery
+  leaves its leases alone and the task waits; once the owner is gone the
+  next startup marks them, and one signature ("Batch review") reviews both.
 - **Rejected.** A new task state for the wait (more transitions for every
   surface to learn, and the ruling asked for the task unchanged); recording
   the wait on every resume (a busy queue or operator would fill the ledger);

@@ -2829,3 +2829,37 @@ no Docker inside the distro so Docker cases skip):
   none) with the words it was decided under. CI: the governance step runs
   the file right after the submit-retry block and pins both pass lines,
   "Ran 2 tests" and OK. Hosted CI: not yet run when this was written.
+
+## A started call whose lease owner is still alive, with real processes (2026-12-16, Opus 5.5 hourly run, 15:06Z)
+
+- Plan v6 items 1 to 5 were done and item 6 waits on Grandpa, so under the
+  run's fallback this turns a fixture-tested hold row into a real-process
+  test: GOVERNANCE_HOLD.md's "A tool lease left `active` with an owner that
+  is still alive". Test, CI pin and notes only: no runtime code, nothing
+  about what the hold promises.
+- Integration-tested locally (`tests/test_live_owner_wait_real.py`, 1 test,
+  Linux, ordinary user, umask 022, `PYTHONUNBUFFERED` unset, Python 3.12.3,
+  8 of 8 runs, the last one the CI block replayed as written): a runner process (the real engine, enrolled only through
+  `XENTECK_GOVERNANCE_CONFIG`) is mid-call to a real stdio peer when a
+  separate process takes an exclusive SQLite lock on the hold store and
+  keeps it until the runner's run has ended. The call is fenced
+  ("governance store is unavailable; execution fenced"), the peer ends, and
+  both leases stay `active` under the runner's own PID; the runner stays
+  alive. Two governed CLI `resume` processes refuse to recover them at
+  startup ("owner process is still running") and leave the task waiting
+  (one wait record, status `active`), no peer starts; the control CLI's
+  `recover` and the human key's review are refused. After the runner exits,
+  the next resume's startup recovery marks both `unverified` (owner
+  `absent`) and the task still waits with no second record; the governance
+  key's envelope naming both is refused, one human envelope naming both is
+  accepted, and a fresh runner completes the task with `unknown`. One peer
+  process, one call, nothing blocking, generation 0, no notification.
+- Scratch mutations, each reverted, each failing it: `active` dropped from
+  the reviewable statuses (the resume failed the task); a live owner counted
+  as absent (startup recovery marked both leases while it lived); review
+  accepted for an `active` lease; the wait recorded on every resume.
+- Docs: one row each in GOVERNANCE_HOLD.md and TEST_MATRIX.md under the
+  live-owner fixture rows; a bullet under the "Wait, don't fail" entry in
+  DECISIONS.md. CI: the governance step runs the file right after the
+  queue-wait block and pins its pass line, "Ran 1 test" and OK.
+- Hosted CI: not yet run when this was written.
