@@ -59,7 +59,11 @@ class ToolSpec:
 OPEN_SEAT = "seat:open"
 # shell:run qualifies only because shell_tool.py runs every command with --network=none
 # and mounts nothing but the workspace; a networked shell must use a different scope.
-WORKSPACE_INTERNAL = frozenset({"files:read", "files:write", "shell:run"})
+# shell:room-closed is the solid room's shell (solid_shell.py) on a room whose settings say its
+# network is closed and whose probe from the room confirmed it before use (room_channel.check):
+# its effects stay on that separate, disposable machine. A room making no such claim uses
+# shell:room, which is not listed here, so every call there asks.
+WORKSPACE_INTERNAL = frozenset({"files:read", "files:write", "shell:run", "shell:room-closed"})
 OPEN_SEAT_VERSION = "1+open-seat"
 
 

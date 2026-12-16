@@ -47,7 +47,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
-                  seat_browser=None, shell_runtime=None):
+                  seat_browser=None, shell_runtime=None, seat_room=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -126,7 +126,25 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         from .seat_checkpoints import Checkpoints
         checkpoints = Checkpoints(checkpoint_dir, workspace)
     shell = None
-    if shell_image is not None:
+    if seat_room is not None:
+        # P1: one setting picks the room. The solid room's shell runs on another machine over
+        # key-pinned SSH; the light room's container options do not apply to it.
+        if workspace is None:
+            raise ValueError("the solid room needs a workspace")
+        if shell_image is not None or shell_runtime is not None or seat_packages is not None:
+            raise ValueError("--seat-room picks the solid room; --shell-image, --shell-runtime and "
+                             "--seat-packages belong to the light room")
+        from .room_channel import RoomChannel, RoomSettings
+        from .shell_tool import DEFAULT_SECONDS, OUTPUT_BYTES
+        from .solid_shell import SolidShell
+        settings = RoomSettings.load(Path(seat_room).absolute())
+        inside = workspace.root.resolve()
+        for path in (Path(seat_room).absolute(), settings.known_hosts, settings.identity):
+            if path.resolve().is_relative_to(inside):
+                raise ValueError("the room's settings and keys must sit outside the workspace")
+        shell = SolidShell(RoomChannel(settings), seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
+                           output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024)
+    elif shell_image is not None:
         if workspace is None:
             raise ValueError("the seat shell needs a workspace")
         from .shell_tool import DEFAULT_SECONDS, OUTPUT_BYTES, ShellTool
@@ -204,6 +222,11 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.extend(SeatGit(workspace, git_executable, forge=seat_forge).specs())
     elif seat_forge is not None:
         raise ValueError("a seat forge needs trusted Git and a workspace")
+    if seat_room is not None:
+        from .solid_shell import refuse_outside_room
+        keep = {spec.name for spec in (shell.spec(), *shell.job_specs())} | {
+            spec.name for spec in specs if spec.scope in SOLID_ROOM_BENCH_SCOPES}
+        specs = refuse_outside_room(specs, keep)
     if model_context is not None:
         # Fit the byte budgets to the operator's window: the tool schemas travel outside the
         # history, so reserve them (plus subagents and framing) before giving history room.
@@ -236,6 +259,11 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     return ledger, engine
 
 
+# Seat tools that neither run a program nor touch a file: they stay on the bench in the solid
+# room (docs/SOLID_ROOM.md, P3). Every other tool without a room version refuses there (P5).
+SOLID_ROOM_BENCH_SCOPES = frozenset({"seat:plan", "seat:memory", "web:fetch", "web:search"})
+
+
 def add_seat_options(parser):
     """Seat flags shared by the CLI, terminal UI and web API, so a host flip is the same everywhere."""
     parser.add_argument("--seat-budget", choices=("standard", "open"), default="standard",
@@ -261,6 +289,11 @@ def add_seat_options(parser):
                              "(name@sha256:..., or the sha256:... id of an image built from infra/seat), with the "
                              "workspace mounted read-write")
     parser.add_argument("--shell-seconds", type=int, help="Per-command shell limit in seconds (default 120)")
+    parser.add_argument("--seat-room", metavar="FILE",
+                        help="The solid room: run the seat's shell on a separate Linux machine over key-pinned SSH, "
+                             "as described in this private settings file outside the workspace (host, port, "
+                             "user, known_hosts, identity). Seat tools with no room version yet refuse there. "
+                             "Without it, the light room (--shell-image) is used. See docs/SOLID_ROOM.md")
     parser.add_argument("--shell-runtime", choices=("runsc",),
                         help="Run the seat's containers under gVisor (runsc must be registered with Docker): its own "
                              "kernel stands between the seat's code and this host's")
@@ -305,7 +338,8 @@ def seat_options(args):
             "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch,
             "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge,
             "seat_packages": args.seat_packages, "model_protocol": args.model_protocol,
-            "seat_skills": args.seat_skills, "seat_search": args.seat_search, "seat_browser": args.seat_browser}
+            "seat_skills": args.seat_skills, "seat_search": args.seat_search, "seat_browser": args.seat_browser,
+            "seat_room": args.seat_room}
 
 
 def open_seat_scopes(engine):
@@ -317,10 +351,13 @@ def open_seat_scopes(engine):
     from . import (seat_agents, seat_browser, seat_checkpoints, seat_git, seat_memory, seat_plan, seat_review,
                    seat_search, seat_skills, seat_summary, seat_web, shell_tool)
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
-        module.SCOPE for module in (seat_plan, shell_tool, seat_agents, seat_checkpoints, seat_web, seat_memory,
+        module.SCOPE for module in (seat_plan, seat_agents, seat_checkpoints, seat_web, seat_memory,
                                     seat_git, seat_skills, seat_search, seat_browser)
         if module.NAME in engine.broker.specs
-    ) + ((seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
+    ) + (
+        # The light shell's scope (shell:run) or the solid room's (shell:room, which always asks).
+        (engine.broker.specs[shell_tool.NAME].scope,) if shell_tool.NAME in engine.broker.specs else ()) + (
+        (seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
         (seat_git.FORGE_SCOPE,) if seat_git.PULL in engine.broker.specs else ()) + (
         (shell_tool.DEPS_SCOPE,) if shell_tool.DEPS in engine.broker.specs else ()) + (
         (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))
