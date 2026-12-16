@@ -1,0 +1,1114 @@
+"""The solid room's channel: the bench runs programs and moves bounded files on the room over SSH.
+
+The solid room (docs/SOLID_ROOM.md) is a separate Linux machine; the engine, ledger, hold store
+and keys stay on the operator's machine, the bench. This module is the only way the bench
+reaches the room:
+
+- The system OpenSSH client with the strict option set of ssh_rehearsal.pinned_options: the
+  pinned ed25519 host key in the operator's own known-hosts file and no global one, the named
+  identity file only, no agent, no password or keyboard or host-based login, no proxy, no
+  forwarding, no connection sharing, batch mode (P2). The room's host, port, account,
+  known-hosts file and identity file are operator settings (RoomSettings), never the model's.
+- On the room it runs one small Python program, HELPER, under /usr/bin/python3 in isolated mode,
+  sent on standard input with every call. Its replies are data: the bench parses one JSON line
+  and runs nothing the room sends back.
+- Before anything else runs, check() asks the room who it is and refuses root, the bench's own
+  account, and the bench's own machine unless the settings mark a test room (P4, P6). There is
+  no fallback: when the room is not configured, not reachable or refused, nothing runs anywhere.
+
+A command runs as a job under a supervisor on the room. The supervisor starts `bash -c` in its
+own process group with a fixed environment in the room's workspace folder, makes itself the
+subreaper of everything the job starts, and when the job ends, times out or is stopped it kills
+every process of the job: its group, its session and every descendant, including ones that left
+the group or the session. Ending the main command ends its background children too, as the
+light room's container does. The room enforces the timeout itself, so a bench that goes away
+does not leave a job running past it. Output goes to segment files on the room, at most
+SPOOL_BYTES of unread output (the first unread segment and the newest ones; the bytes dropped
+between them are counted as a gap), and the bench reads it in pieces of at most READ_BYTES into
+its own bounded Capture. Files go to and from the room's workspace in one piece of at most
+PUT_BYTES, through plain relative names, never following a symbolic link.
+
+What the room says about itself is the room's word: it defends against a misconfigured bench,
+not against a room machine whose own account was turned against the channel (see SOLID_ROOM.md,
+"Not promised"). The room's host guide keeps the account's shell /bin/sh and its authorized
+keys outside its own reach.
+"""
+import asyncio
+import base64
+from dataclasses import dataclass
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shlex
+import stat
+from string import Template
+
+from .shell_tool import MAX_COMMAND, MAX_SECONDS, owner as _process_owner
+from .ssh_rehearsal import SSH, pinned_options
+
+PROTOCOL = 1
+BASE = ".xenteck-room"
+SEGMENT_BYTES = 262_144
+SPOOL_BYTES = 8_388_608
+READ_BYTES = 1_048_576
+PUT_BYTES = 8_388_608
+INPUT_BYTES = 65_536
+ROOM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+MAX_WAIT = 30
+CALL_SECONDS = 60
+RUN_SLACK = 60
+_ERR_BYTES = 16_384
+_HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*")
+_USER = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
+_FILE = re.compile(r"/[A-Za-z0-9_./@+-]+")
+_JOB = re.compile(r"[0-9a-f]{24}")
+_KEYS = frozenset({"host", "port", "user", "known_hosts", "identity", "test_room", "workspace"})
+
+# Started on the room as `python3 -I -S -c BOOT N op args...`; the first N bytes of standard input
+# are HELPER, anything after them is the operation's own input.
+BOOT = "import sys;exec(compile(sys.stdin.buffer.read(int(sys.argv[1])),'room-helper','exec'))"
+
+
+class RoomError(RuntimeError):
+    """The room could not do what was asked; the reason is the room helper's own sentence."""
+
+
+class RoomUnavailable(RoomError):
+    """The room could not be reached or did not answer as the room helper does."""
+
+
+class RoomRefused(RoomUnavailable):
+    """The bench refused the room, or the room refused the bench: nothing ran on it."""
+
+
+class RoomUnconfirmed(RoomUnavailable):
+    """The room did not confirm that every process of a job is gone, so it may still be running.
+
+    Like ShellUnconfirmed, the engine reads outcome_unknown."""
+
+    outcome_unknown = True
+
+
+def room_path(path):
+    """A path on the room: plain names joined by '/', relative to the room's workspace."""
+    if not isinstance(path, str) or not path or "\0" in path or len(path.encode("utf-8")) > 4_096:
+        raise ValueError("give a relative path of plain names inside the workspace")
+    parts = path.split("/")
+    if path.startswith("/") or any(p in ("", ".", "..") or len(p.encode("utf-8")) > 255 for p in parts):
+        raise ValueError("give a relative path of plain names inside the workspace")
+    return path
+
+
+def _operator_file(path, what, private):
+    path = Path(path) if isinstance(path, (str, Path)) else None
+    if path is None or not path.is_absolute() or not _FILE.fullmatch(str(path)):
+        raise ValueError(f"the room's {what} must be an absolute path of plain characters")
+    try:
+        meta = path.lstat()
+    except OSError:
+        raise ValueError(f"the room's {what} does not exist") from None
+    if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid():
+        raise ValueError(f"the room's {what} must be a plain file of the operator's own")
+    if meta.st_mode & (0o077 if private else 0o022):
+        raise ValueError(f"the room's {what} must not be {'readable' if private else 'writable'} by others")
+    return path
+
+
+def _loopback(host):
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified
+
+
+@dataclass(frozen=True)
+class RoomSettings:
+    """Where the room is and how the bench proves who it is. The operator's, kept outside any workspace."""
+
+    host: str
+    port: int
+    user: str
+    known_hosts: Path
+    identity: Path
+    test_room: bool = False
+    workspace: str = "workspace"
+
+    def __post_init__(self):
+        host = self.host
+        try:
+            literal = isinstance(host, str) and bool(ipaddress.ip_address(host))
+        except ValueError:
+            literal = False
+        if not isinstance(host, str) or not (literal or _HOST.fullmatch(host)) or len(host) > 253:
+            raise ValueError("the room's host must be a host name or an IP address")
+        if type(self.port) is not int or not 1 <= self.port <= 65_535:
+            raise ValueError("the room's port must be 1 to 65535")
+        if not isinstance(self.user, str) or not _USER.fullmatch(self.user) or self.user == "root":
+            raise ValueError("the room's account must be an ordinary account name, not root")
+        if type(self.test_room) is not bool:
+            raise ValueError("test_room must be true or false")
+        if _loopback(host) and not self.test_room:
+            raise ValueError("a room on this machine's loopback is only for tests; mark it a test room")
+        room_path(self.workspace)
+        if self.workspace.split("/")[0] == BASE:
+            raise ValueError("the room's workspace cannot be the channel's own state folder")
+        object.__setattr__(self, "known_hosts", _operator_file(self.known_hosts, "known-hosts file", False))
+        object.__setattr__(self, "identity", _operator_file(self.identity, "identity file", True))
+
+    @classmethod
+    def load(cls, path):
+        """Read the operator's private settings file (JSON with exactly the fields of this class)."""
+        path = _operator_file(path, "settings file", True)
+        try:
+            body = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise ValueError("the room's settings file is not readable JSON") from None
+        if not isinstance(body, dict) or not set(body) <= _KEYS or not {"host", "user", "known_hosts",
+                                                                       "identity"} <= set(body):
+            raise ValueError("the room's settings file has fields other than " + ", ".join(sorted(_KEYS)))
+        return cls(host=body["host"], port=body.get("port", 22), user=body["user"],
+                   known_hosts=Path(body["known_hosts"]), identity=Path(body["identity"]),
+                   test_room=body.get("test_room", False), workspace=body.get("workspace", "workspace"))
+
+
+def ssh_argv(settings, command):
+    """The exact OpenSSH client command line for one call to the room."""
+    options = pinned_options(settings.known_hosts) | {
+        "ClearAllForwardings": "yes", "PermitLocalCommand": "no", "RequestTTY": "no",
+        "ServerAliveInterval": "10", "ServerAliveCountMax": "3", "LogLevel": "ERROR",
+    }
+    args = [str(SSH), "-F", "/dev/null", "-T", "-e", "none", "-p", str(settings.port), "-i", str(settings.identity)]
+    for name, value in options.items():
+        args += ["-o", f"{name}={value}"]
+    return args + ["-l", settings.user, "--", settings.host, command]
+
+
+def remote_command(op, *args):
+    """The command line the room's login shell runs: the helper under its system Python, isolated."""
+    words = ["/usr/bin/python3", "-I", "-S", "-c", BOOT, str(len(HELPER_BYTES)), op, *map(str, args)]
+    return "exec " + " ".join(shlex.quote(word) for word in words)
+
+
+def decode(text):
+    return base64.b64decode(text, validate=True)
+
+
+def new_job_id():
+    return secrets.token_hex(12)
+
+
+def _boot_id():
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        return None
+
+
+def _ssh_failure(err):
+    text = err.decode("utf-8", errors="replace")
+    if "host key is known" in text:
+        return RoomRefused("the room's host has no pinned key")
+    if "Host key verification failed" in text or "IDENTIFICATION HAS CHANGED" in text:
+        return RoomRefused("the room's host key is not the pinned key")
+    if "Permission denied" in text:
+        return RoomRefused("the room refused the bench's key")
+    first = next((line.strip() for line in text.splitlines() if line.strip()), "no message")
+    return RoomUnavailable("the room could not be reached: " + first[:200])
+
+
+async def _read_bounded(stream, limit):
+    data = bytearray()
+    while chunk := await stream.read(65_536):
+        data += chunk
+        if len(data) > limit:
+            raise RoomUnavailable("the room answered with more than the channel reads")
+    return bytes(data)
+
+
+async def _write_all(stream, data):
+    try:
+        stream.write(data)
+        await stream.drain()
+        stream.close()
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+
+
+class RoomChannel:
+    """One room, reached with one set of settings. Every call is its own SSH connection."""
+
+    def __init__(self, settings):
+        if not isinstance(settings, RoomSettings):
+            raise ValueError("configure the room with RoomSettings")
+        self.settings = settings
+        self._facts = None
+        self.owner = f"{_boot_id()}:{_process_owner()}"
+
+    async def _call(self, op, *args, payload=b"", reply_bytes=65_536, seconds=CALL_SECONDS):
+        if not SSH.is_file():
+            raise RoomUnavailable("the bench has no system OpenSSH client at " + str(SSH))
+        argv = ssh_argv(self.settings, remote_command(op, *args))
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *argv, env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}, stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        except OSError:
+            raise RoomUnavailable("could not start the system OpenSSH client") from None
+        try:
+            async with asyncio.timeout(seconds):
+                _, out, err = await asyncio.gather(_write_all(proc.stdin, HELPER_BYTES + payload),
+                                                   _read_bounded(proc.stdout, reply_bytes),
+                                                   _read_bounded(proc.stderr, _ERR_BYTES))
+                code = await proc.wait()
+        except TimeoutError:
+            raise RoomUnavailable("the room did not answer in time") from None
+        finally:
+            if proc.returncode is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                await proc.wait()
+        if code == 255:
+            raise _ssh_failure(err)
+        try:
+            reply = json.loads(out.splitlines()[-1])
+        except (IndexError, ValueError):
+            raise RoomUnavailable(f"the room did not answer as the room helper does (exit {code})") from None
+        if not isinstance(reply, dict):
+            raise RoomUnavailable("the room did not answer as the room helper does")
+        if code == 3 and isinstance(reply.get("error"), str):
+            raise RoomError(reply["error"][:500])
+        if code != 0:
+            raise RoomUnavailable(f"the room helper ended with exit {code}")
+        return reply
+
+    async def hello(self):
+        """The room's own account and machine, as the room reports them. Runs nothing else."""
+        return await self._call("hello")
+
+    async def check(self):
+        """Refuse a room that is root, the bench's own account, or the bench's own machine when not
+        marked a test room. Only a room that passes is remembered; a refusal is asked again next time."""
+        if self._facts is not None:
+            return self._facts
+        facts = await self.hello()
+        if facts.get("protocol") != PROTOCOL or type(facts.get("uid")) is not int:
+            raise RoomUnavailable("the room answered with another protocol")
+        if facts["uid"] == 0:
+            raise RoomRefused("the room account is root; the room must be an ordinary account")
+        local = _boot_id()
+        same = local is not None and facts.get("boot_id") == local
+        if same and facts["uid"] == os.getuid():
+            raise RoomRefused("the room account is the bench's own account")
+        if same and not self.settings.test_room:
+            raise RoomRefused("the room is the bench's own machine; only a room marked as a test room may be")
+        self._facts = facts | {"same_machine": same}
+        return self._facts
+
+    async def start(self, command, seconds, *, interactive=False):
+        """Start one Bash command as a job on the room and return its id once it runs."""
+        if not isinstance(command, str) or not command.strip() or "\0" in command:
+            raise ValueError("give one non-empty Bash command without NUL characters")
+        data = command.encode("utf-8")
+        if len(data) > MAX_COMMAND:
+            raise ValueError("shell command is too long")
+        if type(seconds) is not int or not 1 <= seconds <= MAX_SECONDS:
+            raise ValueError(f"seconds must be 1 to {MAX_SECONDS}")
+        await self.check()
+        job = new_job_id()
+        await self._call("start", job, seconds, self.settings.workspace, self.owner, int(bool(interactive)),
+                         len(data), payload=data)
+        return job
+
+    async def output(self, job, offset, *, wait=0, limit=READ_BYTES):
+        """What the job printed from offset on (at most limit bytes), waiting up to wait seconds for
+        some. done is true only when the job has ended and everything it printed was read."""
+        if not isinstance(job, str) or not _JOB.fullmatch(job):
+            raise ValueError("no such job")
+        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= READ_BYTES:
+            raise ValueError("invalid output request")
+        if not isinstance(wait, (int, float)) or not 0 <= wait <= MAX_WAIT:
+            raise ValueError(f"wait must be 0 to {MAX_WAIT} seconds")
+        reply = await self._call("output", job, offset, int(wait * 1000), limit,
+                                 reply_bytes=limit * 4 // 3 + 4_096, seconds=MAX_WAIT + CALL_SECONDS)
+        data = decode(reply["data"])
+        if len(data) > limit or type(reply.get("offset")) is not int or reply["offset"] != offset + reply["gap"] + len(data):
+            raise RoomUnavailable("the room's output reply does not add up")
+        return reply | {"data": data}
+
+    async def input(self, job, data, close=False):
+        """Write bytes to a running job's standard input; close ends its input afterwards."""
+        if not isinstance(job, str) or not _JOB.fullmatch(job):
+            raise ValueError("no such job")
+        if not isinstance(data, bytes) or len(data) > INPUT_BYTES or type(close) is not bool:
+            raise ValueError(f"give at most {INPUT_BYTES} bytes")
+        return await self._call("input", job, len(data), int(close), payload=data)
+
+    async def stop(self, job):
+        """Stop the job and every process of it; remaining counts the ones still alive after."""
+        if not isinstance(job, str) or not _JOB.fullmatch(job):
+            raise ValueError("no such job")
+        return await self._call("stop", job)
+
+    async def forget(self, job):
+        """Remove an ended job's folder from the room."""
+        if not isinstance(job, str) or not _JOB.fullmatch(job):
+            raise ValueError("no such job")
+        return await self._call("forget", job)
+
+    async def _stop_confirmed(self, job):
+        try:
+            reply = await self.stop(job)
+        except RoomError:
+            raise RoomUnconfirmed("could not confirm that the job stopped on the room") from None
+        if reply.get("remaining") != 0:
+            raise RoomUnconfirmed("the room reported processes of the job still alive after stopping it")
+        try:
+            await self.forget(job)
+        except RoomError:
+            pass
+
+    async def run(self, command, seconds, captures, stdin=None):
+        """Run one command on the room to the end (or its timeout), feeding its output to every
+        capture as it arrives. Returns (exit code or None, timed out). Cancelled, or failed on the
+        way, it stops the job and raises RoomUnconfirmed if the room does not confirm it stopped."""
+        if stdin is not None and (not isinstance(stdin, bytes) or len(stdin) > INPUT_BYTES):
+            raise ValueError(f"give at most {INPUT_BYTES} bytes of input")
+        job = await self.start(command, seconds, interactive=stdin is not None)
+        loop = asyncio.get_running_loop()
+        try:
+            if stdin is not None:
+                await self.input(job, stdin, close=True)
+            offset, deadline = 0, loop.time() + seconds + RUN_SLACK
+            while True:
+                if loop.time() > deadline:
+                    raise RoomUnavailable("the room did not end the command at its timeout")
+                reply = await self.output(job, offset, wait=2)
+                for capture in captures:
+                    if reply["gap"]:
+                        capture.skip(reply["gap"])
+                    if reply["data"]:
+                        capture.feed(reply["data"])
+                offset = reply["offset"]
+                if reply["done"]:
+                    status = reply["status"]
+                    break
+        except BaseException:
+            cleanup = asyncio.ensure_future(self._stop_confirmed(job))
+            try:
+                await asyncio.shield(cleanup)
+            except asyncio.CancelledError:
+                await cleanup
+            raise
+        try:
+            await self.forget(job)
+        except RoomError:
+            pass
+        if status.get("remaining"):
+            raise RoomUnconfirmed("the room reported processes of the command still alive after it ended")
+        return status["exit_code"], status["timed_out"]
+
+    async def put(self, path, data, mode=0o644):
+        """Write one file in the room's workspace (parents created), replacing a plain file there."""
+        room_path(path)
+        if not isinstance(data, bytes) or len(data) > PUT_BYTES:
+            raise ValueError(f"give at most {PUT_BYTES} bytes")
+        if type(mode) is not int or mode & ~0o755:
+            raise ValueError("a file's mode is at most 0o755")
+        await self.check()
+        return await self._call("put", self.settings.workspace, path, len(data), mode, payload=data)
+
+    async def get(self, path, limit=PUT_BYTES):
+        """Read one plain file from the room's workspace; refused when it is larger than limit."""
+        room_path(path)
+        if type(limit) is not int or not 1 <= limit <= PUT_BYTES:
+            raise ValueError(f"limit must be 1 to {PUT_BYTES} bytes")
+        await self.check()
+        reply = await self._call("get", self.settings.workspace, path, limit, reply_bytes=limit * 4 // 3 + 4_096)
+        data = decode(reply["data"])
+        if len(data) != reply.get("size") or len(data) > limit:
+            raise RoomUnavailable("the room's file reply does not add up")
+        return data
+
+
+_HELPER = Template(r'''
+import base64, ctypes, errno, fcntl, json, os, re, select, shutil, signal, stat, struct, sys, time
+
+PROTOCOL = $PROTOCOL
+BASE = "$BASE"
+SEGMENT = $SEGMENT
+SPOOL = $SPOOL
+READ = $READ
+PUT = $PUT
+INPUT = $INPUT
+MAX_SECONDS = $MAX_SECONDS
+PATH = "$PATH"
+JOB = re.compile(r"[0-9a-f]{24}")
+OWNER = re.compile(r"[A-Za-z0-9:._-]{1,160}")
+CLOSE = 0xFFFFFFFF
+
+
+def reply(body, code=0):
+    sys.stdout.write(json.dumps(body, separators=(",", ":")) + "\n")
+    sys.stdout.flush()
+    os._exit(code)
+
+
+def fail(message):
+    reply({"error": message}, 3)
+
+
+def number(text, low, high):
+    if not re.fullmatch(r"[0-9]{1,12}", text) or not low <= int(text) <= high:
+        fail("invalid room request")
+    return int(text)
+
+
+def home():
+    return os.environ.get("HOME") or "/"
+
+
+def plain_dir(path):
+    try:
+        os.mkdir(path, 0o700)
+    except FileExistsError:
+        pass
+    meta = os.lstat(path)
+    if not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.getuid():
+        fail("the room's state folder is not a plain folder of this account")
+    return path
+
+
+def base():
+    root = plain_dir(os.path.join(home(), BASE))
+    plain_dir(os.path.join(root, "jobs"))
+    return root
+
+
+def count_call():
+    fd = os.open(os.path.join(base(), "calls"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    raw = os.read(fd, 32)
+    calls = (int(raw) if raw.isdigit() else 0) + 1
+    os.lseek(fd, 0, 0)
+    os.ftruncate(fd, 0)
+    os.write(fd, str(calls).encode())
+    os.close(fd)
+    return calls
+
+
+def jobdir(job, create=False):
+    if not JOB.fullmatch(job):
+        fail("no such job")
+    path = os.path.join(base(), "jobs", job)
+    if create:
+        try:
+            os.mkdir(path, 0o700)
+        except FileExistsError:
+            fail("that job id is already used")
+    elif not os.path.isdir(path) or os.path.islink(path):
+        fail("no such job")
+    return path
+
+
+def plain_parts(rel):
+    parts = rel.split("/")
+    if (not rel or "\0" in rel or rel.startswith("/") or len(rel.encode()) > 4096
+            or any(p in ("", ".", "..") or len(p.encode()) > 255 for p in parts)):
+        fail("give a relative path of plain names inside the workspace")
+    return parts
+
+
+def open_dir(rel, create):
+    fd = os.open(home(), os.O_RDONLY | os.O_DIRECTORY)
+    for part in plain_parts(rel):
+        if create:
+            try:
+                os.mkdir(part, 0o700, dir_fd=fd)
+            except FileExistsError:
+                pass
+        try:
+            inner = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+        except OSError:
+            os.close(fd)
+            fail("the path leaves the workspace or does not exist")
+        os.close(fd)
+        fd = inner
+    return fd
+
+
+def walk(workspace, rel, create):
+    parts = plain_parts(rel)
+    fd = open_dir(workspace, True)
+    for part in parts[:-1]:
+        if create:
+            try:
+                os.mkdir(part, 0o755, dir_fd=fd)
+            except FileExistsError:
+                pass
+        try:
+            inner = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+        except OSError:
+            os.close(fd)
+            fail("the path leaves the workspace or does not exist")
+        os.close(fd)
+        fd = inner
+    return fd, parts[-1]
+
+
+def read_exact(size):
+    data = sys.stdin.buffer.read(size)
+    if len(data) != size:
+        fail("the room request was cut short")
+    return data
+
+
+def write_file(path, data):
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    try:
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+    finally:
+        os.close(fd)
+    os.rename(tmp, path)
+
+
+def read_small(path):
+    try:
+        with open(path, "rb") as stream:
+            return stream.read(4096)
+    except OSError:
+        return None
+
+
+def status_of(d):
+    raw = read_small(os.path.join(d, "status.json"))
+    return json.loads(raw) if raw else None
+
+
+def table():
+    rows = {}
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open("/proc/" + name + "/stat", "rb") as stream:
+                raw = stream.read()
+            tail = raw[raw.rindex(b")") + 2:].split()
+            rows[int(name)] = (tail[0], int(tail[1]), int(tail[2]), int(tail[3]), tail[19])
+        except (OSError, ValueError, IndexError):
+            continue
+    return rows
+
+
+def started(pid):
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as stream:
+            raw = stream.read()
+        tail = raw[raw.rindex(b")") + 2:].split()
+        return None if tail[0] == b"Z" else tail[19].decode()
+    except (OSError, ValueError, IndexError, TypeError):
+        return None
+
+
+def descends(rows, pid, root):
+    for _ in range(4096):
+        row = rows.get(pid)
+        if row is None or row[1] <= 1:
+            return False
+        pid = row[1]
+        if pid == root:
+            return True
+    return False
+
+
+def members(rows, root, pgid, sid):
+    me, found = os.getpid(), set()
+    for pid, (state, ppid, group, session, _) in rows.items():
+        if pid == me or pid == root or state == b"Z":
+            continue
+        if group == pgid or (sid and session == sid) or (root and descends(rows, pid, root)):
+            found.add(pid)
+    return found
+
+
+def reap(child=None):
+    status = None
+    while True:
+        try:
+            pid, value = os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            break
+        if pid == 0:
+            break
+        if pid == child:
+            status = value
+    return status
+
+
+def kill_all(root, pgid, sid, with_root=False, child=None):
+    """Kill every live process of the job until none is left; returns (remaining, child status)."""
+    status = None
+    for _ in range(200):
+        rows = table()
+        targets = members(rows, root, pgid, sid)
+        if with_root and root in rows and rows[root][0] != b"Z":
+            targets.add(root)
+        if not targets:
+            return 0, status
+        for pid in targets:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+        status = reap(child) or status
+        time.sleep(0.02)
+    return len(members(table(), root, pgid, sid)), status
+
+
+class Spool:
+    def __init__(self, d):
+        self.d, self.total, self.index, self.fd, self.kept = d, 0, -1, None, []
+
+    def name(self, index):
+        return os.path.join(self.d, "out.%08d" % index)
+
+    def write(self, data):
+        while data:
+            index = self.total // SEGMENT
+            if index != self.index:
+                if self.fd is not None:
+                    os.close(self.fd)
+                self.fd = os.open(self.name(index), os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
+                self.index = index
+                self.kept.append(index)
+                self.trim()
+            part, data = data[:SEGMENT - self.total % SEGMENT], data[SEGMENT - self.total % SEGMENT:]
+            view = memoryview(part)
+            while view:
+                view = view[os.write(self.fd, view):]
+            self.total += len(part)
+
+    def trim(self):
+        raw = read_small(os.path.join(self.d, "acked"))
+        head = (int(raw) if raw and raw.isdigit() else 0) // SEGMENT
+        for index in [i for i in self.kept if i < head]:
+            self.drop(index)
+        while len(self.kept) * SEGMENT > SPOOL and len(self.kept) > 2:
+            self.drop(self.kept[1])
+
+    def drop(self, index):
+        self.kept.remove(index)
+        try:
+            os.unlink(self.name(index))
+        except FileNotFoundError:
+            pass
+
+    def close(self):
+        if self.fd is not None:
+            os.close(self.fd)
+
+
+def supervise(d, command, seconds, interactive, workdir, ready):
+    null = os.open("/dev/null", os.O_RDWR)
+    for fd in (0, 1, 2):
+        os.dup2(null, fd)
+    try:
+        ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER
+    except (OSError, AttributeError):
+        pass
+    wake_r, wake_w = os.pipe()
+    for fd in (wake_r, wake_w):
+        os.set_blocking(fd, False)
+    signal.set_wakeup_fd(wake_w)
+    stop = []
+    for number_ in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(number_, lambda *_: stop.append(True))
+    signal.signal(signal.SIGCHLD, lambda *_: None)
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    out_r, out_w = os.pipe()
+    fifo = in_w = None
+    if interactive:
+        in_r, in_w = os.pipe()
+        os.set_blocking(in_w, False)
+        fifo = os.open(os.path.join(d, "stdin"), os.O_RDWR | os.O_NONBLOCK | os.O_NOFOLLOW)
+    else:
+        in_r = null
+    env = {"HOME": home(), "PATH": PATH, "LANG": "C.UTF-8", "SHELL": "/bin/bash"}
+    for name in ("USER", "LOGNAME"):
+        if os.environ.get(name):
+            env[name] = os.environ[name]
+    child = os.fork()
+    if child == 0:
+        try:
+            os.setpgid(0, 0)
+            for number_ in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGCHLD, signal.SIGPIPE):
+                signal.signal(number_, signal.SIG_DFL)
+            signal.set_wakeup_fd(-1)
+            os.dup2(in_r, 0)
+            os.dup2(out_w, 1)
+            os.dup2(out_w, 2)
+            os.fchdir(workdir)
+            os.closerange(3, 65536)
+            os.execve("/bin/bash", ["bash", "-c", command], env)
+        finally:
+            os._exit(127)
+    try:
+        os.setpgid(child, child)
+    except OSError:
+        pass
+    os.close(out_w)
+    if interactive:
+        os.close(in_r)
+    sid = os.getsid(0)
+    write_file(os.path.join(d, "supervisor"), ("%d %s %d %d" % (os.getpid(), started(os.getpid()), child, sid)).encode())
+    os.write(ready, b"ok\n")
+    os.close(ready)
+    deadline = time.monotonic() + seconds
+    spool, pending, frames, close_after, reason, status = Spool(d), b"", b"", False, None, None
+    while True:
+        rlist = [fd for fd in (out_r, wake_r, fifo) if fd is not None]
+        wlist = [in_w] if pending and in_w is not None else []
+        try:
+            ready_r, ready_w, _ = select.select(rlist, wlist, [], max(0.0, min(0.5, deadline - time.monotonic())))
+        except InterruptedError:
+            ready_r, ready_w = [], []
+        if wake_r in ready_r:
+            try:
+                os.read(wake_r, 512)
+            except BlockingIOError:
+                pass
+        if out_r is not None and out_r in ready_r:
+            data = os.read(out_r, 65536)
+            if data:
+                spool.write(data)
+            else:
+                os.close(out_r)
+                out_r = None
+        if fifo is not None and fifo in ready_r:
+            try:
+                frames += os.read(fifo, 65536)
+            except BlockingIOError:
+                pass
+            while len(frames) >= 4:
+                size = struct.unpack(">I", frames[:4])[0]
+                if size == CLOSE:
+                    close_after, frames = True, frames[4:]
+                    continue
+                if len(frames) < 4 + size:
+                    break
+                pending, frames = pending + frames[4:4 + size], frames[4 + size:]
+        if in_w is not None and in_w in ready_w:
+            try:
+                pending = pending[os.write(in_w, pending):]
+            except BlockingIOError:
+                pass
+            except OSError:
+                pending, close_after = b"", True
+        if in_w is not None and close_after and not pending:
+            os.close(in_w)
+            in_w = None
+            write_file(os.path.join(d, "stdin.closed"), b"")
+        status = reap(child) if status is None else status
+        if status is not None:
+            break
+        if stop:
+            reason = "stopped"
+            break
+        if time.monotonic() >= deadline:
+            reason = "timed_out"
+            break
+    remaining, late = kill_all(os.getpid(), child, sid, child=child)
+    status = status if status is not None else late
+    end = time.monotonic() + 2
+    while out_r is not None and time.monotonic() < end:
+        ready_r, _, _ = select.select([out_r], [], [], max(0.0, end - time.monotonic()))
+        if not ready_r:
+            continue
+        data = os.read(out_r, 65536)
+        if not data:
+            break
+        spool.write(data)
+    if status is None:
+        status = reap(child)
+    spool.close()
+    code = None
+    if reason is None and status is not None:
+        code = os.waitstatus_to_exitcode(status)
+        code = 128 - code if code < 0 else code
+    write_file(os.path.join(d, "status.json"), json.dumps({
+        "exit_code": code, "timed_out": reason == "timed_out", "stopped": reason == "stopped",
+        "remaining": remaining, "written": spool.total}).encode())
+    os._exit(0)
+
+
+def op_hello():
+    def first(path):
+        raw = read_small(path)
+        return raw.decode().strip() if raw else None
+    import pwd
+    try:
+        user = pwd.getpwuid(os.getuid()).pw_name
+    except KeyError:
+        user = None
+    reply({"protocol": PROTOCOL, "uid": os.getuid(), "gid": os.getgid(), "user": user, "home": home(),
+           "machine_id": first("/etc/machine-id"), "boot_id": first("/proc/sys/kernel/random/boot_id"),
+           "python": sys.version.split()[0], "calls": CALLS})
+
+
+def op_start(job, seconds, workspace, owner, interactive, size):
+    seconds, interactive, size = number(seconds, 1, MAX_SECONDS), number(interactive, 0, 1), number(size, 1, 1 << 20)
+    if not OWNER.fullmatch(owner):
+        fail("invalid room request")
+    command = read_exact(size).decode("utf-8")
+    workdir = open_dir(workspace, True)
+    d = jobdir(job, create=True)
+    write_file(os.path.join(d, "owner"), owner.encode())
+    if interactive:
+        os.mkfifo(os.path.join(d, "stdin"), 0o600)
+    ready_r, ready_w = os.pipe()
+    first = os.fork()
+    if first == 0:
+        os.close(ready_r)
+        os.setsid()
+        if os.fork():
+            os._exit(0)
+        try:
+            supervise(d, command, seconds, bool(interactive), workdir, ready_w)
+        finally:
+            os._exit(0)
+    os.close(ready_w)
+    os.waitpid(first, 0)
+    answer = b""
+    while True:
+        chunk = os.read(ready_r, 64)
+        if not chunk:
+            break
+        answer += chunk
+    if answer != b"ok\n":
+        fail("the room could not start the job")
+    reply({"job": job, "running": True})
+
+
+def segments(d):
+    found = []
+    for name in os.listdir(d):
+        if name.startswith("out.") and name[4:].isdigit():
+            found.append(int(name[4:]))
+    return sorted(found)
+
+
+def spooled(d):
+    """Bytes the job's output has reached, from its newest segment."""
+    found = segments(d)
+    if not found:
+        return 0
+    return found[-1] * SEGMENT + os.path.getsize(os.path.join(d, "out.%08d" % found[-1]))
+
+
+def read_from(d, offset, limit):
+    data, gap = b"", 0
+    while len(data) < limit:
+        index = offset // SEGMENT
+        try:
+            fd = os.open(os.path.join(d, "out.%08d" % index), os.O_RDONLY | os.O_NOFOLLOW)
+        except FileNotFoundError:
+            if data:
+                break
+            later = [i for i in segments(d) if i > index]
+            if not later:
+                break
+            gap += later[0] * SEGMENT - offset
+            offset = later[0] * SEGMENT
+            continue
+        try:
+            os.lseek(fd, offset % SEGMENT, 0)
+            piece = os.read(fd, min(limit - len(data), SEGMENT - offset % SEGMENT))
+        finally:
+            os.close(fd)
+        if not piece:
+            break
+        data += piece
+        offset += len(piece)
+    return data, gap, offset
+
+
+def op_output(job, offset, wait, limit):
+    d = jobdir(job)
+    offset, wait, limit = number(offset, 0, 1 << 50), number(wait, 0, 60000), number(limit, 1, READ)
+    acked = read_small(os.path.join(d, "acked"))
+    if not (acked and acked.isdigit() and int(acked) >= offset):
+        write_file(os.path.join(d, "acked"), str(offset).encode())
+    end = time.monotonic() + wait / 1000.0
+    while True:
+        status = status_of(d)
+        data, gap, new = read_from(d, offset, limit)
+        if data or gap or status is not None or time.monotonic() >= end:
+            break
+        time.sleep(0.05)
+    if status is not None and not data and not gap:
+        data, gap, new = read_from(d, offset, limit)
+    done = status is not None and new >= status["written"]
+    reply({"offset": new, "gap": gap, "data": base64.b64encode(data).decode(), "done": done,
+           "status": status if done else None})
+
+
+def op_input(job, size, close):
+    d = jobdir(job)
+    size, close = number(size, 0, INPUT), number(close, 0, 1)
+    data = read_exact(size)
+    if status_of(d) is not None or os.path.exists(os.path.join(d, "stdin.closed")):
+        fail("this job is no longer reading input")
+    try:
+        fd = os.open(os.path.join(d, "stdin"), os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        fail("this job has no input")
+    except OSError as exc:
+        if exc.errno == errno.ENXIO:
+            fail("this job is no longer reading input")
+        raise
+    frame = (struct.pack(">I", len(data)) + data if data else b"") + (struct.pack(">I", CLOSE) if close else b"")
+    view, end = memoryview(frame), time.monotonic() + 10
+    try:
+        while view:
+            try:
+                view = view[os.write(fd, view):]
+            except BlockingIOError:
+                if time.monotonic() > end:
+                    fail("this job is not reading its input")
+                time.sleep(0.02)
+    finally:
+        os.close(fd)
+    reply({"written": len(data), "closed": bool(close)})
+
+
+def supervisor_of(d):
+    raw = read_small(os.path.join(d, "supervisor"))
+    try:
+        pid, start, pgid, sid = raw.decode().split()
+        return int(pid), start, int(pgid), int(sid)
+    except (AttributeError, ValueError):
+        fail("the job's record on the room is damaged")
+
+
+def op_stop(job):
+    d = jobdir(job)
+    pid, start, pgid, sid = supervisor_of(d)
+    alive = started(pid) == start
+    if status_of(d) is None:
+        if alive:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            end = time.monotonic() + 10
+            while status_of(d) is None and time.monotonic() < end:
+                time.sleep(0.02)
+        if status_of(d) is None:
+            alive = started(pid) == start
+            remaining, _ = kill_all(pid if alive else None, pgid, sid, with_root=alive)
+            write_file(os.path.join(d, "status.json"), json.dumps({
+                "exit_code": None, "timed_out": False, "stopped": True, "remaining": remaining,
+                "written": spooled(d)}).encode())
+    end = time.monotonic() + 5
+    while started(pid) == start and time.monotonic() < end:
+        time.sleep(0.02)
+    rows = table()
+    remaining = len(members(rows, pid if started(pid) == start else None, pgid, sid))
+    remaining += 1 if started(pid) == start else 0
+    reply({"stopped": True, "remaining": remaining, "status": status_of(d)})
+
+
+def op_forget(job):
+    d = jobdir(job)
+    pid, start, _, _ = supervisor_of(d)
+    if status_of(d) is None or started(pid) == start:
+        fail("the job is still running; stop it first")
+    shutil.rmtree(d)
+    reply({"forgotten": True})
+
+
+def op_put(workspace, rel, size, mode):
+    size, mode = number(size, 0, PUT), number(mode, 0, 0o755)
+    data = read_exact(size)
+    fd, name = walk(workspace, rel, True)
+    try:
+        try:
+            meta = os.lstat(name, dir_fd=fd)
+        except FileNotFoundError:
+            meta = None
+        if meta is not None and not stat.S_ISREG(meta.st_mode):
+            fail("the path is not a plain file")
+        tmp = ".xt-put-%s" % os.urandom(8).hex()
+        out = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode & 0o755, dir_fd=fd)
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(out, view):]
+            os.fsync(out)
+        finally:
+            os.close(out)
+        os.rename(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
+    finally:
+        os.close(fd)
+    reply({"written": size})
+
+
+def op_get(workspace, rel, limit):
+    limit = number(limit, 1, PUT)
+    fd, name = walk(workspace, rel, False)
+    try:
+        try:
+            src = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        except OSError:
+            fail("the path is not a plain file in the workspace")
+    finally:
+        os.close(fd)
+    try:
+        meta = os.fstat(src)
+        if not stat.S_ISREG(meta.st_mode):
+            fail("the path is not a plain file in the workspace")
+        if meta.st_size > limit:
+            fail("the file is larger than %d bytes" % limit)
+        data = b""
+        while len(data) <= limit:
+            piece = os.read(src, limit + 1 - len(data))
+            if not piece:
+                break
+            data += piece
+    finally:
+        os.close(src)
+    if len(data) > limit:
+        fail("the file is larger than %d bytes" % limit)
+    reply({"data": base64.b64encode(data).decode(), "size": len(data)})
+
+
+OPS = {"hello": op_hello, "start": op_start, "output": op_output, "input": op_input, "stop": op_stop,
+       "forget": op_forget, "put": op_put, "get": op_get}
+try:
+    CALLS = count_call()
+    operation = OPS.get(sys.argv[2]) if len(sys.argv) > 2 else None
+    if operation is None:
+        fail("unknown room operation")
+    operation(*sys.argv[3:])
+except TypeError:
+    fail("invalid room request")
+except SystemExit:
+    raise
+except Exception as exc:
+    fail("the room helper failed: %s" % type(exc).__name__)
+''')
+
+HELPER = _HELPER.substitute(PROTOCOL=PROTOCOL, BASE=BASE, SEGMENT=SEGMENT_BYTES, SPOOL=SPOOL_BYTES,
+                            READ=READ_BYTES, PUT=PUT_BYTES, INPUT=INPUT_BYTES, MAX_SECONDS=MAX_SECONDS,
+                            PATH=ROOM_PATH)
+HELPER_BYTES = HELPER.encode("utf-8")
