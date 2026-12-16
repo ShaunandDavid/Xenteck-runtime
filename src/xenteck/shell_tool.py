@@ -463,6 +463,10 @@ class Capture:
         self.tail.extend(chunk)
         del self.tail[:-self.half]
 
+    def skip(self, count):
+        """Count bytes that were dropped before they reached this capture (the solid room's spool)."""
+        self.total += count
+
     def render(self):
         truncated = self.total > len(self.head) + len(self.tail)
         text = self.head.decode("utf-8", errors="replace")

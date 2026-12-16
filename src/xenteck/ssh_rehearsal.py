@@ -15,12 +15,11 @@ SSH = Path("/usr/bin/ssh")
 _CASES = ("status", "wrong_host", "wrong_client", "wrong_command", "shell", "forward")
 
 
-def _ssh_args(case, port, directory):
-    if case not in _CASES or type(port) is not int or not 1 <= port <= 65535:
-        raise ValueError("select only a fixed SSH fixture case")
-    known = directory / ("wrong-known-host" if case == "wrong_host" else "known-host")
-    identity = directory / ("wrong-client" if case == "wrong_client" else "client")
-    options = {
+def pinned_options(known):
+    """The strict OpenSSH client options: only the pinned ed25519 host key in `known`, only the
+    named identity, no agent, no other way to log in, no proxy, forwarding or shared connection.
+    The solid room's channel (room_channel.py) uses exactly these, plus its own additions."""
+    return {
         "BatchMode": "yes", "StrictHostKeyChecking": "yes", "IdentitiesOnly": "yes",
         "IdentityAgent": "none", "UserKnownHostsFile": f'"{known}"',
         "GlobalKnownHostsFile": "/dev/null", "UpdateHostKeys": "no", "CheckHostIP": "yes",
@@ -29,6 +28,14 @@ def _ssh_args(case, port, directory):
         "ForwardAgent": "no", "ForwardX11": "no", "ControlMaster": "no",
         "ConnectTimeout": "3", "ConnectionAttempts": "1", "HostKeyAlgorithms": "ssh-ed25519",
     }
+
+
+def _ssh_args(case, port, directory):
+    if case not in _CASES or type(port) is not int or not 1 <= port <= 65535:
+        raise ValueError("select only a fixed SSH fixture case")
+    known = directory / ("wrong-known-host" if case == "wrong_host" else "known-host")
+    identity = directory / ("wrong-client" if case == "wrong_client" else "client")
+    options = pinned_options(known)
     args = [str(SSH), "-F", "/dev/null", "-T", "-p", str(port), "-i", str(identity)]
     for name, value in options.items():
         args += ["-o", f"{name}={value}"]
