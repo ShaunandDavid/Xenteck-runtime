@@ -151,6 +151,9 @@ class State:
             params.append('%"git:read"%')
         postgres = getattr(self.ledger, "dialect", None) == "postgres"
         operation = "CAST(e.payload AS jsonb)->>'operation'" if postgres else "json_extract(e.payload,'$.operation')"
+        # A job whose task waits for the signed review of a started call's lease (ruling of
+        # 2026-12-16, engine.AWAITING_REVIEW) is not claimed again: the queue cannot see the
+        # review, and the operator's resume continues the task.
         with self.ledger.transaction() as db:
             db.execute(f"""UPDATE job SET state='EXHAUSTED', lease=NULL, lease_until=NULL
                            WHERE state='RUNNING' AND lease_until<=? AND attempts>=max_attempts
@@ -159,7 +162,11 @@ class State:
             candidate = db.execute(f"""SELECT j.id FROM job j JOIN task t ON t.id=j.task_id
                 WHERE j.due<=? AND j.attempts<j.max_attempts AND (
                     j.state='PENDING' OR (j.state='RUNNING' AND j.lease_until<=?) OR (
-                        j.state='WAITING_OPERATOR' AND (
+                        j.state='WAITING_OPERATOR' AND NOT (t.state='RUNNING' AND EXISTS (
+                            SELECT 1 FROM event w WHERE w.task_id=t.id AND w.kind='tool_awaiting_review'
+                            AND NOT EXISTS (SELECT 1 FROM event r WHERE r.task_id=t.id
+                                            AND r.kind='tool_result' AND r.seq>w.seq)
+                        )) AND (
                             t.state NOT IN ('WAITING_APPROVAL','WAITING_CHILD','RETRY_WAIT') OR (
                                 t.state='WAITING_APPROVAL' AND EXISTS (
                                     SELECT 1 FROM approval a WHERE a.task_id=t.id AND

@@ -31,7 +31,10 @@ jobs:
           grep -Fqx 'Separate governed CLI processes refused dispatch during a durable hold and refused omitted enrollment' "$scratch/hold.log"
           grep -Fqx 'Native child was reaped after governance hold; unverified effect stayed blocked until signed review' "$scratch/hold.log"
           grep -Fqx "A hold mid-call stopped the task; after signed review of that call's own lease it resumed, the model was told the outcome is unknown, and the call never ran again" "$scratch/hold.log"
-          grep -Fqx 'Without a signed review of its own lease a started call still failed closed; a review of another call released only that call' "$scratch/hold.log"
+          grep -Fqx 'Without a signed review of its own lease a started call left its task waiting, unchanged and resumable: neither the model nor the call ran, the wait was recorded once, and a review of another call released only that call; after its own signed review the task completed with an unknown outcome' "$scratch/hold.log"
+          grep -Fqx 'A started call whose lease was still recorded as running, with an owner that may be alive, left its task waiting for review instead of failing, and nothing ran' "$scratch/hold.log"
+          grep -Fqx 'A started call with no lease record still failed closed and nothing ran' "$scratch/hold.log"
+          grep -Fqx "A queued task whose started call waited for review left its job waiting for the operator and was not claimed again; after the signed review the operator's resume completed it and the queue settled the job" "$scratch/hold.log"
           grep -Fqx 'A call whose lease settled with a known outcome but lost its result was not released' "$scratch/hold.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_governance_submit_retry.py -v 2>&1 | tee "$scratch/submit-retry.log"
@@ -53,7 +56,7 @@ jobs:
           grep -Fqx 'OK' "$scratch/no-hold-review.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_lost_worker_fail_closed_real.py -v 2>&1 | tee "$scratch/lost-worker.log"
-          grep -Fqx "Two runner processes killed mid-call with no hold left their tool leases blocking; after recovery, a signed review of the second call's lease released only that call: the first task failed closed and its lease stayed unverified, the second completed with an unknown outcome, and neither call ran again" "$scratch/lost-worker.log"
+          grep -Fqx "Two runner processes killed mid-call with no hold left their tool leases blocking; resumed before recovery and before review, the first task waited for review, recorded once, and started no peer; after recovery, a signed review of the second call's lease released only that call: the second completed with an unknown outcome while the first still waited with its lease unverified, and after its own signed review the first completed with an unknown outcome too; neither call ran again" "$scratch/lost-worker.log"
           grep -Eq '^Ran 1 test' "$scratch/lost-worker.log"
           grep -Fqx 'OK' "$scratch/lost-worker.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \

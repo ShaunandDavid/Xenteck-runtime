@@ -4,6 +4,7 @@ import math
 import signal
 from contextlib import nullcontext
 
+from .engine import awaiting_review
 from .governance import GovernanceHeld, bind_ledger
 
 from .ledger import WorkerBusy
@@ -44,6 +45,10 @@ async def run_claimed(state, engine, job):
         state.defer_busy(job["id"], job["lease"])
         return {"job": job["id"], "outcome": "DEFERRED_BUSY"}
     outcome = _OUTCOME.get(task["state"])
+    if not outcome and awaiting_review(task, state.ledger.events(task["id"])) is not None:
+        # A started call waits for its lease's signed review (ruling of 2026-12-16): the task is
+        # unchanged and resumable; the claim leaves it alone until something else changes it.
+        outcome = "WAITING_OPERATOR"
     if not outcome:
         # Leave the lease intact for investigation/recovery, not an unsafe reread loop.
         raise ValueError("unexpected task state after queue execution")
