@@ -2028,3 +2028,49 @@ no Docker inside the distro so Docker cases skip):
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed. PTY continuation under its reviewed
   generation stays fixture-tested (patched mailbox).
+
+## PTY continuation with a real owner and real clients (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "PTY continuation admitted only under
+  its reviewed generation" Fixture-tested: the case in
+  `tests/test_hold_direct_paths.py` mocks `submit`, so no owner waits, no
+  container runs and no mailbox is written.
+- New case in `tests/test_governed_surfaces.py` (sandbox job,
+  `XENTECK_GOVERNED_BASH_DOCKER=1`): an enrolled owner process
+  (`python -m xenteck.pty_rehearsal --image ... --handoff-directory DIR
+  --governance-config ... --governance-generation G`) pauses a real
+  two-turn Bash PTY container at its running barrier and prints its
+  readiness record; separate `--continue-turn` processes answer it. The
+  processes are enrolled only through `--governance-config`.
+  - Owner at generation 0: a continuation with no generation, with
+    generation 1, or with generation 0 but no enrollment exits 2; no
+    `continue.json` appears; the owner is still waiting and a second
+    Docker client lists its container `running`. Generation 0 is taken;
+    the owner exits 0 with `state_preserved` (the same Bash answered both
+    fields), its container gone, no lease.
+  - Second owner at generation 0, hold triggered through the control CLI:
+    the owner exits 2 ("held"), its container is gone; continuations for
+    generation 0 and 1 exit 2 and write nothing; no lease blocks; the human
+    key clears (generation 2).
+  - Third owner at generation 2: generation 0 is refused while its
+    container keeps running; generation 2 is taken and the owner finishes.
+- Local evidence: Docker 29.10.1 on this cloud box, ordinary user, umask
+  022; the governed-surfaces CI step replayed whole 3 of 3 (15 tests; an
+  earlier draft of the case, without its cleanup and last running check,
+  passed 3 more runs alone). Two scratch mutations of
+  `src/xenteck/pty_rehearsal.py`'s `main`, both reverted, each fail it: the
+  admission around `submit` replaced with `nullcontext()` (a generation-1
+  continuation was taken) and the check that an enrolled client names a
+  generation removed (a continuation naming none was taken).
+- Measured, not a change: a client with no enrollment and no generation is
+  admitted by the current code (the fixture pins it as allowed). The case
+  does not send one, since it would end the session. Whether an
+  unenrolled client should be able to continue an enrolled owner is not
+  decided here.
+- CI: the sandbox job's governed-surfaces step pins the pass line. Hosted
+  CI on ca86f22: push 49738662565 and pull_request 49738685710, all five
+  jobs green in each; each sandbox job ran 15 tests in that step and
+  printed the pass line. Landed on `claude/runtime-build` by fast-forward
+  from 3f3fabc.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.

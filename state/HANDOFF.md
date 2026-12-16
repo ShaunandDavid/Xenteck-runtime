@@ -1549,3 +1549,18 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The first send makes one writable wait, so the second wait is the
   second field. If `_Terminal.send` ever splits a record, that count
   changes.
+
+## A real PTY owner and its continuation clients (2026-12-16, Opus 5.5 hourly run)
+
+- The continuation case reads the owner's readiness record as the first
+  line of its stdout (25 s limit) and its result as the last line.
+- An owner killed by the test never runs its own cleanup, so its
+  container keeps running. The case's cleanup removes every PTY-labelled
+  container that was not listed when it started; only a failing run
+  leaves one.
+- `asyncio`'s `process.returncode` stays `None` until the loop reaps the
+  child. The second Docker client's `status=running` listing is the
+  stronger "still waiting" check.
+- Running the CI step's `uv run` as the ordinary user can rebuild the
+  project; on this cloud box that needs `SSL_CERT_FILE` pointing at a copy
+  of the proxy's CA bundle the user can read.
