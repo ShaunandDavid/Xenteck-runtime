@@ -135,6 +135,11 @@ jobs:
           grep -Eq '^Ran 3 tests' "$scratch/startup-recovery-busy.log"
           grep -Fqx 'OK' "$scratch/startup-recovery-busy.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_live_runner_busy_real.py -v 2>&1 | tee "$scratch/live-runner-busy.log"
+          grep -Fqx "A governed CLI resume of a task whose runner was alive mid-call to a real peer was refused as busy before it read the call: startup recovery left the live runner's leases active, nothing was recorded and no peer started, and a signed review of the running call's lease was refused; once the peer answered, the live runner completed the task with the call's real result, run once" "$scratch/live-runner-busy.log"
+          grep -Eq '^Ran 1 test' "$scratch/live-runner-busy.log"
+          grep -Fqx 'OK' "$scratch/live-runner-busy.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_open_seat.py -v 2>&1 | tee "$scratch/seat.log"
           grep -Fqx 'Open seat wrote, patched and read inside its workspace with no approval and completed' "$scratch/seat.log"
           grep -Fqx 'Open seat still stopped for approval before an effect that leaves the workspace' "$scratch/seat.log"
