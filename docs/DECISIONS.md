@@ -1764,3 +1764,33 @@ Same direction as the open seat. Three changes, each with the default path uncha
   stays busy past the window is refused as "store unavailable" even when its
   signature is wrong, because the CLI opens the store before it checks
   anything. Not changed.
+
+### Row 10: a browser start that stays silent is started once more (2026-12-16)
+
+- **Ruling built on.** The run plan's standing order (decision
+  `runtime_run_plan_three_yeses_20261215`), Grandpa's answer, verbatim: "Yes
+  absolutely let me know when to switch to opus cause I dont want to waste
+  your usage on coding I have other plans". Its item 1 ends "Then CI must
+  pass row 10 in several runs in a row"; row 10 failed again on 2026-12-16
+  (pull_request run 49834004164). The fix was chosen by the 16:06Z hourly
+  run under his standing instruction "Don't give me options. Pick the best
+  one and do it." It changes nothing the governance hold promises.
+- **Evidence.** In that run's test job, row 10's start was cut off at 30 s,
+  the next browser start in the same job took about 23 s to its first page
+  request, and later ones about 1 s; in four green runs that start took
+  about 0.4 s. So a first start on a fresh runner can stay silent well past
+  30 s and a second one does better. Why the first starts are slow there was
+  not measured (cold files on a new machine is a reading, not a finding).
+- **Choice.** A start that stays silent and running for its whole 30 s (no
+  exit, no known cause in its error output) is stopped, its profile removed,
+  and the browser started once more with a new profile and 30 s of its own.
+  Only once: a second silent start fails with the named sentence and says it
+  was the second start. A browser that exits while starting is never started
+  again. The result of a page read after a second start carries `restarted`
+  with that sentence; the row 10 probe prints it to stderr, so CI logs show
+  whether the second start is ever used. The tool's bound is 105 s
+  (2 x 30 + 40 + 5); the scoreboard's per-row cap is 120 s.
+- **Also.** A command written after the browser closed its end of the pipe
+  is now named ("the browser stopped", then the exit status) instead of
+  escaping as a raw `ConnectionResetError`; that was the load-dependent
+  failure of `RowTenFailureNote` seen locally on 2026-12-16.

@@ -261,8 +261,15 @@ jobs:
           grep -Fqx 'The browser reached nothing on its own: loopback, WebSocket, worker and popup requests all failed' "$scratch/browser.log"
           grep -Fqx 'An open seat waited for the operator before opening a page, then opened the approved URL once' "$scratch/browser.log"
           grep -Fqx 'A hold committed while a page loaded stopped the browser before it fetched anything more' "$scratch/browser.log"
-          grep -Eq '^Ran 10 tests' "$scratch/browser.log"
+          grep -Fqx 'A browser start that stayed silent was stopped and the browser started once more; the second start read the page' "$scratch/browser.log"
+          grep -Eq '^Ran 14 tests' "$scratch/browser.log"
           grep -Fqx 'OK' "$scratch/browser.log"
+          # Row 10 with a browser whose first start stays silent: started once more, the row still passes.
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_seat_acceptance.py -k RowTenSilentFirstStart -v 2>&1 | tee "$scratch/row10-start.log"
+          grep -Fqx 'Row 10 passed with a browser whose first start stayed silent: it was started once more' "$scratch/row10-start.log"
+          grep -Eq '^Ran 1 test' "$scratch/row10-start.log"
+          grep -Fqx 'OK' "$scratch/row10-start.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_find.py -v 2>&1 | tee "$scratch/find.log"
           grep -Fqx 'file.find matched names and paths by glob, newest first' "$scratch/find.log"

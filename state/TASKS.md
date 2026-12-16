@@ -2990,3 +2990,53 @@ no Docker inside the distro so Docker cases skip):
   refusal is what is measured. The paused version passed 7 of 7 runs
   locally (the last its CI block replayed) and 4 of 4 with the 300 ms delay;
   the three mutations still fail it.
+
+## Row 10: a browser start that stays silent is started once more (2026-12-16, Opus 5.5 hourly run, 16:06Z)
+
+- Plan v6 item 1 was not done: it ends "Then CI must pass row 10 in several
+  runs in a row", and row 10 failed a ninth time with the 30 s start budget
+  (pull_request run 49834004164 on a87bdaf: "the browser did not answer
+  within 30 seconds of starting"). Chat-Opie's claim on item 1 had lapsed
+  and no branch of its touched row 10 after 8161cd7, so this run took it.
+- Evidence from that job's log: row 10's start began right after
+  15:38:40.9Z and was cut off at 30 s; the next browser start (the first
+  `SeatBrowserLive` test, 15:39:18.2Z) took about 23 s to its first page
+  request; later starts about 1 s. In four green runs (49834592670,
+  49834560413, 49833223406, 49829902607) that first `SeatBrowserLive` test
+  took about 0.4 s. Not a fixed hang: slow first starts on that runner,
+  faster each time. The cause of the slowness is not measured.
+- Implemented (`src/xenteck/seat_browser.py`): `STARTS = (30, 30)`. A start
+  that stays silent and running for its whole budget (no exit, no known
+  cause) is stopped, its profile removed, and the browser started once more
+  with a new profile and its own 30 s. A second silent start fails with the
+  named sentence plus "(second start; the first stayed silent for 30
+  seconds and was stopped)". A browser that exits while starting is never
+  started again. A page read after a second start carries `restarted`; the
+  row 10 probe prints it to stderr ("Row 10: ...; the second start read the
+  page"), so a CI log shows when it was used; the scoreboard text is
+  unchanged. Tool bound 105 s; the scoreboard's per-row cap 90 s -> 120 s.
+- Implemented: `_Pipe.call` turns a write to a closed pipe into
+  `BrowserError("the browser stopped")` (and marks the reader's failure of
+  that future as seen), and fails a call at once when the reader already
+  ended. That fixes `RowTenFailureNote`'s load-dependent miss: a raw
+  "ConnectionResetError: Connection lost" in 3 of 200 local starts of
+  false(1) before, 0 of 200 after.
+- Integration-tested locally (Linux, ordinary user, umask 022,
+  `PYTHONUNBUFFERED` unset, Python 3.12.3, Chrome for Testing 158):
+  `tests/test_seat_browser.py` 14 tests (4 new: silent once then the real
+  Chrome reads the page; silent twice, named, two starts, both stopped,
+  both profiles gone; exits while starting, one start; pipe closed before
+  the first command, order forced, exit status named) and
+  `tests/test_seat_acceptance.py` `RowTenSilentFirstStart` (row 10 passes
+  through the real engine with the hold enrolled when the first start stays
+  silent). The CI browser block replayed as written passed. Four scratch
+  mutations each fail them (no second start; the same profile reused;
+  the raw connection error; a second start after an exit too).
+- CI: the browser step pins the new pass line and "Ran 14 tests", and runs
+  `RowTenSilentFirstStart` alone with its pass line pinned.
+- NOT yet shown: that hosted CI's slow first starts are rescued by the
+  second start. That needs a CI run where the first start stays silent; look
+  for "Row 10: the browser's first start stayed silent" in the test job's
+  log. Keep counting row 10 failures; if one comes with "(second start; ...)",
+  the second start was not enough either. Hosted CI on this branch: not yet
+  run when this was written.
