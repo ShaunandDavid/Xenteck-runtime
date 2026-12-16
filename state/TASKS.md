@@ -2123,3 +2123,48 @@ no Docker inside the distro so Docker cases skip):
   49742432637, pull_request 49742467971) but could not land after 2ebe2c1.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
+
+## Launcher configuration cannot be replaced, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "Peer selection cannot cross
+  enrollment; launcher configuration cannot be replaced" Fixture-tested
+  (selection checked in process; one real command, `connectors`, checked
+  for the refusal). `tests/test_launcher_config_real.py` runs each entry
+  that takes `--governance-config` and reaches its selection as its own
+  process under an enrolled launcher (`XENTECK_GOVERNANCE_CONFIG` names
+  system A): `bash-job run`, `powershell-job run`, `connectors search`,
+  `project-tests`, `pty_rehearsal --image`, `api`, `tui` and
+  `xenteck start`.
+  - Another enrolled system's configuration (B) given with
+    `--governance-config`, and an empty inherited value with no option:
+    every one exits 2 with "cannot replace or drop the launcher's hold
+    configuration" and nothing on stdout. Nothing started: no lease row in
+    either store, no ledger database, no call to the Docker stand-ins (one
+    first on `PATH`, one passed with `--docker`), the workspace and the
+    connector store byte-for-byte unchanged.
+  - Control: with A held and the option naming A itself, each gets past
+    the selection and reaches A: six print "execution is held or its grant
+    predates a governance decision", the API server stops at its missing
+    operator token (after its selection), and the cockpit creates its
+    ledger and runs until the test stops it.
+- Not covered: `pty_rehearsal --continue-turn` (a refused selection and a
+  missing mailbox print the same generic message, so a process cannot
+  tell them apart; the 06:06Z run's real-owner case covers its
+  generation rules, not this) and `project-tests recipe run` (it hands its flags to
+  `project-tests` in the same process). Peer selection across enrollment
+  is about peer objects inside one process; it stays fixture-tested.
+- Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
+  6 of 6 runs. Two scratch mutations, both reverted: removing the replace
+  check in `governed_surface.selected_gate` let all eight go on under A
+  (four took leases in A; batch jobs, `project-tests` and the PTY
+  rehearsal reached their backends; `connectors search` and
+  `xenteck start` exited 0; the API server reached its token check; the
+  cockpit ran), while an empty inherited value was still refused by the
+  loader ("governance configuration must be absolute and canonical");
+  and `xenteck start` selecting with `None` instead of its option queued
+  a task with exit 0.
+- CI: the governance step runs the file after the listing-pages test and
+  pins its pass line and "Ran 1 test". Hosted CI: not yet run when this
+  was written.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.

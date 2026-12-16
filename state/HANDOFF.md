@@ -1586,3 +1586,20 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   would still pass).
 - asyncio debug mode prints "Close running child process: kill ..." when
   the held call's peer is killed on cancellation; expected.
+
+## Running entries under an enrolled launcher (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_launcher_config_real.py` builds each entry's command line so
+  it reaches its selection: the batch jobs need a `run_sha256` from their
+  own `preview` (taken in `setUp`), `connectors search` needs a
+  `fixture-search` connector enrolled first, `api`, `tui` and
+  `xenteck start` need `--db`. If an entry gains an earlier required
+  argument, its refusal case fails with an argparse message, not silently.
+- `bash_job` and `powershell_job` use `/usr/bin/docker` (fixed in
+  `docker_batch._DOCKER`), so a stand-in on `PATH` cannot see them; the
+  test relies on the hold store and the refusal for those two.
+  `pty_rehearsal` finds `docker` on `PATH`; `project-tests` takes
+  `--docker`.
+- The cockpit control runs `python -m xenteck.tui` with no terminal; it
+  creates its ledger before the app starts, and the test kills it once the
+  ledger exists.
