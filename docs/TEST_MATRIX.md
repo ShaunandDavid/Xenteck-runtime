@@ -2603,3 +2603,17 @@ transactions. Test, CI pin and labels only; no runtime code changed.
 | `--runtime=runsc` added only when asked; other names refused | Fixture-tested |
 | Under runsc the container's kernel is not the host's, all four languages run, files belong to the operator, no network | Integration-tested (hosted sandbox job, once green) |
 | gVisor on the laptop under WSL2 | Unverified (attended check) |
+
+## Batch review (2026-12-16)
+
+`tests/test_governance_batch_review.py`, 6 tests (4 in-process, 2 with real
+runner and control CLI processes). Pinned in CI's governance step.
+
+| Check | Status |
+| --- | --- |
+| One human signature settles a named list of `unverified` leases, all or nothing; governance key, running, settled, unknown, already reviewed and duplicate leases refused with nothing changed; one-use; single-lease review unchanged | Fixture-tested |
+| 64 entries accepted; 65, malformed, expired and over-120 s lists refused | Fixture-tested |
+| Under a hold: the review keeps the generation; `clear` only after every lease is settled | Fixture-tested |
+| Two tasks stopped mid-call by a hold, released by one review, each completes with `unknown`, neither call reruns | Fixture-tested (in-process engine) |
+| A killed runner's 64 recovered leases reviewed by one envelope through `governance-control submit`; refusals change nothing; envelope over 2,048 bytes accepted, over 8,192 refused | Integration-tested (real processes; local as an ordinary user; hosted CI: not yet run) |
+| The same under a hold, then clearance | Integration-tested (real processes; hosted CI: not yet run) |

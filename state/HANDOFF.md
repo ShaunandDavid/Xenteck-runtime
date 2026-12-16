@@ -1747,3 +1747,22 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   connection, then terminates it; reading lines while it runs can block.
 - The runner in the test needs `LocalPeer(timeout=...)` at 30 s or less;
   above that the peer refuses its configuration and the call never starts.
+
+## Batch review (2026-12-16, Opus 5.5 hourly run, 13:06Z)
+
+- The reconcile detail is now matched by `governance._REVIEW` (built from
+  `REVIEW_LIMIT`); the old `_RECOVERY_EVIDENCE` pattern is gone. The duplicate
+  check runs before the signature check, so a duplicate list is refused as
+  "invalid control command: the review names a lease more than once".
+- The single-lease refusal text is unchanged ("no matching unresolved
+  lease"); a list adds ": <lease>; nothing in the list was reviewed". Tests
+  elsewhere match the prefix with assertIn.
+- The all-or-nothing guarantee is the store transaction's rollback: the loop
+  raises inside `_transaction(write=True)`, and the command row is inserted
+  only after every lease changed, so a refused list uses up no command id.
+- `tests/test_governance_batch_review.py` reads lease rows with a read-only
+  SQLite connection (`mode=ro`); its real-process runner takes all 64
+  terminal leases in one process, so one SIGKILL and one `recover` make all
+  64 `unverified`.
+- CI: one block in the governance step, right after the recovery block
+  (5 pass lines, "Ran 6 tests", OK).
