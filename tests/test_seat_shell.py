@@ -80,6 +80,11 @@ class Policy(Base):
                 ShellTool(self.ws, image, docker=str(self.docker), socket=str(self.sock))
         with self.assertRaises(ValueError):
             ShellTool(self.ws, IMAGE, docker="docker", socket=str(self.sock))
+        for runtime in ("runc", "kata", "", "runsc --privileged"):
+            with self.assertRaises(ValueError):
+                self.shell(runtime=runtime)
+        self.assertIn("--runtime=runsc", self.shell(runtime="runsc").argv("x", self.root, "true"))
+        self.assertFalse(any(a.startswith("--runtime") for a in self.shell().argv("x", self.root, "true")))
         # A local image id is as immutable as a repository digest (a seat image built here).
         ShellTool(self.ws, "sha256:" + "b" * 64, docker=str(self.docker), socket=str(self.sock))
 

@@ -47,7 +47,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
-                  seat_browser=None):
+                  seat_browser=None, shell_runtime=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -134,7 +134,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         # head-and-tail summary inside it; the open budget shows the full 48 KB.
         shell = ShellTool(workspace, shell_image, docker=shutil.which("docker"),
                           seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
-                          output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, packages=seat_packages)
+                          output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, packages=seat_packages,
+                          runtime=shell_runtime)
+    elif shell_runtime is not None:
+        raise ValueError("--shell-runtime needs --shell-image")
     elif shell_seconds is not None:
         raise ValueError("--shell-seconds needs --shell-image")
     elif seat_packages is not None:
@@ -258,6 +261,9 @@ def add_seat_options(parser):
                              "(name@sha256:..., or the sha256:... id of an image built from infra/seat), with the "
                              "workspace mounted read-write")
     parser.add_argument("--shell-seconds", type=int, help="Per-command shell limit in seconds (default 120)")
+    parser.add_argument("--shell-runtime", choices=("runsc",),
+                        help="Run the seat's containers under gVisor (runsc must be registered with Docker): its own "
+                             "kernel stands between the seat's code and this host's")
     parser.add_argument("--seat-review", action="store_true",
                         help="Second-opinion review: before an open seat's finished work is accepted, a fresh "
                              "read-only reviewer on the same model must pass it (costs extra model turns)")
@@ -295,7 +301,7 @@ def add_seat_options(parser):
 
 def seat_options(args):
     return {"seat_budget": args.seat_budget, "wall_seconds": args.wall_seconds, "model_port": args.model_port,
-            "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "seat_review": args.seat_review,
+            "shell_image": args.shell_image, "shell_seconds": args.shell_seconds, "shell_runtime": args.shell_runtime, "seat_review": args.seat_review,
             "seat_mcp": args.seat_mcp, "checkpoint_dir": args.checkpoint_dir, "web_fetch": args.web_fetch,
             "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge,
             "seat_packages": args.seat_packages, "model_protocol": args.model_protocol,

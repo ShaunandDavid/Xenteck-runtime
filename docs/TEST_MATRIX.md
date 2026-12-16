@@ -2567,3 +2567,11 @@ transactions. Test, CI pin and labels only; no runtime code changed.
 | --- | --- |
 | The browser's first start has its own 30 s budget; the page keeps 40 s; the tool's bound covers both | Fixture-tested |
 | A signed hold sent while the store is busy lands once it frees; a replay is refused | Integration-tested (real CLI process) |
+
+## gVisor seat runtime (2026-12-16)
+
+| Check | Status |
+| --- | --- |
+| `--runtime=runsc` added only when asked; other names refused | Fixture-tested |
+| Under runsc the container's kernel answers as gVisor, all four languages run, files belong to the operator, no network | Integration-tested (hosted sandbox job, once green) |
+| gVisor on the laptop under WSL2 | Unverified (attended check) |
