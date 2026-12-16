@@ -112,6 +112,11 @@ jobs:
           grep -Eq '^Ran 1 test' "$scratch/queue-wait.log"
           grep -Fqx 'OK' "$scratch/queue-wait.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_live_owner_wait_real.py -v 2>&1 | tee "$scratch/live-owner-wait.log"
+          grep -Fqx "A runner process whose hold store stayed busy from the middle of its call to a real peer until its run ended left its worker and tool leases running under its own live identity; while it lived, governed CLI resumes recovered nothing, left the task waiting for review with one record and started no peer, and the control CLI's recovery and the human review were refused; once it exited, the next resume's startup recovery marked both leases unverified, one signed review of both released the task, a fresh runner completed it with an unknown outcome, and the call never ran again" "$scratch/live-owner-wait.log"
+          grep -Eq '^Ran 1 test' "$scratch/live-owner-wait.log"
+          grep -Fqx 'OK' "$scratch/live-owner-wait.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_open_seat.py -v 2>&1 | tee "$scratch/seat.log"
           grep -Fqx 'Open seat wrote, patched and read inside its workspace with no approval and completed' "$scratch/seat.log"
           grep -Fqx 'Open seat still stopped for approval before an effect that leaves the workspace' "$scratch/seat.log"

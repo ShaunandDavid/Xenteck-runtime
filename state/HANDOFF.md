@@ -1779,3 +1779,23 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   moment it changes.
 - A governed CLI resume of a FAILED task exits 1 with its status JSON; an
   unenrolled CLI on a bound ledger exits 2 with nothing on stdout.
+
+## The live-owner runner (2026-12-16, Opus 5.5 hourly run, 15:06Z)
+
+- `tests/test_live_owner_wait_real.py`'s `OWNER` is `test_auto_recover_real.RUNNER`
+  in a process that outlives its run: it writes how the run ended to a file
+  (written to `.part` and renamed) and waits for a `leave` file before it
+  exits 0. The completion step uses the plain `RUNNER` by import.
+- The busy store is a separate `LOCKER` process (`BEGIN EXCLUSIVE` on the
+  hold store, then a `taken` marker, then wait for a `release` file). The
+  test releases it only after the runner's outcome file exists, so both
+  `finish()` calls (tool, then worker) meet the busy store and fail; with an
+  earlier release the worker lease could settle while the tool lease stays
+  `active`.
+- Each governed CLI `resume` takes and settles its own worker lease, so the
+  store gains a `finished` lease per resume; the test compares only the
+  owner's two leases (captured before the first resume).
+- The wait record's `status` is what the first waiting run saw (`active`);
+  after startup recovery makes the lease `unverified`, `status` still shows
+  `active` in `awaiting_review`. Measured, not changed (display only; the
+  engine reads the store's own status when it decides).
