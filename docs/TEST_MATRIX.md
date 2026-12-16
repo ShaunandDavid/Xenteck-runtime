@@ -2620,6 +2620,7 @@ runner and control CLI processes). Pinned in CI's governance step.
 | Check | Status |
 | --- | --- |
 | One human signature settles a named list of `unverified` leases, all or nothing; governance key, running, settled, unknown, already reviewed and duplicate leases refused with nothing changed; one-use; single-lease review unchanged | Fixture-tested |
+| The settled, already reviewed and duplicate cases with real runner and peer processes: each list, naming an unverified lease first, refused whole through `governance-control submit` with no lease changed and no command recorded; the three refusals share one command id, which a list of only unverified leases then uses; its replay and a refused file sent again refused (`tests/test_batch_review_refusals_real.py`, 1 test, added 2026-12-16) | Integration-tested (real processes; local as an ordinary user, 11 of 11 runs, the last the CI block replayed as written; five scratch mutations fail it; hosted CI: not yet run when this was written) |
 | 64 entries accepted; 65, malformed, expired and over-120 s lists refused | Fixture-tested |
 | Under a hold: the review keeps the generation; `clear` only after every lease is settled | Fixture-tested |
 | Two tasks stopped mid-call by a hold, released by one review, each completes with `unknown`, neither call reruns | Fixture-tested (in-process engine) |

@@ -1866,3 +1866,21 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - Reading a CI log for row 10: the scoreboard's search request line
   (`q=xenteck+seat+notes`) marks the start of row 10's browser; the next
   INFO line (row 15's `POST http://localhost/tasks`) comes after row 10 ends.
+
+## The batch review refusals test (2026-12-16, Opus 5.5 hourly run, 18:06Z)
+
+- `tests/test_batch_review_refusals_real.py` takes the silent peer and the
+  runner from `tests/test_auto_recover_real.py` and the answering peer from
+  `tests/test_lost_result_not_released_real.py`. The same runner script
+  completes the task when its peer answers, so one runner serves both.
+- The three refused envelopes and the accepted one share a command id; the
+  test writes each envelope to its own file named by a fresh uuid (not by
+  the command id, which repeats).
+- Each refused list names an unverified lease first, so a list applied in
+  part would review that lease before reaching the bad entry.
+- A list naming a lease twice is refused before the signature check and
+  before the store is opened for writing; without that check the list is
+  still refused, but only when its repeated entry finds the lease already
+  changed, so the test pins the exact message.
+- No runner is alive during the control CLI's writes, so no pause is
+  needed here (compare `pause_outside` in the 17:06Z run's tests).
