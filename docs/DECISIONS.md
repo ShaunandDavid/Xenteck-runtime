@@ -1623,3 +1623,32 @@ Same direction as the open seat. Three changes, each with the default path uncha
   treating a known-outcome lease with a lost result as released (nobody
   reviewed it); waiting instead of failing when resume comes before the
   review (left for its own decision).
+
+
+### A resume before the review waits instead of failing (2026-12-16)
+
+- **Ruling.** Decision `runtime_hold_changes_ruling_20261216`. Shaun was
+  asked: "Each of these four next changes alters what your signature or the
+  stop cord does, so the runs can't build them without your yes. Which ones
+  may they build?" His answer, through the question card, reached the
+  session on 2026-12-16 at about 6:44 AM Eastern: "Auto-recover
+  (Recommended),Wait, don't fail (Recommended),Batch review". This entry
+  builds "Wait, don't fail", described to him as: "A task resumed before you
+  sign waits for your review instead of failing for good." Not approved:
+  "Hold stops operator tools"; those commands stay as they are.
+- **Choice.** A started call with no result whose own tool lease is still
+  recorded as running (`active`, `stop_requested`) or `unverified` leaves
+  the task in its state with its turns unchanged, records a
+  `tool_awaiting_review` event once per lease, and runs neither the model
+  nor the tool. The next resume after the signed review continues with
+  outcome unknown, as decided on 2026-12-15. The queue worker settles such a
+  job as waiting for the operator and does not claim it again, because it
+  cannot see the review.
+- **Kept failing closed.** No lease record, no hold coordinator, a lease the
+  store never issued, and a lease that settled with a known outcome whose
+  result was lost: nothing can review these, so a wait would never end.
+- **Rejected.** A new task state for the wait (more transitions for every
+  surface to learn, and the ruling asked for the task unchanged); recording
+  the wait on every resume (a busy queue or operator would fill the ledger);
+  letting the queue retry a waiting task on each poll (one new worker lease
+  per poll in the hold store, and a start checkpoint per poll).

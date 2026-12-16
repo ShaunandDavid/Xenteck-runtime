@@ -23,7 +23,7 @@ Native PostgreSQL recovery is operator-only and accepts only local connection se
 
 CLI reference memory is off by default and uses one operator-granted scope persisted per task. Excerpts stay in the model input as labelled untrusted data, not policy. The audit records IDs and turn numbers only; the model may still echo private inputs in its normal outputs. Deletion affects future retrieval and does not redact prior outputs. Only grant necessary content to an authorized local provider.
 
-The local worker accepts no network requests and cannot create or approve tasks. It claims only its configured workspace and profiles. A re-claimed job with an uncertain started tool operation fails closed for operator reconciliation, unless a person signed the review of that call's own tool lease; then the call is recorded as outcome unknown, never run again, and the task continues (2026-12-15). Planned Telegram and MCP brain review surfaces must authenticate a human actor and bind the approval to the exact operation; bot/agent text and memory are never approval.
+The local worker accepts no network requests and cannot create or approve tasks. It claims only its configured workspace and profiles. A re-claimed job with an uncertain started tool operation fails closed for operator reconciliation, unless a person signed the review of that call's own tool lease; then the call is recorded as outcome unknown, never run again, and the task continues (2026-12-15). With the hold enrolled, a call whose own lease can still be reviewed leaves the task waiting and the job waiting for the operator instead of failed (2026-12-16). Planned Telegram and MCP brain review surfaces must authenticate a human actor and bind the approval to the exact operation; bot/agent text and memory are never approval.
 
 The optional signed human-review broker defaults to no enrolled actor. It requires an independently authenticated human transport identity plus an operation-, digest- and channel-bound expiring signature. Only public verifier keys reside in the broker. Every accepted grant is short-lived and consumed once through the same approval ledger. Fixture integration does not establish production transport trust, enrolled identity or actual human presence; do not treat it as deployment approval or an absolute security guarantee.
 
@@ -1545,6 +1545,24 @@ task continue), not what any key may sign. Anything that can write the task
 ledger could already change what the engine does next; the lease record
 gives it no new authority, because the hold store, not the ledger, decides
 whether that lease was reviewed.
+
+### A resume before the review waits (2026-12-16)
+
+Approved by Shaun on 2026-12-16 ("Wait, don't fail": "A task resumed before
+you sign waits for your review instead of failing for good."). A started
+call with no result whose own tool lease is still recorded as running or
+`unverified` now leaves its task unchanged and resumable instead of failing
+it; the run records one `tool_awaiting_review` event per lease and runs
+neither the model nor the tool. Nothing is released by waiting: only the
+signed human review of that exact lease, read from the hold store, lets the
+next resume continue with an unknown outcome. A lease still recorded as
+running can only reach review through recovery of a provably dead owner.
+A missing lease record, a missing coordinator and a known-outcome lease
+whose result was lost still fail closed. A waiting task keeps its worker
+lock only while a run is in progress, and each waiting run takes and settles
+its own worker lease, so waiting holds no governed capacity. The ledger's
+wait record is a note for operators, not evidence: anything that can write
+the ledger could already add or remove it, and it never decides release.
 
 ### Seat memory (2026-12-15)
 
