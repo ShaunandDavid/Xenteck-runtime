@@ -557,6 +557,15 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_context_window.py -v | tee context-window.log
           grep -Fqx 'Reopened SQLite task continued after bounded context compaction without replaying or crossing reviews' context-window.log
           rm context-window.log
+      - name: Verify the seat's file tools refuse 25 hostile paths in the light room
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_file_wall.py -v 2>&1 | tee "$scratch/file-wall.log"
+          grep -Fqx "File wall, light room: the seat's own file tools refused all 25 hostile paths (parent paths, absolute paths, a link to an outside file, a linked folder, a hard link, .env top and nested, .git top and nested, .ssh, NUL); no file outside the workspace was read, written or created; no protected file inside it changed; no secret reached a tool result." "$scratch/file-wall.log"
+          grep -Eq '^Ran 1 test' "$scratch/file-wall.log"
+          grep -Fqx 'OK' "$scratch/file-wall.log"
       - name: Verify CI apt installs survive a failing apt source the step does not use
         run: |
           set -euo pipefail
