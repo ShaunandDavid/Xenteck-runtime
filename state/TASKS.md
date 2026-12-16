@@ -2314,8 +2314,14 @@ no Docker inside the distro so Docker cases skip):
   Docker. The connector half of that row was already Integration-tested
   with three real peer errors.
 - CI: the governance step runs the file after the no-hold settlement file
-  and pins its four pass lines, "Ran 4 tests" and OK. Hosted CI: not yet
-  run when this was written.
+  and pins its four pass lines, "Ran 4 tests" and OK. Hosted CI: on
+  6cd1e90 the push run 49762184103 was all five green and the
+  pull_request run 49762224836 failed only its sandbox job (the
+  `docker ps` race below, not this file); on 6d89bcf (with that fix) push
+  49763688881 and pull_request 49763701763 were all five green, the file's
+  4 tests passing in the full suite (1,342 tests) and in the pinned step.
+  Rebased onto e6c0085 as `opus/self-ended-failures-real-r2` before
+  landing; the test file and CI block are unchanged by the rebase.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
 
