@@ -6,6 +6,10 @@
 #   sudo bash scripts/test_room.sh up DIR BENCH_USER   # writes DIR/room.env for the tests
 #   sudo bash scripts/test_room.sh down DIR
 #
+# The room account's outbound network is closed by an owner-match firewall rule (loopback stays
+# open, which is how the bench's SSH reaches it), as docs/SOLID_ROOM.md asks of a room whose
+# settings say "network": "closed"; the room channel probes it before use.
+#
 # DIR is created for BENCH_USER (the account the tests run as) and holds only the bench's side:
 # its client keys and known-hosts files. The room's side (host key, authorized keys, sshd
 # configuration) lives in /etc/xenteck-test-room, owned by root, out of both accounts' reach.
@@ -20,9 +24,19 @@ usage() { echo "usage: $0 up DIR BENCH_USER | down DIR" >&2; exit 2; }
 command=$1 dir=$2
 case $dir in /*) ;; *) echo "DIR must be absolute" >&2; exit 2 ;; esac
 
+firewall() {  # firewall -I|-D UID
+  for tool in iptables ip6tables; do
+    "$tool" -w "$1" OUTPUT -m owner --uid-owner "$2" -m comment --comment xenteck-test-room -j DROP 2>/dev/null \
+      || { [ "$1" = -D ] || { echo "warning: $tool could not close the room's network" >&2; [ "$tool" = ip6tables ]; }; }
+    "$tool" -w "$1" OUTPUT -o lo -m owner --uid-owner "$2" -m comment --comment xenteck-test-room -j ACCEPT 2>/dev/null \
+      || [ "$1" = -D ] || [ "$tool" = ip6tables ]
+  done
+}
+
 down() {
   if [ -f "$ETC/sshd.pid" ]; then kill "$(cat "$ETC/sshd.pid")" 2>/dev/null || true; fi
   if id "$ROOM_USER" >/dev/null 2>&1; then
+    firewall -D "$(id -u "$ROOM_USER")"
     pkill -KILL -u "$ROOM_USER" 2>/dev/null || true
     userdel --remove "$ROOM_USER" 2>/dev/null || true
   fi
@@ -48,6 +62,8 @@ fi
 # login", not "locked", so sshd without PAM still accepts its key).
 useradd --create-home --shell /bin/sh "$ROOM_USER"
 usermod -p '*' "$ROOM_USER"
+# -I puts each rule first: the loopback ACCEPT (inserted second) ends up above the DROP.
+firewall -I "$(id -u "$ROOM_USER")"
 
 install -d -o root -g root -m 755 "$ETC"
 ssh-keygen -q -t ed25519 -N '' -C xenteck-test-room-host -f "$ETC/host"
@@ -104,6 +120,7 @@ export XENTECK_TEST_ROOM_HOST=127.0.0.1
 export XENTECK_TEST_ROOM_PORT=$port
 export XENTECK_TEST_ROOM_USER=$ROOM_USER
 export XENTECK_TEST_ROOM_UID=$(id -u "$ROOM_USER")
+export XENTECK_TEST_ROOM_NETWORK=closed
 export XENTECK_TEST_ROOM_KNOWN_HOSTS=$dir/known-host
 export XENTECK_TEST_ROOM_WRONG_KNOWN_HOSTS=$dir/wrong-known-host
 export XENTECK_TEST_ROOM_UNPINNED_KNOWN_HOSTS=$dir/unpinned-known-host
