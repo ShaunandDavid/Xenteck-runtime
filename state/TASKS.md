@@ -2899,3 +2899,29 @@ no Docker inside the distro so Docker cases skip):
   entry in DECISIONS.md. CI: the governance step runs the file right after
   the batch-review-resume block and pins its pass line, "Ran 1 test" and
   OK. Hosted CI: not yet run when this was written.
+
+## Row 10: ninth hosted-CI failure, the first with the 30 s start budget (2026-12-16, Opus 5.5 hourly run)
+
+- Pull_request run 49834004164 on a87bdaf (`opus/batch-running-real`, a
+  test-only commit) failed only `test_committed_scoreboard_matches_a_fresh_run`,
+  1 of 1,374. Row 10 read PARTIAL with "BrowserError: the browser did not
+  answer within 30 seconds of starting". Same signature as the first eight:
+  the scoreboard test ran about 56 s (15:38:20 to 15:39:16Z), and the five
+  `SeatBrowserLive` tests right after it started Chrome and passed in about
+  1 s each. So the first start in that job hangs rather than runs slow; the
+  30 s budget (8161cd7) did not cover it.
+- Failures so far, each in a different run: 49573295813, 49599639542,
+  49624673811, 49663165384, 49681941389, 49702694702, 49753270603,
+  49756818694 (15 s budget), 49834004164 (30 s budget). Nothing built for
+  row 10 here; it is the attended chat's item.
+
+## The batch resume test met a busy hold store in CI (2026-12-16, Opus 5.5 hourly run)
+
+- Push run 49833985457 on a87bdaf failed only
+  `tests/test_batch_review_resume_real.py` (line 141): a runner reported
+  "governance store is unavailable; execution fenced" where the test expects
+  the hold message. Every hold-store transaction waits 0.25 s for a locked
+  SQLite file; on a slow CI disk a runner's hold check can meet the control
+  CLI's commit. Same family as `test_hold_direct_paths`' writer race
+  (2026-12-15). Not changed here. `tests/test_batch_review_running_real.py`
+  passed in both of a87bdaf's test jobs; a87bdaf was not landed.
