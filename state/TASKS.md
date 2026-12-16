@@ -1649,3 +1649,32 @@ no Docker inside the distro so Docker cases skip):
   and print how long that cold start took (CI only; the runtime's limit is
   unchanged), or raise `STARTUP_SECONDS` (15) inside the browser tool's 40 s
   visit budget (`SECONDS - 5`), which shortens what is left for the page.
+
+## Standalone entries with no hold check, read and listed (2026-12-16, Opus 5.5 hourly run)
+
+- Plan item 4 lists "the 16 standalone commands with no hold check". That
+  list in `docs/GOVERNANCE_HOLD.md` came from a 2026-12-12 text search, "not
+  by reading each file". This pass read every command-line entry: 64 in all
+  (a `__main__` guard, or a module `xenteck.cli.main` hands its arguments
+  to). Twelve mention the hold in their own source and 52 never do.
+- Of the 52, 29 start a process or open a connection with no hold check (the
+  old 16 plus 13 the search missed: `agent_coding`, `audit_cli`, `benchmark`,
+  `checkout`, `git_bundle_receive`, `media`, `pending_review`,
+  `qualification`, `queue_recovery`, `source_cli`, `workflow_cli`,
+  `workflow_handoff`, `workflow_progress`). Two reach the hold only through
+  `XENTECK_GOVERNANCE_CONFIG` (`brain_fixture`, `mcp_http`). The other 21
+  touch local files only. The section now has a table that names each
+  entry's command and what it starts or opens.
+- `tests/test_standalone_entries.py` (3 tests, pinned in CI's "Verify durable
+  governance fencing and uncertain effects" step, after the hold drill)
+  fails when an entry that never mentions the hold is not named in that
+  section, or when the section names a module that is no longer an entry.
+  It failed on the old section (36 unnamed) and passes on the new one.
+  Labels: name completeness is Fixture-tested (local run as an ordinary
+  user; hosted CI result in the room entry for this landing). What
+  each entry starts or opens is Unverified: it comes from reading the code,
+  and none of the commands was run.
+- Not changed: no command gained a hold check; no runtime code changed;
+  nothing about what the hold promises. Whether any of the 29 should check
+  the hold stays Shaun's decision. The 12 entries that mention the hold were
+  not re-read for whether every path of each checks it.

@@ -1392,3 +1392,19 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   its tracee and the writer keeps running on the deleted folder.
 - At 80 ms delay the writers fence each other until one is left; measure there
   with one live writer.
+
+## Command-line entries and the hold document (2026-12-16, Opus 5.5 hourly run)
+
+- Adding a module with a `__main__` guard, or a new `xenteck <subcommand>`
+  dispatch in `cli.main`, whose source never mentions governance fails
+  `tests/test_standalone_entries.py` until the module is named in
+  "Standalone entry points with no hold check" in `docs/GOVERNANCE_HOLD.md`.
+  Put it in the group that fits (table, launcher-only, local files only) and
+  write what it starts or opens from reading its `main`.
+- In that section, put a module name in backticks only if the module is an
+  entry. The test counts every backticked lowercase module name, and a
+  non-entry name fails it as stale. Write helpers as file names
+  (`speech.py`), which the test ignores.
+- Guards written without spaces (`if __name__=="__main__":`, in `mcp_http`
+  and `qualification`) are easy to miss with a plain grep. The test's
+  pattern allows both forms.
