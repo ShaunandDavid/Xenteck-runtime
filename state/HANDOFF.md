@@ -1960,3 +1960,14 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   (written to the job folder as `owner`); a sweep of jobs left by a dead bench
   process is not built yet. The supervisor enforces the timeout on the room,
   so a dead bench leaves a job running at most until its timeout.
+- Solid shell (A3): `governed_surface.check_connector()` must run in the tool
+  call's own dispatch task; inside an `ensure_future` task it raises
+  GovernanceHeld ("connector operation left its owning dispatch"). SolidShell
+  checks before creating its launch task.
+- A run that stops to ask for approval ends the task's background jobs (the
+  engine's releases run whenever `run()` returns), so in a room without a
+  closed network a job can never be fed (`shell.input` asks). That is why the
+  test room's network is closed and the pass-line seat is open.
+- Through TCP a DROP rule only times out (as an unrouted address would), so the
+  room's network probe uses one UDP datagram: EPERM/EACCES means the firewall
+  refused it. The host guide (A10) must use the same owner-match DROP rule.

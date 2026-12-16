@@ -4,9 +4,10 @@ Status: **design note, with its first part built**. It fixes the rules the
 solid room is built to, the order it is built in, and how each part will be
 labelled. Each part gets its own tests and its own status label in
 `docs/TEST_MATRIX.md`; until a part has landed through green hosted CI it is
-**Missing**. Built so far: the room channel (A2, `src/xenteck/room_channel.py`,
-see "The room channel" below). No seat tool uses it yet: the seat has no solid
-room until A3.
+**Missing**. Built so far: the room channel (A2, `src/xenteck/room_channel.py`)
+and the solid shell (A3, `src/xenteck/solid_shell.py`, `--seat-room FILE`); see
+"The room channel" and "The solid shell" below. Every other seat tool that runs
+a program or touches a file refuses in the solid room until its own part lands.
 
 Ruling: `runtime_solid_room_ruling_20261216` (2026-12-16), recorded with
 Grandpa's words in [DECISIONS.md](DECISIONS.md#the-solid-room-one-runtime-two-rooms-2026-12-16).
@@ -102,6 +103,50 @@ parts) is made by `sudo bash scripts/test_room.sh up DIR BENCH_USER`: a second
 ordinary account, `xtroom`, behind its own sshd on loopback, keys pinned, its
 side of the keys under `/etc/xenteck-test-room` owned by root.
 
+## The solid shell (A3)
+
+- **One setting picks the room (P1).** `--seat-room FILE` (shared by the CLI,
+  the terminal and the web API through `add_seat_options`) names the operator's
+  private room settings file. With it, the seat's shell is the solid shell;
+  `--shell-image`, `--shell-runtime` and `--seat-packages` belong to the light
+  room and are refused alongside it. Without it, nothing changes. The settings
+  file and both key files must sit outside the workspace.
+- **The same tools (P9).** `shell.run`, `shell.start`, `shell.output`,
+  `shell.input` and `shell.stop` keep the light shell's names, fields, limits,
+  risks and time limits; jobs belong to their task, at most four at a time, and
+  all are stopped when the task's run ends. Only the descriptions and the scope
+  differ.
+- **Never on the bench, no fallback (P4, P5).** Every other tool that runs a
+  program or touches a file keeps its name and fields, says in its description
+  that it is not available in the solid room yet, and refuses every call with
+  the error `NoSolidRoomVersionYet`: the file tools, `file.find`, Git, the
+  forge, skills, checkpoints, MCP peers, the browser and the Python use tool.
+  `plan.update`, memory, `web.fetch` and `web.search` stay on the bench (they
+  neither run a program nor touch a file); subagents use the same refusing
+  catalog as their parent.
+- **Asking.** The light shell's commands have no network, which is why an open
+  seat runs them without asking. A room settings file may say
+  `"network": "closed"`: the operator states that the room account has no
+  outbound network beyond its own loopback, and before the room is used
+  `check()` has the room send one UDP datagram to a documentation address
+  nobody routes; only a refusal by the room's own firewall (EPERM or EACCES)
+  counts as closed, and anything else refuses the room. Such a room's shell has
+  scope `shell:room-closed`, which an open seat runs without asking. A room
+  that makes no claim has scope `shell:room`, so every command and every input
+  asks. (A run that stops to ask ends the task's background jobs, as in the
+  light room's standard seat.) Until the allow-list gateway (A7) exists,
+  "closed" means nothing out at all.
+- **The hold reaches the room (P8).** A hold that lands while the seat works
+  cancels the call as before; the call's job on the room is stopped with every
+  process it started before the call returns, and the task's background jobs
+  are stopped when its run ends. When the room does not confirm a stop, the
+  call raises `RoomUnconfirmed` (outcome unknown), so the lease stays unverified
+  for signed review, as for an unconfirmed container. Just before a command or
+  input is sent, the hold is checked again.
+- **The test room** (`scripts/test_room.sh`) closes the room account's network
+  with an owner-match firewall rule (`DROP` for everything but loopback) and
+  writes `XENTECK_TEST_ROOM_NETWORK=closed`.
+
 ## The rules (P1 to P10)
 
 These are pinned. Reopening any of them needs Grandpa.
@@ -178,7 +223,8 @@ Not promised:
 | --- | --- | --- |
 | This note (A1) | Implemented (docs) | |
 | Room channel (A2) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
-| Solid shell (A3), solid files (A4) | Integration-tested (one machine, second account) | a second machine |
+| Solid shell (A3) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
+| Solid files (A4) | Integration-tested (one machine, second account) | a second machine |
 | Solid scoreboard in hosted CI (A5) | Integration-tested in hosted CI, rows without a room version PARTIAL with the reason | a second machine |
 | Git and dependencies on the room (A6), browser (A8), MCP peers (A9) | Integration-tested (one machine) | a second machine |
 | Allow-list gateway (A7) | Integration-tested (real proxy, real refusals in the ledger) | firewall on a real room: Unverified |
