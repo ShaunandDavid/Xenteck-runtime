@@ -1465,3 +1465,10 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The job sleeps `LATE` (8) seconds before its write. Both hold cases fail
   on purpose if the hold took longer than `LATE - 1` seconds to settle,
   since the write checks would then mean nothing.
+
+## Citing hosted CI in labels (2026-12-16, Opus 5.5 hourly run)
+
+- A label written before its CI has run can only point at the room. The
+  next landing can replace that pointer with the run ids, checked with
+  `gh api repos/OWNER/REPO/actions/runs/ID` (event, head SHA, conclusion).
+  None of those pointers is left after the 2026-12-16 03:40Z pass.

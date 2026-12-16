@@ -34,7 +34,7 @@ governance hold is the stop cord and already works on an open seat.
 | 7 | Tool arguments are strings only and every field is required | `policy.py` `ToolSpec.schema` | **Lifted 2026-12-10**: `ToolSpec` takes `types` (integer, boolean) and `optional` fields; all-string tools validate exactly as before. First user: `shell.run`'s optional integer `timeout`. Fixture-tested |
 | 8 | The model profile is fixed when a task is created; no mid-task seat change | `ledger.py` task row, `engine.py` `providers.resolve(row["profile"])` | **Lifted**: `xenteck reseat TASK PROFILE` hands an unfinished task to another registered model between runs. Fixture-tested with two scripted models |
 | 9 | No seat-callable subagent, web fetch or general MCP tool | `cli.py` catalog | **Partly lifted 2026-12-10**: `agent.run` (`seat_agents.py`) lets an open seat hand work to a fresh child task in the same workspace and read its answer; children cannot start children, run one at a time inside the parent's call, and stop with the parent's governance hold or cancel. Fixture-tested. `agent.start` and `agent.wait` (2026-12-15) run up to four children at the same time in the background, and `agent.message` and `agent.inbox` let a parent, its children and their siblings message each other while they work; background children stop when the parent's run ends. Fixture-tested. `file.find` gives glob search by file name and path (`seat_find.py`). With `--checkpoint-dir`, the seat saves and restores whole-workspace checkpoints and the operator can rewind a task to its start (`seat_checkpoints.py`, 2026-12-11). With `--seat-mcp`, the seat calls operator-approved, schema-pinned tools on local MCP peers, each call approved by the operator unless the file marks it `allow` (`seat_mcp.py`, 2026-12-11). With `--web-fetch`, the seat fetches public https pages as text, each fetch approved by the operator (`seat_web.py`, 2026-12-11). With `--seat-review`, a fresh read-only reviewer on the same model must pass the seat's finished work before it is accepted (`seat_review.py`). |
-| 10 | No recorded run of a real local model | `ollama.py` exists behind `--local-model` | Unverified |
+| 10 | No recorded run of a real local model | `ollama.py` exists behind `--local-model` | **Recorded 2026-12-15** (`docs/SEAT_DRILL.md`): qwen3:4b through Ollama on Shaun's laptop (WSL2, CPU only, 8192-token window) took the seat in the hold drill, `scripts/hold_drill.py` at 083b214. The signed hold stopped it mid model call 0.04 s after the trigger; after signed clearance the same task resumed and finished COMPLETE in two turns, the model writing both files. Integration-tested by hand, once; hosted CI cannot repeat it (it runs the same drill against a scripted model). An earlier run that morning, with the first drill, never held because the model called no tool in its first turn. |
 
 ## Phases
 
@@ -77,7 +77,9 @@ project-specific code so a new project is this repository plus configuration.
    integration is enabled for Ubuntu. Do not substitute a host shell.
 4. Seat handover (row 8): prove it with two scripted providers swapping
    mid-task.
-5. First real local model run (row 10): needs the hardware answer.
+5. First real local model run (row 10): done on the laptop's CPU on
+   2026-12-15 (row 10 above). The hardware answer for longer runs, a rented
+   GPU host, is still open and is a spending decision.
 
 ## Standing constraints
 

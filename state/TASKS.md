@@ -1671,7 +1671,8 @@ no Docker inside the distro so Docker cases skip):
   section, or when the section names a module that is no longer an entry.
   It failed on the old section (36 unnamed) and passes on the new one.
   Labels: name completeness is Fixture-tested (local run as an ordinary
-  user; hosted CI result in the room entry for this landing). What
+  user; hosted CI push 49683502282 and pull_request 49683511164 on
+  d3f331e, all five jobs green). What
   each entry starts or opens is Unverified: it comes from reading the code,
   and none of the commands was run.
 - Not changed: no command gained a hold check; no runtime code changed;
@@ -1747,7 +1748,8 @@ no Docker inside the distro so Docker cases skip):
   after commit, the lease stays `active` with its owner and `recover` marks
   it `unverified` (owner `absent`).
 - Label now Fixture-tested (local run as an ordinary user: 8 of 8, the new
-  case 15 of 15; hosted CI in the room entry for this landing). Mutation
+  case 15 of 15; hosted CI push 49699425689 and pull_request 49699460805
+  on f042be1, all five jobs green). Mutation
   check, scratch only: committing between the inserts fails the case with
   leases missing their owner row. CI pins the marker and `Ran 8 tests`.
 - Not covered: power loss or reordered disk writes (SIGKILL keeps the OS
@@ -1793,10 +1795,29 @@ no Docker inside the distro so Docker cases skip):
   leaves running jobs alone fails the first two cases.
 - CI: a new sandbox-job step runs the file and pins its three lines,
   "Ran 3 tests" and "OK"; elsewhere the tests skip. Label now
-  Integration-tested (hosted CI in the room entry for this landing). Not
+  Integration-tested (hosted CI push 49708588916 and pull_request
+  49708613111 on 48c9020: the sandbox job ran all 3, none skipped). Not
   covered: a real removal failure from the daemon itself (error, lost
   socket); the refusal comes from the wrapper.
 - Also: the recovery table in `docs/GOVERNANCE_HOLD.md` was split in two by
   its evidence paragraph since 7515edf (its last three rows rendered as
   plain text); it is whole again, and the owner-identity row names its CI
   runs (49699425689, 49699460805). No runtime code changed.
+
+## Blueprint row 10 and pending CI references (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/SEAT_BLUEPRINT.md` handcuff 10 still said "No recorded run of a
+  real local model ... Unverified", and next step 5 said it "needs the
+  hardware answer". The run is recorded in `docs/SEAT_DRILL.md` (qwen3:4b
+  through Ollama on Shaun's laptop, WSL2, CPU only, 2026-12-15): the signed
+  hold stopped it mid model call and the task resumed to COMPLETE after
+  signed clearance. Row 10 now says so, labelled Integration-tested by hand,
+  once; hosted CI cannot repeat it. Step 5 says the CPU run is done and a
+  rented GPU host is still open as a spending decision. This is the
+  blueprint's handcuff 10, not scoreboard row 10 (the browser), which stays
+  under its stop.
+- Five labels from the last three landings said their hosted CI result was
+  "in the room entry for this landing". Each now names its runs, checked
+  with the GitHub API (all success): d3f331e (49683502282, 49683511164),
+  f042be1 (49699425689, 49699460805), 48c9020 (49708588916, 49708613111).
+- Docs and notes only; no code, no test.

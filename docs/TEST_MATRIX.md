@@ -2295,7 +2295,7 @@ the process table, the lease table and the peer's own log.
 | 70 ordinary tool failures leave no blocking lease; a failure that crosses a hold stays unverified; an interrupted tool is unchanged | Fixture-tested |
 | Connector failure settles; terminal failure does not | Fixture-tested |
 | Hold stops a running background shell job; unconfirmed removal keeps the lease unverified (background and foreground) | Fixture-tested (stand-in Docker client, real Bash process) |
-| The same with a real Docker daemon, checked by the test's own Docker client; unconfirmed removal comes from a wrapper that refuses only `rm` (`tests/test_seat_shell_hold_docker.py`, added 2026-12-16, not one of the 16 counted below) | Integration-tested (hosted CI sandbox job; local Docker) |
+| The same with a real Docker daemon, checked by the test's own Docker client; unconfirmed removal comes from a wrapper that refuses only `rm` (`tests/test_seat_shell_hold_docker.py`, added 2026-12-16, not one of the 16 counted below) | Integration-tested (hosted CI sandbox job, push 49708588916 and pull_request 49708613111 on 48c9020; local Docker) |
 
 On the untouched c5cd06e, 12 of these 16 fail (8 failures, 4 errors); the
 other four pin behavior that already held. Codex's ported cases add 2 tests
@@ -2539,7 +2539,7 @@ disk after each in-transaction kill (12,824 and 21,032 bytes), so the next
 reader's rollback is what the case exercises. Mutation check (scratch copy, not
 committed): committing between the two inserts makes the case fail with leases
 whose owner row is missing. CI pins its marker and `Ran 8 tests`; hosted CI
-result in the room entry for this landing.
+passed all five jobs on f042be1 (push 49699425689, pull_request 49699460805).
 
 What it does not prove: power loss or a disk that reorders writes (SIGKILL
 leaves the OS page cache intact), stores enrolled before owner identity
