@@ -1408,3 +1408,25 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - Guards written without spaces (`if __name__=="__main__":`, in `mcp_http`
   and `qualification`) are easy to miss with a plain grep. The test's
   pattern allows both forms.
+
+## Entries that mention the hold (2026-12-16, Opus 5.5 hourly run)
+
+- In "Entry points that mention the hold, read path by path" in
+  `docs/GOVERNANCE_HOLD.md`, put only the twelve entry modules in
+  backticks. A backticked entry that never mentions the hold fails
+  `tests/test_standalone_entries.py` (it would otherwise pass as read), and
+  so does a backticked non-entry. Write other module names bare or as
+  file names (`governed_surface.py`). Subcommands in backticks are fine
+  unless one is also a module name (`search`, `recurring`, `state` are).
+- To repeat the PostgreSQL ordering check without PostgreSQL: replace
+  `xenteck.postgres.PostgresLedger` with a stand-in whose `dialect` is
+  "postgres" and whose constructor records what it would do
+  (`build_runtime` imports the class inside the function, so patching the
+  module attribute works), enroll a hold store as `Enrolled.enroll` in
+  `tests/test_hold_direct_paths.py` does, trigger a hold, set
+  `XENTECK_POSTGRES_DSN` to any value and call
+  `xenteck.cli.main(["--postgres", "--governance-config", CONFIG, "migrate"])`.
+  The engine's `bind_ledger` refuses only after the constructor returns.
+- Local runs on a fresh cloud box: an ordinary user's `uv sync` needs the
+  session's proxy variables and a readable copy of the proxy CA bundle in
+  `SSL_CERT_FILE`; `su -` drops both.

@@ -1693,3 +1693,41 @@ no Docker inside the distro so Docker cases skip):
   49624673811, 49663165384, 49681941389. The stop called on 2026-12-15
   stands: no row 10 fix is built until Shaun or the attended chat picks one
   of the two options recorded above.
+
+## Entries that mention the hold, read path by path (2026-12-16, Opus 5.5 hourly run)
+
+- The 00:06Z run named the 52 entries that never mention the hold and left
+  the 12 that do unread. This pass read each of the 12 (its `main` and the
+  helpers it calls, at d3f331e) and recorded every path in the new section
+  "Entry points that mention the hold, read path by path" of
+  `docs/GOVERNANCE_HOLD.md`. Nothing was changed in the runtime.
+- Found (a reading, Unverified unless it says otherwise):
+  - `mcp_local` mentions the hold only in a comment. Like `mcp_reference`
+    and `seat_mcp`, it checks the hold only when the launcher sets
+    `XENTECK_GOVERNANCE_CONFIG`; none of the three has `--governance-config`.
+  - Three read-only Docker CLI calls run with no hold check:
+    `xenteck project-tests status --observe-docker`,
+    `python -m xenteck.pty_rehearsal --observe-session`, and the first
+    `docker image inspect` of `--image` mode (after one admission check,
+    outside any lease). None creates, starts or attaches a container.
+  - Under enrollment, `cli`, `api` and `tui` reach PostgreSQL before they
+    refuse it: the ledger connects and reads its schema version, then the
+    engine refuses governed PostgreSQL. `xenteck --postgres migrate`
+    migrates first. Observed once in a scratch run with a stand-in ledger
+    and a hold in effect: the stand-in recorded its connection, the
+    migration and the schema read, and the command then exited 2 with
+    "governed PostgreSQL deployment is not qualified". Not a committed test.
+  - `tui --show-repository` runs local read-only git with no hold check.
+  - `xenteck recurring create` records a schedule with no admission, unlike
+    `xenteck schedule` and `start --queue-only`, which pass it. The schedule
+    runs only through a claim that does pass admission.
+- `tests/test_standalone_entries.py` now has 5 tests (was 3): it also fails
+  when an entry that mentions the hold is not named in the new section, or
+  when that section names a non-entry or an entry that never mentions the
+  hold. CI pins its two new markers and "Ran 5 tests". Labels: name
+  completeness Fixture-tested (local run as an ordinary user; hosted CI in
+  the room entry for this landing); each path's description Unverified.
+- Decisions for Shaun, not built: whether the three Docker reads and the
+  cockpit's git views should check the hold; whether the PostgreSQL refusal
+  should come before the connection (and before `migrate`); whether
+  `xenteck recurring create` should pass admission like `xenteck schedule`.
