@@ -15,7 +15,11 @@ from .ledger import Conflict
 
 
 _CONTROL = re.compile(r"[a-f0-9]{32}", re.ASCII)
-_RECOVERY_EVIDENCE = re.compile(r"[a-f0-9]{32}:[a-f0-9]{64}", re.ASCII)
+# One signed human review names at most this many leases, the most that can ever block at once
+# (ruling of 2026-12-16, "One signature reviews a named list of stuck calls at once").
+REVIEW_LIMIT = 64
+_REVIEW_ENTRY = r"[a-f0-9]{32}:[a-f0-9]{64}"
+_REVIEW = re.compile(rf"{_REVIEW_ENTRY}(?:,{_REVIEW_ENTRY}){{0,{REVIEW_LIMIT - 1}}}", re.ASCII)
 _TRIGGERS = frozenset({"threshold_reached", "required_unanimity_failed"})
 _LANES = frozenset({"worker", "tool", "queue", "workflow", "schedule", "terminal", "connector"})
 _BLOCKING = ("active", "stop_requested", "unverified")
@@ -371,8 +375,11 @@ class HoldCoordinator:
                 or type(cmd.expires) is not int or type(cmd.action) is not str
                 or not ((cmd.action == "trigger" and cmd.detail in _TRIGGERS)
                         or (cmd.action == "clear" and cmd.detail == "human_clearance")
-                        or (cmd.action == "reconcile" and _RECOVERY_EVIDENCE.fullmatch(cmd.detail)))):
+                        or (cmd.action == "reconcile" and _REVIEW.fullmatch(cmd.detail)))):
             raise GovernanceHeld("invalid control command")
+        reviewed = [entry.split(":", 1)[0] for entry in cmd.detail.split(",")] if cmd.action == "reconcile" else []
+        if len(set(reviewed)) != len(reviewed):
+            raise GovernanceHeld("invalid control command: the review names a lease more than once")
         key = self._keys[0 if cmd.action == "trigger" else 1]
         try:
             Ed25519PublicKey.from_public_bytes(key).verify(signature, cmd.signable())
@@ -391,12 +398,17 @@ class HoldCoordinator:
             else:
                 if cmd.action == "reconcile":
                     # Accepted with or without a hold (2026-12-12): the same human key reviews
-                    # one unverified lease. It starts nothing, clears nothing and never applies
-                    # to a lease that is still recorded as running.
-                    changed = db.execute("UPDATE lease SET status='human_reconciled' WHERE id=? "
-                                         "AND status='unverified'", (cmd.detail.split(":", 1)[0],))
-                    if changed.rowcount != 1:
-                        raise GovernanceHeld("no matching unresolved lease")
+                    # unverified leases. It starts nothing, clears nothing and never applies
+                    # to a lease that is still recorded as running. Since 2026-12-16 one
+                    # signature may name a list: every lease in it must be unverified, or
+                    # the whole transaction rolls back and nothing in the list is reviewed.
+                    for lease in reviewed:
+                        changed = db.execute("UPDATE lease SET status='human_reconciled' WHERE id=? "
+                                             "AND status='unverified'", (lease,))
+                        if changed.rowcount != 1:
+                            raise GovernanceHeld("no matching unresolved lease" if len(reviewed) == 1 else
+                                                 f"no matching unresolved lease: {lease}; nothing in the "
+                                                 "list was reviewed")
                 else:
                     if row["cause"] is None:
                         raise GovernanceHeld("no hold to clear")
