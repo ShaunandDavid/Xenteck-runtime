@@ -1446,3 +1446,22 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   SQLite's hot journal, which a scratch check saw on disk after each kill.
 - Revert scratch mutations as the repo owner: root's git refuses a
   repository owned by the ordinary user ("dubious ownership").
+
+## Real Docker on a cloud box, and the seat shell hold tests (2026-12-16, Opus 5.5 hourly run)
+
+- This cloud box has `dockerd`; started as root in the background it ran
+  real containers (Docker 29.10.1, overlayfs) and pulled `python:3.12-slim`
+  through the proxy. Put the ordinary user in the `docker` group to run the
+  shell tests (the seat shell refuses root) and set
+  `XENTECK_TEST_SANDBOX_IMAGE` to the image's repo digest, as the sandbox
+  job does.
+- `tests/test_seat_shell_hold_docker.py` imports `test_hold_direct_paths`
+  as a module (`import ... as direct`) and subclasses `direct.Enrolled`.
+  Do not import its test classes by name: the loader would run them twice.
+- The `rm`-refusing wrapper is the runtime's docker only in the two
+  refusal cases; the first case uses `/usr/bin/docker` itself. The wrapper
+  logs each refused `rm`; the tests match it by container name because the
+  first command's sweep removes dead owners' containers by ID.
+- The job sleeps `LATE` (8) seconds before its write. Both hold cases fail
+  on purpose if the hold took longer than `LATE - 1` seconds to settle,
+  since the write checks would then mean nothing.

@@ -1753,3 +1753,50 @@ no Docker inside the distro so Docker cases skip):
 - Not covered: power loss or reordered disk writes (SIGKILL keeps the OS
   page cache), pre-identity stores, and crashes inside `finish()` or
   `recover()`. No runtime code changed; nothing about what the hold promises.
+
+## Row 10: sixth hosted-CI failure, on the live head's own push run (2026-12-16, Opus 5.5 hourly run)
+
+- Push run 49702694702 on f042be1 (claude/runtime-build after the 02:06Z
+  run's landing; that run punched out at 02:35Z, before this one finished at
+  02:43Z) failed only `test_committed_scoreboard_matches_a_fresh_run`, 1 of
+  1,322. Row 10 read PARTIAL with "BrowserError: the browser did not answer
+  within 15 seconds of starting". Same signature: the scoreboard test ran
+  about 23 s (02:37:51 to 02:38:14Z), and the five `SeatBrowserLive` tests
+  that followed started Chrome and passed in about 1 s each. The other four
+  jobs passed. f042be1 itself had passed both CI runs on its own branch.
+- Failures so far, each in a different run: 49573295813, 49599639542,
+  49624673811, 49663165384, 49681941389, 49702694702. The stop stands; no
+  row 10 fix is built until Shaun or the attended chat picks an option.
+
+## Seat shell under a hold with a real Docker daemon (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "the same three with a real Docker
+  daemon" Unverified: the hold stopping a running background shell job, and
+  an unconfirmed removal keeping the worker lease (under a hold) or the tool
+  lease (after a foreground command) `unverified`. Only a stand-in Docker
+  client covered them.
+- New `tests/test_seat_shell_hold_docker.py` (3 tests) runs them against the
+  real daemon and checks it with the test's own Docker client:
+  - the hold removes the exact running container (the daemon lists and
+    inspects nothing), no lease waits for review, and the job's write due
+    8 s after start never lands;
+  - with a wrapper around the real docker command that refuses only `rm`,
+    the worker lease stays `unverified` while the daemon still lists the
+    container as running, and its write lands after the hold settled;
+  - the same refusal after `echo hi` keeps the tool lease `unverified` with
+    the exited container listed; after the test removes it, signed review
+    alone settles the lease with no hold in effect.
+- Local evidence: Docker 29.10.1 on this cloud box, run as an ordinary user
+  in the docker group, 4 of 4 runs green (about 21 s each). Two scratch
+  mutations of `src/xenteck/shell_tool.py`, both reverted: trusting `rm`
+  without the daemon check fails the two refusal cases; a `release` that
+  leaves running jobs alone fails the first two cases.
+- CI: a new sandbox-job step runs the file and pins its three lines,
+  "Ran 3 tests" and "OK"; elsewhere the tests skip. Label now
+  Integration-tested (hosted CI in the room entry for this landing). Not
+  covered: a real removal failure from the daemon itself (error, lost
+  socket); the refusal comes from the wrapper.
+- Also: the recovery table in `docs/GOVERNANCE_HOLD.md` was split in two by
+  its evidence paragraph since 7515edf (its last three rows rendered as
+  plain text); it is whole again, and the owner-identity row names its CI
+  runs (49699425689, 49699460805). No runtime code changed.
