@@ -373,3 +373,34 @@ class SeatMcpHold(Base):
             return row[3]
 
         self.assertTrue(self.gone(asyncio.run(scenario())))
+
+    def test_measured_a_peer_call_past_the_peers_own_timeout_settles_with_no_review(self):
+        """MEASURED, NOT A RULE. This pins what the code does today so the gap stays visible.
+
+        docs/GOVERNANCE_HOLD.md says an operation interrupted from outside, a timeout included, is
+        unknown and stays unverified. Here an enrolled seat's MCP call reaches the peer, which never
+        answers; the peer's own timeout (3 s, shorter than the tool's, which adds a 5 s margin)
+        ends it. seat_mcp turns that TimeoutError into SeatMcpError, which the engine settles as the
+        handler's own failure: the tool lease is finished and nothing waits for review. Whether
+        such a call should need a signed review is undecided (state/TASKS.md); if it is decided,
+        this case must change with the code.
+        """
+        gate = self.gate()
+        path = self.config("hang", risk="allow")
+        body = json.loads(path.read_text())
+        body["peers"]["notes"]["timeout"] = 3
+        path.write_text(json.dumps(body))
+        path.chmod(0o600)
+        tools = SeatMcp(load(path, self.work))
+        engine = self.engine(Seat({0: call("mcp.notes.lookup", term="x"), 1: say("done")}), tools, governance=gate)
+        task = self.start(engine, ("mcp:notes",))
+        done = asyncio.run(engine.run(task, generation=gate.open_generation()["generation"]))
+        self.assertEqual(done["state"], "COMPLETE")
+        [row] = self.rows("call")  # the call reached the peer
+        self.assertTrue(self.gone(row[3]))
+        [result] = self.results(engine, task)
+        self.assertEqual((result["status"], result["code"]), ("error", "SeatMcpError"))
+        state = gate.open_generation()
+        self.assertEqual((state["cause"], state["generation"], state["blocking"]), (None, 0, []))
+        print("Measured: an enrolled seat's MCP call that reached its peer and outlived the peer's own "
+              "timeout settled with no lease left for review")

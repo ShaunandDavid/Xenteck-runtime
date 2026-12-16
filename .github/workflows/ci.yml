@@ -42,6 +42,12 @@ jobs:
           grep -Eq '^Ran 8 tests' "$scratch/recovery.log"
           grep -Fqx 'OK' "$scratch/recovery.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_no_hold_review_real.py -v 2>&1 | tee "$scratch/no-hold-review.log"
+          grep -Fqx "A real runner's tool call to a real peer was interrupted by the engine's timeout with no hold in effect; its lease stayed unverified until a signed human review through the control CLI, which refused the governance key, an unknown lease and a clear with no hold" "$scratch/no-hold-review.log"
+          grep -Fqx '64 real peer calls cancelled by their caller exhausted governed capacity with no hold in effect: a fresh call was refused before its peer started. One signed human review let the next call through; a review of that call while it ran was refused; signed reviews of the rest restored capacity with generation 0 and no notification' "$scratch/no-hold-review.log"
+          grep -Eq '^Ran 2 tests' "$scratch/no-hold-review.log"
+          grep -Fqx 'OK' "$scratch/no-hold-review.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_open_seat.py -v 2>&1 | tee "$scratch/seat.log"
           grep -Fqx 'Open seat wrote, patched and read inside its workspace with no approval and completed' "$scratch/seat.log"
           grep -Fqx 'Open seat still stopped for approval before an effect that leaves the workspace' "$scratch/seat.log"
@@ -128,7 +134,8 @@ jobs:
           grep -Fqx 'A changed or duplicated MCP tool advertisement was refused before any call' "$scratch/seat-mcp.log"
           grep -Fqx 'A hold committed while an MCP peer was starting stopped the call before it was sent' "$scratch/seat-mcp.log"
           grep -Fqx 'A governance hold raised during an MCP call stopped the seat and ended the peer process' "$scratch/seat-mcp.log"
-          grep -Eq '^Ran 11 tests' "$scratch/seat-mcp.log"
+          grep -Fqx "Measured: an enrolled seat's MCP call that reached its peer and outlived the peer's own timeout settled with no lease left for review" "$scratch/seat-mcp.log"
+          grep -Eq '^Ran 12 tests' "$scratch/seat-mcp.log"
           grep -Fqx 'OK' "$scratch/seat-mcp.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hold_direct_paths.py -v 2>&1 | tee "$scratch/direct-paths.log"
