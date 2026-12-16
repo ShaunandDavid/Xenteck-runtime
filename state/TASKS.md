@@ -2862,4 +2862,14 @@ no Docker inside the distro so Docker cases skip):
   live-owner fixture rows; a bullet under the "Wait, don't fail" entry in
   DECISIONS.md. CI: the governance step runs the file right after the
   queue-wait block and pins its pass line, "Ran 1 test" and OK.
-- Hosted CI: not yet run when this was written.
+- Hosted CI on 0d7cbb3 (the same files before the rebase onto 9252443, the
+  14:06Z run's busy-store window landing): push 49829839782 and
+  pull_request 49829902607, both all five jobs green, the case ok in the
+  full suite and in its pinned governance step. The rebase conflicted only
+  at the ends of state/TASKS.md and state/HANDOFF.md (append-only).
+- Local full suite on 0d7cbb3 (1,372 tests, ordinary user): the 3 known
+  `test_git_snapshot` local failures and `test_seat_acceptance`
+  `RowTenFailureNote.test_a_browser_that_stops_is_named_by_its_own_sentence`
+  (got "ConnectionResetError: Connection lost" where it expects the
+  BrowserError sentence), the load-dependent failure the 15:03Z audit
+  entry reported; this test ok in that suite.
