@@ -505,6 +505,14 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui.py -k terminal_workflow -v | tee terminal-workflow.log
           grep -Fqx 'Real Textual repeated explicit workflow inspection with redaction and replaced-root refusal' terminal-workflow.log
           rm terminal-workflow.log
+      - name: Verify the cockpit refresh skips a dashboard whose notice line is gone
+        run: |
+          set -euo pipefail
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tui.py -k notice_line_is_already_gone -v 2>&1 | tee terminal-notice-line.log
+          grep -Fqx 'A refresh that would report a problem while Textual had already removed the notice line touched neither the ledger nor the view' terminal-notice-line.log
+          grep -Eq '^Ran 1 test' terminal-notice-line.log
+          grep -Fqx 'OK' terminal-notice-line.log
+          rm terminal-notice-line.log
       - name: Verify explicit terminal test recipe preview
         run: |
           set -euo pipefail

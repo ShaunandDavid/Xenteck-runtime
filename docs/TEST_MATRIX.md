@@ -435,6 +435,19 @@ stack and verifies that periodic refresh performs no widget, ledger, or queue
 reads in that state. A separate test confirms unrelated errors still propagate.
 The existing approval and resume test still drives a real Textual session.
 
+Terminal cockpit teardown, the notice line (2026-12-16): the periodic refresh's
+mounted-widget guard now also counts the notice line (`#feedback`), where a
+failed refresh reports. Hosted CI's postgres job (push run 49847995430) stopped
+on "No nodes match '#feedback'" after "Audit workspace changed.": Textual had
+removed that line at shutdown while the eight widgets the guard counted were
+still there. `test_refresh_ignores_a_dashboard_whose_notice_line_is_already_gone`
+removes only the notice line in a real Textual session, makes the workspace a
+different one (so a refresh would raise `Conflict`), fires the refresh and
+checks the ledger is not read; before the fix it ended in that same
+`NoMatches`. Fixture-tested in a real Textual session (SQLite); the Postgres
+history tests passed locally with the fix; hosted CI: not yet run when this was
+written.
+
 X05 code vectors: local CLI subprocess tests bind and rank generated source
 sites. They check deterministic ties, score and output bounds, omission of source
 text, site and workspace drift, inaccessible and aliased paths, numeric and JSON
