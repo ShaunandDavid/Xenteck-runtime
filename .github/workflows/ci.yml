@@ -49,6 +49,15 @@ jobs:
           grep -Eq '^Ran 8 tests' "$scratch/recovery.log"
           grep -Fqx 'OK' "$scratch/recovery.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_governance_batch_review.py -v 2>&1 | tee "$scratch/batch-review.log"
+          grep -Fqx 'One signed human review settled a named list of unverified leases at once; a list naming any lease that was running, settled, unknown, already reviewed or named twice, or signed by the governance key, changed nothing' "$scratch/batch-review.log"
+          grep -Fqx 'One signature reviewed 64 unverified leases, the whole capacity; 65 entries and malformed, expired or over-long lists were refused' "$scratch/batch-review.log"
+          grep -Fqx "A hold stopped two tasks mid-call; one signed review of both calls' leases and clearance let both finish with an unknown outcome, and neither call ran again" "$scratch/batch-review.log"
+          grep -Fqx "A killed runner's 64 leases, recovered as unverified, were reviewed by one signed envelope through the control CLI; the governance key, an unknown lease in the list, 65 entries and an over-long envelope were refused and changed nothing" "$scratch/batch-review.log"
+          grep -Fqx 'Under a hold, a killed runner'"'"'s leases were reviewed by one signed list through the control CLI; clearance was refused before it and accepted after it' "$scratch/batch-review.log"
+          grep -Eq '^Ran 6 tests' "$scratch/batch-review.log"
+          grep -Fqx 'OK' "$scratch/batch-review.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_no_hold_review_real.py -v 2>&1 | tee "$scratch/no-hold-review.log"
           grep -Fqx "A real runner's tool call to a real peer was interrupted by the engine's timeout with no hold in effect; its lease stayed unverified until a signed human review through the control CLI, which refused the governance key, an unknown lease and a clear with no hold" "$scratch/no-hold-review.log"
           grep -Fqx '64 real peer calls cancelled by their caller exhausted governed capacity with no hold in effect: a fresh call was refused before its peer started. One signed human review let the next call through; a review of that call while it ran was refused; signed reviews of the rest restored capacity with generation 0 and no notification' "$scratch/no-hold-review.log"
