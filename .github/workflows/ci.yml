@@ -967,7 +967,7 @@ jobs:
           sudo /usr/bin/runsc install
           sudo systemctl reload docker
           XENTECK_TEST_SHELL_RUNTIME=runsc PYTHONPATH=src python -m unittest discover -s tests -p test_seat_gvisor.py -v 2>&1 | tee seat-gvisor.log
-          grep -Fqx 'The seat shell ran under gVisor: its kernel answered as gVisor and all four languages ran' seat-gvisor.log
+          grep -Fqx 'The seat shell ran under gVisor: its kernel was not the host'"'"'s and all four languages ran' seat-gvisor.log
           grep -Eq '^Ran 2 tests' seat-gvisor.log
           grep -Fqx 'OK' seat-gvisor.log
           rm seat-gvisor.log
