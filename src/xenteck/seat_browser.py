@@ -45,11 +45,14 @@ LOAD_SECONDS = 20
 SETTLE_SECONDS = 0.5
 QUIET_SECONDS = 3
 # A cold first start on a busy host can take far longer than a warm one (hosted CI saw a first
-# start pass 15 s while the next five took under 2 s), so it gets a budget of its own and can no
-# longer eat the time the page needs.
-STARTUP_SECONDS = 30  # for the browser's first answer on the pipe
+# start pass 15 s while the next five took under 2 s), so starting gets a budget of its own and can
+# no longer eat the time the page needs. On one fresh CI runner the first start stayed silent past
+# 30 s and the next start in the same job answered in about 23 s, so a start that stays silent
+# for its whole budget is stopped and the browser started once more, with a new profile and a
+# budget of its own. A browser that ends while starting is not started again.
+STARTS = (30, 30)  # seconds each start may take to give its first answer on the pipe
 VISIT_SECONDS = 40  # everything after that answer: the page, its requests and settling
-SECONDS = STARTUP_SECONDS + VISIT_SECONDS + 5
+SECONDS = sum(STARTS) + VISIT_SECONDS + 5
 _PASS_HEADERS = ("content-type", "location", "content-language")
 _FLAGS = (
     "--headless", "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check",
@@ -88,6 +91,10 @@ class BrowserError(ValueError):
     """A refused or failed page; its message names the rule, never page content."""
 
 
+class _Silent(BrowserError):
+    """A start that stayed silent, and running, for its whole budget; it has been stopped."""
+
+
 class _Pipe:
     """DevTools protocol over Chromium's --remote-debugging-pipe (fd 3 in, fd 4 out)."""
 
@@ -122,10 +129,20 @@ class _Pipe:
         message = {"id": self.next, "method": method, "params": params or {}}
         if session is not None:
             message["sessionId"] = session
+        if self.pump.done():  # the browser's end already closed: nothing would ever answer
+            raise BrowserError("the browser stopped")
         future = asyncio.get_running_loop().create_future()
         self.waiting[self.next] = future
-        self.writer.write(json.dumps(message).encode() + b"\0")
-        await self.writer.drain()
+        try:
+            self.writer.write(json.dumps(message).encode() + b"\0")
+            await self.writer.drain()
+        except OSError:  # the browser closed its end of the pipe before this command reached it
+            self.waiting.pop(message["id"], None)
+            if future.done():
+                future.exception()  # the reader already failed it; this is the same news
+            else:
+                future.cancel()
+            raise BrowserError("the browser stopped") from None
         reply = await future
         if "error" in reply:
             raise BrowserError(f"the browser refused {method}")
@@ -288,7 +305,7 @@ class SeatBrowser:
         governance = getattr(self.engine, "governance", None)
         admit_caller(governance)
         try:
-            async with asyncio.timeout(STARTUP_SECONDS + VISIT_SECONDS):
+            async with asyncio.timeout(sum(STARTS) + VISIT_SECONDS):
                 return await self._visit(url, host, address, governance)
         except TimeoutError:
             raise BrowserError("the browser did not finish in time") from None
@@ -297,9 +314,20 @@ class SeatBrowser:
         import httpx
 
         profile = tempfile.mkdtemp(prefix="xenteck-browser-")
-        pid, pipe, pump, page = None, None, None, None
+        pid, pipe, pump, page, restarted = None, None, None, None, None
         try:
-            pid, pipe = await self._launch(profile)
+            try:
+                pid, pipe = await self._launch(profile, STARTS[0])
+            except _Silent:  # already stopped by _launch; start once more, afresh, with a budget of its own
+                shutil.rmtree(profile, ignore_errors=True)
+                profile = tempfile.mkdtemp(prefix="xenteck-browser-")
+                try:
+                    pid, pipe = await self._launch(profile, STARTS[1])
+                except BrowserError as failed:
+                    raise BrowserError(f"{failed} (second start; the first stayed silent for {STARTS[0]} seconds "
+                                       f"and was stopped)") from None
+                restarted = (f"the browser's first start stayed silent for {STARTS[0]} seconds; it was stopped and "
+                             f"the browser started once more")
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False, transport=self.transport,
                                          timeout=TIMEOUT, cookies=None) as client:
                 page = _Page(host, address, client, governance)
@@ -324,6 +352,8 @@ class SeatBrowser:
                 if page.failure is not None:
                     raise page.failure
                 result = {"url": url, "untrusted": True}
+                if restarted:
+                    result["restarted"] = restarted
                 if error:
                     result["error"] = str(error)[:200]
                 if not navigation.get("errorText"):
@@ -368,7 +398,10 @@ class SeatBrowser:
                     pass
             shutil.rmtree(profile, ignore_errors=True)
 
-    async def _launch(self, profile):
+    async def _launch(self, profile, seconds):
+        """Start the browser on `profile` and wait up to `seconds` for its first answer. A failed
+        start is stopped here and raised as BrowserError; one that stayed silent and running for
+        the whole wait (no known cause in its error output) as _Silent."""
         import fcntl
 
         loop = asyncio.get_running_loop()
@@ -400,7 +433,6 @@ class SeatBrowser:
         transport, protocol = await loop.connect_write_pipe(asyncio.streams.FlowControlMixin,
                                                             os.fdopen(ours_out, "wb", 0))
         pipe = _Pipe(reader, asyncio.StreamWriter(transport, protocol, None, loop), incoming)
-        seconds = STARTUP_SECONDS
         try:
             await asyncio.wait_for(pipe.call("Browser.getVersion"), seconds)
         except BaseException as exc:
@@ -424,8 +456,10 @@ class SeatBrowser:
                 except ChildProcessError:
                     pass
             if isinstance(exc, (BrowserError, TimeoutError)):
-                raise BrowserError(startup_failure(os.path.join(profile, ERRORS), status=status, seconds=seconds,
-                                                   timed_out=isinstance(exc, TimeoutError))) from None
+                sentence = startup_failure(os.path.join(profile, ERRORS), status=status, seconds=seconds,
+                                           timed_out=isinstance(exc, TimeoutError))
+                silent = startup_failure(os.devnull, timed_out=True, seconds=seconds)  # no known cause, no exit
+                raise (_Silent if sentence == silent else BrowserError)(sentence) from None
             raise
         return pid, pipe
 
@@ -439,7 +473,7 @@ def _ended(pid):
     return status if done else None
 
 
-def startup_failure(path, *, timed_out=False, status=None, seconds=STARTUP_SECONDS):
+def startup_failure(path, *, timed_out=False, status=None, seconds=STARTS[0]):
     """A fixed sentence for why the browser stopped while starting. The browser's own error
     output stays private: it is only matched against known causes, never returned. Failing
     those, the sentence says whether the browser exited (with its status or signal) or never

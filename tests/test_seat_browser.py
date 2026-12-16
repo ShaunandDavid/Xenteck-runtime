@@ -122,10 +122,13 @@ class SeatBrowserRules(unittest.TestCase):
                 build_runtime(self.root / "rt3.sqlite", self.ws, seat_browser=bad)
 
     def test_a_slow_first_start_cannot_eat_the_page_s_time(self):
+        """Pass line (2026-12-16): the browser gets two starts of 30 s each before it must answer;
+        the page keeps 40 s; the tool's bound covers both starts and the page."""
         import xenteck.seat_browser as seat_browser
-        self.assertGreaterEqual(seat_browser.STARTUP_SECONDS, 30)
+        self.assertEqual(len(seat_browser.STARTS), 2)
+        self.assertTrue(all(seconds >= 30 for seconds in seat_browser.STARTS))
         self.assertGreaterEqual(seat_browser.VISIT_SECONDS, 40)
-        self.assertEqual(seat_browser.SECONDS, seat_browser.STARTUP_SECONDS + seat_browser.VISIT_SECONDS + 5)
+        self.assertEqual(seat_browser.SECONDS, sum(seat_browser.STARTS) + seat_browser.VISIT_SECONDS + 5)
         browser = SeatBrowser(shutil.which("false") or "/bin/false", resolver=public_dns)
         self.assertEqual(browser.spec().timeout, seat_browser.SECONDS)
 
@@ -155,13 +158,101 @@ class SeatBrowserRules(unittest.TestCase):
         hangs.write_text(f"#!/bin/sh\nexec {shutil.which('sleep')} 60\n")
         hangs.chmod(0o755)
         site = Site()
-        with mock.patch.object(seat_browser, "STARTUP_SECONDS", 1):
-            for binary, sentence in ((str(hangs), "the browser did not answer within 1 seconds of starting"),
+        with mock.patch.object(seat_browser, "STARTS", (1, 1)):
+            for binary, sentence in ((str(hangs), "the browser did not answer within 1 seconds of starting (second "
+                                                  "start; the first stayed silent for 1 seconds and was stopped)"),
                                      (shutil.which("false"), "the browser exited with status 1 while starting")):
                 browser = SeatBrowser(binary, resolver=public_dns, transport=site.transport())
                 with self.subTest(binary), self.assertRaises(BrowserError) as caught:
                     asyncio.run(browser.open("https://docs.example.org/seat"))
                 self.assertEqual(str(caught.exception), sentence)
+        self.assertEqual(site.requests, [])
+
+    def fake(self, name, body):
+        """A stand-in browser: a shell script that logs each start (its PID and profile) and then
+        does `body`."""
+        log = self.root / f"{name}.log"
+        script = self.root / name
+        script.write_text('#!/bin/sh\nfor a in "$@"; do case "$a" in --user-data-dir=*) profile="${a#*=}";; esac; done\n'
+                          f'echo "$$ $profile" >> {log}\n{body}\n')
+        script.chmod(0o755)
+        return str(script), log
+
+    @staticmethod
+    def starts(log):
+        return [line.split(" ", 1) for line in log.read_text().splitlines()] if log.exists() else []
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0 or not shutil.which("sleep"),
+                     "the seat browser refuses root; this needs sleep(1)")
+    def test_a_start_that_stays_silent_twice_is_stopped_twice_and_named(self):
+        """Pass line (2026-12-16): a browser whose start stays silent past its budget is stopped
+        and started once more with a new profile; when that start is silent too, the page fails
+        with the named sentence, after exactly two starts, both stopped, both profiles removed,
+        no request sent."""
+        from unittest import mock
+        import xenteck.seat_browser as seat_browser
+
+        binary, log = self.fake("silent", f"exec {shutil.which('sleep')} 60")
+        site = Site()
+        browser = SeatBrowser(binary, resolver=public_dns, transport=site.transport())
+        began = time()
+        with mock.patch.object(seat_browser, "STARTS", (1, 2)), self.assertRaises(BrowserError) as caught:
+            asyncio.run(browser.open("https://docs.example.org/seat"))
+        self.assertEqual(str(caught.exception), "the browser did not answer within 2 seconds of starting (second "
+                                                 "start; the first stayed silent for 1 seconds and was stopped)")
+        self.assertGreaterEqual(time() - began, 3)
+        starts = self.starts(log)
+        self.assertEqual(len(starts), 2)
+        self.assertNotEqual(starts[0][1], starts[1][1])  # each start had its own new profile
+        for pid, profile in starts:
+            with self.assertRaises(ProcessLookupError):
+                os.kill(int(pid), 0)
+            self.assertFalse(os.path.exists(profile))
+        self.assertEqual(site.requests, [])
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "the seat browser refuses root")
+    def test_a_browser_that_ends_while_starting_is_not_started_again(self):
+        """Pass line (2026-12-16): a browser that exits while starting is named by its exit and is
+        never started a second time."""
+        binary, log = self.fake("exits", "exit 1")
+        site = Site()
+        browser = SeatBrowser(binary, resolver=public_dns, transport=site.transport())
+        with self.assertRaises(BrowserError) as caught:
+            asyncio.run(browser.open("https://docs.example.org/seat"))
+        self.assertEqual(str(caught.exception), "the browser exited with status 1 while starting")
+        self.assertEqual(len(self.starts(log)), 1)
+        self.assertEqual(site.requests, [])
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0 or not shutil.which("sleep"),
+                     "the seat browser refuses root; this needs sleep(1)")
+    def test_a_browser_that_closes_its_pipe_before_the_first_command_is_named(self):
+        """Pass line (2026-12-16): when the browser has already closed its end of the pipe as the
+        runtime sends its first command, the page fails with the browser's own exit sentence,
+        never with a raw connection error, and the browser is not started again. (Found as a
+        load-dependent "ConnectionResetError: Connection lost" in row 10's failure note test.)"""
+        from unittest import mock
+        import xenteck.seat_browser as seat_browser
+
+        closed = self.root / "closed"
+        binary, log = self.fake("closes", f"exec 3<&-\n: > {closed}\n{shutil.which('sleep')} 0.2\nexit 3")
+        original = seat_browser._Pipe.call
+
+        async def after_the_browser_closed_its_end(pipe, method, params=None, session=None):
+            if method == "Browser.getVersion":  # the order a busy host can produce, made certain
+                for _ in range(200):
+                    if closed.exists():
+                        break
+                    await asyncio.sleep(0.01)
+            return await original(pipe, method, params, session)
+
+        site = Site()
+        browser = SeatBrowser(binary, resolver=public_dns, transport=site.transport())
+        with mock.patch.object(seat_browser._Pipe, "call", after_the_browser_closed_its_end), \
+                self.assertRaises(BrowserError) as caught:
+            asyncio.run(browser.open("https://docs.example.org/seat"))
+        self.assertTrue(closed.exists())
+        self.assertEqual(str(caught.exception), "the browser exited with status 3 while starting")
+        self.assertEqual(len(self.starts(log)), 1)
         self.assertEqual(site.requests, [])
 
     def test_bad_urls_and_private_hosts_never_start_a_browser(self):
@@ -217,8 +308,44 @@ class SeatBrowserLive(unittest.TestCase):
                              ("GET", "93.184.216.34", "docs.example.org"))
             self.assertEqual(request.extensions["sni_hostname"], "docs.example.org")
             self.assertNotIn("cookie", request.headers)
+        self.assertNotIn("restarted", result)  # one start was enough
         print("A real headless browser ran the page's script; the runtime fetched only its own origin's GETs "
               "and listed every request, refused ones included")
+
+    def test_a_silent_first_start_is_stopped_and_the_browser_started_once_more(self):
+        """Pass line (2026-12-16): hosted CI saw the first browser starts on a fresh runner stay
+        silent past 30 s and the next one answer in about 23 s. A first start that stays silent
+        past its budget is stopped, its profile removed, and the browser started once more with
+        a new profile and its own budget; that start reads the page as usual and the result says
+        the browser was started again."""
+        from unittest import mock
+        import xenteck.seat_browser as seat_browser
+
+        root = self.root
+        log, silent_once = root / "starts.log", root / "silent-once"
+        silent_once.write_text(
+            '#!/bin/sh\nfor a in "$@"; do case "$a" in --user-data-dir=*) profile="${a#*=}";; esac; done\n'
+            f'if [ ! -e {root}/first ]; then : > {root}/first; echo "silent $$ $profile" >> {log}; '
+            f'exec {shutil.which("sleep")} 60; fi\n'
+            f'echo "browser $$ $profile" >> {log}\nexec {BROWSER} "$@"\n')
+        silent_once.chmod(0o755)
+        site = Site()
+        with mock.patch.object(seat_browser, "STARTS", (1, seat_browser.STARTS[1])):
+            result = self.open("https://docs.example.org/seat", site, SeatBrowser(
+                str(silent_once), resolver=public_dns, transport=site.transport()))
+        self.assertEqual(result["title"], "Seat notes")
+        self.assertIn("Script ran: 42", result["content"])
+        self.assertEqual(result["restarted"], "the browser's first start stayed silent for 1 seconds; it was "
+                                              "stopped and the browser started once more")
+        starts = [line.split(" ") for line in log.read_text().splitlines()]
+        self.assertEqual([kind for kind, _, _ in starts], ["silent", "browser"])
+        self.assertNotEqual(starts[0][2], starts[1][2])
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(starts[0][1]), 0)
+        self.assertFalse(any(os.path.exists(profile) for _, _, profile in starts))
+        self.assertEqual(sorted(r.url.path for r in site.requests), ["/seat", "/style.css"])
+        print("A browser start that stayed silent was stopped and the browser started once more; "
+              "the second start read the page")
 
     def test_the_browser_has_no_network_of_its_own(self):
         connections = []
