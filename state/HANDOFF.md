@@ -1486,3 +1486,17 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   `python -m unittest discover -s tests -p test_seat_shell_hold_docker.py -k test_hold_mid_real`.
   `python -m unittest tests.test_seat_shell_hold_docker...` fails to import
   `test_hold_direct_paths`.
+
+## A wrapper that withholds `docker create`'s answer (2026-12-16, Opus 5.5 hourly run)
+
+- `HOLD_CREATE` in `tests/test_governed_surfaces.py` is the runtime's
+  docker for the cut-off create case. `ProjectTests.docker` runs it with an
+  empty environment, so its shebang is the test's own interpreter. It runs
+  the real `create` as a child, writes `created.json` by rename (the test
+  polls for it), then sleeps 60 s before printing the id. The hold's cancel
+  kills the wrapper; the create has already finished, so no child is left.
+- `pty_rehearsal.qualify` takes any absolute Docker executable path; the
+  pinned image is `"python@" + bash_job._BASE`, which this cloud box pulled
+  through the proxy.
+- The governed-surfaces CI step tees only standard output (no `2>&1`), so
+  only the print lines reach its log; it has no "Ran N" pin.

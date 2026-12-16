@@ -2292,6 +2292,7 @@ the process table, the lease table and the peer's own log.
 | Peer selection cannot cross enrollment; launcher configuration cannot be replaced | Fixture-tested |
 | Lease cannot be borrowed by another task or used after it ends | Fixture-tested |
 | PTY continuation only under its reviewed generation | Fixture-tested |
+| PTY create cut off by a hold after the daemon made the container, before the runtime saw its id: nothing removed, terminal lease `unverified`, the created container listed by a second Docker client (`tests/test_governed_surfaces.py`, added 2026-12-16, not one of the 16 counted below) | Integration-tested (local Docker; hosted CI sandbox job: not yet run when this was written) |
 | 70 ordinary tool failures leave no blocking lease; a failure that crosses a hold stays unverified; an interrupted tool is unchanged | Fixture-tested |
 | Connector failure settles; terminal failure does not | Fixture-tested |
 | Hold stops a running background shell job; unconfirmed removal keeps the lease unverified (background and foreground) | Fixture-tested (stand-in Docker client, real Bash process) |

@@ -216,6 +216,7 @@ applies only under an enrolled launcher (`XENTECK_GOVERNANCE_CONFIG` or
 | Peer selection cannot cross enrollment; launcher configuration cannot be replaced | Fixture-tested |
 | Four terminal owner processes race one hold; no write lands after the commit | Integration-tested (real processes) |
 | PTY write refused after the hold; stale generation refused; ambiguous create stays blocking | Fixture-tested (patched Docker, Codex) |
+| Ambiguous create with a real Docker daemon: a hold lands after the daemon has made the PTY container but before the runtime has its id; the runtime removes nothing it never saw, the terminal lease stays `unverified`, an independent Docker client lists that container (created, never started), and clearance waits for signed review | Integration-tested (`tests/test_governed_surfaces.py`, 2026-12-16; local Docker 29.10.1 as an ordinary user; hosted CI's sandbox job: not yet run when this was written). The runtime's docker is a wrapper that runs the real `create` and then withholds the id; a create that hangs inside the daemon is not reproduced |
 | PTY continuation admitted only under its reviewed generation | Fixture-tested (patched mailbox) |
 | Real attached Bash container interrupted by a hold and verified absent by a second Docker client | Integration-tested in hosted CI with native Docker (sandbox job, runs 48978296661 and 48979626813); skipped locally |
 | MCP peers reached over a network, credentials for peers, remote effect of a cancelled call | Missing. A cancelled call never proves the peer stopped. |

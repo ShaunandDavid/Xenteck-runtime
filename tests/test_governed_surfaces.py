@@ -21,6 +21,29 @@ from xenteck import bash_job, docker_batch, governed_surface
 from xenteck.governance import ControlCommand, GovernanceHeld, HoldCoordinator
 from xenteck.workspace import Workspace
 
+# The runtime's docker for the cut-off create case: `create` really runs, then the wrapper
+# records what the daemon made and waits before handing the container id back.
+HOLD_CREATE = '''#!{python}
+import json, os, subprocess, sys, time
+args = sys.argv[1:]
+rest = args
+while rest and (rest[0] == "--config" or rest[0].startswith("--host=")):
+    rest = rest[2:] if rest[0] == "--config" else rest[1:]
+with open({log!r}, "a") as log:
+    log.write(json.dumps(rest[:1]) + "\\n")
+if rest[:1] == ["create"]:
+    done = subprocess.run([{docker!r}, *args], capture_output=True)
+    record = {{"name": rest[rest.index("--name") + 1], "code": done.returncode,
+               "id": done.stdout.decode("ascii", "replace").strip()}}
+    with open({created!r} + ".part", "w") as out:
+        json.dump(record, out)
+    os.rename({created!r} + ".part", {created!r})
+    time.sleep(60)  # the daemon has made the container; its id is not handed back yet
+    sys.stdout.buffer.write(done.stdout)
+    sys.exit(done.returncode)
+os.execv({docker!r}, [{docker!r}, *args])
+'''
+
 
 @unittest.skipUnless(Ed25519PrivateKey is not None, "optional approval extra required")
 class GovernedSurfaces(unittest.IsolatedAsyncioTestCase):
@@ -308,6 +331,59 @@ class GovernedSurfaces(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls, ["image", "create", "ps"])
         [lease] = self.gate.open_generation()["blocking"]
         self.assertEqual((lease["lane"], lease["status"]), ("terminal", "unverified"))
+
+    @unittest.skipUnless(os.environ.get("XENTECK_GOVERNED_BASH_DOCKER") == "1", "requires native Docker")
+    async def test_real_create_cut_off_by_a_hold_stays_blocking_while_its_container_exists(self):
+        """The ambiguous-create case with a real Docker daemon. A hold lands after the daemon
+        has made the PTY container but before the runtime has its id. The runtime removes
+        nothing it never saw; the terminal lease stays unverified; an independent Docker
+        client lists that container, created and never started; clearance waits for signed
+        review, which settles it after the operator removes the container."""
+        from xenteck import pty_rehearsal as pty
+
+        docker = "/usr/bin/docker"
+        own = [docker, "--host=unix:///var/run/docker.sock"]
+        log, created, wrapper = self.root / "calls.jsonl", self.root / "created.json", self.root / "docker"
+        wrapper.write_text(HOLD_CREATE.format(python=sys.executable, log=str(log), created=str(created),
+                                              docker=docker))
+        wrapper.chmod(0o755)
+        rehearsal = asyncio.create_task(pty.qualify("python@" + bash_job._BASE, str(wrapper),
+                                                    governance_config=str(self.config), generation=0))
+        self.addCleanup(rehearsal.cancel)
+        for _ in range(600):
+            if created.exists() or rehearsal.done():
+                break
+            await asyncio.sleep(0.02)
+        self.assertTrue(created.exists(), "the daemon never made the PTY container")
+        made = json.loads(created.read_text())
+        identity = made["id"]
+        self.addCleanup(subprocess.run, own + ["rm", "--force", identity], capture_output=True, timeout=10)
+        self.assertEqual(made["code"], 0)
+        self.assertRegex(identity, r"\A[0-9a-f]{64}\Z")
+        trigger = await asyncio.to_thread(self.control, "submit", self.envelope("trigger", "threshold_reached", 0))
+        self.assertEqual(trigger.returncode, 0, trigger.stderr)
+        with self.assertRaises(GovernanceHeld):
+            await asyncio.wait_for(rehearsal, 20)
+        # The runtime looked for its container by name and removed nothing it had not verified.
+        self.assertEqual([json.loads(line)[0] for line in log.read_text().splitlines()], ["image", "create", "ps"])
+        seen = subprocess.run(own + ["inspect", "--format", "{{.State.Status}} {{.Name}}", identity],
+                              capture_output=True, text=True, timeout=10)
+        self.assertEqual(seen.stdout.split(), ["created", "/" + made["name"]])
+        leases = json.loads(self.control("status").stdout)["blocking"]
+        self.assertEqual([(lease["lane"], lease["status"]) for lease in leases], [("terminal", "unverified")])
+        [lease] = leases
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 2)
+        subprocess.run(own + ["rm", "--force", identity], check=True, capture_output=True, timeout=10)
+        listed = subprocess.run(own + ["ps", "--all", "--quiet", "--no-trunc", "--filter", "id=" + identity],
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(listed.stdout.strip(), "")
+        evidence = lease["id"] + ":" + "c" * 64
+        self.assertEqual(self.control("submit", self.envelope("reconcile", evidence, 0)).returncode, 2)
+        self.assertEqual(self.control("submit", self.envelope("reconcile", evidence, 1)).returncode, 0)
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
+        self.assertEqual(json.loads(self.control("status").stdout)["blocking"], [])
+        print("A hold cut off a real PTY create before the runtime saw the container's id; the terminal lease "
+              "stayed unverified while an independent Docker client listed that created, never-started container")
 
     @unittest.skipUnless(os.environ.get("XENTECK_GOVERNED_BASH_DOCKER") == "1", "requires native Docker")
     async def test_real_interactive_owner_stops_at_hold_and_exact_container_disappears(self):

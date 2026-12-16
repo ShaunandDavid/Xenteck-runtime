@@ -1856,3 +1856,36 @@ no Docker inside the distro so Docker cases skip):
   on `claude/runtime-build` by fast-forward from 114482b.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
+
+## PTY create cut off by a hold, with a real Docker daemon (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "PTY write refused after the hold;
+  stale generation refused; ambiguous create stays blocking" Fixture-tested
+  (patched Docker, Codex). In the fixture the daemon never makes anything,
+  so "unverified" there stands for a container that might exist.
+- New case in `tests/test_governed_surfaces.py` (runs in the sandbox job
+  under `XENTECK_GOVERNED_BASH_DOCKER=1`, skipped elsewhere): the runtime's
+  docker is a wrapper that runs the real `create`, records the container
+  the daemon made, and withholds its id. A signed hold lands through the
+  control CLI. Then:
+  - `pty_rehearsal.qualify` raises `GovernanceHeld`; the runtime's only
+    Docker calls were `image`, `create`, `ps`: it looked for its container
+    by name and removed nothing whose id it had not verified;
+  - the test's own Docker client inspects that container: `created`, never
+    started, under the runtime's name;
+  - the one blocking lease is the `terminal` lease, `unverified`; signed
+    clearance is refused until the operator removes the container and the
+    human key signs the review (the governance key's review is refused).
+- Local evidence: Docker 29.10.1 on this cloud box, ordinary user, 5 of 5
+  runs green (three of the whole file, two of the CI step replayed whole).
+  Two scratch mutations of `src/xenteck/pty_rehearsal.py`, both reverted:
+  removing by name a container whose id was never seen (calls become
+  `image, create, rm, ps`) and settling the lease without an id while the
+  daemon still lists the container (no blocking lease) each fail it; the
+  second also fails the patched-Docker fixture.
+- CI: the sandbox job's governed-surfaces step pins the new pass line.
+  Not covered: a create that hangs inside the daemon itself; the other two
+  PTY claims in that row (a write after the hold, a stale generation) stay
+  fixture-tested.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.

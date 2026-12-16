@@ -1114,6 +1114,7 @@ jobs:
           grep -Fqx 'Independent local control read retained notices during hold and accepted only signed clearance' "$scratch/governed-surfaces.log"
           grep -Fqx 'Native governed Bash stopped, and an independent Docker client verified the exact container was absent' "$scratch/governed-surfaces.log"
           grep -Fqx 'Interactive Bash hold interrupted the attached owner and an independent Docker client verified removal' "$scratch/governed-surfaces.log"
+          grep -Fqx "A hold cut off a real PTY create before the runtime saw the container's id; the terminal lease stayed unverified while an independent Docker client listed that created, never-started container" "$scratch/governed-surfaces.log"
       - name: Hold the seat shell's real containers and check them with a second Docker client
         timeout-minutes: 5
         run: |
