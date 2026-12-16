@@ -3454,9 +3454,11 @@ no Docker inside the distro so Docker cases skip):
   `tests/test_seat_review.py`'s no-review case now scripts a second answer
   for the nudge.
 - Fixture-tested, as labelled in `docs/TEST_MATRIX.md` ("The seat's working
-  brief and one nudge"): 9 tests, local as an ordinary user; seven scratch
+  brief and one nudge"): 10 tests, local as an ordinary user; seven scratch
   mutations each fail the file. Hosted CI: not yet run when this was written.
 - Unverified: whether a real model works more with tools because of it.
-- For A3 and later rooms: the solid room's shell states its own room line as
-  a `brief_room` string attribute; until it does, the brief names no room for
-  it (it never names the light room for another room's shell).
+- The solid room (A3, landed first; this was rebased onto it): `SolidShell`
+  states its own room line (`brief_room`): a separate Linux machine, an
+  ordinary account, the network closed or each command waiting for approval,
+  and tools without a room version refusing. Any later room's shell does the
+  same; the brief never names the light room for another room's shell.
