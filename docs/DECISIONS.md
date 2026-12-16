@@ -1736,6 +1736,13 @@ Same direction as the open seat. Three changes, each with the default path uncha
   hold and every blocking lease settled; a signature still means a person
   reviewed the record, not that an effect was undone; no key gained
   authority.
+- **A running lease in the list, shown with real processes (2026-12-16,
+  Opus 5.5 hourly run; test only, no change to this ruling's scope).**
+  `tests/test_batch_review_running_real.py` builds on the ruling's words
+  above ("One signature reviews a named list of stuck calls at once"): a
+  call whose runner is still alive is not stuck yet, so a list naming it
+  reviews nothing, and the refused bytes are not used up; once that runner
+  has died and been recovered, the same signature lands.
 
 
 ### A signed command that meets a busy store (2026-12-16)

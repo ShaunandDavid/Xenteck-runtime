@@ -1825,3 +1825,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   takes more than one attempt and cannot be the brief opening read.
 - The killed runner comes from `test_auto_recover_real.RUNNER` and `PEER` by
   import, like the live-owner and queue-wait tests.
+
+## The running-lease batch test (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_batch_review_running_real.py` imports the peer and runner of
+  `tests/test_auto_recover_real.py` (the peer never answers `tools/call`),
+  as `tests/test_queue_wait_real.py` does.
+- The refusal names the first lease in list order that is not
+  `unverified`, so the test lists the recovered lease first and expects the
+  running one in the message.
+- It writes one envelope file and submits that file three times; the
+  command expires 110 s after it is written, and the whole test takes about
+  3 s locally.

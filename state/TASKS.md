@@ -2908,3 +2908,29 @@ no Docker inside the distro so Docker cases skip):
   governance step runs the file right after the live-owner block and pins
   its three pass lines, "Ran 3 tests" and OK.
 - Hosted CI: not yet run when this was written.
+
+## A batch review naming a running lease, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- Fallback item: the batch review row "a list naming a lease that is
+  running ... changes nothing and uses up no command id; the accepted list
+  is one-use" was Fixture-tested (the running lease begun by the test
+  itself). The real batch rows did not cover a running lease or the bytes
+  surviving a refusal. Test, CI pin and notes only; no runtime code.
+- Integration-tested locally (`tests/test_batch_review_running_real.py`,
+  1 test, Linux, ordinary user, umask 022, 6 of 6 runs, the last the CI
+  block replayed as written): runner A SIGKILLed mid-call to a
+  real peer and recovered (`unverified`); runner B alive mid-call
+  (`active`, recovery refuses it). One human envelope naming both tool
+  leases is refused by `governance-control submit` ("no matching unresolved
+  lease: <B's lease>; nothing in the list was reviewed"), every lease keeps
+  its status and no command is recorded. After B is killed and recovered,
+  the same signed file is accepted at generation 0 and reviews both; its
+  replay is refused. A second envelope reviews both worker leases; nothing
+  blocks, no notification; each peer saw one call.
+- Scratch mutations, each reverted, each failing it: a list applied in
+  part; a running lease made reviewable; a live owner treated as gone.
+- Docs: one row each at the end of the batch review tables in
+  GOVERNANCE_HOLD.md and TEST_MATRIX.md; a bullet under the "Batch review"
+  entry in DECISIONS.md. CI: the governance step runs the file right after
+  the batch-review-resume block and pins its pass line, "Ran 1 test" and
+  OK. Hosted CI: not yet run when this was written.
