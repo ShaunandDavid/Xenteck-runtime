@@ -201,7 +201,9 @@ jobs:
           grep -Fqx 'Every command-line entry that never mentions the hold is named in the hold document' "$scratch/standalone.log"
           grep -Fqx 'The entry scan found a dispatched-only entry and a guard written without spaces' "$scratch/standalone.log"
           grep -Fqx 'Dropping an entry from the hold document, or naming a module that is not an entry, was reported' "$scratch/standalone.log"
-          grep -Eq '^Ran 3 tests' "$scratch/standalone.log"
+          grep -Fqx 'Every command-line entry that mentions the hold is read path by path in the hold document' "$scratch/standalone.log"
+          grep -Fqx 'Dropping an entry from the path section, or naming a module that is not an entry there, was reported' "$scratch/standalone.log"
+          grep -Eq '^Ran 5 tests' "$scratch/standalone.log"
           grep -Fqx 'OK' "$scratch/standalone.log"
       - name: Verify the offline first-run CLI
         run: |

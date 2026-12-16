@@ -388,8 +388,139 @@ is a sticky enrollment, not a hold check.
 
 **Mention the hold in their own source (12).** `api`, `bash_job`, `cli`,
 `connectors`, `governance_control`, `mcp_local`, `mcp_reference`,
-`powershell_job`, `project_tests`, `pty_rehearsal`, `seat_mcp`, `tui`. This
-pass did not re-read whether every path of each one checks the hold.
+`powershell_job`, `project_tests`, `pty_rehearsal`, `seat_mcp`, `tui`. A
+mention is not a check: each is read path by path in the next section.
+
+## Entry points that mention the hold, read path by path
+
+The twelve entries whose own source mentions the hold, read on 2026-12-16 at
+d3f331e: each entry's `main` and the helpers it calls. For every path the list
+says whether, under enrollment, it takes a lease or passes the hold's
+admission **before** it starts a process or opens a connection. Without
+enrollment none of them checks anything; that is the legacy mode described
+above. Everything here is a reading (Unverified) unless it says otherwise or
+points to a table above. `tests/test_standalone_entries.py` fails when an
+entry that mentions the hold is not named in this section.
+
+What the reading found:
+
+- **A mention is not a check.** `mcp_local` mentions the hold only in a
+  comment. Its check, like those of `mcp_reference` and `seat_mcp`, comes
+  from `governed_surface.py` and works only when the launcher sets
+  `XENTECK_GOVERNANCE_CONFIG`; these three have no `--governance-config`
+  option. That is the same arrangement as mcp_http in the section above.
+- **Three paths start a process with no hold check.** All three run the
+  operator's Docker CLI to read, never to create, start or attach a
+  container: `xenteck project-tests status --observe-docker` (one
+  `docker container inspect` of the receipt's bound container);
+  `python -m xenteck.pty_rehearsal --observe-session` (`docker inspect`, and
+  `docker ps` when the container is gone); and the first
+  `docker image inspect` of `--image` mode, which runs after a single
+  admission check but outside any lease. The 2026-12-12 section above says
+  the observe modes "start nothing"; they start no container, but
+  `--observe-session` does run the Docker CLI.
+- **PostgreSQL is reached before it is refused.** Under enrollment `cli`,
+  `api` and `tui` refuse PostgreSQL ("governed PostgreSQL deployment is not
+  qualified"), but only after the ledger has opened its connection and read
+  the schema version. `xenteck --postgres migrate` applies the schema
+  migration before that refusal, during a hold as well. Observed once in a
+  scratch run with a stand-in ledger and no real PostgreSQL: with a hold in
+  effect, the stand-in recorded its connection, the migration and the schema
+  read, then the command exited 2 with that message. Not a committed test.
+- **The cockpit's repository views run git with no hold check.** With
+  `--show-repository`, the `tui` panels run local read-only git plumbing
+  (`ls-files`, `ls-tree`, `cat-file`, `log`, `diff-tree`, `for-each-ref`,
+  `rev-list`, `diff-index`, `config`) on demand.
+- **Not checked by design.** Reads, cancellation (it only records a stop) and
+  the API's listener stay available during a hold, as the sections above
+  say. So does `xenteck rewind`, which puts workspace files back from a
+  checkpoint and is refused while a worker runs the task.
+
+Per entry:
+
+- `api` (`python -m xenteck.api`; `--governance-config` or the launcher
+  variable). Checked: task creation, task and node approvals and workflow
+  creation pass admission; task resume and workflow runs go through the
+  engine and the workflow, which take worker and tool leases. No check:
+  the HTTP listener (loopback, or TLS on another address), reads,
+  cancellation, and the signed webhook inbox, which records a delivery and
+  starts nothing. With `--postgres`: connection first, then the refusal; the
+  server never starts.
+- `bash_job` (`xenteck bash-job`; `--governance-config` or the launcher
+  variable; `run` and `recipe-run` need `--governance-generation`). Checked:
+  `xenteck bash-job run` and `xenteck bash-job recipe-run` start Docker under
+  a terminal lease, fenced before create and before start. Local files only:
+  `preview`, `recipe-create`, `recipe-preview`, `receipt-show`,
+  `transcript-check`, `transcript-page`. No unchecked process path.
+- `cli` (`xenteck`; `--governance-config` or the launcher variable). Its
+  first lines hand 42 subcommands to other modules before any hold handling;
+  each is read under its own module. Of the core commands: checked are
+  `start` (task creation under admission, then the run under the same
+  generation), `resume`, `worker-once` and `worker-run` (the engine's worker
+  and tool leases, queue claims), `approve` and `schedule` (admission), and
+  `xenteck recurring tick`, `work-once` and `poll` (admission for the tick
+  and each claim). No check, local records only: `status`, `events`, `list`,
+  `cancel`, `reseat`, `checkpoints`, `rewind`, `remember`, `recall`,
+  `forget`, `memory-list`, `memory-export`, the vector commands, `jobs`,
+  `backup`, and `xenteck recurring create`, `inspect`, `pause`, `resume` and
+  `cancel` (a created schedule runs only through a checked claim). With
+  `--postgres`, any core command, `xenteck recurring` included: connection
+  first, then the refusal; `migrate` migrates first.
+- `connectors` (`xenteck connectors`; `--governance-config` or the launcher
+  variable). Checked: `check`, `read`, `prompt`, `openapi-get`,
+  `deployment-observe`, `railway-logs` and the search subcommand run under one
+  connector lease, checked before contact and during the wait. Local files only: `enroll`,
+  `list`, `status`, `openapi-preview`, `export-profile`, `review-profile`,
+  `import-profile`, and `railway-log-preview`, which sends nothing. No
+  unchecked contact.
+- `governance_control` (`xenteck governance-control`). This is the hold's
+  own control channel: `status`, `notifications`, `submit`, `recover` and
+  `recoveries` read or write the hold store, a local SQLite file. It starts
+  no process and opens no connection, so a hold check does not apply.
+- `mcp_local` (`python -m xenteck.mcp_local`; the launcher variable only).
+  Serves MCP over standard input and output. Checked under the variable:
+  every inbound `read_text`, resource and prompt request takes its own
+  connector lease. Without the variable nothing is checked.
+- `mcp_reference` (`python -m xenteck.mcp_reference`; the launcher variable
+  only). `discover`, `read`, `prompt`, `tool-preview` and `tool-verify` each
+  start the registry's peer process. Checked under the variable: selecting
+  the peer is refused during a hold, and its connector lease is checked
+  before the process starts and before each protocol request.
+- `powershell_job` (`xenteck powershell-job`; `--governance-config` or the
+  launcher variable; `run` needs `--governance-generation`). Checked:
+  `xenteck powershell-job run` starts Docker under a terminal lease. Local
+  files only: `preview`.
+- `project_tests` (`xenteck project-tests`; `--governance-config` or the
+  launcher variable; approved runs need `--governance-generation`). Checked:
+  an approved run, streamed or not, starts Docker under a terminal lease;
+  `xenteck project-tests recipe run` passes its hold options on to the same
+  path. No check: `xenteck project-tests status --observe-docker` (Docker
+  CLI, read-only; this subcommand has no hold option). Local files only: a
+  run without `--approve` (the snapshot), `receipts`, `search-receipts`,
+  `compare-receipts`, `verify-stream`, and `xenteck project-tests recipe`
+  `create`, `preview`, `compare-receipt` and `review-inputs`.
+- `pty_rehearsal` (`python -m xenteck.pty_rehearsal`; `--governance-config`
+  or the launcher variable; `--image` and `--continue-turn` need
+  `--governance-generation`). Checked: each `--image` session runs under a
+  terminal lease, checked before container create and before attach, with
+  every write to the PTY serialized with the hold; `--continue-turn` writes
+  its handoff file under admission. No check: `--observe-session` and the
+  first image read of `--image` (both above). Local files only:
+  `--read-evidence`.
+- `seat_mcp` (`python -m xenteck.seat_mcp inspect`; the launcher variable
+  only). Starts the operator's peer process. Checked under the variable: one
+  connector lease, refused before the process exists. The seat's own MCP
+  calls run inside the engine's tool leases.
+- `tui` (`python -m xenteck.tui`; `--governance-config` or the launcher
+  variable). Checked: start and queue (task creation and scheduling under
+  admission), run (the engine's leases) and approval decisions (admission).
+  No check: cancellation, the repository views (above), and the receipt,
+  recipe, PTY history, Bash recipe and transcript views, which read local
+  files. With `--postgres`: connection first, then the refusal; the cockpit
+  never opens.
+
+Whether any unchecked path above should check the hold is Shaun's decision.
+This section changes nothing about what the hold promises.
 
 ## Resuming a task after signed review of an interrupted call (2026-12-15)
 
