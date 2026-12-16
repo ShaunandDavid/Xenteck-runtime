@@ -284,11 +284,50 @@ class RoomHelperOnThisAccount(unittest.TestCase):
             self.assertEqual(code, 3, (path, reply))
         self.assertEqual(outside.read_text(), "bench secret")
 
+    def test_the_network_probe_calls_an_open_account_open(self):
+        code, reply, _ = _helper(self.home, "netprobe")
+        self.assertEqual(code, 0, reply)
+        if reply["results"][0] in ("EPERM", "EACCES"):
+            self.skipTest("this account's own outbound network is closed by a firewall")
+        self.assertEqual(reply["closed"], False, reply)
+
     def test_a_helper_from_a_different_protocol_or_an_unknown_operation_is_refused(self):
         code, reply, _ = _helper(self.home, "shell")
         self.assertEqual((code, reply["error"]), (3, "unknown room operation"))
         code, reply, _ = _helper(self.home, "output", "not-a-job", "0", "0", "10")
         self.assertEqual((code, reply["error"]), (3, "no such job"))
+
+
+class ClosedNetworkClaim(unittest.IsolatedAsyncioTestCase):
+    """check() believes a room's "network": "closed" only when the room's own probe was refused."""
+
+    async def test_a_room_that_claims_a_closed_network_is_refused_when_its_probe_gets_through(self):
+        folder = Path(tempfile.mkdtemp(prefix="xt-room-claim-"))
+        self.addCleanup(shutil.rmtree, folder)
+        settings = room.RoomSettings(host="192.0.2.7", port=22, user="room", network="closed",
+                                     known_hosts=_private(folder / "known", b"x", 0o644),
+                                     identity=_private(folder / "client"))
+        answers = {"hello": {"protocol": room.PROTOCOL, "uid": os.getuid() + 1, "boot_id": "another machine"},
+                   "netprobe": {"closed": False, "results": ["sent", "EAFNOSUPPORT"]}}
+        asked = []
+
+        async def answer(op, *args, **kwargs):
+            asked.append(op)
+            return answers[op]
+
+        channel = room.RoomChannel(settings)
+        channel._call = answer
+        with self.assertRaises(room.RoomRefused) as caught:
+            await channel.check()
+        self.assertTrue(str(caught.exception).startswith("the room's settings say its network is closed"))
+        answers["netprobe"] = {"closed": True, "results": ["EPERM", "EAFNOSUPPORT"]}
+        self.assertEqual((await channel.check())["network"], "closed")
+        self.assertEqual(asked, ["hello", "netprobe", "hello", "netprobe"])
+        open_room = room.RoomChannel(room.RoomSettings(host="192.0.2.7", port=22, user="room",
+                                                       known_hosts=settings.known_hosts, identity=settings.identity))
+        open_room._call = answer
+        self.assertEqual((await open_room.check())["network"], "open")  # no claim, no probe
+        self.assertEqual(asked[-1], "hello")
 
 
 class _Peer:

@@ -65,7 +65,8 @@ _HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-
 _USER = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
 _FILE = re.compile(r"/[A-Za-z0-9_./@+-]+")
 _JOB = re.compile(r"[0-9a-f]{24}")
-_KEYS = frozenset({"host", "port", "user", "known_hosts", "identity", "test_room", "workspace"})
+_KEYS = frozenset({"host", "port", "user", "known_hosts", "identity", "test_room", "workspace", "network"})
+NETWORKS = ("open", "closed")
 
 # Started on the room as `python3 -I -S -c BOOT N op args...`; the first N bytes of standard input
 # are HELPER, anything after them is the operation's own input.
@@ -138,6 +139,9 @@ class RoomSettings:
     identity: Path
     test_room: bool = False
     workspace: str = "workspace"
+    # "closed": the operator states that the room account has no outbound network (beyond its
+    # own loopback), and check() probes it before the room is used. "open" makes no such claim.
+    network: str = "open"
 
     def __post_init__(self):
         host = self.host
@@ -153,6 +157,8 @@ class RoomSettings:
             raise ValueError("the room's account must be an ordinary account name, not root")
         if type(self.test_room) is not bool:
             raise ValueError("test_room must be true or false")
+        if self.network not in NETWORKS:
+            raise ValueError("the room's network is 'open' or 'closed'")
         if _loopback(host) and not self.test_room:
             raise ValueError("a room on this machine's loopback is only for tests; mark it a test room")
         room_path(self.workspace)
@@ -174,7 +180,8 @@ class RoomSettings:
             raise ValueError("the room's settings file has fields other than " + ", ".join(sorted(_KEYS)))
         return cls(host=body["host"], port=body.get("port", 22), user=body["user"],
                    known_hosts=Path(body["known_hosts"]), identity=Path(body["identity"]),
-                   test_room=body.get("test_room", False), workspace=body.get("workspace", "workspace"))
+                   test_room=body.get("test_room", False), workspace=body.get("workspace", "workspace"),
+                   network=body.get("network", "open"))
 
 
 def ssh_argv(settings, command):
@@ -309,11 +316,18 @@ class RoomChannel:
             raise RoomRefused("the room account is the bench's own account")
         if same and not self.settings.test_room:
             raise RoomRefused("the room is the bench's own machine; only a room marked as a test room may be")
-        self._facts = facts | {"same_machine": same}
+        if self.settings.network == "closed":
+            probe = await self._call("netprobe")
+            if probe.get("closed") is not True:
+                raise RoomRefused("the room's settings say its network is closed, but the room's probe was not "
+                                  "blocked: " + ", ".join(map(str, probe.get("results", [])))[:200])
+        self._facts = facts | {"same_machine": same, "network": self.settings.network}
         return self._facts
 
-    async def start(self, command, seconds, *, interactive=False):
-        """Start one Bash command as a job on the room and return its id once it runs."""
+    async def start(self, command, seconds, *, interactive=False, job=None):
+        """Start one Bash command as a job on the room and return its id once it runs. A caller
+        that must know the id before the call is sent (to stop it if the call is cut short)
+        passes its own from new_job_id()."""
         if not isinstance(command, str) or not command.strip() or "\0" in command:
             raise ValueError("give one non-empty Bash command without NUL characters")
         data = command.encode("utf-8")
@@ -321,8 +335,11 @@ class RoomChannel:
             raise ValueError("shell command is too long")
         if type(seconds) is not int or not 1 <= seconds <= MAX_SECONDS:
             raise ValueError(f"seconds must be 1 to {MAX_SECONDS}")
+        if job is None:
+            job = new_job_id()
+        elif not isinstance(job, str) or not _JOB.fullmatch(job):
+            raise ValueError("a job id comes from new_job_id()")
         await self.check()
-        job = new_job_id()
         await self._call("start", job, seconds, self.settings.workspace, self.owner, int(bool(interactive)),
                          len(data), payload=data)
         return job
@@ -363,10 +380,14 @@ class RoomChannel:
             raise ValueError("no such job")
         return await self._call("forget", job)
 
-    async def _stop_confirmed(self, job):
+    async def stop_confirmed(self, job):
+        """Stop the job and remove its folder; raise RoomUnconfirmed unless the room confirms that
+        no process of it is left. A job the room never started ("no such job") is confirmed."""
         try:
             reply = await self.stop(job)
-        except RoomError:
+        except RoomError as exc:
+            if str(exc) == "no such job" and not isinstance(exc, RoomUnavailable):
+                return
             raise RoomUnconfirmed("could not confirm that the job stopped on the room") from None
         if reply.get("remaining") != 0:
             raise RoomUnconfirmed("the room reported processes of the job still alive after stopping it")
@@ -382,10 +403,24 @@ class RoomChannel:
         if stdin is not None and (not isinstance(stdin, bytes) or len(stdin) > INPUT_BYTES):
             raise ValueError(f"give at most {INPUT_BYTES} bytes of input")
         job = await self.start(command, seconds, interactive=stdin is not None)
+        if stdin is not None:
+            try:
+                await self.input(job, stdin, close=True)
+            except BaseException:
+                cleanup = asyncio.ensure_future(self.stop_confirmed(job))
+                try:
+                    await asyncio.shield(cleanup)
+                except asyncio.CancelledError:
+                    await cleanup
+                raise
+        return await self.follow(job, seconds, captures)
+
+    async def follow(self, job, seconds, captures):
+        """Feed a started job's output to every capture until it ends; returns (exit code or None,
+        timed out) and removes its folder. Cancelled, or failed on the way, it stops the job and
+        raises RoomUnconfirmed if the room does not confirm it stopped."""
         loop = asyncio.get_running_loop()
         try:
-            if stdin is not None:
-                await self.input(job, stdin, close=True)
             offset, deadline = 0, loop.time() + seconds + RUN_SLACK
             while True:
                 if loop.time() > deadline:
@@ -401,7 +436,7 @@ class RoomChannel:
                     status = reply["status"]
                     break
         except BaseException:
-            cleanup = asyncio.ensure_future(self._stop_confirmed(job))
+            cleanup = asyncio.ensure_future(self.stop_confirmed(job))
             try:
                 await asyncio.shield(cleanup)
             except asyncio.CancelledError:
@@ -1092,7 +1127,33 @@ def op_get(workspace, rel, limit):
     reply({"data": base64.b64encode(data).decode(), "size": len(data)})
 
 
-OPS = {"hello": op_hello, "start": op_start, "output": op_output, "input": op_input, "stop": op_stop,
+def op_netprobe():
+    """Send one UDP datagram to a documentation address nobody routes (TEST-NET-1 and 2001:db8::).
+    On an open network the send succeeds (the packet leaves and is lost upstream); when the
+    room's firewall drops the account's outbound packets, the kernel refuses it at once (EPERM or
+    EACCES). IPv6 may instead be absent or unrouted. Closed means IPv4 refused by the firewall
+    and IPv6 refused or unavailable."""
+    import socket
+    results = []
+    for family, address in ((socket.AF_INET, ("192.0.2.1", 9)), (socket.AF_INET6, ("2001:db8::1", 9))):
+        try:
+            sock = socket.socket(family, socket.SOCK_DGRAM)
+        except OSError as exc:
+            results.append(errno.errorcode.get(exc.errno, str(exc.errno)))
+            continue
+        try:
+            sock.sendto(b"x", address)
+            results.append("sent")
+        except OSError as exc:
+            results.append(errno.errorcode.get(exc.errno, str(exc.errno)))
+        finally:
+            sock.close()
+    closed = results[0] in ("EPERM", "EACCES") and results[1] in ("EPERM", "EACCES", "ENETUNREACH",
+                                                                    "EAFNOSUPPORT", "EADDRNOTAVAIL")
+    reply({"closed": closed, "results": results})
+
+
+OPS = {"hello": op_hello, "netprobe": op_netprobe, "start": op_start, "output": op_output, "input": op_input, "stop": op_stop,
        "forget": op_forget, "put": op_put, "get": op_get}
 try:
     CALLS = count_call()
