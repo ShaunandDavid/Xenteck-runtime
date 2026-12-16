@@ -567,6 +567,20 @@ jobs:
           grep -Fqx 'A real apt-get update failed on a broken source and the package still installed' "$scratch/ci-apt.log"
           grep -Eq '^Ran 3 tests' "$scratch/ci-apt.log"
           grep -Fqx 'OK' "$scratch/ci-apt.log"
+      - name: Run commands on a test room over real SSH as a second account
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'sudo bash scripts/test_room.sh down "$scratch/room" >/dev/null 2>&1 || true; rm -rf "$scratch"' EXIT
+          if ! test -x /usr/sbin/sshd; then
+            bash scripts/ci_apt_install.sh -y --no-install-recommends openssh-server
+          fi
+          sudo bash scripts/test_room.sh up "$scratch/room" "$(id -un)"
+          . "$scratch/room/room.env"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_room_channel.py -v 2>&1 | tee "$scratch/room-channel.log"
+          grep -Fqx 'Room channel ran a command on the room account, streamed its output, returned its exit status, stopped a running job and every child of it, and refused a wrong host key, a wrong client key and an unpinned host.' "$scratch/room-channel.log"
+          grep -Eq '^Ran 16 tests' "$scratch/room-channel.log"
+          grep -Fqx 'OK' "$scratch/room-channel.log"
       - name: Verify offline speech with real FFmpeg and Flite
         run: |
           set -euo pipefail
