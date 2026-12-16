@@ -1994,3 +1994,28 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   through it, and the test still fails it.
 - `file.find` is in the sweep, not the 25: it lists names, never contents,
   and does not show dot-names today.
+
+## The seat's working brief (2026-12-16, Opus 5.5 hourly run, 22:06Z)
+
+- The brief is built per request from the task's own catalog
+  (`broker.catalog(scopes)`) and `engine.room`, so a tool the task is not
+  offered is never named. Keep it short: the test holds the full seat's brief
+  to 1,536 bytes and to a sixth of the history budget at a 16,384-token
+  window. A new tool family gets a few words in `seat_brief.FAMILIES`, or is
+  listed by name alone.
+- The nudge is only for an open-seat task's FIRST turn (`row["turns"] == 0`)
+  answered with text only while tools were offered, and only once
+  (`work_nudge` in the record). Second-opinion review comes first: a reviewed
+  seat's text-only answer goes to its reviewer, never to the nudge. A reviewer
+  is an open seat WITHOUT `files:write` (`seat_review.READ_SCOPES`), so
+  `seat_brief.working_seat` leaves it out of both; keep that test if the
+  reviewer's scopes ever change.
+- Any scripted open-seat test whose model answers text-only on its first turn
+  now needs a second answer (the nudge's turn); without one the second turn's
+  empty answer fails verification.
+- `context_window` renders `work_nudge` as a user message right after the
+  answer it followed, permanently; a saved nudge with no answer before it, or
+  inside an open tool exchange, is refused as a damaged record.
+- Solid room (A3): give `SolidShell` a `brief_room` string (for example
+  "Room: solid. Your shell runs Bash on a separate machine ..."); `room_line`
+  picks it up. Do not reuse `LIGHT_ROOM` for it.
