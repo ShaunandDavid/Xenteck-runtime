@@ -1845,11 +1845,14 @@ no Docker inside the distro so Docker cases skip):
     whose id differs from the interrupted one; no container is left and the
     lease reads `human_reconciled`.
 - Local evidence: Docker 29.10.1 on this cloud box, ordinary user in the
-  docker group, 6 of 6 runs green (about 11.5 s each; two of them as the CI
-  step replayed whole). Three scratch mutations, each reverted, each fail
+  docker group, 9 of 9 runs green (about 11.5 s each; five of them as the
+  CI step replayed whole). Three scratch mutations, each reverted, each fail
   it: the old fail-closed resume (`FAILED` != `COMPLETE`), a replayed call
   (results `ok, ok`), and a cancelled command's container left running
   (the daemon still has it).
 - CI: the sandbox-job step now pins four pass lines and "Ran 4 tests".
+  Hosted CI push 49716793713 and pull_request 49716822204 on 70e0d36: all
+  five jobs green; each sandbox job ran the 4 cases, none skipped. Landed
+  on `claude/runtime-build` by fast-forward from 114482b.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
