@@ -522,6 +522,100 @@ class GovernedSurfaces(unittest.IsolatedAsyncioTestCase):
               "generation made no Docker call and created no container; the reviewed generation ran the whole fixture")
 
     @unittest.skipUnless(os.environ.get("XENTECK_GOVERNED_BASH_DOCKER") == "1", "requires native Docker")
+    async def test_real_pty_owner_takes_a_continuation_only_under_its_reviewed_generation(self):
+        """The continuation case with a real owner process and a real Bash PTY container. An
+        enrolled owner pauses its two-turn session for a later local client. A continuation
+        with no generation or the wrong one is refused: nothing lands in the mailbox, and the
+        owner and its container keep waiting. The reviewed generation's continuation is taken
+        and the owner finishes in the same Bash. Under a hold a waiting owner stops and its
+        container goes; continuations for the held or stale generation are refused and write
+        nothing. After signed clearance only the new generation continues a new owner."""
+        own = ["/usr/bin/docker", "--host=unix:///var/run/docker.sock"]
+        image = "python@" + bash_job._BASE
+        env = dict(os.environ)
+        env.pop("XENTECK_GOVERNANCE_CONFIG", None)
+        enrolled = ["--governance-config", str(self.config)]
+
+        def module(*args):
+            return [sys.executable, "-B", "-m", "xenteck.pty_rehearsal", *args]
+
+        def fixtures(status=None):
+            filters = ["--filter", "label=org.xenteck.purpose=terminal-pty-fixture"]
+            if status:
+                filters += ["--filter", "status=" + status]
+            listed = subprocess.run(own + ["ps", "--all", "--quiet", "--no-trunc", *filters],
+                                    capture_output=True, text=True, timeout=10, check=True)
+            return set(listed.stdout.split())
+
+        async def owner(mailbox, generation):
+            process = await asyncio.create_subprocess_exec(
+                *module("--image", image, "--handoff-directory", str(mailbox), *enrolled,
+                        "--governance-generation", str(generation)),
+                env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            self.addCleanup(lambda: process.returncode is None and process.kill())
+            ready = json.loads(await asyncio.wait_for(process.stdout.readline(), 25))
+            self.assertEqual(ready["phase"], "waiting_for_fixture_continuation")
+            return process, ready["continuation_sha256"]
+
+        async def continuation(mailbox, pin, *extra):
+            done = await asyncio.to_thread(subprocess.run, module("--continue-turn", str(mailbox), "--expect", pin,
+                                                                  *extra), env=env, capture_output=True, text=True,
+                                           timeout=10)
+            return done.returncode
+
+        before = fixtures()
+        # Only for a failing run: an owner killed by the test leaves its container behind.
+        self.addCleanup(lambda: [subprocess.run(own + ["rm", "--force", leftover], capture_output=True, timeout=10)
+                                 for leftover in fixtures() - before])
+        first = self.root / "first"
+        process, pin = await owner(first, 0)
+        [waiting] = fixtures("running") - before
+        for extra in ((*enrolled,), (*enrolled, "--governance-generation", "1"), ("--governance-generation", "0")):
+            self.assertEqual(await continuation(first, pin, *extra), 2, extra)
+            self.assertFalse((first / "continue.json").exists())
+            self.assertIsNone(process.returncode)
+            self.assertEqual(fixtures("running") - before, {waiting})
+        self.assertEqual(await continuation(first, pin, *enrolled, "--governance-generation", "0"), 0)
+        out, err = await asyncio.wait_for(process.communicate(), 30)
+        self.assertEqual(process.returncode, 0, err.decode())
+        result = json.loads(out.decode().splitlines()[-1])
+        self.assertEqual((result["outcome"], result["continuation_consumed"], result["container_removed"]),
+                         ("state_preserved", True, True))
+        self.assertEqual(fixtures(), before)
+        self.assertEqual(self.gate.open_generation()["blocking"], [])
+
+        second = self.root / "second"
+        process, pin = await owner(second, 0)
+        [waiting] = fixtures("running") - before
+        trigger = await asyncio.to_thread(self.control, "submit", self.envelope("trigger", "threshold_reached", 0))
+        self.assertEqual(trigger.returncode, 0, trigger.stderr)
+        out, err = await asyncio.wait_for(process.communicate(), 30)
+        self.assertEqual(process.returncode, 2, err.decode())
+        self.assertIn("held", err.decode())
+        self.assertEqual(fixtures(), before)
+        for generation in ("0", "1"):
+            self.assertEqual(await continuation(second, pin, *enrolled, "--governance-generation", generation), 2)
+            self.assertFalse((second / "continue.json").exists())
+        self.assertEqual(json.loads(self.control("status").stdout)["blocking"], [])
+        self.assertEqual(self.control("submit", self.envelope("clear", "human_clearance", 1)).returncode, 0)
+
+        third = self.root / "third"
+        process, pin = await owner(third, 2)
+        [waiting] = fixtures("running") - before
+        self.assertEqual(await continuation(third, pin, *enrolled, "--governance-generation", "0"), 2)
+        self.assertFalse((third / "continue.json").exists())
+        self.assertIsNone(process.returncode)
+        self.assertEqual(fixtures("running") - before, {waiting})
+        self.assertEqual(await continuation(third, pin, *enrolled, "--governance-generation", "2"), 0)
+        out, err = await asyncio.wait_for(process.communicate(), 30)
+        self.assertEqual(process.returncode, 0, err.decode())
+        self.assertEqual(json.loads(out.decode().splitlines()[-1])["outcome"], "state_preserved")
+        self.assertEqual(fixtures(), before)
+        self.assertEqual(self.gate.open_generation()["blocking"], [])
+        print("A real PTY owner took a continuation only under its reviewed generation; under a hold it stopped, "
+              "its container went, and held or stale continuations wrote nothing")
+
+    @unittest.skipUnless(os.environ.get("XENTECK_GOVERNED_BASH_DOCKER") == "1", "requires native Docker")
     async def test_real_interactive_owner_stops_at_hold_and_exact_container_disappears(self):
         from xenteck import pty_rehearsal as pty
 

@@ -1127,6 +1127,7 @@ jobs:
           grep -Fqx "A hold cut off a real PTY create before the runtime saw the container's id; the terminal lease stayed unverified while an independent Docker client listed that created, never-started container" "$scratch/governed-surfaces.log"
           grep -Fqx "A hold committed between a real PTY's writable signal and the second write refused that write; the daemon showed Bash never got its second field, and an independent Docker client saw the container gone" "$scratch/governed-surfaces.log"
           grep -Fqx 'After a hold and signed clearance, a real PTY rehearsal with a stale, missing or non-integer generation made no Docker call and created no container; the reviewed generation ran the whole fixture' "$scratch/governed-surfaces.log"
+          grep -Fqx 'A real PTY owner took a continuation only under its reviewed generation; under a hold it stopped, its container went, and held or stale continuations wrote nothing' "$scratch/governed-surfaces.log"
       - name: Hold the seat shell's real containers and check them with a second Docker client
         timeout-minutes: 5
         run: |
