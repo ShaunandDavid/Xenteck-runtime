@@ -1856,3 +1856,45 @@ no Docker inside the distro so Docker cases skip):
   on `claude/runtime-build` by fast-forward from 114482b.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
+
+## Held MCP transports with nothing patched (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "Held transports never start for
+  `LocalPeer`, `HttpReadPeer`, `LocalReferences`" Fixture-tested: the
+  existing case patches `stdio_client` and `streamable_http_client` and
+  asserts they were not called, so it never shows that no real process or
+  connection happened.
+- New `tests/test_held_transports_real.py` (1 test) patches nothing:
+  - each stdio peer runs a launcher (written into the test's private
+    directory) that writes a marker file the moment its process starts and
+    then serves exactly as `python -m xenteck.mcp_local`;
+  - the HTTP peer points at a real loopback listener that records the
+    first line of every request it accepts and answers 401;
+  - the hold is triggered (governance key) and cleared (human key) through
+    the separate `xenteck governance-control submit` process.
+  While held: all five calls raise `GovernanceHeld`, a new peer cannot be
+  selected, and after a 1 s wait there is no marker, no accepted
+  connection, no launcher process in `/proc`, and no blocking lease. After
+  clearance the peer selected before the hold is still refused (stdio and
+  HTTP) and still starts nothing. Control: fresh peers start (markers
+  `local-after`, `references-after`), read `synthetic read` from the real
+  file, and the HTTP peer's request reaches the listener (`POST /mcp
+  HTTP/1.1`, then fails on the 401 with an ordinary error); no process is
+  left and no lease blocks (generation 2 after the clear).
+- Local evidence: Python 3.12.3, ordinary user, umask 022, 13 of 13 runs
+  green after one fix to the test's own expectation (it first expected
+  generation 1 after the clear; the store advances to 2). Three scratch
+  mutations of the runtime, each reverted, each fail it: the peers' hold
+  check removed (`peer_operation` calls straight through: three peer
+  processes started under the hold), the HTTP peer's own check removed
+  (wrong error under the hold; the old peer reached the listener after
+  clearance), and both HTTP checks removed (two `POST /mcp` reached the
+  listener under the hold).
+- Measured, not a change: with only `HttpReadPeer`'s own check removed,
+  the hold still kept its socket closed, because the streamable HTTP
+  client connects only when it sends its first request and that request
+  (`approved_call`, `reference_request`) checks the hold first.
+- CI: the governance step in the test job pins the pass line, "Ran 1 test"
+  and OK. Hosted CI: in the room entry for this landing.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.

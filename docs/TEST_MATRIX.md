@@ -2287,6 +2287,7 @@ the process table, the lease table and the peer's own log.
 | Hold during a direct `LocalPeer` call ends the peer process; request stays unverified; old peer object refused after clearance; new one works | Integration-tested |
 | Runner killed with SIGKILL during a direct call: blocking, `recover`, signed reconcile, clear | Integration-tested |
 | Enrolled `mcp_local` server process refuses a plain SDK client during a hold, serves after clearance | Integration-tested |
+| Held `LocalPeer`, `LocalReferences` and `HttpReadPeer` start no process and open no connection, nothing patched; fresh peers after clearance do both (`tests/test_held_transports_real.py`, added 2026-12-16, not one of the 16 counted below) | Integration-tested (real launcher processes, a real loopback listener, the control CLI; hosted CI: not yet run when this was written) |
 | `seat_mcp inspect` refused before the peer process starts | Integration-tested |
 | Four terminal owner processes race one hold; no write after the commit | Integration-tested |
 | Peer selection cannot cross enrollment; launcher configuration cannot be replaced | Fixture-tested |
