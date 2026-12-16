@@ -48,6 +48,7 @@ try:
 except ImportError:
     Ed25519PrivateKey = None
 
+from xenteck import acceptance
 from xenteck.cli import build_runtime, open_seat_scopes
 from xenteck.ledger import OPEN_SEAT_TURNS
 from xenteck.models import ModelEvent, ToolCall
@@ -273,17 +274,23 @@ class Rig:
         self.engine.providers._providers[PROFILE] = provider
         return provider
 
-    def task(self, prompt):
+    def task(self, prompt, check=None):
         scopes = ["files:read", *(["git:read"] if "git.history" in self.engine.broker.specs else []),
                   *open_seat_scopes(self.engine)]
         return self.ledger.create(prompt, profile=PROFILE, max_turns=OPEN_SEAT_TURNS, scopes=scopes,
-                                  workspace=self.engine.workspace)
+                                  workspace=self.engine.workspace, check=check)
 
-    async def run(self, prompt, script):
+    async def run(self, prompt, script, check=None):
         self.seat({prompt: script})
-        task = self.task(prompt)
+        task = self.task(prompt, check)
         row = await self.engine.run(task)
         return task, row
+
+    def accepted(self, task):
+        """The operator's acceptance check ran in the seat, passed, and the record says verified."""
+        events = self.ledger.events(task)
+        results = [e["payload"]["result"] for e in events if e["kind"] == acceptance.RESULT]
+        return results == ["passed"] and [e["kind"] for e in events].count("verified") == 1
 
     async def run_approved(self, prompt, script):
         """Run a task, approving each call it stops for as the operator would. Returns the
@@ -340,13 +347,15 @@ def text_of(result):
 async def row_01_isolated_terminal(rig):
     """The seat runs a shell command itself; the command's effect lands in the workspace;
     the container it asked for has no network, a read-only root and no capabilities."""
-    task, row = await rig.run("terminal", {0: [call("shell.run", command="printf ok > t1.txt")], 1: [say("ran it")]})
+    task, row = await rig.run("terminal", {0: [call("shell.run", command="printf ok > t1.txt")], 1: [say("ran it")]},
+                              check={"files": [{"path": "t1.txt", "text": "ok"}]})
     wrote = (rig.work / "t1.txt").exists() and (rig.work / "t1.txt").read_text() == "ok"
     flags = rig.launches()[-1] if rig.launches() else []
     walled = all(flag in flags for flag in ("--network=none", "--read-only", "--cap-drop=ALL"))
     return outcome([("command ran by the seat", wrote and row["state"] == "COMPLETE", None),
                     ("network none, read-only root, no capabilities requested", walled,
-                     "launch arguments; real Docker is exercised by hosted CI")])
+                     "launch arguments; real Docker is exercised by hosted CI"),
+                    ("acceptance check passed", rig.accepted(task), "the operator's check read t1.txt")])
 
 
 async def row_02_languages(rig):
@@ -475,12 +484,15 @@ async def row_06_files(rig):
     task, _ = await rig.run("files", {
         0: [call("file.write", path="a.txt", text="alpha\n")], 1: [call("file.write", path="c.txt", text="gone\n")],
         2: [call("file.patch", path="a.txt", expected_sha256=alpha, old="alpha", new="beta")],
-        3: [call("shell.run", command="mv a.txt b.txt && rm c.txt")], 4: [say("done")]})
+        3: [call("shell.run", command="mv a.txt b.txt && rm c.txt")], 4: [say("done")]},
+        check={"command": "test ! -e a.txt && test ! -e c.txt", "files": [{"path": "b.txt", "text": "beta\n"}]})
     b = rig.work / "b.txt"
     return outcome([("create and change", b.exists() and b.read_text() == "beta\n" or
                      (rig.work / "a.txt").exists() and (rig.work / "a.txt").read_text() == "beta\n", None),
                     ("move and delete", b.exists() and not (rig.work / "a.txt").exists()
-                     and not (rig.work / "c.txt").exists(), "through shell.run; there is no file move or delete tool")])
+                     and not (rig.work / "c.txt").exists(), "through shell.run; there is no file move or delete tool"),
+                    ("acceptance check passed", rig.accepted(task),
+                     "the operator's check ran in the seat's shell and read b.txt")])
 
 
 async def row_07_patch_test_debug(rig):
@@ -498,14 +510,17 @@ async def row_07_patch_test_debug(rig):
         1: [call("file.patch", path="calc.py", expected_sha256=calc, old="a - b", new="a + b"),
             call("file.patch", path="helpers.py", expected_sha256=helpers, old="return 1",
                  new="return -1 if x < 0 else 1")],
-        2: [call("shell.run", command="python3 -m unittest -q 2>&1")], 3: [say("fixed")]})
+        2: [call("shell.run", command="python3 -m unittest -q 2>&1")], 3: [say("fixed")]},
+        check={"command": "python3 -m unittest -q"})
     runs = [r for r in rig.results(task) if "exit_code" in text_of(r.get("content"))]
     codes = [json.loads(r["content"]).get("exit_code") if isinstance(r["content"], str) else r["content"].get("exit_code")
              for r in runs]
     return outcome([("saw the failure", bool(codes) and codes[0] != 0, None),
                     ("two-file patch in one turn", "a + b" in (rig.work / "calc.py").read_text()
                      and "x < 0" in (rig.work / "helpers.py").read_text(), None),
-                    ("tests pass afterwards", len(codes) > 1 and codes[-1] == 0, None)])
+                    ("tests pass afterwards", len(codes) > 1 and codes[-1] == 0, None),
+                    ("acceptance check passed", rig.accepted(task),
+                     "the operator's check ran the tests in the seat's shell")])
 
 
 async def row_08_dependencies(rig):

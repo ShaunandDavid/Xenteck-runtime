@@ -557,6 +557,15 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_context_window.py -v | tee context-window.log
           grep -Fqx 'Reopened SQLite task continued after bounded context compaction without replaying or crossing reviews' context-window.log
           rm context-window.log
+      - name: Verify the acceptance check decides what a finished task's record may claim
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_acceptance_check.py -v 2>&1 | tee "$scratch/acceptance.log"
+          grep -Fqx "Acceptance check: a task's command ran in the seat's own shell and its files were read through the seat's own file tools; a passing check recorded checked-and-passed and verified, a failing one checked-and-failed and failed the task, a task with no check completed recorded not checked and never verified; the check took a tool lease, a hold stopped it, nothing ran while held, and after signed review and clearance the same task checked again and completed" "$scratch/acceptance.log"
+          grep -Eq '^Ran 10 tests' "$scratch/acceptance.log"
+          grep -Fqx 'OK' "$scratch/acceptance.log"
       - name: Verify the seat's file tools refuse 25 hostile paths in the light room
         run: |
           set -euo pipefail
