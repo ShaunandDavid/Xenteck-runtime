@@ -8,6 +8,13 @@ process that receives `tools/call` and never answers (the peer and runner of
 `tests/test_hold_midcall_resume_real.py`). The hold, every review and the clearance go through the
 separate control CLI; nothing is patched. Each resume runs in a fresh runner process.
 
+Both runners are paused while the control CLI commits the hold, then continued, and the hold stops
+them at their next check, as in tests/test_hold_midcall_resume_real.py (see its docstring): left
+running, a runner's own hold check can meet that commit and, on a slow disk, be fenced
+("governance store is unavailable; execution fenced") instead of reading the hold. That happened in
+hosted CI (push run 49833985457) and reproduces with the control CLI's fsync delayed 300 ms. Each
+pause lands only outside the runner's own store reads (pause_outside).
+
 Pass line: a hold committed by the control CLI stopped two runner processes mid-call to real peers;
 one signed envelope naming both calls' leases was accepted after a list naming one of them and a
 lease the store never issued was refused and changed nothing; after signed clearance fresh runners
@@ -17,6 +24,7 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -35,6 +43,7 @@ except ImportError:
     mcp = None
 
 from test_hold_midcall_resume_real import BOUND, HELD, LATE, PEER, PEER_BOUND, RUNNER, STOPPED, alive
+from test_live_runner_busy_real import holds_lock, pause_outside
 from xenteck.context_window import turns as saved_turns
 from xenteck.engine import LEASE_EVENT, UNKNOWN_OUTCOME
 from xenteck.governance import ControlCommand, HoldCoordinator, WorkLease
@@ -131,9 +140,16 @@ class BatchReviewResumeReal(unittest.TestCase):
         self.assertEqual(sorted((lane, status) for _, lane, status in self.statuses()),
                          [("tool", "active")] * 2 + [("worker", "active")] * 2)
 
-        # The hold, committed by the separate control CLI while both calls are in flight.
+        # The hold, committed by the separate control CLI while both calls are in flight. Both runners
+        # are paused outside their own store reads for the commit (see the docstring), then continued.
+        for _, _, process in calls:
+            pause_outside(process, self.gate.path)
+            self.assertFalse(holds_lock(process.pid, self.gate.path))
         trigger = self.submit("trigger", "threshold_reached", 0)
         self.assertEqual(trigger.returncode, 0, trigger.stderr)
+        for _, _, process in calls:
+            self.assertIsNone(process.poll(), "a runner ended while it was paused")
+            process.send_signal(signal.SIGCONT)
         committed = monotonic()
         for _, _, process in calls:
             out, err = process.communicate(timeout=BOUND)

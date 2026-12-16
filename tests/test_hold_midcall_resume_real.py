@@ -23,11 +23,22 @@ Pass lines:
   a generation from before it, was refused and started no child; after a signed human review of the
   call's own lease and signed clearance a fresh runner completed the task, the model was told the
   outcome is unknown, and the child never ran again.
+
+The runner is paused while the control CLI commits the hold, then continued, and the hold stops it
+at its next check. Left running, its own hold check (every 50 ms) can meet that commit: every
+hold-store transaction waits only 0.25 s for a locked SQLite file, so on a slow disk the runner is
+fenced ("governance store is unavailable; execution fenced") instead of reading the hold. That is a
+property of the store's lock wait, recorded in state/TASKS.md ("A control command can fence a live
+runner on a slow disk"), not of the hold; it reproduces here with the control CLI's fsync delayed
+300 ms. The pause lands only outside the runner's own store reads (pause_outside, from
+tests/test_live_runner_busy_real.py). The race of live work against a committing hold stays in
+tests/test_hold_direct_paths.py, where four writers keep running through the commit.
 """
 from dataclasses import asdict
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -45,6 +56,7 @@ try:
 except ImportError:
     mcp = None
 
+from test_live_runner_busy_real import holds_lock, pause_outside
 from xenteck.context_window import turns as saved_turns
 from xenteck.engine import LEASE_EVENT, UNKNOWN_OUTCOME
 from xenteck.governance import ControlCommand, HoldCoordinator, WorkLease
@@ -271,9 +283,14 @@ class HoldMidCallResumeReal(unittest.TestCase):
         self.assertEqual(sorted((lane, status) for _, lane, status in self.statuses()),
                          [("tool", "active"), ("worker", "active")])
 
-        # The hold, committed by the separate control CLI while the call is in flight.
+        # The hold, committed by the separate control CLI while the call is in flight. The runner is
+        # paused outside its own store reads for the commit (see the module docstring), then continued.
+        pause_outside(first, self.gate.path)
+        self.assertFalse(holds_lock(first.pid, self.gate.path))
         trigger = self.submit("trigger", "threshold_reached", 0)
         self.assertEqual(trigger.returncode, 0, trigger.stderr)
+        self.assertIsNone(first.poll(), "the runner ended while it was paused")
+        first.send_signal(signal.SIGCONT)
         committed = monotonic()
         out, err = first.communicate(timeout=BOUND)
         stopped = monotonic() - committed

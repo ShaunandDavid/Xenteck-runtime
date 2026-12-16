@@ -35,6 +35,7 @@ try:
 except ImportError:
     LocalPeer = None
 
+from test_live_runner_busy_real import holds_lock, pause_outside
 from xenteck import governed_surface
 from xenteck.engine import Engine
 from xenteck.governance import ControlCommand, GovernanceHeld, HoldCoordinator
@@ -145,6 +146,9 @@ except GovernanceHeld as exc:
     sys.exit(3)
 sys.exit(9)
 '''
+
+# The store's own refusal when a transaction waits out its lock wait (a busy store, a slow disk).
+STORE_REFUSED = "governance store is unavailable; execution fenced"
 
 
 def alive(pid):
@@ -623,12 +627,9 @@ class TerminalWritesRaceTheHold(Enrolled):
         target.touch()
         errors = [self.root / f"writer{number}.err" for number in range(4)]
         writers = []
-        for path in errors:
-            with open(path, "wb") as stderr:
-                writers.append(subprocess.Popen([sys.executable, str(script), str(self.config), str(target), "0"],
-                                                stdout=subprocess.DEVNULL, stderr=stderr))
-        for writer in writers:
-            self.addCleanup(lambda writer=writer: writer.poll() is None and writer.kill())
+
+        def wrote(writer):
+            return str(writer.pid) in {line.split()[0] for line in target.read_text().splitlines()}
 
         def every_writer_wrote():
             pids = {line.split()[0] for line in target.read_text().splitlines()}
@@ -646,11 +647,35 @@ class TerminalWritesRaceTheHold(Enrolled):
                 report.append(f"exit codes just before the hold: {before}")
             return "; ".join(report)
 
+        # The writers start one at a time, each paused once it has written (and only outside its own
+        # reads of the store), and then all four go on together. A start commits the writer's lease;
+        # on a slow disk that commit can outlast the store's 0.25 s lock wait, and a writer reading
+        # the store meanwhile, or starting beside it, is fenced before the hold ("governance store
+        # is unavailable; execution fenced"; hosted CI pull_request runs 49648496445 and 49817134358;
+        # state/TASKS.md, "Hold race test"). Once all four have started, none commits until the
+        # hold, so they race it with nothing paused.
+        for path in errors:
+            with open(path, "wb") as stderr:
+                writers.append(subprocess.Popen([sys.executable, str(script), str(self.config), str(target), "0"],
+                                                stdout=subprocess.DEVNULL, stderr=stderr))
+            self.addCleanup(lambda writer=writers[-1]: writer.poll() is None and writer.kill())
+            try:
+                await self.until(lambda: wrote(writers[-1]), 20, f"writer {len(writers) - 1} to be writing")
+            except self.failureException:
+                raise self.failureException(f"timed out waiting for writer {len(writers) - 1} to be writing: "
+                                            + said()) from None
+            pause_outside(writers[-1], self.gate.path)
+            self.assertFalse(holds_lock(writers[-1].pid, self.gate.path))
+        for writer in writers:
+            self.assertIsNone(writer.poll(), "a writer ended while it was paused: " + said())
+            writer.send_signal(signal.SIGCONT)
+
         try:
             await self.until(every_writer_wrote, 20, "every writer to be writing")
         except self.failureException:
             raise self.failureException("timed out waiting for every writer to be writing: " + said()) from None
         before = [writer.poll() for writer in writers]
+        self.assertEqual(before, [None] * len(writers), "a writer ended before the hold: " + said(before))
         self.hold()
         committed, size = monotonic_ns(), target.stat().st_size
         codes = await asyncio.gather(*(asyncio.to_thread(writer.wait, 15) for writer in writers))
@@ -659,7 +684,28 @@ class TerminalWritesRaceTheHold(Enrolled):
         stamps = [int(line.split()[1]) for line in target.read_text().splitlines()]
         self.assertGreater(len(stamps), 40)
         self.assertLess(max(stamps), committed)
+
+        # Each owner records its own stop as it ends: its lease turns unverified. The four stops
+        # commit at about the same moment, and on a slow disk one of them can wait out the store's
+        # 0.25 s lock wait: that owner still ends (exit 3) with the store's own refusal, and its lease
+        # stays stop_requested, still blocking, until recovery finds its owner dead (hosted CI run
+        # 49555308990; state/TASKS.md, "Hold race test"). Only as many leases as owners refused that
+        # way may be left so, and only the real control CLI's recovery may settle them.
+        refused = [number for number, path in enumerate(errors)
+                   if path.read_text(errors="replace").strip().endswith(STORE_REFUSED)]
         leases = self.blocking()
+        left = [lease["id"] for lease in leases if lease["status"] == "stop_requested"]
+        self.assertEqual(sorted(lease["status"] for lease in leases),
+                         ["stop_requested"] * len(left) + ["unverified"] * (4 - len(left)), said(before))
+        self.assertLessEqual(len(left), len(refused), said(before))
+        if left:
+            recovered = self.control("recover")
+            self.assertEqual(recovered.returncode, 0, recovered.stderr)
+            self.assertEqual({item["lease"]: item["status"] for item in json.loads(recovered.stdout)["leases"]},
+                             dict.fromkeys(left, "unverified"))
+            print(f"Hold race: {len(left)} of 4 writers were refused by a busy store while recording their own "
+                  "stop; recovery marked their leases unverified", file=sys.stderr)
+            leases = self.blocking()
         self.assertEqual([(lease["lane"], lease["status"]) for lease in leases], [("terminal", "unverified")] * 4,
                          said(before))
         self.reconcile_and_clear(leases)
