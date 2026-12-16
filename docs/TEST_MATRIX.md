@@ -2659,4 +2659,24 @@ class is skipped and the other 15 run.
 | The system OpenSSH client against an AsyncSSH server: a wrong host key, a wrong client key and an unpinned host are refused with their own sentences before the server is asked to run anything; with the right keys a room that answers as the bench's own account on the bench's own machine is refused and no job starts | Integration-tested (real OpenSSH client, in-process server; local as an ordinary user) |
 | Pass line, against a real sshd and a second ordinary account on this machine marked a test room: a command ran as the room account and its first line reached the bench while it still ran; exit status 7 returned; standard input reached it; the room ended a command at its 2 s timeout; a job was fed input, read, and stopped with all five of its sleeping children gone (checked in `/proc` on the bench and by `pgrep` on the room); a file went to the room's workspace and back, a read over its limit and a `..` path were refused; a wrong host key, a wrong client key and an unpinned host were refused by the real sshd and the room's own call count shows none of them reached it | Integration-tested (one machine; local as an ordinary user with the room set up as root, 3 of 3 runs; hosted CI: not yet run when this was written) |
 | Scratch mutations, each reverted, each failing the file: stop kills only the job's process group; no subreaper; the room ignores the timeout; the bench's own account accepted as the room; `StrictHostKeyChecking=accept-new` | Fixture-tested |
+| A room whose settings say its network is closed is refused when its probe gets through, believed when the probe is refused, and not probed when it makes no claim; the probe calls an account with an open network open (added with A3, so the file has 18 tests) | Fixture-tested (the decision with stand-in replies; the probe run on this account) |
+| Two real machines | Unverified (waits on Grandpa's rental) |
+
+## Solid room: the solid shell (2026-12-16, plan v7 A3)
+
+`src/xenteck/solid_shell.py`, `--seat-room FILE` in `src/xenteck/cli.py`, the
+`shell:room-closed` line in `src/xenteck/policy.py`, `tests/test_solid_shell.py`
+(6 tests). The test job's room step also runs this file against the test room
+(whose network `scripts/test_room.sh` now closes) and pins its pass line, "Ran 6
+tests" and OK.
+
+| Check | Status |
+| --- | --- |
+| `--seat-room` picks the solid room; with `--shell-image`, `--shell-runtime` or `--seat-packages`, with a settings file inside the workspace, or with an unknown network value it is refused; without it the light shell is unchanged; the CLI, terminal and API share the option | Fixture-tested |
+| The solid shell's five tools keep the light shell's names, fields, types, optional fields, risks and time limits; only the scope differs | Fixture-tested |
+| In the solid room every tool other than the shell, the plan, memory, web fetch and search, subagents and messages says it is not available there and refuses every call with `NoSolidRoomVersionYet`; the bench workspace is unchanged | Fixture-tested (built through `build_runtime` with trusted Git) |
+| The open seat runs room commands and input without asking only when the room's network is claimed closed; reading and stopping a job never ask | Fixture-tested (the broker's decisions) |
+| Pass line, against a real sshd and a second ordinary account whose outbound network is closed, enrolled in a real hold coordinator with its separate control CLI: the seat (real engine, scripted model) ran a command that reported the room account's uid, the room's workspace folder and a refused datagram; started a job, fed it a line, read the reply and stopped it; its `file.read` was refused with `NoSolidRoomVersionYet`; a second job's three programs (one started with `setsid`) ran as the room account and none under the bench account; a hold triggered through the control CLI while the model thought stopped the task; after the hold committed no process of the room account other than its SSH sessions was alive (from `/proc` on the bench), nothing waited for review, and a resume while held was refused; after signed clearance the same task resumed and completed; the file the seat wrote is on the room and the bench workspace is unchanged | Integration-tested (one machine; local as an ordinary user with the room set up as root, 3 of 3 runs; hosted CI: not yet run when this was written) |
+| Scratch mutations, each reverted, each failing the file: release does not stop jobs; bench tools not refused; the closed scope for every room; the network probe ignored (caught by the room channel file's new decision test) | Fixture-tested |
+| A hold while `shell.run` itself runs on the room, then signed review of that call's lease and a resumed task (row 14's second drill) | Missing in the solid room (the light room's real-Docker test covers it there) |
 | Two real machines | Unverified (waits on Grandpa's rental) |

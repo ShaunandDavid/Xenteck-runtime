@@ -3372,3 +3372,20 @@ no Docker inside the distro so Docker cases skip):
   rebased onto it as opus/hold-tests-slow-disk-r2 (conflicts only at the
   ends of this file and state/HANDOFF.md, both sides kept); that commit's own
   runs are the pointer for what landed.
+## Solid room: the solid shell (2026-12-16, Opus 5.5 hourly run, 21:06Z; plan v7 item 3, A3)
+
+- The room channel (A2, 663fda9) went all five green in hosted CI: push
+  49909180263 and pull_request 49910211166; the test job's room step printed
+  its pass line against a real sshd and a second account on the runner.
+- Implemented: `src/xenteck/solid_shell.py` (SolidShell, RoomJob,
+  `refuse_outside_room`, `NoSolidRoomVersionYet`), `--seat-room FILE` in
+  `add_seat_options`/`seat_options`/`build_runtime`, the `shell:room-closed`
+  line in `policy.WORKSPACE_INTERNAL`, the room's network probe and the
+  `"network"` setting in `room_channel.py`, `RoomChannel.follow` and
+  `stop_confirmed`, the closed network in `scripts/test_room.sh`.
+- Fixture-tested and Integration-tested as labelled in `docs/TEST_MATRIX.md`
+  ("Solid room: the solid shell"); the pass line printed 3 of 3 locally as an
+  ordinary user. Hosted CI: not yet run when this was written.
+- Missing: row 14's second drill in the solid room (hold mid-`shell.run`, signed
+  review of its lease, resume); the solid room in the scoreboard (A5); files,
+  Git, dependencies, browser and MCP peers on the room (A4, A6, A8, A9).
