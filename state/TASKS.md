@@ -2572,8 +2572,9 @@ no Docker inside the distro so Docker cases skip):
 - Plan v6 item 2 ("Wait, don't fail") keeps this case FAILED by its own
   words; this test is a guard for that.
 - CI: the governance step runs the file after the hold mid-call file and pins
-  its pass line, "Ran 1 test" and OK. Hosted CI: not yet run when this was
-  written.
+  its pass line, "Ran 1 test" and OK. Hosted CI: push 49791329536 on 3acce8b,
+  all five jobs green (named by the 12:06Z run, which folded these two
+  commits unchanged into its wait-for-review branch).
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
 
@@ -2615,6 +2616,12 @@ no Docker inside the distro so Docker cases skip):
   treated as waitable; an `unverified` lease released without review; the
   worker's mapping removed (worker raises); the claim's exclusion removed
   (job claimed again).
+- The 11:06Z run's prepared real-process guard for the known-outcome case
+  (`tests/test_lost_result_not_released_real.py`, its two commits from
+  `opus/lost-result-real` 3acce8b) is folded into this branch unchanged and
+  passes against this change; letting a `finished` lease wait fails it.
+  `Engine._released` is now `Engine._review_status`; notes above that name
+  `_released` mean the check before this change.
 - Docs: GOVERNANCE_HOLD.md (new section and table), SECURITY.md, DECISIONS.md
   (with the ruling's words), TEST_MATRIX.md, QUEUE.md. CI: the governance
   step pins the new pass lines. Hosted CI: not yet run when this was written.
