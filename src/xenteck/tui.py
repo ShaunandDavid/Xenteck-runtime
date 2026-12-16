@@ -628,8 +628,10 @@ class Cockpit(App[None]):
         if isinstance(screen, (ApprovalScreen, SlashCommands)):
             return
         # An interval may fire while Textual unmounts or remounts the default
-        # screen. Do not touch the ledger or partially rendered view then.
-        if len(self.query("#tasks, #summary, #audit, #run, #cancel, #review, #queue-view, #filter-tool-activity")) != 8:
+        # screen. Do not touch the ledger or partially rendered view then. The
+        # notice line counts too: a failed refresh reports there.
+        if len(self.query("#tasks, #summary, #audit, #run, #cancel, #review, #queue-view, #filter-tool-activity, "
+                          "#feedback")) != 9:
             return
         try:
             tasks = self.ledger.list(workspace=self.engine.workspace)

@@ -313,6 +313,23 @@ class TerminalCockpit(unittest.IsolatedAsyncioTestCase):
             await self.app.query_one("#tasks", Select).remove()
             self.app.refresh_views()
 
+    async def test_refresh_ignores_a_dashboard_whose_notice_line_is_already_gone(self):
+        # Textual removes the dashboard's widgets over several loop turns at shutdown, and the one-second
+        # refresh can run in between (hosted CI, postgres job of push run 49847995430: a renamed workspace
+        # made the refresh report "Could not refresh: Conflict" and the notice line was gone, NoMatches
+        # '#feedback').
+        self.ledger.create("fixture task", workspace=self.engine.workspace)
+        async with self.app.run_test(size=(80, 24)):
+            await self.app.query_one("#feedback", Static).remove()
+            self.root.rename(self.root.with_name("previous"))
+            self.root.mkdir()  # a different workspace now: a refresh would raise Conflict
+            with patch.object(self.ledger, "list", wraps=self.ledger.list) as list_tasks:
+                self.app.refresh_views()
+            list_tasks.assert_not_called()
+            self.assertFalse(self.app.query("#feedback"))
+        print("A refresh that would report a problem while Textual had already removed the notice line touched "
+              "neither the ledger nor the view")
+
     async def test_receipt_tab_is_opt_in_and_never_polled_automatically(self):
         with patch("xenteck.tui.review_receipts", side_effect=AssertionError("unexpected store read")):
             async with self.app.run_test(size=(92, 28)) as pilot:

@@ -3257,3 +3257,29 @@ no Docker inside the distro so Docker cases skip):
   files are gone afterwards. With the old `update || exit` the real test
   fails (100 != 0). In hosted CI the test job runs all three tests as the
   runner user with sudo. Hosted CI: not yet run when this was written.
+
+## The cockpit's refresh and its notice line at shutdown (2026-12-16, Opus 5.5 hourly run, 20:06Z)
+
+- Found in hosted CI: push run 49847995430 (on 598c331) failed only in its
+  postgres job, `test_tui_history`
+  `PostgresCockpitHistory.test_workspace_replacement_and_bad_filter_clear_old_results`:
+  the cockpit's one-second refresh ran after the test had replaced the
+  workspace, raised `Conflict("Audit workspace changed.")`, and its handler's
+  `_notice` then stopped the app with "No nodes match '#feedback'". The
+  refresh's mounted-widget guard counted the eight widgets it reads and
+  writes, but not the notice line a failed refresh reports on; at shutdown
+  Textual had already removed that line while the eight were still there.
+- Implemented (`src/xenteck/tui.py`): the guard counts `#feedback` too (nine
+  widgets). A refresh while any of them is missing touches neither the
+  ledger nor the view, as before. Nothing about the hold.
+- Fixture-tested in a real Textual session (SQLite):
+  `test_refresh_ignores_a_dashboard_whose_notice_line_is_already_gone`
+  removes only the notice line, renames the workspace so a refresh would
+  raise `Conflict`, fires the refresh, and checks the ledger is not read;
+  before the fix it ended in the same `NoMatches` as CI. As an ordinary
+  user, umask 022, `PYTHONUNBUFFERED` unset: all 89 `test_tui*.py` tests
+  OK (2 Postgres ones skipped there), and the two `PostgresCockpitHistory`
+  tests OK on a local disposable PostgreSQL. The new console CI step
+  replayed as written passed. Not reproduced: the CI timing itself.
+- CI: a console-job step runs the new test alone and pins its pass line,
+  "Ran 1 test" and OK. Hosted CI: not yet run when this was written.
