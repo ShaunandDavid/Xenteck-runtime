@@ -41,6 +41,12 @@ jobs:
           grep -Fqx 'A signed hold sent while the store was busy landed once the store freed; a replay was refused' "$scratch/submit-retry.log"
           grep -Eq '^Ran 2 tests' "$scratch/submit-retry.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_submit_window_real.py -v 2>&1 | tee "$scratch/submit-window.log"
+          grep -Fqx 'A signed hold sent while another process held the store past the retry window was given up when the window ran out, before the store freed, and applied nothing; a wrongly signed command sent alongside it was refused as the same busy store; the signed bytes landed once the store was free' "$scratch/submit-window.log"
+          grep -Fqx 'A wrongly signed command and a replay, each sent while another process held the store, waited only until the store freed and were then refused at once, not retried' "$scratch/submit-window.log"
+          grep -Eq '^Ran 2 tests' "$scratch/submit-window.log"
+          grep -Fqx 'OK' "$scratch/submit-window.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_governance_recovery.py -v 2>&1 | tee "$scratch/recovery.log"
           grep -Fqx 'Killed governed runner stayed blocking across restart; recovery marked it unverified and only signed reconcile and clearance released the hold' "$scratch/recovery.log"
           grep -Fqx 'Killed broker worker mid-tool left worker and tool leases blocking; each needed its own signed reconcile and the interrupted tool was never replayed' "$scratch/recovery.log"
