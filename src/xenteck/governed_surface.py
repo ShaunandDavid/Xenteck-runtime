@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import sys
 
-from .governance import GovernanceHeld, load_governance, recover_at_start
+from .governance import GovernanceHeld, load_governance
 
 
 def add_options(parser, *, epoch=False):
@@ -44,6 +44,7 @@ def recover_on_start(gate, stream=None):
     """
     if gate is None:
         return None
+    from .governance_control import recover_at_start
     report = recover_at_start(gate)
     if report.get("recovery") or report.get("leases"):
         print(json.dumps({"governance_recovery": report}, ensure_ascii=True), file=stream or sys.stderr, flush=True)

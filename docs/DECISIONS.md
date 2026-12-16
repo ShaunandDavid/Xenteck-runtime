@@ -1661,7 +1661,7 @@ Same direction as the open seat. Three changes, each with the default path uncha
   "Auto-recover (Recommended)", described to Shaun as: "On startup with the
   hold on, the runtime marks crashed runners' work for your review by
   itself. It releases nothing; you still sign."
-- **Choice.** `recover_at_start()` is `recover()` run once by a governed
+- **Choice.** `governance_control.recover_at_start()` is `recover()` run once by a governed
   `resume`, `worker-once`, `worker-run`, `start` (without `--queue-only`)
   and the API server, before they take work; one JSON line on stderr when a
   lease was still recorded as running. A store that predates owner identity

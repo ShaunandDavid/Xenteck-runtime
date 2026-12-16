@@ -671,8 +671,10 @@ by itself. It releases nothing; you still sign."
   recorded as running; a store with nothing running stays quiet.
 - **A store that predates owner identity** is reported on that line
   (`"recovery": "unavailable"`) and the process goes on. A busy store is
-  retried for up to 5 s; any other store failure stops the process, as the
-  work would be fenced anyway.
+  waited out for up to 5 s, as a signed `submit` does; any other store
+  failure stops the process, as the work would be fenced anyway. (Opening
+  the store at startup does not wait: a store busy at that moment still
+  stops the process before recovery.)
 - **Unchanged.** A recovered lease still needs a signed human review, and
   during a hold a signed clearance too; the process's own work is still
   refused while a hold is in effect.
@@ -683,6 +685,7 @@ by itself. It releases nothing; you still sign."
 | `xenteck worker-once` and the API server each recover a killed runner's leases once at startup and report them; a second worker start with nothing running prints nothing; nothing released, generation 0, no notification | Integration-tested (same file) |
 | During a hold, a governed `resume` marks a killed runner's `stop_requested` leases `unverified` at startup and is then refused (exit 2); the hold, its generation and the refusal of `clear` stay | Integration-tested (same file) |
 | A store that predates owner identity: reported as unavailable on stderr, and `start` goes on | Integration-tested (same file) |
+| A busy store at the moment of recovery (an exclusive SQLite lock held 1.5 s): recovery waits it out, then marks the killed runner's leases | Fixture-tested (same file, in-process call with a real killed runner) |
 
 ## The seat scoreboard runs with the hold enrolled (2026-12-15)
 

@@ -2648,9 +2648,10 @@ no Docker inside the distro so Docker cases skip):
   ("On startup with the hold on, the runtime marks crashed runners' work for
   your review by itself. It releases nothing; you still sign."). Plan v6
   item 3.
-- Implemented: `governance.recover_at_start()` (runs `recover()`; a store
-  that predates owner identity returns `{"recovery": "unavailable", ...}`;
-  a busy store is retried for 5 s) and `governed_surface.recover_on_start()`
+- Implemented: `governance_control.recover_at_start()` (runs `recover()`;
+  a store that predates owner identity returns `{"recovery":
+  "unavailable", ...}`; a busy store is waited out with the same
+  `_patiently` the signed submit uses, 5 s) and `governed_surface.recover_on_start()`
   (one stderr line `{"governance_recovery": ...}` when a lease was still
   recorded as running, else quiet). Called once, before work, by governed
   `xenteck resume`, `worker-once`, `worker-run`, `start` (not
@@ -2658,17 +2659,18 @@ no Docker inside the distro so Docker cases skip):
   `HoldCoordinator.owner_identity` exposes whether the store records owners.
 - Not covered on purpose: the cockpit (TUI), `governance-control`, and the
   16 standalone operator commands (hold changes to those were not approved).
-- Integration-tested locally (`tests/test_auto_recover_real.py`, 4 tests,
+- Integration-tested locally (`tests/test_auto_recover_real.py`, 5 tests,
   real runner, peer, CLI and API server processes, ordinary user, umask
   022): CLI resume after a SIGKILLed runner (dead leases `unverified`, a live
   runner's untouched, nothing released, generation 0, then the item 2 wait
   with status `unverified`); worker-once and the API server; during a hold
   (marked, then refused; hold and generation kept; `clear` refused); a store
-  that predates owner identity (reported, not fatal).
+  that predates owner identity (reported, not fatal); a busy store waited out
+  in-process (an exclusive SQLite lock held 1.5 s).
 - Scratch mutations, each reverted, each failing a case: the CLI hook
   removed; the API hook removed; a legacy store made fatal; owner absence
   claimed for a live owner.
 - Docs: GOVERNANCE_HOLD.md (new section and table), DECISIONS.md and
   SECURITY.md with the ruling's words, TEST_MATRIX.md. CI: the governance
-  step runs the file and pins its four pass lines, "Ran 4 tests" and OK.
+  step runs the file and pins its five pass lines, "Ran 5 tests" and OK.
   Hosted CI: not yet run when this was written.

@@ -2414,6 +2414,7 @@ Ruling: decision `runtime_hold_changes_ruling_20261216`, "Auto-recover".
 | `worker-once` and the API server recover once at startup; a quiet store prints nothing | Integration-tested (same file) |
 | During a hold: `stop_requested` leases of a dead runner become `unverified`, the process is refused, the hold and its generation stay, `clear` still refused | Integration-tested (same file) |
 | A store that predates owner identity: reported as unavailable, not fatal | Integration-tested (same file) |
+| A busy store at recovery time is waited out (in-process call, real killed runner) | Fixture-tested (same file) |
 
 ## Row 12: seat memory (2026-12-15)
 

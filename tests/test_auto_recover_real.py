@@ -23,6 +23,8 @@ Pass lines:
   startup and was then refused; the hold, its generation and clearance stayed as they were.
 - A governed CLI process on a store that predates owner identity reported that recovery is
   unavailable and went on.
+- Startup recovery that met a busy store waited until it was free and then marked the killed
+  runner's leases.
 """
 from contextlib import closing
 from dataclasses import asdict
@@ -35,6 +37,7 @@ import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import threading
 from time import monotonic, sleep, time
 import unittest
 from uuid import uuid4
@@ -51,6 +54,7 @@ except ImportError:
 
 from xenteck.engine import AWAITING_REVIEW, LEASE_EVENT
 from xenteck.governance import ControlCommand, HoldCoordinator
+from xenteck.governance_control import recover_at_start
 from xenteck.ledger import Ledger
 
 LINUX = sys.platform == "linux"
@@ -366,6 +370,32 @@ class AutoRecoverReal(unittest.TestCase):
                          [{"recovery": "unavailable", "reason": "this enrolled store predates owner identity"}])
         print("A governed CLI process on a store that predates owner identity reported that recovery is "
               "unavailable and went on")
+
+    def test_startup_recovery_waits_out_a_busy_store(self):
+        self.known_leases()
+        dead = self.runner("busy")
+        self.kill(dead)
+        locked, freed = threading.Event(), []
+
+        def hold_lock():
+            with closing(sqlite3.connect(self.gate.path, isolation_level=None)) as db:
+                db.execute("BEGIN EXCLUSIVE")
+                locked.set()
+                sleep(1.5)
+                freed.append(monotonic())
+                db.execute("COMMIT")
+
+        busy = threading.Thread(target=hold_lock)
+        busy.start()
+        self.assertTrue(locked.wait(5))
+        report = recover_at_start(self.gate)
+        done = monotonic()
+        busy.join()
+        self.assertGreaterEqual(done, freed[0])
+        self.assertEqual({lease: outcome[:2] for lease, outcome in self.outcomes(report).items()},
+                         dict.fromkeys(dead["leases"], ("unverified", "absent")))
+        print("Startup recovery that met a busy store waited until it was free and then marked the killed "
+              "runner's leases")
 
 
 if __name__ == "__main__":

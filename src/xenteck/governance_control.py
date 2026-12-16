@@ -38,6 +38,19 @@ def submit(gate, command, signature, **options):
     return _patiently(lambda: gate.submit(command, signature), **options)
 
 
+def recover_at_start(gate, **options):
+    """Auto-recover once at governed startup (Grandpa's ruling of 2026-12-16).
+
+    Exactly recover(): only leases whose recorded owner is provably absent become
+    unverified; nothing is released or cleared and the generation does not change. A
+    store that predates owner identity is reported, not fatal. A busy store is waited
+    out like a signed submit; any other failure stays fatal, as the work would be fenced.
+    """
+    if not gate.owner_identity:
+        return {"recovery": "unavailable", "reason": "this enrolled store predates owner identity"}
+    return _patiently(gate.recover, **options)
+
+
 def _read_envelope(path):
     path = Path(path)
     if not path.is_absolute() or path.resolve() != path:
