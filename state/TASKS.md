@@ -2318,3 +2318,27 @@ no Docker inside the distro so Docker cases skip):
   run when this was written.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
+
+## Sandbox Bash hold test: waiting for `docker ps` to list a started container (2026-12-16, Opus 5.5 hourly run)
+
+- Seen: pull_request run 49762224836 on 6cd1e90 (`opus/self-ended-failures-real`;
+  the diff touches no sandbox-job file) failed the sandbox job in
+  `test_real_bash_stops_and_exact_container_is_absent_under_hold`
+  (`tests/test_governed_surfaces.py`): after the job's first output line,
+  `docker ps --filter label=org.xenteck.bash-job=v1` listed no running
+  container (`0 != 1`). The push run's sandbox job on the same commit
+  passed.
+- Cause, measured: the daemon records a container's start in the view that
+  `docker ps` reads only after the container's process has begun, so its
+  first output can arrive before `ps` lists it running. On this cloud box
+  (Docker 29.10.1), 1 of 150 reads taken right after a container's first
+  output line listed nothing while `docker inspect` right after showed it
+  `running`. The other `ps` checks in the tests use `--all`, which lists a
+  created container too.
+- Fix (test only): the case now polls `ps` for up to 5 s until the
+  container is listed, then asserts exactly one, as before. No runtime
+  code; the pass line and every later assertion are unchanged. Local, as
+  an ordinary user in the docker group with the pinned image: 25 of 25
+  runs of the case.
+- The PTY continuation case filters `status=running` after the owner's
+  readiness record; it has not failed, and is left as it is.

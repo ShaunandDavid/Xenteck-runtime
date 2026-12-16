@@ -660,9 +660,17 @@ class GovernedSurfaces(unittest.IsolatedAsyncioTestCase):
         try:
             line = await asyncio.wait_for(process.stdout.readline(), 12)
             self.assertIn("governed-ready", json.loads(line)["text"])
-            running = subprocess.check_output(docker + ["ps", "--no-trunc", "--quiet",
-                                                        "--filter", "label=" + bash_job._LABEL + "=v1"],
-                                              text=True, timeout=5).splitlines()
+            # The first line can arrive before `ps` lists the container as running: the daemon
+            # records the start in the view `ps` reads only after the process has begun (measured
+            # locally, 1 of 150 reads listed nothing while inspect showed it running). Wait briefly.
+            deadline = asyncio.get_running_loop().time() + 5
+            while True:
+                running = subprocess.check_output(docker + ["ps", "--no-trunc", "--quiet",
+                                                            "--filter", "label=" + bash_job._LABEL + "=v1"],
+                                                  text=True, timeout=5).splitlines()
+                if running or asyncio.get_running_loop().time() > deadline:
+                    break
+                await asyncio.sleep(0.05)
             self.assertEqual(len(running), 1)
             container = running[0]
             self.hold()
