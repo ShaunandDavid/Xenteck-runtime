@@ -3194,3 +3194,41 @@ no Docker inside the distro so Docker cases skip):
   the "Batch review" entry in DECISIONS.md. CI: the governance step runs the
   file right after the batch-review-running block and pins its pass line,
   "Ran 1 test" and OK. Hosted CI: not yet run when this was written.
+
+## CI apt installs survive an apt source the step does not use (2026-12-16, Opus 5.5 hourly run, 19:06Z)
+
+- Found at punch-in: the push run on the live head claude/runtime-build
+  08b6623 (49868561689, 18:11Z) is red, and no room entry named it. Only
+  the test job failed, after the full suite passed (Ran 1384, OK): the
+  speech step's `sudo apt-get update` exited 100 because
+  packages.microsoft.com answered 403 for the runner image's own Microsoft
+  source ("is no longer signed"). ffmpeg comes from Ubuntu's archive, whose
+  lists had been fetched. That runner was AWS us-east-1 on image
+  ubuntu-26.04 20261214.36.1; every other test and sandbox job read today
+  ran 20261129.15.1 (Azure and AWS) and fetched that source fine, so a
+  transient refusal and the newer image cannot be told apart from one run.
+  The sandbox job's gVisor install (`apt-get update && install runsc`)
+  had the same exposure. Not plan item 1's row 10: row 10 passed in that
+  run's full suite.
+- Fixed: `scripts/ci_apt_install.sh` runs `apt-get update`, prints
+  `::warning::apt-get update exited N; installing from the package lists
+  it did fetch` when it fails, then runs `apt-get install` with the
+  given arguments; the install's exit status, and each step's own checks
+  after it (`dpkg-query`, the flite filter, `runsc install`, the tests),
+  decide the step. The speech step and the sandbox job call it with
+  `bash`. CI and tests only; no runtime code, nothing about the hold.
+- Fixture-tested (`tests/test_ci_apt_install.py`, as an ordinary user,
+  umask 022, `PYTHONUNBUFFERED` unset, 5 of 5 runs): every outcome of
+  update and install with stand-in `sudo` and `apt-get`; no workflow runs
+  `apt-get` itself. Scratch mutations, each reverted, each failing it:
+  update failure stops the step (the old behaviour), no warning, install
+  failure ignored, no update, no usage check; a workflow line put back to
+  `sudo apt-get update -qq && sudo apt-get install -y -qq runsc`, and the
+  speech call without `--no-install-recommends`.
+- Integration-tested locally as root only (the ordinary user here has no
+  passwordless sudo; 2 of 2 runs, Ubuntu 24.04): a broken `file:` source
+  makes a plain `apt-get update` exit 100; through the script a package the
+  test built installs from a local repository; the probe and both source
+  files are gone afterwards. With the old `update || exit` the real test
+  fails (100 != 0). In hosted CI the test job runs all three tests as the
+  runner user with sudo. Hosted CI: not yet run when this was written.
