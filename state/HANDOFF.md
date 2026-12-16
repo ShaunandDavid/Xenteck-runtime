@@ -1500,3 +1500,20 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   through the proxy.
 - The governed-surfaces CI step tees only standard output (no `2>&1`), so
   only the print lines reach its log; it has no "Ran N" pin.
+
+## Held MCP transports with nothing patched (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_held_transports_real.py` sets `XENTECK_GOVERNANCE_CONFIG` in
+  `os.environ` for the whole test (as a trusted launcher would) and strips
+  it from the control CLI's environment. The stdio peers do not inherit it:
+  the MCP SDK starts them with its own small default environment.
+- The marker files are named `<tag>.<pid>`; `started()` returns the tags.
+  The process check matches the launcher's exact path as one `argv` entry
+  in `/proc/<pid>/cmdline`, so it needs Linux (the test skips elsewhere).
+- A `clear` advances the generation (1 while held, 2 after). Peers selected
+  before the hold stay bound to generation 0 and are refused for good;
+  select new ones after clearance.
+- Mutating the HTTP side to prove the listener can see a held connection
+  takes two edits: `HttpReadPeer`'s `@peer_operation` and the
+  `connector_operation` wrapper on its first request. One alone leaves the
+  socket closed.
