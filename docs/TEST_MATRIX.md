@@ -2574,5 +2574,5 @@ transactions. Test, CI pin and labels only; no runtime code changed.
 | Check | Status |
 | --- | --- |
 | `--runtime=runsc` added only when asked; other names refused | Fixture-tested |
-| Under runsc the container's kernel answers as gVisor, all four languages run, files belong to the operator, no network | Integration-tested (hosted sandbox job, once green) |
+| Under runsc the container's kernel is not the host's, all four languages run, files belong to the operator, no network | Integration-tested (hosted sandbox job, once green) |
 | gVisor on the laptop under WSL2 | Unverified (attended check) |
