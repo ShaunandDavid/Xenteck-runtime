@@ -247,7 +247,8 @@ class SeatReview(unittest.TestCase):
         self.assertIn("(the review could not start)", desk.messages(False)[1][1]["content"])
 
     def test_without_the_scope_nothing_changes(self):
-        desk = Desk({0: say("Done.")}, [{0: say("VERDICT: FAIL")}])
+        # Turn 1 answers the working brief's one nudge (seat_brief.py) after a text-only first answer.
+        desk = Desk({0: say("Done."), 1: say("Done.")}, [{0: say("VERDICT: FAIL")}])
         engine = self.engine(desk)
         task = self.start(engine, scopes=tuple(s for s in OPEN if s != SCOPE))
         self.assertEqual(asyncio.run(engine.run(task))["state"], "COMPLETE")

@@ -223,6 +223,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         engine.review = bool(seat_review)
     if shell is not None:
         engine.releases.append(shell.release)
+    if workspace is not None:
+        from .seat_brief import room_line
+        engine.room = room_line(shell)
     if mcp is not None:
         mcp.engine = engine
         engine.mcp_scopes = mcp.scopes()
