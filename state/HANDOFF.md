@@ -1922,8 +1922,8 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   that runs `apt-get` (at a line start, after `; & | (`, or after `sudo`).
 - The real class (`XENTECK_TEST_REAL_APT=1`) changes `/etc/apt/sources.list.d`
   while it runs (two `xenteck-ci-apt-probe-*.list` files) and installs, then
-  purges, `xenteck-ci-apt-probe`; it refuses to start if that package is
-  already installed. Run it only on a throwaway machine (the hosted runner,
+  purges, `xenteck-ci-apt-probe`; it fails before touching anything if that
+  package or those source files already exist. Run it only on a throwaway machine (the hosted runner,
   a cloud box), as root or with passwordless sudo. Its plain `apt-get
   update` also refreshes every real source, so it needs the network.
 - As root the stubbed class is skipped (the script then calls `apt-get`
