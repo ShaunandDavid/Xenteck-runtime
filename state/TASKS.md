@@ -3194,3 +3194,28 @@ no Docker inside the distro so Docker cases skip):
   the "Batch review" entry in DECISIONS.md. CI: the governance step runs the
   file right after the batch-review-running block and pins its pass line,
   "Ran 1 test" and OK. Hosted CI: not yet run when this was written.
+
+## Hosted CI runs named for today's real-process landings (2026-12-16, Opus 5.5 hourly run, 18:06Z)
+
+- Docs only. The rows below said "hosted CI: not yet run when this was
+  written" (or named only a pre-rebase commit's runs) although each landed
+  commit's two runs had passed; the room named the runs. Each run's commit
+  and its five job conclusions were read back through the GitHub API before
+  being written here and in the rows of GOVERNANCE_HOLD.md and
+  TEST_MATRIX.md. Every file below is pinned in that commit's CI, so a green
+  test job means the case passed in the full suite and in its pinned step.
+
+| Landed commit | What | push | pull_request |
+| --- | --- | --- | --- |
+| 3f23866 | queue's wait for review, real processes | 49810378306 | 49810421251 |
+| b481e3b | started call with no lease record, real processes | 49822573742 | 49822608991 |
+| 9252443 | signed submit's busy-store window, real processes | 49827974788 | 49827995211 |
+| c530caf | live lease owner waits for review, real processes | 49834560413 | 49834592670 |
+| 190217e | startup recovery meeting a busy store, real processes | 49841309334 | 49841354059 |
+| fc03036 | batch list naming a running lease (paused version) | 49847209598 | 49847250867 |
+| 11d4f99 | row 10's second browser start | 49857549800 | 49857565415 |
+| 08b6623 | resume refused while the runner works the call; `pause_outside` | 49863389755 | 49863403991 |
+| 0497b6d | batch refusals of a settled, a reviewed and a repeated lease | 49869193548 | 49869233942 |
+
+- All 18 runs: all five jobs green. Status labels are unchanged
+  (Integration-tested); only the hosted-CI part of each label changed.

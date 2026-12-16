@@ -1904,3 +1904,12 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   changed, so the test pins the exact message.
 - No runner is alive during the control CLI's writes, so no pause is
   needed here (compare `pause_outside` in the 17:06Z run's tests).
+
+## Naming CI runs in labels (2026-12-16, Opus 5.5 hourly run, 18:06Z)
+
+- To check a run before naming it: `gh api repos/<owner>/<repo>/actions/runs/<id>`
+  (`head_sha`, `conclusion`) and `.../runs/<id>/jobs` (five `success`).
+  A pull_request run's `head_sha` here is the branch head, not a merge
+  commit. A landed commit's labels can only name its runs afterwards, so
+  each landing leaves "not yet run when this was written"; the next docs
+  commit or the next Opie fills them in from the room.
