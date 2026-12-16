@@ -2756,3 +2756,32 @@ no Docker inside the distro so Docker cases skip):
   of a list, and applying part of a list, each fail it. It reuses the peer
   and runner of `tests/test_hold_midcall_resume_real.py` by import. CI block
   right after the batch review block.
+
+## A started call with no lease record, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- Plan v6 items 1, 2, 3 and 5 were done, item 4 (batch review) was the
+  13:06Z run's claim and item 6 waits on Grandpa, so under the run's
+  fallback this turns a fixture-tested hold row into a real-process test.
+  Test, CI pin and notes only: no runtime code, nothing about what the hold
+  promises.
+- Integration-tested locally (`tests/test_no_lease_record_real.py`, 1 test,
+  Linux, ordinary user, umask 022, 7 of 7 runs, the last the CI block
+  replayed as written): a runner process with no hold enrolled is SIGKILLed
+  mid-call to a real stdio peer (`tool_started`, no `tool_lease`, nothing in
+  the hold store, ledger unbound). After enrollment a governed CLI `resume`
+  binds the ledger, prints no recovery line, fails the task with
+  "unresolved tool operation; manual reconciliation required", records no
+  wait, starts no peer and leaves nothing blocking at generation 0. An
+  unenrolled `resume` exits 2 ("runtime must supply its enrolled hold
+  coordinator") with the task unchanged, and an unenrolled runner of a new
+  task is refused before its peer starts. Control in the same ledger: an
+  enrolled runner killed the same way leaves its task waiting for review of
+  its own lease (marked `unverified` by the resume's startup recovery).
+- Scratch mutations, each reverted, each failing it: a missing lease record
+  released with `unknown`; the ledger's enrollment not enforced on an
+  unenrolled runtime; the start not naming its tool lease.
+- Docs: one row each in GOVERNANCE_HOLD.md and TEST_MATRIX.md under the
+  no-lease-record fixture rows; a bullet under the "Wait, don't fail" entry
+  in DECISIONS.md. CI: the governance step runs the file right after the
+  lost-result block and pins its pass line, "Ran 1 test" and OK. Hosted CI:
+  not yet run when this was written.

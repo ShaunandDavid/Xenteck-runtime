@@ -1766,3 +1766,16 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   64 `unverified`.
 - CI: one block in the governance step, right after the recovery block
   (5 pass lines, "Ran 6 tests", OK).
+
+## The no-lease-record runner (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_no_lease_record_real.py`'s runner is enrolled only when its
+  environment carries `XENTECK_GOVERNANCE_CONFIG`; the test strips that
+  variable for the unenrolled runner and CLI (`selected_gate` reads it, and
+  an empty value is refused, so it must be absent, not blank).
+- The ledger binds to the hold the first time an enrolled engine is built
+  on it (`bind_ledger`, called from `Engine.__init__`), not when the task is
+  created or read, so the test reads `hold_binding` read-only to show the
+  moment it changes.
+- A governed CLI resume of a FAILED task exits 1 with its status JSON; an
+  unenrolled CLI on a bound ledger exits 2 with nothing on stdout.
