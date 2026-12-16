@@ -309,11 +309,11 @@ these without a hold, Shaun left the decision to the recommendation
 | 64 unverified leases exhaust capacity; signed reconciles restore it; `clear` refused with no hold | Fixture-tested |
 | The same with real processes: one runner process starts 64 governed `LocalPeer` calls at once to 64 real peer processes, waits until each peer has logged its `tools/call`, then cancels them all. Every peer process is gone and the control CLI shows 64 `connector` leases `unverified`. A fresh runner's call is refused with "governed work capacity exhausted" before its peer process starts (its log is never created). The governance key's reconcile, an unknown lease and a `clear` are refused. One human reconcile frees one place: the next runner's call starts, a reconcile of its lease while it runs is refused ("no matching unresolved lease"), and it finishes with the peer's answer. Human reconciles of the other 63 leave nothing blocking, generation 0 and no notification | Integration-tested (`tests/test_no_hold_review_real.py`, 2026-12-16; local and hosted CI as above). Three scratch mutations each fail it: a cancelled connector call settled as known (no lease left), the 64-lease limit lifted (the fresh call ran), and reconcile accepted for a running lease |
 
-**Still open.** One signature per lease, with no batch form: a busy seat
-that is cancelled often will ask for many signatures. (Decided on
-2026-12-16: governed worker, API and CLI processes now run `recover` by
-themselves at startup, see "Startup recovery" below; the batch form is
-approved and not yet built.)
+**Since 2026-12-16.** Governed worker, API and CLI processes run `recover`
+by themselves at startup (see "Startup recovery" below), and one signed
+human review may name a list of up to 64 unverified leases (see "Batch
+review" at the end). A busy seat that is cancelled often still needs a
+person to review each lease; it no longer needs one signature per lease.
 
 ## Standalone entry points with no hold check
 
