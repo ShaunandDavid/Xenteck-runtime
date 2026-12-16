@@ -61,6 +61,11 @@ jobs:
           grep -Eq '^Ran 4 tests' "$scratch/self-ended-failures.log"
           grep -Fqx 'OK' "$scratch/self-ended-failures.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hold_midcall_resume_real.py -v 2>&1 | tee "$scratch/hold-midcall.log"
+          grep -Fqx "A hold committed by the control CLI stopped a runner process mid-call to a real peer; resuming while held, and after clearance under a generation from before it, was refused and started no peer; after a signed human review of the call's own lease and signed clearance a fresh runner completed the task, the model was told the outcome is unknown, and the call never ran again" "$scratch/hold-midcall.log"
+          grep -Eq '^Ran 1 test' "$scratch/hold-midcall.log"
+          grep -Fqx 'OK' "$scratch/hold-midcall.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_open_seat.py -v 2>&1 | tee "$scratch/seat.log"
           grep -Fqx 'Open seat wrote, patched and read inside its workspace with no approval and completed' "$scratch/seat.log"
           grep -Fqx 'Open seat still stopped for approval before an effect that leaves the workspace' "$scratch/seat.log"
