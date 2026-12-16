@@ -2596,6 +2596,7 @@ transactions. Test, CI pin and labels only; no runtime code changed.
 | --- | --- |
 | The browser's first start has its own 30 s budget; the page keeps 40 s; the tool's bound covers both | Fixture-tested |
 | A signed hold sent while the store is busy lands once it frees; a replay is refused | Integration-tested (real CLI process) |
+| A store held busy past the 5 s window by another process: the signed trigger is given up before the lock frees and applies nothing, and the same bytes land later; a wrongly signed command and a replay wait only for the store to open and are then refused at once (`tests/test_submit_window_real.py`, added 2026-12-16) | Integration-tested (real lock holder and control CLI processes; local as an ordinary user, 5 of 5 runs; hosted CI: not yet run when this was written) |
 
 ## gVisor seat runtime (2026-12-16)
 

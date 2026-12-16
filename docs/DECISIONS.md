@@ -1714,3 +1714,24 @@ Same direction as the open seat. Three changes, each with the default path uncha
   hold and every blocking lease settled; a signature still means a person
   reviewed the record, not that an effect was undone; no key gained
   authority.
+
+
+### A signed command that meets a busy store (2026-12-16)
+
+- **Ruling.** Decided by the attended chat (Opus 5.5) on 2026-12-16 under
+  Grandpa's standing instruction "pick the best one and do it", as
+  GOVERNANCE_HOLD.md's section of the same name records; it changes no
+  promise of the hold. Recorded here by the 14:06Z hourly run, which builds
+  only a test on it.
+- **Choice.** `governance-control submit` sends the same signed bytes again
+  for up to 5 s, only while the store reports itself locked or busy; opening
+  the store is waited out the same way. Every other refusal is final. The
+  one-use command id and the 120 s expiry are unchanged.
+- **Shown with real processes (test only).** `tests/test_submit_window_real.py`:
+  a separate process holds the store; a signed trigger is given up when the
+  window runs out, before the store frees, and lands later from the same
+  bytes; a wrong signature and a replay wait only for the store to open and
+  are then refused at once. Measured with it: a command sent while the store
+  stays busy past the window is refused as "store unavailable" even when its
+  signature is wrong, because the CLI opens the store before it checks
+  anything. Not changed.

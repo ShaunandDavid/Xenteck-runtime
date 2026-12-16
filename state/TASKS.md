@@ -2800,3 +2800,32 @@ no Docker inside the distro so Docker cases skip):
   full suite (1,363 tests, on such a copy) had the 3 known
   `test_git_snapshot` local failures and that `test_extensions` error;
   `test_extensions` alone passed after `chmod -R g-w`.
+
+## The signed submit's busy-store window, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- Fallback item (plan v6 items 1-5 done, item 6 waits on Grandpa): GOVERNANCE_HOLD.md's
+  "Only a busy store is retried, and only for its window" was Fixture-tested
+  (stand-in gate, fake clock). Test, CI pin and notes only; no runtime code.
+- Integration-tested locally (`tests/test_submit_window_real.py`, 2 tests,
+  Linux, ordinary user, umask 022, 5 of 5 runs of this version, the last
+  the CI block replayed as written): a separate Python process holds an
+  exclusive SQLite lock on the real store, and the real control CLI sends
+  real signed envelopes. Held 12 s: a signed trigger and a trigger signed
+  with the human key, sent together, are each refused "governance store is
+  unavailable; execution fenced" (exit 2) after at least 5 s and before the
+  lock frees; nothing applied (generation 0, no cause, no notification); the
+  same trigger bytes then land (generation 1). Held 2 s: a wrong signature
+  and a replay each wait until the store frees and are then refused at once
+  with their own message, under 2.5 s after the release.
+- Scratch mutations, each reverted, each failing it: every refusal treated
+  as busy (a wrong signature ended 5.1 s after the release); no deadline
+  (the trigger outwaited the lock and landed); opening the store not waited
+  (given up after 0.4 s; a wrong signature reported as "store unavailable").
+- Measured: while the store stays busy past the window, a wrongly signed
+  command is refused as "store unavailable", not as a signature refusal: the
+  CLI opens the store before it checks anything. Recorded, not changed.
+- Docs: one row each in GOVERNANCE_HOLD.md and TEST_MATRIX.md under the
+  busy-store rows; a DECISIONS.md entry for the busy-store retry (it had
+  none) with the words it was decided under. CI: the governance step runs
+  the file right after the submit-retry block and pins both pass lines,
+  "Ran 2 tests" and OK. Hosted CI: not yet run when this was written.

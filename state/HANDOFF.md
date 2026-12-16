@@ -1779,3 +1779,14 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   moment it changes.
 - A governed CLI resume of a FAILED task exits 1 with its status JSON; an
   unenrolled CLI on a bound ledger exits 2 with nothing on stdout.
+
+## The busy-store lock holder (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_submit_window_real.py`'s holder is a separate `python -c`
+  process with `BEGIN EXCLUSIVE`; it writes wall-clock times when it holds
+  the lock and after it commits, so the test can compare a signer's end with
+  the release across processes.
+- The 12 s case starts its two signers together on purpose: one after the
+  other would take about 11 s of the 12 s lock.
+- The 2.5 s bound after the release separates "refused at once" (about
+  0.2 s locally) from a retry to the end of the window (about 5 s).
