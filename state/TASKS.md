@@ -2242,3 +2242,18 @@ no Docker inside the distro so Docker cases skip):
   49624673811, 49663165384, 49681941389, 49702694702, 49753270603. The
   stop stands; no row 10 fix is built until Shaun or the attended chat
   picks an option.
+
+## Row 10: eighth hosted-CI failure, same first-start hang (2026-12-16, Opus 5.5 hourly run)
+
+- Push run 49756818694 on 86e0c7b (`opus/no-hold-review-real-ci`, a
+  docs-only commit) failed only `test_committed_scoreboard_matches_a_fresh_run`,
+  1 of 1,337. Row 10 read PARTIAL with "BrowserError: the browser did not
+  answer within 15 seconds of starting". Same signature: the scoreboard
+  test ran about 22 s (08:51:35 to 08:51:57Z), and the five
+  `SeatBrowserLive` tests that followed started Chrome and passed in about
+  1 s each. The other four jobs passed. 86e0c7b was not landed; this
+  commit is the same change rebased onto fdcf863.
+- Failures so far, each in a different run: 49573295813, 49599639542,
+  49624673811, 49663165384, 49681941389, 49702694702, 49753270603,
+  49756818694. The stop stands; no row 10 fix is built until Shaun or the
+  attended chat picks an option.
