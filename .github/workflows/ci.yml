@@ -218,6 +218,11 @@ jobs:
           grep -Eq '^Ran 2 tests in' "$scratch/held-listing-pages.log"
           grep -Fqx 'OK' "$scratch/held-listing-pages.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_launcher_config_real.py -v 2>&1 | tee "$scratch/launcher-config.log"
+          grep -Fqx "Every entry that takes --governance-config, run as its own process under an enrolled launcher, refused another system's configuration and an empty inherited one before starting anything; with the launcher's own configuration each reached its hold" "$scratch/launcher-config.log"
+          grep -Eq '^Ran 1 test in' "$scratch/launcher-config.log"
+          grep -Fqx 'OK' "$scratch/launcher-config.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_mcp_http_server_hold.py -v 2>&1 | tee "$scratch/http-server-hold.log"
           grep -Fqx 'An enrolled HTTP MCP server process refused tool, resource and prompt requests during a hold and served them again after signed clearance' "$scratch/http-server-hold.log"
           grep -Eq '^Ran 1 test in' "$scratch/http-server-hold.log"
