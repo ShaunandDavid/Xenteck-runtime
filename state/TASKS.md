@@ -2550,3 +2550,45 @@ no Docker inside the distro so Docker cases skip):
 
 - Built on `opus/gvisor-runtime`: `--shell-runtime runsc`; hosted sandbox job
   installs gVisor and runs `tests/test_seat_gvisor.py`. Laptop check pending.
+
+## A settled call whose result was lost, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md`'s resume table labelled "Call settled with a
+  known outcome but its result lost: not released" Fixture-tested (an
+  in-process engine whose ledger write of the result raises).
+  `tests/test_lost_result_not_released_real.py` adds a real-process version.
+  - A runner process (the real engine, enrolled only through
+    `XENTECK_GOVERNANCE_CONFIG`, one tool backed by a real standard-library
+    stdio peer that answers) is killed with SIGKILL by its own hook on
+    `Engine._change` at the moment the engine goes to record the call's `ok`
+    result. Just before the kill the hook reads the call's lease from the hold
+    store: `finished`. No hold is ever in effect.
+  - The peer answered one call and is gone. The task is RUNNING with one
+    `tool_started` and no result or failure. Only the killed runner's worker
+    lease blocks (`active`); the call's lease does not.
+  - The human key's review of the call's lease is refused ("no matching
+    unresolved lease"); the lease stays `finished`.
+  - A fresh runner with no hook fails the task with "unresolved tool
+    operation; manual reconciliation required", records no result, and the
+    peer log does not change.
+  - `recover` marks the worker lease `unverified`; the governance key's
+    review is refused, the human key's accepted; nothing blocks, generation
+    0, no notification.
+  - Control first: the same runner without the hook completes a task with
+    the peer's answer and leaves nothing blocking.
+- Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
+  `PYTHONUNBUFFERED` unset: 11 of 11 runs (about 4 s each; the last one the
+  CI block replayed as written). Three scratch
+  mutations, each reverted, fail it: `Engine._released` treating `finished`
+  as released, treating any lease record as released (both: the task
+  completed), and `reconcile` accepting a `finished` lease (the review was
+  accepted).
+- Not covered: a crash that lands at that point by itself; the kill comes
+  from the runner's own hook.
+- Plan v6 item 2 ("Wait, don't fail") keeps this case FAILED by its own
+  words; this test is a guard for that.
+- CI: the governance step runs the file after the hold mid-call file and pins
+  its pass line, "Ran 1 test" and OK. Hosted CI: not yet run when this was
+  written.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.
