@@ -8,6 +8,7 @@ must exist there with expected content, or both. The check runs through the seat
 import asyncio
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -28,6 +29,8 @@ from xenteck.governance import ControlCommand, GovernanceHeld, HoldCoordinator, 
 from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider
 from xenteck.policy import Broker, ToolSpec
+from xenteck import room_channel as room
+from xenteck.solid_shell import SolidShell, refuse_outside_room
 from xenteck.state import State
 from xenteck.worker import once
 from xenteck.workspace import Workspace
@@ -38,6 +41,10 @@ PASS_LINE = ("Acceptance check: a task's command ran in the seat's own shell and
              "completed recorded not checked and never verified; the check took a tool lease, a hold "
              "stopped it, nothing ran while held, and after signed review and clearance the same task "
              "checked again and completed")
+
+SOLID_PASS_LINE = ("Acceptance check, solid room: the check's command ran on the room account in the room's "
+                   "workspace, its file part was refused by the room's file tools and failed the check, and "
+                   "nothing of the check ran or was read on the bench")
 
 
 def kinds(ledger, task):
@@ -277,6 +284,52 @@ class AcceptanceHoldTests(Base):
         self.assertEqual(shell.commands, ["python3 -m unittest -q"])
         self.assertIsNone(awaiting_review(self.ledger.get(task), self.ledger.events(task)))
         self.assertEqual(await once(state, engine), {"job": key, "outcome": "DONE"})
+
+
+@unittest.skipUnless(os.environ.get("XENTECK_TEST_ROOM"), "needs a test room: sudo bash scripts/test_room.sh up DIR USER")
+class RealSolidRoomCheck(unittest.IsolatedAsyncioTestCase):
+    """Integration-tested on one machine (a second account behind a real sshd, marked a test room):
+    the check follows the seat into the solid room and never runs on the bench (P4, P5)."""
+
+    async def test_the_check_runs_in_the_solid_room_and_never_on_the_bench(self):
+        env = os.environ
+        uid = int(env["XENTECK_TEST_ROOM_UID"])
+        self.assertNotEqual(uid, os.getuid())
+        settings = room.RoomSettings(
+            host=env["XENTECK_TEST_ROOM_HOST"], port=int(env["XENTECK_TEST_ROOM_PORT"]),
+            user=env["XENTECK_TEST_ROOM_USER"], known_hosts=Path(env["XENTECK_TEST_ROOM_KNOWN_HOSTS"]),
+            identity=Path(env["XENTECK_TEST_ROOM_IDENTITY"]), test_room=True,
+            network=env.get("XENTECK_TEST_ROOM_NETWORK", "open"), workspace="accept-" + os.urandom(4).hex())
+        root = Path(self.enterContext(TemporaryDirectory()))
+        work = root / "work"
+        work.mkdir()
+        (work / "notes.txt").write_text("bench file\n")
+        ws = Workspace(work)
+        shell = SolidShell(room.RoomChannel(settings), seconds=60)
+        keep = {spec.name for spec in (shell.spec(), *shell.job_specs())}
+        ledger = Ledger(root / "seat.sqlite")
+        provider = ScriptedProvider({0: (ModelEvent("text", "Done."), ModelEvent("done"))})
+        engine = Engine(ledger, ProviderRegistry({"fixture": provider}),
+                        Broker([*refuse_outside_room(ws.specs(), keep), shell.spec(), *shell.job_specs()]),
+                        workspace=ws.identity())
+        engine.releases.append(shell.release)
+        marker = "xt-accept-" + os.urandom(4).hex()
+        command = f'test "$(id -u)" = {uid} && printf {marker} > checked.txt'
+        passed = ledger.create("check in the room", workspace=ws.identity(), check={"command": command})
+        row = await engine.run(passed)
+        [result] = results(ledger, passed)
+        self.assertEqual((row["state"], result["result"], result["by"]), ("COMPLETE", "passed", ["command"]), result)
+        self.assertEqual(await shell.channel.get("checked.txt", 100), marker.encode())
+        refused = ledger.create("check a file in the room", workspace=ws.identity(),
+                                check={"command": "true", "files": [{"path": "notes.txt", "text": "bench file\n"}]})
+        row = await engine.run(refused)
+        [result] = results(ledger, refused)
+        self.assertEqual((row["state"], result["result"], result["command"]["passed"]), ("FAILED", "failed", True))
+        self.assertEqual(result["files"], [{"path": "notes.txt", "passed": False,
+                                            "reason": "not readable by the seat's file tools: NoSolidRoomVersionYet"}])
+        self.assertEqual(sorted(p.name for p in work.iterdir()), ["notes.txt"])
+        self.assertNotIn("verified", kinds(ledger, refused))
+        print(SOLID_PASS_LINE)
 
 
 class AcceptanceCliTests(unittest.TestCase):
