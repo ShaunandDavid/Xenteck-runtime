@@ -3257,3 +3257,60 @@ no Docker inside the distro so Docker cases skip):
   files are gone afterwards. With the old `update || exit` the real test
   fails (100 != 0). In hosted CI the test job runs all three tests as the
   runner user with sudo. Hosted CI: not yet run when this was written.
+
+## The hold tests on a slow disk (2026-12-16, Opus 5.5 hourly run, 20:06Z)
+
+- Three real-process hold tests could still go red in hosted CI from the
+  store's 0.25 s lock wait ("A control command can fence a live runner on a
+  slow disk" above): `test_hold_direct_paths`' four-writer race (pull_request
+  runs 49648496445 and 49817134358: a writer fenced while taking its lease,
+  before its first write; run 49555308990: one lease `stop_requested`
+  instead of `unverified`) and `test_batch_review_resume_real` (push run
+  49833985457: a runner fenced by the control CLI's hold commit, "governance
+  store is unavailable; execution fenced" where the hold message is
+  expected). `test_hold_midcall_resume_real`, whose runner and peer the batch
+  test borrows, has the same exposure (both cases fail with the control
+  CLI's fsync delayed 300 ms) though no CI run has shown it yet.
+- Tests only; no runtime code; the lock wait and journal mode are unchanged
+  and still Shaun's call. Nothing about what the hold promises changes.
+- Mid-call tests: each runner is paused with `pause_outside` (stopped only
+  while it holds no lock on the store) for the control CLI's hold commit,
+  then continued; the hold stops it at its next check, and the time to stop
+  is measured from the continue. Measured as an ordinary user, umask 022,
+  `PYTHONUNBUFFERED` unset, with the control CLI under strace and its
+  fsync/fdatasync delayed 300 ms: before, the batch test 3 of 3 and both
+  mid-call cases 2 of 2 failed with the CI signature; after, all three 3 of
+  3 passed. Scratch mutation: the engine's in-call hold read removed
+  (`admit` not checking the hold): the batch test and the direct-peer case
+  both fail (the runner completed the task instead of stopping).
+- Writer race: the writers start one at a time, each paused once it has
+  written, and continue together; from then on none commits until the
+  hold, so they race it with nothing paused. New, stricter check: every
+  writer must still be alive just before the hold. After the hold, each
+  owner records its own stop; the four stops commit together, and on a slow
+  disk one can outlast the lock wait: that owner still exits 3, with the
+  store's own refusal as its last error line, and its lease stays
+  `stop_requested` (still blocking) until recovery finds its owner dead.
+  The test lets through at most as many `stop_requested` leases as owners
+  refused that way, settles them with the real control CLI's `recover`
+  (which must name exactly those, `unverified`), and prints "Hold race: N of
+  4 writers were refused by a busy store while recording their own stop;
+  recovery marked their leases unverified" to stderr. Every write must
+  still land before the hold's commit.
+- Measured with an LD_PRELOAD shim adding a delay after every fsync and
+  fdatasync in every process (strace cannot be used here: a traced process
+  stops as `t`, not `T`, so `pause_outside` never sees it stopped): the old
+  test failed 8 of 8 (40 ms and 50 ms, 4 each, writers fenced before the
+  hold); the new one passed 8 of 8, the recovery path used in 5 of them.
+  With no delay, 3 of 3 runs of the file (17 tests) and the CI blocks of all
+  three files replayed as written passed. Scratch mutations, each reverted,
+  each failing the new race test: owners never recording their own stop
+  (4 leases left `stop_requested`, 0 owners refused by the store) and a
+  local write not serialized with the hold (the log grew after the commit).
+- What this shows about the runtime, not changed: on a slow disk a hold
+  that lands on several live owners at once can leave some owners unable to
+  record their own stop; their leases block clearance until recovery (now
+  also automatic at governed startup, Grandpa's auto-recover ruling) marks
+  them `unverified` for signed review. Fail-closed, but one more reason the
+  lock-wait question matters.
+- Hosted CI: not yet run when this was written.

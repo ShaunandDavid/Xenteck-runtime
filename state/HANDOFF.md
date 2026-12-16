@@ -1933,3 +1933,23 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   `Cloud:`/`Region:` and `Image:`/`Version:` at the top of the job log
   name the runner. Push run 49868561689's test job: AWS us-east-1,
   ubuntu-26.04 20261214.36.1, packages.microsoft.com 403 at 13.107.213.40.
+
+## Pausing live processes in hold tests, and measuring a slow disk (2026-12-16, Opus 5.5 hourly run, 20:06Z)
+
+- `test_hold_midcall_resume_real` and `test_batch_review_resume_real` now
+  import `pause_outside`/`holds_lock` from `test_live_runner_busy_real` and
+  pause their runners for the control CLI's hold commit; so does the
+  four-writer race in `test_hold_direct_paths` while each writer starts.
+  `test_seat_shell_hold_docker` imports `test_hold_direct_paths`, so it now
+  also imports `test_live_runner_busy_real` (Linux only, like the rest).
+- To reproduce slow-disk fencing of the CONTROL CLI only: run it under
+  `strace -f -qq -o /dev/null -e trace=fsync,fdatasync -e
+  inject=fsync,fdatasync:delay_exit=300000` (a scratch subclass overriding
+  `control()`). To slow EVERY process (writers too): strace cannot be used
+  with `pause_outside`, because a traced process stops in state `t`, not
+  `T`; use an LD_PRELOAD shim that sleeps after `fsync`/`fdatasync`
+  (about ten lines of C, `dlsym(RTLD_NEXT, ...)`, delay from an environment
+  variable). Keep both out of the repo.
+- Under 40-50 ms per sync, four simultaneous `finish` commits after a hold
+  regularly leave one or two leases `stop_requested`; look for "Hold race:"
+  on stderr in a CI log to see the recovery path used.
