@@ -18,6 +18,9 @@ locked SQLite file, so on a slow disk the live runner is fenced ("governance sto
 execution fenced"), its call ends unverified, and the list is then accepted. That happened in
 hosted CI (push run 49840439005) and reproduces locally with the control CLI's fsync delayed
 300 ms. It is a property of the store's lock wait, recorded in state/TASKS.md, not of the review.
+It is stopped only at a moment it holds no lock on the store (pause_outside, from
+tests/test_live_runner_busy_real.py): stopped inside its own read of the store, it would keep the
+control CLI's recover from committing.
 
 Pass line:
 - A signed list naming a dead runner's recovered lease and a live runner's running lease was refused
@@ -49,6 +52,7 @@ except ImportError:
     mcp = None
 
 from test_auto_recover_real import PEER, RUNNER, alive
+from test_live_runner_busy_real import holds_lock, pause_outside
 from xenteck.engine import LEASE_EVENT
 from xenteck.governance import ControlCommand, HoldCoordinator
 from xenteck.ledger import Ledger
@@ -168,12 +172,10 @@ class BatchReviewRunningReal(unittest.TestCase):
         dead, live = self.runner("dead"), self.runner("live")
         self.kill(dead)
         # Paused, not ended: its owner identity stays alive, and its hold checks cannot meet the
-        # control CLI's writes below.
-        live["process"].send_signal(signal.SIGSTOP)
-        deadline = monotonic() + 10
-        while self.state_of(live["process"].pid) != b"T":
-            self.assertLess(monotonic(), deadline, "the live runner never stopped")
-            sleep(0.02)
+        # control CLI's writes below. Never paused inside one of those checks: it would keep a lock
+        # on the store and the control CLI's recover could not commit (see pause_outside).
+        pause_outside(live["process"], self.gate.path)
+        self.assertFalse(holds_lock(live["process"].pid, self.gate.path))
         outcomes = self.recover()
         self.assertEqual({lease: outcomes[lease][0] for lease in dead["leases"]},
                          dict.fromkeys(dead["leases"], "unverified"))
