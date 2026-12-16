@@ -150,21 +150,21 @@ recovered lease.
 
 | Path | Status |
 | --- | --- |
-| Owner identity written in the same transaction as each lease (new stores) | Fixture-tested with a real SIGKILL inside `begin()`'s transaction, between the two inserts and after both before commit: neither row stays, and the next lease is taken at once; control: killed just after commit, the lease keeps its owner and `recover` marks it unverified (2026-12-16; hosted CI in the room entry for this landing) |
+| Owner identity written in the same transaction as each lease (new stores) | Fixture-tested with a real SIGKILL inside `begin()`'s transaction, between the two inserts and after both before commit: neither row stays, and the next lease is taken at once; control: killed just after commit, the lease keeps its owner and `recover` marks it unverified (2026-12-16; hosted CI push 49699425689 and pull_request 49699460805 on f042be1) |
 | `recover` refuses on pre-identity stores, foreign procfs and any doubt; with no hold it leaves a live owner `active` | Implemented, fixture-tested (real live runner) |
 | Killed bare lease holder: blocking across reopen, recovered, signed reconcile + clear | Fixture-tested with a real SIGKILL and the real control CLI (WSL2 Linux and hosted CI) |
 | Killed `Engine.run` worker mid-tool: worker and tool leases each need reconcile; tool not replayed | Integration-tested (WSL2 Linux and hosted CI) |
 | Concurrent `recover` processes record one recovery; live owner stays blocking | Fixture-tested with real processes (WSL2 Linux and hosted CI) |
+| Stores enrolled before this change | Unrecoverable by design; no automatic migration |
+| Hung-but-alive owner, termination of an owner's children | Missing (no pidfd termination in this build) |
+| Cross-host or containerized owners in another PID namespace | Refused; unverified by design |
 
-Hosted CI evidence for the three rows above: CI's governance step runs
+Hosted CI evidence for the three "WSL2 Linux and hosted CI" rows: CI's governance step runs
 `tests/test_governance_recovery.py` and requires its markers, `Ran 7 tests`
 (now `Ran 8 tests`, see below) and `OK`; push 49631682471 on d8c07a7
 (2026-12-15) passed all five jobs, and its test job ran all seven cases then
 in the file, none skipped. The eighth case (2026-12-16) is the
 crash-inside-the-transaction row above; its marker is pinned in the same step.
-| Stores enrolled before this change | Unrecoverable by design; no automatic migration |
-| Hung-but-alive owner, termination of an owner's children | Missing (no pidfd termination in this build) |
-| Cross-host or containerized owners in another PID namespace | Refused; unverified by design |
 
 ## Interactive PTY and direct MCP paths (2026-12-12)
 
@@ -259,7 +259,7 @@ running. `release` now reports it and the worker lease stays `unverified`.
 | Hold stops a running background shell job; removal confirmed; process gone; nothing waits for review | Fixture-tested (stand-in Docker client, real local Bash process) |
 | Unconfirmed job removal under a hold keeps the worker lease `unverified` | Fixture-tested (stand-in Docker client) |
 | Unconfirmed removal after a foreground command keeps the tool lease `unverified` | Fixture-tested (stand-in Docker client) |
-| The same three with a real Docker daemon | Unverified |
+| The same three with a real Docker daemon: the container really runs, and the test's own Docker client, separate from the runtime's, checks it. For the two unconfirmed cases the runtime's docker is a wrapper that refuses only `rm`; the daemon then still lists the container, which keeps running and writes the workspace after the hold | Integration-tested (`tests/test_seat_shell_hold_docker.py`; local Docker 29.10.1 as an ordinary user, 4 of 4 runs; hosted CI's sandbox job in the room entry for this landing). A real removal failure (daemon error, lost socket) is not reproduced: the refusal comes from the wrapper |
 
 ## Settling leases with no hold in effect (2026-12-12)
 

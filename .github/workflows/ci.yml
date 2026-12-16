@@ -1114,6 +1114,20 @@ jobs:
           grep -Fqx 'Independent local control read retained notices during hold and accepted only signed clearance' "$scratch/governed-surfaces.log"
           grep -Fqx 'Native governed Bash stopped, and an independent Docker client verified the exact container was absent' "$scratch/governed-surfaces.log"
           grep -Fqx 'Interactive Bash hold interrupted the attached owner and an independent Docker client verified removal' "$scratch/governed-surfaces.log"
+      - name: Hold the seat shell's real containers and check them with a second Docker client
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          export XENTECK_TEST_SANDBOX_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
+          uv run --locked --all-extras python -m unittest discover \
+            -s tests -p test_seat_shell_hold_docker.py -v 2>&1 | tee "$scratch/shell-hold-docker.log"
+          grep -Fqx 'A hold stopped a real background shell container; an independent Docker client saw it gone and its later write never landed' "$scratch/shell-hold-docker.log"
+          grep -Fqx 'A refused removal under a hold kept the task lease unverified while the real container kept running and wrote after the hold' "$scratch/shell-hold-docker.log"
+          grep -Fqx 'A refused removal after a real foreground command kept the tool lease unverified and the exited container listed' "$scratch/shell-hold-docker.log"
+          grep -Eq '^Ran 3 tests' "$scratch/shell-hold-docker.log"
+          grep -Fqx 'OK' "$scratch/shell-hold-docker.log"
       - name: Reopen and verify the agent-driven two-file repair
         timeout-minutes: 5
         run: |
