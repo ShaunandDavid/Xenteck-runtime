@@ -3136,3 +3136,21 @@ no Docker inside the distro so Docker cases skip):
   hold-store change for Shaun or the attended chat). Outside tests nothing
   stops a runner with SIGSTOP, but a runner descheduled for long inside its
   read has the same effect for that long.
+
+## The auto-recover test's live runner fenced in hosted CI (2026-12-16, Opus 5.5 hourly run, 17:06Z)
+
+- Pull_request run 49853778289 on e6f1f99 (the 16:06Z run's row 10 branch,
+  which does not touch the hold) failed only
+  `test_auto_recover_real.test_cli_resume_recovers_only_dead_owners_then_waits_for_review`:
+  the live runner's leases came back `finished` and `unverified` where the
+  test expects both `active`. Cause, reproduced locally 3 of 3 with the
+  governed resume run under strace with fsync and fdatasync delayed 300 ms:
+  the live runner, left running, met the resume's startup-recovery commit
+  in its own 50 ms hold check and was fenced ("A control command can fence
+  a live runner on a slow disk" above; a governed resume's startup recovery
+  is another such writer). Fourth test hit by this family today.
+- Test fix (no runtime change): the live runner is paused with
+  `pause_outside` before the resumes and stays paused to the end (the
+  cleanup's SIGKILL ends a stopped process). 4 of 4 with the delayed fsync;
+  the whole file 6 of 6 runs as an ordinary user, the last its CI block
+  replayed as written.
