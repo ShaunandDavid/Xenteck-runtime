@@ -1810,3 +1810,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   after startup recovery makes the lease `unverified`, `status` still shows
   `active` in `awaiting_review`. Measured, not changed (display only; the
   engine reads the store's own status when it decides).
+
+## The running-lease batch test (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_batch_review_running_real.py` imports the peer and runner of
+  `tests/test_auto_recover_real.py` (the peer never answers `tools/call`),
+  as `tests/test_queue_wait_real.py` does.
+- The refusal names the first lease in list order that is not
+  `unverified`, so the test lists the recovered lease first and expects the
+  running one in the message.
+- It writes one envelope file and submits that file three times; the
+  command expires 110 s after it is written, and the whole test takes about
+  3 s locally.
