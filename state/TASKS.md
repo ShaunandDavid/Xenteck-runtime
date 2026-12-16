@@ -3396,3 +3396,27 @@ no Docker inside the distro so Docker cases skip):
 - Missing (A4 part 2): the solid room's file tools, which need A3's room
   setting (`--seat-room`) and its refusing wrapper; then the same table runs
   against the solid room.
+
+## The acceptance check (2026-12-16, Opus 5.5 hourly run, 23:06Z; plan v7 item 7, B2)
+
+- Implemented: `src/xenteck/acceptance.py`; `Ledger.create(..., check=)` records
+  the operator's check once (`acceptance_check`); the engine's VERIFYING step
+  runs it through the seat's own `shell.run` and `file.read` under one tool
+  lease (`acceptance_started`) and records one `acceptance` event (`passed`,
+  `failed` or `not_checked`); `verified` only after `passed`; a failed check
+  fails the task with "acceptance check failed". The command line's verifier
+  now answers "not checked" for non-demo tasks instead of yes. `start
+  --check-command`, `--check-file`, `--check-text`; `status` reports
+  `acceptance` for a task that carries a check. An interrupted check waits for
+  the signed review of its lease (and the queue leaves it alone), then checks
+  again.
+- Fixture-tested, as labelled in `docs/TEST_MATRIX.md` ("The acceptance
+  check"): 10 tests with a scripted model, a stand-in shell, the real file
+  tools and a real hold coordinator store; nine scratch mutations caught.
+  Scoreboard rows 1, 6 and 7 carry real checks; 16 of 16 pass locally.
+  Hosted CI: not yet run when this was written.
+- Unverified: the check in the solid room (A3 had not landed); a live model
+  task with a check.
+- Missing: the web API and the terminal UI cannot attach a check yet (the
+  command line and `Ledger.create` can); the model is not told the check (the
+  working brief, B1, may choose to).

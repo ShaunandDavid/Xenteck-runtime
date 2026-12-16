@@ -1994,3 +1994,20 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   through it, and the test still fails it.
 - `file.find` is in the sweep, not the 25: it lists names, never contents,
   and does not show dot-names today.
+
+## The acceptance check (2026-12-16, Opus 5.5 hourly run, 23:06Z)
+
+- `acceptance.py` holds the event names (`acceptance_check`, `acceptance_started`,
+  `acceptance`) and `NOT_CHECKED`. A verifier passed to `Engine` may now return
+  True (checked, passed), False (failed) or `acceptance.NOT_CHECKED` (accepts
+  without checking); `verifier=None` means not checked. Only "passed" writes
+  `verified`. If you add a verifier that checks nothing, return `NOT_CHECKED`.
+- The check runs through `self.broker.specs["shell.run"]` and `["file.read"]`,
+  wrapped in one synthetic ToolSpec so `_handle` gives it the hold fence and
+  settles its lease. A3/A4: when the solid room serves those two names, the
+  check follows the seat into the room with no change here.
+- `awaiting_review()` now also reports a VERIFYING task whose check waits; the
+  queue's claim SQL in `state.py` treats `acceptance_started`/`acceptance`
+  after a wait like `tool_result`.
+- Scoreboard: `Rig.run(..., check=)` and `Rig.accepted(task)`. Rows 1, 6, 7
+  use them; keep each row's check something its own work makes true.

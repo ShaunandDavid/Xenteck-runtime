@@ -1860,3 +1860,47 @@ Same direction as the open seat. Three changes, each with the default path uncha
   only: no runtime code, so nothing about the light room, the hold or the
   solid room changes. The solid room's file tools (A4 part 2) join the same
   table when they land.
+
+## The acceptance check: what a finished task's record may claim (2026-12-16, plan v7 B2)
+
+- **Ruling built on.** Run plan version 7, item 7, under Grandpa's standing order
+  of 2026-12-16 for that plan (3:11 PM Eastern): "Just like before, non stop
+  write up a plan first so there's no drift and just keep pushing threw it, I
+  like where your head is" (decision `runtime_solid_room_ruling_20261216`). The
+  plan's writer put the audit's no-cost fixes, this one among them, in plan v7
+  as ordinary lab work and told Grandpa, who can strike them; at 5:07 PM
+  Eastern he answered "Nope thats perfect thank you" when asked about adding
+  one more item, and plan v7 stands as written.
+- **Choice.** A task may carry the operator's acceptance check, fixed at
+  creation: a command that must exit 0 in the seat's room, files that must
+  exist there with expected text or SHA-256, or both (`src/xenteck/acceptance.py`;
+  `start --check-command`, `--check-file`, `--check-text`). When the seat gives
+  its final answer the engine runs the check through the seat's OWN tools,
+  `shell.run` and `file.read`, so it runs wherever they run: the light room's
+  container and file wall today, the solid room's machine later, and where a
+  tool refuses (the solid room before its file tools land) the check fails
+  closed. Nothing of it runs on the bench in the solid room (P4, P5).
+- **What the record says.** Every task that finishes verification records one
+  `acceptance` event: `passed` (the operator's check passed, or a trusted
+  verifier that checks the work itself said yes), then `verified`; `failed`,
+  and the task fails with "acceptance check failed"; or `not_checked`. A task
+  with no check and no checking verifier still completes on its non-empty
+  answer, as before, but its record no longer says `verified` (until today the
+  command line's verifier answered yes for every non-demo task, so every such
+  task was recorded as verified).
+- **The hold.** The check runs under one tool lease of the hold coordinator,
+  like any tool call, so a hold stops it and nothing runs while held. A check
+  interrupted with its lease still reviewable makes the task wait, unchanged,
+  as "Wait, don't fail" does for a started call (decision
+  `runtime_hold_changes_ruling_20261216`); the queue does not claim it again.
+  After a person signs the review of that lease, the task checks again from
+  the start. ONE DESIGN CHOICE OF MINE, FOR GRANDPA OR THE ATTENDED CHAT TO
+  STRIKE: a check is the operator's own verification, not a call the model
+  asked for, so after the signed review it runs again rather than being
+  recorded as "outcome unknown" the way an interrupted model call is (ruling
+  `runtime_row14_resume_ruling_20261215`). An operator whose check command has
+  effects should make it safe to run twice. Without a hold coordinator an
+  interrupted check fails closed, like an interrupted call.
+- **Not changed.** What the hold promises; clearance still needs every blocking
+  lease settled; the check gains no authority the operator did not give at
+  creation, and the model can neither see nor change it.
