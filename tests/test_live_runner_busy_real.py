@@ -8,7 +8,8 @@ reached in-process (the owner's run ended without settling the lease while the p
 
 Here the owner is a real runner process, alive and mid-call to a real stdio MCP peer, and the
 resume is a separate governed `xenteck resume`. The live runner (paused with SIGSTOP while other
-processes write the hold store, so a slow disk cannot fence it) still holds the task's worker lock,
+processes write the hold store, so a slow disk cannot fence it, and only at a moment it holds no lock
+on the store, so it cannot keep their commits out) still holds the task's worker lock,
 so the resume is refused as busy before it reads the call: its startup recovery leaves the live
 runner's leases `active` and says why, nothing is recorded, no peer starts, and a signed human
 review of the running call's lease is refused. Once the peer answers, the live runner finishes the
@@ -130,6 +131,45 @@ def recovery_lines(stderr):
             if line.startswith('{"governance_recovery"')]
 
 
+def holds_lock(pid, path):
+    """True while process `pid` holds a POSIX lock on the file at `path` (SQLite's file locks), per /proc/locks."""
+    inode = os.stat(path).st_ino
+    for line in Path("/proc/locks").read_text().splitlines():
+        fields = line.split()
+        if "->" in fields or len(fields) < 6 or fields[1] != "POSIX":
+            continue  # a waiter, or a lock of another kind
+        if int(fields[4]) == pid and int(fields[5].rsplit(":", 1)[1]) == inode:
+            return True
+    return False
+
+
+def pause_outside(process, store, *, seconds=10):
+    """Stop `process` with SIGSTOP at a moment it holds no lock on the SQLite file `store`.
+
+    A live runner checks the hold store every 50 ms in a short read transaction. Stopped inside one,
+    it would keep a shared lock on the store for as long as it stays stopped, and no other process
+    could commit a write transaction there, not even one that changes nothing (startup recovery
+    meeting only a live owner): that process would be refused as "governance store is unavailable"
+    after its busy-store window. Measured with a real runner mid-call (2026-12-16): 1,522 of 20,000
+    rapid plain stops landed holding a lock on the store, and a commit attempted then was refused;
+    with this function 0 of 20,000, and 200 of 200 commits went through. So a stop that lands inside
+    a transaction is continued and taken again until it lands outside.
+    """
+    deadline = monotonic() + seconds
+    while True:
+        process.send_signal(signal.SIGSTOP)
+        while Path(f"/proc/{process.pid}/stat").read_bytes().rsplit(b")", 1)[1][1:2] != b"T":
+            if monotonic() > deadline:
+                raise AssertionError("the runner never stopped")
+            sleep(0.001)
+        if not holds_lock(process.pid, store):
+            return
+        process.send_signal(signal.SIGCONT)
+        if monotonic() > deadline:
+            raise AssertionError("the runner never stopped outside a hold-store transaction")
+        sleep(0.001)
+
+
 @unittest.skipUnless(Ed25519PrivateKey is not None and mcp is not None and LINUX,
                      "requires the approval and MCP extras on Linux")
 class LiveRunnerBusyReal(unittest.TestCase):
@@ -216,12 +256,9 @@ class LiveRunnerBusyReal(unittest.TestCase):
         # Paused while other processes write the hold store: still alive and still holding the task,
         # but its own hold checks cannot meet those writes on a slow disk (the store waits only
         # 0.25 s for a lock; see "A control command can fence a live runner on a slow disk" in
-        # state/TASKS.md).
-        runner.send_signal(signal.SIGSTOP)
-        deadline = monotonic() + 10
-        while Path(f"/proc/{runner.pid}/stat").read_bytes().rsplit(b")", 1)[1][1:2] != b"T":
-            self.assertLess(monotonic(), deadline, "the runner never stopped")
-            sleep(0.02)
+        # state/TASKS.md), and it is never stopped inside one of them (see pause_outside).
+        pause_outside(runner, self.gate.path)
+        self.assertFalse(holds_lock(runner.pid, self.gate.path))
 
         for _ in range(2):
             busy = self.resume(task)
