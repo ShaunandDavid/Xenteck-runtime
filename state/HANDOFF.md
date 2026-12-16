@@ -1586,3 +1586,21 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   would still pass).
 - asyncio debug mode prints "Close running child process: kill ..." when
   the held call's peer is killed on cancellation; expected.
+
+## Real peers for the no-hold settlement cases (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_no_hold_review_real.py` uses a standard-library JSON-RPC peer
+  (`PEER`), not the MCP SDK, so 64 can start at once on a 2-CPU box (about
+  5 s for all 64). It answers `initialize` by echoing the client's protocol
+  version; the SDK client accepted it.
+- The capacity case cancels its 64 calls only after the shared log shows 64
+  `tools/call` rows (25 s limit), so a slow runner changes the wait, not
+  the result. `LocalPeer` timeouts are 30 s so the cancel always comes
+  first.
+- Cancel (or the engine's tool timeout) leaves the lease `unverified`; the
+  peer's own `LocalPeer` timeout does not (see TASKS, "measured gap"). Do
+  not use the peer's timeout to make an unverified lease in a test.
+- `governance-control status` lists at most 64 blocking leases (`LIMIT
+  64`), exactly the capacity, so the case can read every lease id from it.
+- The seat case pins today's behaviour on purpose; if the rule is ever
+  enforced for peer timeouts, change that case with the code.

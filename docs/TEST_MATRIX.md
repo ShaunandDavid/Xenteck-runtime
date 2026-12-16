@@ -2174,7 +2174,8 @@ error, and no container was left once the run ended.
 
 ## Seat MCP (2026-12-11)
 
-`tests/test_seat_mcp.py` (11 tests) runs a real MCP stdio peer under
+`tests/test_seat_mcp.py` (11 tests; 12 since 2026-12-16, see "Settling leases
+with no hold in effect") runs a real MCP stdio peer under
 `python -m`. Covered: an open seat waits for approval, then makes exactly one
 pinned call; an `allow` tool runs without approval; schema drift and a
 duplicate listing are refused before any call; the model's catalog carries
@@ -2345,6 +2346,8 @@ refused outside a hold; it is now
 | Live runner left `active` by `recover` with no hold, then finishes normally | Integration-tested (real runner process) |
 | Interrupted tool settled by signed review with no hold | Fixture-tested |
 | Capacity exhausted by 64 unverified leases and restored by signed review; `clear` refused with no hold | Fixture-tested |
+| The same two with real processes (`tests/test_no_hold_review_real.py`, 2 tests, added 2026-12-16): a runner process's engine tool call to a real peer, interrupted by the engine's timeout, settled only by the human key through the control CLI (governance key, unknown lease and `clear` refused); 64 real peer calls cancelled by their caller exhaust capacity, a fresh call is refused before its peer starts, one human review lets the next call through, a review of that running call is refused, and the other 63 reviews leave nothing blocking at generation 0 with no notification | Integration-tested (real runner, peer and control CLI processes; Linux, local as an ordinary user, 7 of 7 runs; hosted CI: not yet run when this was written) |
+| Seat MCP call that reached its peer and outlived the peer's own timeout stays `unverified`, as the documented rule says of a timeout | Missing. Measured and pinned as it is in `tests/test_seat_mcp.py` (added 2026-12-16; the file now has 12 tests): with a real peer process the tool lease settles with no review. See "Failures that end by themselves" in `docs/GOVERNANCE_HOLD.md`. Not changed here |
 
 ## Seat scoreboard (2026-12-15)
 
