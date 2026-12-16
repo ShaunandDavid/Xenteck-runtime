@@ -2028,3 +2028,49 @@ no Docker inside the distro so Docker cases skip):
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed. PTY continuation under its reviewed
   generation stays fixture-tested (patched mailbox).
+
+## A hold between two listing pages of a real peer process (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "Hold between two listing pages
+  refuses the next request" Fixture-tested (mock session, Codex: the mock's
+  first `list_tools` page sets the hold). `tests/test_held_listing_pages_real.py`
+  adds a real-process version. The peer is a real stdio MCP server whose
+  tool listing and resource listing each come in two pages, with the item
+  the caller needs only on the second; it logs every request the moment it
+  arrives. Hold store and control CLI are real. Two cases, each run for
+  `LocalPeer.call` (tool listing) and `LocalReferences` discovery
+  (resource listing):
+  - Nothing patched: while serving the first page the peer itself submits
+    a signed trigger through the control CLI and answers only after it
+    committed. Either the caller's check before its next request or the
+    background hold watcher in `governed_surface.run` may stop the call
+    first; the case checks the end result.
+  - Same turn: the test's own hook on `ClientSession.list_tools` and
+    `list_resources` lets the real first page through, then commits the
+    hold through the control CLI with a blocking call before returning.
+    The event loop gets no turn between that commit and the caller's next
+    line, so only the caller's own `check_connector()` before its next
+    request can stop it (as in the fixture).
+  - In every run: `GovernanceHeld`; the peer's log shows the first page
+    (and, in the first case, the trigger's exit code 0) and nothing after
+    it: no second page request, no tool call, no read; the peer process is
+    gone from the process table; one `connector` lease is `unverified`;
+    `clear` is refused until a signed human reconcile of that lease (the
+    governance key's reconcile is refused). After clearance (generation 2,
+    then 4) fresh peers fetch both pages and finish the call and the
+    discovery.
+- Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
+  10 of 10 runs of the file (2 tests each). Two scratch mutations, both
+  reverted: removing the check in `select_listed_tool`'s page loop
+  (`src/xenteck/mcp_tool_review.py`) let a second `tools/list` reach the
+  peer in the same-turn case 6 of 6 runs; removing the check in
+  `_discover`'s page loop (`src/xenteck/mcp_reference.py`) let a second
+  `resources/list` reach it 6 of 6. The nothing-patched case caught the
+  same mutations only 5 of 14 and 4 of 6 runs: with the loop check gone,
+  the watcher often cancels the call before the second request is sent.
+  That is why the same-turn case exists.
+- CI: the governance step runs the file after the held-transports test
+  and pins both pass lines and "Ran 2 tests". Hosted CI: not yet run when
+  this was written.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.
