@@ -2917,10 +2917,11 @@ no Docker inside the distro so Docker cases skip):
   itself). The real batch rows did not cover a running lease or the bytes
   surviving a refusal. Test, CI pin and notes only; no runtime code.
 - Integration-tested locally (`tests/test_batch_review_running_real.py`,
-  1 test, Linux, ordinary user, umask 022, 6 of 6 runs, the last the CI
-  block replayed as written): runner A SIGKILLed mid-call to a
-  real peer and recovered (`unverified`); runner B alive mid-call
-  (`active`, recovery refuses it). One human envelope naming both tool
+  1 test, Linux, ordinary user, umask 022): runner A SIGKILLed mid-call to a
+  real peer and recovered (`unverified`); runner B alive mid-call, paused
+  with SIGSTOP while the control CLI writes (`active`, recovery refuses it;
+  why paused: the section "A control command can fence a live runner on a
+  slow disk" below). One human envelope naming both tool
   leases is refused by `governance-control submit` ("no matching unresolved
   lease: <B's lease>; nothing in the list was reviewed"), every lease keeps
   its status and no command is recorded. After B is killed and recovered,
@@ -2960,3 +2961,32 @@ no Docker inside the distro so Docker cases skip):
   CLI's commit. Same family as `test_hold_direct_paths`' writer race
   (2026-12-15). Not changed here. `tests/test_batch_review_running_real.py`
   passed in both of a87bdaf's test jobs; a87bdaf was not landed.
+
+## A control command can fence a live runner on a slow disk (2026-12-16, Opus 5.5 hourly run)
+
+- Found: push run 49840439005 on a2f32dc failed only
+  `tests/test_batch_review_running_real.py` (first version, runner B left
+  running): the list naming B's running lease was ACCEPTED. B's tool lease
+  was no longer `active` at the submit, though `recover` had just refused
+  it as a live owner's.
+- Cause, reproduced locally (ordinary user; the control CLI run under
+  strace with fsync and fdatasync delayed 300 ms): 4 of 4 runs failed. B
+  exited 1 with "governance store is unavailable; execution fenced", raised
+  from its own hold-store transaction while the control CLI's write
+  (`recover`, or the refused `submit`) held the lock. Every hold-store
+  transaction waits only 0.25 s for a locked SQLite file; a slow commit by
+  any other process fences a live runner's check, so its call ends
+  `unverified` and needs signed review although nothing was held. Same
+  root as `test_hold_direct_paths`' writer race (2026-12-15) and the batch
+  resume test's miss above.
+- What that means outside tests: on a slow disk, an operator's
+  `governance-control recover` or a signed review can interrupt live
+  governed work. It fails closed (nothing runs unreviewed), but it costs a
+  review per interrupted call. Changing the 0.25 s wait or the journal mode
+  is a change to the hold store; not made here (the 2026-12-15 note left it
+  for Shaun or the attended chat).
+- The test now pauses B with SIGSTOP while the control CLI writes: B stays
+  alive (its owner identity unchanged, its lease `active`), and the store's
+  refusal is what is measured. The paused version passed 7 of 7 runs
+  locally (the last its CI block replayed) and 4 of 4 with the 300 ms delay;
+  the three mutations still fail it.
