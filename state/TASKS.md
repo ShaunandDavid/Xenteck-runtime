@@ -2257,3 +2257,64 @@ no Docker inside the distro so Docker cases skip):
   49624673811, 49663165384, 49681941389, 49702694702, 49753270603,
   49756818694. The stop stands; no row 10 fix is built until Shaun or the
   attended chat picks an option.
+
+## Failures that end by themselves, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md`, "Failures that end by themselves", labelled
+  "70 ordinary tool failures leave no blocking lease" and "A tool or
+  connector failure that crosses a hold stays `unverified`" Fixture-tested:
+  in-process handlers that raise and a hold committed by the test's own
+  coordinator. `tests/test_self_ended_failures_real.py` (4 tests) adds
+  real-process versions. Separate runner processes, enrolled only through
+  `XENTECK_GOVERNANCE_CONFIG`, ask real stdio peer processes (a few lines
+  of standard-library JSON-RPC) that answer `tools/call` with `isError`;
+  every hold and review goes through the separate control CLI.
+  - 70 engine tool calls, one task each, each to a fresh peer process: all
+    70 tasks complete with an error tool result, then a 71st call is
+    answered. Nothing blocks, generation 0, no notification; 71 peer
+    processes, each received its call, all gone.
+  - 70 direct `LocalPeer` calls in one runner: each raises "MCP tool
+    reported an error"; a 71st (fresh runner) is answered; same checks.
+  - Connector crossing: the runner wraps the `stdio_client` that
+    `xenteck.mcp_local` uses so that, after the real peer's error came
+    back and its session and process closed, a signed trigger is
+    submitted through the control CLI with a blocking call, before
+    `LocalPeer.call` returns. The call ends by itself (its `ValueError`),
+    the caller gets `GovernanceHeld`, and the `connector` lease is
+    `unverified` at generation 1. `clear` and the governance key's
+    reconcile are refused; the human key's reconcile and `clear` settle
+    it (generation 2); review started nothing; a fresh call is answered.
+  - Engine crossing: the tool handler commits the hold the same way right
+    after `LocalPeer.call` raised, then raises. The engine raises
+    `GovernanceHeld`; the task has `tool_started` and no `tool_result`;
+    the `tool` lease is `unverified`; the same review and clearance
+    checks; a fresh task completes.
+- Why the same turn: the 08:06Z run's draft had the peer commit the hold
+  while answering. The hold watcher then always cancels the call during
+  the peer's shutdown, so the lease is `unverified` because the call was
+  interrupted, and a scratch mutation of `finish()`'s hold-crossing check
+  went undetected. Committing the hold after the session closed, with no
+  `await` until the call returns, leaves `finish()` as the only check on
+  the connector path.
+- Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
+  `PYTHONUNBUFFERED` unset: 7 of 7 runs of the file (about 13 s each);
+  the CI block replayed as written; `tests/test_hold_direct_paths.py`
+  still 17 of 17. Scratch mutations, each reverted:
+  `HoldCoordinator.finish()` ignoring the generation change fails the
+  connector crossing case only; the engine's `_handle` treating handler
+  failures as unknown fails the 70 engine calls (capacity exhausted);
+  `governed_surface.run` treating connector failures as unknown fails the
+  70 direct calls. The engine crossing case has two checks: with the
+  engine's `_cancellable` returning the handler's result before its hold
+  check it still passes (then `finish()` makes the lease `unverified` and
+  the engine raises "tool crossed the hold boundary"); with that and the
+  `finish()` mutation together it fails.
+- Not covered: the second row's terminal half ("terminal failure still
+  does") stays fixture-tested; it needs a real terminal-lane failure with
+  Docker. The connector half of that row was already Integration-tested
+  with three real peer errors.
+- CI: the governance step runs the file after the no-hold settlement file
+  and pins its four pass lines, "Ran 4 tests" and OK. Hosted CI: not yet
+  run when this was written.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.
