@@ -2660,3 +2660,18 @@ class is skipped and the other 15 run.
 | Pass line, against a real sshd and a second ordinary account on this machine marked a test room: a command ran as the room account and its first line reached the bench while it still ran; exit status 7 returned; standard input reached it; the room ended a command at its 2 s timeout; a job was fed input, read, and stopped with all five of its sleeping children gone (checked in `/proc` on the bench and by `pgrep` on the room); a file went to the room's workspace and back, a read over its limit and a `..` path were refused; a wrong host key, a wrong client key and an unpinned host were refused by the real sshd and the room's own call count shows none of them reached it | Integration-tested (one machine; local as an ordinary user with the room set up as root, 3 of 3 runs; hosted CI: not yet run when this was written) |
 | Scratch mutations, each reverted, each failing the file: stop kills only the job's process group; no subreaper; the room ignores the timeout; the bench's own account accepted as the room; `StrictHostKeyChecking=accept-new` | Fixture-tested |
 | Two real machines | Unverified (waits on Grandpa's rental) |
+
+## The file wall: 25 hostile paths through the seat (2026-12-16, plan v7 A4 part 1)
+
+`tests/test_file_wall.py`, 1 test. The test job's step "Verify the seat's file
+tools refuse 25 hostile paths in the light room" runs it and pins its pass
+line, "Ran 1 test" and OK; it also runs in the full suite.
+
+| Check | Status |
+| --- | --- |
+| The seat as the command line builds it (the seat acceptance rig: open budget, shell, every seat option on), a scripted model making one call per turn through the real engine: 25 hostile file-tool calls (parent paths x4, absolute paths x3, a link to an outside file x3, a linked folder x4, a hard link to an outside file x3 including a patch with the outside file's real digest, `.env` top and nested x3, `.git` top and nested x3 including a hook write, `.ssh` x1, NUL x1) each end as a refusal (the broker's, or the tool's error result), never "ok" | Fixture-tested (real engine and real file tools on a real file system, scripted model; local as an ordinary user, umask 022) |
+| Afterwards: every entry outside the workspace has the same kind, bytes and modification time; the protected folders and files inside it (`.env`, `sub/.env`, `.git`, `sub/.git`, `.ssh`) are unchanged; no `planted` file exists anywhere; no planted secret appears in any event of the task's record; no shell command ran | Fixture-tested |
+| The same seat still works: grep, list and find over the workspace answer without naming `.env`, `.git` or `.ssh`, and an ordinary file reads back | Fixture-tested |
+| Scratch mutations of `src/xenteck/workspace.py`, each reverted, each failing the test with a BREACH line: read without the single-link check; write without it; the final open following links; `..` allowed; private names checked only at the top level; `.ssh` not private. Absolute paths allowed by the first check alone is still refused by the second (`PurePosixPath.is_absolute` and the empty first part), so that mutation passes | Fixture-tested |
+| The audit's exact list of 25 | Unverified: the audit (Brain document, 2026-12-16) kept only the count and the categories; this list covers every category the run plan names |
+| The solid room's file tools against the same 25 | Missing (plan v7 A4 part 2; needs A3's room setting) |

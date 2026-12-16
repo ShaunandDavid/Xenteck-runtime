@@ -1960,3 +1960,17 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   (written to the job folder as `owner`); a sweep of jobs left by a dead bench
   process is not built yet. The supervisor enforces the timeout on the room,
   so a dead bench leaves a job running at most until its timeout.
+
+## The file wall (2026-12-16, Opus 5.5 hourly run, 22:06Z)
+
+- `tests/test_file_wall.py` is the permanent hostile-path test of plan v7 A4.
+  `hostile(outside)` is the table of 25; keep it at 25 and add the solid room
+  as a second room running the same table (A4 part 2), not a second table.
+- It builds the seat with `seat_acceptance.Rig(root, git=False)`, so a change
+  to the rig changes this test too. One call per turn, so the outcomes
+  (`tool_result` or `tool_denied`) line up with the calls in order.
+- A call that returns "ok" is a BREACH whatever it returned: a hard-link
+  write without the single-link check replaces the link rather than writing
+  through it, and the test still fails it.
+- `file.find` is in the sweep, not the 25: it lists names, never contents,
+  and does not show dot-names today.
