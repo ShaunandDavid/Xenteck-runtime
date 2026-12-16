@@ -1944,3 +1944,19 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   real sshd, marked as a test room.
 - Reuse the SSH option set of `src/xenteck/ssh_rehearsal.py` (`_ssh_args`)
   for the room channel rather than writing a second one.
+- Room channel (A2): to run the real-room tests locally, as root
+  `bash scripts/test_room.sh up /home/<you>/xt-room <you>`, then as `<you>`
+  `. /home/<you>/xt-room/room.env` and run `tests/test_room_channel.py`;
+  `bash scripts/test_room.sh down /home/<you>/xt-room` removes the account,
+  its processes, sshd and the keys. The script refuses to run twice.
+- The room's processes are visible from the bench in a test room (same
+  machine), which is how the tests check "every child is gone" independently
+  of the room's own answer. On a real room only the room's answer exists.
+- GNU `sleep` refuses extra words, so tests mark sleepers with
+  `python3 -c 'import sys,time; time.sleep(int(sys.argv[1]))' N MARKER`; a
+  `pgrep -f` on the room must use `[x]rest` so it never matches its own
+  `bash -c` line.
+- For A3: the job's owner string is `<bench boot id>:<pid>:<start time>`
+  (written to the job folder as `owner`); a sweep of jobs left by a dead bench
+  process is not built yet. The supervisor enforces the timeout on the room,
+  so a dead bench leaves a job running at most until its timeout.

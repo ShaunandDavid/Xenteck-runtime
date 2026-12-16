@@ -1,10 +1,12 @@
 # The solid room
 
-Status: **design note**. Nothing in this file is built yet. It fixes the rules
-the solid room is built to, the order it is built in, and how each part will
-be labelled. Each later part gets its own tests and its own status label in
+Status: **design note, with its first part built**. It fixes the rules the
+solid room is built to, the order it is built in, and how each part will be
+labelled. Each part gets its own tests and its own status label in
 `docs/TEST_MATRIX.md`; until a part has landed through green hosted CI it is
-**Missing**.
+**Missing**. Built so far: the room channel (A2, `src/xenteck/room_channel.py`,
+see "The room channel" below). No seat tool uses it yet: the seat has no solid
+room until A3.
 
 Ruling: `runtime_solid_room_ruling_20261216` (2026-12-16), recorded with
 Grandpa's words in [DECISIONS.md](DECISIONS.md#the-solid-room-one-runtime-two-rooms-2026-12-16).
@@ -52,6 +54,53 @@ agent runtime. It is a second backend behind the same tools.
 The arrow from the bench is the only way in: the system OpenSSH client with a
 pinned host key. What comes back is data (command output, file contents,
 bundles), never something the bench runs.
+
+## The room channel (A2)
+
+`src/xenteck/room_channel.py` is the only way the bench reaches the room.
+
+- **Settings.** `RoomSettings`: host, port, account, known-hosts file and
+  identity file, read from the operator's private JSON file. Root is refused;
+  a loopback host is refused unless the settings mark a test room; the key
+  files must be the operator's own plain files, the identity readable by no
+  one else.
+- **Transport.** Every call is one run of `/usr/bin/ssh` with
+  `ssh_rehearsal.pinned_options` plus no forwarding of any kind, no local
+  command, no terminal and keep-alives. On the room it runs one Python
+  program (`HELPER`) under `/usr/bin/python3 -I -S`, sent on standard input
+  with each call. The bench reads one JSON line back and runs nothing the room
+  sends.
+- **Who the room is.** Before the first command, `check()` asks the room for
+  its account and boot id and refuses root, the bench's own account on the
+  bench's own machine, and the bench's own machine unless it is a test room.
+- **Jobs.** A command runs under a supervisor on the room: `bash -c` in its own
+  process group, a fixed environment, the room's workspace folder as working
+  directory. The supervisor is the subreaper of everything the job starts and,
+  when the job ends, times out or is stopped, kills every process of the job:
+  its group, its session and every descendant, including ones that called
+  `setsid` or were orphaned. Ending the main command ends its background
+  children too, as the light room's container does. The room enforces the
+  timeout itself. Standard input, output read from an offset (at most 8 MiB of
+  unread output is kept on the room; what is dropped is counted as a gap and
+  reaches the bench's `Capture` as omitted bytes), stop and forget are each
+  their own call.
+- **Files.** One file of at most 8 MiB to or from the room's workspace, by a
+  relative path of plain names, never following a symbolic link; a path that
+  is a link or a folder is refused.
+- **Refusals.** A wrong host key, an unpinned host and a refused client key
+  each raise `RoomRefused` with their own sentence before anything runs.
+- **The room's word.** What the room says about itself (its account, its boot
+  id, a job's status) is the room account's word. It protects against a
+  misconfigured bench, not against a room account turned against the channel:
+  a room machine must keep that account's login shell `/bin/sh` (which reads
+  no startup file for a command), its authorized keys outside its home, and
+  `PermitUserRC no` and `PermitUserEnvironment no` in sshd (A10's host guide;
+  `scripts/test_room.sh` does all of this for the test room).
+
+Tested by `tests/test_room_channel.py`. The test room for it (and for later
+parts) is made by `sudo bash scripts/test_room.sh up DIR BENCH_USER`: a second
+ordinary account, `xtroom`, behind its own sshd on loopback, keys pinned, its
+side of the keys under `/etc/xenteck-test-room` owned by root.
 
 ## The rules (P1 to P10)
 
@@ -128,7 +177,7 @@ Not promised:
 | Part (run plan item) | Label it can reach in this lab | What it needs for more |
 | --- | --- | --- |
 | This note (A1) | Implemented (docs) | |
-| Room channel (A2) | Integration-tested (real SSH server, one machine) | a second machine |
+| Room channel (A2) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Solid shell (A3), solid files (A4) | Integration-tested (one machine, second account) | a second machine |
 | Solid scoreboard in hosted CI (A5) | Integration-tested in hosted CI, rows without a room version PARTIAL with the reason | a second machine |
 | Git and dependencies on the room (A6), browser (A8), MCP peers (A9) | Integration-tested (one machine) | a second machine |

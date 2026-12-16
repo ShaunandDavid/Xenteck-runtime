@@ -2642,3 +2642,21 @@ speech step and pins both pass lines, "Ran 3 tests" and OK.
 | No workflow runs `apt-get` itself; the speech step's ffmpeg and the sandbox job's runsc go through the script | Fixture-tested (reads `.github/workflows`) |
 | Real apt: a broken local source makes `apt-get update` exit 100; through the script a package the test built still installs from a local repository; the probe and both sources are removed afterwards | Integration-tested locally as root (Ubuntu 24.04, two runs); hosted CI: not yet run when this was written |
 | A real third-party source answering 403 on a hosted runner (the failure of push run 49868561689) | Unverified: cannot be caused on demand; the broken local source makes the same `apt-get update` exit 100 |
+
+## Solid room: the room channel (2026-12-16, plan v7 A2)
+
+`src/xenteck/room_channel.py`, `tests/test_room_channel.py` (16 tests) and
+`scripts/test_room.sh`. The test job's step "Run commands on a test room over
+real SSH as a second account" makes a test room (a second ordinary account
+behind its own sshd on loopback), runs the file with `XENTECK_TEST_ROOM=1` and
+pins its pass line, "Ran 16 tests" and OK. In the full suite the real-room
+class is skipped and the other 15 run.
+
+| Check | Status |
+| --- | --- |
+| Settings refuse root, odd names, a loopback room not marked for tests, relative, missing, linked or loose key files, and a settings file with other fields or readable by others; the OpenSSH command line is the pinned option set with the room named only after `--` | Fixture-tested (no network) |
+| The room helper on this account: a job runs in the workspace folder with the fixed environment and returns its exit status; input and close reach it; the room ends it at its timeout; ending the main command ends its background children; stop ends the job and every child, including ones started with `setsid`, `nohup`, a subshell and a double fork that left the session; unread output over 8 MiB is dropped from the middle and counted as a gap; put and get stay in the workspace, refuse links, a linked folder, `..` and absolute paths, and refuse a file over the limit | Fixture-tested (the helper started directly, never through the channel; local as an ordinary user) |
+| The system OpenSSH client against an AsyncSSH server: a wrong host key, a wrong client key and an unpinned host are refused with their own sentences before the server is asked to run anything; with the right keys a room that answers as the bench's own account on the bench's own machine is refused and no job starts | Integration-tested (real OpenSSH client, in-process server; local as an ordinary user) |
+| Pass line, against a real sshd and a second ordinary account on this machine marked a test room: a command ran as the room account and its first line reached the bench while it still ran; exit status 7 returned; standard input reached it; the room ended a command at its 2 s timeout; a job was fed input, read, and stopped with all five of its sleeping children gone (checked in `/proc` on the bench and by `pgrep` on the room); a file went to the room's workspace and back, a read over its limit and a `..` path were refused; a wrong host key, a wrong client key and an unpinned host were refused by the real sshd and the room's own call count shows none of them reached it | Integration-tested (one machine; local as an ordinary user with the room set up as root, 3 of 3 runs; hosted CI: not yet run when this was written) |
+| Scratch mutations, each reverted, each failing the file: stop kills only the job's process group; no subreaper; the room ignores the timeout; the bench's own account accepted as the room; `StrictHostKeyChecking=accept-new` | Fixture-tested |
+| Two real machines | Unverified (waits on Grandpa's rental) |

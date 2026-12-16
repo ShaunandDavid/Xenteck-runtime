@@ -1843,3 +1843,11 @@ Same direction as the open seat. Three changes, each with the default path uncha
   no Opie does). Signing the hold's stored state. Anything touching `main` or
   `dot/runtime-build`. Weakening the light room. Running the seat's shell or
   file tools directly on the machine the engine runs on.
+- **Built on it: the room channel (run plan v7 A2).** `src/xenteck/room_channel.py`
+  reaches the room only through the system OpenSSH client with
+  `ssh_rehearsal.pinned_options` (P2), refuses root, the bench's own account
+  and, unless marked a test room, the bench's own machine before anything runs
+  (P4, P6), and stops a job with every process it started. No seat tool uses it
+  yet, so nothing about the light room or the hold changes. Tests use a second
+  ordinary account behind a real sshd on the same machine, made by
+  `scripts/test_room.sh` and marked a test room (P4's test exception).

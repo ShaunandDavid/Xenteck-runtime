@@ -3273,3 +3273,17 @@ no Docker inside the distro so Docker cases skip):
   moves all of them to the room.
 - Nothing of the solid room is built. Every part other than this note is
   Missing until it lands through green hosted CI.
+
+## Solid room: the room channel (2026-12-16, Opus 5.5 hourly run, 21:06Z; plan v7 item 2, A2)
+
+- Implemented: `src/xenteck/room_channel.py` (RoomSettings, RoomChannel:
+  hello, check, run, start, output, input, stop, forget, put, get; the room
+  helper and its job supervisor), `ssh_rehearsal.pinned_options` shared with
+  the rehearsal, `Capture.skip` for bytes the room dropped,
+  `scripts/test_room.sh` (makes and removes a test room), a test-job CI step.
+- Fixture-tested and Integration-tested as labelled in `docs/TEST_MATRIX.md`
+  ("Solid room: the room channel"); the pass line printed 3 of 3 locally as an
+  ordinary user against a real sshd and a second account. Hosted CI: not yet
+  run when this was written.
+- Missing: every seat tool in the solid room (A3 onwards). The channel is not
+  wired to the CLI, the API or the seat options yet.
