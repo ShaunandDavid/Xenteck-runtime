@@ -1933,3 +1933,11 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   `Cloud:`/`Region:` and `Image:`/`Version:` at the top of the job log
   name the runner. Push run 49868561689's test job: AWS us-east-1,
   ubuntu-26.04 20261214.36.1, packages.microsoft.com 403 at 13.107.213.40.
+
+## Cockpit refresh guard (2026-12-16, Opus 5.5 hourly run, 20:06Z)
+
+- `Cockpit.refresh_views` must not touch any widget its guard does not
+  count: it now counts nine (`#tasks, #summary, #audit, #run, #cancel,
+  #review, #queue-view, #filter-tool-activity, #feedback`). If you make the
+  refresh (or `_invalidate_selected`/`_notice`) touch another widget, add
+  it to that query and to the count.
