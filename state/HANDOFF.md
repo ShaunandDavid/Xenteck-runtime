@@ -1720,3 +1720,19 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - If "Wait, don't fail" lands, this case must stay FAILED (the ruling's
   scope names it); if a change makes it wait instead, that change went
   beyond the ruling.
+
+## Waiting for review instead of failing (2026-12-16, Opus 5.5 hourly run)
+
+- The engine branch is in `Engine._loop` where a started call is found:
+  `_review_status()` returns the lease status (or None); `human_reconciled`
+  releases with `unknown`, the statuses in `_REVIEWABLE` wait, anything else
+  fails closed.
+- The wait record is per lease, checked against the events read at the top
+  of the loop, so a waiting run writes at most one ledger change.
+- `worker.run_claimed` maps a `RUNNING` row with an open wait record to
+  `WAITING_OPERATOR`; `State.claim` skips it. If a later change wants the
+  queue to continue by itself after the review, it needs the hold store in
+  the claim path; the ledger alone cannot know.
+- Auto-recover (plan item 3) will turn an `active` lease of a dead runner
+  into `unverified` at startup; the waiting task is then reviewable without
+  an operator's `recover`.

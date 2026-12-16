@@ -2592,3 +2592,45 @@ no Docker inside the distro so Docker cases skip):
   written.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
+
+## A resume before the review waits instead of failing (2026-12-16, Opus 5.5 hourly run)
+
+- Ruling: decision `runtime_hold_changes_ruling_20261216`, "Wait, don't fail"
+  ("A task resumed before you sign waits for your review instead of failing
+  for good."). Plan v6 item 2. Closes the open item in "Row 14: resume after
+  signed review" above (resume before the review failed the task).
+- Implemented (`src/xenteck/engine.py`): on resume, a started call with no
+  result whose own tool lease the hold store records as `active`,
+  `stop_requested` or `unverified` leaves the task in its state with turns
+  unchanged and returns; neither the model nor the tool runs. The first such
+  run records `tool_awaiting_review` (name, operation, lease, generation, the
+  status it saw); later runs for the same lease record nothing.
+  `awaiting_review(row, events)` reads the open record; `status` (CLI and
+  API) shows it as `awaiting_review`. After the signed human review the next
+  resume continues with `unknown`, as before.
+- Still FAILED, as before: no lease record, no coordinator, a lease the
+  store never issued, a lease settled with a known outcome whose result was
+  lost.
+- Queue (`worker.py`, `state.py`): such a job is settled `WAITING_OPERATOR`
+  instead of crashing the worker with "unexpected task state after queue
+  execution"; the claim skips a `RUNNING` task whose wait record has no
+  `tool_result` after it, because the queue cannot see the review. The
+  operator resumes after signing; the queue then settles the job.
+- Fixture-tested (`tests/test_governance.py`, 16 tests): the unverified
+  wait, an `active` lease with a live owner, no lease record (FAILED),
+  known outcome with lost result (FAILED, no wait record), and the queue.
+- Integration-tested locally (`tests/test_lost_worker_fail_closed_real.py`,
+  rewritten): real runner processes SIGKILLed mid-call to real stdio peers,
+  no hold; a resume before recovery waits (`active`) and starts no peer;
+  after `recover` and the second call's review the first still waits while
+  the second completes; after its own review the first completes; each peer
+  saw one call. File name kept so earlier CI runs and notes still point at
+  it.
+- Scratch mutations, each reverted, each failing at least one case: the old
+  fail-closed resume; recording the wait on every run; a known-outcome lease
+  treated as waitable; an `unverified` lease released without review; the
+  worker's mapping removed (worker raises); the claim's exclusion removed
+  (job claimed again).
+- Docs: GOVERNANCE_HOLD.md (new section and table), SECURITY.md, DECISIONS.md
+  (with the ruling's words), TEST_MATRIX.md, QUEUE.md. CI: the governance
+  step pins the new pass lines. Hosted CI: not yet run when this was written.

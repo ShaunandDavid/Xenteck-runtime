@@ -562,10 +562,11 @@ have happened"). His answer at 8:00 AM Eastern: "Yes yes yes lol".
   call was interrupted, a person reviewed it, and whether it took effect is
   unknown.
 - **Everything else still fails closed, exactly as before.** No lease
-  record, no coordinator, a lease still running or `unverified`, a review of
-  a different lease, or a lease that settled with a known outcome whose
-  result was lost: the task fails with the same code. During a hold, resume
-  is refused before it reaches the call.
+  record, no coordinator, a review of a different lease, or a lease that
+  settled with a known outcome whose result was lost: the task fails with
+  the same code. During a hold, resume is refused before it reaches the call.
+  (Changed on 2026-12-16 for a lease still running or `unverified`: the task
+  now waits for the review instead of failing; see the next section.)
 - **Unchanged.** The coordinator's commands, keys and statuses; `clear`
   still needs every blocking lease settled; a signature still means a person
   reviewed the record, not that an effect was undone.
@@ -574,8 +575,8 @@ have happened"). His answer at 8:00 AM Eastern: "Yes yes yes lol".
 | --- | --- |
 | Hold mid-call; resume refused while held; signed review of that lease; clear; task completes with `unknown` and the call ran once | Fixture-tested |
 | The same with real processes: a runner process, the real engine enrolled only through `XENTECK_GOVERNANCE_CONFIG` with one tool backed by a real stdio peer that receives `tools/call` and never answers, is mid-call when the separate control CLI commits the hold. The engine's own in-call hold check stops the call long before the peer's own 30 s timeout, the peer process is gone, and the only blocking lease is the `unverified` tool lease the ledger names. A fresh runner resuming while held, before and after the review, is refused and starts no peer. Clearance is refused until the review; the governance key's review and a review of a lease the store never issued are refused. After the human key's review and signed clearance (generation 2), fresh runners carrying generation 0 or 1 are refused and start nothing; one carrying generation 2 completes the task with `unknown`, the model is told so, and the peer log still shows one process, one call and no later message | Integration-tested (`tests/test_hold_midcall_resume_real.py`, direct-peer case, 2026-12-16; Linux, local as an ordinary user, 11 of 11 runs, the last one the CI block replayed as written, and once in the full suite; hosted CI's test job ran it in the full suite and its pinned governance step in push 49777147839 and pull_request 49777170333 on ac6da33, all five jobs green in each). Four scratch mutations each fail it: the engine's in-call hold check removed (the runner went on 29.7 s, until the peer's own timeout), resume no longer recording the reviewed call as `unknown`, the worker lease taken under any generation (a generation-0 runner completed the task after clearance), and `finish()` ignoring a hold that committed during the lease (nothing was left to review) |
-| Lost worker mid-call with no hold: unreviewed lease fails closed; a review of another call's lease releases only that call | Fixture-tested |
-| The same with real processes: two runner processes, each the real engine enrolled only through `XENTECK_GOVERNANCE_CONFIG` with one tool backed by a real stdio peer that receives `tools/call` and never answers, are killed with SIGKILL mid-call; no hold is ever in effect. Their worker and tool leases stay `active` until the control CLI's `recover` marks all four `unverified`. A signed human review of the second call's lease only (the governance key's is refused). A fresh runner resuming the first task fails it with "unresolved tool operation; manual reconciliation required", records no result, and its lease stays `unverified`; a fresh runner resuming the second completes it with `unknown` and the model is told so. Each peer log still shows one process and one call; generation 0 throughout | Integration-tested (`tests/test_lost_worker_fail_closed_real.py`, 2026-12-16; Linux, local as an ordinary user, 7 of 7 runs, the last one the CI block replayed as written; hosted CI's test job ran it in push 49764676123 and pull_request 49764706771 on 0e9eaf4, all five jobs green in each). Two scratch mutations of the engine's release check each fail it: an `unverified` lease treated as reviewed, and any lease record treated as reviewed (the first task completed instead of failing closed) |
+| Lost worker mid-call with no hold: the unreviewed task waits for its own lease's review (failed closed until 2026-12-16); a review of another call's lease releases only that call | Fixture-tested (see the next section) |
+| The same with real processes: see "A resume before the review waits instead of failing" below. Until 2026-12-16 the unreviewed first task failed closed here, Integration-tested on 0e9eaf4 (push 49764676123, pull_request 49764706771, all five jobs green in each) | Superseded by the row in the next section |
 | Call settled with a known outcome but its result lost: not released | Fixture-tested |
 | The same with real processes: a runner process, the real engine enrolled only through `XENTECK_GOVERNANCE_CONFIG` with one tool backed by a real stdio peer that answers, is killed with SIGKILL by its own hook at the moment the engine goes to record the call's `ok` result: the call has returned and its tool lease reads `finished` (the hook reads it from the hold store just before the kill), and the result never reaches the ledger. No hold is ever in effect. The peer answered one call and is gone; the task is RUNNING with one `tool_started` and no result. Only the killed runner's worker lease blocks (`active`); the call's lease does not, and a signed human review of it is refused ("no matching unresolved lease") and leaves it `finished`. A fresh runner with no hook fails the task with "unresolved tool operation; manual reconciliation required", records no result and starts no peer. `recover` and the human key's review of the worker lease (the governance key's is refused) leave nothing blocking at generation 0 with no notification. Control first: the same runner without the hook completes a task with the peer's answer | Integration-tested (`tests/test_lost_result_not_released_real.py`, 2026-12-16; Linux, local as an ordinary user, 11 of 11 runs, the last one the CI block replayed as written; hosted CI: not yet run when this was written). Three scratch mutations each fail it: the engine treating a `finished` lease as released, the engine treating any lease record as released (both: the task completed instead of failing closed), and `reconcile` accepting a `finished` lease (the review was accepted). The kill comes from the runner's own hook on `Engine._change`; a crash that lands there by itself is not reproduced |
 | Killed broker process mid-tool: the ledger names the reviewed tool lease; resume completes with `unknown`, not replayed | Integration-tested (real SIGKILL, real control CLI) |
@@ -584,10 +585,61 @@ have happened"). His answer at 8:00 AM Eastern: "Yes yes yes lol".
 | Scoreboard row 14: hold while `shell.run` runs, signed review, clear, the same task resumes and finishes | Fixture-tested (stand-in Docker) |
 | The same drill with a real Docker daemon: a second Docker client sees the command's container gone and its later write never lands; resume while held is refused and starts nothing; the only blocking lease is the tool lease the ledger names; after signed review of it and clearance the same task completes, the call recorded and told `unknown`, run once, and the next `shell.run` runs in a new container | Integration-tested (`tests/test_seat_shell_hold_docker.py`, 2026-12-16; local Docker 29.10.1 as an ordinary user, 9 of 9 runs; hosted CI's sandbox job ran all 4 cases, none skipped, in push 49716793713 and pull_request 49716822204 on 70e0d36). Three scratch mutations each fail it: the old fail-closed resume, a replayed call, a cancelled command's container left running |
 
-**Still open.** A resume before the person signs fails the task (as before)
-instead of waiting for the review; a waiting state would be kinder to a busy
-seat and needs its own decision. A real model has not yet been seated for
-this drill.
+**Still open.** A real model has not yet been seated for this drill. (The
+waiting state this paragraph asked for was decided on 2026-12-16; see the
+next section.)
+
+## A resume before the review waits instead of failing (2026-12-16)
+
+Before this change a task resumed before the person signed the review of
+its interrupted call failed for good ("unresolved tool operation; manual
+reconciliation required"), even though the review was still coming.
+
+Ruling: decision `runtime_hold_changes_ruling_20261216`. The question put
+to Shaun: "Each of these four next changes alters what your signature or
+the stop cord does, so the runs can't build them without your yes. Which
+ones may they build?" His selection, through the question card, reached the
+session on 2026-12-16 at about 6:44 AM Eastern and included "Wait, don't
+fail (Recommended)", described to him as: "A task resumed before you sign
+waits for your review instead of failing for good."
+
+- **The task waits, unchanged and resumable.** On resume, a started call
+  with no result whose own tool lease the hold store records as still
+  running (`active`, or `stop_requested` during a hold) or `unverified`
+  leaves the task in its state (`RUNNING`) with its turns unchanged. The run
+  calls neither the model nor the tool, and returns.
+- **The wait is recorded once per lease.** The first such run records a
+  `tool_awaiting_review` event (tool name, operation, lease, generation, and
+  the lease status it saw); later runs that find the same lease unreviewed
+  record nothing more. `status` (CLI and API) shows it as `awaiting_review`
+  while the call has no result.
+- **After the signed review, the next resume continues** exactly as in the
+  section above: the call is recorded and told `unknown`, never run again.
+- **Still FAILED, as before:** no lease record, no hold coordinator, a lease
+  this store never issued, or a lease that settled with a known outcome
+  (`finished`, `local_worker_stopped`) whose result was lost. None of these
+  can ever be reviewed, so waiting would wait forever.
+- **The queue.** A queued task that waits leaves its job `WAITING_OPERATOR`,
+  and the queue does not claim it again while the wait record has no result
+  after it: the queue cannot see the hold store's review, so the operator's
+  `resume` continues the task after signing, and the queue then settles the
+  job by itself. Before this change the worker would have failed such a
+  task.
+- **Unchanged.** The coordinator's commands, keys and statuses; resume is
+  still refused while a hold is in effect; `clear` still needs every
+  blocking lease settled; a lease still recorded as running still needs
+  recovery (only a provably dead owner) before it can be reviewed; a
+  signature still means a person reviewed the record, not that an effect was
+  undone. No key gains authority.
+
+| Path | Status |
+| --- | --- |
+| Lost worker mid-call (cancelled in-process, no hold), lease `unverified`: two resumes leave the task `RUNNING` with its turns unchanged, the model not asked, one wait record, no failure, no result; `status` shows `awaiting_review`; a review of another call's lease releases only that call; after its own review the task completes with `unknown` and the call ran once | Fixture-tested (`tests/test_governance.py`, 2026-12-16) |
+| A tool lease left `active` with an owner that is still alive (the test's own process): recovery refuses it, a review is refused, two resumes wait with one record (status `active`) and nothing runs | Fixture-tested (`tests/test_governance.py`, 2026-12-16) |
+| A started call with no lease record, with the hold enrolled: still FAILED, no wait record, nothing ran | Fixture-tested (`tests/test_governance.py`, 2026-12-16) |
+| A call settled with a known outcome but its result lost: still FAILED, no wait record | Fixture-tested (`tests/test_governance.py`) |
+| A queued task waiting for review: the worker leaves its job `WAITING_OPERATOR`, does not claim it again, also not after the review; the operator's resume completes the task with the call run once; the next claim settles the job `DONE` | Fixture-tested (`tests/test_governance.py`, 2026-12-16) |
+| With real processes: two runner processes, each the real engine enrolled only through `XENTECK_GOVERNANCE_CONFIG` with one tool backed by a real stdio peer that receives `tools/call` and never answers, are killed with SIGKILL mid-call; no hold is ever in effect. A fresh runner resuming the first task before recovery waits (lease still `active`, one wait record) and starts no peer; the four leases stay `active` until the control CLI's `recover` marks them `unverified`. A signed human review of the second call's lease only (the governance key's is refused). The first task, resumed again, still waits with no second record and its lease `unverified`; the second completes with `unknown`. After the human review of its own lease the first completes with `unknown` too. Each peer log still shows one process and one call; generation 0 throughout | Integration-tested (`tests/test_lost_worker_fail_closed_real.py`, 2026-12-16, rewritten for this ruling; Linux, local as an ordinary user; hosted CI: not yet run when this was written) |
 
 ## The seat scoreboard runs with the hold enrolled (2026-12-15)
 

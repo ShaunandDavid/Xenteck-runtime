@@ -2382,14 +2382,27 @@ Found while building it:
 | Hold mid-call, resume refused while held, signed review of that lease, task completes with `unknown`, call ran once, model told | Fixture-tested |
 | The same with a runner process mid-call to a real stdio peer, the hold, reviews and clearance through the control CLI, and each resume in a fresh runner; resumes while held and under generations from before the clearance are refused and start no peer (`tests/test_hold_midcall_resume_real.py`, direct-peer case, added 2026-12-16) | Integration-tested (Linux, local as an ordinary user, 11 of 11 runs and once in the full suite; hosted CI: push 49777147839 and pull_request 49777170333 on ac6da33, all five jobs green in each) |
 | The same with a real native child process in place of the peer: the hold ends it by SIGTERM before its late write, which never lands; no second child starts on any resume (`tests/test_hold_midcall_resume_real.py`, native child case, added 2026-12-16) | Integration-tested (Linux, local as an ordinary user, 14 of 14 runs; hosted CI test job, push 49781349590 and pull_request 49781382412 on d5a3356) |
-| Unreviewed lease fails closed; another lease's review releases only its own call | Fixture-tested |
-| The same with two runner processes killed mid-call with no hold, real peers, `recover` and review through the control CLI, and each resume in a fresh runner (`tests/test_lost_worker_fail_closed_real.py`, 1 test, added 2026-12-16) | Integration-tested (Linux, local as an ordinary user, 7 of 7 runs; hosted CI: push 49764676123 and pull_request 49764706771 on 0e9eaf4, all five jobs green in each) |
+| Unreviewed lease fails closed; another lease's review releases only its own call (until 2026-12-16; the unreviewed task now waits, see "A resume before the review waits" below) | Fixture-tested |
+| The same with two runner processes killed mid-call with no hold, real peers, `recover` and review through the control CLI, and each resume in a fresh runner (`tests/test_lost_worker_fail_closed_real.py`, 1 test, added 2026-12-16) | Integration-tested for the fail-closed version (Linux, local as an ordinary user, 7 of 7 runs; hosted CI: push 49764676123 and pull_request 49764706771 on 0e9eaf4, all five jobs green in each); rewritten for the wait the same day, see below |
 | Known-outcome lease with a lost result is not released | Fixture-tested |
 | The same with a runner process killed by SIGKILL (its own hook) right after its call to a real stdio peer returned and the tool lease settled `finished`, before the result reached the ledger; no hold; a signed review of the settled lease refused, a fresh runner fails the task closed and starts no peer; `recover` and review of the worker lease leave nothing blocking (`tests/test_lost_result_not_released_real.py`, added 2026-12-16, not one of the 16 counted below) | Integration-tested (real runner, peer and control CLI processes; local as an ordinary user, 11 of 11 runs; hosted CI: not yet run when this was written) |
 | Killed broker mid-tool: ledger names the reviewed lease; resume completes, not replayed | Integration-tested (real processes) |
 | Terminal activity shows "Outcome unknown: reviewed by a person" and hides the lease record | Fixture-tested |
 | Scoreboard: 7 of 16 PASS (row 14 joins 1, 3, 4, 5, 6, 7) | Fixture-tested |
 | Row 14's second drill with a real Docker daemon (hold mid `shell.run`, container gone to a second Docker client, resume refused while held, signed review of the ledger-named lease, clear, `unknown`, run once, next command in a new container; `tests/test_seat_shell_hold_docker.py`, added 2026-12-16) | Integration-tested (local Docker; hosted CI sandbox job, push 49716793713 and pull_request 49716822204 on 70e0d36) |
+
+## A resume before the review waits instead of failing (2026-12-16)
+
+Ruling: decision `runtime_hold_changes_ruling_20261216`, "Wait, don't fail".
+
+| Check | Status |
+| --- | --- |
+| Unreviewed `unverified` lease: two resumes leave the task `RUNNING`, turns unchanged, model not asked, one `tool_awaiting_review` record, no failure or result; `status` shows `awaiting_review`; another lease's review releases only its call; after its own review the task completes with `unknown`, the call ran once | Fixture-tested (`tests/test_governance.py`) |
+| Lease left `active` with a live owner: recovery and review refused; two resumes wait with one record (status `active`); nothing runs | Fixture-tested (`tests/test_governance.py`) |
+| Started call with no lease record, hold enrolled: still FAILED, no wait record | Fixture-tested (`tests/test_governance.py`) |
+| Known-outcome lease with a lost result: still FAILED, no wait record | Fixture-tested (`tests/test_governance.py`) |
+| Queue: the job waits for the operator and is not claimed again, also not after the review; the operator's resume completes the task; the next claim settles the job `DONE` | Fixture-tested (`tests/test_governance.py`) |
+| Two runner processes killed mid-call with no hold, real peers: a resume before recovery waits (`active`) and starts no peer; after `recover` and the second call's review, the first still waits (one record, `unverified`) while the second completes with `unknown`; after its own review the first completes with `unknown`; each peer saw one call (`tests/test_lost_worker_fail_closed_real.py`, rewritten 2026-12-16) | Integration-tested (Linux, local as an ordinary user; hosted CI: not yet run when this was written) |
 
 ## Row 12: seat memory (2026-12-15)
 
