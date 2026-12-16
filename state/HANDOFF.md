@@ -1632,3 +1632,18 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The ledger's `tool_lease` event names the call's tool lease; the case
   reviews that exact id. `governance-control status` alone cannot tell the
   two calls' tool leases apart.
+
+## A hold mid-call with a real runner and peer (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_hold_midcall_resume_real.py`'s runner takes the generation
+  as an argument (`-` for none) and prints either `{"state": ...}` or
+  `{"held": ...}`; `Engine.run` raises `GovernanceHeld` on a hold or a
+  stale grant, and the runner turns that into output with exit 0.
+- `LocalPeer` refuses a timeout above 30 s (`ValueError`, which the engine
+  records as the tool's own error and the task then completes). The test
+  uses 30 s for the peer client and 120 s for the tool and the engine, and
+  asks the hold to stop the runner within 15 s.
+- A trigger moves the generation 0 to 1 and a clear 1 to 2, so after
+  clearance both 0 and 1 are stale grants; the case checks both.
+- The control CLI is the only signer path: `submit` reads the current
+  generation from `status` before each signed command.
