@@ -123,6 +123,13 @@ jobs:
           grep -Eq '^Ran 1 test' "$scratch/live-owner-wait.log"
           grep -Fqx 'OK' "$scratch/live-owner-wait.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_startup_recovery_busy_real.py -v 2>&1 | tee "$scratch/startup-recovery-busy.log"
+          grep -Fqx "A governed worker process started while another process held the hold store's write lock opened the store, waited out the lock in its startup recovery, and then marked a killed runner's leases unverified" "$scratch/startup-recovery-busy.log"
+          grep -Fqx 'A governed worker process whose startup recovery met a write lock held past its 5 s window stopped before taking work: it recovered nothing and its queued job stayed unclaimed' "$scratch/startup-recovery-busy.log"
+          grep -Fqx 'A governed worker process started while another process held the hold store exclusively stopped at once when opening it, before recovery: nothing recovered, nothing claimed' "$scratch/startup-recovery-busy.log"
+          grep -Eq '^Ran 3 tests' "$scratch/startup-recovery-busy.log"
+          grep -Fqx 'OK' "$scratch/startup-recovery-busy.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_open_seat.py -v 2>&1 | tee "$scratch/seat.log"
           grep -Fqx 'Open seat wrote, patched and read inside its workspace with no approval and completed' "$scratch/seat.log"
           grep -Fqx 'Open seat still stopped for approval before an effect that leaves the workspace' "$scratch/seat.log"

@@ -2873,3 +2873,38 @@ no Docker inside the distro so Docker cases skip):
   (got "ConnectionResetError: Connection lost" where it expects the
   BrowserError sentence), the load-dependent failure the 15:03Z audit
   entry reported; this test ok in that suite.
+
+## Startup recovery meeting a busy store, with real processes only (2026-12-16, Opus 5.5 hourly run, 15:06Z)
+
+- Same fallback as above (plan v6 items 1 to 5 done, item 6 waits on
+  Grandpa): GOVERNANCE_HOLD.md's "A busy store at the moment of recovery"
+  was Fixture-tested (an in-process call of `recover_at_start` while a
+  thread held an exclusive lock). Test, CI pin and notes only: no runtime
+  code, nothing about what the hold promises.
+- Integration-tested locally (`tests/test_startup_recovery_busy_real.py`,
+  3 tests, Linux, ordinary user, umask 022, `PYTHONUNBUFFERED` unset,
+  Python 3.12.3, 6 of 6 runs, the last one the CI block replayed as
+  written): a runner process SIGKILLed mid-call to a real stdio peer leaves
+  two `active` leases with a dead owner; a separate process locks the hold
+  store; a governed `xenteck worker-once` process starts. With the write
+  lock (`BEGIN IMMEDIATE`, readers still served) the worker opens the store
+  and its recovery retries (seen as the store open in its descriptor table
+  across 0.6 s; nothing recovered meanwhile); after the lock is let go it
+  marks both leases `unverified` and ends after the release. Held past the
+  5 s window, the worker exits 2 ("governance store is unavailable;
+  execution fenced") after at least 5 s, before the lock frees, with no
+  recovery line, nothing recovered, its queued job unclaimed. Control: an
+  exclusive lock at startup stops it in under 5 s, before recovery.
+- Scratch mutations, each reverted, each failing it: recovery without the
+  busy-store retry; the retry with no end to its window; a recovery failure
+  swallowed by the CLI hook (the worker exited 0 with `GOVERNANCE_HELD`);
+  opening the store waiting 6 s.
+- Not covered: an exclusive lock that lands after the store is opened and
+  before recovery (the fixture row's case); from outside the process only
+  the write lock reaches recovery without a hook.
+- Docs: one row each in GOVERNANCE_HOLD.md and TEST_MATRIX.md under the
+  busy-store fixture rows; a bullet under the "Governed processes run
+  recovery by themselves at startup" entry in DECISIONS.md. CI: the
+  governance step runs the file right after the live-owner block and pins
+  its three pass lines, "Ran 3 tests" and OK.
+- Hosted CI: not yet run when this was written.

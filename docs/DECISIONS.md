@@ -1689,6 +1689,15 @@ Same direction as the open seat. Three changes, each with the default path uncha
   lease was still recorded as running. A store that predates owner identity
   is reported and the process goes on; a busy store is retried for 5 s;
   other store failures stay fatal.
+- **A busy store at startup, shown with real processes only (2026-12-16,
+  Opus 5.5 hourly run; test only, no change to this ruling's scope).**
+  `tests/test_startup_recovery_busy_real.py` builds on the ruling's words
+  ("On startup with the hold on, the runtime marks crashed runners' work for
+  your review by itself. It releases nothing; you still sign.") and on the
+  choice above: with another process holding the store's write lock, a
+  governed worker's recovery waits and then marks the dead runner's leases;
+  past the 5 s window, or with the store held exclusively when it opens, the
+  worker stops before it takes work and marks nothing.
 - **Rejected.** Running it in every command (read-only commands such as
   `status` should not write the hold store); a quiet startup with nothing on
   stderr (the operator would not see what was marked); treating a legacy

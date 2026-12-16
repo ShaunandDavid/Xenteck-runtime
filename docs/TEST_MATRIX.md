@@ -2418,6 +2418,7 @@ Ruling: decision `runtime_hold_changes_ruling_20261216`, "Auto-recover".
 | During a hold: `stop_requested` leases of a dead runner become `unverified`, the process is refused, the hold and its generation stay, `clear` still refused | Integration-tested (same file) |
 | A store that predates owner identity: reported as unavailable, not fatal | Integration-tested (same file) |
 | A busy store at recovery time is waited out (in-process call, real killed runner) | Fixture-tested (same file) |
+| The same with real processes only: a killed runner's two leases; another process holds the store's write lock (readers still served) when a governed `worker-once` process starts: its recovery retries until the lock is let go, then marks both `unverified`; held past the 5 s window the worker exits 2 before taking work, nothing recovered, its queued job unclaimed; control: an exclusive lock at startup stops it at once, before recovery (`tests/test_startup_recovery_busy_real.py`, added 2026-12-16) | Integration-tested (Linux, local as an ordinary user, 6 of 6 runs, the last one the CI block replayed as written; hosted CI: not yet run when this was written) |
 
 ## Row 12: seat memory (2026-12-15)
 

@@ -1810,3 +1810,18 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   after startup recovery makes the lease `unverified`, `status` still shows
   `active` in `awaiting_review`. Measured, not changed (display only; the
   engine reads the store's own status when it decides).
+
+## The startup-recovery lock holder (2026-12-16, Opus 5.5 hourly run, 15:06Z)
+
+- `tests/test_startup_recovery_busy_real.py`'s `LOCKER` takes the SQL to run
+  as an argument (`BEGIN IMMEDIATE` or `BEGIN EXCLUSIVE`), writes a `taken`
+  marker, waits for a `release` file or its own deadline, writes the
+  wall-clock time to `released` just before `COMMIT`.
+- The write lock is what lets the worker get past `HoldCoordinator.__init__`
+  (a read) to `recover()` (`BEGIN IMMEDIATE`). Each recovery attempt opens a
+  new connection and waits 0.25 s, then `_patiently` sleeps 0.1 s, so the
+  store shows up in `/proc/<pid>/fd` most of the time while it retries; the
+  test waits for sightings 0.6 s apart before it releases the lock, which
+  takes more than one attempt and cannot be the brief opening read.
+- The killed runner comes from `test_auto_recover_real.RUNNER` and `PEER` by
+  import, like the live-owner and queue-wait tests.
