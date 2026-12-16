@@ -27,6 +27,7 @@ from .seat_agents import CALLER
 NAME = "shell.run"
 START, OUTPUT, STOP, INPUT = "shell.start", "shell.output", "shell.stop", "shell.input"
 # Allow-listed Python packages from the operator's private wheelhouse (deps.install).
+RUNTIMES = (None, "runsc")
 DEPS = "deps.install"
 DEPS_SCOPE = "seat:deps"
 PACKAGES = ".seat-packages/python"
@@ -90,7 +91,7 @@ def _canonical(name):
 
 class ShellTool:
     def __init__(self, workspace, image, *, docker, socket="/var/run/docker.sock", seconds=DEFAULT_SECONDS,
-                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None):
+                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None, runtime=None):
         if not _IMAGE.fullmatch(image or ""):
             raise ValueError("configure a preloaded, pinned shell image (name@sha256:... or an image id sha256:...)")
         if not docker or not Path(docker).is_absolute() or not Path(socket).is_absolute():
@@ -110,6 +111,10 @@ class ShellTool:
         self.seconds, self.output_bytes, self.uid, self.gid, self.root = seconds, output_bytes, uid, gid, root
         self.swept = False
         self.jobs = {}
+        # gVisor puts its own kernel between the seat's code and the host's; None keeps Docker's own.
+        if runtime not in RUNTIMES:
+            raise ValueError("the shell runtime is runsc (gVisor) or none for Docker's default")
+        self.runtime = runtime
         self.packages = None
         if packages is not None:
             packages = Path(packages).absolute()
@@ -161,6 +166,7 @@ class ShellTool:
         return [self.docker, "--config", str(config), "--host=unix://" + self.socket, "run",
                 "--name", name, "--label", LABEL + "=v1", "--label", OWNER + "=" + owner(),
                 *(["--interactive"] if interactive else []), "--pull=never", "--init", NETWORK,
+                *(["--runtime=" + self.runtime] if self.runtime else []),
                 "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", "--memory=4g",
                 "--memory-swap=4g", "--cpus=2", f"--user={self.uid}:{self.gid}", "--read-only",
                 "--tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777", "--env=HOME=/tmp", "--env=TMPDIR=/tmp",
