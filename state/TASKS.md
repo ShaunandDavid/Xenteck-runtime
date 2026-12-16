@@ -2783,5 +2783,20 @@ no Docker inside the distro so Docker cases skip):
 - Docs: one row each in GOVERNANCE_HOLD.md and TEST_MATRIX.md under the
   no-lease-record fixture rows; a bullet under the "Wait, don't fail" entry
   in DECISIONS.md. CI: the governance step runs the file right after the
-  lost-result block and pins its pass line, "Ran 1 test" and OK. Hosted CI:
-  not yet run when this was written.
+  lost-result block and pins its pass line, "Ran 1 test" and OK.
+- Hosted CI on c1813b0 (the same files before the rebase onto 1abf164):
+  push 49817084112 all five jobs green, the test ok in the full suite and
+  the pinned step; pull_request 49817134358 failed only in
+  `test_hold_direct_paths` `test_no_write_lands_after_the_hold_commits_across_processes`
+  (writer 3 fenced while taking its lease: exit 3, "governance store is
+  unavailable; execution fenced"; the slow-disk cause recorded 2026-12-15
+  under "Hold race test"), with this test ok in that full suite.
+  rerun-failed-jobs is refused from here (403), so that commit did not land.
+  Local: 10 of 10 runs as an ordinary user (three on the trees rebased
+  onto 3f23866 and 1abf164, two of them the CI block replayed as written).
+- Local note: a copy made with `git archive | tar -x` gets mode 0664 files
+  (git's default tar.umask), and `test_extensions` then refuses its
+  group-writable manifest; use `git -c tar.umask=0022 archive`. The local
+  full suite (1,363 tests, on such a copy) had the 3 known
+  `test_git_snapshot` local failures and that `test_extensions` error;
+  `test_extensions` alone passed after `chmod -R g-w`.
