@@ -1926,6 +1926,52 @@ no Docker inside the distro so Docker cases skip):
   client connects only when it sends its first request and that request
   (`approved_call`, `reference_request`) checks the hold first.
 - CI: the governance step in the test job pins the pass line, "Ran 1 test"
-  and OK. Hosted CI: in the room entry for this landing.
+  and OK. Hosted CI push 49726247250 and pull_request 49726263175 on
+  d0e7027: all five jobs green; the case ran in the full suite (1,328
+  tests) and its pinned step. Landed on `claude/runtime-build` by
+  fast-forward from 978dbbd (rebased once onto the PTY create landing;
+  the first push run, 49724839133 on 527589b, failed only because that
+  runner's `apt-get update` got 403 from packages.microsoft.com in the
+  speech step; its pull_request run 49724864705 passed all five).
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.
+
+## Enrolled HTTP MCP server process under a hold (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md` labelled "Enrolled HTTP MCP app refuses tool,
+  resource and prompt requests during a hold" Fixture-tested: the app runs
+  in the test's own process through an ASGI transport and `Workspace.read`
+  is patched. The stdio server's equivalent was already Integration-tested;
+  the HTTP server's was not.
+- New `tests/test_mcp_http_server_hold.py` (1 test):
+  - the real `python -m xenteck.mcp_http` server on a free loopback port,
+    enrolled only through `XENTECK_GOVERNANCE_CONFIG` in its environment;
+  - the client is an `HttpReadPeer` built with no enrollment (the test
+    checks the variable is absent), over a real socket, so every refusal is
+    the server's own;
+  - Linux inotify (`IN_OPEN`) on the workspace records each file the server
+    process opens;
+  - hold (governance key) and clear (human key) through the control CLI.
+  Before the hold the server answers a tool read, a resource read and a
+  prompt (`synthetic page`; the prompt behind its fixed untrusted-reference
+  banner) and opens `note.txt`. Held: all three are refused with an
+  ordinary error that does not carry the file's text, inotify records no
+  open, the server is still running, no lease blocks. After signed
+  clearance the same server process answers all three and opens the file
+  again; generation 2, nothing blocking.
+- Local evidence: Python 3.12.3, ordinary user, umask 022, 11 of 11 runs of
+  the final version green (one of them the CI step replayed whole). Two
+  scratch mutations of `governed_surface.connector_handler`, each reverted,
+  each fail it: ignoring the server's enrollment (all three served under
+  the hold) and running the handler before the hold check (refused, but
+  inotify saw `note.txt` opened three times).
+- CI: pinned in the test job's governance step after the held-transport
+  case (pass line, "Ran 1 test", OK). Hosted CI: in the room entry for
+  this landing.
+- Also named the hosted CI runs that two labels still called "not yet
+  run": d0e7027 (push 49726247250, pull_request 49726263175) and the
+  04:06Z run's 978dbbd (push 49722535700, pull_request 49722556806; its
+  sandbox jobs printed the PTY create pass line), each checked with the
+  GitHub API and the job logs.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.

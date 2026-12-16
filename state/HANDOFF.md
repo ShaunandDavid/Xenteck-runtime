@@ -1517,3 +1517,18 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   takes two edits: `HttpReadPeer`'s `@peer_operation` and the
   `connector_operation` wrapper on its first request. One alone leaves the
   socket closed.
+
+## The HTTP MCP server process under a hold (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_mcp_http_server_hold.py` picks a free port by binding port 0
+  and closing it, then starts the server on it; a port taken in between
+  would show as "the HTTP MCP server exited before it listened".
+- The server checks `Host` against its own port, so a counting proxy in
+  front of it on another port is refused. That is why the held-transport
+  case uses a bare listener and this case watches the workspace with
+  inotify instead.
+- The inotify watch covers the workspace directory only (not
+  subdirectories); the test's file sits at its top.
+- The prompt text comes back behind the reference banner ("Untrusted
+  reference text. ..."); the test compares the part after the last blank
+  line.
