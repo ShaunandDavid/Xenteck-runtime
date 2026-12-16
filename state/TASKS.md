@@ -2675,7 +2675,7 @@ no Docker inside the distro so Docker cases skip):
 - Docs: GOVERNANCE_HOLD.md (new section and table), DECISIONS.md and
   SECURITY.md with the ruling's words, TEST_MATRIX.md. CI: the governance
   step runs the file and pins its five pass lines, "Ran 5 tests" and OK.
-  Hosted CI: not yet run when this was written.
+  Hosted CI: push 49805263702 and pull_request 49805308012 on d71db9a, all five jobs green in each (landed 2026-12-16 13:40Z).
 
 ## The queue's wait for review, with real processes (2026-12-16, Opus 5.5 hourly run)
 

@@ -2411,7 +2411,7 @@ Ruling: decision `runtime_hold_changes_ruling_20261216`, "Auto-recover".
 
 | Check | Status |
 | --- | --- |
-| Governed `resume` after a runner was SIGKILLed mid-call to a real peer: only the dead runner's leases become `unverified`, a live runner's stay `active` (refused), stderr reports both, nothing released, generation 0; the task then waits for review of its `unverified` lease; no peer starts; a second start reports only the live leases | Integration-tested (`tests/test_auto_recover_real.py`; Linux, local as an ordinary user; hosted CI: not yet run when this was written) |
+| Governed `resume` after a runner was SIGKILLed mid-call to a real peer: only the dead runner's leases become `unverified`, a live runner's stay `active` (refused), stderr reports both, nothing released, generation 0; the task then waits for review of its `unverified` lease; no peer starts; a second start reports only the live leases | Integration-tested (`tests/test_auto_recover_real.py`; Linux, local as an ordinary user; hosted CI: push 49805263702 and pull_request 49805308012 on d71db9a, all five jobs green in each) |
 | `worker-once` and the API server recover once at startup; a quiet store prints nothing | Integration-tested (same file) |
 | During a hold: `stop_requested` leases of a dead runner become `unverified`, the process is refused, the hold and its generation stay, `clear` still refused | Integration-tested (same file) |
 | A store that predates owner identity: reported as unavailable, not fatal | Integration-tested (same file) |
