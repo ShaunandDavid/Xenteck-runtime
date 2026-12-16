@@ -109,11 +109,15 @@ class RowTenFailureNote(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "linux" and os.getuid() != 0 and seat_acceptance.installed_browser()
                      and shutil.which("sleep"), "needs Linux, a non-root user, a Chrome or Chromium and sleep(1)")
-class RowTenSilentFirstStart(unittest.TestCase):
+class SilentFirstStartOfRowTen(unittest.TestCase):
     """Row 10 failed a ninth time in hosted CI (2026-12-16, pull_request run 49834004164) with
     "the browser did not answer within 30 seconds of starting"; in that job the next start took
     about 23 s and later ones about 1 s. Pass line: when the browser's first start stays silent,
-    row 10 still passes, its text is unchanged, and stderr says the browser was started again."""
+    row 10 still passes, its text is unchanged, and stderr says the browser was started again.
+
+    The class name sorts after Scoreboard on purpose: unittest runs this module's classes in name
+    order, so the scoreboard's row 10 stays the first real browser start of a CI test job and
+    meets a cold runner with both of its starts, as an operator's first page would."""
 
     def test_row_10_passes_when_the_first_start_stays_silent(self):
         import xenteck.seat_browser as seat_browser

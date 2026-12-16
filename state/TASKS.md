@@ -3027,16 +3027,35 @@ no Docker inside the distro so Docker cases skip):
   Chrome reads the page; silent twice, named, two starts, both stopped,
   both profiles gone; exits while starting, one start; pipe closed before
   the first command, order forced, exit status named) and
-  `tests/test_seat_acceptance.py` `RowTenSilentFirstStart` (row 10 passes
+  `tests/test_seat_acceptance.py` `SilentFirstStartOfRowTen` (row 10 passes
   through the real engine with the hold enrolled when the first start stays
   silent). The CI browser block replayed as written passed. Four scratch
   mutations each fail them (no second start; the same profile reused;
   the raw connection error; a second start after an exit too).
 - CI: the browser step pins the new pass line and "Ran 14 tests", and runs
-  `RowTenSilentFirstStart` alone with its pass line pinned.
+  `SilentFirstStartOfRowTen` alone with its pass line pinned.
 - NOT yet shown: that hosted CI's slow first starts are rescued by the
   second start. That needs a CI run where the first start stays silent; look
   for "Row 10: the browser's first start stayed silent" in the test job's
   log. Keep counting row 10 failures; if one comes with "(second start; ...)",
   the second start was not enough either. Hosted CI on this branch: not yet
   run when this was written.
+- Hosted CI on c1c5105 (the same change before the rebase onto 190217e):
+  push 49844596171 and pull_request 49844639795, both all five jobs green;
+  each test job ran the 14 browser tests and the new row 10 case in the full
+  suite and in the pinned browser step, scoreboard 16 of 16. No "Row 10: the
+  browser's first start stayed silent" line in either: the first start was
+  quick on both runners, so the second start was not used there.
+- In those runs the new row 10 case ran BEFORE the scoreboard (unittest runs
+  a module's classes in name order: `RowTen...` < `Scoreboard`) and took
+  about 11 s as the job's first real browser start, so it, not row 10, met
+  the cold runner. Renamed `SilentFirstStartOfRowTen` so it runs after
+  `Scoreboard`: row 10 stays the first real browser start of a test job and
+  meets a cold runner with both of its starts.
+- Rebased onto 190217e as 598c331 (PR #63): its push run 49847995430 failed
+  only in the postgres job, `test_tui_history`
+  `PostgresCockpitHistory.test_workspace_replacement_and_bad_filter_clear_old_results`
+  (a cockpit refresh timer fired while the screen was gone: "No nodes match
+  '#feedback'", after "Audit workspace changed."). No TUI or Postgres code
+  is touched here; not changed. rerun-failed-jobs is refused from here, so
+  598c331 does not land; the rename commit after it gets new runs.
