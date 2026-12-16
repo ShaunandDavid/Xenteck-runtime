@@ -627,6 +627,8 @@ async def row_10_web(rig):
     searched = (isinstance(found, dict) and found.get("untrusted") is True and len(queries) == 1
                 and "q=xenteck+seat+notes" in queries[0] and [r["url"] for r in found["results"]] == [WEB_PAGE])
     page = ok.get("browser.open")
+    if isinstance(page, dict) and page.get("restarted"):  # evidence for the CI log; the row's text stays the same
+        print(f"Row 10: {page['restarted']}; the second start read the page", file=sys.stderr)
     browsed, note = False, rig.refused(task, "browser.open") or "no browser on this host"
     if browser is None and rig.seat_browser is None:  # the cause, not the engine's refusal that follows from it
         note = NO_BROWSER
@@ -1067,7 +1069,8 @@ async def measure(number):
         rig = Rig(root, governance=Ed25519PrivateKey is not None,
                   seat_mcp=mcp_file(root) if needs.get("mcp") else None)
         try:
-            result = await asyncio.wait_for(probe(rig), 90)
+            # Above the browser tool's own bound (two starts, the page, 105 s), so row 10 names its own failure.
+            result = await asyncio.wait_for(probe(rig), 120)
         except Exception as exc:  # a probe that crashes is a failed row, recorded with its cause
             result = Outcome(FAIL, f"probe error {type(exc).__name__}: {str(exc)[:160]}")
         finally:
