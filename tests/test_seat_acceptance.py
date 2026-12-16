@@ -107,6 +107,33 @@ class RowTenFailureNote(unittest.TestCase):
         self.assertIn("web search by the seat: yes", result.detail)
 
 
+@unittest.skipUnless(sys.platform == "linux" and os.getuid() != 0 and seat_acceptance.installed_browser()
+                     and shutil.which("sleep"), "needs Linux, a non-root user, a Chrome or Chromium and sleep(1)")
+class RowTenSilentFirstStart(unittest.TestCase):
+    """Row 10 failed a ninth time in hosted CI (2026-12-16, pull_request run 49834004164) with
+    "the browser did not answer within 30 seconds of starting"; in that job the next start took
+    about 23 s and later ones about 1 s. Pass line: when the browser's first start stays silent,
+    row 10 still passes, its text is unchanged, and stderr says the browser was started again."""
+
+    def test_row_10_passes_when_the_first_start_stays_silent(self):
+        import xenteck.seat_browser as seat_browser
+        with TemporaryDirectory() as root:
+            wrapper = Path(root) / "silent-once"
+            wrapper.write_text(f'#!/bin/sh\nif [ ! -e {root}/first ]; then : > {root}/first; '
+                               f'exec {shutil.which("sleep")} 60; fi\nexec {seat_acceptance.installed_browser()} "$@"\n')
+            wrapper.chmod(0o755)
+            err = io.StringIO()
+            with mock.patch.dict(os.environ, {"XENTECK_SEAT_BROWSER": str(wrapper)}), \
+                    mock.patch.object(seat_browser, "STARTS", (1, seat_browser.STARTS[1])), redirect_stderr(err):
+                result = asyncio.run(seat_acceptance.measure(10))
+            self.assertTrue((Path(root) / "first").exists())
+        self.assertEqual(result.status, seat_acceptance.PASS, result.detail)
+        self.assertIn("controlled browser: yes (headless Chromium ran the page's script", result.detail)
+        self.assertIn("Row 10: the browser's first start stayed silent for 1 seconds; it was stopped and the "
+                      "browser started once more; the second start read the page\n", err.getvalue())
+        print("Row 10 passed with a browser whose first start stayed silent: it was started once more")
+
+
 class CleanMachineRepeat(unittest.TestCase):
     """Found by repeating the seat guide on a clean machine (2026-12-15): with no browser
     installed, row 10's note blamed policy ("not granted by policy") instead of the missing
