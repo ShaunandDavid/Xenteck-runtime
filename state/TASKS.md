@@ -2676,3 +2676,28 @@ no Docker inside the distro so Docker cases skip):
   SECURITY.md with the ruling's words, TEST_MATRIX.md. CI: the governance
   step runs the file and pins its five pass lines, "Ran 5 tests" and OK.
   Hosted CI: not yet run when this was written.
+
+## The queue's wait for review, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- GOVERNANCE_HOLD.md's queue row under "A resume before the review waits"
+  was Fixture-tested (in-process `worker.once`). `tests/test_queue_wait_real.py`
+  adds a real version: the runner that started the call is its own process,
+  SIGKILLed while a real stdio peer holds the call, and every queue step is
+  a separate governed `xenteck worker-once` process, so it also shows the
+  startup recovery (item 3) and the wait (item 2) working together.
+  - First worker: recovers the dead runner's worker and tool leases
+    (`unverified`), claims the job, leaves the task `RUNNING` with one wait
+    record and the job `WAITING_OPERATOR`.
+  - Next workers, before and after the human review: `{"job": null}`, no
+    recovery line, no second wait record.
+  - A fresh runner (the operator's resume) completes the task with
+    `unknown`; the next worker settles the job `DONE`. The peer saw one
+    process and one call; generation 0.
+- Local: Linux, ordinary user, umask 022, `PYTHONUNBUFFERED` unset. Two
+  scratch mutations each fail it: the claim's exclusion removed, the
+  worker's mapping removed.
+- Imports the peer and runner scripts from `tests/test_auto_recover_real.py`.
+- CI: the governance step runs it after the auto-recover block and pins its
+  pass line, "Ran 1 test" and OK. Hosted CI: not yet run when this was
+  written.
+- Test, CI pin, labels and notes only; no runtime code.
