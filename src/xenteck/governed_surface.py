@@ -4,10 +4,12 @@ from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import field
 from functools import wraps
+import json
 import os
 from pathlib import Path
+import sys
 
-from .governance import GovernanceHeld, load_governance
+from .governance import GovernanceHeld, load_governance, recover_at_start
 
 
 def add_options(parser, *, epoch=False):
@@ -32,6 +34,20 @@ def selected_gate(path, *, outside=None):
     if outside is not None and gate.path.is_relative_to(Path(outside).resolve()):
         raise GovernanceHeld("hold state must be outside the execution workspace")
     return gate
+
+
+def recover_on_start(gate, stream=None):
+    """Startup recovery for a governed worker, API or CLI process, before it takes work.
+
+    Reports on stderr, one JSON line, only when recovery found a lease still recorded as
+    running or could not run; a store with nothing running stays quiet.
+    """
+    if gate is None:
+        return None
+    report = recover_at_start(gate)
+    if report.get("recovery") or report.get("leases"):
+        print(json.dumps({"governance_recovery": report}, ensure_ascii=True), file=stream or sys.stderr, flush=True)
+    return report
 
 
 _connector = ContextVar("active_connector_fence", default=None)

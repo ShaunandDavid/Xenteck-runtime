@@ -413,7 +413,7 @@ def main():
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true")
     cli.add_argument("--workspace", required=True)
-    from .governed_surface import add_options, selected_gate
+    from .governed_surface import add_options, recover_on_start, selected_gate
     add_options(cli)
     cli.add_argument("--port", type=int, default=8765)
     cli.add_argument("--host", default="127.0.0.1",
@@ -438,6 +438,7 @@ def main():
     try:
         gate = selected_gate(args.governance_config, outside=args.workspace)
         listen, names = serving(args.host, args.tls_cert, args.tls_key, args.server_name)
+        recover_on_start(gate)  # auto-recover (ruling of 2026-12-16), once, before serving work
     except (GovernanceHeld, OSError, ValueError) as exc:
         cli.error(str(exc))
     uvicorn.run(create_app(args.db,args.workspace,os.environ.get("XENTECK_OPERATOR_TOKEN"),postgres_dsn=dsn,

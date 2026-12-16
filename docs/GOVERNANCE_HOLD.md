@@ -307,9 +307,10 @@ these without a hold, Shaun left the decision to the recommendation
 | The same with real processes: one runner process starts 64 governed `LocalPeer` calls at once to 64 real peer processes, waits until each peer has logged its `tools/call`, then cancels them all. Every peer process is gone and the control CLI shows 64 `connector` leases `unverified`. A fresh runner's call is refused with "governed work capacity exhausted" before its peer process starts (its log is never created). The governance key's reconcile, an unknown lease and a `clear` are refused. One human reconcile frees one place: the next runner's call starts, a reconcile of its lease while it runs is refused ("no matching unresolved lease"), and it finishes with the peer's answer. Human reconciles of the other 63 leave nothing blocking, generation 0 and no notification | Integration-tested (`tests/test_no_hold_review_real.py`, 2026-12-16; local and hosted CI as above). Three scratch mutations each fail it: a cancelled connector call settled as known (no lease left), the 64-lease limit lifted (the fresh call ran), and reconcile accepted for a running lease |
 
 **Still open.** One signature per lease, with no batch form: a busy seat
-that is cancelled often will ask for many signatures. Nothing runs
-`recover` automatically after a restart. Both need a decision before a real
-model is seated with the hold enrolled.
+that is cancelled often will ask for many signatures. (Decided on
+2026-12-16: governed worker, API and CLI processes now run `recover` by
+themselves at startup, see "Startup recovery" below; the batch form is
+approved and not yet built.)
 
 ## Standalone entry points with no hold check
 
@@ -640,6 +641,48 @@ waits for your review instead of failing for good."
 | A call settled with a known outcome but its result lost: still FAILED, no wait record | Fixture-tested (`tests/test_governance.py`); the real-process row above (`tests/test_lost_result_not_released_real.py`) passes unchanged against this change, and a scratch mutation letting a `finished` lease wait fails it |
 | A queued task waiting for review: the worker leaves its job `WAITING_OPERATOR`, does not claim it again, also not after the review; the operator's resume completes the task with the call run once; the next claim settles the job `DONE` | Fixture-tested (`tests/test_governance.py`, 2026-12-16) |
 | With real processes: two runner processes, each the real engine enrolled only through `XENTECK_GOVERNANCE_CONFIG` with one tool backed by a real stdio peer that receives `tools/call` and never answers, are killed with SIGKILL mid-call; no hold is ever in effect. A fresh runner resuming the first task before recovery waits (lease still `active`, one wait record) and starts no peer; the four leases stay `active` until the control CLI's `recover` marks them `unverified`. A signed human review of the second call's lease only (the governance key's is refused). The first task, resumed again, still waits with no second record and its lease `unverified`; the second completes with `unknown`. After the human review of its own lease the first completes with `unknown` too. Each peer log still shows one process and one call; generation 0 throughout | Integration-tested (`tests/test_lost_worker_fail_closed_real.py`, 2026-12-16, rewritten for this ruling; Linux, local as an ordinary user; hosted CI: not yet run when this was written) |
+
+## Startup recovery: governed processes run `recover` by themselves (2026-12-16)
+
+Before this change only the operator's `governance-control recover` marked
+a dead runner's leases for review; until someone ran it, a lease whose
+owner had died stayed `active` (or `stop_requested`) and blocked.
+
+Ruling: decision `runtime_hold_changes_ruling_20261216`. Shaun's selection
+included "Auto-recover (Recommended)", described to him as: "On startup
+with the hold on, the runtime marks crashed runners' work for your review
+by itself. It releases nothing; you still sign."
+
+- **Who runs it.** With the hold enrolled, once per process, before it
+  takes work: `xenteck resume`, `xenteck worker-once`, `xenteck worker-run`,
+  `xenteck start` (not with `--queue-only`, which takes no work), and the
+  API server (`python -m xenteck.api`) before it listens. Not the cockpit
+  (TUI), not `governance-control` (which has its own `recover`), and not the
+  16 standalone operator commands, which were not approved for hold changes.
+- **What it does.** Exactly `recover()`: only a lease still recorded as
+  running whose recorded owner is provably absent (another boot, no such
+  PID in this namespace, a different start time) becomes `unverified`, and
+  the observation is recorded durably (`recoveries`). A live owner, a
+  missing identity and any doubt are refusals. Nothing is released,
+  reviewed, cleared or terminated; the generation does not change; no
+  notification is made.
+- **What it says.** One JSON line on stderr, `{"governance_recovery": ...}`,
+  with the same outcomes `recover` prints, but only when a lease was still
+  recorded as running; a store with nothing running stays quiet.
+- **A store that predates owner identity** is reported on that line
+  (`"recovery": "unavailable"`) and the process goes on. A busy store is
+  retried for up to 5 s; any other store failure stops the process, as the
+  work would be fenced anyway.
+- **Unchanged.** A recovered lease still needs a signed human review, and
+  during a hold a signed clearance too; the process's own work is still
+  refused while a hold is in effect.
+
+| Path | Status |
+| --- | --- |
+| A governed `xenteck resume` of a killed runner's task (real runner and peer processes, SIGKILL mid-call, no hold): its startup recovery marks only the dead runner's worker and tool leases `unverified` (owner `absent`), reports them and a live runner's two leases (refused, "owner process is still running") on stderr, releases nothing, keeps generation 0; the resume then waits for review of the now `unverified` tool lease and no peer starts; a second resume reports only the live runner's leases and records no second wait | Integration-tested (`tests/test_auto_recover_real.py`, 2026-12-16; Linux, local as an ordinary user; hosted CI: not yet run when this was written) |
+| `xenteck worker-once` and the API server each recover a killed runner's leases once at startup and report them; a second worker start with nothing running prints nothing; nothing released, generation 0, no notification | Integration-tested (same file) |
+| During a hold, a governed `resume` marks a killed runner's `stop_requested` leases `unverified` at startup and is then refused (exit 2); the hold, its generation and the refusal of `clear` stay | Integration-tested (same file) |
+| A store that predates owner identity: reported as unavailable on stderr, and `start` goes on | Integration-tested (same file) |
 
 ## The seat scoreboard runs with the hold enrolled (2026-12-15)
 

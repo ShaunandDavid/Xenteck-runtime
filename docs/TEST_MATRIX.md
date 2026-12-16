@@ -2404,6 +2404,17 @@ Ruling: decision `runtime_hold_changes_ruling_20261216`, "Wait, don't fail".
 | Queue: the job waits for the operator and is not claimed again, also not after the review; the operator's resume completes the task; the next claim settles the job `DONE` | Fixture-tested (`tests/test_governance.py`) |
 | Two runner processes killed mid-call with no hold, real peers: a resume before recovery waits (`active`) and starts no peer; after `recover` and the second call's review, the first still waits (one record, `unverified`) while the second completes with `unknown`; after its own review the first completes with `unknown`; each peer saw one call (`tests/test_lost_worker_fail_closed_real.py`, rewritten 2026-12-16) | Integration-tested (Linux, local as an ordinary user; hosted CI: not yet run when this was written) |
 
+## Startup recovery (2026-12-16)
+
+Ruling: decision `runtime_hold_changes_ruling_20261216`, "Auto-recover".
+
+| Check | Status |
+| --- | --- |
+| Governed `resume` after a runner was SIGKILLed mid-call to a real peer: only the dead runner's leases become `unverified`, a live runner's stay `active` (refused), stderr reports both, nothing released, generation 0; the task then waits for review of its `unverified` lease; no peer starts; a second start reports only the live leases | Integration-tested (`tests/test_auto_recover_real.py`; Linux, local as an ordinary user; hosted CI: not yet run when this was written) |
+| `worker-once` and the API server recover once at startup; a quiet store prints nothing | Integration-tested (same file) |
+| During a hold: `stop_requested` leases of a dead runner become `unverified`, the process is refused, the hold and its generation stay, `clear` still refused | Integration-tested (same file) |
+| A store that predates owner identity: reported as unavailable, not fatal | Integration-tested (same file) |
+
 ## Row 12: seat memory (2026-12-15)
 
 | Check | Status |

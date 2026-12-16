@@ -702,6 +702,11 @@ def main(argv=None):
                                        **seat_options(args))
         if args.command in {"status", "events", "resume", "approve", "cancel", "reseat"}:
             require_task_workspace(ledger, args.task_id, engine.workspace)
+        if governance is not None and (args.command in {"resume", "worker-once", "worker-run"}
+                                       or (args.command == "start" and not args.queue_only)):
+            # Auto-recover (Grandpa's ruling of 2026-12-16), once, before this process takes work.
+            from .governed_surface import recover_on_start
+            recover_on_start(governance)
         if args.command == "migrate":
             result = {"schema": "ready"}
         elif args.command.startswith("vector-"):

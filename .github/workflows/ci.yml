@@ -79,6 +79,14 @@ jobs:
           grep -Eq '^Ran 1 test' "$scratch/lost-result.log"
           grep -Fqx 'OK' "$scratch/lost-result.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_auto_recover_real.py -v 2>&1 | tee "$scratch/auto-recover.log"
+          grep -Fqx "A governed CLI resume of a killed runner's task first recovered only the dead runner's leases, reported them on stderr, left a live runner's leases running and released nothing; the task then waited for review of its now unverified lease and no peer started" "$scratch/auto-recover.log"
+          grep -Fqx "A governed worker and the API server each recovered a killed runner's leases once at startup and reported them, with nothing released, nothing cleared and the generation unchanged" "$scratch/auto-recover.log"
+          grep -Fqx "During a hold, a governed CLI process recovered a killed runner's stop-requested leases at startup and was then refused; the hold, its generation and clearance stayed as they were" "$scratch/auto-recover.log"
+          grep -Fqx 'A governed CLI process on a store that predates owner identity reported that recovery is unavailable and went on' "$scratch/auto-recover.log"
+          grep -Eq '^Ran 4 tests' "$scratch/auto-recover.log"
+          grep -Fqx 'OK' "$scratch/auto-recover.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_open_seat.py -v 2>&1 | tee "$scratch/seat.log"
           grep -Fqx 'Open seat wrote, patched and read inside its workspace with no approval and completed' "$scratch/seat.log"
           grep -Fqx 'Open seat still stopped for approval before an effect that leaves the workspace' "$scratch/seat.log"

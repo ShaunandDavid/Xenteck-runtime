@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import sqlite3
 import stat
-from time import time
+from time import monotonic, sleep, time
 from uuid import uuid4
 
 from .ledger import Conflict
@@ -341,6 +341,11 @@ class HoldCoordinator:
                                  "owner": reason, "effects_confirmed": False})
             return {"generation": row["generation"], "leases": outcomes}
 
+    @property
+    def owner_identity(self):
+        """True when this store records lease owners, so recover() can run."""
+        return self._owners
+
     def recoveries(self):
         """Durable record of owner-absence observations; never evidence that work stopped."""
         if not self._owners:
@@ -406,6 +411,29 @@ class HoldCoordinator:
             db.execute("INSERT INTO command VALUES(?,?,?,?,?,?)", (cmd.command, cmd.generation, cmd.action,
                                                                    cmd.detail, cmd.expires, signature))
             return cmd.generation + int(cmd.action != "reconcile")
+
+
+def recover_at_start(gate, *, wait=5.0):
+    """Auto-recover once at governed startup (Grandpa's ruling of 2026-12-16).
+
+    Exactly recover(): only leases whose recorded owner is provably absent become
+    unverified; nothing is released or cleared and the generation does not change. A
+    store that predates owner identity is reported, not fatal. A busy store is retried
+    for up to `wait` seconds; any other failure stays fatal, as the work would be fenced.
+    """
+    if not gate.owner_identity:
+        return {"recovery": "unavailable", "reason": "this enrolled store predates owner identity"}
+    deadline = monotonic() + wait
+    while True:
+        try:
+            return gate.recover()
+        except GovernanceHeld as exc:
+            cause = exc.__cause__
+            busy = isinstance(cause, sqlite3.OperationalError) and any(
+                word in str(cause) for word in ("locked", "busy"))
+            if not busy or monotonic() >= deadline:
+                raise
+            sleep(0.1)
 
 
 def load_governance(path):

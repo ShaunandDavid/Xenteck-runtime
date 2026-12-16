@@ -1736,3 +1736,14 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - Auto-recover (plan item 3) will turn an `active` lease of a dead runner
   into `unverified` at startup; the waiting task is then reviewable without
   an operator's `recover`.
+
+## Startup recovery (2026-12-16, Opus 5.5 hourly run)
+
+- The CLI hook sits right after `require_task_workspace`, so a resume of a
+  task bound to another workspace fails before it writes the hold store.
+- The API hook sits inside `main()`'s `try`, after `serving()` validated the
+  listen options, so a bad `--host` exits before recovery.
+- The test reads the API's stderr only after the server accepts a
+  connection, then terminates it; reading lines while it runs can block.
+- The runner in the test needs `LocalPeer(timeout=...)` at 30 s or less;
+  above that the peer refuses its configuration and the call never starts.

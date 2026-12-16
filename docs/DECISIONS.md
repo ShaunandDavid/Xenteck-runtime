@@ -1652,3 +1652,24 @@ Same direction as the open seat. Three changes, each with the default path uncha
   the wait on every resume (a busy queue or operator would fill the ledger);
   letting the queue retry a waiting task on each poll (one new worker lease
   per poll in the hold store, and a start checkpoint per poll).
+
+
+### Governed processes run recovery by themselves at startup (2026-12-16)
+
+- **Ruling.** Decision `runtime_hold_changes_ruling_20261216` (the same
+  question card as "Wait, don't fail" above). This entry builds
+  "Auto-recover (Recommended)", described to Shaun as: "On startup with the
+  hold on, the runtime marks crashed runners' work for your review by
+  itself. It releases nothing; you still sign."
+- **Choice.** `recover_at_start()` is `recover()` run once by a governed
+  `resume`, `worker-once`, `worker-run`, `start` (without `--queue-only`)
+  and the API server, before they take work; one JSON line on stderr when a
+  lease was still recorded as running. A store that predates owner identity
+  is reported and the process goes on; a busy store is retried for 5 s;
+  other store failures stay fatal.
+- **Rejected.** Running it in every command (read-only commands such as
+  `status` should not write the hold store); a quiet startup with nothing on
+  stderr (the operator would not see what was marked); treating a legacy
+  store as fatal (the ruling's scope says reported, not fatal); adding it to
+  the cockpit and the 16 standalone operator commands (not named, and hold
+  changes to those commands were not approved).

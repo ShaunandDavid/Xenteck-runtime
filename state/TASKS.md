@@ -2641,3 +2641,34 @@ no Docker inside the distro so Docker cases skip):
 - Docs: GOVERNANCE_HOLD.md (new section and table), SECURITY.md, DECISIONS.md
   (with the ruling's words), TEST_MATRIX.md, QUEUE.md. CI: the governance
   step pins the new pass lines. Hosted CI: not yet run when this was written.
+
+## Startup recovery in governed processes (2026-12-16, Opus 5.5 hourly run)
+
+- Ruling: decision `runtime_hold_changes_ruling_20261216`, "Auto-recover"
+  ("On startup with the hold on, the runtime marks crashed runners' work for
+  your review by itself. It releases nothing; you still sign."). Plan v6
+  item 3.
+- Implemented: `governance.recover_at_start()` (runs `recover()`; a store
+  that predates owner identity returns `{"recovery": "unavailable", ...}`;
+  a busy store is retried for 5 s) and `governed_surface.recover_on_start()`
+  (one stderr line `{"governance_recovery": ...}` when a lease was still
+  recorded as running, else quiet). Called once, before work, by governed
+  `xenteck resume`, `worker-once`, `worker-run`, `start` (not
+  `--queue-only`) and the API server's `main()` before it listens.
+  `HoldCoordinator.owner_identity` exposes whether the store records owners.
+- Not covered on purpose: the cockpit (TUI), `governance-control`, and the
+  16 standalone operator commands (hold changes to those were not approved).
+- Integration-tested locally (`tests/test_auto_recover_real.py`, 4 tests,
+  real runner, peer, CLI and API server processes, ordinary user, umask
+  022): CLI resume after a SIGKILLed runner (dead leases `unverified`, a live
+  runner's untouched, nothing released, generation 0, then the item 2 wait
+  with status `unverified`); worker-once and the API server; during a hold
+  (marked, then refused; hold and generation kept; `clear` refused); a store
+  that predates owner identity (reported, not fatal).
+- Scratch mutations, each reverted, each failing a case: the CLI hook
+  removed; the API hook removed; a legacy store made fatal; owner absence
+  claimed for a live owner.
+- Docs: GOVERNANCE_HOLD.md (new section and table), DECISIONS.md and
+  SECURITY.md with the ruling's words, TEST_MATRIX.md. CI: the governance
+  step runs the file and pins its four pass lines, "Ran 4 tests" and OK.
+  Hosted CI: not yet run when this was written.

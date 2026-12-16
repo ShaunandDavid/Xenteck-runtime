@@ -1564,6 +1564,20 @@ its own worker lease, so waiting holds no governed capacity. The ledger's
 wait record is a note for operators, not evidence: anything that can write
 the ledger could already add or remove it, and it never decides release.
 
+### Startup recovery (2026-12-16)
+
+Approved by Shaun on 2026-12-16 ("Auto-recover": "On startup with the hold
+on, the runtime marks crashed runners' work for your review by itself. It
+releases nothing; you still sign."). Governed `resume`, `worker-once`,
+`worker-run`, `start` and the API server run the existing `recover()` once
+before taking work. This adds no authority: `recover` was already open to
+any local process that can open the private store, it only moves a lease
+whose recorded owner is provably absent to `unverified`, and a review, a
+clearance or a release still needs the human key. What it changes is that
+a crashed runner's lease reaches the review list without the operator's
+step. The stderr report is local and carries lease ids and owner verdicts
+only.
+
 ### Seat memory (2026-12-15)
 
 `memory.save`, `memory.search` and `memory.forget` let an open seat keep its
