@@ -1639,3 +1639,7 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   without exercising `finish()`; rerun the `finish()` mutation then.
 - The trigger envelope is signed for generation 0 and expires 45 s after
   it is written; the test writes it right before starting the runner.
+- A container's first output line does not mean `docker ps` (without
+  `--all`) lists it yet: the daemon updates the view `ps` reads just after
+  the process starts. Poll, or use `docker inspect`, when a test needs
+  "running" right after reading output.
