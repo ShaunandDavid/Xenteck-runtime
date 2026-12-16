@@ -49,6 +49,28 @@ LEASE_EVENT = "tool_lease"
 # interrupted call's own lease (Grandpa's ruling of 2026-12-15).
 UNKNOWN_OUTCOME = ("this call was interrupted before its result was recorded; a person reviewed it "
                    "and released the task, but whether it took effect is unknown")
+# Recorded once per lease when a run finds a started call with no result whose own tool lease is
+# still recorded as running or unverified: the task waits for that signed review, unchanged and
+# resumable, and neither the model nor the call runs (Grandpa's ruling of 2026-12-16, "Wait,
+# don't fail").
+AWAITING_REVIEW = "tool_awaiting_review"
+# Lease statuses that may still change to human_reconciled: still running, or stopped with its
+# effects unknown. Every other status, or none, means no review can release the call.
+_REVIEWABLE = frozenset({"active", "stop_requested", "unverified"})
+
+
+def awaiting_review(row, events):
+    """The waiting record of a task whose started call waits for its lease's signed review, else None."""
+    if row["state"] != "RUNNING":
+        return None
+    waiting = None
+    for event in events:
+        if event["kind"] == AWAITING_REVIEW:
+            waiting = event["payload"]
+        elif (event["kind"] == "tool_result" and waiting is not None
+              and event["payload"].get("operation") == waiting.get("operation")):
+            waiting = None
+    return waiting
 
 
 class TaskCancelled(Exception):
@@ -154,19 +176,20 @@ class Engine:
         if lease is not None:
             self.governance.admit(lease.generation)
 
-    def _released(self, record):
-        """True only when a person signed the review of this exact call's own tool lease.
+    def _review_status(self, record):
+        """The recorded status of a started call's own tool lease, or None.
 
-        Nothing else releases a started call with no result: no lease record, no hold
-        coordinator, a lease still running or unverified, or a lease that settled with a
-        known outcome whose result was lost. Those keep failing closed.
+        Only "human_reconciled" (a person signed the review of this exact lease) releases the
+        call. A lease still running or unverified can still be reviewed, so the task waits for it.
+        None (no hold coordinator, no lease record, a lease this store never issued) and a lease
+        that settled with a known outcome whose result was lost keep failing closed.
         """
         if self.governance is None or type(record) is not dict:
-            return False
+            return None
         lease, generation = record.get("lease"), record.get("generation")
         if type(lease) is not str or type(generation) is not int:
-            return False
-        return self.governance.settlement(WorkLease(generation, lease)) == "human_reconciled"
+            return None
+        return self.governance.settlement(WorkLease(generation, lease))
 
     async def _handle(self, task_id, call, spec, worker, effect):
         async def invoke():
@@ -448,7 +471,18 @@ class Engine:
                 return self._fail(row, "reviewed skill tasks cannot run tools")
             if pending is not None:
                 if pending.get("started"):
-                    if not self._released(pending.get("lease")):
+                    record = pending.get("lease")
+                    settled = self._review_status(record)
+                    if settled in _REVIEWABLE:
+                        # Not reviewed yet: the task waits, unchanged and resumable, instead of
+                        # failing for good; the next run after the signed review continues it.
+                        if not any(e["kind"] == AWAITING_REVIEW and e["payload"].get("lease") == record["lease"]
+                                   for e in events):
+                            row = self._change(row, records=[(AWAITING_REVIEW, {
+                                "name": pending["name"], "operation": pending["operation"], "lease": record["lease"],
+                                "generation": record["generation"], "status": settled})])
+                        return row
+                    if settled != "human_reconciled":
                         return self._fail(row, "unresolved tool operation; manual reconciliation required")
                     # The person's signature releases the task, not the call: it is never run
                     # again, and no completion notice is made up for it.

@@ -1,19 +1,27 @@
-"""A started call whose worker died stays failed closed until its own lease is reviewed, with real processes.
+"""A started call whose worker died waits for its own lease's signed review, with real processes.
 
 `tests/test_governance.py` proves this in-process: two engine tasks are cancelled mid-call, a person
-reviews the second call's lease only, the first fails closed and the second completes with an unknown
-outcome. Here each task runs in its own runner process, its one tool asks a real stdio MCP peer
-process that receives `tools/call` and never answers, and each runner is killed with SIGKILL while
-the call is in flight. No hold is ever in effect. Recovery and review go through the separate
-control CLI, and each resume runs in a fresh runner process.
+reviews the second call's lease only, the first waits for its own review and the second completes
+with an unknown outcome. Here each task runs in its own runner process, its one tool asks a real
+stdio MCP peer process that receives `tools/call` and never answers, and each runner is killed with
+SIGKILL while the call is in flight. No hold is ever in effect. Recovery and review go through the
+separate control CLI, and each resume runs in a fresh runner process.
+
+Until 2026-12-16 the unreviewed task failed closed here ("unresolved tool operation; manual
+reconciliation required"). Grandpa's ruling of 2026-12-16 ("Wait, don't fail": "A task resumed
+before you sign waits for your review instead of failing for good.") changed that: it stays
+unchanged and resumable, records once per lease that it waits, and runs neither the model nor the
+call until its own lease is signed.
 
 The peer is a few lines of standard-library JSON-RPC that logs every message with its PID the moment
 it arrives, and exits when its input closes.
 
-Pass line: two runner processes killed mid-call with no hold left their tool leases blocking; after
-recovery, a signed review of the second call's lease released only that call: the first task failed
-closed and its lease stayed unverified, the second completed with an unknown outcome, and neither
-call ran again.
+Pass line: two runner processes killed mid-call with no hold left their tool leases blocking;
+resumed before recovery and before review, the first task waited for review, recorded once, and
+started no peer; after recovery, a signed review of the second call's lease released only that
+call: the second completed with an unknown outcome while the first still waited with its lease
+unverified, and after its own signed review the first completed with an unknown outcome too;
+neither call ran again.
 """
 from dataclasses import asdict
 import json
@@ -38,7 +46,7 @@ except ImportError:
     mcp = None
 
 from xenteck.context_window import turns as saved_turns
-from xenteck.engine import LEASE_EVENT, UNKNOWN_OUTCOME
+from xenteck.engine import AWAITING_REVIEW, LEASE_EVENT, UNKNOWN_OUTCOME
 from xenteck.governance import ControlCommand, HoldCoordinator
 from xenteck.ledger import Ledger
 
@@ -112,9 +120,6 @@ engine = Engine(Ledger(state), ProviderRegistry({"fixture": ScriptedProvider(cal
                 governance=load_governance(os.environ["XENTECK_GOVERNANCE_CONFIG"]))
 print(json.dumps({"state": asyncio.run(engine.run(task))["state"]}))
 '''
-
-FAILED_CLOSED = "unresolved tool operation; manual reconciliation required"
-
 
 def alive(pid):
     """Process table observation. A zombie has exited and only awaits its parent."""
@@ -200,6 +205,20 @@ class LostWorkerFailClosedReal(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         return json.loads(done.stdout.splitlines()[-1])["state"]
 
+    def waiting(self, state, task):
+        """The task's waiting records, after checking it neither failed nor got a result."""
+        events = Ledger(state).events(task)
+        self.assertFalse(any(e["kind"] in {"failure", "tool_result"} for e in events))
+        return [(e["payload"]["lease"], e["payload"]["status"]) for e in events if e["kind"] == AWAITING_REVIEW]
+
+    def completed_unknown(self, state, task):
+        events = Ledger(state).events(task)
+        [result] = [e["payload"] for e in events if e["kind"] == "tool_result"]
+        self.assertEqual((result["status"], result["reason"]), ("unknown", UNKNOWN_OUTCOME))
+        self.assertFalse(any(e["kind"] == "failure" for e in events))
+        told = [message["content"] for turn in saved_turns(events) for message in turn if message["role"] == "tool"]
+        self.assertEqual([json.loads(content)["status"] for content in told], ["unknown"])
+
     def test_only_the_reviewed_call_of_a_killed_runner_is_released(self):
         first, second = self.start("first"), self.start("second")
         for _, _, log, runner in (first, second):
@@ -220,6 +239,13 @@ class LostWorkerFailClosedReal(unittest.TestCase):
         self.assertEqual({before[named["first"]][0], before[named["second"]][0]}, {"tool"})
         self.assertEqual(self.status()["generation"], 0)
 
+        # Resumed before recovery: its lease is still recorded as running, so the task waits for
+        # review, unchanged; the fresh runner's own worker lease settles and blocks nothing.
+        state, task, log, _ = first
+        self.assertEqual(self.resume(state, task, log), "RUNNING")
+        self.assertEqual(self.waiting(state, task), [(named["first"], "active")])
+        self.assertEqual(self.statuses(), before)
+
         recovered = self.control("recover")
         self.assertEqual(recovered.returncode, 0, recovered.stderr)
         self.assertEqual(sorted(self.statuses().values()), [("tool", "unverified")] * 2 + [("worker", "unverified")] * 2)
@@ -229,23 +255,23 @@ class LostWorkerFailClosedReal(unittest.TestCase):
         self.assertEqual(accepted.returncode, 0, accepted.stderr)
         self.assertNotIn(named["second"], self.statuses())
 
-        # The first task, unreviewed, fails closed in a fresh runner; its lease stays unverified.
-        state, task, log, _ = first
-        self.assertEqual(self.resume(state, task, log), "FAILED")
-        events = Ledger(state).events(task)
-        self.assertIn({"code": FAILED_CLOSED}, [e["payload"] for e in events if e["kind"] == "failure"])
-        self.assertFalse(any(e["kind"] == "tool_result" for e in events))
+        # The first task, unreviewed, still waits in a fresh runner: no second record, no failure.
+        self.assertEqual(self.resume(state, task, log), "RUNNING")
+        self.assertEqual(self.waiting(state, task), [(named["first"], "active")])
         self.assertEqual(self.statuses()[named["first"]], ("tool", "unverified"))
 
         # The second task, reviewed, completes in a fresh runner with an unknown outcome.
         state, task, log, _ = second
         self.assertEqual(self.resume(state, task, log), "COMPLETE")
-        events = Ledger(state).events(task)
-        [result] = [e["payload"] for e in events if e["kind"] == "tool_result"]
-        self.assertEqual((result["status"], result["reason"]), ("unknown", UNKNOWN_OUTCOME))
-        self.assertFalse(any(e["kind"] == "failure" for e in events))
-        told = [message["content"] for turn in saved_turns(events) for message in turn if message["role"] == "tool"]
-        self.assertEqual([json.loads(content)["status"] for content in told], ["unknown"])
+        self.completed_unknown(state, task)
+        self.assertFalse(any(e["kind"] == AWAITING_REVIEW for e in Ledger(state).events(task)))
+
+        # After its own signed review the first task completes with an unknown outcome too.
+        accepted = self.review(named["first"])
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        state, task, log, _ = first
+        self.assertEqual(self.resume(state, task, log), "COMPLETE")
+        self.completed_unknown(state, task)
 
         # Neither call ran again: each peer log still shows one process and one call.
         for _, _, log, _ in (first, second):
@@ -254,12 +280,12 @@ class LostWorkerFailClosedReal(unittest.TestCase):
             self.assertEqual([row[0] for row in rows].count("tools/call"), 1)
         state = self.status()
         self.assertEqual((state["cause"], state["generation"]), (None, 0))
-        self.assertEqual(sorted(self.statuses().values()), [("tool", "unverified"), ("worker", "unverified"),
-                                                            ("worker", "unverified")])
-        print("Two runner processes killed mid-call with no hold left their tool leases blocking; after recovery, "
-              "a signed review of the second call's lease released only that call: the first task failed closed "
-              "and its lease stayed unverified, the second completed with an unknown outcome, and neither call "
-              "ran again")
+        self.assertEqual(sorted(self.statuses().values()), [("worker", "unverified")] * 2)
+        print("Two runner processes killed mid-call with no hold left their tool leases blocking; resumed before "
+              "recovery and before review, the first task waited for review, recorded once, and started no peer; "
+              "after recovery, a signed review of the second call's lease released only that call: the second "
+              "completed with an unknown outcome while the first still waited with its lease unverified, and "
+              "after its own signed review the first completed with an unknown outcome too; neither call ran again")
 
 
 if __name__ == "__main__":

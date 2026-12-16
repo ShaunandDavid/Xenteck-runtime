@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from .agent_context import AgentIdentityFixture, PROFILE as AGENT_PROFILE
-from .engine import Engine, exclusively
+from .engine import Engine, awaiting_review, exclusively
 from .ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
 from .models import (
     MAX_WALL_SECONDS, OPEN_SEAT_LIMITS, OPEN_SEAT_WALL_SECONDS, ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall,
@@ -341,6 +341,9 @@ def status(ledger, task_id):
             result["approval"] = call
         else:
             result["approval_state"] = decision
+    waiting = awaiting_review(row, events)
+    if waiting is not None:
+        result["awaiting_review"] = waiting
     if row["state"] == "FAILED":
         result["failure"] = next((event["payload"]["code"] for event in reversed(events)
                                   if event["kind"] == "failure"), "")
