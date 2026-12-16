@@ -90,15 +90,19 @@ class Ledger:
         SELECT ?, COALESCE(MAX(seq), 0)+1, ?, ?, ? FROM event WHERE task_id=?""",
                    (task_id, kind, json.dumps(payload, ensure_ascii=False, allow_nan=False), time(), task_id))
 
-    def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None, agent_identity=None):
+    def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None, agent_identity=None, check=None):
         with self.transaction() as db:
             return self.create_in(db, prompt, profile=profile, max_turns=max_turns, scopes=scopes,
                                   workspace=workspace, guidance=guidance, skill_reference=skill_reference,
-                                  agent_identity=agent_identity)
+                                  agent_identity=agent_identity, check=check)
 
-    def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None, agent_identity=None):
+    def create_in(self, db, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None, agent_identity=None, check=None):
         if type(max_turns) is not int or not 1 <= max_turns <= MAX_TURNS or not isinstance(prompt, str) or not 0 < len(prompt) <= 32768:
             raise ValueError("invalid task limits or prompt")
+        if check is not None:
+            # The operator's acceptance check, fixed at creation (acceptance.py).
+            from .acceptance import checked
+            check = checked(check)
         if guidance is not None:
             if not workspace:
                 raise ValueError("project guidance requires a bound workspace")
@@ -123,6 +127,9 @@ class Ledger:
             self._append(db, key, SKILL_EVENT, skill_reference)
         if agent_identity is not None:
             self._append(db, key, AGENT_EVENT, agent_identity)
+        if check is not None:
+            from .acceptance import CHECK
+            self._append(db, key, CHECK, check)
         return key
 
     def fixture_workflow_owner(self, task_id):
