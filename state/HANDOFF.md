@@ -1994,3 +1994,17 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   through it, and the test still fails it.
 - `file.find` is in the sweep, not the 25: it lists names, never contents,
   and does not show dot-names today.
+
+## Solid shell (2026-12-16, Opus 5.5 hourly run, 21:06Z)
+
+- Solid shell (A3): `governed_surface.check_connector()` must run in the tool
+  call's own dispatch task; inside an `ensure_future` task it raises
+  GovernanceHeld ("connector operation left its owning dispatch"). SolidShell
+  checks before creating its launch task.
+- A run that stops to ask for approval ends the task's background jobs (the
+  engine's releases run whenever `run()` returns), so in a room without a
+  closed network a job can never be fed (`shell.input` asks). That is why the
+  test room's network is closed and the pass-line seat is open.
+- Through TCP a DROP rule only times out (as an unrouted address would), so the
+  room's network probe uses one UDP datagram: EPERM/EACCES means the firewall
+  refused it. The host guide (A10) must use the same owner-match DROP rule.

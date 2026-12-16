@@ -1860,3 +1860,13 @@ Same direction as the open seat. Three changes, each with the default path uncha
   only: no runtime code, so nothing about the light room, the hold or the
   solid room changes. The solid room's file tools (A4 part 2) join the same
   table when they land.
+- **Built on it: the solid shell (run plan v7 A3).** `--seat-room FILE` picks the
+  solid room (P1); the shell's five tools run on the room with the light
+  shell's names, fields and limits (P9); every tool without a room version
+  refuses there (P5). One choice is mine, not Grandpa's, made to keep P7 honest
+  before the gateway exists: an open seat runs room commands without asking
+  only when the room's settings say `"network": "closed"` and the room's own
+  probe confirms its firewall refuses outbound packets (`shell:room-closed` in
+  `policy.WORKSPACE_INTERNAL`); a room making no claim asks for every command.
+  The hold's promise is unchanged: a hold stops the seat's processes on the
+  room, and an unconfirmed stop leaves the lease unverified for signed review.
