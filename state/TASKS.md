@@ -3257,3 +3257,19 @@ no Docker inside the distro so Docker cases skip):
   files are gone afterwards. With the old `update || exit` the real test
   fails (100 != 0). In hosted CI the test job runs all three tests as the
   runner user with sudo. Hosted CI: not yet run when this was written.
+
+## Solid room design note (2026-12-16, Opus 5.5 hourly run, 21:06Z; plan v7 item 1, A1)
+
+- Implemented (docs only): `docs/SOLID_ROOM.md` states the pinned rules
+  P1 to P10 of run plan version 7 in the repository's words, the bench and
+  room picture, what the solid room promises and what it does not, the label
+  each part can reach in this lab, and the build order A1 to A10. A
+  `docs/DECISIONS.md` entry records Grandpa's words from decision
+  `runtime_solid_room_ruling_20261216`; the README points to the note under
+  "Try it locally". Prepared by the 20:06Z run (15bcf7c); checked against the
+  code by the 21:06Z run, which corrected the light-room description: only
+  the shell runs in the container today; the file tools, git, the browser
+  and MCP peers run on the operator's machine behind their own walls, and P3
+  moves all of them to the room.
+- Nothing of the solid room is built. Every part other than this note is
+  Missing until it lands through green hosted CI.

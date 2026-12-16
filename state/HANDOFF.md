@@ -1933,3 +1933,14 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   `Cloud:`/`Region:` and `Image:`/`Version:` at the top of the job log
   name the runner. Push run 49868561689's test job: AWS us-east-1,
   ubuntu-26.04 20261214.36.1, packages.microsoft.com 403 at 13.107.213.40.
+
+## Solid room (2026-12-16, Opus 5.5 hourly run, 21:06Z)
+
+- Read `docs/SOLID_ROOM.md` before building any solid-room part (run plan
+  v7 items A2 to A10). P1 to P10 are pinned by Grandpa's ruling; do not
+  reopen them in code. In particular: no host mode, a tool with no room
+  version refuses in the solid room (never falls back to the bench or the
+  light room), and a same-machine room is allowed only in tests, through a
+  real sshd, marked as a test room.
+- Reuse the SSH option set of `src/xenteck/ssh_rehearsal.py` (`_ssh_args`)
+  for the room channel rather than writing a second one.

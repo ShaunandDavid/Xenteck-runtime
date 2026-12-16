@@ -17,7 +17,13 @@ hold, one set of tools. What changes is the room the seat's programs run in.
 
 - **Light room** (what exists today, and the default). The seat's shell runs
   in a throwaway Docker container on the operator's machine: no network,
-  read-only root, no added capabilities, the task's workspace mounted in.
+  read-only root, every capability dropped, the task's workspace mounted in.
+  The seat's other tools run on the operator's machine itself, each behind
+  its own wall: the file tools inside the engine process, confined to the
+  workspace; git in a clone with configuration, hooks and transports off
+  (`src/xenteck/seat_git.py`); the browser as a headless Chromium with no
+  network of its own (`src/xenteck/seat_browser.py`); MCP peers as host
+  programs the operator listed (`src/xenteck/seat_mcp.py`).
   See [SANDBOX.md](SANDBOX.md) and the seat scoreboard
   ([SEAT_SCOREBOARD.md](SEAT_SCOREBOARD.md)). Nothing here weakens it.
 - **Solid room** (to be built). A whole separate Linux machine is the room.
