@@ -1564,3 +1564,25 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - Running the CI step's `uv run` as the ordinary user can rebuild the
   project; on this cloud box that needs `SSL_CERT_FILE` pointing at a copy
   of the proxy's CA bundle the user can read.
+
+## A real peer that holds between its own listing pages (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_held_listing_pages_real.py` writes its peer (`PEER`) into
+  the test's private directory and runs it with the venv's Python. The
+  peer's arguments are: request log, armed trigger envelope, hold
+  configuration, workspace. If the envelope file exists when a first page
+  is asked for, the peer submits it through `xenteck.cli
+  governance-control`, deletes it and logs `["trigger", returncode]`
+  before answering. The MCP SDK starts stdio peers with its own small
+  environment, so the peer never sees `XENTECK_GOVERNANCE_CONFIG`; the
+  control CLI it runs gets the configuration from `--config`.
+- The envelope is signed for the generation read just before the call and
+  expires 45 s later. Arm it right before each held call.
+- The same-turn case patches `ClientSession.list_tools` and
+  `list_resources` with a wrapper that calls the original. It relies on
+  `select_listed_tool` and `_discover` running no `await` between a page
+  returning and the next loop check. If either loop gains one, the
+  watcher can act first and the case stops proving the loop check (it
+  would still pass).
+- asyncio debug mode prints "Close running child process: kill ..." when
+  the held call's peer is killed on cancellation; expected.
