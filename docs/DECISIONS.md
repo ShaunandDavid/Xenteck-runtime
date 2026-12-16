@@ -1870,3 +1870,29 @@ Same direction as the open seat. Three changes, each with the default path uncha
   `policy.WORKSPACE_INTERNAL`); a room making no claim asks for every command.
   The hold's promise is unchanged: a hold stops the seat's processes on the
   room, and an unconfirmed stop leaves the lease unverified for signed review.
+
+## The seat's working brief and one nudge (2026-12-16, run plan v7 B1)
+
+- **Ruling built on.** Decision `runtime_solid_room_ruling_20261216`: its scope
+  names the working brief ("Includes the allow-list network gateway and the
+  working brief"), from Grandpa's answer of 3:11 PM Eastern, 2026-12-16: "Just
+  like before, non stop write up a plan first so there's no drift and just keep
+  pushing threw it, I like where your head is". Run plan v7 item 6 describes it:
+  replace the one-sentence system prompt with a standing brief, keep the
+  untrusted-output sentence, add one bounded nudge.
+- **Choice.** Only working open-seat tasks (the operator-selected seat,
+  `seat:open`, with workspace writes: the seat and its helpers) get the brief, built by trusted code from the seat's own configuration
+  (`src/xenteck/seat_brief.py`): what the seat is, its room (the light room's
+  container shell, no shell, or the line another room's shell states for
+  itself; never a room it was not told about), its offered tools by family,
+  how to work and when to stop, ending with the sentence every task has always
+  had. Every other task (fixtures, reviewed skills and identities,
+  second-opinion reviewers, which are open seats without writes, and tasks
+  without the open seat) keeps that sentence alone, unchanged.
+- **The nudge.** When an open-seat task that was offered tools answers its
+  first turn with text only, the runtime records `work_nudge` once and the
+  model reads, after that answer, a fixed runtime message asking it to do the
+  work with its tools or give its answer again. The next text-only answer is
+  taken as it always was. A seat under second-opinion review is not nudged: its
+  text-only answer goes to the reviewer as before. The nudge never repeats and
+  grants nothing: policy, approvals and the hold are unchanged.
