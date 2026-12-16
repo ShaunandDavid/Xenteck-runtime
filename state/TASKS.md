@@ -3323,6 +3323,15 @@ no Docker inside the distro so Docker cases skip):
   incorrect username or password" and "failed to fetch oauth token ...
   auth.docker.io/token: 429 Too Many Requests". Docker Hub refused the
   pulls; nothing in this change touches those jobs. rerun-failed-jobs is
-  refused from here (403), so f6c9255 does not land; the commit carrying
-  this note gets new runs. Local full suite on f6c9255 as an ordinary user:
-  1,388 tests, only the 3 known test_git_snapshot local failures.
+  refused from here (403), so f6c9255 does not land. Local full suite on
+  f6c9255 as an ordinary user: 1,388 tests, only the 3 known
+  test_git_snapshot local failures.
+- Hosted CI on f5b7bbf (the note above; push 49903352995, pull_request
+  49903364339): the same again. test, postgres and console green in both
+  (a third green test job pair for the three files); sandbox and
+  deploy-fixture failed at 20:59Z at their first pull, "auth.docker.io/token:
+  429 Too Many Requests", on Azure (westus2) and AWS (us-west-2) runners.
+  Docker Hub's refusals lasted at least from 20:36Z to 21:09Z (runs on
+  other branches failed the same way at 21:02Z and 21:08Z); the first run
+  seen past it was 49909180263 (21:27Z, its deploy-fixture green). The
+  commit carrying this note gets new runs.
