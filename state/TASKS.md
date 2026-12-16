@@ -3430,10 +3430,13 @@ no Docker inside the distro so Docker cases skip):
 - Fixture-tested, as labelled in `docs/TEST_MATRIX.md` ("The acceptance
   check"): 10 tests with a scripted model, a stand-in shell, the real file
   tools and a real hold coordinator store; nine scratch mutations caught.
+  Rebased onto the solid shell (43346a9) before landing.
   Scoreboard rows 1, 6 and 7 carry real checks; 16 of 16 pass locally.
   Hosted CI: not yet run when this was written.
-- Unverified: the check in the solid room (A3 had not landed); a live model
-  task with a check.
+- Integration-tested on one machine: in the solid room the check's command
+  runs on the room account and its file part fails closed (the room has no
+  `file.read` yet); `RealSolidRoomCheck`, pinned in the CI room step.
+- Unverified: two real machines; a live model task with a check.
 - Missing: the web API and the terminal UI cannot attach a check yet (the
   command line and `Ledger.create` can); the model is not told the check (the
   working brief, B1, may choose to).

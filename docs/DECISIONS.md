@@ -1887,9 +1887,10 @@ Same direction as the open seat. Three changes, each with the default path uncha
   `start --check-command`, `--check-file`, `--check-text`). When the seat gives
   its final answer the engine runs the check through the seat's OWN tools,
   `shell.run` and `file.read`, so it runs wherever they run: the light room's
-  container and file wall today, the solid room's machine later, and where a
-  tool refuses (the solid room before its file tools land) the check fails
-  closed. Nothing of it runs on the bench in the solid room (P4, P5).
+  container and file wall; in the solid room the room machine for the command
+  (tested against a test room), and where a tool refuses (the solid room's
+  files, before A4 part 2) the check fails closed. Nothing of it runs on the
+  bench in the solid room (P4, P5).
 - **What the record says.** Every task that finishes verification records one
   `acceptance` event: `passed` (the operator's check passed, or a trusted
   verifier that checks the work itself said yes), then `verified`; `failed`,

@@ -2700,8 +2700,8 @@ line, "Ran 1 test" and OK; it also runs in the full suite.
 
 ## The acceptance check (2026-12-16, Opus 5.5 hourly run, 23:06Z; plan v7 item 7, B2)
 
-`tests/test_acceptance_check.py` (10 tests; pass line pinned in its own test-job
-step). Fixture-tested with a scripted model, a stand-in `shell.run` and the real
+`tests/test_acceptance_check.py` (11 tests, one of them the opt-in solid-room
+case; both pass lines pinned in CI). Fixture-tested with a scripted model, a stand-in `shell.run` and the real
 workspace file tools; the hold cases use a real hold coordinator store with
 signed commands.
 
@@ -2741,6 +2741,13 @@ verified, the check ignored, a nonzero exit passing, file text not compared, no
 lease for the check, a reviewable check run again instead of waiting, the queue
 claiming a waiting check, a checking verifier's pass ignored, a missing file
 passing) each failed the file. Hosted CI: not yet run when this was written.
-Unverified: the solid room (A3, not landed when this was written) serving the
-check's `shell.run` and refusing its `file.read`; no live model has run a task
-with a check.
+
+Solid room, Integration-tested on one machine (`RealSolidRoomCheck`, opt-in,
+run in the CI test job's room step against `scripts/test_room.sh`'s second
+account behind a real sshd, marked a test room): a command check ran on the
+room account in the room's workspace (it checks `id -u` is the room's and
+leaves a marker the test reads back over the channel); a check with a file
+part failed with "not readable by the seat's file tools:
+NoSolidRoomVersionYet" while its command passed; the bench workspace was
+unchanged. Passed locally as an ordinary user against a local test room.
+Unverified: two real machines; a live model task with a check.

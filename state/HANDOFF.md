@@ -2019,7 +2019,11 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The check runs through `self.broker.specs["shell.run"]` and `["file.read"]`,
   wrapped in one synthetic ToolSpec so `_handle` gives it the hold fence and
   settles its lease. A3/A4: when the solid room serves those two names, the
-  check follows the seat into the room with no change here.
+  check follows the seat into the room with no change here. Already true for
+  the shell (A3 landed first): `RealSolidRoomCheck` runs a check's command on
+  the test room; its file part fails closed until A4 part 2 serves
+  `file.read` there, and then that test's expected failure becomes a pass
+  (update it, and its pass line, in the same change).
 - `awaiting_review()` now also reports a VERIFYING task whose check waits; the
   queue's claim SQL in `state.py` treats `acceptance_started`/`acceptance`
   after a wait like `tool_result`.
