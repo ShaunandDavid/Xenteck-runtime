@@ -3343,4 +3343,16 @@ no Docker inside the distro so Docker cases skip):
   also automatic at governed startup, Grandpa's auto-recover ruling) marks
   them `unverified` for signed review. Fail-closed, but one more reason the
   lock-wait question matters.
-- Hosted CI: not yet run when this was written.
+- Hosted CI on f6c9255 (push 49898956319, pull_request 49899013393): the
+  test job passed in both (1,388 tests; every pass line of the three files
+  printed twice, in the full suite and in the pinned governance steps; no
+  "Hold race:" line, so the recovery path was not needed there), and
+  postgres and console passed. sandbox and deploy-fixture failed in both
+  within seconds, at their first Docker Hub pull (20:36-20:37Z, four Azure
+  runners, image ubuntu-26.04 20261129.15.1): "authentication required -
+  incorrect username or password" and "failed to fetch oauth token ...
+  auth.docker.io/token: 429 Too Many Requests". Docker Hub refused the
+  pulls; nothing in this change touches those jobs. rerun-failed-jobs is
+  refused from here (403), so f6c9255 does not land; the commit carrying
+  this note gets new runs. Local full suite on f6c9255 as an ordinary user:
+  1,388 tests, only the 3 known test_git_snapshot local failures.
