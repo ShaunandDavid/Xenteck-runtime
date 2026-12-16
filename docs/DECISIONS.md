@@ -1816,3 +1816,30 @@ Same direction as the open seat. Three changes, each with the default path uncha
   is now named ("the browser stopped", then the exit status) instead of
   escaping as a raw `ConnectionResetError`; that was the load-dependent
   failure of `RowTenFailureNote` seen locally on 2026-12-16.
+
+## The solid room: one runtime, two rooms (2026-12-16)
+
+- **Ruling built on.** Decision `runtime_solid_room_ruling_20261216`, recorded
+  by the attended chat. Grandpa's words (10:50 AM Eastern, 2026-12-16),
+  verbatim: "not sure if I love the docker anymore. I do, and I don't I think
+  there's a place for it, but I'd like a version that's just more solid, even
+  if I have to rent a computer and run it on a computer, you know what I
+  mean, like a droplet or whatever." "the goal is to have basically, like I
+  said, like the app that's running, that you're running on right now. And
+  maybe like take some of the good things from Codex. Like, I wanted that to
+  kind of be a starting point." "I wanted it something that was ours." "I was
+  wondering if maybe forking it or having a solid version and a light
+  version." Asked "Want me to write the solid room into the run plan and
+  start building it?", he answered (3:11 PM Eastern, 2026-12-16): "Just like
+  before, non stop write up a plan first so there's no drift and just keep
+  pushing threw it, I like where your head is".
+- **Choice.** One runtime with two rooms, not a fork of this runtime and not a
+  fork of Codex. The light room (Docker on the operator's machine) stays the
+  default and is not weakened. The solid room is a separate Linux machine
+  reached over key-pinned SSH; the engine, ledger, hold store and keys stay on
+  the operator's machine. The rules (P1 to P10), the promises, the limits and
+  the label plan are in [SOLID_ROOM.md](SOLID_ROOM.md).
+- **Not in this ruling.** Spending money or renting anything (Grandpa rents;
+  no Opie does). Signing the hold's stored state. Anything touching `main` or
+  `dot/runtime-build`. Weakening the light room. Running the seat's shell or
+  file tools directly on the machine the engine runs on.

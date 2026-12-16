@@ -1,0 +1,159 @@
+# The solid room
+
+Status: **design note**. Nothing in this file is built yet. It fixes the rules
+the solid room is built to, the order it is built in, and how each part will
+be labelled. Each later part gets its own tests and its own status label in
+`docs/TEST_MATRIX.md`; until a part has landed through green hosted CI it is
+**Missing**.
+
+Ruling: `runtime_solid_room_ruling_20261216` (2026-12-16), recorded with
+Grandpa's words in [DECISIONS.md](DECISIONS.md#the-solid-room-one-runtime-two-rooms-2026-12-16).
+Work order: the run plan, version 7, items A1 to A10.
+
+## One runtime, two rooms
+
+The seat is one runtime: one engine, one broker, one ledger, one governance
+hold, one set of tools. What changes is the room the seat's programs run in.
+
+- **Light room** (what exists today, and the default). The seat's shell runs
+  in a throwaway Docker container on the operator's machine: no network,
+  read-only root, no added capabilities, the task's workspace mounted in.
+  See [SANDBOX.md](SANDBOX.md) and the seat scoreboard
+  ([SEAT_SCOREBOARD.md](SEAT_SCOREBOARD.md)). Nothing here weakens it.
+- **Solid room** (to be built). A whole separate Linux machine is the room.
+  The seat gets an ordinary user account, a full shell and real tools on it.
+  The engine, broker, ledger, hold store and signing keys stay on the
+  operator's machine, the **bench**, which the room cannot reach.
+
+The solid room is not a fork of this runtime and not a fork of any other
+agent runtime. It is a second backend behind the same tools.
+
+## The picture
+
+```
+  BENCH (the operator's machine)                 ROOM (a separate Linux machine)
+  ------------------------------                 -------------------------------
+  model calls                                    an ordinary user account (not root)
+  engine, broker, approvals                      the task's workspace folder
+  ledger, memory                                 the seat's programs:
+  governance hold store and keys    --- SSH --->   shell, file tools, git,
+  allow-list gateway (A7)           <-- data ---   dependency installs,
+                                                    browser, local MCP peers
+                                                 no outbound network except
+                                                 through the bench's gateway
+```
+
+The arrow from the bench is the only way in: the system OpenSSH client with a
+pinned host key. What comes back is data (command output, file contents,
+bundles), never something the bench runs.
+
+## The rules (P1 to P10)
+
+These are pinned. Reopening any of them needs Grandpa.
+
+1. **One setting picks the room.** With no setting, the light room, exactly as
+   today.
+2. **Key-pinned SSH, nothing else.** The bench reaches the room with the
+   system OpenSSH client and the strict option set already used by
+   `src/xenteck/ssh_rehearsal.py`: an empty config (`-F /dev/null`), the pinned
+   ed25519 host key in its own known-hosts file and no global one, the named
+   identity file only, no agent, no password or keyboard or host-based login,
+   no proxy, no agent or X11 forwarding, no connection sharing, batch mode,
+   a short connect timeout. Room host, port, user, known-hosts file and
+   identity file are operator settings kept outside any workspace.
+3. **Everything that runs a program or touches a file runs on the room.**
+   Shell, file tools, git, dependency installs, the browser and local MCP
+   peers. Model calls, the ledger, memory, approvals and the hold stay on the
+   bench.
+4. **Never on the bench.** The seat's shell and file tools never run directly
+   on the machine the engine runs on. There is no "host" mode. If the room is
+   not configured or not reachable, the seat refuses. In tests only, the room
+   may be a different OS account on the same machine reached through a real
+   sshd, and it is then marked as a test room.
+5. **No fallback.** A seat tool that has no room version yet refuses in the
+   solid room with a clear message. It never falls back to the bench and never
+   falls back to the light room.
+6. **An ordinary account, one task tree.** The room account is an ordinary
+   user, not root. One task tree per room at a time in this version; child
+   agents share their parent's room, each in its own folder.
+7. **No network by default.** The room's shell has no outbound network except
+   through the bench's allow-list gateway, and by default nothing is allowed.
+   This is the network rule taken from Codex.
+8. **The hold reaches the room unchanged.** After a hold commits, nothing of
+   the seat runs on the room, and the same task resumes after signed
+   clearance. Leases, generations and signatures work as today. The solid room
+   changes where programs run, not what the hold promises.
+9. **One seat.** Same tool names, same schemas, same limits and same ledger
+   events in both rooms, so the scoreboard, the brief and the model see one
+   seat.
+10. **Honest labels.** Loopback SSH to a second account on a CI runner is
+    Integration-tested on one machine. Two real machines stay Unverified until
+    Grandpa rents one. There is no claim of absolute security (see below).
+
+## What the solid room promises, and what it does not
+
+Promised, once built and tested:
+
+- The seat's programs run under the room account on the room, never under the
+  bench account (P3, P4). Each tool part has a test that checks this.
+- A wrong or missing host key, a wrong client key, or a room that is not
+  configured stops the work before anything runs (P2, P4).
+- A tool without a room version refuses instead of running elsewhere (P5).
+- A hold stops the seat on the room and nothing of it runs there until signed
+  clearance (P8).
+- The room reaches the network only through the gateway, which records every
+  allowed and refused request (P7). That the room machine itself cannot get
+  around the gateway is enforced by its firewall, which is written in the host
+  guide and stays Unverified until a real rented machine exists.
+
+Not promised:
+
+- **Absolute isolation.** A program that breaks the room machine's kernel owns
+  the room. That is why the bench is a different machine and rooms are
+  disposable: the room holds no keys, no ledger and no hold store.
+- **Anything about two real machines** until Grandpa rents one. Until then the
+  room is a second account on one machine, which shows the protocol and the
+  refusals but not the separation of two machines.
+- **The bench's own safety.** The bench runs the engine and talks to the model
+  as today; the solid room does not change what the bench trusts.
+
+## How it will be labelled
+
+| Part (run plan item) | Label it can reach in this lab | What it needs for more |
+| --- | --- | --- |
+| This note (A1) | Implemented (docs) | |
+| Room channel (A2) | Integration-tested (real SSH server, one machine) | a second machine |
+| Solid shell (A3), solid files (A4) | Integration-tested (one machine, second account) | a second machine |
+| Solid scoreboard in hosted CI (A5) | Integration-tested in hosted CI, rows without a room version PARTIAL with the reason | a second machine |
+| Git and dependencies on the room (A6), browser (A8), MCP peers (A9) | Integration-tested (one machine) | a second machine |
+| Allow-list gateway (A7) | Integration-tested (real proxy, real refusals in the ledger) | firewall on a real room: Unverified |
+| Room lifecycle and host guide (A10) | Integration-tested commands; host guide Unverified | a rented machine |
+| Two-machine drill | Unverified | Grandpa's rental |
+
+A row of `docs/SEAT_SCOREBOARD_SOLID.md` is PASS only when its tools ran on
+the room. A row whose tools have no room version yet is PARTIAL and says why;
+it is never counted as passing because the light room passes it.
+
+## Build order
+
+From the run plan, version 7. Each item writes its pass line and test first,
+extends what exists, and lands through green hosted CI.
+
+1. A1: this note, a DECISIONS entry, a README pointer.
+2. A2: the room channel (run a command on the room: input, streamed and
+   capped output, exit status, timeout, long jobs, stopping a job's whole
+   process group, bounded file put and get).
+3. A3: solid shell (`shell.run`, `shell.start` and the rest) on the room
+   channel, with the same contracts, caps and leases as the light shell.
+4. A4: solid files, and one permanent hostile-path test run against both rooms.
+5. A5: the solid scoreboard in hosted CI, against a second account and a real
+   sshd on the runner.
+6. A6 to A9: git and dependencies, the allow-list gateway, the browser and
+   local MCP peers on the room.
+7. A10: room check, seed, fetch and reset, and a host guide section for a
+   fresh rented Ubuntu machine. Costs are named there, never incurred.
+
+## Waiting on Grandpa
+
+Renting the room machine (money), and with it the two-machine drill. Nothing
+in this note rents, buys or reaches outside the lab.

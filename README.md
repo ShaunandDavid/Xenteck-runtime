@@ -38,6 +38,10 @@ XenTeck is a self-hosted workspace for running and reviewing AI-assisted coding 
 To repeat the open seat's scoreboard, build its four-language image, and run the
 governance hold drill against a real local model, follow [SEAT_DRILL.md](docs/SEAT_DRILL.md).
 
+The seat's programs run in a throwaway Docker container on your machine (the
+light room). A second room on a separate Linux machine, the solid room, is
+designed but not built yet: see [SOLID_ROOM.md](docs/SOLID_ROOM.md).
+
 In a trusted checkout of the review branch, with Python 3.12 and uv available:
 
 For the quickest smoke test, install only the locked base package. The check
