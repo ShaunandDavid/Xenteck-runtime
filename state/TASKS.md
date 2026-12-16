@@ -2114,7 +2114,12 @@ no Docker inside the distro so Docker cases skip):
   the watcher often cancels the call before the second request is sent.
   That is why the same-turn case exists.
 - CI: the governance step runs the file after the held-transports test
-  and pins both pass lines and "Ran 2 tests". Hosted CI: not yet run when
-  this was written.
+  and pins both pass lines and "Ran 2 tests". Hosted CI on a501bfc: push
+  49744811092 and pull_request 49744827031, all five jobs green in each;
+  in each test job both pass lines printed twice (the full suite of 1,334
+  tests and the pinned step), never skipped. Landed on
+  `claude/runtime-build` by fast-forward from 2ebe2c1. Before that, the
+  same two commits on ca86f22 (48d265e, `-r2`) were green too (push
+  49742432637, pull_request 49742467971) but could not land after 2ebe2c1.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
