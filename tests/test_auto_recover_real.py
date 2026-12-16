@@ -52,6 +52,7 @@ try:
 except ImportError:
     mcp = None
 
+from test_live_runner_busy_real import holds_lock, pause_outside
 from xenteck.engine import AWAITING_REVIEW, LEASE_EVENT
 from xenteck.governance import ControlCommand, HoldCoordinator
 from xenteck.governance_control import recover_at_start
@@ -250,6 +251,12 @@ class AutoRecoverReal(unittest.TestCase):
         self.kill(dead)
         self.assertEqual({lease: self.raw_statuses()[lease] for lease in dead["leases"] | live["leases"]},
                          dict.fromkeys(dead["leases"] | live["leases"], "active"))
+        # Paused, not ended, while the resumes below commit to the hold store: alive, its owner identity
+        # unchanged, and its own hold checks cannot meet those commits on a slow disk (the store waits
+        # only 0.25 s for a lock; it was fenced that way in hosted CI, pull_request run 49853778289).
+        # Never paused inside one of those checks (see pause_outside).
+        pause_outside(live["process"], self.gate.path)
+        self.assertFalse(holds_lock(live["process"].pid, self.gate.path))
 
         done = self.cli("resume", dead["task"], db=dead["state"])
         self.assertEqual(done.returncode, 0, done.stderr)
