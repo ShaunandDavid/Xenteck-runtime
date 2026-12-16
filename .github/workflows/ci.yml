@@ -93,6 +93,11 @@ jobs:
           grep -Eq '^Ran 1 test' "$scratch/lost-result.log"
           grep -Fqx 'OK' "$scratch/lost-result.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_no_lease_record_real.py -v 2>&1 | tee "$scratch/no-lease-record.log"
+          grep -Fqx 'A runner with no hold enrolled was killed mid-call to a real peer, leaving a started call with no lease record; after the hold was enrolled, a governed CLI resume failed that task closed, recorded no wait and started no peer, and an unenrolled resume and an unenrolled runner were then refused; an enrolled runner killed the same way in the same ledger left its task waiting for review of its own lease' "$scratch/no-lease-record.log"
+          grep -Eq '^Ran 1 test' "$scratch/no-lease-record.log"
+          grep -Fqx 'OK' "$scratch/no-lease-record.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_auto_recover_real.py -v 2>&1 | tee "$scratch/auto-recover.log"
           grep -Fqx "A governed CLI resume of a killed runner's task first recovered only the dead runner's leases, reported them on stderr, left a live runner's leases running and released nothing; the task then waited for review of its now unverified lease and no peer started" "$scratch/auto-recover.log"
           grep -Fqx "A governed worker and the API server each recovered a killed runner's leases once at startup and reported them, with nothing released, nothing cleared and the generation unchanged" "$scratch/auto-recover.log"
