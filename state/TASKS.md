@@ -2257,3 +2257,37 @@ no Docker inside the distro so Docker cases skip):
   49624673811, 49663165384, 49681941389, 49702694702, 49753270603,
   49756818694. The stop stands; no row 10 fix is built until Shaun or the
   attended chat picks an option.
+
+## A killed runner's unreviewed call fails closed, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md`'s resume table labelled "Lost worker mid-call
+  with no hold: unreviewed lease fails closed; a review of another call's
+  lease releases only that call" Fixture-tested (two in-process tasks
+  cancelled mid-call). `tests/test_lost_worker_fail_closed_real.py` adds a
+  real-process version. No hold is ever in effect.
+  - Two runner processes, each the real engine enrolled only through
+    `XENTECK_GOVERNANCE_CONFIG`, each with its own ledger and one tool that
+    asks a real standard-library peer, are SIGKILLed once their peer has
+    logged `tools/call`. Each peer exits when its input closes.
+  - The control CLI shows two `worker` and two `tool` leases `active`;
+    `recover` marks all four `unverified`. The governance key's review of
+    the second call's lease is refused; the human key's is accepted.
+  - A fresh runner resuming the first task: FAILED with "unresolved tool
+    operation; manual reconciliation required", no `tool_result`, and its
+    lease still `unverified`. A fresh runner resuming the second: COMPLETE,
+    `tool_result` `unknown` with the standard reason, the model told
+    `unknown`. Each peer log shows one start and one call. Generation 0.
+- Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
+  7 of 7 runs (about 3.5 s each; the last one the CI block replayed as
+  written). Two scratch mutations of
+  `Engine._released`, both reverted, each fail it (the first task
+  completed): an `unverified` lease treated as reviewed, and any lease
+  record treated as reviewed.
+- Left as it is: the two dead runners' `worker` leases and the first
+  call's `tool` lease stay `unverified` at the end; nothing requires
+  reviewing a worker lease to resume a task when no hold is in effect.
+- CI: the governance step runs the file after the no-hold file and pins
+  its pass line, "Ran 1 test" and OK. Hosted CI: not yet run when this was
+  written.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.

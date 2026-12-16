@@ -2379,6 +2379,7 @@ Found while building it:
 | --- | --- |
 | Hold mid-call, resume refused while held, signed review of that lease, task completes with `unknown`, call ran once, model told | Fixture-tested |
 | Unreviewed lease fails closed; another lease's review releases only its own call | Fixture-tested |
+| The same with two runner processes killed mid-call with no hold, real peers, `recover` and review through the control CLI, and each resume in a fresh runner (`tests/test_lost_worker_fail_closed_real.py`, 1 test, added 2026-12-16) | Integration-tested (Linux, local as an ordinary user, 7 of 7 runs; hosted CI: not yet run when this was written) |
 | Known-outcome lease with a lost result is not released | Fixture-tested |
 | Killed broker mid-tool: ledger names the reviewed lease; resume completes, not replayed | Integration-tested (real processes) |
 | Terminal activity shows "Outcome unknown: reviewed by a person" and hides the lease record | Fixture-tested |

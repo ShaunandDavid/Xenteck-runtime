@@ -1621,3 +1621,14 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The cockpit control runs `python -m xenteck.tui` with no terminal; it
   creates its ledger before the app starts, and the test kills it once the
   ledger exists.
+
+## Killed runners and their peers (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_lost_worker_fail_closed_real.py`'s peer reads its input to
+  EOF after `tools/call` and exits, so a SIGKILLed runner leaves no peer
+  behind; the case waits for the peer's PID to leave the process table.
+- Each task has its own ledger file, so a runner killed inside a ledger
+  write cannot block the other runner's ledger.
+- The ledger's `tool_lease` event names the call's tool lease; the case
+  reviews that exact id. `governance-control status` alone cannot tell the
+  two calls' tool leases apart.

@@ -48,6 +48,11 @@ jobs:
           grep -Eq '^Ran 2 tests' "$scratch/no-hold-review.log"
           grep -Fqx 'OK' "$scratch/no-hold-review.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_lost_worker_fail_closed_real.py -v 2>&1 | tee "$scratch/lost-worker.log"
+          grep -Fqx "Two runner processes killed mid-call with no hold left their tool leases blocking; after recovery, a signed review of the second call's lease released only that call: the first task failed closed and its lease stayed unverified, the second completed with an unknown outcome, and neither call ran again" "$scratch/lost-worker.log"
+          grep -Eq '^Ran 1 test' "$scratch/lost-worker.log"
+          grep -Fqx 'OK' "$scratch/lost-worker.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_open_seat.py -v 2>&1 | tee "$scratch/seat.log"
           grep -Fqx 'Open seat wrote, patched and read inside its workspace with no approval and completed' "$scratch/seat.log"
           grep -Fqx 'Open seat still stopped for approval before an effect that leaves the workspace' "$scratch/seat.log"
