@@ -1681,3 +1681,24 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The late-write check waits until 2 s after the child's 8 s sleep would
   have ended, measured from when its start was seen, so a slow drill only
   shortens the wait.
+
+## Terminal failures with a real Docker daemon (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_terminal_failure_real_docker.py` runs only with
+  `XENTECK_GOVERNED_BASH_DOCKER=1`, as an ordinary user, with
+  `/var/run/docker.sock` and `bash_job.IMAGE` present; elsewhere it skips.
+- The project tests run in `bash_job.IMAGE` (digest-pinned Python 3.12), not
+  `XENTECK_TEST_SANDBOX_IMAGE`, so the step needs no second image.
+- The project test runner's `--receipt-dir` is how the test learns the exact
+  container: `container.json` binds the id, and the container name is
+  `xenteck-<run_id>` from `start.json`. Its parent must be a private (0700)
+  directory owned by the user.
+- The `rm`-refusing wrapper is passed with `--docker`; `bash-job` cannot take
+  one (`docker_batch._DOCKER` is fixed), so only the project test runner shows
+  the unconfirmed half.
+- The lease rows are read from the hold store with a read-only SQLite
+  connection (`mode=ro`); the test never writes the store except through the
+  control CLI.
+- In the Bash case the script sleeps 3 s after "ready" so the test's client can
+  list the running container before the flood; `ps` can lag a container's
+  first output (see the 09:06Z run's note above).
