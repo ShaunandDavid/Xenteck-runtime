@@ -1822,3 +1822,9 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - It writes one envelope file and submits that file three times; the
   command expires 110 s after it is written, and the whole test takes about
   3 s locally.
+- Runner B is paused with SIGSTOP before the first `recover` and killed
+  with SIGKILL while stopped (SIGKILL ends a stopped process). `alive()`
+  treats a stopped process as alive; only a zombie counts as gone. To see
+  the slow-disk fencing, run the control CLI under
+  `strace -f -e inject=fsync,fdatasync:delay_exit=300000` with B left
+  running.
