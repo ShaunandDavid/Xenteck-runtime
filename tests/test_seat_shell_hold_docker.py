@@ -7,6 +7,10 @@ runtime cannot confirm a removal, it is given a wrapper around the real docker c
 that refuses only `rm`. Every other call reaches the real daemon, so the container a
 lease stays unverified for is really still there.
 
+A fourth case is scoreboard row 14's second drill (a hold while shell.run runs, signed
+review, clearance, the same task resumes) with that real daemon in place of the
+scoreboard's stand-in Docker.
+
 These run in hosted CI's sandbox job, which has native Docker and a preloaded image.
 """
 import asyncio
@@ -18,8 +22,9 @@ from time import monotonic
 import unittest
 
 import test_hold_direct_paths as direct
-from xenteck.engine import Engine
-from xenteck.governance import GovernanceHeld
+from xenteck.context_window import turns as saved_turns
+from xenteck.engine import LEASE_EVENT, UNKNOWN_OUTCOME, Engine
+from xenteck.governance import GovernanceHeld, WorkLease
 from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall
 from xenteck.policy import OPEN_SEAT, Broker
@@ -190,6 +195,74 @@ class SeatShellUnderHoldWithRealDocker(direct.Enrolled):
         self.assertEqual(self.blocking(), [])
         print("A refused removal after a real foreground command kept the tool lease unverified "
               "and the exited container listed")
+
+    async def test_hold_mid_real_command_then_signed_review_of_its_lease_resumes_the_same_task(self):
+        """Scoreboard row 14's second drill with a real Docker daemon. A hold lands while a
+        real shell.run container runs and stops the task; an independent Docker client sees
+        that container gone, and its later write never lands. Resuming while held is refused
+        and starts nothing. The only blocking lease is the call's own tool lease, the one the
+        ledger names. After signed review of that lease and signed clearance the same task
+        resumes: the call is recorded, and told to the model, as unknown; it never runs
+        again; and the model's next shell.run runs in a new real container and finishes."""
+        first = f"echo start >> starts.txt; sleep {LATE}; echo late > late.txt"
+        calls = {0: (ModelEvent("tool", call=ToolCall("shell.run", {"command": first})), ModelEvent("done")),
+                 1: (ModelEvent("tool", call=ToolCall("shell.run", {"command": "cat /etc/hostname > after.txt"})),
+                     ModelEvent("done")),
+                 2: (ModelEvent("text", "finished"), ModelEvent("done"))}
+        shell, engine, task = self.seat(ScriptedProvider(calls), DOCKER)
+        running = asyncio.create_task(engine.run(task))
+        self.addCleanup(running.cancel)
+        deadline = monotonic() + 30
+        found = []
+        while not found and monotonic() < deadline:
+            if (self.work / "starts.txt").exists():  # the command itself is under way, not only its container
+                found = [identity for identity, state in await asyncio.to_thread(self.mine) if state == "running"]
+            if not found:
+                await asyncio.sleep(0.05)
+        self.assertEqual(len(found), 1, "the command's container never ran")
+        [identity], seen = found, monotonic()
+        trigger = await asyncio.to_thread(self.submit, "trigger", "threshold_reached", 0)
+        self.assertEqual(trigger.returncode, 0, trigger.stderr)
+        with self.assertRaises(GovernanceHeld):
+            await asyncio.wait_for(running, 30)
+        self.assertLess(monotonic() - seen, LATE - 1, "the hold settled too late for the write check to mean anything")
+        self.assertTrue(await asyncio.to_thread(self.gone, identity), "the daemon still has the command's container")
+        [named] = [event["payload"] for event in engine.ledger.events(task) if event["kind"] == LEASE_EVENT]
+        leases = self.blocking()
+        self.assertEqual([(lease["id"], lease["lane"], lease["status"]) for lease in leases],
+                         [(named["lease"], "tool", "unverified")])
+        # Held and unreviewed: resuming is refused before it reaches the call, and nothing starts.
+        with self.assertRaises(GovernanceHeld):
+            await engine.run(task)
+        self.assertEqual(engine.ledger.get(task)["state"], "RUNNING")
+        self.assertEqual(await asyncio.to_thread(self.mine), [])
+        await asyncio.sleep(seen + LATE + 2 - monotonic())
+        self.assertFalse((self.work / "late.txt").exists())  # the command's process really ended
+        self.reconcile_and_clear(leases)
+        row = await engine.run(task, generation=self.gate.open_generation()["generation"])
+        events = engine.ledger.events(task)
+        self.assertEqual(row["state"], "COMPLETE", [e["payload"] for e in events if e["kind"] == "failure"])
+        results = [event["payload"] for event in events if event["kind"] == "tool_result"]
+        self.assertEqual([(result["name"], result["status"]) for result in results],
+                         [("shell.run", "unknown"), ("shell.run", "ok")])
+        self.assertEqual(results[0], {"name": "shell.run", "operation": named["operation"], "status": "unknown",
+                                      "reason": UNKNOWN_OUTCOME})
+        told = [json.loads(message["content"]) for turn in saved_turns(events) for message in turn
+                if message["role"] == "tool"]
+        self.assertEqual(told[0], {"name": "shell.run", "status": "unknown", "reason": UNKNOWN_OUTCOME})
+        self.assertEqual(told[1]["status"], "ok")
+        self.assertEqual((self.work / "starts.txt").read_text(), "start\n")  # the interrupted call ran once
+        self.assertFalse((self.work / "late.txt").exists())
+        # Docker names a container's host after its id, so the second command ran in a new container.
+        hostname = (self.work / "after.txt").read_text().strip()
+        self.assertRegex(hostname, r"\A[0-9a-f]{12}\Z")
+        self.assertNotEqual(hostname, identity[:12])
+        self.assertEqual(await asyncio.to_thread(self.mine), [])
+        self.assertEqual(self.blocking(), [])
+        self.assertEqual(self.gate.settlement(WorkLease(named["generation"], named["lease"])), "human_reconciled")
+        print("A hold stopped a real foreground shell container; after signed review of that call's own lease "
+              "the same task resumed, the call was recorded unknown and never ran again, and the next command "
+              "ran in a new real container")
 
 
 if __name__ == "__main__":

@@ -1472,3 +1472,17 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   next landing can replace that pointer with the run ids, checked with
   `gh api repos/OWNER/REPO/actions/runs/ID` (event, head SHA, conclusion).
   None of those pointers is left after the 2026-12-16 03:40Z pass.
+
+## Row 14's resume drill against real Docker (2026-12-16, Opus 5.5 hourly run)
+
+- The new case in `tests/test_seat_shell_hold_docker.py` waits for the
+  command's own first write (`starts.txt`) as well as a running container
+  before it submits the hold, so the hold lands mid-command, not mid-launch.
+- Docker names a container's host after the first 12 hex digits of its id
+  (the seat shell passes no `--hostname`); the test reads `/etc/hostname`
+  from the resumed task's next command to show it ran in a new container.
+  If the shell ever sets a hostname, that check must change.
+- Run one case with discovery so `tests/` is on the path:
+  `python -m unittest discover -s tests -p test_seat_shell_hold_docker.py -k test_hold_mid_real`.
+  `python -m unittest tests.test_seat_shell_hold_docker...` fails to import
+  `test_hold_direct_paths`.

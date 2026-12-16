@@ -1126,7 +1126,8 @@ jobs:
           grep -Fqx 'A hold stopped a real background shell container; an independent Docker client saw it gone and its later write never landed' "$scratch/shell-hold-docker.log"
           grep -Fqx 'A refused removal under a hold kept the task lease unverified while the real container kept running and wrote after the hold' "$scratch/shell-hold-docker.log"
           grep -Fqx 'A refused removal after a real foreground command kept the tool lease unverified and the exited container listed' "$scratch/shell-hold-docker.log"
-          grep -Eq '^Ran 3 tests' "$scratch/shell-hold-docker.log"
+          grep -Fqx "A hold stopped a real foreground shell container; after signed review of that call's own lease the same task resumed, the call was recorded unknown and never ran again, and the next command ran in a new real container" "$scratch/shell-hold-docker.log"
+          grep -Eq '^Ran 4 tests' "$scratch/shell-hold-docker.log"
           grep -Fqx 'OK' "$scratch/shell-hold-docker.log"
       - name: Reopen and verify the agent-driven two-file repair
         timeout-minutes: 5

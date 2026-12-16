@@ -2373,6 +2373,7 @@ Found while building it:
 | Killed broker mid-tool: ledger names the reviewed lease; resume completes, not replayed | Integration-tested (real processes) |
 | Terminal activity shows "Outcome unknown: reviewed by a person" and hides the lease record | Fixture-tested |
 | Scoreboard: 7 of 16 PASS (row 14 joins 1, 3, 4, 5, 6, 7) | Fixture-tested |
+| Row 14's second drill with a real Docker daemon (hold mid `shell.run`, container gone to a second Docker client, resume refused while held, signed review of the ledger-named lease, clear, `unknown`, run once, next command in a new container; `tests/test_seat_shell_hold_docker.py`, added 2026-12-16) | Integration-tested (local Docker; hosted CI sandbox job: not yet run when this was written) |
 
 ## Row 12: seat memory (2026-12-15)
 

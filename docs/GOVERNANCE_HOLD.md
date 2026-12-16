@@ -566,6 +566,7 @@ have happened"). His answer at 8:00 AM Eastern: "Yes yes yes lol".
 | Killed broker process mid-tool: the ledger names the reviewed tool lease; resume completes with `unknown`, not replayed | Integration-tested (real SIGKILL, real control CLI) |
 | Real native child and direct MCP peer cases now complete with `unknown` after signed review | Fixture-tested |
 | Scoreboard row 14: hold while `shell.run` runs, signed review, clear, the same task resumes and finishes | Fixture-tested (stand-in Docker) |
+| The same drill with a real Docker daemon: a second Docker client sees the command's container gone and its later write never lands; resume while held is refused and starts nothing; the only blocking lease is the tool lease the ledger names; after signed review of it and clearance the same task completes, the call recorded and told `unknown`, run once, and the next `shell.run` runs in a new container | Integration-tested (`tests/test_seat_shell_hold_docker.py`, 2026-12-16; local Docker 29.10.1 as an ordinary user, 6 of 6 runs; hosted CI's sandbox job: not yet run when this was written). Three scratch mutations each fail it: the old fail-closed resume, a replayed call, a cancelled command's container left running |
 
 **Still open.** A resume before the person signs fails the task (as before)
 instead of waiting for the review; a waiting state would be kinder to a busy

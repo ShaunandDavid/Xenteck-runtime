@@ -1821,3 +1821,35 @@ no Docker inside the distro so Docker cases skip):
   with the GitHub API (all success): d3f331e (49683502282, 49683511164),
   f042be1 (49699425689, 49699460805), 48c9020 (49708588916, 49708613111).
 - Docs and notes only; no code, no test.
+
+## Row 14's resume drill with a real Docker daemon (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md`'s resume table labelled "Scoreboard row 14: hold
+  while `shell.run` runs, signed review, clear, the same task resumes and
+  finishes" Fixture-tested (stand-in Docker). The scoreboard's shell never
+  starts a real container.
+- New fourth test in `tests/test_seat_shell_hold_docker.py` runs that drill
+  against the real daemon, checked with the test's own Docker client:
+  - a hold lands while a real `shell.run` container runs
+    (`echo start >> starts.txt; sleep 8; echo late > late.txt`) and stops the
+    task; the daemon lists and inspects nothing for that container, and
+    `late.txt` never appears;
+  - the only blocking lease is the tool lease named by the ledger's
+    `tool_lease` event, `unverified`; resuming while held raises
+    `GovernanceHeld`, leaves the task RUNNING and starts no container;
+  - after signed review of that lease (governance key refused, human key
+    accepted) and signed clearance, the same task completes: the call's
+    result is `unknown` with the fixed reason, the model is told so,
+    `starts.txt` holds one line (the call never ran again), and the model's
+    next `shell.run` (`cat /etc/hostname > after.txt`) ran in a container
+    whose id differs from the interrupted one; no container is left and the
+    lease reads `human_reconciled`.
+- Local evidence: Docker 29.10.1 on this cloud box, ordinary user in the
+  docker group, 6 of 6 runs green (about 11.5 s each; two of them as the CI
+  step replayed whole). Three scratch mutations, each reverted, each fail
+  it: the old fail-closed resume (`FAILED` != `COMPLETE`), a replayed call
+  (results `ok, ok`), and a cancelled command's container left running
+  (the daemon still has it).
+- CI: the sandbox-job step now pins four pass lines and "Ran 4 tests".
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.
