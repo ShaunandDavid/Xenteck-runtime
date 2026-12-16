@@ -2168,3 +2168,18 @@ no Docker inside the distro so Docker cases skip):
   was written.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
+
+## Row 10: seventh hosted-CI failure, same first-start hang (2026-12-16, Opus 5.5 hourly run)
+
+- Push run 49753270603 on eab0538 (`opus/launcher-config-real`) failed
+  only `test_committed_scoreboard_matches_a_fresh_run`, 1 of 1,335. Row 10
+  read PARTIAL with "BrowserError: the browser did not answer within 15
+  seconds of starting". Same signature as before: the scoreboard test ran
+  about 25 s (08:30:19 to 08:30:44Z), and the five `SeatBrowserLive` tests
+  that followed started Chrome and passed in about 1 s each. The other
+  four jobs passed, and the new `tests/test_launcher_config_real.py`
+  passed in the full suite and in its pinned step.
+- Failures so far, each in a different run: 49573295813, 49599639542,
+  49624673811, 49663165384, 49681941389, 49702694702, 49753270603. The
+  stop stands; no row 10 fix is built until Shaun or the attended chat
+  picks an option.
