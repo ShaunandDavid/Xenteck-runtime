@@ -1702,3 +1702,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - In the Bash case the script sleeps 3 s after "ready" so the test's client can
   list the running container before the flood; `ps` can lag a container's
   first output (see the 09:06Z run's note above).
+
+## The lost-result runner (2026-12-16, Opus 5.5 hourly run)
+
+- `tests/test_lost_result_not_released_real.py`'s runner takes a mode:
+  `kill` subclasses `Engine` so that `_change` SIGKILLs the process when its
+  records hold a `tool_result` with status `ok`; `plain` is the real engine.
+  The hook writes and fsyncs the lease's recorded status to a witness file
+  first, so the test can show the lease was `finished` at the kill.
+- The runner's exit code is `-9` (`-signal.SIGKILL`) when the hook fires.
+- If "Wait, don't fail" lands, this case must stay FAILED (the ruling's
+  scope names it); if a change makes it wait instead, that change went
+  beyond the ruling.
