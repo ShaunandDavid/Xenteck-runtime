@@ -212,6 +212,12 @@ jobs:
           grep -Eq '^Ran 1 test in' "$scratch/held-transports.log"
           grep -Fqx 'OK' "$scratch/held-transports.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_held_listing_pages_real.py -v 2>&1 | tee "$scratch/held-listing-pages.log"
+          grep -Fqx 'A hold committed while a real peer served the first page of a tool listing and of a resource listing refused the next request; after signed review and clearance the same peer served both pages' "$scratch/held-listing-pages.log"
+          grep -Fqx "A hold committed the instant a real peer's first listing page reached the caller refused the next page request in the same turn" "$scratch/held-listing-pages.log"
+          grep -Eq '^Ran 2 tests in' "$scratch/held-listing-pages.log"
+          grep -Fqx 'OK' "$scratch/held-listing-pages.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_mcp_http_server_hold.py -v 2>&1 | tee "$scratch/http-server-hold.log"
           grep -Fqx 'An enrolled HTTP MCP server process refused tool, resource and prompt requests during a hold and served them again after signed clearance' "$scratch/http-server-hold.log"
           grep -Eq '^Ran 1 test in' "$scratch/http-server-hold.log"
