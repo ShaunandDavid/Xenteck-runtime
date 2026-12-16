@@ -557,14 +557,23 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_context_window.py -v | tee context-window.log
           grep -Fqx 'Reopened SQLite task continued after bounded context compaction without replaying or crossing reviews' context-window.log
           rm context-window.log
+      - name: Verify CI apt installs survive a failing apt source the step does not use
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          XENTECK_TEST_REAL_APT=1 uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_ci_apt_install.py -v 2>&1 | tee "$scratch/ci-apt.log"
+          grep -Fqx 'A failed apt-get update warned and the install still decided the step; a failed install failed it' "$scratch/ci-apt.log"
+          grep -Fqx 'A real apt-get update failed on a broken source and the package still installed' "$scratch/ci-apt.log"
+          grep -Eq '^Ran 3 tests' "$scratch/ci-apt.log"
+          grep -Fqx 'OK' "$scratch/ci-apt.log"
       - name: Verify offline speech with real FFmpeg and Flite
         run: |
           set -euo pipefail
           scratch="$(mktemp -d)"
           trap 'rm -rf "$scratch"' EXIT
           if ! dpkg-query -W ffmpeg libflite1 >/dev/null 2>&1 || ! test -x /usr/bin/ffmpeg || ! /usr/bin/ffmpeg -hide_banner -filters > "$scratch"/filters 2>&1 || ! grep -w flite "$scratch"/filters >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
+            bash scripts/ci_apt_install.sh -y --no-install-recommends ffmpeg
           fi
           dpkg-query -W ffmpeg libflite1
           sha256sum /usr/bin/ffmpeg
@@ -1044,7 +1053,7 @@ jobs:
           # gVisor from its official apt repository; free, and only for this job's own Docker.
           curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
           echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list > /dev/null
-          sudo apt-get update -qq && sudo apt-get install -y -qq runsc
+          bash scripts/ci_apt_install.sh -y -qq runsc
           sudo /usr/bin/runsc install
           sudo systemctl reload docker
           XENTECK_TEST_SHELL_RUNTIME=runsc PYTHONPATH=src python -m unittest discover -s tests -p test_seat_gvisor.py -v 2>&1 | tee seat-gvisor.log
