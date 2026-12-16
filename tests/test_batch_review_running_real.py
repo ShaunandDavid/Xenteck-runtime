@@ -12,6 +12,13 @@ is refused and reviews nothing, not even the recovered lease, and no command is 
 second runner dies too and is recovered, and the very same signed bytes are accepted: the refusal
 used up nothing. Their replay is refused.
 
+The live runner is paused with SIGSTOP while the control CLI writes, and stays alive. Left running,
+its own hold checks can meet those writes: every hold-store transaction waits only 0.25 s for a
+locked SQLite file, so on a slow disk the live runner is fenced ("governance store is unavailable;
+execution fenced"), its call ends unverified, and the list is then accepted. That happened in
+hosted CI (push run 49840439005) and reproduces locally with the control CLI's fsync delayed
+300 ms. It is a property of the store's lock wait, recorded in state/TASKS.md, not of the review.
+
 Pass line:
 - A signed list naming a dead runner's recovered lease and a live runner's running lease was refused
   through the control CLI and reviewed nothing; once the second runner had died and been recovered,
@@ -146,6 +153,12 @@ class BatchReviewRunningReal(unittest.TestCase):
             self.assertLess(monotonic(), deadline, "the peer outlived its killed runner")
             sleep(0.05)
 
+    @staticmethod
+    def state_of(pid):
+        """The process state letter from /proc (b"T" while stopped)."""
+        raw = Path(f"/proc/{pid}/stat").read_bytes()
+        return raw[raw.rindex(b")") + 2:raw.rindex(b")") + 3]
+
     def recover(self):
         done = self.control("recover")
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -154,6 +167,13 @@ class BatchReviewRunningReal(unittest.TestCase):
     def test_a_list_naming_a_running_lease_reviews_nothing_and_its_bytes_land_later(self):
         dead, live = self.runner("dead"), self.runner("live")
         self.kill(dead)
+        # Paused, not ended: its owner identity stays alive, and its hold checks cannot meet the
+        # control CLI's writes below.
+        live["process"].send_signal(signal.SIGSTOP)
+        deadline = monotonic() + 10
+        while self.state_of(live["process"].pid) != b"T":
+            self.assertLess(monotonic(), deadline, "the live runner never stopped")
+            sleep(0.02)
         outcomes = self.recover()
         self.assertEqual({lease: outcomes[lease][0] for lease in dead["leases"]},
                          dict.fromkeys(dead["leases"], "unverified"))
@@ -171,6 +191,7 @@ class BatchReviewRunningReal(unittest.TestCase):
         self.assertEqual((before[dead["tool"]], before[live["tool"]]), ("unverified", "active"))
         self.assertEqual(self.commands(), 0)
         self.assertIsNone(live["process"].poll())
+        self.assertEqual(self.state_of(live["process"].pid), b"T")
 
         # The second runner dies too and is recovered; the very same signed bytes now land.
         self.kill(live)
