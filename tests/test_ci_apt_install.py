@@ -135,6 +135,9 @@ class RealApt(unittest.TestCase):
         self.good.mkdir(mode=0o755)
         self.broken.mkdir(mode=0o755)
         self.lists = [self.sources / f"{PROBE}-good.list", self.sources / f"{PROBE}-broken.list"]
+        # Checked before the cleanup is registered, so a package of that name is never purged.
+        self.assertFalse(self.installed(), f"{PROBE} is already installed on this machine")
+        self.assertFalse(any(path.exists() for path in self.lists), "probe sources already exist")
         self.addCleanup(self.restore)
 
     def root(self, *command, **options):
@@ -175,7 +178,6 @@ class RealApt(unittest.TestCase):
         return done.returncode == 0 and done.stdout == "install ok installed"
 
     def test_a_failing_source_does_not_stop_the_install(self):
-        self.assertFalse(self.installed(), f"{PROBE} is already installed on this machine")
         self.build_probe()
         self.write_source(self.lists[0], f"deb [trusted=yes] file:{self.good} ./")
         self.write_source(self.lists[1], f"deb file:{self.broken} ./")
