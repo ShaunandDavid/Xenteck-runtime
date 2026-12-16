@@ -2473,7 +2473,9 @@ no Docker inside the distro so Docker cases skip):
   its full 8 s and wrote its late line, and the runner reported "tool
   crossed the hold boundary" (from `finish()`) instead of being stopped.
 - CI: the governance step's block for the file now pins both pass lines
-  and "Ran 2 tests". Hosted CI: not yet run when this was written.
+  and "Ran 2 tests". Hosted CI: not yet run when this was written. Named
+  later (11:06Z run, checked with the API): push 49781349590 and
+  pull_request 49781382412 on d5a3356, both all five jobs green.
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
 
@@ -2525,7 +2527,10 @@ no Docker inside the distro so Docker cases skip):
 - CI: a new sandbox-job step right after the seat shell hold step runs the file
   with `XENTECK_GOVERNED_BASH_DOCKER=1` and pins its three pass lines, "Ran 3
   tests" and OK. The project tests use the pinned Bash image
-  (`bash_job.IMAGE`), which the sandbox job already pulls. Hosted CI: not yet
-  run when this was written.
+  (`bash_job.IMAGE`), which the sandbox job already pulls. Hosted CI: push
+  49786440693 and pull_request 49786449566 on 5bc815a, both all five jobs
+  green, each sandbox job printing the three pass lines; before the rebase
+  onto d5a3356, push 49784047972 and pull_request 49784085249 on 838fc15,
+  both all five jobs green (PR #43 closed as superseded).
 - Test, CI pin, labels and notes only. No runtime code; nothing about what the
   hold promises changed.
