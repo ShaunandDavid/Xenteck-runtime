@@ -197,7 +197,7 @@ jobs:
           grep -Fqx 'The browser reached nothing on its own: loopback, WebSocket, worker and popup requests all failed' "$scratch/browser.log"
           grep -Fqx 'An open seat waited for the operator before opening a page, then opened the approved URL once' "$scratch/browser.log"
           grep -Fqx 'A hold committed while a page loaded stopped the browser before it fetched anything more' "$scratch/browser.log"
-          grep -Eq '^Ran 9 tests' "$scratch/browser.log"
+          grep -Eq '^Ran 10 tests' "$scratch/browser.log"
           grep -Fqx 'OK' "$scratch/browser.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_find.py -v 2>&1 | tee "$scratch/find.log"
