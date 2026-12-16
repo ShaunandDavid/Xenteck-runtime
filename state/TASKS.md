@@ -2727,7 +2727,9 @@ no Docker inside the distro so Docker cases skip):
   holding 64 leases killed with SIGKILL, `recover`, refusals through
   `governance-control submit` that change nothing, then one human envelope
   (over 2,048 bytes) naming all 64 accepted at generation 0; the same under a
-  hold with clearance after. Hosted CI: not yet run.
+  hold with clearance after. Hosted CI: push 49805693365 and pull_request
+  49805729343 on c4e3633 (before the rebase onto d71db9a), both all five jobs
+  green; the real two-task test's push 49806343722 on 1df67dd, all five green.
 - Local evidence: this cloud box, Python 3.12.3, ordinary user, umask 022,
   `PYTHONUNBUFFERED` unset: the file 8 of 8 runs plus the CI block replayed as
   written; test_governance, test_governance_recovery,
@@ -2739,9 +2741,8 @@ no Docker inside the distro so Docker cases skip):
   list, the envelope limit back at 2,048, the list bound raised past 64.
 - Docs: GOVERNANCE_HOLD.md (control protocol bullet, recovery paragraph, new
   section with table), SECURITY.md, DECISIONS.md (ruling words), TEST_MATRIX.md.
-- Not done here: plan v6 item 3 (auto-recover; prepared by the 12:06Z run).
-  Item 2 (wait, don't fail) landed as 72b43ec while this was built; this
-  branch was rebased onto it. No signer tool exists in the repo: an
+- Items 2 (wait, don't fail; 72b43ec) and 3 (auto-recover; d71db9a) landed
+  while this was built; this branch was rebased onto each in turn. No signer tool exists in the repo: an
   independent signer builds the envelope, as before.
 - Added after the first push: `tests/test_batch_review_resume_real.py`
   (1 test) gives the two-task case real processes: two runner processes
