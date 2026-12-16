@@ -2223,8 +2223,9 @@ no Docker inside the distro so Docker cases skip):
   and `xenteck start` selecting with `None` instead of its option queued
   a task with exit 0.
 - CI: the governance step runs the file after the listing-pages test and
-  pins its pass line and "Ran 1 test". Hosted CI: not yet run when this
-  was written.
+  pins its pass line and "Ran 1 test". Hosted CI on fdcf863: push
+  49756796719 and pull_request 49756819400, all five jobs green in each
+  (named by the 10:06Z run, checked with the API).
 - Test, CI pin, labels and notes only. No runtime code; nothing about what
   the hold promises changed.
 
@@ -2287,8 +2288,9 @@ no Docker inside the distro so Docker cases skip):
   call's `tool` lease stay `unverified` at the end; nothing requires
   reviewing a worker lease to resume a task when no hold is in effect.
 - CI: the governance step runs the file after the no-hold file and pins
-  its pass line, "Ran 1 test" and OK. Hosted CI: not yet run when this was
-  written.
+  its pass line, "Ran 1 test" and OK. Hosted CI on 0e9eaf4: push
+  49764676123 and pull_request 49764706771, all five jobs green in each
+  (named by the 10:06Z run, checked with the API).
 
 ## Failures that end by themselves, with real processes (2026-12-16, Opus 5.5 hourly run)
 
@@ -2383,3 +2385,56 @@ no Docker inside the distro so Docker cases skip):
   runs of the case.
 - The PTY continuation case filters `status=running` after the owner's
   readiness record; it has not failed, and is left as it is.
+
+## A hold mid-call, then signed review and resume, with real processes (2026-12-16, Opus 5.5 hourly run)
+
+- `docs/GOVERNANCE_HOLD.md`'s resume table labelled "Hold mid-call; resume
+  refused while held; signed review of that lease; clear; task completes
+  with `unknown` and the call ran once" Fixture-tested (in-process).
+  `tests/test_hold_midcall_resume_real.py` adds a real-process version;
+  nothing is patched.
+  - A runner process (the real engine, enrolled only through
+    `XENTECK_GOVERNANCE_CONFIG`, one tool that asks a real standard-library
+    stdio peer which logs `tools/call` and never answers) is mid-call when
+    the separate control CLI commits the hold (governance key, generation
+    0 to 1). The runner prints the hold's refusal and exits well inside
+    15 s; the tool's and engine's limits are 120 s and the peer client's
+    own timeout is 30 s, so only the hold can stop it that soon. The peer
+    process leaves the process table.
+  - The ledger's `tool_lease` event names the call's lease; it is the only
+    blocking lease, `unverified`. The worker lease settled by itself. The
+    task stays RUNNING with one `tool_started`, no result, no failure.
+  - Fresh runners resuming while held, before and after the review, are
+    refused ("execution is held or its grant predates a governance
+    decision") and the peer log does not change. Clearance is refused
+    while the lease is unreviewed; the governance key's review and a
+    review of a lease the store never issued are refused; the human key's
+    review is accepted; the governance key's clearance is refused, the
+    human key's accepted (generation 2).
+  - After clearance, runners carrying generation 0 or 1 are refused and
+    start nothing. A runner carrying generation 2 completes the task: one
+    `tool_result`, `unknown` with the standard reason, the model told
+    exactly that; the peer log still shows one start, one `tools/call` and
+    no later message. The lease reads `human_reconciled`.
+- Local evidence: this cloud box, Python 3.12.3, ordinary user, umask
+  022, 11 of 11 runs (about 4.5 s each; the last one the CI block
+  replayed as written), and once in the full suite of 1,340 tests, whose
+  only failures were the three local-only `test_git_snapshot` cases
+  recorded in docs/TEST_MATRIX.md on 2026-12-12. Four scratch mutations,
+  all reverted, each fail it: the engine's in-call hold check removed from
+  `Engine._cancellable` (the runner went on 29.7 s, until the peer's own
+  timeout); resume no longer recording a reviewed started call as
+  `unknown` (no `tool_result`); the worker lease taken under any
+  generation (a generation-0 runner completed the task after clearance);
+  `finish()` ignoring a hold that committed during the lease (no lease
+  left to review).
+- Not covered here: a real model in the seat (the laptop drill is the only
+  real-model run); the hold landing before the tool lease is taken.
+- CI: the governance step runs the file after the lost-worker file and
+  pins its pass line, "Ran 1 test" and OK. Hosted CI: not yet run when
+  this was written.
+- Also named in this commit, both checked with the API: fdcf863's runs for
+  the launcher-configuration labels and 0e9eaf4's runs for the lost-worker
+  labels, so no "not yet run" pointer is left for either.
+- Test, CI pin, labels and notes only. No runtime code; nothing about what
+  the hold promises changed.
