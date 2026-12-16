@@ -1825,3 +1825,25 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   takes more than one attempt and cannot be the brief opening read.
 - The killed runner comes from `test_auto_recover_real.RUNNER` and `PEER` by
   import, like the live-owner and queue-wait tests.
+
+## The browser's second start (2026-12-16, Opus 5.5 hourly run, 16:06Z)
+
+- `seat_browser.STARTS` replaced `STARTUP_SECONDS`; `_launch(profile, seconds)`
+  takes its budget and raises `_Silent` (a `BrowserError`) only when the
+  start timed out with no known cause in its error output; `_visit` catches
+  `_Silent` once, removes the profile, makes a new one and calls `_launch`
+  again. Any other `BrowserError` from the first start is final.
+- Whether a start is silent is decided by comparing its sentence with
+  `startup_failure(os.devnull, timed_out=True, seconds=...)`, the sentence a
+  timed-out start with nothing known in its output gets.
+- The stand-in browsers in `tests/test_seat_browser.py` are shell scripts
+  that log `$$ <profile>` per start. `exec sleep 60` keeps the logged PID, so
+  the test can check the process is gone. The pipe-closing case patches
+  `_Pipe.call` to wait for the stand-in's marker before the first command;
+  that only fixes the order, the code under test is unchanged.
+- `RowTenSilentFirstStart` points `XENTECK_SEAT_BROWSER` at a wrapper that
+  sleeps on its first start and `exec`s the real browser after, and patches
+  `STARTS` to (1, 30) so the test takes about 2 s.
+- Reading a CI log for row 10: the scoreboard's search request line
+  (`q=xenteck+seat+notes`) marks the start of row 10's browser; the next
+  INFO line (row 15's `POST http://localhost/tasks`) comes after row 10 ends.
