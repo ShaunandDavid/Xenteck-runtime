@@ -50,7 +50,10 @@ control ingress in this build. Accepted control events are recorded durably.
   interrupted during transition is **unverified**, even if its local coroutine
   was cancelled. It may have already sent a request or the peer may still act.
 - `reconcile`: human signature with `lease_id:evidence_sha256` for one
-  unverified effect. This acknowledges separate review of a referenced record;
+  unverified effect, or since 2026-12-16 a list of up to 64 such entries
+  separated by commas, each lease named once (see "Batch review" below).
+  Every lease in the list must be unverified, or nothing in it is reviewed.
+  This acknowledges separate review of each referenced record;
   the digest does not prove cancellation, completion or reversal. It does not
   clear an active/stop-requested lease or replay any request. Since
   2026-12-12 it is also accepted with no hold in effect (see the last
@@ -144,8 +147,8 @@ doubt is a refusal: missing identity, unreadable or malformed `/proc`, a
 different namespace, or a live (including unreaped zombie) owner. Each
 recovery is recorded durably (`recoveries`). It never sets `finished`, never
 terminates anything and never claims that children, containers or remote
-peers stopped. Release still needs a signed human `reconcile` per lease and
-signed `clear`. A late call from the original owner cannot settle a
+peers stopped. Release still needs a signed human `reconcile` naming each
+lease (one signature may name a list since 2026-12-16) and signed `clear`. A late call from the original owner cannot settle a
 recovered lease.
 
 | Path | Status |
@@ -614,3 +617,44 @@ it"; it changes no promise of the hold.
 | --- | --- |
 | A trigger sent while another connection holds the store exclusively lands once it frees; a replay is refused | Integration-tested (real SQLite lock, real control CLI process) |
 | Only a busy store is retried, and only for its window | Fixture-tested |
+
+## Batch review: one signature for a named list of leases (2026-12-16)
+
+Before this change each stuck call needed its own signed `reconcile`, so a
+runtime jammed at its 64-lease limit (for example by 64 cancelled peer calls,
+or one killed runner holding many leases) needed 64 separate signatures.
+
+Ruling: put to Shaun on 2026-12-15 with three other hold changes; his answer
+reached the attended chat on 2026-12-16 at about 6:44 AM Eastern (decision
+`runtime_hold_changes_ruling_20261216`). He selected "Batch review": "One
+signature reviews a named list of stuck calls at once, instead of one
+signature per call."
+
+- **One signed `reconcile` may name a list.** The detail is up to 64
+  `lease_id:evidence_sha256` entries joined by commas, with no spaces; 64 is
+  the most leases that can block at once. A list naming the same lease twice
+  is refused as an invalid command. A single review is a list of one, exactly
+  as before.
+- **All or nothing.** In one store transaction every named lease must be
+  `unverified`. If any is still running (`active` or `stop_requested`),
+  settled (`finished`, `local_worker_stopped`), already reviewed
+  (`human_reconciled`) or unknown to the store, the transaction rolls back,
+  nothing in the list is reviewed and the command id is not used up.
+- **Unchanged.** Human key only (the governance key's signature is
+  rejected); the same 120 s expiry and one-use command id; with no hold it
+  changes no generation and creates no notification; under a hold, `clear`
+  is still a separate signed command and still needs every blocking lease
+  settled. Each entry still means a person reviewed that record, not that its
+  effect was undone. No key gained authority.
+- **Control CLI.** `governance-control submit` reads envelopes of up to
+  8,192 bytes (was 2,048), so a 64-lease envelope (about 6.6 KB) fits. The
+  envelope format is unchanged.
+
+| Path | Status |
+| --- | --- |
+| One human signature settles a named list of `unverified` leases; a list naming a lease that is running, settled, unknown, already reviewed or named twice, or signed by the governance key, changes nothing and uses up no command id; the accepted list is one-use; a single-lease review still works; no generation change and no notification with no hold | Fixture-tested (`tests/test_governance_batch_review.py`) |
+| 64 entries (the whole capacity) accepted in one signature and capacity restored; 65 entries, an empty list, stray separators, spaces, upper case, missing or short evidence, and expired or over-120 s commands refused | Fixture-tested |
+| Under a hold, a batch review leaves the generation where it is; `clear` is refused until every blocking lease is settled, then accepted | Fixture-tested |
+| A hold stops two tasks mid-call; one signed review of both tool leases and clearance let both resume, each completing with `unknown`; neither call runs again | Fixture-tested (in-process engine) |
+| A runner process holding 64 leases is killed with SIGKILL; the control CLI's `recover` marks all 64 `unverified`; a fresh runner process is refused ("governed work capacity exhausted"); through `governance-control submit` the governance key's envelope, a list of 63 plus a lease the store never issued, 65 entries, an envelope over 8,192 bytes and a `clear` with no hold are each refused and leave all 64 `unverified`; one human envelope naming all 64 (over 2,048 bytes) is accepted at generation 0, its replay is refused, nothing blocks, no notification, and a fresh runner takes and settles a lease | Integration-tested (real runner, control CLI processes; Linux, local as an ordinary user; hosted CI: not yet run) |
+| The same under a hold: a killed runner's 3 recovered leases reviewed by one envelope at generation 1; a fresh runner under generation 1 refused before and after clearance; clearance refused before the review and accepted after it; a fresh runner under generation 2 settles; one notification | Integration-tested (real runner, control CLI processes; hosted CI: not yet run) |

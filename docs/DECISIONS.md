@@ -1623,3 +1623,35 @@ Same direction as the open seat. Three changes, each with the default path uncha
   treating a known-outcome lease with a lost result as released (nobody
   reviewed it); waiting instead of failing when resume comes before the
   review (left for its own decision).
+
+### Batch review: one signature for a named list of leases (2026-12-16)
+
+- **Ruling.** Shaun, answering the question card in the attended chat; the
+  answer reached it on 2026-12-16 at about 6:44 AM Eastern (decision
+  `runtime_hold_changes_ruling_20261216`). The question: "Each of these four
+  next changes alters what your signature or the stop cord does, so the runs
+  can't build them without your yes. Which ones may they build?" He selected
+  "Batch review": "One signature reviews a named list of stuck calls at once,
+  instead of one signature per call." His other selections in the same answer
+  (auto-recover, wait-don't-fail) are built separately; "Hold stops operator
+  tools" was not selected.
+- **Choice.** Keep the one `reconcile` action and let its detail be a
+  comma-separated list of up to 64 `lease_id:evidence_sha256` entries, so a
+  single review is just a list of one and every entry keeps its own evidence
+  digest. 64 is the capacity, the most leases that can block at once. All or
+  nothing in one store transaction; a lease named twice is refused. The
+  control CLI's envelope limit goes from 2,048 to 8,192 bytes so a full list
+  fits.
+- **Rejected.** A new action name (an older store would refuse it anyway, but
+  two names for the same review add a path to keep in step); one digest for
+  the whole list (it would no longer say which record was reviewed for which
+  lease); partial acceptance of a list (a person signing a list means all of
+  it; applying part would settle leases under a signature whose other entries
+  were wrong); "review everything blocking" without naming leases (the ruling
+  says a named list, and a lease that became unverified after the person
+  looked must not be swept in).
+- **Unchanged.** Human key only; 120 s expiry; one-use command id; no
+  generation change and no notification with no hold; `clear` still needs a
+  hold and every blocking lease settled; a signature still means a person
+  reviewed the record, not that an effect was undone; no key gained
+  authority.
