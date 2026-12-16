@@ -72,7 +72,7 @@ cannot clear. The operator HTTP token can inspect, not grant clearance.
 
 This is **not** completed system-wide enforcement. PostgreSQL governed mode
 is refused; existing ungoverned behavior is unchanged. Other standalone executors
-(listed at the end of this page), any external/subagent runner
+(listed under "Standalone entry points with no hold check"), any external/subagent runner
 not launched in the enrolled workflow, and broader actuator-specific
 cancel/receipt integration still need wiring. The interactive PTY fixture and
 direct MCP peers are covered below (2026-12-12). Track final independent checks inside each
@@ -299,16 +299,97 @@ model is seated with the hold enrolled.
 
 ## Standalone entry points with no hold check
 
-Found by text search on 2026-12-12 (entry modules that start a process or
-open a connection and never reference governance), not by reading each file:
-`compose_status`, `dependency_rehearsal`, `document_capture`,
-`git_rehearsal`, `host_preflight`, `node_tests`, `npm_rehearsal`,
-`postgres_backup`, `powershell_rehearsal`, `rehearsal`, `repository`,
-`sandbox`, `search`, `ssh_rehearsal`, `telegram_fixture`,
-`zipapp_rehearsal`. The list is about each module's own command-line entry;
-some of these modules are also used inside governed paths. As commands they
-are operator tools: a governed agent must not be able to reach them, and a
-hold does not stop them.
+A command-line entry is a module with a `__main__` guard (run as
+`python -m xenteck.<module>`) or a module whose `main` the `xenteck` command
+hands its arguments to before any hold handling (`xenteck <subcommand>`).
+There are 64. Twelve mention the hold in their own source; the other 52 never
+do, and every one of those 52 is named below.
+`tests/test_standalone_entries.py` fails when a new entry that never mentions
+the hold is not named here, or when this section names a module that is no
+longer an entry. The test checks only the names. The "starts or opens" column
+comes from reading each entry's `main` and the helpers it calls
+(2026-12-16). None of these commands was run for this list.
+
+The 2026-12-12 list came from a text search, not from reading each file. It
+named 16 modules, and the reading confirmed all 16. The search missed 13 more,
+mostly entries whose process or connection lives in a helper file:
+PostgreSQL in `postgres_readonly.py`, FFmpeg in `speech.py`, git in
+`repository.py`, Docker in `js_parser_image.py`. Two of the 13 are guards
+written without spaces.
+
+These lists cover each module's own command-line entry. Some of the modules
+are also used inside governed paths. As commands they are operator tools: a
+governed agent must not be able to reach them, and a hold does not stop them.
+Whether any of them should check the hold is Shaun's decision. This list does
+not change what the hold promises.
+
+**Start a process or open a connection, with no hold check (29).** "Docker"
+means the operator's `docker` CLI talking to the Docker daemon's Unix socket.
+The Python process only checks that socket's identity, and the containers run
+with `--network=none`. "PostgreSQL" means a Unix socket or a literal loopback
+address, with the DSN taken from the operator environment.
+
+| Module | Command | Starts or opens (read, not run) |
+| --- | --- | --- |
+| `agent_coding` | `python -m xenteck.agent_coding` | spawned worker interpreters, git, Docker |
+| `audit_cli` | `xenteck task-audit` | PostgreSQL, with `--postgres` only |
+| `benchmark` | `python -m xenteck.benchmark` | the local Ollama on 127.0.0.1, with `--allow-local-model` only |
+| `checkout` | `python -m xenteck.checkout` | local git, network protocols off |
+| `compose_status` | `xenteck compose-status` | Docker (`ps`, `inspect`); TCP GET `/health` to 127.0.0.1 with `--probe-port` |
+| `dependency_rehearsal` | `xenteck dependency-rehearsal` | Docker |
+| `document_capture` | `xenteck document-capture` | HTTP GET to 127.0.0.1, `capture` only |
+| `git_bundle_receive` | `xenteck git-bundle-receive` | local git, only with a matching `--approve` |
+| `git_rehearsal` | `xenteck git-rehearsal` | git against a local bare repository |
+| `host_preflight` | `xenteck host-preflight` | `node --version` and a Playwright dry run; binds (never listens on) 127.0.0.1:8876 and 8878 |
+| `media` | `xenteck media` | FFmpeg, `speak` and `speak-file` only |
+| `node_tests` | `xenteck node-tests` | Docker, `project-run` only |
+| `npm_rehearsal` | `xenteck npm-rehearsal` | Docker, except with `--check-fixture` |
+| `pending_review` | `xenteck pending-review` | PostgreSQL, with `--postgres` only |
+| `postgres_backup` | `python -m xenteck.postgres_backup` | `pg_dump` or `pg_restore`; PostgreSQL |
+| `powershell_rehearsal` | `xenteck powershell-rehearsal` | Docker |
+| `qualification` | `python -m xenteck.qualification` | the local Ollama on 127.0.0.1, with `--allow-local-model` and an Ollama profile |
+| `queue_recovery` | `xenteck queue-recovery` | PostgreSQL, with `--postgres` only |
+| `rehearsal` | `python -m xenteck.rehearsal` | git; Docker with `--image` |
+| `repository` | `python -m xenteck.repository` | local git, network protocols off |
+| `sandbox` | `python -m xenteck.sandbox` | Docker |
+| `search` | `python -m xenteck.search` | the operator's SearXNG on loopback, with `--searxng` only |
+| `source_cli` | `xenteck source` | Docker, for the lint, format, syntax, dependency and TypeScript subcommands only |
+| `ssh_rehearsal` | `xenteck ssh-rehearsal` | `ssh` to 127.0.0.1 and a loopback SSH listener |
+| `telegram_fixture` | `xenteck telegram-fixture` | HTTP POST to 127.0.0.1, `send` only |
+| `workflow_cli` | `python -m xenteck.workflow_cli` | PostgreSQL with `--postgres`; the local Ollama with `--allow-local-model` |
+| `workflow_handoff` | `xenteck workflow-handoff` | PostgreSQL, with `--postgres` only |
+| `workflow_progress` | `xenteck workflow-progress` | PostgreSQL, with `--postgres` only |
+| `zipapp_rehearsal` | `xenteck zipapp-rehearsal` | Docker |
+
+New since the 2026-12-12 list: `agent_coding`, `audit_cli`, `benchmark`,
+`checkout`, `git_bundle_receive`, `media`, `pending_review`, `qualification`,
+`queue_recovery`, `source_cli`, `workflow_cli`, `workflow_handoff`,
+`workflow_progress`.
+
+**Check the hold only when an enrolled launcher sets it (2).** Their own files
+never mention the hold. They reach it through `governed_surface.py`, which
+reads `XENTECK_GOVERNANCE_CONFIG`. `brain_fixture` (`xenteck brain-fixture`)
+starts `brain_fixture_peer` over standard input and output. `mcp_http`
+(`python -m xenteck.mcp_http`) serves HTTP on 127.0.0.1. Without that
+variable, neither checks the hold.
+
+**Local files only (21).** These start no process and open no connection;
+SQLite files and temporary folders count as local. They are `agent_context`,
+`brain_fixture_peer`, `ci_log`, `dependency_inventory`, `extension_profiles`,
+`first_run`, `github_fixture`, `local_skills`, `lock_review`,
+`npm_lock_review`, `plugin_store`, `policy_checks`, `release_evidence`,
+`runtime_checks`, `sqlite_checkpoint`, `startup_doctor`, `task_handoff`,
+`wheel_check`, `workflow_intake`, `workflow_preview`, `workspace_profile`.
+
+Several of these entries, among them `workflow_cli`, `workflow_intake`,
+`first_run` and `rehearsal`, build the engine with no hold coordinator. The
+engine still refuses a ledger that was enrolled with one before. That refusal
+is a sticky enrollment, not a hold check.
+
+**Mention the hold in their own source (12).** `api`, `bash_job`, `cli`,
+`connectors`, `governance_control`, `mcp_local`, `mcp_reference`,
+`powershell_job`, `project_tests`, `pty_rehearsal`, `seat_mcp`, `tui`. This
+pass did not re-read whether every path of each one checks the hold.
 
 ## Resuming a task after signed review of an interrupted call (2026-12-15)
 
