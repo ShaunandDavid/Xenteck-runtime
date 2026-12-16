@@ -3059,3 +3059,19 @@ no Docker inside the distro so Docker cases skip):
   '#feedback'", after "Audit workspace changed."). No TUI or Postgres code
   is touched here; not changed. rerun-failed-jobs is refused from here, so
   598c331 does not land; the rename commit after it gets new runs.
+- Hosted CI on f96519d (the rename, before the rebase onto fc03036): push
+  49850345488 and pull_request 49850362469, both all five jobs green. With
+  the rename the scoreboard's row 10 was the job's first real browser start
+  again (push run: its search request at 16:52:13.5Z, its page request
+  11.6 s later, inside the first 30 s); no "Row 10: the browser's first
+  start stayed silent" line, so the second start was not needed there.
+- Rebased onto fc03036 as e6f1f99 (PR #65): its pull_request run 49853778289
+  failed only in the governance step's pinned `test_auto_recover_real`
+  `test_cli_resume_recovers_only_dead_owners_then_waits_for_review` (the
+  live runner's leases read `finished` and `unverified` where both should
+  stay `active`: the live runner was fenced while the CLI resume wrote the
+  store), after the full suite of 1,383 tests passed with it. That is the
+  slow-disk lock-wait family the 14:06Z run recorded under "A control
+  command can fence a live runner on a slow disk" (a fourth test hit
+  today). Nothing here touches the hold; not changed. This commit gets new
+  runs.
