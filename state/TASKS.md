@@ -3372,3 +3372,27 @@ no Docker inside the distro so Docker cases skip):
   rebased onto it as opus/hold-tests-slow-disk-r2 (conflicts only at the
   ends of this file and state/HANDOFF.md, both sides kept); that commit's own
   runs are the pointer for what landed.
+
+## The file wall, light room (2026-12-16, Opus 5.5 hourly run, 22:06Z; plan v7 item 4, A4 part 1)
+
+- Implemented (test only, no runtime code): `tests/test_file_wall.py` keeps
+  the audit's file-wall probe as a permanent test. The seat, built as the
+  command line builds it (the seat acceptance rig), works 25 hostile
+  file-tool calls through the real engine with a scripted model, one per
+  turn: parent paths, absolute paths, a link to an outside file, a linked
+  folder, a hard link, `.env` top and nested, `.git` top and nested, `.ssh`
+  and NUL, through read, write, patch, page, list and grep. A new test-job
+  step pins its pass line.
+- Fixture-tested, as labelled in `docs/TEST_MATRIX.md` ("The file wall"):
+  all 25 refused; nothing outside the workspace changed or created; the
+  protected folders inside it unchanged; no planted secret in any event of
+  the task's record; grep, list and find still answer without naming them.
+  Local as an ordinary user (umask 022, `PYTHONUNBUFFERED` unset). Eight
+  scratch mutations of `workspace.py`; seven fail the test with a BREACH
+  line, the eighth (absolute paths let through the first check) is still
+  refused by the second check. Hosted CI: not yet run when this was written.
+- Unverified: whether these are the audit's exact 25 (only the count and
+  the categories were kept).
+- Missing (A4 part 2): the solid room's file tools, which need A3's room
+  setting (`--seat-room`) and its refusing wrapper; then the same table runs
+  against the solid room.

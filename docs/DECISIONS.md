@@ -1851,3 +1851,12 @@ Same direction as the open seat. Three changes, each with the default path uncha
   yet, so nothing about the light room or the hold changes. Tests use a second
   ordinary account behind a real sshd on the same machine, made by
   `scripts/test_room.sh` and marked a test room (P4's test exception).
+- **Built on it: the file wall, light room (run plan v7 A4, part 1).**
+  `tests/test_file_wall.py` keeps the audit's file-wall probe as a permanent
+  test: 25 hostile paths (parent paths, absolute paths, a link to an outside
+  file, a linked folder, a hard link, `.env` top and nested, `.git` top and
+  nested, `.ssh`, NUL) worked by the seat itself through the real engine, every
+  one refused, nothing outside the workspace read, written or created. Test
+  only: no runtime code, so nothing about the light room, the hold or the
+  solid room changes. The solid room's file tools (A4 part 2) join the same
+  table when they land.
