@@ -85,6 +85,8 @@ _STARTUP_FAILURES = (
     ("Missing X server", "this browser build has no headless mode"),
     ("error while loading shared libraries", "the browser is missing system libraries"),
 )
+STARTUP_MARKERS = tuple(marker for marker, _ in _STARTUP_FAILURES)
+FLAGS = _FLAGS  # the browser's command-line switches, the same wherever it runs (solid_browser.py)
 
 
 class BrowserError(ValueError):
@@ -298,8 +300,7 @@ class SeatBrowser:
     async def open(self, url):
         from .seat_agents import admit_caller
 
-        if hasattr(os, "geteuid") and os.geteuid() == 0:
-            raise BrowserError("the seat browser keeps Chromium's sandbox and does not run as root")
+        self._preflight()
         host, url = checked_url(url)
         address = await checked_address(host, self.resolver)
         governance = getattr(self.engine, "governance", None)
@@ -310,17 +311,28 @@ class SeatBrowser:
         except TimeoutError:
             raise BrowserError("the browser did not finish in time") from None
 
+    def _preflight(self):
+        """Refuse before anything starts: Chromium keeps its sandbox, so not as root on this machine."""
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            raise BrowserError("the seat browser keeps Chromium's sandbox and does not run as root")
+
+    def _new_profile(self):
+        return tempfile.mkdtemp(prefix="xenteck-browser-")
+
+    def _drop_profile(self, profile):
+        shutil.rmtree(profile, ignore_errors=True)
+
     async def _visit(self, url, host, address, governance):
         import httpx
 
-        profile = tempfile.mkdtemp(prefix="xenteck-browser-")
+        profile = self._new_profile()
         pid, pipe, pump, page, restarted = None, None, None, None, None
         try:
             try:
                 pid, pipe = await self._launch(profile, STARTS[0])
             except _Silent:  # already stopped by _launch; start once more, afresh, with a budget of its own
-                shutil.rmtree(profile, ignore_errors=True)
-                profile = tempfile.mkdtemp(prefix="xenteck-browser-")
+                self._drop_profile(profile)
+                profile = self._new_profile()
                 try:
                     pid, pipe = await self._launch(profile, STARTS[1])
                 except BrowserError as failed:
@@ -381,22 +393,26 @@ class SeatBrowser:
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
-            if pipe is not None:
-                try:
-                    await asyncio.wait_for(pipe.call("Browser.close"), 1)
-                except (BrowserError, TimeoutError, OSError):
-                    pass
-                pipe.close()
-            if pid is not None:
-                try:
-                    os.killpg(pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                try:
-                    os.waitpid(pid, 0)
-                except ChildProcessError:
-                    pass
-            shutil.rmtree(profile, ignore_errors=True)
+            await self._finish(pid, pipe, profile)
+
+    async def _finish(self, pid, pipe, profile):
+        """Close the browser a page used: ask it to close, then kill its process group and remove its profile."""
+        if pipe is not None:
+            try:
+                await asyncio.wait_for(pipe.call("Browser.close"), 1)
+            except (BrowserError, TimeoutError, OSError):
+                pass
+            pipe.close()
+        if pid is not None:
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            try:
+                os.waitpid(pid, 0)
+            except ChildProcessError:
+                pass
+        self._drop_profile(profile)
 
     async def _launch(self, profile, seconds):
         """Start the browser on `profile` and wait up to `seconds` for its first answer. A failed
@@ -484,6 +500,12 @@ def startup_failure(path, *, timed_out=False, status=None, seconds=STARTS[0]):
             text = stream.read().decode("utf-8", "replace")
     except OSError:
         text = ""
+    return failure_sentence(text, timed_out=timed_out, status=status, seconds=seconds)
+
+
+def failure_sentence(text, *, timed_out=False, status=None, seconds=STARTS[0]):
+    """startup_failure's sentence for the browser's error output `text` (the solid room matches it
+    on the room and sends only the matched marker, see STARTUP_MARKERS)."""
     for marker, sentence in _STARTUP_FAILURES:
         if marker in text:
             return sentence

@@ -62,6 +62,13 @@ FILES_BYTES = 1_048_576  # one compressed file-tool request (the file modules pl
 FILES_PLAIN_BYTES = 4_194_304  # the same request, uncompressed
 FILES_REPLY_BYTES = 1_048_576
 FILES_REPLY_MAX = 12_582_912  # the largest bound a caller may ask for (a seat branch's bundle, base64)
+# The seat's browser on the room (solid_browser.py): one long call per browser start.
+BROWSER_SECONDS = 600  # the most a browser may live on the room; the room ends it then by itself
+BROWSER_REQUEST_BYTES = 16_384  # its request: the browser's path, switches and startup-failure markers
+FRAME_BYTES = 65_536  # one frame of the browser's own output relayed to the bench
+CONTROL_BYTES = 4_096  # the room's ready and end frames
+PENDING_BYTES = 67_108_864  # bytes either side may leave unread before the room stops the browser
+END_SECONDS = 10  # after the bench closes its side, how long it waits for the room's end frame
 ROOM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 MAX_WAIT = 30
 CALL_SECONDS = 60
@@ -536,9 +543,172 @@ class RoomChannel:
             return reply
         raise RoomUnavailable("the room did not answer as the room helper does")
 
+    async def browser(self, job, binary, flags, markers, errors, seconds):
+        """Start the seat's headless browser on the room as the room's account and return the
+        BrowserStream that carries its DevTools pipe. binary is the browser's absolute path on the
+        room; flags its switches; markers the startup-failure phrases the room may match in the
+        browser's private error output (only the index of the first match comes back); errors that
+        file's name in its private profile. The room ends the browser after seconds at the latest.
+
+        The browser is a job on the room (job comes from new_job_id()): stop_confirmed(job) stops
+        it and every process it started and removes its folder, whatever became of this call."""
+        if not isinstance(job, str) or not _JOB.fullmatch(job):
+            raise ValueError("a job id comes from new_job_id()")
+        if not isinstance(binary, str) or not _FILE.fullmatch(binary) or ".." in binary.split("/"):
+            raise ValueError("the room's browser must be an absolute path of plain characters")
+        if (not isinstance(flags, (list, tuple)) or len(flags) > 64
+                or not all(isinstance(f, str) and f.startswith("--") and "\0" not in f and len(f) < 512
+                           for f in flags)):
+            raise ValueError("invalid browser switches")
+        if not isinstance(markers, (list, tuple)) or not all(isinstance(m, str) and m for m in markers):
+            raise ValueError("invalid startup-failure markers")
+        if not isinstance(errors, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", errors) or errors in (".", ".."):
+            raise ValueError("invalid error file name")
+        if type(seconds) is not int or not 1 <= seconds <= BROWSER_SECONDS:
+            raise ValueError(f"seconds must be 1 to {BROWSER_SECONDS}")
+        body = json.dumps({"binary": binary, "flags": list(flags), "markers": list(markers), "errors": errors},
+                          separators=(",", ":")).encode("utf-8")
+        if len(body) > BROWSER_REQUEST_BYTES:
+            raise ValueError("the browser request is too large")
+        await self.check()
+        if not SSH.is_file():
+            raise RoomUnavailable("the bench has no system OpenSSH client at " + str(SSH))
+        argv = ssh_argv(self.settings, remote_command("browser", job, seconds, self.owner, len(body)))
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *argv, env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}, stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        except OSError:
+            raise RoomUnavailable("could not start the system OpenSSH client") from None
+        stream = BrowserStream(proc, job)
+        try:
+            # Nothing else is sent until the room says the browser runs (see the helper's op_browser).
+            proc.stdin.write(HELPER_BYTES + body)
+            await proc.stdin.drain()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the room's answer, or its absence, says why
+        except BaseException:
+            stream.kill()
+            raise
+        return stream
+
+
+class BrowserStream:
+    """One browser on the room, over one SSH connection. The bench writes the browser's DevTools
+    commands to `writer` as they are; the room answers in frames (a kind byte, a four-byte length,
+    the body): R once the browser runs ({"uid", "pid"}), D for the browser's own output, which is
+    fed to `reader`, and E last ({"ended", "marker", "remaining", "timed_out"}, or {"error"} when the
+    room refused to start it). Everything the room sends is data: the bench parses it and runs
+    nothing it says."""
+
+    def __init__(self, proc, job):
+        self.proc, self.job = proc, job
+        self.reader = asyncio.StreamReader(limit=16 * 1024 * 1024)
+        self.end = None
+        self._ready = asyncio.get_running_loop().create_future()
+        self._errors = asyncio.ensure_future(_read_bounded(proc.stderr, _ERR_BYTES))
+        self.demux = asyncio.ensure_future(self._demux())
+
+    @property
+    def writer(self):
+        return self.proc.stdin
+
+    async def ready(self):
+        """{"uid", "pid"} as the room reports them once the browser runs, or {"error"} when the room
+        refused to start it. Raises RoomError (the room helper's refusal) or RoomUnavailable."""
+        return await asyncio.shield(self._ready)
+
+    async def _demux(self):
+        out, failure = self.proc.stdout, None
+        try:
+            while True:
+                head = await out.readexactly(5)
+                if head[:1] == b"{":  # the room helper refused before the browser op began: one JSON line
+                    line = head + await out.readline()
+                    try:
+                        error = json.loads(line).get("error")
+                    except (ValueError, AttributeError):
+                        error = None
+                    failure = RoomError(error[:500]) if isinstance(error, str) else None
+                    break
+                kind, size = head[:1], int.from_bytes(head[1:], "big")
+                if kind not in (b"R", b"D", b"E") or size > (FRAME_BYTES if kind == b"D" else CONTROL_BYTES):
+                    raise RoomUnavailable("the room did not answer as the room helper does")
+                body = await out.readexactly(size)
+                if kind == b"D":
+                    if not self._ready.done():
+                        raise RoomUnavailable("the room did not answer as the room helper does")
+                    self.reader.feed_data(body)
+                    continue
+                try:
+                    message = json.loads(body)
+                except ValueError:
+                    message = None
+                if kind == b"R":
+                    if (self._ready.done() or not isinstance(message, dict) or type(message.get("uid")) is not int
+                            or type(message.get("pid")) is not int):
+                        raise RoomUnavailable("the room did not answer as the room helper does")
+                    self._ready.set_result({"uid": message["uid"], "pid": message["pid"]})
+                    continue
+                if not isinstance(message, dict):
+                    raise RoomUnavailable("the room did not answer as the room helper does")
+                self.end = message
+                if not self._ready.done():
+                    self._ready.set_result({"error": str(message.get("error", "the room did not start the browser"))
+                                            [:300]})
+                break
+        except asyncio.IncompleteReadError:
+            pass
+        except RoomUnavailable as exc:
+            failure = exc
+        finally:
+            self.reader.feed_eof()
+        if not self._ready.done():
+            if failure is None:
+                try:
+                    code = await asyncio.wait_for(self.proc.wait(), 5)
+                    err = await asyncio.wait_for(self._errors, 5)
+                except TimeoutError:
+                    code, err = None, b""
+                failure = _ssh_failure(err) if code == 255 else RoomUnavailable(
+                    "the room did not answer as the room helper does" + ("" if code is None else f" (exit {code})"))
+            self._ready.set_exception(failure)
+            self._ready.exception()  # retrieved here; ready() raises it again for its caller
+
+    def close(self):
+        """End the bench's side: the room then stops the browser and every process it started."""
+        if not self.proc.stdin.is_closing():
+            self.proc.stdin.close()
+
+    def kill(self):
+        """Stop the SSH client of this call (the room ends the browser when its input closes)."""
+        if self.proc.returncode is None:
+            try:
+                self.proc.kill()
+            except ProcessLookupError:
+                pass
+
+    async def finish(self, seconds=END_SECONDS):
+        """Close the bench's side and wait up to seconds for the room's end frame; the SSH client
+        is stopped afterwards either way. Returns the end frame, or None when none came."""
+        self.close()
+        try:
+            await asyncio.wait_for(asyncio.shield(self.demux), seconds)
+        except (TimeoutError, Exception):
+            pass
+        self.kill()
+        try:
+            await asyncio.wait_for(self.proc.wait(), 5)
+        except TimeoutError:
+            pass
+        if not self._errors.done():
+            self._errors.cancel()
+        await asyncio.gather(self._errors, return_exceptions=True)
+        return self.end
+
 
 _HELPER = Template(r'''
-import base64, ctypes, errno, fcntl, json, os, re, select, shutil, signal, stat, struct, sys, time
+import base64, ctypes, errno, fcntl, json, os, re, select, shutil, signal, stat, struct, sys, tempfile, time
 
 PROTOCOL = $PROTOCOL
 BASE = "$BASE"
@@ -549,6 +719,10 @@ PUT = $PUT
 INPUT = $INPUT
 FILES = $FILES
 FILES_PLAIN = $FILES_PLAIN
+BROWSER_SECONDS = $BROWSER_SECONDS
+BROWSER_REQUEST = $BROWSER_REQUEST
+FRAME = $FRAME
+PENDING = $PENDING
 MAX_SECONDS = $MAX_SECONDS
 PATH = "$PATH"
 PACKAGES = "$PACKAGES"
@@ -1153,6 +1327,14 @@ def op_forget(job):
     pid, start, _, _ = supervisor_of(d)
     if status_of(d) is None or started(pid) == start:
         fail("the job is still running; stop it first")
+    profile = read_small(os.path.join(d, "profile"))  # a browser job's private profile (op_browser)
+    if profile and re.fullmatch(rb"/tmp/xenteck-browser-[A-Za-z0-9_]{8}", profile):
+        try:
+            meta = os.lstat(profile)
+            if stat.S_ISDIR(meta.st_mode) and meta.st_uid == os.getuid():
+                shutil.rmtree(profile)
+        except FileNotFoundError:
+            pass
     shutil.rmtree(d)
     reply({"forgotten": True})
 
@@ -1327,8 +1509,230 @@ def op_files(workspace, size):
     os._exit(0)
 
 
+def frame(out, kind, body):
+    """Append one frame for the bench: a kind byte, a four-byte length, the body."""
+    data = body if isinstance(body, bytes) else json.dumps(body, separators=(",", ":")).encode()
+    out += struct.pack(">cI", kind, len(data)) + data
+
+
+def flush(out, seconds):
+    """Write what is left for the bench, for at most seconds; a bench that went away gets nothing."""
+    end = time.monotonic() + seconds
+    while out and time.monotonic() < end:
+        try:
+            _, ready, _ = select.select([], [1], [], max(0.0, end - time.monotonic()))
+            if ready:
+                del out[:os.write(1, out)]
+        except (BlockingIOError, InterruptedError):
+            pass
+        except OSError:
+            return
+
+
+def relay_once(wake_r, commands_w, replies_r, inbound, out, child, status, deadline, stop, bench_open, browser_open):
+    """One turn of op_browser's relay. Returns (go on, status, reason, bench_open, browser_open)."""
+    rlist = [wake_r]
+    if bench_open and len(inbound) < PENDING:
+        rlist.append(0)
+    if browser_open and len(out) < PENDING:
+        rlist.append(replies_r)
+    wlist = ([commands_w] if inbound else []) + ([1] if out else [])
+    try:
+        ready_r, ready_w, _ = select.select(rlist, wlist, [], max(0.0, min(0.5, deadline - time.monotonic())))
+    except InterruptedError:
+        ready_r, ready_w = [], []
+    if wake_r in ready_r:
+        try:
+            os.read(wake_r, 512)
+        except BlockingIOError:
+            pass
+    if 0 in ready_r:
+        data = os.read(0, FRAME)
+        if data:
+            inbound += data
+        else:
+            bench_open = False  # the bench closed its side: the browser ends
+    if commands_w in ready_w:
+        try:
+            del inbound[:os.write(commands_w, inbound)]
+        except BlockingIOError:
+            pass
+        except OSError:
+            inbound.clear()  # the browser stopped reading: it closed its pipe or ended
+    if replies_r in ready_r:
+        data = os.read(replies_r, FRAME)
+        if data:
+            frame(out, b"D", data)
+        else:
+            browser_open = False
+    if 1 in ready_w:
+        try:
+            del out[:os.write(1, out)]
+        except BlockingIOError:
+            pass
+        except OSError:
+            out.clear()
+            bench_open = False  # the bench went away
+    status = reap(child) if status is None else status
+    if not bench_open or not browser_open or status is not None:
+        return False, status, None, bench_open, browser_open
+    if stop:
+        return False, status, "stopped", bench_open, browser_open
+    if time.monotonic() >= deadline:
+        return False, status, "timed_out", bench_open, browser_open
+    return True, status, None, bench_open, browser_open
+
+
+def op_browser(job, seconds, owner, size):
+    """Run the seat's headless browser on the room, as this account, for one browser start.
+
+    The request names the browser's absolute path, its switches and the startup-failure phrases to
+    look for in its error output. The browser starts in a session of its own with a new private
+    profile inside the job's folder, its DevTools pipe on descriptors 3 (commands in) and 4 (replies
+    out), standard input and output on /dev/null and its error output in the profile. This helper
+    stays its parent and subreaper: it relays the bench's bytes to descriptor 3 as they come and
+    the browser's replies back in D frames. When the bench closes its side, the browser closes its
+    pipe or exits, the job is stopped (op_stop), or the time runs out, every process of the browser
+    is killed, the profile removed and the end frame sent: whether the browser had ended by itself
+    (its wait status), which known startup failure its error output showed (an index, never its
+    words), and how many of its processes are still alive. The bench sends nothing after the
+    request until the ready frame, so standard input holds nothing beyond it in Python's buffer."""
+    seconds, size = number(seconds, 1, BROWSER_SECONDS), number(size, 1, BROWSER_REQUEST)
+    if not OWNER.fullmatch(owner):
+        fail("invalid room request")
+    try:
+        request = json.loads(read_exact(size))
+        binary, flags, markers, errors = request["binary"], request["flags"], request["markers"], request["errors"]
+    except (ValueError, KeyError, TypeError):
+        fail("invalid room request")
+    if (not isinstance(binary, str) or not re.fullmatch(r"/[A-Za-z0-9_./@+-]{1,4095}", binary)
+            or ".." in binary.split("/") or not isinstance(flags, list) or len(flags) > 64
+            or not all(isinstance(f, str) and f.startswith("--") and "\0" not in f and len(f) < 512 for f in flags)
+            or not isinstance(markers, list) or not all(isinstance(m, str) and m for m in markers)
+            or not isinstance(errors, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", errors)
+            or errors in (".", "..")):
+        fail("invalid room request")
+    d = jobdir(job, create=True)
+    me = os.getpid()
+    # Recorded first, so op_stop can always find and stop this browser and what it starts. Until
+    # the browser runs, its group and session are this helper's pid, which no other process has.
+    write_file(os.path.join(d, "supervisor"), ("%d %s %d %d" % (me, started(me), me, me)).encode())
+    write_file(os.path.join(d, "owner"), owner.encode())
+    # Chromium's singleton socket lives in its profile and a socket's path is at most 107 bytes, so
+    # the profile is a short private folder in /tmp, as in the light room, recorded in the job's
+    # folder: op_forget removes it too if this helper did not get to.
+    profile = tempfile.mkdtemp(prefix="xenteck-browser-", dir="/tmp")
+    write_file(os.path.join(d, "profile"), profile.encode())
+    out = bytearray()
+
+    def ended_early(message, remaining=0):
+        shutil.rmtree(profile, ignore_errors=True)
+        write_file(os.path.join(d, "status.json"), json.dumps({
+            "exit_code": None, "timed_out": False, "stopped": True, "remaining": remaining, "written": 0}).encode())
+        frame(out, b"E", {"error": message, "remaining": remaining})
+        flush(out, 5)
+        os._exit(0)
+
+    if not (os.path.isfile(binary) and os.access(binary, os.X_OK)):
+        ended_early("the room has no executable browser at that path")
+    try:
+        ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER
+    except (OSError, AttributeError):
+        pass
+    wake_r, wake_w = os.pipe()
+    for fd in (wake_r, wake_w):
+        os.set_blocking(fd, False)
+    signal.set_wakeup_fd(wake_w)
+    stop = []
+    for number_ in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(number_, lambda *_: stop.append(True))
+    signal.signal(signal.SIGCHLD, lambda *_: None)
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    commands_r, commands_w = os.pipe()  # bench -> browser, its descriptor 3
+    replies_r, replies_w = os.pipe()  # browser -> bench, its descriptor 4
+    exec_r, exec_w = os.pipe()  # closed by a successful exec; carries the errno of a failed one
+    null = os.open("/dev/null", os.O_RDWR)
+    log = os.open(os.path.join(profile, errors), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    env = {"HOME": profile, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "TMPDIR": profile}
+    child = os.fork()
+    if child == 0:
+        try:
+            os.setsid()
+            for number_ in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGCHLD, signal.SIGPIPE):
+                signal.signal(number_, signal.SIG_DFL)
+            signal.set_wakeup_fd(-1)
+            # Above every descriptor the dups below write, so none of them meets itself.
+            high = [fcntl.fcntl(fd, fcntl.F_DUPFD, 100) for fd in (null, log, commands_r, replies_w)]
+            report = fcntl.fcntl(exec_w, fcntl.F_DUPFD_CLOEXEC, 200)
+            for target, fd in zip((0, 1, 2, 3, 4), (high[0], high[0], high[1], high[2], high[3])):
+                os.dup2(fd, target)
+            os.closerange(5, report)
+            os.closerange(report + 1, 65536)
+            os.chdir(profile)
+            os.execve(binary, [binary, *flags, "--user-data-dir=" + profile, "about:blank"], env)
+        except BaseException as exc:
+            try:
+                os.write(report, str(getattr(exc, "errno", 0) or 0).encode())
+            except BaseException:
+                pass
+        finally:
+            os._exit(127)
+    for fd in (commands_r, replies_w, exec_w, null, log):
+        os.close(fd)
+    write_file(os.path.join(d, "supervisor"), ("%d %s %d %d" % (me, started(me), child, child)).encode())
+    failed = b""
+    while True:
+        try:
+            piece = os.read(exec_r, 64)
+        except InterruptedError:
+            continue
+        if not piece:
+            break
+        failed += piece
+    os.close(exec_r)
+    if failed:
+        remaining, _ = kill_all(me, child, child, child=child)
+        ended_early("the browser could not be started", remaining)
+    for fd in (commands_w, 1):
+        os.set_blocking(fd, False)
+    frame(out, b"R", {"ready": True, "uid": os.getuid(), "pid": child})
+    inbound = bytearray()
+    deadline = time.monotonic() + seconds
+    status = reason = None
+    bench_open = browser_open = True
+    try:
+        relay = True
+        while relay:
+            relay, status, reason, bench_open, browser_open = relay_once(
+                wake_r, commands_w, replies_r, inbound, out, child, status, deadline, stop, bench_open, browser_open)
+    except Exception:
+        reason = "failed"
+    if status is None and not browser_open:  # it closed its pipe: give it a moment to end by itself
+        for _ in range(20):
+            status = reap(child)
+            if status is not None:
+                break
+            time.sleep(0.05)
+    remaining, _ = kill_all(me, child, child, child=child)
+    marker = None
+    try:
+        with open(os.path.join(profile, errors), "rb") as stream:
+            stream.seek(max(0, os.fstat(stream.fileno()).st_size - 65536))
+            text = stream.read().decode("utf-8", "replace")
+        marker = next((index for index, phrase in enumerate(markers) if phrase in text), None)
+    except OSError:
+        pass
+    shutil.rmtree(profile, ignore_errors=True)
+    write_file(os.path.join(d, "status.json"), json.dumps({
+        "exit_code": None, "timed_out": reason == "timed_out", "stopped": True, "remaining": remaining,
+        "written": 0}).encode())
+    frame(out, b"E", {"ended": status, "marker": marker, "remaining": remaining, "timed_out": reason == "timed_out"})
+    flush(out, 5)
+    os._exit(0)
+
+
 OPS = {"hello": op_hello, "netprobe": op_netprobe, "start": op_start, "output": op_output, "input": op_input, "stop": op_stop,
-       "forget": op_forget, "put": op_put, "get": op_get, "files": op_files}
+       "forget": op_forget, "put": op_put, "get": op_get, "files": op_files, "browser": op_browser}
 try:
     CALLS = count_call()
     operation = OPS.get(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -1346,5 +1750,7 @@ except Exception as exc:
 HELPER = _HELPER.substitute(PACKAGES=SEAT_PACKAGES, PROTOCOL=PROTOCOL, BASE=BASE, SEGMENT=SEGMENT_BYTES, SPOOL=SPOOL_BYTES,
                             PROXY_RE=repr(_PROXY.pattern), PROXY_BYTES=PROXY_BYTES, NO_PROXY=repr(NO_PROXY),
                             READ=READ_BYTES, PUT=PUT_BYTES, INPUT=INPUT_BYTES, MAX_SECONDS=MAX_SECONDS,
-                            PATH=ROOM_PATH, FILES=FILES_BYTES, FILES_PLAIN=FILES_PLAIN_BYTES)
+                            PATH=ROOM_PATH, FILES=FILES_BYTES, FILES_PLAIN=FILES_PLAIN_BYTES,
+                            BROWSER_SECONDS=BROWSER_SECONDS, BROWSER_REQUEST=BROWSER_REQUEST_BYTES,
+                            FRAME=FRAME_BYTES, PENDING=PENDING_BYTES)
 HELPER_BYTES = HELPER.encode("utf-8")
