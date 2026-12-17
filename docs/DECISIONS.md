@@ -1913,6 +1913,11 @@ Same direction as the open seat. Three changes, each with the default path uncha
   a bundle. The hold's promise is unchanged: the hold is checked before each
   call is sent and before the forge is changed, and a worktree or commit whose
   answer never came is outcome unknown, so its lease waits for signed review.
+  (5) Trusted Git in `seat_git.py` runs with no automatic housekeeping
+  (`maintenance.auto=false`, `gc.auto=0`, `receive.autogc=false`), in both
+  rooms: newer Git (2.56 on the CI runner) starts `git maintenance` detached
+  after a fetch, push or commit, a process that outlives the tool call and
+  changes the repository behind it. This takes nothing from the light room.
 
 ## The acceptance check: what a finished task's record may claim (2026-12-16, plan v7 B2)
 

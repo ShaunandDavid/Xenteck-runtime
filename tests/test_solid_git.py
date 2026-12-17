@@ -284,6 +284,23 @@ class ForgeFromBundle(unittest.TestCase):
         self.assertEqual([p.name for p in self.forge.iterdir() if p.name.startswith(".incoming-")], [],
                          "the received bundle does not stay")
 
+    def test_trusted_git_starts_no_housekeeping_that_outlives_the_call(self):
+        """Git 2.56 on the CI runner detached `git maintenance` after the forge's fetch, which
+        changed objects/pack while the test's folder was being removed (PR run 49959248893)."""
+        started = []
+        real = asyncio.create_subprocess_exec
+
+        async def spy(*argv, **kwargs):
+            started.append(argv)
+            return await real(*argv, **kwargs)
+        with mock.patch("asyncio.create_subprocess_exec", spy):
+            self.land(export(self.clone))
+        self.assertTrue(started)
+        for argv in started:
+            with self.subTest(argv[-3:]):
+                for option in ("maintenance.auto=false", "gc.auto=0", "receive.autogc=false"):
+                    self.assertIn(option, argv)
+
     def test_anything_but_exactly_the_named_branch_and_its_base_is_refused_and_the_forge_is_unchanged(self):
         self.land(export(self.clone))  # the forge now holds main and seat/probe
         before = self.forge_state()

@@ -57,6 +57,9 @@ _NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}", re.ASCII)
 _BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,99}){0,7}", re.ASCII)
 _OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}", re.ASCII)
 _IDENTITY = ("-c", "user.name=XenTeck seat", "-c", "user.email=seat@xenteck.invalid")
+# No automatic housekeeping: newer Git starts `git maintenance` detached after a fetch, push or
+# commit, a process that would outlive the tool call and change the repository behind it.
+_QUIET = ("-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "receive.autogc=false")
 _EXCLUDE = f"/{FOLDER}/"
 
 
@@ -99,7 +102,7 @@ class SeatGit:
             transport += ["-c", "protocol.file.allow=always"]
         proc = await asyncio.create_subprocess_exec(
             self.executable, "--no-pager", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
-            "-c", "credential.helper=", "-c", "commit.gpgsign=false", "-c", "submodule.recurse=false",
+            "-c", "credential.helper=", "-c", "commit.gpgsign=false", "-c", "submodule.recurse=false", *_QUIET,
             *transport, *args, cwd=cwd, env=env, stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
         try:
@@ -200,7 +203,7 @@ class SeatGit:
         env = dict(_GIT_ENV)
         proc = await asyncio.create_subprocess_exec(
             self.executable, "--no-pager", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
-            "-c", "credential.helper=", "-c", "commit.gpgsign=false", "-c", "protocol.allow=never", *_IDENTITY,
+            "-c", "credential.helper=", "-c", "commit.gpgsign=false", "-c", "protocol.allow=never", *_QUIET, *_IDENTITY,
             "--git-dir", str(path / ".git"), "--work-tree", str(path),
             "commit", "--quiet", "--no-verify", "--cleanup=verbatim", "--file", "-",
             cwd="/", env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL,

@@ -2142,6 +2142,11 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `Rig.checkout()` is now async and, in the solid room, returns (bench, room)
   views; `Rig.show(folder, revision)` reads a clone in the room the seat works
   in; `Rig.sh(command)` runs a command on the room as the test.
+- `seat_git._QUIET` (no automatic housekeeping) is on every `SeatGit` Git
+  command in both rooms. The first PR run on this work (49959248893) went red
+  without it: Git 2.56 on the runner detached `git maintenance` after the
+  forge's fetch and it changed `objects/pack` while the test removed its
+  folder. Local Git here is 2.43, which did not show it.
 - A6 part 2 (deps.install on the room): remove row 8 from `ROOM_PENDING`,
   regenerate the solid board; use the gateway's proxy (A7) for any index
   access, never a second gateway.
