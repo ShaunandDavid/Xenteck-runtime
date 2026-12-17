@@ -2322,3 +2322,22 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - When B4's `file.move`/`file.delete` land, the README and ARCHITECTURE tool
   lists ("file tools") stay true; the scoreboards' row 6 text changes by
   regeneration, not by hand.
+
+## Load-dependent tests (2026-12-17, Opus 5.5 hourly run, 07:06Z; plan v7 item 16, part c)
+
+- `RowTenFailureNote` needs nothing more: its ConnectionResetError was fixed by
+  d700a7a. If it ever fails again, the stress harness is simple: run that one
+  test method in a loop in four processes with two busy loops beside them; the
+  old write fails it about two runs in three, the live code 0 of 2,000.
+- Table extraction (`inspect-preview.mjs --extract-table`) now calls
+  `settle(context, page, href)` after `readTable` and before judging. The
+  settle URL is `ORIGIN/.xenteck-settle-<uuid>`; the route handler answers it
+  first (204), before `attempted` is counted. Do not move that check below the
+  counting, and do not send the settle request from the page's own world
+  (`page.evaluate`): a page that replaces `fetch` would then be refused.
+- The two refusal messages mean different things: "check the exact preview,
+  table shape, or page activity" is the judgment before any row is shaped;
+  "unexpected page activity" is the last look after the browser closed. The new
+  test pins the first for requests sent while or just after the table is read.
+- Other preview modes (button, link, fields, artifact, screenshot) still judge
+  page activity at a moment without a settle request; none has missed in CI.

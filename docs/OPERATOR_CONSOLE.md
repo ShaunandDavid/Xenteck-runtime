@@ -107,7 +107,12 @@ Surrounding prose, HTML, links and form values are not collected.
 This mode accepts no query string, redirects, clicks or screenshots. It allows
 only the selected document and same-origin scripts/stylesheets. A denied
 request, malformed table or failed page stops extraction without partial rows.
-Dynamically fetched documents are unsupported in this mode. Use only trusted
+Dynamically fetched documents are unsupported in this mode. After reading the
+table, the command sends one request of its own from an isolated world of the
+page and judges the page only once that request has come back, so a request the
+page sent before it is counted first; the command answers it itself and it never
+reaches the preview. A page whose own Content-Security-Policy forbids same-origin
+connections (`connect-src 'none'`) is therefore refused in this mode. Use only trusted
 local preview code: neither a digest nor headless rendering authenticates the
 source, and this is not a general browser sandbox or scraping interface.
 
