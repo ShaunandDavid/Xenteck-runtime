@@ -120,8 +120,9 @@ side of the keys under `/etc/xenteck-test-room` owned by root.
   program or touches a file keeps its name and fields, says in its description
   that it is not available in the solid room yet, and refuses every call with
   the error `NoSolidRoomVersionYet`: Git, the forge, skills, checkpoints, MCP
-  peers, the browser and the Python use tool. (The file tools and `file.find`
-  did too until A4; see "The solid files".)
+  peers and the Python use tool. (The file tools and `file.find` did too until
+  A4, and the browser until A8; see "The solid files" and "The browser on the
+  room".)
   `plan.update`, memory, `web.fetch` and `web.search` stay on the bench (they
   neither run a program nor touch a file); subagents use the same refusing
   catalog as their parent.
@@ -205,11 +206,13 @@ looks at the workspace reads the room's (`Rig.text`, `Rig.plant`). Row 1's wall
 part in the solid room is "the room's own ordinary account, not the bench's,
 with the room's network closed" instead of the container's launch flags; row
 2's languages are the room host guide's (A10), not the light image recipe's.
-Rows whose tools have no room version yet (`ROOM_PENDING`: 2 waits on A10, 10
-on A8, 11 on A9) are PARTIAL with that reason, never PASS. Rows 8 and 9 pass since
-A6 landed: each solid row's room workspace is seeded from the bench's checkout
+Rows whose tools have no room version yet (`ROOM_PENDING`: 2 waits on A10, 11
+on A9) are PARTIAL with that reason, never PASS. Rows 8 and 9 pass since A6
+landed: each solid row's room workspace is seeded from the bench's checkout
 first (`Rig.enter`), as the operator does, and the operator's wheelhouse is
-offered in both rooms. The light scoreboard is unchanged.
+offered in both rooms. Row 10 passes in the solid room only when the browser
+started on the room as the room's account (A8). The light scoreboard is
+unchanged.
 
 ## The allow-list gateway (A7)
 
@@ -349,6 +352,61 @@ Tested by `tests/test_gateway.py` (TEST_MATRIX, "The allow-list gateway").
 - **Tests.** `tests/test_solid_deps.py`: the wiring without a room and the seat
   against the test room (network closed), which prints this part's pass line.
 
+## The browser on the room (A8)
+
+`src/xenteck/solid_browser.py`: `browser.open` with Chromium running on the
+room machine, never on the bench (P3, P4).
+
+- **The same tool (P9).** The light room's `SeatBrowser` with one thing
+  changed, where the browser process runs: same name, fields, scope
+  (`web:browse`), risk (`ask`: the operator approves every page and sees its
+  exact URL, open seat or not), description and result. The time limit is the
+  light one plus 30 seconds for the SSH round trips.
+- **Where it runs.** With `--seat-room`, `--seat-browser PATH` names the
+  browser's absolute path on the room; the bench never looks for it there or
+  starts it. Each start is one SSH connection running the room helper's
+  `browser` operation as the room's account: the helper starts Chromium in a
+  session of its own with the light room's own switches and a new private
+  profile in `/tmp` (a short path: Chromium's singleton socket lives there and
+  a socket path is at most 107 bytes), stays its parent and subreaper, and
+  relays the browser's DevTools pipe over the connection: the bench's commands
+  as they are, the browser's replies in frames. Its error output stays on the
+  room; only the index of a known startup failure comes back, so the bench
+  names a failed start with the light room's own sentences (and the light
+  room's second start after a silent one).
+- **The page's traffic is decided on the bench, as in the light room.** The
+  browser has no network of its own (every host name resolves to nothing, all
+  traffic goes to a proxy that does not exist, no WebRTC UDP around it), so
+  every request the page makes is paused and handed to the runtime on the
+  bench, which fetches a GET on the approved page's own origin itself, from the
+  address checked before the browser started, and refuses and lists everything
+  else. The room's network can stay closed: the browser needs none, and it does
+  not use the task's gateway (that is for the seat's shell).
+- **Ending it (P8).** The browser is a job on the room. When a page ends
+  (read, refused, failed, timed out, cancelled or held), the bench closes its
+  side; the room kills the browser and every process it started (its group,
+  its session and every descendant while the helper lives) and removes its
+  profile; then the bench has the room confirm with the job's stop that no
+  process of it is left, and removes the job's folder (the job's `forget` also
+  removes a profile the helper did not get to). If the room does not confirm
+  it, the call raises `RoomUnconfirmed` (outcome unknown) and the engine keeps
+  the lease for signed review. The hold is checked just before each start is
+  sent and before every request the runtime fetches for the page. The room
+  ends a browser by itself after the tool's time limit, and when the bench's
+  side closes (a lost connection closes it too), so a bench that goes away
+  leaves nothing running there.
+- **What it does not change.** The light browser (`SeatBrowser`, the same code
+  path, only split into overridable steps); the gateway; what the hold
+  promises.
+- **Not promised.** If the room helper itself is killed outright (only the
+  room's own account or the kernel can), the job's stop finds the browser's
+  processes by its group and session, not ones that left both: the same as a
+  shell job whose supervisor died. A room's Chromium sandbox is the room's
+  business; the room account is never root.
+
+Tested by `tests/test_solid_browser.py` (TEST_MATRIX, "The browser on the
+room").
+
 ## The rules (P1 to P10)
 
 These are pinned. Reopening any of them needs Grandpa.
@@ -427,10 +485,11 @@ Not promised:
 | Room channel (A2) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Solid shell (A3) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
 | Solid files (A4) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine; a room whose Python is older than 3.11 refuses |
-| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 13 of 16 PASS, rows 2, 10 and 11 PARTIAL with the reason; see SEAT_SCOREBOARD_SOLID.md | the other items; a second machine |
+| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 14 of 16 PASS, rows 2 and 11 PARTIAL with the reason; see SEAT_SCOREBOARD_SOLID.md | the other items; a second machine |
 | Git on the room (A6, part 1) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Dependencies on the room (A6, part 2) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
-| Browser (A8), MCP peers (A9) | Integration-tested (one machine) | a second machine |
+| Browser on the room (A8) | Integration-tested (real sshd, a second account with its network closed and real headless Chromium, on one machine; see TEST_MATRIX) | a second machine |
+| MCP peers (A9) | Integration-tested (one machine) | a second machine |
 | Allow-list gateway (A7) | Integration-tested (real proxy, real refusals in the ledger) | firewall on a real room: Unverified |
 | Room lifecycle and host guide (A10) | Integration-tested commands; host guide Unverified | a rented machine |
 | Two-machine drill | Unverified | Grandpa's rental |
