@@ -47,6 +47,7 @@ import stat
 from string import Template
 import zlib
 
+from .gateway import NO_PROXY, GatewaySettings
 from .shell_tool import MAX_COMMAND, MAX_SECONDS, owner as _process_owner
 from .ssh_rehearsal import SSH, pinned_options
 
@@ -69,7 +70,11 @@ _HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-
 _USER = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
 _FILE = re.compile(r"/[A-Za-z0-9_./@+-]+")
 _JOB = re.compile(r"[0-9a-f]{24}")
-_KEYS = frozenset({"host", "port", "user", "known_hosts", "identity", "test_room", "workspace", "network"})
+_KEYS = frozenset({"host", "port", "user", "known_hosts", "identity", "test_room", "workspace", "network",
+                   "gateway"})
+# The proxy URL a job is started with when the room has a gateway (gateway.Gateway.proxy).
+_PROXY = re.compile(r"http://task:[0-9a-f]{64}@(?:[0-9.]{7,15}|\[[0-9a-f:.]{2,45}\]):[0-9]{1,5}")
+PROXY_BYTES = 160
 NETWORKS = ("open", "closed")
 
 # Started on the room as `python3 -I -S -c BOOT N op args...`; the first N bytes of standard input
@@ -146,6 +151,9 @@ class RoomSettings:
     # "closed": the operator states that the room account has no outbound network (beyond its
     # own loopback), and check() probes it before the room is used. "open" makes no such claim.
     network: str = "open"
+    # The bench's allow-list gateway (gateway.py): the only way the room's programs reach the
+    # network. Needs a closed network, or the room's programs could go around it.
+    gateway: GatewaySettings = None
 
     def __post_init__(self):
         host = self.host
@@ -165,6 +173,14 @@ class RoomSettings:
             raise ValueError("the room's network is 'open' or 'closed'")
         if _loopback(host) and not self.test_room:
             raise ValueError("a room on this machine's loopback is only for tests; mark it a test room")
+        if self.gateway is not None:
+            if not isinstance(self.gateway, GatewaySettings):
+                raise ValueError("configure the room's gateway with GatewaySettings")
+            if self.network != "closed":
+                raise ValueError("a gateway needs a room whose network is closed; otherwise the room's programs "
+                                 "could go around it")
+            if self.gateway.loopback and not self.test_room:
+                raise ValueError("a gateway on the bench's loopback is reachable only from a test room")
         room_path(self.workspace)
         if self.workspace.split("/")[0] == BASE:
             raise ValueError("the room's workspace cannot be the channel's own state folder")
@@ -185,7 +201,8 @@ class RoomSettings:
         return cls(host=body["host"], port=body.get("port", 22), user=body["user"],
                    known_hosts=Path(body["known_hosts"]), identity=Path(body["identity"]),
                    test_room=body.get("test_room", False), workspace=body.get("workspace", "workspace"),
-                   network=body.get("network", "open"))
+                   network=body.get("network", "open"),
+                   gateway=GatewaySettings.from_json(body["gateway"]) if "gateway" in body else None)
 
 
 def ssh_argv(settings, command):
@@ -328,10 +345,12 @@ class RoomChannel:
         self._facts = facts | {"same_machine": same, "network": self.settings.network}
         return self._facts
 
-    async def start(self, command, seconds, *, interactive=False, job=None):
+    async def start(self, command, seconds, *, interactive=False, job=None, proxy=None):
         """Start one Bash command as a job on the room and return its id once it runs. A caller
         that must know the id before the call is sent (to stop it if the call is cut short)
-        passes its own from new_job_id()."""
+        passes its own from new_job_id(). proxy is the job's gateway URL (gateway.Gateway.proxy),
+        sent on standard input, never on a command line; the job gets it as https_proxy and
+        http_proxy, with the room's own loopback left out."""
         if not isinstance(command, str) or not command.strip() or "\0" in command:
             raise ValueError("give one non-empty Bash command without NUL characters")
         data = command.encode("utf-8")
@@ -343,9 +362,14 @@ class RoomChannel:
             job = new_job_id()
         elif not isinstance(job, str) or not _JOB.fullmatch(job):
             raise ValueError("a job id comes from new_job_id()")
+        extra = b""
+        if proxy is not None:
+            if not isinstance(proxy, str) or not _PROXY.fullmatch(proxy) or len(proxy) > PROXY_BYTES:
+                raise ValueError("a job's proxy comes from the room's gateway")
+            extra = proxy.encode("ascii")
         await self.check()
         await self._call("start", job, seconds, self.settings.workspace, self.owner, int(bool(interactive)),
-                         len(data), payload=data)
+                         len(data), len(extra), payload=data + extra)
         return job
 
     async def output(self, job, offset, *, wait=0, limit=READ_BYTES):
@@ -515,6 +539,9 @@ MAX_SECONDS = $MAX_SECONDS
 PATH = "$PATH"
 JOB = re.compile(r"[0-9a-f]{24}")
 OWNER = re.compile(r"[A-Za-z0-9:._-]{1,160}")
+PROXY = re.compile($PROXY_RE)
+PROXY_BYTES = $PROXY_BYTES
+NO_PROXY = $NO_PROXY
 CLOSE = 0xFFFFFFFF
 
 
@@ -781,7 +808,7 @@ class Spool:
             os.close(self.fd)
 
 
-def supervise(d, command, seconds, interactive, workdir, ready):
+def supervise(d, command, seconds, interactive, workdir, ready, proxy=None):
     null = os.open("/dev/null", os.O_RDWR)
     for fd in (0, 1, 2):
         os.dup2(null, fd)
@@ -810,6 +837,10 @@ def supervise(d, command, seconds, interactive, workdir, ready):
     for name in ("USER", "LOGNAME"):
         if os.environ.get(name):
             env[name] = os.environ[name]
+    if proxy:
+        for name in ("https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"):
+            env[name] = proxy
+        env["no_proxy"] = env["NO_PROXY"] = NO_PROXY
     child = os.fork()
     if child == 0:
         try:
@@ -928,11 +959,15 @@ def op_hello():
            "python": sys.version.split()[0], "calls": CALLS})
 
 
-def op_start(job, seconds, workspace, owner, interactive, size):
+def op_start(job, seconds, workspace, owner, interactive, size, proxy_size="0"):
     seconds, interactive, size = number(seconds, 1, MAX_SECONDS), number(interactive, 0, 1), number(size, 1, 1 << 20)
+    proxy_size = number(proxy_size, 0, PROXY_BYTES)
     if not OWNER.fullmatch(owner):
         fail("invalid room request")
     command = read_exact(size).decode("utf-8")
+    proxy = read_exact(proxy_size).decode("ascii") if proxy_size else None
+    if proxy is not None and not PROXY.fullmatch(proxy):
+        fail("invalid room request")
     workdir = open_dir(workspace, True)
     d = jobdir(job, create=True)
     write_file(os.path.join(d, "owner"), owner.encode())
@@ -946,7 +981,7 @@ def op_start(job, seconds, workspace, owner, interactive, size):
         if os.fork():
             os._exit(0)
         try:
-            supervise(d, command, seconds, bool(interactive), workdir, ready_w)
+            supervise(d, command, seconds, bool(interactive), workdir, ready_w, proxy)
         finally:
             os._exit(0)
     os.close(ready_w)
@@ -1265,6 +1300,7 @@ except Exception as exc:
 ''')
 
 HELPER = _HELPER.substitute(PROTOCOL=PROTOCOL, BASE=BASE, SEGMENT=SEGMENT_BYTES, SPOOL=SPOOL_BYTES,
+                            PROXY_RE=repr(_PROXY.pattern), PROXY_BYTES=PROXY_BYTES, NO_PROXY=repr(NO_PROXY),
                             READ=READ_BYTES, PUT=PUT_BYTES, INPUT=INPUT_BYTES, MAX_SECONDS=MAX_SECONDS,
                             PATH=ROOM_PATH, FILES=FILES_BYTES, FILES_PLAIN=FILES_PLAIN_BYTES)
 HELPER_BYTES = HELPER.encode("utf-8")

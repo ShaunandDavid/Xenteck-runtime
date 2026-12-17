@@ -289,6 +289,20 @@ class Ledger:
             self._append(db, task_id, kind, payload)
             return db.execute("SELECT MAX(seq) AS seq FROM event WHERE task_id=?", (task_id,)).fetchone()["seq"]
 
+    def network(self, task_id, payload):
+        """Append one "network" event of the solid room's allow-list gateway (gateway.py) to a task
+        that has not finished, without touching its state or revision, so the task's own worker is
+        never disturbed by it. The model view (context_window) ignores these events."""
+        if not isinstance(payload, dict):
+            raise ValueError("a network event is a mapping")
+        with self.transaction() as db:
+            row = db.execute("SELECT state FROM task WHERE id=?", (task_id,)).fetchone()
+            if row is None:
+                raise KeyError(task_id)
+            if row["state"] in TERMINAL:
+                raise Conflict("task has finished")
+            self._append(db, task_id, "network", payload)
+
     def decision(self, task_id, operation):
         with closing(self.connect()) as db:
             row = db.execute("SELECT decision,expires,consumed FROM approval WHERE task_id=? AND operation=?",

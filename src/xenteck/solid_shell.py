@@ -15,8 +15,13 @@ machine's business, so:
 - a room whose settings say its network is closed, and whose probe from the room confirmed it
   (room_channel.RoomChannel.check), gets scope shell:room-closed, which an open seat may run
   without asking: its effects stay on the room machine, as the light shell's stay in the
-  workspace. Until the allow-list gateway (run plan A7) exists, "closed" means nothing out.
+  workspace, except what goes through the bench's allow-list gateway (gateway.py) when the
+  operator configured one: HTTPS to the hosts the operator listed, every request recorded in the
+  task's ledger. With no gateway, "closed" means nothing out at all.
 Reading and stopping a job ask nothing, as in the light room.
+
+With a gateway, every job is started with its task's gateway URL (https_proxy, http_proxy) and
+the task's key is revoked, with every tunnel of it closed, when the task's run ends.
 
 Background jobs belong to the task that started them, at most MAX_JOBS at a time, and all are
 stopped when that task's run ends (finished, cancelled, held or timed out). A job is stopped
@@ -52,14 +57,17 @@ class RoomJob(Job):
 
 
 class SolidShell:
-    def __init__(self, channel, *, seconds=DEFAULT_SECONDS, output_bytes=OUTPUT_BYTES):
+    def __init__(self, channel, *, seconds=DEFAULT_SECONDS, output_bytes=OUTPUT_BYTES, gateway=None):
         if not isinstance(channel, RoomChannel):
             raise ValueError("the solid shell needs a room channel")
+        if (gateway is None) != (channel.settings.gateway is None) or (
+                gateway is not None and gateway.settings != channel.settings.gateway):
+            raise ValueError("the solid shell's gateway is the one the room's settings name")
         if type(seconds) is not int or not 1 <= seconds <= MAX_SECONDS:
             raise ValueError(f"shell seconds must be 1 to {MAX_SECONDS}")
         if type(output_bytes) is not int or not 1_024 <= output_bytes <= 1_048_576:
             raise ValueError("invalid shell output limit")
-        self.channel, self.seconds, self.output_bytes = channel, seconds, output_bytes
+        self.channel, self.seconds, self.output_bytes, self.gateway = channel, seconds, output_bytes, gateway
         self.scope = CLOSED_SCOPE if channel.settings.network == "closed" else SCOPE
         self.jobs = {}
         self.packages = None  # deps.install has no room version yet
@@ -69,6 +77,12 @@ class SolidShell:
         """The room line of the open seat's working brief (seat_brief.room_line)."""
         network = ("its network is closed" if self.scope == CLOSED_SCOPE else
                    "its network is not stated closed, so each command waits for the operator's approval")
+        if self.gateway is not None:
+            hosts = self.gateway.settings.allow
+            network += (" except HTTPS through the operator's gateway (already set as https_proxy) to " +
+                        ", ".join(hosts[:6]) + (f" and {len(hosts) - 6} more" if len(hosts) > 6 else "") +
+                        ", every request recorded" if hosts else
+                        "; the operator's gateway lists no host, so nothing goes out")
         return ("Room: solid. Your shell runs Bash on a separate Linux machine as an ordinary account, in its "
                 f"workspace folder, which persists; {network}. A tool not available in the solid room refuses "
                 "every call.")
@@ -119,12 +133,21 @@ class SolidShell:
             raise ValueError("shell command is too long")
         return command
 
-    async def _launch(self, command, limit, room_id, interactive):
+    async def _proxy(self):
+        """The calling task's gateway URL, or None with no gateway or outside a task (no network)."""
+        caller = CALLER.get()
+        if self.gateway is None or caller is None:
+            return None
+        await self.gateway.start()
+        return self.gateway.proxy(caller[0], caller[1])
+
+    async def _launch(self, command, limit, room_id, interactive, proxy=None):
         """Start the room job. A cancel that lands meanwhile lets the start finish, then stops
         it; a connection lost while the start was on its way stops whatever it may have started.
         A room that refused, or a room helper that answered with a reason, started nothing.
         The caller checks the hold (check_connector) in its own dispatch task first."""
-        launch = asyncio.ensure_future(self.channel.start(command, limit, interactive=interactive, job=room_id))
+        launch = asyncio.ensure_future(self.channel.start(command, limit, interactive=interactive, job=room_id,
+                                                          proxy=proxy))
         try:
             await asyncio.shield(launch)
         except asyncio.CancelledError:
@@ -145,8 +168,9 @@ class SolidShell:
         self._command(command)
         room_id = new_job_id()
         await self.channel.check()
+        proxy = await self._proxy()
         check_connector()
-        await self._launch(command, limit, room_id, interactive=False)
+        await self._launch(command, limit, room_id, interactive=False, proxy=proxy)
         capture = Capture(self.output_bytes)
         code, timed_out = await self.channel.follow(room_id, limit, [capture])
         return {"exit_code": code, "timed_out": timed_out} | capture.render()
@@ -172,8 +196,9 @@ class SolidShell:
         identity = "job-" + new_job_id()[:12]
         job = RoomJob(owner, command, Capture(self.output_bytes), new_job_id())
         await self.channel.check()
+        proxy = await self._proxy()
         check_connector()
-        launched = asyncio.ensure_future(self._launch(command, limit, job.room_id, interactive=True))
+        launched = asyncio.ensure_future(self._launch(command, limit, job.room_id, interactive=True, proxy=proxy))
         job.task = launched  # registered first, so release() waits for a launch this call leaves behind
         self.jobs[identity] = job
         try:
@@ -235,7 +260,10 @@ class SolidShell:
         """Stop every job a task started; the engine calls this when the task's run ends.
 
         Returns False when the room did not confirm that every process of the task's jobs is
-        gone, including a job that had already ended that way."""
+        gone, including a job that had already ended that way. With a gateway, the task's key is
+        revoked and its tunnels closed first, so nothing of it reaches the network meanwhile."""
+        if self.gateway is not None:
+            await self.gateway.revoke(task_id)
         owned = [job for job in self.jobs.values() if job.owner == task_id]
         mine = [job for job in owned if not job.task.done()]
         for job in mine:
