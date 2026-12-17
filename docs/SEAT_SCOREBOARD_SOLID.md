@@ -28,7 +28,7 @@ not "yes" there is at most PARTIAL.
 | 3 | Persistent interactive sessions and background processes | PASS | yes | background process: yes; interactive input to a running process: yes |
 | 4 | Streaming output, cancellation and recovery | PASS | yes | output read while the job runs: yes; job stopped before its later output: yes; task finishes after its runner dies: yes |
 | 5 | Repository-wide code comprehension | PASS | yes | content search finds it: yes; symbol lookup finds it: yes |
-| 6 | Create, change, move and delete files | PASS | yes | create and change: yes; move and delete: yes (through shell.run; there is no file move or delete tool); acceptance check passed: yes (the operator's check ran in the seat's shell and read b.txt) |
+| 6 | Create, change, move and delete files | PASS | yes | create and change: yes; move and delete: yes (with the seat's own file.move and file.delete); acceptance check passed: yes (the operator's check ran in the seat's shell and read b.txt) |
 | 7 | Multi-file patches, testing, building and debugging | PASS | yes | saw the failure: yes; two-file patch in one turn: yes; tests pass afterwards: yes; acceptance check passed: yes (the operator's check ran the tests in the seat's shell) |
 | 8 | Authorized dependency installation | PASS | yes | allow-listed install by the seat, usable in its shell: yes; a package not on the list is refused: yes |
 | 9 | Git, GitHub and isolated worktrees | PASS | yes | read history: yes; own branch in an isolated worktree, with a commit: yes; the operator's checkout is unchanged: yes; pull request for that branch on the local stand-in: yes |

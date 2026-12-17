@@ -596,12 +596,14 @@ async def row_06_files(rig):
     task, _ = await rig.run("files", {
         0: [call("file.write", path="a.txt", text="alpha\n")], 1: [call("file.write", path="c.txt", text="gone\n")],
         2: [call("file.patch", path="a.txt", expected_sha256=alpha, old="alpha", new="beta")],
-        3: [call("shell.run", command="mv a.txt b.txt && rm c.txt")], 4: [say("done")]},
+        3: [call("file.move", source="a.txt", destination="b.txt")], 4: [call("file.delete", path="c.txt")],
+        5: [say("done")]},
         check={"command": "test ! -e a.txt && test ! -e c.txt", "files": [{"path": "b.txt", "text": "beta\n"}]})
     a, b, c = await rig.text("a.txt"), await rig.text("b.txt"), await rig.text("c.txt")
+    moved = [r for r in rig.results(task) if r["name"] in {"file.move", "file.delete"} and r["status"] == "ok"]
     return outcome([("create and change", b == "beta\n" or a == "beta\n", None),
-                    ("move and delete", b is not None and a is None and c is None,
-                     "through shell.run; there is no file move or delete tool"),
+                    ("move and delete", b is not None and a is None and c is None and len(moved) == 2,
+                     "with the seat's own file.move and file.delete"),
                     ("acceptance check passed", rig.accepted(task),
                      "the operator's check ran in the seat's shell and read b.txt")])
 

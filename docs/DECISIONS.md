@@ -2273,3 +2273,59 @@ Same direction as the open seat. Three changes, each with the default path uncha
   events, kinds and payloads); the model's view of a task; approvals. A
   signature on an export says what the store held when it was exported; it
   approves nothing and is not a signature on the live store.
+
+## Small tool gaps: folders, file.move, file.delete, nested .env masks (2026-12-17, run plan v7 B4)
+
+- **Ruling built on.** Run plan version 7, item 14, under Grandpa's standing
+  order of 2026-12-16 for that plan (3:11 PM Eastern): "Just like before, non
+  stop write up a plan first so there's no drift and just keep pushing threw
+  it, I like where your head is" (decision `runtime_solid_room_ruling_20261216`).
+  One of the audit's no-cost fixes the plan's writer put in plan v7 as ordinary
+  lab work and told Grandpa, who can strike them. The plan's words: "`file.write`
+  creates missing parent folders inside the workspace; add `file.move` and
+  `file.delete` (workspace-confined, same risk level as `file.write`); mask
+  nested `.env` files in the light shell as the top-level one is."
+- **Built.** `src/xenteck/workspace.py`: `entry(path, create=True)` for
+  `file.write`; `file.move` and `file.delete`, scope `files:write`, risk `ask`
+  (free in the open seat, approval otherwise, refused without `files:write`),
+  the same path rules as every file tool; both served from the room in the
+  solid room (`solid_files.TOOLS`, `WRITES`). `src/xenteck/shell_tool.py`:
+  `_env_entries` masks every `.env` / `.env.*` file and folder below the top
+  one, and the top-level `.env.*` files. Scoreboard row 6 now moves and
+  deletes with the seat's own tools in both rooms.
+- **Choices of mine, for Grandpa or the attended chat to strike.**
+  1. *Folders `file.write` makes are private (0700)*, like the files the tools
+     make (0600); each one is opened without following links right after it is
+     made. A failed write may leave the empty folders it made.
+  2. *`file.move` moves one plain file only*: not a folder, a link or a file
+     with other names (hard links), the same things the file tools refuse to
+     read. It never replaces a file: the new name is a hard link, which fails
+     when the destination exists, then the old name is removed (same inode, so
+     bytes and mode are kept). Where the filesystem refuses links it renames
+     onto a destination checked empty just before (only a program running at
+     the same moment could race that). It makes missing destination folders.
+  3. *`file.delete` removes one plain file*: never a folder (that stays a
+     shell command) or a link.
+  4. *The light shell masks `.env` and `.env.*` at any depth*, files with
+     `/dev/null` and folders (a virtualenv named `.env`, say) with an empty
+     tmpfs; the top-level `.env` keeps its old rule. A link of that name is
+     left alone: inside the container it can only point at what the container
+     shows, where the masks apply. The masked top-level folders (`.ssh`,
+     `.aws`, `.codex`) are not walked. The shell refuses to start when a `.env`
+     sits at a path the `--mount` syntax cannot carry (a comma, a space, a
+     quote), is something other than a file, folder or link, or when the walk
+     passes 500,000 entries or 256 masks; a folder the bench cannot read is
+     skipped when the container runs as the same account (it cannot read it
+     either), and refuses otherwise. As before, masks are set when a container
+     starts: a `.env` made while a job runs is not masked in that job.
+- **The operator's move preview.** `tests/test_move_preview.py` pinned that the
+  workspace offered no `file.move` tool, from the time a move was only an
+  operator preview. Plan v7 adds the seat's own `file.move`, so that line now
+  checks that a preview still authorizes nothing (the source stays) and that
+  `file.move` has `file.write`'s scope and risk. The preview's own stricter
+  selection (it also protects `AGENTS.md`) is unchanged; `file.move` follows
+  `file.write`'s rules, which do not protect `AGENTS.md`.
+- **Not changed.** What the hold promises (an unanswered room move or delete is
+  outcome unknown, like a room write); the light room's other rules; the solid
+  room's shell (its workspace is seeded from Git, so untracked `.env` files do
+  not travel there; it does not mask).

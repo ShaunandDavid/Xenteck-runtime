@@ -1,8 +1,8 @@
 """The seat's file tools in the solid room: the light room's own file code, run on the room machine.
 
-file.read, file.search, file.diff, file.patch, file.write, file.list, file.grep, file.rank,
-file.rank_language, file.line, file.page, python.symbols, python.imports and file.find keep
-the light room's names, fields, scopes and risks (P9 in docs/SOLID_ROOM.md). What changes is
+file.read, file.search, file.diff, file.patch, file.write, file.move, file.delete, file.list,
+file.grep, file.rank, file.rank_language, file.line, file.page, python.symbols, python.imports and
+file.find keep the light room's names, fields, scopes and risks (P9 in docs/SOLID_ROOM.md). What changes is
 where they act: the room's workspace folder, as the room's ordinary account, through
 room_channel.RoomChannel (key-pinned SSH), never the operator's machine (P3, P4).
 
@@ -23,8 +23,8 @@ TaskCancelled on the bench. There is no fallback: when the room is not configure
 reachable or refused, the tool fails and nothing is read or written anywhere.
 
 The hold is checked just before each call is sent (governed_surface.check_connector). A write
-(file.write, file.patch) whose call was sent but whose answer never came may have landed: it
-raises RoomUnconfirmed (outcome_unknown), so the engine keeps its lease for signed review.
+(file.write, file.patch, file.move, file.delete) whose call was sent but whose answer never came
+may have landed: it raises RoomUnconfirmed (outcome_unknown), so the engine keeps its lease for signed review.
 
 Each tool's time limit is the light one plus ROOM_SECONDS for the SSH round trip to another
 machine; the room's answer is bounded by room_channel.FILES_REPLY_BYTES.
@@ -35,10 +35,10 @@ from importlib.resources import files as package_files
 from .governed_surface import check_connector
 from .room_channel import RoomChannel, RoomError, RoomRefused, RoomUnavailable, RoomUnconfirmed
 
-TOOLS = frozenset({"file.read", "file.search", "file.diff", "file.patch", "file.write", "file.list", "file.grep",
-                   "file.rank", "file.rank_language", "file.line", "file.page", "python.symbols",
-                   "python.imports", "file.find"})
-WRITES = frozenset({"file.patch", "file.write"})
+TOOLS = frozenset({"file.read", "file.search", "file.diff", "file.patch", "file.write", "file.move", "file.delete",
+                   "file.list", "file.grep", "file.rank", "file.rank_language", "file.line", "file.page",
+                   "python.symbols", "python.imports", "file.find"})
+WRITES = frozenset({"file.patch", "file.write", "file.move", "file.delete"})
 # The light room's file tools, standard library only: sent to the room with every call.
 MODULES = ("policy", "edit_check", "source_discovery", "source_line", "source_page", "source_rank",
            "python_navigation", "workspace", "seat_find")
