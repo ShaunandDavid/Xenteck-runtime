@@ -2273,3 +2273,27 @@ Same direction as the open seat. Three changes, each with the default path uncha
   events, kinds and payloads); the model's view of a task; approvals. A
   signature on an export says what the store held when it was exported; it
   approves nothing and is not a signature on the live store.
+
+## CI actions pinned by commit; the front pages refreshed (2026-12-17, run plan v7 item 16)
+
+- **Ruling built on.** Run plan version 7, item 16, under Grandpa's standing
+  order of 2026-12-16 for that plan (3:11 PM Eastern): "Just like before, non
+  stop write up a plan first so there's no drift and just keep pushing threw
+  it, I like where your head is" (decision `runtime_solid_room_ruling_20261216`).
+  Item 16, as written: "refresh the README top, `docs/ARCHITECTURE.md` and the
+  CAPABILITY_MATRIX baseline so they present the open seat, the scoreboards,
+  the hold and the two rooms; pin CI actions by commit SHA."
+- **Choices of mine, for Grandpa or the attended chat to strike.**
+  1. *Each action is pinned to the commit GitHub itself resolved its tag to*
+     in this repository's own CI logs on 2026-12-17 ("Download action
+     repository 'actions/checkout@v4' (SHA:...)"), so nothing that runs
+     changes today; the tag is named beside each pin. Moving to a newer
+     release is now a reviewed change to `ci.yml`, not something a tag move
+     does on its own. `tests/test_ci_pins.py` refuses a tag or branch.
+  2. *The capability matrix's table is not re-audited.* A new section above it
+     states the seat's own evidence as of 2026-12-17 and says that where a
+     row still lists as Missing something a scoreboard row passes, the
+     scoreboard is the newer evidence. No competitor claim was added.
+  3. *The README no longer points at draft PR #1* (the older `dot/runtime-build`
+     branch); it names `claude/runtime-build`, where work lands after green
+     hosted CI, and says `main` stays untouched until independent acceptance.

@@ -2292,3 +2292,16 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   store by dropping some objects and resetting `schema_version`, then migrate
   (`test_memory_admin` re-runs 4 to 10). Migration 10 is `ADD COLUMN IF NOT
   EXISTS` for that reason.
+
+## CI pins and the front pages (2026-12-17, Opus 5.5 hourly run, 06:06Z)
+
+- To move an action to a newer release, read the SHA GitHub resolves for the
+  new tag (a job log prints "Download action repository '...' (SHA:...)"),
+  pin it with the tag in a comment, and let `tests/test_ci_pins.py` check the
+  form. Never put a bare tag back.
+- The README's setup sentence must still lead straight into the smoke test
+  (`test_hold_drill.GuideMatchesTheTools`); the new sections sit above "What
+  works today", not between them.
+- When B4's `file.move`/`file.delete` land, the README and ARCHITECTURE tool
+  lists ("file tools") stay true; the scoreboards' row 6 text changes by
+  regeneration, not by hand.

@@ -3030,3 +3030,15 @@ PostgreSQL case and pins its pass line.
 | Migration 10 runs again over an event table that already has the column (`ADD COLUMN IF NOT EXISTS`): `test_memory_admin`'s v3 store re-runs migrations 4 to 10. Found by hosted CI: the first version (`ADD COLUMN`) failed that test in the postgres job of push 49991359656 and pull_request 49991393588 on 1c25bb7 (`DuplicateColumn`) | Integration-tested (real PostgreSQL through pgserver; local as an ordinary user, every test file of the postgres job; hosted CI: not yet run on the fix when this was written) |
 | Scratch mutations, each reverted: an append with no link (9 failures), a link without the one before, `verify` ignoring a gap, a legacy task chained to GENESIS instead of its seal, an unlinked event after the chain began accepted, `check` ignoring payloads, the key's 0600 rule, the key's and the export's workspace rules, `verify` skipping tasks with no events, a missing task reported as matching: 11 caught. Verifying with the key inside the file, or dropping the check that the file's key is the named key, each survive alone (the other still refuses) and are caught together | Fixture-tested |
 | A writer of the store who rebuilds every link after an edit, a deleted tail, a deleted task: not shown by `verify`; shown only by `check --db` against an export kept out of that writer's reach | Not promised (by design; DECISIONS "The tamper-evident record") |
+
+## CI actions pinned by commit (2026-12-17, Opus 5.5 hourly run, 06:06Z; plan v7 item 16)
+
+`.github/workflows/ci.yml` names `actions/checkout`, `actions/setup-node`,
+`actions/setup-python` and `actions/upload-artifact` by the commits GitHub
+resolved their tags to in this repository's CI logs on 2026-12-17.
+`tests/test_ci_pins.py`, 2 tests, pinned in the CI test job.
+
+| Check | Status |
+| --- | --- |
+| Every `uses:` in the workflows names a 40-hex commit with its tag beside it; a tag (`@v4`), a branch (`@main`), a short SHA or a pin without its tag is reported; the unpinned workflow from before the change fails the test | Fixture-tested |
+| The pinned workflow runs all five jobs green in hosted CI | Integration-tested once its runs are green (hosted CI: not yet run when this was written) |
