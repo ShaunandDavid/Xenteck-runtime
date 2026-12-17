@@ -649,6 +649,11 @@ jobs:
           grep -Fqx "Browser, solid room: the seat's page opened in headless Chromium started on the room as the room's account, never under the bench's; the page's script ran; the runtime fetched only the page's own origin and refused and listed everything else; a hold while the page loaded stopped the browser, and no process or profile of it was left on the room." "$scratch/solid-browser.log"
           grep -Eq '^Ran 10 tests' "$scratch/solid-browser.log"
           grep -Fqx 'OK' "$scratch/solid-browser.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_solid_mcp.py -v 2>&1 | tee "$scratch/solid-mcp.log"
+          grep -Fqx "MCP peers, solid room: the seat's operator-approved peer tool ran on a peer started on the room as the room's account, never under the bench's, after the operator's approval and with the pinned schema checked; a changed schema and a peer the room's account could change were refused before any call; a hold during a call stopped the peer and every process it started, and nothing of it was left on the room." "$scratch/solid-mcp.log"
+          grep -Fqx "Skills, solid room: the project's skills were listed and read in the room's workspace by the light room's own skill code, as the room's account; the operator's skills were read on the bench; a skill only in the bench's checkout was not seen; a name in both places was named a collision as in the light room." "$scratch/solid-mcp.log"
+          grep -Eq '^Ran 10 tests' "$scratch/solid-mcp.log"
+          grep -Fqx 'OK' "$scratch/solid-mcp.log"
       - name: Verify offline speech with real FFmpeg and Flite
         run: |
           set -euo pipefail

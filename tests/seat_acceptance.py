@@ -70,7 +70,6 @@ SCOREBOARD_SOLID = REPO / "docs" / "SEAT_SCOREBOARD_SOLID.md"
 # Solid room: rows whose tools have no room version yet. Each is PARTIAL with this reason, never PASS.
 ROOM_PENDING = {
     2: "the room machine's languages are installed by the room host guide, not written yet (plan v7 A10)",
-    11: "MCP peers and skills have no room version yet (plan v7 A9)",
 }
 IMAGE = "fixture/seat@sha256:" + "a" * 64
 
@@ -792,13 +791,16 @@ async def row_10_web(rig):
 
 async def row_11_mcp_and_skills(rig):
     """The seat calls a tool on an operator-approved MCP peer, and it lists and loads a
-    skill the operator installed."""
+    skill the operator installed. In the solid room the peer runs on the room and answers as
+    the room's account."""
     mcp_ok, note = False, "the MCP SDK or POSIX is not available here"
     names = [name for name in rig.engine.broker.specs if name.startswith("mcp.")]
     if names:
         task, _ = await rig.run("mcp", {0: [call(names[0], term="probe")], 1: [say("looked up")]})
-        mcp_ok = any(r.get("status") == "ok" and "fixture answer" in text_of(r) for r in rig.results(task))
-        note = None if mcp_ok else rig.refused(task, names[0])
+        answer = ("fixture answer" if rig.room is None else
+                  f"fixture answer (uid {os.environ['XENTECK_TEST_ROOM_UID']})")
+        mcp_ok = any(r.get("status") == "ok" and answer in text_of(r) for r in rig.results(task))
+        note = None if mcp_ok else rig.refused(task, names[0]) or "the peer did not answer as the room's account"
     task, _ = await rig.run("skills", {0: [call("skill.list")], 1: [call("skill.load", skill="global:probe-skill")],
                                        2: [say("read it")]})
     results = {r.get("name"): r for r in rig.results(task)}
@@ -1172,7 +1174,10 @@ asyncio.run(main())
 '''
 
 
-def mcp_file(root):
+def mcp_file(root, room_peer=None):
+    """The operator's --seat-mcp file. room_peer: a folder holding the standard-library peer
+    (tests/room_mcp_peer.py) where the test room's account can read it and change nothing; the
+    peer then runs on the room."""
     try:
         from xenteck.mcp_tool_review import input_contract
     except ImportError:
@@ -1187,7 +1192,10 @@ def mcp_file(root):
     python.chmod(0o700)
     schema = {"type": "object", "properties": {"term": {"type": "string", "maxLength": 64}},
               "required": ["term"], "additionalProperties": False}
-    body = {"version": 1, "peers": {"notes": {"command": str(python), "args": [str(operator / "probe_peer.py")],
+    command, args = str(python), [str(operator / "probe_peer.py")]
+    if room_peer is not None:
+        command, args = "/usr/bin/python3", ["-I", str(room_peer / "peer.py"), "valid", "board"]
+    body = {"version": 1, "peers": {"notes": {"command": command, "args": args,
                                               "timeout": 8, "tools": {"lookup": {
                                                   "description": "Look up a term", "arguments": {"term": 64},
                                                   "pin": input_contract("lookup", schema)[1], "risk": "allow"}}}}}
@@ -1219,9 +1227,17 @@ async def measure(number, solid=False):
         os.chmod(root, 0o700)
         # Solid room: each row in its own folder on the room, removed afterwards.
         settings = room_settings(root / "room", f"board-{number:02d}-{os.urandom(4).hex()}/work") if solid else None
+        # Solid room: the MCP peer runs on the room, from a folder its account can read and not change.
+        room_peer = None
+        if solid and needs.get("mcp"):
+            from tempfile import mkdtemp
+            room_peer = Path(mkdtemp(prefix="xt-board-peer-", dir="/tmp"))
+            room_peer.chmod(0o755)
+            shutil.copy(REPO / "tests" / "room_mcp_peer.py", room_peer / "peer.py")
+            (room_peer / "peer.py").chmod(0o644)
         # Every row runs with the hold enrolled; without the approval extra none can.
         rig = Rig(root, governance=Ed25519PrivateKey is not None,
-                  seat_mcp=mcp_file(root) if needs.get("mcp") else None,
+                  seat_mcp=mcp_file(root, room_peer) if needs.get("mcp") else None,
                   seat_room=None if settings is None else str(settings))
         async def entered():
             await rig.enter()
@@ -1234,6 +1250,8 @@ async def measure(number, solid=False):
         finally:
             rig.close()
             await rig.leave_room()
+            if room_peer is not None:
+                shutil.rmtree(room_peer)
         result.governed, result.hold = hold_record(rig.gate, tasks=needs.get("tasks", True))
         if not result.governed and result.status == PASS:
             result.status = PARTIAL  # the capability held, but not with the hold enrolled
@@ -1250,13 +1268,14 @@ SOLID_HEADER = [
     "`tests/test_seat_acceptance.py` (SolidScoreboard) fails when this file differs from a fresh run.",
     "",
     "The same sixteen probes as [SEAT_SCOREBOARD.md](SEAT_SCOREBOARD.md), with every seat built as",
-    "`--seat-room` builds it (docs/SOLID_ROOM.md): the seat's shell, file, Git and install tools act",
-    "on the room as the room's ordinary account, each row in its own folder there, seeded from the",
-    "bench's checkout as a Git bundle, and a row that looks at the workspace reads the room's. The",
-    "forge and the wheelhouse stay on the bench. A row whose tools have no room version yet is",
-    "PARTIAL with the reason, never PASS. The test room is a second ordinary account on the same",
-    "machine behind a real sshd, with its outbound network closed: Integration-tested on one",
-    "machine. Two real machines are Unverified until a room machine is rented.",
+    "`--seat-room` builds it (docs/SOLID_ROOM.md): the seat's shell, file, Git, install, browser and",
+    "MCP peer tools and the project's skills act on the room as the room's ordinary account, each row",
+    "in its own folder there, seeded from the bench's checkout as a Git bundle, and a row that looks",
+    "at the workspace reads the room's. The forge, the wheelhouse and the operator's skills stay on",
+    "the bench. A row whose tools have no room version yet is PARTIAL with the reason, never PASS.",
+    "The test room is a second ordinary account on the same machine behind a real sshd, with its",
+    "outbound network closed: Integration-tested on one machine. Two real machines are Unverified",
+    "until a room machine is rented.",
     "",
 ]
 
