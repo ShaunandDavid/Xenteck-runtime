@@ -3143,3 +3143,17 @@ model and usage."
 | Scratch mutations, each reverted: no cap check before the call, no day count, a capped task always resumed, unreported counts accepted: each caught | Integration-tested (local) |
 | `raise-cap` while a hold is in effect or a worker runs the task (same admission check and worker lock as `approve` and `reseat`, not exercised by a hosted test) | Unverified |
 | The day count on the Postgres store; any real provider | Unverified |
+
+## Hosted check and the guide (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 22)
+
+`tests/test_hosted_check.py` (3 tests). The CI test job pins its pass line:
+"Hosted check: against a stand-in it reported the answer and the usage and
+printed no key; with a wrong key it said so plainly."
+
+| Check | Status |
+| --- | --- |
+| Against a stand-in HTTPS provider (test certificate, made-up key): the check printed the provider, "The model answered: ..." and the reported usage; one request with one user message, no tools, at most 1,024 output tokens; the key in no printed line | Integration-tested (local; hosted CI: not yet run when this was written) |
+| A wrong key: the stand-in answered 401 and echoed the key's tail; the check said the provider refused the key named NAME and printed neither key, tail nor the provider's text; exit 1 | Integration-tested (local; hosted CI: not yet run when this was written) |
+| A key file readable by others: refused before anything was sent (exit 2); a reply without usage reported as none | Integration-tested (local; hosted CI: not yet run when this was written) |
+| `xenteck hosted check --help` reaches the command through the CLI | Fixture-tested |
+| The check against any real provider; the sample profiles | Unverified (Grandpa's own check, H8) |
