@@ -49,7 +49,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
-                  seat_browser=None, shell_runtime=None, seat_room=None):
+                  seat_browser=None, shell_runtime=None, seat_room=None, shell_gateway=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -144,9 +144,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         # key-pinned SSH; the light room's container options do not apply to it.
         if workspace is None:
             raise ValueError("the solid room needs a workspace")
-        if shell_image is not None or shell_runtime is not None:
-            raise ValueError("--seat-room picks the solid room; --shell-image and --shell-runtime belong to the "
-                             "light room")
+        if shell_image is not None or shell_runtime is not None or shell_gateway is not None:
+            raise ValueError("--seat-room picks the solid room; --shell-image, --shell-runtime and "
+                             "--shell-gateway belong to the light room (the room's gateway is in its settings)")
         from .room_channel import RoomChannel, RoomSettings
         from .shell_tool import DEFAULT_SECONDS, OUTPUT_BYTES
         from .solid_shell import SolidShell
@@ -177,10 +177,21 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         from .shell_tool import DEFAULT_SECONDS, OUTPUT_BYTES, ShellTool
         # The standard budget keeps only the first 2 KB of a result, so keep the shell's
         # head-and-tail summary inside it; the open budget shows the full 48 KB.
+        light_gateway = None
+        if shell_gateway is not None:
+            # Built on a branch, not landed (run plan v8 item 18): the light room's containers reach
+            # HTTPS only through the allow-list gateway on an internal Docker network.
+            from .light_gateway import LightGateway, LightGatewaySettings
+            if Path(shell_gateway).absolute().resolve().is_relative_to(workspace.root.resolve()):
+                raise ValueError("the gateway's settings file must sit outside the workspace")
+            light_gateway = LightGateway(LightGatewaySettings.load(Path(shell_gateway).absolute()), ledger.network,
+                                         governance=governance)
         shell = ShellTool(workspace, shell_image, docker=shutil.which("docker"),
                           seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
                           output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, packages=seat_packages,
-                          runtime=shell_runtime)
+                          runtime=shell_runtime, gateway=light_gateway)
+    elif shell_gateway is not None:
+        raise ValueError("--shell-gateway needs --shell-image")
     elif shell_runtime is not None:
         raise ValueError("--shell-runtime needs --shell-image")
     elif shell_seconds is not None:
@@ -339,6 +350,11 @@ def add_seat_options(parser):
                              "(name@sha256:..., or the sha256:... id of an image built from infra/seat), with the "
                              "workspace mounted read-write")
     parser.add_argument("--shell-seconds", type=int, help="Per-command shell limit in seconds (default 120)")
+    parser.add_argument("--shell-gateway", metavar="FILE",
+                        help="NOT SHIPPED (built on a branch): let the light room's containers reach HTTPS only "
+                             "through the allow-list gateway, on the internal Docker network named in this "
+                             "private settings file outside the workspace (network, port, allow); every request "
+                             "is recorded and every command asks first. See docs/LIGHT_GATEWAY.md")
     parser.add_argument("--seat-room", metavar="FILE",
                         help="The solid room: run the seat's shell on a separate Linux machine over key-pinned SSH, "
                              "as described in this private settings file outside the workspace (host, port, "
@@ -391,7 +407,7 @@ def seat_options(args):
             "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge,
             "seat_packages": args.seat_packages, "model_protocol": args.model_protocol,
             "seat_skills": args.seat_skills, "seat_search": args.seat_search, "seat_browser": args.seat_browser,
-            "seat_room": args.seat_room}
+            "seat_room": args.seat_room, "shell_gateway": args.shell_gateway}
 
 
 def open_seat_scopes(engine):
