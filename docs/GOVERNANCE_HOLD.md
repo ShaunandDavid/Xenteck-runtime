@@ -320,8 +320,8 @@ person to review each lease; it no longer needs one signature per lease.
 A command-line entry is a module with a `__main__` guard (run as
 `python -m xenteck.<module>`) or a module whose `main` the `xenteck` command
 hands its arguments to before any hold handling (`xenteck <subcommand>`).
-There are 66. Twelve mention the hold in their own source; the other 54 never
-do, and every one of those 54 is named below.
+There are 67. Twelve mention the hold in their own source; the other 55 never
+do, and every one of those 55 is named below.
 `tests/test_standalone_entries.py` fails when a new entry that never mentions
 the hold is not named here, or when this section names a module that is no
 longer an entry. The test checks only the names. The "starts or opens" column
@@ -341,7 +341,7 @@ governed agent must not be able to reach them, and a hold does not stop them.
 Whether any of them should check the hold is Shaun's decision. This list does
 not change what the hold promises.
 
-**Start a process or open a connection, with no hold check (31).** "Docker"
+**Start a process or open a connection, with no hold check (32).** "Docker"
 means the operator's `docker` CLI talking to the Docker daemon's Unix socket.
 The Python process only checks that socket's identity, and the containers run
 with `--network=none`. "PostgreSQL" means a Unix socket or a literal loopback
@@ -359,6 +359,7 @@ address, with the DSN taken from the operator environment.
 | `evidence` | `xenteck evidence` | PostgreSQL, read-only, with `--postgres` only; otherwise a read-only SQLite file, a new private export file (added 2026-12-17, run plan v7 B5) |
 | `git_bundle_receive` | `xenteck git-bundle-receive` | local git, only with a matching `--approve` |
 | `git_rehearsal` | `xenteck git-rehearsal` | git against a local bare repository |
+| `hosted` | `xenteck hosted check` | one HTTPS POST to the hosted profile's provider: its named host only, port 443, TLS verified, public addresses only; the operator's own check of a provider (added 2026-12-17, run plan v9 item 22) |
 | `host_preflight` | `xenteck host-preflight` | `node --version` and a Playwright dry run; binds (never listens on) 127.0.0.1:8876 and 8878 |
 | `media` | `xenteck media` | FFmpeg, `speak` and `speak-file` only |
 | `node_tests` | `xenteck node-tests` | Docker, `project-run` only |
