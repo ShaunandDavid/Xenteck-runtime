@@ -1221,6 +1221,21 @@ jobs:
           grep -Eq '^Ran 1 test' tool-gaps-docker.log
           grep -Fqx 'OK' tool-gaps-docker.log
           rm tool-gaps-docker.log
+          # Run plan v8 item 18, BRANCH ONLY, NOT SHIPPED: the light room's terminal through the allow-list
+          # gateway on an internal network. The rule after the network is the operator's (docs/LIGHT_GATEWAY.md):
+          # that network reaches this machine only at the gateway's port.
+          python -m pip install --quiet 'cryptography==51.0.0'
+          docker network create --internal -o com.docker.network.bridge.name=xtlightgw0 xt-light-gw >/dev/null
+          gateway_port="$(python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+          sudo iptables -I INPUT -i xtlightgw0 -j REJECT
+          sudo iptables -I INPUT -i xtlightgw0 -p tcp --dport "$gateway_port" -j ACCEPT
+          XENTECK_TEST_LIGHT_GATEWAY_NETWORK=xt-light-gw XENTECK_TEST_LIGHT_GATEWAY_PORT="$gateway_port" \
+            PYTHONPATH=src python -m unittest discover -s tests -p test_light_gateway.py -v 2>&1 | tee light-gateway.log
+          grep -Fqx 'Light room gateway: a listed host passed through the gateway and is in the ledger; an unlisted host, an IP literal, a private address and a direct connection that skips the proxy all failed; with no setting the container had no network at all; a hold closed the tunnel.' light-gateway.log
+          grep -Fqx 'Light room gateway probe: a service on this machine reachable from the gateway'"'"'s network was named and the shell refused to run' light-gateway.log
+          grep -Eq '^Ran 9 tests' light-gateway.log
+          grep -Fqx 'OK' light-gateway.log
+          rm light-gateway.log
           docker build --tag xenteck-seat:ci infra/seat
           export XENTECK_TEST_SEAT_IMAGE="$(docker image inspect --format '{{.Id}}' xenteck-seat:ci)"
           PYTHONPATH=src python -m unittest discover -s tests -p test_seat_image.py -v 2>&1 | tee seat-image.log
