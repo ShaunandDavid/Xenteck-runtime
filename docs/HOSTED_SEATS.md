@@ -7,9 +7,9 @@ runtime seats only a local model server, exactly as before.
 Grandpa's word (2026-12-17, 11:55 AM Eastern): "I have apis and api money, can you make it so we
 can add more api?" The pinned rules are H1 to H8 of the run plan (version 9).
 
-**Status of this guide.** Built: plan v9 item 19 (the keyed OpenAI-compatible connection) and item
-20 (the spend caps and what you see). Still to come: item 21 (the Anthropic Messages protocol), item 22
-(the `hosted check` command, the full guide and sample profiles). Every real provider is **Unverified**: no Opie has called one, and none will; the first
+**Status of this guide.** Built: plan v9 item 19 (the keyed OpenAI-compatible connection), item 20
+(the spend caps and what you see) and item 21 (the Anthropic Messages protocol). Still to come: item
+22 (the `hosted check` command, the full guide and sample profiles). Every real provider is **Unverified**: no Opie has called one, and none will; the first
 real call to each is Grandpa's, by his own hand.
 
 ## What leaves the lab
@@ -48,8 +48,8 @@ A JSON file of yours, outside the workspace, not writable by others, with exactl
 
 - `endpoint`: `https://`, the provider's DNS name (no address, no `localhost`), default port 443, a
   plain path, no query. Plain http is refused.
-- `protocol`: `openai` (the OpenAI-compatible chat completions request). `anthropic` comes with
-  item 21.
+- `protocol`: `openai` (the OpenAI-compatible chat completions request, key as a bearer token) or
+  `anthropic` (Anthropic's Messages API, key in `x-api-key`; see "The Anthropic protocol" below).
 - `key_name`: the name of the key in your key file.
 - `caps`: tokens per task and per day, whole numbers; per task no more than per day. Required: a
   profile without them is refused.
@@ -111,3 +111,36 @@ and a hold that lands during a call closes the connection.
   `max_tokens` rather than a newer field name) is for item 22's check and Grandpa's first call.
 - Providers behind an HTTP proxy: the bench connects directly; a machine that can only reach the
   internet through a proxy cannot use a hosted seat yet.
+
+## The Anthropic protocol (plan v9 item 21)
+
+A profile with `"protocol": "anthropic"` speaks Anthropic's Messages API. Same profile fields, same
+key file, same `--hosted` flag, same transport rules as above (it is the same code); only the
+request and reply differ:
+
+```json
+{"label": "anthropic-main",
+ "endpoint": "https://api.example.com/v1/messages",
+ "protocol": "anthropic",
+ "model": "the-provider-model-name",
+ "key_name": "anthropic-main",
+ "caps": {"tokens_per_task": 200000, "tokens_per_day": 1000000}}
+```
+
+(`api.example.com` is a placeholder; the sample profiles with the providers' real hosts are item 22's.)
+
+- The key goes in the `x-api-key` header, with `anthropic-version: 2026-10-21`, the value Anthropic's
+  documentation showed when this was written (read 2026-12-17; docs/DECISIONS.md names the pages).
+- The seat's brief is sent as `system`; the task, the model's turns and the tool results as `user`
+  and `assistant` turns; each tool as `name`, `description` and `input_schema`; each call the model
+  makes (`tool_use`) is answered by a `tool_result` in the next turn.
+- Token counts are the provider's own: `input_tokens`, plus `cache_creation_input_tokens` and
+  `cache_read_input_tokens` when it reports them, on the prompt side; `output_tokens` on the other.
+- A reply the provider stopped short is never used: `max_tokens` (its output limit),
+  `model_context_window_exceeded`, `refusal` (the model declined) and `pause_turn` each end the task
+  with a sentence naming the reason; its tool calls do not run, and its token counts are still
+  recorded.
+- Not sent: `temperature`, `top_p`, `top_k`, `thinking`, `tool_choice`, streaming.
+- Unverified: any real Anthropic model or key; whether the pinned `anthropic-version` is the one
+  your account should use; the provider's error replies (the runtime records only the HTTP status,
+  never the provider's text).

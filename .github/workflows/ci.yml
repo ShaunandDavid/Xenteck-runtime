@@ -202,6 +202,11 @@ jobs:
           grep -Eq '^Ran 4 tests' "$scratch/hosted-caps.log"
           grep -Fqx 'OK' "$scratch/hosted-caps.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hosted_anthropic.py -v 2>&1 | tee "$scratch/hosted-anthropic.log"
+          grep -Fqx 'Hosted seat, Anthropic protocol: the same task and tool calls passed against a stand-in; keys, refusals, caps and the hold behaved as in items 19 and 20.' "$scratch/hosted-anthropic.log"
+          grep -Eq '^Ran 6 tests' "$scratch/hosted-anthropic.log"
+          grep -Fqx 'OK' "$scratch/hosted-anthropic.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_skills.py -v 2>&1 | tee "$scratch/seat-skills.log"
           grep -Fqx "The seat listed the operator's installed skills and read one as reference text" "$scratch/seat-skills.log"
           grep -Eq '^Ran 3 tests' "$scratch/seat-skills.log"

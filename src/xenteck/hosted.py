@@ -41,11 +41,16 @@ first call of each run (engine._mark_seat); `status` shows it as "seat"; the sea
 H7, the hold: the engine's admit check runs once more just before the request is written
 (models.ADMIT), and a hold that lands during the call shuts the connection (the same shield and
 shutdown as the loopback adapter).
+
+Protocols (item 21): "openai", the OpenAI-compatible chat completions with the key as a bearer token,
+and "anthropic", Anthropic's Messages API (anthropic_messages.py) with the key in x-api-key. Both are
+HostedProvider: one transport, so every rule above holds for each in the same code.
 """
 import asyncio
 from dataclasses import dataclass
 import http.client
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -54,8 +59,9 @@ import ssl
 import stat
 from urllib.parse import urlsplit
 
-from .models import ADMIT, ProviderRefused
-from .ollama import MAX_RESPONSE, _LocalResponse
+from . import anthropic_messages
+from .models import ADMIT, BYTES_PER_TOKEN, ProviderLimit, ProviderRefused
+from .ollama import MAX_RESPONSE, OllamaProvider, _LocalResponse, _wire_name, wire_options
 from .openai_compat import OpenAICompatProvider
 
 PROFILE = "hosted"  # the task profile a hosted seat's tasks carry
@@ -65,7 +71,7 @@ CAP_EVENT = "hosted_cap_reached"
 RAISE_EVENT = "hosted_cap_raised"
 RESUME_EVENT = "hosted_cap_cleared"
 USAGE_KIND = "model_usage"  # model_usage.KIND, the provider's own counts per call
-PROTOCOLS = ("openai",)  # item 21 adds "anthropic"
+PROTOCOLS = ("openai", "anthropic")
 DEFAULT_KEYS = "~/.config/xenteck/hosted-keys.json"
 MAX_FILE = 65_536
 MAX_CAP = 10 ** 10
@@ -231,14 +237,21 @@ class Network:
     cafile: str | None = None
 
 
-class HostedOpenAIProvider(OpenAICompatProvider):
-    """The OpenAI-compatible protocol over HTTPS with a bearer key, under H3, H4 and H7."""
+class HostedProvider(OllamaProvider):
+    """A hosted seat's transport under H3, H4 and H7, shared by every protocol: the profile's host,
+    port 443, TLS verified for that name, public addresses only, the key only in the protocol's own
+    header, redirects refused, a reply holding the key refused, the hold's last look before the
+    request is written, a hold shutting the call. A protocol adds its PROTOCOL, its key header and
+    its generate()."""
     SERVER = "hosted provider"
+    PROTOCOL = None
+    NAME = None
 
     def __init__(self, profile, key, *, network=Network(), **options):
         super().__init__(profile.model, port=443, **options)
-        if type(profile) is not HostedProfile or profile.protocol != "openai":
-            raise ValueError("an OpenAI-compatible hosted seat needs an openai hosted profile")
+        if type(profile) is not HostedProfile or profile.protocol != self.PROTOCOL:
+            raise ValueError(f"{self.NAME} hosted seat needs {'an' if self.PROTOCOL[0] in 'aeiou' else 'a'} "
+                             f"{self.PROTOCOL} hosted profile")
         if type(key) is not str or not _KEY.fullmatch(key):
             raise ValueError("the hosted key is not usable")
         self.profile, self.network = profile, network
@@ -247,13 +260,13 @@ class HostedOpenAIProvider(OpenAICompatProvider):
         self.seat_mark = profile.mark()
 
     def __repr__(self):
-        return f"HostedOpenAIProvider({self.profile.label!r}, {self.profile.model!r})"
+        return f"{type(self).__name__}({self.profile.label!r}, {self.profile.model!r})"
 
     def brief_line(self):
         return hosted_brief(self.profile)
 
     def _headers(self):
-        return {"Authorization": "Bearer " + self._secret}
+        raise NotImplementedError
 
     async def _address(self):
         from .seat_web import public
@@ -346,6 +359,42 @@ class HostedOpenAIProvider(OpenAICompatProvider):
             conn.close()
 
 
+class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
+    """The OpenAI-compatible protocol over HTTPS with the key as a bearer token."""
+    PROTOCOL = "openai"
+    NAME = "an OpenAI-compatible"
+
+    def _headers(self):
+        return {"Authorization": "Bearer " + self._secret}
+
+
+class HostedAnthropicProvider(HostedProvider):
+    """Anthropic's Messages API over HTTPS with the key in x-api-key (anthropic_messages.py)."""
+    PROTOCOL = "anthropic"
+    NAME = "an Anthropic"
+
+    def _headers(self):
+        return {"x-api-key": self._secret, "anthropic-version": anthropic_messages.VERSION}
+
+    async def generate(self, messages, tools, settings):
+        names = {_wire_name(tool["name"]): tool["name"] for tool in tools}
+        predict = wire_options(settings)["num_predict"]
+        cap = self.context_tokens
+        if cap is not None:
+            predict = min(predict, cap // 4)
+        body = anthropic_messages.request(self.model, messages, tools, predict)
+        if cap is not None:
+            need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + predict
+            if need > cap:
+                raise ProviderLimit(f"request needs about {need} tokens, over the {cap}-token model window")
+        if self.transport is not None:
+            raw = await asyncio.to_thread(self.transport, body)
+        else:
+            raw = await self._local_chat(body)
+        for event in anthropic_messages.parse(raw, names):
+            yield event
+
+
 def _body(response):
     transfer = response.headers.get_all("Transfer-Encoding") or []
     lengths = response.headers.get_all("Content-Length") or []
@@ -374,9 +423,10 @@ def provider(profile_path, keys_path, *, inside=(), network=None, **options):
     """The hosted seat's provider from the operator's profile and key file (H2, H3)."""
     profile = load_profile(profile_path, inside=inside)
     key = read_key(keys_path, profile.key_name, inside=inside)
-    if profile.protocol == "openai":
-        return HostedOpenAIProvider(profile, key, network=network or Network(), **options)
-    raise ValueError("the hosted protocol has no adapter")
+    adapter = {"openai": HostedOpenAIProvider, "anthropic": HostedAnthropicProvider}.get(profile.protocol)
+    if adapter is None:
+        raise ValueError("the hosted protocol has no adapter")
+    return adapter(profile, key, network=network or Network(), **options)
 
 
 def seat_of(events):

@@ -2531,3 +2531,81 @@ Same direction as the open seat. Three changes, each with the default path uncha
   Postgres (Unverified there).
 - **Not changed.** The default; local seats (no cap applies to them); what
   the hold promises; both boards.
+
+## Hosted seats, Anthropic Messages protocol (2026-12-17, run plan v9 item 21)
+
+- **Ruling built on.** Grandpa's word of 2026-12-17, 11:55 AM Eastern: "Well
+  thats good stuff and I have apis and api money, can you make it so we can
+  add more api?" (decision `runtime_hosted_seats_word_20261217`). Built under
+  run plan version 9, item 21 [D3], rules H1 to H8, and his yes to merge on
+  green (2026-12-15, 6:57 AM Eastern): "Yes absolutely let me know when to
+  switch to opus cause I dont want to waste your usage on coding I have other
+  plans" (decision `runtime_run_plan_three_yeses_20261215`). No real provider
+  was called and no real key was handled: stand-in HTTPS servers and made-up
+  keys only.
+- **What was read, and when.** On 2026-12-17 (between about 18:08 and 18:17 UTC), from
+  Anthropic's documentation: "Create a Message"
+  (platform.claude.com/docs/en/api/messages/create), "Define tools"
+  (platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools),
+  "Using the Messages API" (platform.claude.com/docs/en/build-with-claude/working-with-messages),
+  "Stop reasons and fallback" (platform.claude.com/docs/en/build-with-claude/handling-stop-reasons),
+  "Handle tool calls" (platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)
+  and "Authentication" (platform.claude.com/docs/en/manage-claude/authentication).
+  Taken from them: POST /v1/messages; `x-api-key`, `anthropic-version:
+  2026-10-21` and `content-type: application/json` in the request examples
+  (2026-10-21 was the only version value those pages showed; the create page
+  lists the header as optional); `system` as a top-level string; turns of
+  `user` and `assistant` with content blocks; a tool as `name` (regex
+  `^[a-zA-Z0-9_-]{1,128}$`), `description`, `input_schema`; `tool_use`
+  blocks (`id`, `name`, `input`); each answered by a `tool_result` block
+  (`tool_use_id`, `content`) in the next user turn, immediately after the
+  call and before any text; stop reasons `end_turn`, `max_tokens`,
+  `stop_sequence`, `tool_use`, `pause_turn`, `refusal`,
+  `model_context_window_exceeded`; usage `input_tokens` and `output_tokens`.
+  NOT read: the versioning page and the errors page (their fetch was not
+  approved in this unattended run); the API-keys page was not opened. So the
+  cache
+  fields of `usage`, the error body and whether older version values are
+  still accepted come from the summary of a longer page, not its text, and
+  stay Unverified with every real call.
+- **Built.** `src/xenteck/anthropic_messages.py` (the wire form only: history
+  and tools to a request body, a reply to model events) and, in
+  `src/xenteck/hosted.py`, `HostedProvider`: item 19's transport (profile
+  host, port 443, TLS verified for the name, public addresses only, no
+  redirect, a reply holding the key refused, the hold's last look before the
+  request is written, a hold shutting the call) moved out of
+  `HostedOpenAIProvider` into one shared base, so both protocols run the
+  same code. `HostedOpenAIProvider` keeps the bearer key;
+  `HostedAnthropicProvider` sends the key in `x-api-key` and the pinned
+  `anthropic-version`. `PROTOCOLS` is `("openai", "anthropic")`. Row 16 of
+  both boards gains the keyed OpenAI-compatible protocol and the Anthropic
+  protocol, each through a stand-in HTTPS provider with a made-up key.
+- **Choices of mine, for Grandpa or the attended chat to strike.**
+  (1) `anthropic-version` is pinned to 2026-10-21 in code, never from the
+  profile (the profile's fields stay H2's six). (2) A reply the provider
+  stopped short (`max_tokens`, `model_context_window_exceeded`, `refusal`,
+  `pause_turn`) is never used: its tool calls do not run and its text is not
+  taken as the answer; the task fails with the runtime's own sentence naming
+  the stop reason (`provider failed: ReplyStopped: ...`). (3) Such a reply's
+  token counts are still recorded on the failed call (`model_usage`, outcome
+  `failed`), so the record and the caps count what it spent; this is a small
+  engine change (`ProviderRefused.usage`) that applies to any adapter that
+  sets it. (4) The prompt side of the usage is `input_tokens` plus
+  `cache_creation_input_tokens` plus `cache_read_input_tokens` when present,
+  so a cap counts every input token the provider read (cache reads are
+  cheaper than that, so the cap errs toward stopping early). (5) The model's
+  own reasoning blocks (`thinking`, `redacted_thinking`) are skipped; any
+  other block type the adapter does not know is refused. (6) Tool calls with
+  a stop reason other than `tool_use`, or `tool_use` with no call, are
+  refused as malformed. (7) The history's tool-call ids are the runtime's own
+  (`toolu_xt<turn>_<n>`), not the provider's: the record keeps calls by name
+  and arguments, as for the OpenAI-compatible protocol. (8) An empty text
+  turn is sent as `[no text]`, since the protocol refuses an empty text
+  block. (9) No `temperature`, `top_p`, `top_k`, `thinking`,
+  `tool_choice` or streaming is sent.
+- **Tested only against stand-ins.** Every real provider is Unverified; the
+  first real call to each is Grandpa's (item 22's check).
+- **Not changed.** The default (no profile and no flag: only a loopback model
+  server); the OpenAI-compatible protocol's behaviour (item 19's tests pass
+  unchanged); the local adapters; what the hold promises; both rooms; the
+  other fifteen rows of both boards.

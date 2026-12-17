@@ -2414,3 +2414,31 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - To run the console specs on a box whose Playwright browser revision does
   not match, use a local-only config with `launchOptions.executablePath`;
   never commit it.
+
+## Hosted seats, Anthropic protocol (2026-12-17, Opus 5.5 hourly run, 18:06Z; plan v9 item 21)
+
+- A protocol is a `HostedProvider` subclass in hosted.py: `PROTOCOL`, `NAME`,
+  `_headers()` and, unless it is the OpenAI-compatible shape, `generate()`.
+  Never copy `_exchange` or `_local_chat`; every transport rule lives there
+  once. Add the protocol to `PROTOCOLS` and to the table in
+  `hosted.provider()`.
+- The wire form lives in its own module (`anthropic_messages.py`), with no
+  network: `request()` and `parse()` are what `AnthropicWire` tests directly.
+  `parse()` is a generator that validates the whole reply before it yields,
+  so a bad reply never yields half its events.
+- A reply the runtime will not use but the provider did answer (and bill)
+  raises a `ProviderRefused` subclass with `usage=`; the engine records those
+  counts on the failed call, so item 20's caps count it. Raise it with
+  `sent=False` only when nothing was sent (usage is then dropped).
+- `tests/test_hosted_anthropic.py` imports item 19's `StandIn`, `Lab`,
+  `certificate` and `WRAPPER` from `test_hosted_seats.py`; keep those names
+  stable. Its pass line prints from `tearDownModule` only when all six parts
+  passed, so the caps part (which skips until item 20's `hosted.CAPPED`
+  exists) keeps it from printing on a branch without item 20.
+- Board row 16's hosted parts use `FakeHosted` (a TLS stand-in that answers
+  only a request with the key in the protocol's own header) and
+  `dns_certificate`; the stand-in reports token counts because item 20 stops
+  a hosted task whose last call reported none.
+- `anthropic-version` is pinned in `anthropic_messages.VERSION` and the test
+  pins the literal; change both together, and only after reading Anthropic's
+  current documentation (say which pages and the date in DECISIONS).

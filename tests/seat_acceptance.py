@@ -1147,9 +1147,115 @@ async def remote_reach(rig, token):
     return reached, None if reached else f"token {allowed}, no token {anonymous}, plain HTTP {plain}"
 
 
+class FakeHosted(FakeOpenAI):
+    """The same two replies from a stand-in hosted provider for one DNS name over HTTPS, with a
+    made-up key: the keyed OpenAI-compatible protocol, or Anthropic's Messages API. It answers only
+    a request that carries the key in that protocol's own header and nowhere else, at the
+    profile's path. No real provider is called; the bench's network seam sends the checked
+    public address to this server on loopback and trusts this server's own certificate."""
+
+    def __init__(self, path, text, folder, anthropic=False):
+        super().__init__(path, text)
+        self.anthropic, self.keyed = anthropic, []
+        self.cert, self.key = dns_certificate(folder / "cert", "provider.test")
+        self.secret = "made-up-key-" + os.urandom(12).hex()
+
+    def write_files(self, folder):
+        """The operator's profile and private key file, outside the workspace."""
+        folder.mkdir(mode=0o700)
+        keys = folder / "hosted-keys.json"
+        fd = os.open(keys, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as stream:
+            stream.write(json.dumps({"standin": self.secret}))
+        profile = folder / "profile.json"
+        profile.write_text(json.dumps({
+            "label": "standin", "protocol": "anthropic" if self.anthropic else "openai", "model": "probe-model",
+            "endpoint": "https://provider.test/v1/" + ("messages" if self.anthropic else "chat/completions"),
+            "key_name": "standin", "caps": {"tokens_per_task": 100_000, "tokens_per_day": 1_000_000}}))
+        profile.chmod(0o644)
+        return profile, keys
+
+    def network(self):
+        from xenteck.hosted import Network
+
+        async def public(host):
+            return ["93.184.216.34"]
+        return Network(resolver=public, dial=lambda address, port: ("127.0.0.1", self.port), cafile=str(self.cert))
+
+    async def serve(self, reader, writer):
+        try:
+            head = await reader.readuntil(b"\r\n\r\n")
+            lines = head.decode("latin-1").split("\r\n")
+            headers = {name.strip().lower(): value.strip() for name, _, value in
+                       (line.partition(":") for line in lines[1:] if line)}
+            await reader.readexactly(int(headers.get("content-length", "0")))
+            self.requests.append(lines[0].encode())
+            if self.anthropic:
+                self.keyed.append(headers.get("x-api-key") == self.secret and "authorization" not in headers)
+            else:
+                self.keyed.append(headers.get("authorization") == "Bearer " + self.secret
+                                  and "x-api-key" not in headers)
+            body = json.dumps(self.reply() if self.keyed[-1] else {"error": "no key"}).encode()
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
+                         b"Connection: close\r\n\r\n" % len(body) + body)
+            await writer.drain()
+        finally:
+            writer.close()
+
+    def reply(self):
+        if not self.anthropic:
+            # A hosted seat counts the provider's own tokens for its caps, so the stand-in reports them.
+            return super().reply() | {"usage": {"prompt_tokens": 10, "completion_tokens": 5}}
+        if not self.requests[-1].startswith(b"POST /v1/messages "):
+            return {"type": "error", "error": {"type": "not_found_error", "message": "wrong path"}}
+        if len(self.requests) == 1:
+            content, stop = [{"type": "tool_use", "id": "toolu_1", "name": "xt_" + b"file.write".hex(),
+                              "input": {"path": self.path, "text": self.text}}], "tool_use"
+        else:
+            content, stop = [{"type": "text", "text": "wrote the file"}], "end_turn"
+        return {"id": "msg_probe", "type": "message", "role": "assistant", "model": "probe-model",
+                "content": content, "stop_reason": stop, "stop_sequence": None,
+                "usage": {"input_tokens": 10, "output_tokens": 5}}
+
+    async def __aenter__(self):
+        import ssl
+        context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        context.load_cert_chain(self.cert, self.key)
+        self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0, ssl=context)
+        self.port = self.server.sockets[0].getsockname()[1]
+        return self
+
+
+def dns_certificate(folder, name):
+    """A throwaway certificate for one DNS name, and its private key (mode 600)."""
+    from datetime import datetime, timedelta, timezone
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
+    now = datetime.now(timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(minutes=5))
+            .not_valid_after(now + timedelta(hours=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(key, hashes.SHA256()))
+    folder.mkdir(mode=0o700, parents=True)
+    (folder / "cert.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    fd = os.open(folder / "key.pem", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                       serialization.NoEncryption()))
+    return folder / "cert.pem", folder / "key.pem"
+
+
 async def row_16_model_independence(rig):
-    """The same task runs to completion through two different model wire protocols:
-    Ollama's and the OpenAI-compatible one most local servers speak."""
+    """The same task runs to completion through four model wire protocols: Ollama's and the
+    OpenAI-compatible one most local servers speak, both on loopback, and the two hosted ones,
+    reached over HTTPS with a key from the operator's key file: the keyed OpenAI-compatible
+    protocol and Anthropic's Messages API, each against a stand-in provider (no real provider)."""
     async def through(peer, name, **options):
         async with peer(f"{name}.txt", "model wrote this") as model:
             ledger, engine = build_runtime(rig.root / f"{name}.sqlite", rig.ws, "probe-model", model_port=model.port,
@@ -1160,12 +1266,39 @@ async def row_16_model_independence(rig):
         done = row["state"] == "COMPLETE" and await rig.text(f"{name}.txt") is not None
         return done, None if done else f"state {row['state']}"
 
+    async def hosted(name, anthropic):
+        """The same task on a hosted seat, as --hosted-profile, --hosted-keys and --hosted build it."""
+        try:
+            from xenteck import hosted as hosted_seat
+        except ImportError:
+            return False, "no hosted seats"
+        if anthropic and "anthropic" not in hosted_seat.PROTOCOLS:
+            return False, "no Anthropic adapter"
+        folder = rig.root / f"hosted-{name}"
+        folder.mkdir(mode=0o700)
+        async with FakeHosted(f"{name}.txt", "model wrote this", folder, anthropic) as model:
+            profile, keys = model.write_files(folder / "operator")
+            ledger, engine = build_runtime(rig.root / f"{name}.sqlite", rig.ws, None, seat_budget="open",
+                                           governance=rig.gate, hosted=True, hosted_profile=str(profile),
+                                           hosted_keys=str(keys), hosted_network=model.network(),
+                                           **rig.room_options)
+            task = ledger.create(f"write {name}.txt", profile=hosted_seat.PROFILE, max_turns=4,
+                                 scopes=("files:read", *open_seat_scopes(engine)), workspace=engine.workspace)
+            row = await engine.run(task)
+        keyed = len(model.keyed) == 2 and all(model.keyed)
+        done = row["state"] == "COMPLETE" and keyed and await rig.text(f"{name}.txt") is not None
+        return done, None if done else f"state {row['state']}" + ("" if keyed else ", key not in its header")
+
     try:
         openai = await through(FakeOpenAI, "openai", model_protocol="openai")
     except TypeError:
         openai = (False, "no OpenAI-compatible adapter")
     ollama = await through(FakeOllama, "m")
-    return outcome([("Ollama protocol", *ollama), ("OpenAI-compatible protocol", *openai)])
+    keyed = await hosted("hosted-openai", False)
+    anthropic = await hosted("hosted-anthropic", True)
+    return outcome([("Ollama protocol", *ollama), ("OpenAI-compatible protocol", *openai),
+                    ("keyed OpenAI-compatible protocol, hosted over HTTPS (stand-in)", *keyed),
+                    ("Anthropic protocol, hosted over HTTPS (stand-in)", *anthropic)])
 
 
 ROWS = [

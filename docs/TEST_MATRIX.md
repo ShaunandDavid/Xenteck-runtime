@@ -3143,3 +3143,23 @@ model and usage."
 | Scratch mutations, each reverted: no cap check before the call, no day count, a capped task always resumed, unreported counts accepted: each caught | Integration-tested (local) |
 | `raise-cap` while a hold is in effect or a worker runs the task (same admission check and worker lock as `approve` and `reseat`, not exercised by a hosted test) | Unverified |
 | The day count on the Postgres store; any real provider | Unverified |
+
+## Hosted seats, Anthropic protocol (2026-12-17, Opus 5.5 hourly run, 18:06Z; plan v9 item 21)
+
+`tests/test_hosted_anthropic.py` (6 tests). The CI test job runs it and pins its
+pass line, printed only when every test that proves a part passed in the same
+run: "Hosted seat, Anthropic protocol: the same task and tool calls passed
+against a stand-in; keys, refusals, caps and the hold behaved as in items 19
+and 20."
+
+| Check | Status |
+| --- | --- |
+| History to request: the brief as `system`, user and assistant turns as content blocks, the model's calls as `tool_use` with the runtime's own ids, each answered in order by a `tool_result` in the next user turn before any text, tools as name/description/input_schema; a history with no instructions, a second system message, a call with no result, a result with no call, or ending on the model's own turn refused before sending | Fixture-tested |
+| Reply to events: text, `tool_use` calls (an unknown tool named `unknown`), done with the provider's counts (cache writes and reads added to the prompt side; a count not reported stays unknown); thinking blocks skipped; duplicate fields, NaN, a wrong type or role, an unknown block or stop reason, calls that contradict the stop reason and non-object input refused; `max_tokens`, `model_context_window_exceeded`, `refusal` and `pause_turn` each refused by name with the counts kept | Fixture-tested |
+| The real CLI in its own process, item 19's task (a file write and a shell command) through a stand-in HTTPS provider speaking the Messages API: POST /v1/messages, Host, the key only in `x-api-key` (no Authorization header), `anthropic-version: 2026-10-21`, the brief as `system`, results answering calls by id; status shows the HOSTED seat with protocol `anthropic` and usage 320/42; the key in no ledger event, status, CLI output, process argument list or readable environment (all of /proc while the call was open), shell environment, Docker client log or file other than the key file | Integration-tested (local, as an ordinary user, umask 022, absolute PYTHONPATH, `PYTHONUNBUFFERED` unset, Python 3.13; hosted CI: not yet run when this was written) |
+| Refusals as in item 19, on this protocol: plain http, missing key, a profile without caps and missing `--hosted` at start; a private address (never dialled), a server with another name's certificate (no request), a redirect (not followed); a 401 named as the key refused; a reply cut at `max_tokens` named, its tool call not run, its counts recorded on the failed call; no key recorded | Integration-tested (local; hosted CI: not yet run when this was written) |
+| Caps as in item 20, on this protocol: stopped at its own token cap in the named state from the provider's counts, stayed stopped on resume, went on after the operator's raise; the day cap stopped a second task before it sent anything | Integration-tested once item 20 is on the branch (skipped, and the pass line not printed, before that) |
+| A hold while the stand-in held the call open closed it; a hold landing just before the request was written stopped it unsent; a run while held sent nothing | Integration-tested (local, real hold coordinator and signed commands; hosted CI: not yet run when this was written) |
+| Board row 16, light and solid: the same task through the keyed OpenAI-compatible protocol and the Anthropic protocol, each a stand-in HTTPS provider with a made-up key that answers only a request carrying the key in that protocol's own header | Integration-tested (local light board 16 of 16; solid board on a local test room) |
+| Scratch mutations, each reverted: key moved to an Authorization header, `max_tokens` treated as finished, the failed call's counts dropped, cache tokens not counted, results answering the newest call, the last hold check removed, calls under `end_turn` accepted, another `anthropic-version`: each caught | Integration-tested (local) |
+| Any real Anthropic model or key; the error body; older `anthropic-version` values | Unverified (by rule H8: no Opie calls a real provider) |

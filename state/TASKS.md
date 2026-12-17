@@ -3876,3 +3876,26 @@ no Docker inside the distro so Docker cases skip):
   (the adapter's own check never did).
 - CI: test job pins `tests/test_hosted_caps.py` (`Ran 4 tests`); console job
   step "Verify hosted caps in the record, the API and the console".
+
+## Hosted seats, Anthropic Messages protocol (2026-12-17, Opus 5.5 hourly run, 18:06Z; plan v9 item 21, D3)
+
+- Status: Integration-tested against stand-in HTTPS providers on loopback
+  with a made-up key (local; hosted CI: not yet run when this was written;
+  the room entry for this landing names the runs). Every real provider:
+  Unverified (H8: no Opie calls one).
+- What changed: `src/xenteck/anthropic_messages.py` (Anthropic's Messages
+  API: the brief as `system`, user and assistant turns as blocks, `tool_use`
+  calls answered by `tool_result` blocks, stop reasons, usage);
+  `HostedProvider` in `src/xenteck/hosted.py` now holds item 19's transport
+  for both protocols (shared, not copied); `HostedAnthropicProvider` sends
+  the key in `x-api-key` with `anthropic-version: 2026-10-21`; profiles may
+  say `"protocol": "anthropic"`. A reply the provider stopped short is never
+  used and is named; its token counts are still recorded on the failed call
+  (`ProviderRefused.usage`, one engine line). Row 16 of both boards gains the
+  keyed OpenAI-compatible and the Anthropic protocols against stand-ins.
+- Default unchanged: no profile and no flag seats only the loopback model
+  server; the OpenAI-compatible protocol's tests pass unchanged.
+- Not yet: `hosted check`, sample profiles with real hosts and the full
+  guide (item 22).
+- CI: the test job runs `tests/test_hosted_anthropic.py` and pins its pass
+  line (`Ran 6 tests`).

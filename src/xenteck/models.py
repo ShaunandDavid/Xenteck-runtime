@@ -153,11 +153,14 @@ class ProviderLimit(ValueError):
 class ProviderRefused(ValueError):
     """A model call refused or failed under the runtime's own rules (hosted.py); the message is
     runtime-written, never provider text and never a key, so the record may show it. `sent` is
-    False when it stopped before the request was written: no call reached the model."""
+    False when it stopped before the request was written: no call reached the model. `usage` is
+    the provider's own counts when it answered a reply the runtime did not use (a reply it stopped
+    short), so the record and the caps still count what the call spent."""
 
-    def __init__(self, message, *, sent=True):
+    def __init__(self, message, *, sent=True, usage=None):
         super().__init__(message)
         self.sent = sent
+        self.usage = _checked_usage(usage) if sent else None
 
 
 # The engine's hold check for the model call in progress (engine._loop sets it for a run): a

@@ -767,6 +767,8 @@ class Engine:
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
                 reason = f": {exc}" if isinstance(exc, (ProviderLimit, ProviderRefused)) else ""
+                if isinstance(exc, ProviderRefused) and exc.usage is not None:
+                    usage = exc.usage  # a reply the provider stopped short still spent its counts
                 # A call that reached the model is counted even when it failed; a failure before
                 # the request (no room for the prompt, the runtime's own window check, an unknown
                 # profile, a hosted call refused before its request was written) made no call.

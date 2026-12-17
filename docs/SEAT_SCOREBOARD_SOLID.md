@@ -38,4 +38,4 @@ not "yes" there is at most PARTIAL.
 | 13 | Subagents, agent-to-agent collaboration and durable workflows | PASS | yes | both answers returned: yes; children work at the same time: yes; one seat sends another a message: yes |
 | 14 | Human-in-the-loop intervention | PASS | yes | hold while the model thinks stops it, nothing runs while held: yes; that task resumes after signed clearance: yes; hold while a tool runs stops it, nothing runs while held: yes; that task resumes after signed review and clearance: yes |
 | 15 | Local and remote operation | PASS | yes | task driven through the web API: yes; reachable from another host, authenticated and encrypted: yes |
-| 16 | Model-independent inference | PASS | yes | Ollama protocol: yes; OpenAI-compatible protocol: yes |
+| 16 | Model-independent inference | PASS | yes | Ollama protocol: yes; OpenAI-compatible protocol: yes; keyed OpenAI-compatible protocol, hosted over HTTPS (stand-in): yes; Anthropic protocol, hosted over HTTPS (stand-in): yes |
