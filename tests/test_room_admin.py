@@ -24,7 +24,6 @@ import tempfile
 import unittest
 
 from xenteck import room_admin
-from xenteck import room_channel as room
 
 PASS = ("Room lifecycle: room check reached the test room by its pinned key and reported its account, Python, Git, "
         "workspace and free disk, and refused a wrong host key; room seed made the empty room workspace a checkout of "
