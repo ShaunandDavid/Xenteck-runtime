@@ -58,7 +58,8 @@ class ToolSpec:
 # workspace is listed here, and "deny" rules and input validation are untouched.
 OPEN_SEAT = "seat:open"
 # shell:run qualifies only because shell_tool.py runs every command with --network=none
-# and mounts nothing but the workspace; a networked shell must use a different scope.
+# and mounts nothing but the workspace; a networked shell must use a different scope (the light
+# room's gateway option, light_gateway.py, uses shell:gateway, which is not listed here).
 # shell:room-closed is the solid room's shell (solid_shell.py) on a room whose settings say its
 # network is closed and whose probe from the room confirmed it before use (room_channel.check):
 # its effects stay on that separate, disposable machine. A room making no such claim uses

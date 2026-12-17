@@ -3942,3 +3942,16 @@ no Docker inside the distro so Docker cases skip):
 - "Green" above means all five jobs succeeded. Item 18 (the light room's
   terminal through the gateway) is BRANCH ONLY and not in this table: it is
   not on this branch and lands only on Grandpa's word.
+
+## Light room gateway, NOT SHIPPED (2026-12-17, Opus 5.5 hourly run, 15:06Z; plan v8 item 18, branch only)
+
+- Status: on branch `opus/light-gateway` only, by Grandpa's word ("hold off on
+  internet for now or if its a pain in the butt job maybe wire it up just dont
+  ship"). Never land it without a new word from him.
+- Fixture-tested locally; the real-Docker pass line is judged by hosted CI's
+  sandbox job (not yet run when this was written; the room entry names the runs).
+- What: `--shell-gateway FILE` puts the light room's containers on an internal
+  Docker network whose only reachable service is the existing allow-list
+  gateway; proxy URL through an env file; scope `shell:gateway` (asks); a probe
+  refuses a network that reaches any other TCP port of this machine. No setting:
+  `--network=none` as before.

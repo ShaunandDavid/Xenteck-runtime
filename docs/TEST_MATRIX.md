@@ -3178,3 +3178,22 @@ printed no key; with a wrong key it said so plainly."
 | The Anthropic protocol (item 21's stand-in): the check printed the answer and the reported usage with the key sent only in `x-api-key`; a 401 was said plainly without the provider's text | Integration-tested (local; hosted CI: push 50135379034 and pull_request 50135390672 on dbeece1, both all five jobs green) |
 | `xenteck hosted check --help` reaches the command through the CLI | Fixture-tested |
 | The check against any real provider; the sample profiles | Unverified (Grandpa's own check, H8) |
+
+## Light room gateway, NOT SHIPPED (2026-12-17, Opus 5.5 hourly run, 15:06Z; plan v8 item 18, branch only)
+
+Built on `opus/light-gateway`, never landed (Grandpa's word). `src/xenteck/light_gateway.py`,
+`src/xenteck/shell_tool.py` (`gateway=`), `src/xenteck/cli.py` (`--shell-gateway`),
+`src/xenteck/seat_brief.py`, `tests/test_light_gateway.py` (9). The CI sandbox job runs it
+against real Docker and pins its pass line: "Light room gateway: a listed host passed through
+the gateway and is in the ledger; an unlisted host, an IP literal, a private address and a
+direct connection that skips the proxy all failed; with no setting the container had no network
+at all; a hold closed the tunnel."
+
+| Check | Status |
+| --- | --- |
+| Settings file private and outside the workspace; network name not none, host or bridge; only an internal bridge network with one IPv4 address; this machine's reachable TCP listeners read from /proc/net/tcp and tcp6 | Fixture-tested |
+| No setting: the container's command line keeps `--network=none` and no env file; shell and job descriptions and argv identical to aaefe26's (checked once by script against the old module); the light board still 16 of 16 | Fixture-tested, and the light scoreboard locally (as an ordinary user) |
+| With the gateway: the container joins the named network and reads the proxy URL from an env file; scope `shell:gateway`, not workspace-internal; the brief names the hosts; `deps.install` stays off the network; the CLI refuses the option without `--shell-image`, with `--seat-room`, or with the file inside the workspace | Fixture-tested |
+| Real Docker, internal network, firewall rule: listed host through the gateway and in the ledger; unlisted, IP literal and private address refused (403) and recorded; a direct connection and a DNS lookup from the container fail; a hold closed the tunnel a background job held open, the key stopped working, no container left; with no setting the container saw only `lo` | Integration-tested (hosted CI sandbox job: not yet run when this was written; the room entry names the runs) |
+| A fresh internal network without the firewall rule and a service listening on every address: the probe names its port and the shell refuses | Integration-tested (same, hosted CI sandbox job) |
+| Docker Desktop, rootless Docker, a real laptop | Unverified |
