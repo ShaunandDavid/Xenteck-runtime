@@ -48,7 +48,7 @@ from string import Template
 import zlib
 
 from .gateway import NO_PROXY, GatewaySettings
-from .shell_tool import MAX_COMMAND, MAX_SECONDS, owner as _process_owner
+from .shell_tool import MAX_COMMAND, MAX_SECONDS, PACKAGES as SEAT_PACKAGES, owner as _process_owner
 from .ssh_rehearsal import SSH, pinned_options
 
 PROTOCOL = 1
@@ -346,12 +346,14 @@ class RoomChannel:
         self._facts = facts | {"same_machine": same, "network": self.settings.network}
         return self._facts
 
-    async def start(self, command, seconds, *, interactive=False, job=None, proxy=None):
+    async def start(self, command, seconds, *, interactive=False, job=None, proxy=None, packages=False):
         """Start one Bash command as a job on the room and return its id once it runs. A caller
         that must know the id before the call is sent (to stop it if the call is cut short)
         passes its own from new_job_id(). proxy is the job's gateway URL (gateway.Gateway.proxy),
         sent on standard input, never on a command line; the job gets it as https_proxy and
-        http_proxy, with the room's own loopback left out."""
+        http_proxy, with the room's own loopback left out. packages: the job finds the Python
+        packages deps.install put in the workspace (PYTHONPATH=<workspace>/PACKAGES), as the light
+        room's container does when the operator offers deps.install."""
         if not isinstance(command, str) or not command.strip() or "\0" in command:
             raise ValueError("give one non-empty Bash command without NUL characters")
         data = command.encode("utf-8")
@@ -368,9 +370,11 @@ class RoomChannel:
             if not isinstance(proxy, str) or not _PROXY.fullmatch(proxy) or len(proxy) > PROXY_BYTES:
                 raise ValueError("a job's proxy comes from the room's gateway")
             extra = proxy.encode("ascii")
+        if type(packages) is not bool:
+            raise ValueError("packages is true or false")
         await self.check()
         await self._call("start", job, seconds, self.settings.workspace, self.owner, int(bool(interactive)),
-                         len(data), len(extra), payload=data + extra)
+                         len(data), len(extra), *(["1"] if packages else []), payload=data + extra)
         return job
 
     async def output(self, job, offset, *, wait=0, limit=READ_BYTES):
@@ -547,6 +551,7 @@ FILES = $FILES
 FILES_PLAIN = $FILES_PLAIN
 MAX_SECONDS = $MAX_SECONDS
 PATH = "$PATH"
+PACKAGES = "$PACKAGES"
 JOB = re.compile(r"[0-9a-f]{24}")
 OWNER = re.compile(r"[A-Za-z0-9:._-]{1,160}")
 PROXY = re.compile($PROXY_RE)
@@ -818,7 +823,7 @@ class Spool:
             os.close(self.fd)
 
 
-def supervise(d, command, seconds, interactive, workdir, ready, proxy=None):
+def supervise(d, command, seconds, interactive, workdir, ready, proxy=None, packages=None):
     null = os.open("/dev/null", os.O_RDWR)
     for fd in (0, 1, 2):
         os.dup2(null, fd)
@@ -851,6 +856,8 @@ def supervise(d, command, seconds, interactive, workdir, ready, proxy=None):
         for name in ("https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"):
             env[name] = proxy
         env["no_proxy"] = env["NO_PROXY"] = NO_PROXY
+    if packages:
+        env["PYTHONPATH"] = packages
     child = os.fork()
     if child == 0:
         try:
@@ -969,9 +976,9 @@ def op_hello():
            "python": sys.version.split()[0], "calls": CALLS})
 
 
-def op_start(job, seconds, workspace, owner, interactive, size, proxy_size="0"):
+def op_start(job, seconds, workspace, owner, interactive, size, proxy_size="0", packages="0"):
     seconds, interactive, size = number(seconds, 1, MAX_SECONDS), number(interactive, 0, 1), number(size, 1, 1 << 20)
-    proxy_size = number(proxy_size, 0, PROXY_BYTES)
+    proxy_size, packages = number(proxy_size, 0, PROXY_BYTES), number(packages, 0, 1)
     if not OWNER.fullmatch(owner):
         fail("invalid room request")
     command = read_exact(size).decode("utf-8")
@@ -991,7 +998,8 @@ def op_start(job, seconds, workspace, owner, interactive, size, proxy_size="0"):
         if os.fork():
             os._exit(0)
         try:
-            supervise(d, command, seconds, bool(interactive), workdir, ready_w, proxy)
+            supervise(d, command, seconds, bool(interactive), workdir, ready_w, proxy,
+                      os.path.join(home(), workspace, PACKAGES) if packages else None)
         finally:
             os._exit(0)
     os.close(ready_w)
@@ -1331,7 +1339,7 @@ except Exception as exc:
     fail("the room helper failed: %s" % type(exc).__name__)
 ''')
 
-HELPER = _HELPER.substitute(PROTOCOL=PROTOCOL, BASE=BASE, SEGMENT=SEGMENT_BYTES, SPOOL=SPOOL_BYTES,
+HELPER = _HELPER.substitute(PACKAGES=SEAT_PACKAGES, PROTOCOL=PROTOCOL, BASE=BASE, SEGMENT=SEGMENT_BYTES, SPOOL=SPOOL_BYTES,
                             PROXY_RE=repr(_PROXY.pattern), PROXY_BYTES=PROXY_BYTES, NO_PROXY=repr(NO_PROXY),
                             READ=READ_BYTES, PUT=PUT_BYTES, INPUT=INPUT_BYTES, MAX_SECONDS=MAX_SECONDS,
                             PATH=ROOM_PATH, FILES=FILES_BYTES, FILES_PLAIN=FILES_PLAIN_BYTES)
