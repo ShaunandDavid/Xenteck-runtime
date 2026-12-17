@@ -3,7 +3,7 @@ import http from 'node:http';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
-import { digest, formatTable, readTable, tableId } from './preview-table.mjs';
+import { digest, formatTable, readTable, settle, settleRequest, tableId } from './preview-table.mjs';
 import { reviewLink, selectLink } from './preview-link.mjs';
 import { readArtifact, selectArtifact } from './preview-artifact.mjs';
 import { reviewFields, selectFields } from './preview-fields.mjs';
@@ -111,7 +111,8 @@ export async function inspectPreview(raw, {
   const capture = screenshot === undefined ? null : await selectCapture(screenshot,workspace,width,height);
   let png;
   let inspected;
-  let documentHash, navigations = 0, tableEscape = false;
+  let documentHash, navigations = 0, tableEscape = false, settled = false;
+  const settleHref = table ? settleRequest(target.origin) : null;
   const browser = await chromium.launch({
     headless: true, timeout,
     // Defense in depth, not a host-level network boundary. The actual allowed
@@ -140,8 +141,13 @@ export async function inspectPreview(raw, {
       return ws.close();
     });
     await context.route('**/*', async route => {
-      attempted += 1;
       const request = route.request();
+      if (settleHref && request.url() === settleHref && request.method() === 'GET' && !request.isNavigationRequest()) {
+        settled = true;  // The tool's own settle request: answered here, never relayed or counted.
+        await route.fulfill({status: 204, contentType: 'text/plain', body: ''}).catch(() => {});
+        return;
+      }
+      attempted += 1;
       const url = new URL(request.url());
       const tableBlocked = table && (
         request.isNavigationRequest() ? Boolean(documentHash) || request.frame() !== page.mainFrame() :
@@ -213,6 +219,7 @@ export async function inspectPreview(raw, {
     }
     if (table) {
       const rows = await readTable(page, table, remaining());
+      if (!await settle(context, page, settleHref) || !settled) throw new Error('The table page did not settle.');
       if (!documentHash || navigations !== 1 || tableEscape || blocked || failures || errors.length ||
           page.url() !== target.href || controller.signal.aborted) throw new Error('Unexpected browser activity.');
       inspected = formatTable(rows, {origin: target.origin, path: target.pathname, tableId: table,
