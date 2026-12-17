@@ -2055,3 +2055,29 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   scope, so "closed" appears only when the settings said so; the probe runs
   later, at the first call). When A4 part 2 gives files a room version, update
   its last sentence if no tool refuses any more. Never reuse `LIGHT_ROOM`.
+
+## The solid files (2026-12-17, Opus 5.5 hourly run, 00:06Z)
+
+- The room runs the light room's OWN file code: `solid_files.bundle()` reads
+  `workspace.py`, `seat_find.py` and the seven standard-library modules they
+  import from the installed package and sends them, zlib'd, with every call to
+  the room helper's `files` operation, which loads them from memory (a
+  meta-path finder over the dict) under `python3 -I -S`, builds `Workspace` on
+  the room's workspace folder and runs the named tool's own handler. If you add
+  a light file tool, put its name in `solid_files.TOOLS` (a test fails if the
+  two sets differ); if a file module gains an import, it must be standard
+  library or another module in `MODULES` (a test checks).
+- A tool's refusal comes back as {"raised": class, "message"}; the bench maps
+  built-in classes back (`RAISED`), anything else is `RoomError`. The helper's
+  own refusals (`fail`, exit 3) all happen before the tool runs, so for the
+  writes only an unanswered call is outcome-unknown (`RoomUnconfirmed`).
+- A5: `seat_acceptance.Rig(root, seat_room=settings_path)` builds the solid
+  seat; `tests/test_solid_files.test_room_settings(dir, workspace)` writes the
+  operator's settings file from the test room's environment. A nested
+  workspace ("x/work") works; the wall uses one so `../outside` exists.
+- The test room's network is closed, so the open seat's `shell.run` runs
+  unasked there; tests that need asking must use a room settings file without
+  `"network": "closed"`.
+- The red push run on claude/runtime-build for 43346a9 (49931835489) failed in
+  `test_auto_recover_real` (not this work); see the room entry
+  opie_room_20261217_0011z_red_run_on_43346a9_auto_recover.

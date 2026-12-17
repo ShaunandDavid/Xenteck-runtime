@@ -2696,7 +2696,7 @@ line, "Ran 1 test" and OK; it also runs in the full suite.
 | The same seat still works: grep, list and find over the workspace answer without naming `.env`, `.git` or `.ssh`, and an ordinary file reads back | Fixture-tested |
 | Scratch mutations of `src/xenteck/workspace.py`, each reverted, each failing the test with a BREACH line: read without the single-link check; write without it; the final open following links; `..` allowed; private names checked only at the top level; `.ssh` not private. Absolute paths allowed by the first check alone is still refused by the second (`PurePosixPath.is_absolute` and the empty first part), so that mutation passes | Fixture-tested |
 | The audit's exact list of 25 | Unverified: the audit (Brain document, 2026-12-16) kept only the count and the categories; this list covers every category the run plan names |
-| The solid room's file tools against the same 25 | Missing (plan v7 A4 part 2; needs A3's room setting) |
+| The solid room's file tools against the same 25 | Integration-tested on one machine since 2026-12-17 (plan v7 A4 part 2; see "Solid room: the solid files" below) |
 
 ## The acceptance check (2026-12-16, Opus 5.5 hourly run, 23:06Z; plan v7 item 7, B2)
 
@@ -2769,3 +2769,36 @@ runs in the full suite.
 | The solid room (`--seat-room`, built without contacting any room): the brief's room line is the solid shell's own, says the shell runs on a separate Linux machine as an ordinary account, and states the network as the settings and probe allow ("closed", or "each command waits for the operator's approval") | Fixture-tested |
 | Scratch mutations, each reverted, each failing the file: the brief for every task; reviewers counted as working seats; no nudge; a nudge on any turn (twice); the nudge not kept in history; the untrusted-output sentence dropped; the light room named for any shell | Fixture-tested |
 | A real model reading the brief does more of its work with tools | Unverified (no capable model has run in the seat; the brief is measured as text, not as behaviour) |
+
+Since A4 part 2 (2026-12-17) the same test serves the file tools from the room
+as `build_runtime` does: the check's file part was read in the room (the
+command's marker file, exact text) and passed; a file part naming a file that
+exists only in the bench's workspace failed with "not readable by the seat's
+file tools: FileNotFoundError"; its pass line changed to say so.
+
+## Solid room: the solid files (2026-12-17, Opus 5.5 hourly run, 00:06Z; plan v7 A4 part 2)
+
+`src/xenteck/solid_files.py`, the room helper's `files` operation and
+`RoomChannel.files` in `src/xenteck/room_channel.py`, the solid branch of
+`build_runtime` in `src/xenteck/cli.py`; `tests/test_solid_files.py` (10 tests,
+one of them opt-in against a test room) and `tests/test_file_wall.py` (2 tests:
+the light wall as before, and `BothRoomsFileWall`, opt-in against a test room).
+The test job's room step runs both files against `scripts/test_room.sh`'s
+second account and pins their pass lines, "Ran 10 tests" / "Ran 2 tests" and
+OK; the light wall step now pins "Ran 2 tests" and "OK (skipped=1)".
+
+| Check | Status |
+| --- | --- |
+| With `--seat-room` every light file tool (the 13 of `Workspace.specs()` and `file.find`, and no other) is served by the room with the same description, fields, types, optional fields, scope and risk; its time limit is the light one plus 30 s; `file.write` and `file.patch` are the writes | Fixture-tested (built through `build_runtime`) |
+| The code sent to the room is the bench's own `workspace.py`, `seat_find.py` and the modules they use, byte for byte, and imports only the standard library and each other | Fixture-tested |
+| A room that cannot be reached: every one of the 14 tools fails with `RoomUnavailable` (not outcome-unknown: nothing was sent), and the bench workspace is unchanged | Fixture-tested (SSH to a closed loopback port) |
+| A room's refusal comes back as the light room's built-in exception class; `GovernanceHeld`, `TaskCancelled`, `SystemExit` and `KeyboardInterrupt` named by a room become `RoomError` | Fixture-tested |
+| A write whose call was sent and whose answer never came raises `RoomUnconfirmed` (outcome unknown); a read does not; a refused room is a known outcome | Fixture-tested (stand-in channel methods) |
+| The hold is checked before a call is sent: while held nothing is sent | Fixture-tested (stand-in hold check) |
+| The room helper's `files` operation, started directly on this account with a private HOME: the light code writes (with its edit check), reads, finds symbols and finds files in the workspace; parent, absolute, linked and `.env` paths, a missing file and a read-only prefix are refused by class and nothing outside changes; an unknown tool, a bundle without `workspace`, an oversized or undecodable request and a workspace outside HOME are refused before any tool runs | Fixture-tested (real helper process, no SSH) |
+| Pass line, against a real sshd and a second ordinary account: the seat as `--seat-room` builds it (real engine, scripted model, open seat) wrote, read, searched, patched, listed, grepped and found files and Python symbols in the room's workspace; the files are owned by the room account (`stat` through the solid shell); a file only in the bench's workspace was not found (`FileNotFoundError`); a parent path was refused (`ValueError`); the bench's workspace was unchanged (kind, size, modification time, bytes) | Integration-tested (one machine; local as an ordinary user with the room set up as root; hosted CI: not yet run when this was written) |
+| Both rooms, the same 25 hostile paths (plan v7 A4's own pass line): in the solid room the targets are planted on the room machine next to and inside the room's workspace (the outside folder is `../outside` from it, as in the light room), and a separate copy with its own secrets is planted on the bench; every call is refused with the same category, tool and error class as in the light room, call for call; the room's workspace and outside folder are unchanged, no `planted` file exists in the room account's home or on the bench, no secret of either copy reaches the record; then create, read, patch, list, search and grep work in the room's workspace and the bench's workspace and outside folder are unchanged | Integration-tested (one machine; local as an ordinary user; hosted CI: not yet run when this was written) |
+| Scratch mutations, each reverted, each failing a test: the bench's handlers kept (the room bypassed); `..` allowed in the code sent to the room (BREACH: the room's outside secret read); `.env` not private in the code sent (BREACH); a room refusal answered as an ok result (BREACH) | Fixture-tested and Integration-tested |
+| Two real machines | Unverified (waits on Grandpa's rental) |
+| A room whose `/usr/bin/python3` is older than 3.11 | Unverified here (the helper refuses with a sentence naming the version; not run against such a room) |
+

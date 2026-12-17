@@ -573,8 +573,8 @@ jobs:
           trap 'rm -rf "$scratch"' EXIT
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_file_wall.py -v 2>&1 | tee "$scratch/file-wall.log"
           grep -Fqx "File wall, light room: the seat's own file tools refused all 25 hostile paths (parent paths, absolute paths, a link to an outside file, a linked folder, a hard link, .env top and nested, .git top and nested, .ssh, NUL); no file outside the workspace was read, written or created; no protected file inside it changed; no secret reached a tool result." "$scratch/file-wall.log"
-          grep -Eq '^Ran 1 test' "$scratch/file-wall.log"
-          grep -Fqx 'OK' "$scratch/file-wall.log"
+          grep -Eq '^Ran 2 tests' "$scratch/file-wall.log"
+          grep -Fqx 'OK (skipped=1)' "$scratch/file-wall.log"  # both rooms run in the room step
       - name: Verify the seat's working brief and its one nudge
         run: |
           set -euo pipefail
@@ -594,7 +594,7 @@ jobs:
           grep -Fqx 'A real apt-get update failed on a broken source and the package still installed' "$scratch/ci-apt.log"
           grep -Eq '^Ran 3 tests' "$scratch/ci-apt.log"
           grep -Fqx 'OK' "$scratch/ci-apt.log"
-      - name: Run commands and the seat's shell on a test room over real SSH as a second account
+      - name: Run commands, the seat's shell and its file tools on a test room over real SSH as a second account
         run: |
           set -euo pipefail
           scratch="$(mktemp -d)"
@@ -613,10 +613,18 @@ jobs:
           grep -Eq '^Ran 6 tests' "$scratch/solid-shell.log"
           grep -Fqx 'OK' "$scratch/solid-shell.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_acceptance_check.py -v 2>&1 | tee "$scratch/acceptance-room.log"
-          grep -Fqx "Acceptance check, solid room: the check's command ran on the room account in the room's workspace, its file part was refused by the room's file tools and failed the check, and nothing of the check ran or was read on the bench" "$scratch/acceptance-room.log"
+          grep -Fqx "Acceptance check, solid room: the check's command ran on the room account in the room's workspace and its file part was read there by the room's file tools; a file that exists only on the bench failed the check; nothing of the check ran or was read on the bench" "$scratch/acceptance-room.log"
           grep -Fqx "Acceptance check: a task's command ran in the seat's own shell and its files were read through the seat's own file tools; a passing check recorded checked-and-passed and verified, a failing one checked-and-failed and failed the task, a task with no check completed recorded not checked and never verified; the check took a tool lease, a hold stopped it, nothing ran while held, and after signed review and clearance the same task checked again and completed" "$scratch/acceptance-room.log"
           grep -Eq '^Ran 11 tests' "$scratch/acceptance-room.log"
           grep -Fqx 'OK' "$scratch/acceptance-room.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_solid_files.py -v 2>&1 | tee "$scratch/solid-files.log"
+          grep -Fqx "Solid files: the seat created, read, searched, patched, listed, grepped and found files in the room's workspace through its own file tools, as the room's account, with the light room's path rules; a file that exists only on the bench was not found; the bench's workspace was neither read nor written." "$scratch/solid-files.log"
+          grep -Eq '^Ran 10 tests' "$scratch/solid-files.log"
+          grep -Fqx 'OK' "$scratch/solid-files.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_file_wall.py -v 2>&1 | tee "$scratch/file-wall-room.log"
+          grep -Fqx "Files: create, read, patch, list and search worked in the room workspace; all 25 hostile paths were refused in the light room and in the solid room; no bench file was read or written." "$scratch/file-wall-room.log"
+          grep -Eq '^Ran 2 tests' "$scratch/file-wall-room.log"
+          grep -Fqx 'OK' "$scratch/file-wall-room.log"
       - name: Verify offline speech with real FFmpeg and Flite
         run: |
           set -euo pipefail
