@@ -3736,8 +3736,10 @@ no Docker inside the distro so Docker cases skip):
   Fixes the console job's miss in pull_request run 49991393588 ("Missing
   expected rejection": a page's request counted too late). Reproduced locally
   before the change (4 of 40 accepted), 0 of 40 after.
-- Integration-tested locally (as labelled in TEST_MATRIX "Load-dependent
-  tests"); hosted CI: not yet run when this was written.
+- Integration-tested locally and in hosted CI (as labelled in TEST_MATRIX
+  "Load-dependent tests"): landed as 707be15 after push 50005132543 and
+  pull_request 50005138450 were all five jobs green; the console job printed
+  the settle-request pass line.
 - Changed on purpose (DECISIONS "Load-dependent tests"): a page whose own CSP
   is `connect-src 'none'` is refused in table mode.
 - Unverified: requests from a page's own workers are not ordered by the settle
