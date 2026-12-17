@@ -99,11 +99,13 @@ class SolidShellWiring(unittest.TestCase):
         self.assertEqual(light.broker.specs[NAME].scope, "shell:run")
 
     def test_every_tool_without_a_room_version_refuses_and_leaves_the_bench_alone(self):
-        _, engine = self.runtime(git_executable=shutil.which("git"), web_fetch=False)
+        _, engine = self.runtime(git_executable=shutil.which("git"), web_fetch=False,
+                                 checkpoint_dir=str(self.root / "checkpoints"))
         refused = [spec for name, spec in engine.broker.specs.items()
                    if spec.description.startswith("Not available in the solid room yet")]
         names = {spec.name for spec in refused}
-        self.assertTrue({"skill.load"} <= names, names)
+        self.assertTrue({"checkpoint.save", "checkpoint.restore"} <= names, names)
+        self.assertEqual(names & {"skill.list", "skill.load"}, set(), "the skill tools have room versions (A9)")
         self.assertEqual(names & ROOM_FILE_TOOLS, set(), "the file tools have room versions (A4)")
         self.assertEqual(names & ROOM_GIT_TOOLS, set(), "the Git tools have room versions (A6)")
         self.assertTrue({"git.history", "git.commit"} <= set(engine.broker.specs))
