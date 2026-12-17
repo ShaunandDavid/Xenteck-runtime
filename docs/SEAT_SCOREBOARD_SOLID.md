@@ -17,7 +17,7 @@ the coordinator's own store after the probe: every task took a worker lease and 
 tool call a tool lease, each was settled, and no hold is left in effect. A row that is
 not "yes" there is at most PARTIAL.
 
-**11 of 16 rows pass.**
+**12 of 16 rows pass.**
 
 | # | Capability | Result | Hold enrolled | What held and what did not |
 | --- | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ not "yes" there is at most PARTIAL.
 | 7 | Multi-file patches, testing, building and debugging | PASS | yes | saw the failure: yes; two-file patch in one turn: yes; tests pass afterwards: yes; acceptance check passed: yes (the operator's check ran the tests in the seat's shell) |
 | 8 | Authorized dependency installation | PARTIAL | yes | deps.install has no room version yet (plan v7 A6); allow-listed install by the seat, usable in its shell: no; a package not on the list is refused: no |
 | 9 | Git, GitHub and isolated worktrees | PARTIAL | yes | Git and the forge have no room version yet (plan v7 A6); read history: no; own branch in an isolated worktree, with a commit: no (NoSolidRoomVersionYet); the operator's checkout is unchanged: yes; pull request for that branch on the local stand-in: no (NoSolidRoomVersionYet) |
-| 10 | Internet research and controlled browser operation | PARTIAL | yes | the browser has no room version yet (plan v7 A8); web search by the seat: yes; controlled browser: no (NoSolidRoomVersionYet) |
+| 10 | Internet research and controlled browser operation | PASS | yes | web search by the seat: yes (the operator's loopback search service, query approved); controlled browser: yes (headless Chromium ran the page's script on the room, as the room's account; the runtime fetched only the page's own origin, refused its request to another origin and listed every request; page approved; 2 approvals in all) |
 | 11 | MCP, extensible tools, skills and connectors | PARTIAL | yes | MCP peers and skills have no room version yet (plan v7 A9); MCP peer tool: no (NoSolidRoomVersionYet); skills: an operator-installed skill listed and loaded: no (NoSolidRoomVersionYet) |
 | 12 | Persistent memory and context management | PASS | yes | note saved by one task and recalled by the next: yes |
 | 13 | Subagents, agent-to-agent collaboration and durable workflows | PASS | yes | both answers returned: yes; children work at the same time: yes; one seat sends another a message: yes |
