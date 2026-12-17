@@ -640,6 +640,16 @@ jobs:
           fi
           sudo bash scripts/test_room.sh up "$scratch/room" "$(id -un)"
           . "$scratch/room/room.env"
+          # Solid row 2 asks the room account itself for python3, node, bash and pwsh (plan v8 item 17).
+          # Give the room any it lacks from the archive the runner already uses; one still missing is
+          # named by the row (PARTIAL) and fails the board below, never passes it.
+          room_has() { sudo -u "$XENTECK_TEST_ROOM_USER" env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin sh -c 'command -v "$1"' sh "$1"; }
+          for wanted in node:nodejs pwsh:powershell; do
+            if ! room_has "${wanted%%:*}" >/dev/null; then
+              bash scripts/ci_apt_install.sh -y --no-install-recommends "${wanted#*:}" || echo "::warning::could not install ${wanted#*:} for the room account"
+            fi
+          done
+          for program in python3 node bash pwsh; do echo "room account: $program -> $(room_has "$program" || echo 'not on its PATH')"; done
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_room_channel.py -v 2>&1 | tee "$scratch/room-channel.log"
           grep -Fqx 'Room channel ran a command on the room account, streamed its output, returned its exit status, stopped a running job and every child of it, and refused a wrong host key, a wrong client key and an unpinned host.' "$scratch/room-channel.log"
           grep -Eq '^Ran 18 tests' "$scratch/room-channel.log"
@@ -680,6 +690,10 @@ jobs:
           grep -Fqx "Solid seat scoreboard: every row ran against the test room with the hold enrolled; every row whose tools have no room version yet is PARTIAL with its reason; the committed SEAT_SCOREBOARD_SOLID.md matches this run" "$scratch/solid-board.log"
           grep -Eq '^Ran 1 test' "$scratch/solid-board.log"
           grep -Fqx 'OK' "$scratch/solid-board.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_seat_acceptance.py -k SolidRowTwo -v 2>&1 | tee "$scratch/solid-row2.log"
+          grep -Fqx "Solid row 2: the room account itself answered for python, node, bash and PowerShell; with one of them taken off its PATH the row is PARTIAL and names it." "$scratch/solid-row2.log"
+          grep -Eq '^Ran 1 test' "$scratch/solid-row2.log"
+          grep -Fqx 'OK' "$scratch/solid-row2.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_gateway.py -v 2>&1 | tee "$scratch/gateway.log"
           grep -Fqx "Allow-list gateway: a real proxy on the bench let an allowed domain through and refused an unlisted domain, an IP literal and a host with a private address, each recorded in the task's ledger; a request without the task's key and a request that is not CONNECT were refused and recorded." "$scratch/gateway.log"
           grep -Fqx "Allow-list gateway, solid room: the seat's program on the room account reached an allowed domain only through the bench's gateway with its task's key, an unlisted domain was refused, both requests are in the task's ledger, a direct connection from the room was dropped by its firewall, and the task's key stopped working when its run ended." "$scratch/gateway.log"

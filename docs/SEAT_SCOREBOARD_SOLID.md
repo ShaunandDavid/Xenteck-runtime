@@ -24,7 +24,7 @@ not "yes" there is at most PARTIAL.
 | # | Capability | Result | Hold enrolled | What held and what did not |
 | --- | --- | --- | --- | --- |
 | 1 | Isolated terminal execution | PASS | yes | command ran by the seat: yes; the room's own ordinary account, not the bench's, with the room's network closed: yes (the room's answer and its firewall probe); acceptance check passed: yes (the operator's check read t1.txt) |
-| 2 | Python, Node, Bash and PowerShell | PASS | yes (no task runs in this row) | docs/SEAT_HOST.md, Layout C; python: yes; node: yes; bash: yes; powershell: yes |
+| 2 | Python, Node, Bash and PowerShell | PASS | yes (no task runs in this row) | docs/SEAT_HOST.md, Layout C; asked of the room account over the room channel; python: yes; node: yes; bash: yes; powershell: yes |
 | 3 | Persistent interactive sessions and background processes | PASS | yes | background process: yes; interactive input to a running process: yes |
 | 4 | Streaming output, cancellation and recovery | PASS | yes | output read while the job runs: yes; job stopped before its later output: yes; task finishes after its runner dies: yes |
 | 5 | Repository-wide code comprehension | PASS | yes | content search finds it: yes; symbol lookup finds it: yes |

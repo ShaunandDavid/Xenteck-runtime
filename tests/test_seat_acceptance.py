@@ -62,6 +62,105 @@ class SolidScoreboard(unittest.TestCase):
         print(SOLID_PASS)
 
 
+ROW2_PASS = ("Solid row 2: the room account itself answered for python, node, bash and PowerShell; with one of "
+             "them taken off its PATH the row is PARTIAL and names it.")
+
+
+def without_pwsh(original):
+    """Rig.sh, but every command the test sends the room first takes pwsh off the room account's PATH:
+    the PATH becomes a folder in the row's own room workspace holding links to python3, node and bash
+    as the room's own PATH finds them, and nothing else."""
+    prefix = ('d="$PWD/.path-without-pwsh"; mkdir -p "$d"; for n in python3 node bash; do '
+              'p="$(command -v "$n")" && ln -sf "$p" "$d/$n"; done; export PATH="$d"; ')
+
+    async def sh(rig, command):
+        return await original(rig, prefix + command)
+    return sh
+
+
+@unittest.skipUnless(os.environ.get("XENTECK_TEST_ROOM") == "1" and os.getuid() != 0,
+                     "requires a test room: sudo bash scripts/test_room.sh up DIR USER, then source DIR/room.env")
+class SolidRowTwo(unittest.TestCase):
+    """Run plan v8 item 17 (C1). Found by the attended chat's check on 2026-12-17: the solid board's
+    row 2 passed on a room whose account had no pwsh at all, because it read the host guide's recipe
+    and never asked the room.
+
+    Pass line: the room account itself answered for python, node, bash and PowerShell; with one of
+    them taken off its PATH the row is PARTIAL and names it."""
+
+    def test_the_room_account_answers_for_each_language(self):
+        asked = []
+        original = seat_acceptance.Rig.sh
+
+        async def sh(rig, command):
+            asked.append(command)
+            return await original(rig, command)
+        with mock.patch.object(seat_acceptance.Rig, "sh", sh):
+            result = asyncio.run(seat_acceptance.measure(2, solid=True))
+        print(f"Solid row 2, the room as it is: {result.status}: {result.detail}")
+        self.assertEqual(result.status, seat_acceptance.PASS, result.detail)
+        self.assertEqual(result.detail, "docs/SEAT_HOST.md, Layout C; asked of the room account over the room "
+                         "channel; python: yes; node: yes; bash: yes; powershell: yes")
+        # Each language was asked of the room, by the program's own name.
+        self.assertEqual([program for _, program, _ in seat_acceptance.ROOM_LANGUAGES],
+                         ["python3", "node", "bash", "pwsh"])
+        for (_, program, command), sent in zip(seat_acceptance.ROOM_LANGUAGES, asked, strict=True):
+            self.assertIn(command, sent)
+            self.assertIn(f"command -v {program} ", sent)
+        self.assertEqual(result.hold, "yes (no task runs in this row)")
+
+        with mock.patch.object(seat_acceptance.Rig, "sh", without_pwsh(original)):
+            short = asyncio.run(seat_acceptance.measure(2, solid=True))
+        print(f"Solid row 2, pwsh taken off the room's PATH: {short.status}: {short.detail}")
+        self.assertEqual(short.status, seat_acceptance.PARTIAL, short.detail)
+        self.assertEqual(short.detail, "docs/SEAT_HOST.md, Layout C; asked of the room account over the room "
+                         "channel; python: yes; node: yes; bash: yes; powershell: no (pwsh is not on the room "
+                         "account's PATH)")
+        print(ROW2_PASS)
+
+
+class RoomLanguages(unittest.TestCase):
+    """The solid row 2's reading of the room's answers (no room needed: the room is a stand-in that
+    answers as a room would). A language is yes only when the room printed the answer that language
+    computed; anything else is no, named with what the room said."""
+
+    def ask(self, answers):
+        sent = []
+
+        async def sh(command):
+            sent.append(command)
+            program = next(p for _, p, _ in seat_acceptance.ROOM_LANGUAGES if f"command -v {p} " in command)
+            return answers.get(program, "")
+        return asyncio.run(seat_acceptance.room_languages(sh)), sent
+
+    def test_every_language_that_answered_is_yes(self):
+        parts, sent = self.ask({"python3": "python 42\n", "node": "node 42\n", "bash": "bash 42\n",
+                                "pwsh": "powershell 42\n"})
+        self.assertEqual(parts, [("python", True, None), ("node", True, None), ("bash", True, None),
+                                 ("powershell", True, None)])
+        self.assertEqual(len(sent), 4)
+        for command in sent:  # the room computes the answer: the command never holds it
+            self.assertNotIn("42", command)
+
+    def test_a_program_not_on_the_room_path_is_named(self):
+        parts, _ = self.ask({"python3": "python 42\n", "node": seat_acceptance.NOT_ON_PATH + "\n",
+                             "bash": "bash 42\n", "pwsh": seat_acceptance.NOT_ON_PATH + "\n"})
+        self.assertEqual(parts, [("python", True, None), ("node", False, "node is not on the room account's PATH"),
+                                 ("bash", True, None),
+                                 ("powershell", False, "pwsh is not on the room account's PATH")])
+        self.assertEqual(seat_acceptance.outcome(parts).status, seat_acceptance.PARTIAL)
+
+    def test_a_program_that_ran_without_its_answer_is_no(self):
+        parts, _ = self.ask({"python3": "Traceback (most recent call last):\n  boom\n", "node": "node 41\n",
+                             "bash": "", "pwsh": "python 42\n"})
+        self.assertEqual(parts, [
+            ("python", False, "python3 ran on the room without its answer: Traceback (most recent call last):"),
+            ("node", False, "node ran on the room without its answer: node 41"),
+            ("bash", False, "bash ran on the room without its answer: no output"),
+            ("powershell", False, "pwsh ran on the room without its answer: python 42")])
+        self.assertEqual(seat_acceptance.outcome(parts).status, seat_acceptance.FAIL)
+
+
 @unittest.skipUnless(seat_acceptance.Ed25519PrivateKey is not None, "needs the approval extra")
 class HoldRecord(unittest.TestCase):
     """The scoreboard's hold column reads the coordinator's own store. These controls show it

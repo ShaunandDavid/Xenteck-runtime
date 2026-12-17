@@ -3813,3 +3813,28 @@ no Docker inside the distro so Docker cases skip):
   2026-12-17 between 09:08Z and 09:13Z. 2683cdb (707be15's labels, docs
   only): push 50010237631 and pull_request 50010256456 all five green; its
   live-branch run 50015104096 was still running when this was written.
+
+## Solid row 2 asks the room (2026-12-17, Opus 5.5 hourly run, 15:06Z; plan v8 item 17)
+
+- Status: Integration-tested (one machine, local test room) for the room's
+  answers and a language missing from the room's PATH; the full PASS with all
+  four on the room is judged by hosted CI's room step (not yet run when this
+  was written; the room entry for this landing names the runs).
+- What changed: the solid board's row 2 asks the room account over the room
+  channel to run `python3`, `node`, `bash` and `pwsh` by name and reads each
+  answer the language computed; PASS only when all four answered, a missing one
+  is named (PARTIAL). Before, it read `docs/SEAT_HOST.md` Layout C and passed
+  on a room with no `pwsh` (found by the attended chat, 2026-12-17 14:44Z).
+  The pointer to Layout C stays in the row's note. Light board unchanged.
+- CI: the room step gives the room account `node`/`pwsh` from the archive when
+  it lacks them, prints what it finds for each of the four, and runs
+  `SolidRowTwo` with its pass line pinned (`Ran 1 test`).
+- Local: this cloud box has no PowerShell (installing it from its release
+  archive was stopped by the session's safety check); the local room answered
+  python, node, bash and named pwsh (PARTIAL), and with node taken off its PATH
+  named node too. A local `--solid` run matched every other row of the
+  committed board.
+- Earlier labels now closed: 2683cdb's live-branch run 50015104096, written
+  above as "still running", finished all five jobs green at 09:23Z; aaefe26's
+  own live-branch run 50023573943 finished all five green at 10:14Z (both read
+  back through the API by the 09:06Z hourly run, and again by this run).

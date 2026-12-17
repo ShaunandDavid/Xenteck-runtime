@@ -69,6 +69,16 @@ SCOREBOARD = REPO / "docs" / "SEAT_SCOREBOARD.md"
 SCOREBOARD_SOLID = REPO / "docs" / "SEAT_SCOREBOARD_SOLID.md"
 # Solid room: rows whose tools have no room version yet. Each is PARTIAL with this reason, never PASS.
 ROOM_PENDING = {}
+# Solid room, row 2: (language, program, command). Each command runs on the room as the room's
+# account and prints "<language> <6*7>", computed by that language; the product is never in it.
+ROOM_LANGUAGES = (
+    ("python", "python3", "python3 -I -c 'print(\"python\", 6*7)'"),
+    ("node", "node", "node -e 'console.log(\"node\", 6*7)'"),
+    ("bash", "bash", "bash --norc --noprofile -c 'echo bash $((6*7))'"),
+    ("powershell", "pwsh", "POWERSHELL_TELEMETRY_OPTOUT=1 POWERSHELL_UPDATECHECK=Off "
+                           "pwsh -NoLogo -NoProfile -NonInteractive -Command '\"powershell \" + (6*7)'"),
+)
+NOT_ON_PATH = "xenteck row 2: not on the room PATH"  # echoed in single quotes: no quote in it
 IMAGE = "fixture/seat@sha256:" + "a" * 64
 
 # Stand-in Docker client: "run" becomes real Bash in the bind-mounted workspace; every
@@ -462,19 +472,43 @@ async def row_01_isolated_terminal(rig):
                     ("acceptance check passed", rig.accepted(task), "the operator's check read t1.txt")])
 
 
+async def room_languages(sh):
+    """Solid room, row 2 (run plan v8 item 17): ask the room account, one program at a time and by
+    the program's own name under the room's own PATH, to run each of the four languages. sh runs one
+    command on the room (Rig.sh) and returns its output. Each part is decided by the room's answer
+    alone: yes only when the room printed the answer that language computed (the command holds 6*7,
+    never the product), no with what the room said otherwise."""
+    parts = []
+    for lang, program, command in ROOM_LANGUAGES:
+        answer = await sh(f"command -v {program} >/dev/null 2>&1 || {{ echo '{NOT_ON_PATH}'; exit 0; }}; "
+                          f"{command} 2>&1")
+        lines = [line.strip() for line in answer.splitlines()]
+        if f"{lang} {6 * 7}" in lines:
+            parts.append((lang, True, None))
+        elif NOT_ON_PATH in lines:
+            parts.append((lang, False, f"{program} is not on the room account's PATH"))
+        else:
+            said = next((line for line in lines if line), "no output")[:80]
+            parts.append((lang, False, f"{program} ran on the room without its answer: {said}"))
+    return parts
+
+
 async def row_02_languages(rig):
     """The seat can run Python, Node, Bash and PowerShell: the repository ships a seat image
     recipe that installs all four (the seat runs whatever image the operator pins).
-    Solid room: the room host guide (docs/SEAT_HOST.md, Layout C) installs all four on a room machine."""
+    Solid room: the room account itself answers, over the room channel, for python3, node, bash and
+    pwsh: each runs on the room by its own name under the room's PATH and prints an answer it
+    computed. PASS only when all four answered from the room; a language the room could not run
+    keeps the row from PASS and is named. docs/SEAT_HOST.md, Layout C, says how to install them."""
     wanted = {"python": ("python3",), "node": ("nodejs", "node"), "bash": ("bash",), "powershell": ("pwsh", "powershell")}
     if rig.room is not None:
-        # Solid room: the room machine's own languages come from the room host guide (plan v7 A10),
-        # docs/SEAT_HOST.md's "Layout C" section; the light room's image recipe says nothing about it.
+        # Solid room: ask the room, never the guide (until plan v8 item 17 this row read the guide's
+        # Layout C and passed on a room with no pwsh). The guide is only pointed to.
         guide = (REPO / "docs" / "SEAT_HOST.md").read_text(errors="replace")
-        section = guide.split("## Layout C", 1)[1].split("\n## ", 1)[0].lower() if "## Layout C" in guide else ""
-        result = outcome([(lang, any(name in section for name in names), None) for lang, names in wanted.items()])
+        section = guide.split("## Layout C", 1)[1].split("\n## ", 1)[0] if "## Layout C" in guide else ""
+        result = outcome(await room_languages(rig.sh))
         result.detail = ("docs/SEAT_HOST.md, Layout C" if section else "no room host guide (docs/SEAT_HOST.md, "
-                         "Layout C) yet") + "; " + result.detail
+                         "Layout C) yet") + "; asked of the room account over the room channel; " + result.detail
         return result
     best, found = None, {}
     for recipe in sorted(REPO.rglob("Dockerfile*")):

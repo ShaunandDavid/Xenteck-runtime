@@ -226,6 +226,9 @@ hold stores on it.
 
    Ubuntu's own `chromium` package is a snap; a snap browser on the room is
    Unverified. The room's languages and browser come only from this step.
+   The solid scoreboard's row 2 asks the room account itself to run
+   `python3`, `node`, `bash` and `pwsh` by name on its PATH and names any it
+   cannot; `xenteck room check` reports `node` and `pwsh` as optional.
 
 3. Still as root, make the room account: an ordinary account (never root),
    no password, the bench's public key only:

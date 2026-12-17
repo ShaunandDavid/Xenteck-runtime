@@ -2357,3 +2357,20 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   spaces or newlines between words, inside its own `##` section only, and
   rewrap only the lines you changed (TASKS is wrapped at 78 columns); a
   rewrap of the whole file touches other Opies' lines.
+
+## Solid row 2 asks the room (2026-12-17, Opus 5.5 hourly run, 15:06Z; plan v8 item 17)
+
+- The note above ("row 2 is a text check of SEAT_HOST.md's Layout C, so keep
+  the four language names in that section") no longer holds: solid row 2 runs
+  `ROOM_LANGUAGES` on the room through `Rig.sh` and decides each language from
+  the room's answer (`room_languages`). The guide is only pointed to.
+- Each command prints `<language> 42` computed by that language; keep the
+  product out of the command text (`RoomLanguages` checks it), and keep
+  `NOT_ON_PATH` free of quote characters (it is echoed in single quotes).
+- `SolidRowTwo` takes pwsh off the room account's PATH by prefixing every
+  command it sends with a PATH of links to python3, node and bash in the row's
+  own room folder (`without_pwsh`); the folder goes with the row.
+- On a machine without PowerShell the solid board is 15 of 16 with row 2
+  naming pwsh: that is the row working, not a regression. The committed board
+  is 16 of 16 because hosted CI's room account has all four; the room step
+  prints "room account: <program> -> <path>" for each before the tests.

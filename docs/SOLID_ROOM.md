@@ -209,10 +209,13 @@ it, each row in its own folder on the room (removed afterwards), and a row that
 looks at the workspace reads the room's (`Rig.text`, `Rig.plant`). Row 1's wall
 part in the solid room is "the room's own ordinary account, not the bench's,
 with the room's network closed" instead of the container's launch flags; row
-2's languages are the room host guide's (A10), not the light image recipe's.
+2 asks the room account itself, over the room channel, to run python3, node,
+bash and pwsh by name under the room's PATH, and passes only when all four
+printed the answer each computed (plan v8 item 17; until then it read the host
+guide's Layout C and passed on a room with no pwsh). A language the room
+cannot run makes row 2 PARTIAL and is named.
 Rows whose tools have no room version yet (`ROOM_PENDING`) are PARTIAL with
-that reason, never PASS; the list is empty since A10 (row 2 reads the room
-host guide's Layout C), and row 11 left it with A9 and passes only when the MCP
+that reason, never PASS; the list is empty since A10, and row 11 left it with A9 and passes only when the MCP
 peer answered as the room's account. Rows 8 and 9 pass since A6
 landed: each solid row's room workspace is seeded from the bench's checkout
 first (`Rig.enter`), as the operator does, and the operator's wheelhouse is

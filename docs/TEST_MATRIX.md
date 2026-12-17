@@ -3084,3 +3084,19 @@ the console job's table step pins its pass line. No Python changed.
 | Scratch mutations, each reverted: no settle request (the new test failed in 2 of 3 runs, by the race it pins), the settle request sent from the page's own world (caught: the page that replaces `fetch` is refused), the settle request relayed and counted like a page request (caught: every extraction refused) | Integration-tested (local) |
 | A page whose own Content-Security-Policy is `connect-src 'none'`: read before this change, refused after (by design; DECISIONS "Load-dependent tests") | Integration-tested (local, by hand once) |
 | Requests a page sends from its own workers, and anything it does after the settle request returned | Unverified (not ordered by the settle request, by reasoning) |
+
+## Solid row 2 asks the room (2026-12-17, Opus 5.5 hourly run, 15:06Z; plan v8 item 17)
+
+`tests/seat_acceptance.py` (`ROOM_LANGUAGES`, `room_languages`,
+`row_02_languages`), `tests/test_seat_acceptance.py` (`RoomLanguages` 3,
+`SolidRowTwo` 1). The CI test job's room step runs `SolidRowTwo` and pins its
+pass line: "Solid row 2: the room account itself answered for python, node,
+bash and PowerShell; with one of them taken off its PATH the row is PARTIAL and
+names it."
+
+| Check | Status |
+| --- | --- |
+| Reading the room's answers: a language is yes only on the answer it computed; a program not on the room's PATH is named; a program that ran without its answer is named with what it said; no command sent holds the answer (stand-in room) | Fixture-tested |
+| On a real test room (second account, real sshd, network closed) whose account has python3, node and bash and no pwsh: row 2 asked the room four times and said PARTIAL, "powershell: no (pwsh is not on the room account's PATH)"; with node also taken off the room account's PATH it named node too; the hold column read "yes (no task runs in this row)" | Integration-tested (local, one machine, as an ordinary user, umask 022, absolute PYTHONPATH, `PYTHONUNBUFFERED` unset, Python 3.12) |
+| The other fifteen solid rows and the light board's row 2 unchanged by this: a local `--solid` run matched the committed board on every row but row 2; the light row 2 still reads the image recipe and passes | Integration-tested (local, one machine) |
+| Row 2 PASS on a room whose account has all four, and PARTIAL naming PowerShell with pwsh taken off that account's PATH (`SolidRowTwo`); the committed SEAT_SCOREBOARD_SOLID.md row 2 matches a fresh run (`SolidScoreboard`) | Integration-tested (hosted CI room step: not yet run when this was written; the room entry for this landing names the runs) |

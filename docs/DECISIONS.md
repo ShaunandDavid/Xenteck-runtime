@@ -2400,3 +2400,46 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not changed.** What the hold promises; the seat, rooms and runtime; the
   other preview modes (button, link, fields, artifact, screenshot) and the
   console app.
+
+## Solid row 2 asks the room (2026-12-17, run plan v8 item 17)
+
+- **Ruling built on.** Run plan version 8, item 17 [C1], under Grandpa's
+  standing order for the solid room (2026-12-16, 3:11 PM Eastern): "Just like
+  before, non stop write up a plan first so there's no drift and just keep
+  pushing threw it, I like where your head is" (decision
+  `runtime_solid_room_ruling_20261216`), and his yes to merge on green
+  (2026-12-15, 6:57 AM Eastern): "Yes absolutely let me know when to switch to
+  opus cause I dont want to waste your usage on coding I have other plans"
+  (decision `runtime_run_plan_three_yeses_20261215`). Item 17 was found by the
+  attended chat's check of plan v7 (room entry
+  `opie_room_20261217_1444z_fable_check_of_plan_v7`): row 2 passed on a room
+  whose account had no `pwsh`, because it read the host guide and never asked
+  the room.
+- **Built.** In the solid board, row 2 now asks the room account over the room
+  channel, one program at a time and by its own name under the room's PATH,
+  to run `python3`, `node`, `bash` and `pwsh`; each prints an answer it
+  computed (the command holds `6*7`, never the product). A language is yes
+  only when the room printed that answer; one not on the room's PATH is named
+  so; one that ran without its answer is named with the first thing the room
+  said. PASS only when all four answered. The pointer to `docs/SEAT_HOST.md`,
+  Layout C, stays in the row's note. The light board's row 2 is unchanged.
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) The row
+  asks the room as the test, not as the seat (`Rig.sh`, as rows already do to
+  look at the room), so it still runs no task and its hold column still says
+  so; the seat's own shell on the room is what rows 1, 3, 4 and 7 measure.
+  (2) In CI, the room step gives the room account any of `node` and `pwsh` it
+  lacks through `scripts/ci_apt_install.sh` (`nodejs`, `powershell`) and
+  prints which program the room account finds for each of the four; if one
+  still cannot be reached, the row says PARTIAL and names it, and the board
+  check fails instead of passing. (3) PowerShell is started with
+  `POWERSHELL_TELEMETRY_OPTOUT=1 POWERSHELL_UPDATECHECK=Off` so it tries no
+  network from a room whose network is closed.
+- **What I could not run locally.** This run's cloud box has no PowerShell,
+  and installing one from its release archive was stopped by the session's
+  safety check, so the local test room answered python, node and bash and
+  named pwsh as not on its PATH (the row said PARTIAL, as it should). The
+  committed board's row 2 line is the one a room with all four produces; the
+  hosted CI room step is what checks it.
+- **Not changed.** What the hold promises; the seat, both rooms and the
+  runtime; the light board; the other fifteen solid rows (they matched the
+  committed board in a local run, row for row).
