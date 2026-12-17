@@ -20,6 +20,12 @@ existing tasks, approvals, audit events, worker leases or memory. Use
 the explicit migration command on a backed-up test store. No notification
 transport, agent route or external account is enabled by the migration.
 
+The additive v10 schema adds the event link of the [tamper-evident
+record](SECURITY.md#tamper-evident-record-2026-12-17) (`event.chain`). It does
+not rewrite any existing event: events written before it keep no link and are
+reported by `xenteck evidence verify --postgres` as unchained from before the
+change. A runtime at v10 refuses a v9 store until the explicit migration runs.
+
 ## Optional vector memory
 
 With pgvector available on the disposable local server, use `xenteck --postgres vector-init` under the migration account. The extension must be in the `xenteck_runtime` schema. Use `remember` to create a note, then `vector-attach SCOPE MEMORY_ID PROFILE '[1,0]'` and `vector-recall SCOPE PROFILE '[1,0]'` with the same backend flags. Synthetic vectors test similarity without a model. Retrieval is scoped by workspace identity, memory scope, profile and dimensionality, excludes expired entries, and returns provenance. Deleting the memory deletes its embedding. Embedding generation, semantic context injection and ANN indexing are not enabled.
