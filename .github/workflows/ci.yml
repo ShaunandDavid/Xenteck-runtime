@@ -629,6 +629,11 @@ jobs:
           grep -Fqx "Solid seat scoreboard: every row ran against the test room with the hold enrolled; every row whose tools have no room version yet is PARTIAL with its reason; the committed SEAT_SCOREBOARD_SOLID.md matches this run" "$scratch/solid-board.log"
           grep -Eq '^Ran 1 test' "$scratch/solid-board.log"
           grep -Fqx 'OK' "$scratch/solid-board.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_gateway.py -v 2>&1 | tee "$scratch/gateway.log"
+          grep -Fqx "Allow-list gateway: a real proxy on the bench let an allowed domain through and refused an unlisted domain, an IP literal and a host with a private address, each recorded in the task's ledger; a request without the task's key and a request that is not CONNECT were refused and recorded." "$scratch/gateway.log"
+          grep -Fqx "Allow-list gateway, solid room: the seat's program on the room account reached an allowed domain only through the bench's gateway with its task's key, an unlisted domain was refused, both requests are in the task's ledger, a direct connection from the room was dropped by its firewall, and the task's key stopped working when its run ended." "$scratch/gateway.log"
+          grep -Eq '^Ran 11 tests' "$scratch/gateway.log"
+          grep -Fqx 'OK' "$scratch/gateway.log"
       - name: Verify offline speech with real FFmpeg and Flite
         run: |
           set -euo pipefail
