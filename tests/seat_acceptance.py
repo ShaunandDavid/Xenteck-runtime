@@ -71,7 +71,6 @@ SCOREBOARD_SOLID = REPO / "docs" / "SEAT_SCOREBOARD_SOLID.md"
 ROOM_PENDING = {
     2: "the room machine's languages are installed by the room host guide, not written yet (plan v7 A10)",
     8: "deps.install has no room version yet (plan v7 A6)",
-    9: "Git and the forge have no room version yet (plan v7 A6)",
     10: "the browser has no room version yet (plan v7 A8)",
     11: "MCP peers and skills have no room version yet (plan v7 A9)",
 }
@@ -221,6 +220,7 @@ class Rig:
         self.root = root
         self.work = root / "work"
         self.work.mkdir()
+        self.git = git
         self.seat_room, self.room = seat_room, None
         if seat_room is not None:
             from xenteck.room_channel import RoomChannel, RoomSettings
@@ -348,12 +348,48 @@ class Rig:
                 return payload.get("message") or payload.get("code") or "error"
         return None
 
-    def checkout(self):
-        """What the operator would see of their own checkout: HEAD, branches, status, a file."""
+    async def checkout(self):
+        """What the operator would see of their own checkout: HEAD, branches, status, a file. In the
+        solid room, also the same view of the room's seeded checkout, which the seat's worktree
+        must leave alone as it leaves the operator's alone in the light room."""
         def git(*args):
             return subprocess.run(["git", "-C", str(self.work), *args], capture_output=True, text=True).stdout
-        return (git("rev-parse", "HEAD"), git("for-each-ref", "refs/heads"), git("status", "--porcelain"),
-                git("diff", "--cached"), (self.work / "README.md").read_text())
+        bench = (git("rev-parse", "HEAD"), git("for-each-ref", "refs/heads"), git("status", "--porcelain"),
+                 git("diff", "--cached"), (self.work / "README.md").read_text())
+        if self.room is None:
+            return bench
+        return bench, await self.sh("git rev-parse HEAD; git for-each-ref refs/heads; git status --porcelain; "
+                                    "git diff --cached; cat README.md")
+
+    async def show(self, folder, revision):
+        """`git show REVISION` in a clone inside the workspace, in the room the seat works in."""
+        if self.room is None:
+            return subprocess.run(["git", "-C", str(self.work / folder), "show", revision], capture_output=True,
+                                  text=True).stdout
+        import shlex
+        return await self.sh(f"git -C {shlex.quote(folder)} show {shlex.quote(revision)}")
+
+    async def enter(self):
+        """Solid room with Git: seed the row's empty room workspace from the bench's checkout, as the
+        operator does before the seat starts (solid_git.seed: the branch travels as a Git bundle)."""
+        if self.room is not None and self.git:
+            from xenteck import solid_git
+            await solid_git.seed(self.room, self.ws, shutil.which("git"))
+
+    async def sh(self, command):
+        """Run a command in the room's workspace as the test, not the seat; its output (text)."""
+        class Collect:
+            def __init__(self):
+                self.data = bytearray()
+
+            def feed(self, chunk):
+                self.data += chunk
+
+            def skip(self, count):
+                pass
+        out = Collect()
+        await self.room.run(command, 60, [out])
+        return out.data.decode(errors="replace")
 
     @property
     def room_options(self):
@@ -624,18 +660,17 @@ async def row_09_git(rig):
     """The seat commits a change on its own branch in an isolated worktree, the operator's
     checkout is unchanged, and it opens a pull request for that branch (against a local
     stand-in for GitHub; never the real service)."""
-    before = rig.checkout()
+    before = await rig.checkout()
     task, _ = await rig.run("git", {0: [call("git.history")], 1: [call("git.worktree", name="probe")],
                                     2: [call("file.write", path=".worktrees/probe/feature.txt", text="seat change\n")],
                                     3: [call("git.commit", name="probe", message="Add the probe feature")],
                                     4: [say("committed")]})
     results = rig.results(task)
     history = any(r.get("name") == "git.history" and r.get("status") == "ok" for r in results)
-    clone = rig.work / ".worktrees" / "probe"
-    shown = subprocess.run(["git", "-C", str(clone), "show", "seat/probe:feature.txt"], capture_output=True, text=True)
+    shown = await rig.show(".worktrees/probe", "seat/probe:feature.txt")
     committed = (any(r.get("name") == "git.commit" and r.get("status") == "ok" for r in results)
-                 and shown.stdout == "seat change\n")
-    unchanged = rig.checkout() == before
+                 and shown == "seat change\n")
+    unchanged = await rig.checkout() == before
     note = rig.refused(task, "git.worktree") or rig.refused(task, "git.commit")
     task, _ = await rig.run("pull", {0: [call("forge.pull_request", name="probe", title="probe")], 1: [say("opened")]})
     forge = rig.root / "forge"
@@ -1181,9 +1216,12 @@ async def measure(number, solid=False):
         rig = Rig(root, governance=Ed25519PrivateKey is not None,
                   seat_mcp=mcp_file(root) if needs.get("mcp") else None,
                   seat_room=None if settings is None else str(settings))
+        async def entered():
+            await rig.enter()
+            return await probe(rig)
         try:
             # Above the browser tool's own bound (two starts, the page, 105 s), so row 10 names its own failure.
-            result = await asyncio.wait_for(probe(rig), 120)
+            result = await asyncio.wait_for(entered(), 120)
         except Exception as exc:  # a probe that crashes is a failed row, recorded with its cause
             result = Outcome(FAIL, f"probe error {type(exc).__name__}: {str(exc)[:160]}")
         finally:
@@ -1205,9 +1243,10 @@ SOLID_HEADER = [
     "`tests/test_seat_acceptance.py` (SolidScoreboard) fails when this file differs from a fresh run.",
     "",
     "The same sixteen probes as [SEAT_SCOREBOARD.md](SEAT_SCOREBOARD.md), with every seat built as",
-    "`--seat-room` builds it (docs/SOLID_ROOM.md): the seat's shell and file tools act on the room",
-    "as the room's ordinary account, each row in its own folder there, and a row that looks at the",
-    "workspace reads the room's. A row whose tools have no room version yet is PARTIAL with the",
+    "`--seat-room` builds it (docs/SOLID_ROOM.md): the seat's shell, file and Git tools act on the",
+    "room as the room's ordinary account, each row in its own folder there, seeded from the bench's",
+    "checkout as a Git bundle, and a row that looks at the workspace reads the room's. The forge",
+    "stays on the bench. A row whose tools have no room version yet is PARTIAL with the",
     "reason, never PASS. The test room is a second ordinary account on the same machine behind a",
     "real sshd, with its outbound network closed: Integration-tested on one machine. Two real",
     "machines are Unverified until a room machine is rented.",
