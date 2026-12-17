@@ -3163,3 +3163,22 @@ and 20."
 | Board row 16, light and solid: the same task through the keyed OpenAI-compatible protocol and the Anthropic protocol, each a stand-in HTTPS provider with a made-up key that answers only a request carrying the key in that protocol's own header | Integration-tested (local light board 16 of 16; solid board on a local test room) |
 | Scratch mutations, each reverted: key moved to an Authorization header, `max_tokens` treated as finished, the failed call's counts dropped, cache tokens not counted, results answering the newest call, the last hold check removed, calls under `end_turn` accepted, another `anthropic-version`: each caught | Integration-tested (local) |
 | Any real Anthropic model or key; the error body; older `anthropic-version` values | Unverified (by rule H8: no Opie calls a real provider) |
+
+## Light room gateway, NOT SHIPPED (2026-12-17, Opus 5.5 hourly run, 15:06Z; plan v8 item 18, branch only)
+
+Built on `opus/light-gateway`, never landed (Grandpa's word). `src/xenteck/light_gateway.py`,
+`src/xenteck/shell_tool.py` (`gateway=`), `src/xenteck/cli.py` (`--shell-gateway`),
+`src/xenteck/seat_brief.py`, `tests/test_light_gateway.py` (9). The CI sandbox job runs it
+against real Docker and pins its pass line: "Light room gateway: a listed host passed through
+the gateway and is in the ledger; an unlisted host, an IP literal, a private address and a
+direct connection that skips the proxy all failed; with no setting the container had no network
+at all; a hold closed the tunnel."
+
+| Check | Status |
+| --- | --- |
+| Settings file private and outside the workspace; network name not none, host or bridge; only an internal bridge network with one IPv4 address; this machine's reachable TCP listeners read from /proc/net/tcp and tcp6 | Fixture-tested |
+| No setting: the container's command line keeps `--network=none` and no env file; shell and job descriptions and argv identical to aaefe26's (checked once by script against the old module); the light board still 16 of 16 | Fixture-tested, and the light scoreboard locally (as an ordinary user) |
+| With the gateway: the container joins the named network and reads the proxy URL from an env file; scope `shell:gateway`, not workspace-internal; the brief names the hosts; `deps.install` stays off the network; the CLI refuses the option without `--shell-image`, with `--seat-room`, or with the file inside the workspace | Fixture-tested |
+| Real Docker, internal network, firewall rule: listed host through the gateway and in the ledger; unlisted, IP literal and private address refused (403) and recorded; a direct connection and a DNS lookup from the container fail; a hold closed the tunnel a background job held open, the key stopped working, no container left; with no setting the container saw only `lo` | Integration-tested (hosted CI sandbox job: not yet run when this was written; the room entry names the runs) |
+| A fresh internal network without the firewall rule and a service listening on every address: the probe names its port and the shell refuses | Integration-tested (same, hosted CI sandbox job) |
+| Docker Desktop, rootless Docker, a real laptop | Unverified |
