@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 export const tableId = value => {
   if (value === undefined) return null;
@@ -37,6 +37,30 @@ export async function readTable(page, id, timeout) {
     };
     return {headers: cells(table.tHead.rows[0], 'TH'), rows: Array.from(body, row => cells(row, 'TD'))};
   }, undefined, {timeout});
+}
+
+// A page's request reaches the tool's request handler by another path than the page's answers,
+// so on a busy machine the table can be read before a request the page sent earlier is counted
+// (hosted CI, 2026-12-17). After reading the table the tool sends one settle request of its own,
+// from an isolated world of the page's main frame, and judges the page only once it has come
+// back: it travels the frame's one request path behind every request the page sent before it.
+// The page cannot see or replace that world's fetch. The handler answers it without relaying it.
+export const settleRequest = origin => `${origin}/.xenteck-settle-${randomUUID()}`;
+
+export async function settle(context, page, href) {
+  const session = await context.newCDPSession(page);
+  try {
+    const {frameTree} = await session.send('Page.getFrameTree');
+    const {executionContextId} = await session.send('Page.createIsolatedWorld',
+      {frameId: frameTree.frame.id, worldName: 'xenteck-table-settle'});
+    const {result, exceptionDetails} = await session.send('Runtime.evaluate', {
+      contextId: executionContextId, awaitPromise: true, returnByValue: true,
+      expression: `fetch(${JSON.stringify(href)}, {cache: 'no-store', credentials: 'omit'}).then(r => r.status, () => 0)`,
+    });
+    return !exceptionDetails && result?.value === 204;
+  } finally {
+    await session.detach().catch(() => {});
+  }
 }
 
 export function formatTable(raw, source) {
