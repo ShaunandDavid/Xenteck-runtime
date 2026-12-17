@@ -10,13 +10,25 @@ const STARTER=JSON.stringify([
   {label:'summary',prompt:'Read both child artifacts.',profile:'summarizer',depends_on:['part-a','part-b']},
 ],null,2);
 const FINAL=new Set(['COMPLETE','FAILED','CANCELLED','BLOCKED']);
-const HISTORY_STATES=['NEW','PLANNING','RUNNING','WAITING_APPROVAL','WAITING_CHILD','RETRY_WAIT','VERIFYING','COMPLETE','FAILED','CANCELLED'];
+const HISTORY_STATES=['NEW','PLANNING','RUNNING','WAITING_APPROVAL','WAITING_CHILD','RETRY_WAIT','CAP_REACHED','VERIFYING','COMPLETE','FAILED','CANCELLED'];
 const emptyFilters={task_prefix:'',profile:'',state:''};
 const short=id=>id?.slice(0,8);
+const tokens=n=>typeof n==='number'?n.toLocaleString('en-US'):'not reported';
+// A hosted seat's provider, model and caps, its usage from the provider's own counts, and the cap it stopped at.
+function HostedSeat({view}) {
+  const seat=view.seat, usage=view.usage, cap=view.cap_reached;
+  return <>
+    {seat&&<p className="muted">Hosted seat <code>{seat.provider}</code> · model <code>{seat.model}</code> · sent to <code>{seat.host}</code>
+      {seat.caps&&<> · caps {tokens(seat.caps.tokens_per_task)} tokens per task, {tokens(seat.caps.tokens_per_day)} per day</>}</p>}
+    {usage&&<p className="muted">Model usage: {tokens(usage.prompt_tokens)} prompt + {tokens(usage.output_tokens)} output tokens over {usage.model_calls} {usage.model_calls===1?'call':'calls'}{usage.tokens_complete?'':' (some counts not reported)'}</p>}
+    {cap&&<section className="answer"><p className="eyebrow">TOKEN CAP REACHED</p>
+      <p>{cap.cap==='day'?'The provider\'s daily cap':cap.cap==='unreported'?'Usage not reported':'This task\'s cap'}: {tokens(cap.used)} used{cap.limit!==undefined&&<> of {tokens(cap.limit)}</>}. It goes on only after you raise the cap{cap.cap==='day'?' in the profile or a new day begins':' (xenteck raise-cap)'}, then run or resume.</p></section>}
+  </>;
+}
 const url=(category,id)=>'/' + category + '/' + encodeURIComponent(id);
 const taskName=state=>state?.toLowerCase().replaceAll('_',' ')||'unknown';
 function Badge({state}) {
-  const tone=state==='COMPLETE'?'green':state==='WAITING_APPROVAL'||state==='WAITING'?'amber':state==='FAILED'||state==='BLOCKED'?'red':'quiet';
+  const tone=state==='COMPLETE'?'green':state==='WAITING_APPROVAL'||state==='WAITING'||state==='CAP_REACHED'?'amber':state==='FAILED'||state==='BLOCKED'?'red':'quiet';
   return <span className={'badge '+tone}><i aria-hidden="true" />{taskName(state)}</span>;
 }
 
@@ -398,6 +410,7 @@ function App(){
                 {tab==='tasks'?<Badge state={view.state}/>:<span>{view.nodes.length} nodes</span>}</div>
               {tab==='tasks'?<>
                 <p className="muted">Profile <code>{view.profile}</code> · {view.turns} turns</p>
+                <HostedSeat view={view}/>
                 <div className="actions">
                   {!FINAL.has(view.state)&&<><button className="primary" disabled={busy||!!view.approval} onClick={()=>act(url('tasks',view.id)+'/resume')}>Run / resume</button>
                   <button onClick={()=>act(url('tasks',view.id)+'/cancel')} disabled={busy}>Cancel task</button></>}

@@ -3121,3 +3121,25 @@ anything was sent; a hold closed the call."
 | A hold landed while the stand-in held the call open: the run stopped with the hold and the bench closed the connection; a hold that committed after the engine's own check but before the request was written (during name resolution) stopped the call with nothing sent; a run while held sent nothing | Integration-tested (local, real hold coordinator and signed commands; hosted CI: not yet run when this was written) |
 | Scratch mutations, each reverted: public-address check removed, socket shutdown on cancel removed, the `--hosted` check removed, the key put in the seat mark, the redirect check removed, the last hold check before the request removed (3 of 3 runs): each caught | Integration-tested (local) |
 | Any real provider, model or key | Unverified (by rule H8: no Opie calls one) |
+
+## Hosted caps and what the operator sees (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 20)
+
+`tests/test_hosted_caps.py` (4 tests) and `web/tests/hosted-seat.spec.js`
+(1). The CI test job pins the Python file's line ("... the record and API
+showed provider label, model and usage."); the console job runs both in one
+step and prints the plan's pass line only after both lines were seen: "Hosted
+caps: a task stopped at its token cap in a named state and went on only after
+the operator raised it; the daily cap stopped a second task; a hosted task
+with no cap was refused; the record, console and API showed provider label,
+model and usage."
+
+| Check | Status |
+| --- | --- |
+| A hosted task at its own cap (150 tokens reported) stopped in `CAP_REACHED` with the cap, used and limit recorded; a resume without a raise sent nothing; `raise-cap` to no more than used was refused; a raise was recorded with who raised it; the resumed task finished; the raise is refused for a finished or non-hosted task | Integration-tested (local, stand-in HTTPS provider, made-up key; hosted CI: not yet run when this was written) |
+| The provider's daily cap stopped a second task before it sent anything; raising that task's own cap did not lift it | Integration-tested (local; hosted CI: not yet run when this was written) |
+| A reply with no token counts stopped its task (`unreported`); a profile with no caps, or one missing, was refused | Integration-tested (local; hosted CI: not yet run when this was written) |
+| Through the real web API (FastAPI test client): the task's view showed the HOSTED seat, provider, model, host, caps in force, the reported usage and the cap reached; the task history showed its state and usage; no key in either | Integration-tested (local; hosted CI: not yet run when this was written) |
+| The console's task view rendered a hosted task stopped at its cap (status shaped as the API returns it): seat, model, host, caps, usage and the TOKEN CAP REACHED notice; the other 13 console specs unchanged | Integration-tested (local Chromium 1243 through a local-only config, as an ordinary user; hosted CI console job: not yet run when this was written) |
+| Scratch mutations, each reverted: no cap check before the call, no day count, a capped task always resumed, unreported counts accepted: each caught | Integration-tested (local) |
+| `raise-cap` while a hold is in effect or a worker runs the task (same admission check and worker lock as `approve` and `reseat`, not exercised by a hosted test) | Unverified |
+| The day count on the Postgres store; any real provider | Unverified |

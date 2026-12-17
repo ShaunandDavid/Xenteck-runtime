@@ -146,7 +146,8 @@ class StandIn:
         self.server = self.port = None
 
     async def start(self):
-        self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0, ssl=self.context)
+        self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0, ssl=self.context,
+                                                 ssl_shutdown_timeout=2)
         self.port = self.server.sockets[0].getsockname()[1]
 
     async def stop(self):
@@ -164,12 +165,15 @@ class StandIn:
             ready.set()
             loop.run_forever()
 
-        threading.Thread(target=run, daemon=True).start()
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
         ready.wait(10)
 
         def stop():
             asyncio.run_coroutine_threadsafe(self.stop(), loop).result(10)
             loop.call_soon_threadsafe(loop.stop)
+            worker.join(10)
+            loop.close()
         return stop
 
     async def serve(self, reader, writer):
@@ -270,7 +274,8 @@ class HostedRules(unittest.TestCase):
         self.assertEqual((profile.host, profile.path, profile.protocol, profile.model, profile.key_name),
                          ("provider.test", "/v1/chat/completions", "openai", "stand-in-model", "standin"))
         self.assertEqual(profile.mark(), {"seat": "HOSTED", "provider": "standin", "model": "stand-in-model",
-                                          "protocol": "openai", "host": "provider.test"})
+                                          "protocol": "openai", "host": "provider.test",
+                                          "caps": {"tokens_per_task": 100_000, "tokens_per_day": 1_000_000}})
         for endpoint, words in (("http://provider.test/v1/chat/completions", "plain http is refused"),
                                 ("https://provider.test:8443/v1/chat/completions", "port 443"),
                                 ("https://user:pw@provider.test/v1/chat/completions", "user name"),
@@ -410,7 +415,8 @@ class HostedSeat(unittest.TestCase):
         self.assertEqual(result["state"], "COMPLETE", out)
         self.assertEqual(result["profile"], hosted.PROFILE)
         self.assertEqual(result["seat"], {"seat": "HOSTED", "provider": "standin", "model": "stand-in-model",
-                                          "protocol": "openai", "host": "provider.test"})
+                                          "protocol": "openai", "host": "provider.test",
+                                          "caps": {"tokens_per_task": 100_000, "tokens_per_day": 1_000_000}})
         self.assertEqual((result["usage"]["prompt_tokens"], result["usage"]["output_tokens"]), (320, 42))
 
         # What reached the stand-in: the profile's path and host, the key from the key file, the seat's brief.

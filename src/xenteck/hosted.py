@@ -13,8 +13,16 @@ H2, the profile: a JSON file of the operator's, outside every workspace, with ex
      "protocol": "openai", "model": "model-name", "key_name": "openai-main",
      "caps": {"tokens_per_task": 200000, "tokens_per_day": 1000000}}
 
-Providers are settings, not code; the standard library only, no vendor SDK. The caps are read and
-checked here; item 20 enforces them.
+Providers are settings, not code; the standard library only, no vendor SDK.
+
+H6, money: every hosted profile carries two caps, counted only from the provider's own reported
+token counts (the model_usage records). Before each model call of a hosted task the engine asks
+`cap_reached`: a task at or past its own cap, a provider at or past its cap for the UTC day across
+all tasks, or a task whose last answered call reported no counts (the cap cannot be kept without
+them) stops in the named state CAPPED with a CAP_EVENT saying which cap, how much was used and the
+limit. It goes on only when the cap allows it again: the operator raised the task's cap
+(`xenteck raise-cap TASK TOKENS`, a RAISE_EVENT) or the profile's caps (recorded as a new seat
+mark), or a new UTC day began. One call may pass a cap by its own size; the next does not start.
 
 H3, keys. The key file is ONE JSON object of key names to keys, made by the operator on their own
 machine: a plain file of the operator's own, readable by nobody else, outside every workspace. The
@@ -52,12 +60,17 @@ from .openai_compat import OpenAICompatProvider
 
 PROFILE = "hosted"  # the task profile a hosted seat's tasks carry
 SEAT_EVENT = "hosted_seat"
+CAPPED = "CAP_REACHED"  # the named task state of a hosted task stopped at a cap (H6)
+CAP_EVENT = "hosted_cap_reached"
+RAISE_EVENT = "hosted_cap_raised"
+RESUME_EVENT = "hosted_cap_cleared"
+USAGE_KIND = "model_usage"  # model_usage.KIND, the provider's own counts per call
 PROTOCOLS = ("openai",)  # item 21 adds "anthropic"
 DEFAULT_KEYS = "~/.config/xenteck/hosted-keys.json"
 MAX_FILE = 65_536
 MAX_CAP = 10 ** 10
 _LABEL = re.compile(r"[a-z0-9][a-z0-9._-]{0,47}")
-_MODEL = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_./:@-]{0,127}")
+_MODEL = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,127}")
 _HOST = re.compile(r"(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+")
 _PATH = re.compile(r"/[A-Za-z0-9/._~-]{0,255}")
 _KEY = re.compile(r"[\x21-\x7e]{8,4096}")
@@ -90,9 +103,10 @@ class HostedProfile:
         return f"https://{self.host}{self.path}"
 
     def mark(self):
-        """What the task's record and status say about this seat (H5); no key, ever."""
+        """What the task's record and status say about this seat (H5, H6); no key, ever."""
         return {"seat": "HOSTED", "provider": self.label, "model": self.model, "protocol": self.protocol,
-                "host": self.host}
+                "host": self.host, "caps": {"tokens_per_task": self.tokens_per_task,
+                                            "tokens_per_day": self.tokens_per_day}}
 
 
 def _plain_file(path, what, *, private, inside=()):
@@ -173,7 +187,7 @@ def load_profile(path, *, inside=()):
     if protocol not in PROTOCOLS:
         raise ValueError("the hosted protocol must be one of: " + ", ".join(PROTOCOLS))
     if type(model) is not str or not _MODEL.fullmatch(model):
-        raise ValueError("the hosted model must be the provider's model name (letters, digits and _ . / : @ -)")
+        raise ValueError("the hosted model must be the provider's model name (letters, digits and _ . / : -)")
     if type(key_name) is not str or not _LABEL.fullmatch(key_name):
         raise ValueError("the hosted key_name is 1 to 48 lowercase letters, digits, dots, dashes or underscores")
     if type(caps) is not dict or set(caps) != _CAPS or any(
@@ -369,3 +383,106 @@ def seat_of(events):
     """The newest hosted-seat mark in a task's record, or None."""
     return next((dict(e["payload"]) for e in reversed(events)
                  if e["kind"] == SEAT_EVENT and type(e["payload"]) is dict), None)
+
+
+def _count(value):
+    return value if type(value) is int and value >= 0 else None
+
+
+def _tokens(payload):
+    """A call's reported prompt plus output tokens, or None when either count was not reported."""
+    prompt, output = _count(payload.get("prompt_tokens")), _count(payload.get("output_tokens"))
+    return None if prompt is None or output is None else prompt + output
+
+
+def task_cap(events):
+    """The task's own cap in force: the newest of the operator's raise and the seat mark's cap."""
+    for event in reversed(events):
+        payload = event["payload"] if type(event["payload"]) is dict else {}
+        if event["kind"] == RAISE_EVENT and type(payload.get("tokens_per_task")) is int:
+            return payload["tokens_per_task"]
+        if event["kind"] == SEAT_EVENT and type(payload.get("caps")) is dict:
+            value = payload["caps"].get("tokens_per_task")
+            if type(value) is int:
+                return value
+    return None
+
+
+def task_usage(events):
+    """(tokens the provider reported for this task's calls, whether its last answered call reported
+    none since the operator's last raise)."""
+    used, unreported = 0, False
+    for event in events:
+        payload = event["payload"] if type(event["payload"]) is dict else {}
+        if event["kind"] == RAISE_EVENT:
+            unreported = False  # the operator looked and let it go on
+        elif event["kind"] == USAGE_KIND:
+            tokens = _tokens(payload)
+            used += tokens or 0
+            if payload.get("outcome") == "answered":
+                unreported = tokens is None
+    return used, unreported
+
+
+def day_start(now):
+    """The start of the UTC day holding `now` (seconds since the epoch)."""
+    return now - now % 86_400
+
+
+def day_tokens(ledger, label, now):
+    """Tokens the provider reported today (UTC) for every task seated on this provider label."""
+    since, total = day_start(now), 0
+    with ledger.transaction() as db:
+        marked = {row["task_id"] for row in db.execute("SELECT task_id, payload FROM event WHERE kind=?",
+                                                        (SEAT_EVENT,))
+                  if json.loads(row["payload"]).get("provider") == label}
+        if marked:
+            for row in db.execute("SELECT task_id, payload FROM event WHERE kind=? AND created>=?",
+                                  (USAGE_KIND, since)):
+                if row["task_id"] in marked:
+                    total += _tokens(json.loads(row["payload"])) or 0
+    return total
+
+
+def cap_reached(profile, events, ledger, now):
+    """Why this hosted task may not make another model call now (a CAP_EVENT payload), or None."""
+    used, unreported = task_usage(events)
+    base = {"provider": profile.label, "model": profile.model}
+    if unreported:
+        return base | {"cap": "unreported", "used": used,
+                       "note": "the provider reported no token counts for the last call, so the cap cannot be kept"}
+    limit = task_cap(events) or profile.tokens_per_task
+    if used >= limit:
+        return base | {"cap": "task", "used": used, "limit": limit}
+    today = day_tokens(ledger, profile.label, now)
+    if today >= profile.tokens_per_day:
+        return base | {"cap": "day", "used": today, "limit": profile.tokens_per_day}
+    return None
+
+
+def seat_view(events):
+    """The task's hosted seat as status shows it: the newest mark with the task cap in force."""
+    seat = seat_of(events)
+    if seat is None:
+        return None
+    caps = dict(seat.get("caps") or {})
+    cap = task_cap(events)
+    if cap is not None:
+        caps["tokens_per_task"] = cap
+    return seat | {"caps": caps}
+
+
+def raise_cap(ledger, task_id, tokens, by):
+    """The operator's raise of one hosted task's own cap; refused unless it lets the task go further."""
+    if type(tokens) is not int or not 1 <= tokens <= MAX_CAP:
+        raise ValueError(f"give the new cap as a whole number of tokens from 1 to {MAX_CAP}")
+    row = ledger.get(task_id)
+    events = ledger.events(task_id)
+    current = task_cap(events)
+    if row["profile"] != PROFILE or current is None:
+        raise ValueError("raise-cap is for a hosted task that has run on its hosted seat")
+    used, _ = task_usage(events)
+    if tokens <= max(current, used):
+        raise ValueError(f"the new cap must be above the task's current cap ({current}) and what it has used ({used})")
+    return ledger.change(row, records=[(RAISE_EVENT, {"tokens_per_task": tokens, "was": current, "used": used,
+                                                      "by": by})])

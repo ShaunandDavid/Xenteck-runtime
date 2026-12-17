@@ -2489,3 +2489,45 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not changed.** The default (no profile and no flag: only a loopback model
   server); the local adapters; what the hold promises; both rooms; both
   boards.
+
+## Hosted seats, spend caps and what the operator sees (2026-12-17, run plan v9 item 20)
+
+- **Ruling built on.** The same word of Grandpa's, 2026-12-17, 11:55 AM
+  Eastern: "Well thats good stuff and I have apis and api money, can you make
+  it so we can add more api?" (decision `runtime_hosted_seats_word_20261217`),
+  run plan version 9, item 20 [D2], rule H6: "A hosted task needs a cap
+  (tokens per task, and tokens per day across tasks). Reaching a cap stops the
+  task in a named state; it never runs on silently. Usage comes from the
+  provider's own counts." Landed under his merge-on-green yes of 2026-12-15.
+- **Built.** A new non-terminal task state, `CAP_REACHED`, reached only from
+  `RUNNING` and left only for `RUNNING`, `FAILED` or `CANCELLED`. Before each
+  model call of a hosted task (and before a summary call) the engine asks
+  `hosted.cap_reached`: the task's own tokens against its cap, the provider
+  label's tokens since midnight UTC against the day cap, or a last answered
+  call with no reported counts. At a cap it records `hosted_cap_reached`
+  (which cap, used, limit) and stops before sending. A task in
+  `CAP_REACHED` goes on (recording `hosted_cap_cleared`) only when the check
+  passes again: `xenteck raise-cap TASK TOKENS` (recorded with who raised it;
+  refused unless above both the current cap and what was used; it goes
+  through the hold's admission check, as `approve` does, and takes the task's
+  worker lock), a profile with higher caps
+  (recorded as a new seat mark), or a new UTC day. Status (CLI and API) shows
+  the seat with its caps in force, the usage and the cap reached; the task
+  history and its filter know the new state; the console's task view shows
+  the hosted seat, caps, usage and a TOKEN CAP REACHED notice; a queued job
+  waits for the operator on a capped task.
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) The
+  state is named `CAP_REACHED`. (2) The day is the UTC day, counted over every
+  task in the same state store whose seat mark names the same provider label.
+  (3) One call may pass a cap by its own size (the request's output limit is
+  not cut to fit); the next call does not start. (4) A provider answer with
+  no token counts stops the task (`unreported`); `raise-cap` lets it go on.
+  (5) Raising a task's cap is a CLI command only (`raise-cap`); the web API
+  and console show the cap but do not raise it. (6) A queued worker does not
+  pick a capped task up again by itself; the operator resumes it.
+  (7) Raising the day cap is done in the profile.
+- **Tested only against stand-ins**, as item 19. Postgres: the day count uses
+  the same SQL as the SQLite store's task history, but no hosted test runs on
+  Postgres (Unverified there).
+- **Not changed.** The default; local seats (no cap applies to them); what
+  the hold promises; both boards.

@@ -197,6 +197,11 @@ jobs:
           grep -Eq '^Ran 5 tests' "$scratch/hosted-seats.log"
           grep -Fqx 'OK' "$scratch/hosted-seats.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hosted_caps.py -v 2>&1 | tee "$scratch/hosted-caps.log"
+          grep -Fqx 'Hosted caps: a task stopped at its token cap in a named state and went on only after the operator raised it; the daily cap stopped a second task; a hosted task with no cap was refused; the record and API showed provider label, model and usage.' "$scratch/hosted-caps.log"
+          grep -Eq '^Ran 4 tests' "$scratch/hosted-caps.log"
+          grep -Fqx 'OK' "$scratch/hosted-caps.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_skills.py -v 2>&1 | tee "$scratch/seat-skills.log"
           grep -Fqx "The seat listed the operator's installed skills and read one as reference text" "$scratch/seat-skills.log"
           grep -Eq '^Ran 3 tests' "$scratch/seat-skills.log"
@@ -1555,6 +1560,19 @@ jobs:
           XENTECK_PREFLIGHT_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_host_preflight.py -v
       - working-directory: web
         run: npm test -- --reporter=list
+      - name: Verify hosted caps in the record, the API and the console
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          (cd web && npx playwright test tests/hosted-seat.spec.js --reporter=list) 2>&1 | tee "$scratch/console.log"
+          grep -Fqx 'Hosted seat in the console: provider label, model, caps, usage and the cap reached were shown' "$scratch/console.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hosted_caps.py -v 2>&1 | tee "$scratch/caps.log"
+          grep -Fqx 'Hosted caps: a task stopped at its token cap in a named state and went on only after the operator raised it; the daily cap stopped a second task; a hosted task with no cap was refused; the record and API showed provider label, model and usage.' "$scratch/caps.log"
+          grep -Eq '^Ran 4 tests' "$scratch/caps.log"
+          grep -Fqx 'OK' "$scratch/caps.log"
+          echo 'Hosted caps: a task stopped at its token cap in a named state and went on only after the operator raised it; the daily cap stopped a second task; a hosted task with no cap was refused; the record, console and API showed provider label, model and usage.'
       - working-directory: web
         run: node --test scripts/inspect-preview.test.mjs
       - name: Verify one trusted preview button with real Chromium

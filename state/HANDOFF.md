@@ -2397,3 +2397,20 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   should be shared, not copied.
 - Never put a real key in a test or a log; the made-up key starts
   `made-up-key-`.
+
+## Hosted caps (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 20)
+
+- `CAP_REACHED` is a real task state. Anything that lists task states by
+  hand must know it: `ledger.TRANSITIONS` (others derive from it),
+  `extensions.STATES`, `worker._OUTCOME`, the queue claim SQL in `state.py`,
+  and `HISTORY_STATES` in `web/src/main.jsx`.
+- The cap check is `engine._cap_reached` -> `hosted.cap_reached`; it runs
+  after `_mark_seat`, so a profile edited with higher caps is recorded first
+  and counts. The task cap in force is the newest of a `hosted_cap_raised`
+  record and the seat mark's caps (`hosted.task_cap`).
+- Item 21 gets caps for free if its provider keeps a `profile` attribute of
+  type `HostedProfile` and its replies report usage through
+  `models.reported_usage`.
+- To run the console specs on a box whose Playwright browser revision does
+  not match, use a local-only config with `launchOptions.executablePath`;
+  never commit it.

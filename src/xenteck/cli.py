@@ -496,11 +496,14 @@ def status(ledger, task_id):
     if usage is not None:
         # Only a task that called its model reports the calls' time and token counts.
         result["usage"] = usage
-    from .hosted import seat_of
-    seat = seat_of(events)
+    from . import hosted
+    seat = hosted.seat_view(events)
     if seat is not None:
-        # A hosted seat's task says which provider and model it is sent to (H5).
+        # A hosted seat's task says which provider and model it is sent to and its caps (H5, H6).
         result["seat"] = seat
+    if row["state"] == hosted.CAPPED:
+        result["cap_reached"] = next((dict(event["payload"]) for event in reversed(events)
+                                      if event["kind"] == hosted.CAP_EVENT), {})
     return result
 
 
@@ -735,6 +738,10 @@ def main(argv=None):
     reseat = sub.add_parser("reseat", help="Hand an unfinished task to another registered model between runs")
     reseat.add_argument("task_id")
     reseat.add_argument("profile", help="A registered profile, such as 'local' or 'fixture'")
+    capped = sub.add_parser("raise-cap", help="Let a hosted task that stopped at its own token cap go on, up to "
+                                              "TOKENS tokens in all (then run 'resume' with --hosted)")
+    capped.add_argument("task_id")
+    capped.add_argument("tokens", type=int)
     approval = sub.add_parser("approve")
     approval.add_argument("task_id")
     approval.add_argument("operation")
@@ -860,7 +867,7 @@ def main(argv=None):
                                        migrate=args.command == "migrate", git_executable=trusted_git,
                                        python_uses_directory=args.python_uses_directory, governance=governance,
                                        **seat_options(args))
-        if args.command in {"status", "events", "resume", "approve", "cancel", "reseat"}:
+        if args.command in {"status", "events", "resume", "approve", "cancel", "reseat", "raise-cap"}:
             require_task_workspace(ledger, args.task_id, engine.workspace)
         if governance is not None and (args.command in {"resume", "worker-once", "worker-run"}
                                        or (args.command == "start" and not args.queue_only)):
@@ -990,6 +997,13 @@ def main(argv=None):
                 ledger.cancel(args.task_id)
             elif args.command == "reseat":
                 engine.reseat(args.task_id, args.profile)
+            elif args.command == "raise-cap":
+                from .hosted import raise_cap
+                guard = getattr(ledger, "worker_lock", None)
+                # The operator's authority over spend, like an approval: refused during a hold, and
+                # never while a worker runs the task.
+                with admission(), (guard(args.task_id) if guard else exclusively(ledger.path, args.task_id)):
+                    raise_cap(ledger, args.task_id, args.tokens, f"uid:{os.getuid()}")
             result = status(ledger, args.task_id)
         print(json.dumps(result, ensure_ascii=True))
         return 1 if isinstance(result, dict) and result.get("state") == "FAILED" else 0

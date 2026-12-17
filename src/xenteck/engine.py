@@ -4,7 +4,7 @@ from contextlib import aclosing, contextmanager
 import fcntl
 import json
 from pathlib import Path
-from time import monotonic
+from time import monotonic, time
 from dataclasses import asdict
 
 from .agent_context import (
@@ -523,6 +523,16 @@ class Engine:
             return row
         return self._change(row, records=[(hosted.SEAT_EVENT, dict(mark))])
 
+    def _cap_reached(self, row, events):
+        """For a hosted seat's task: why it may not call its model now (hosted.cap_reached), or None."""
+        try:
+            profile = getattr(self.providers.resolve(row["profile"]), "profile", None)
+        except ValueError:
+            return None
+        if type(profile) is not hosted.HostedProfile:
+            return None
+        return hosted.cap_reached(profile, events, self.ledger, time())
+
     async def _turns(self, task_id, lease=None):
         ledger = self.ledger
         while True:
@@ -546,6 +556,16 @@ class Engine:
                 events = ledger.events(task_id, include_private_skill=True)
                 if any(event["kind"] == AGENT_EVENT for event in events):
                     return self._fail(row, "invalid reviewed agent task identity")
+            if state == hosted.CAPPED:
+                # A hosted task stopped at a cap goes on only when the cap allows it again (H6).
+                row = self._mark_seat(row, events)
+                events = ledger.events(task_id, include_private_skill=True)
+                stop = self._cap_reached(row, events)
+                if stop is not None:
+                    return row
+                self._change(row, target="RUNNING", records=[(hosted.RESUME_EVENT, {
+                    "used": hosted.task_usage(events)[0], "tokens_per_task": hosted.task_cap(events)})])
+                continue
             if state == "VERIFYING":
                 try:
                     answer = next(e["payload"]["content"] for e in reversed(events) if e["kind"] == "assistant")
@@ -681,6 +701,10 @@ class Engine:
             if row["turns"] >= row["max_turns"]:
                 return self._fail(row, "turn budget exhausted")
             row = self._mark_seat(row, events)
+            stop = self._cap_reached(row, ledger.events(task_id, include_private_skill=True))
+            if stop is not None:
+                # H6: a hosted task at a cap stops in a named state before anything is sent.
+                return self._change(row, target=hosted.CAPPED, records=[(hosted.CAP_EVENT, stop)])
             if await self._summarize(task_id, row, events, scopes, lease):
                 continue
             began, usage = None, None

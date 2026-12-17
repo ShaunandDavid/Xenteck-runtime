@@ -3860,3 +3860,19 @@ no Docker inside the distro so Docker cases skip):
   profiles and the full guide (item 22).
 - CI: the test job runs `tests/test_hosted_seats.py` and pins its pass line
   (`Ran 5 tests`).
+
+## Hosted caps and what the operator sees (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 20, D2)
+
+- Status: Integration-tested against stand-in HTTPS providers (local; hosted
+  CI: not yet run when this was written; the room entry for this landing
+  names the runs). Postgres day count and every real provider: Unverified.
+- What changed: task state `CAP_REACHED` (from RUNNING; to RUNNING, FAILED,
+  CANCELLED); the engine checks the task cap, the provider's UTC-day cap and
+  unreported counts before each hosted model call and stops there with a
+  `hosted_cap_reached` record; `xenteck raise-cap TASK TOKENS`; status/API
+  show `seat` (with caps in force), `usage`, `cap_reached`; the console shows
+  them; the worker queue treats a capped task as waiting for the operator.
+  The seat mark now carries the caps; `hosted._MODEL` no longer allows "@"
+  (the adapter's own check never did).
+- CI: test job pins `tests/test_hosted_caps.py` (`Ran 4 tests`); console job
+  step "Verify hosted caps in the record, the API and the console".

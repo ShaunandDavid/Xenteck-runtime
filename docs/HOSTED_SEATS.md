@@ -7,10 +7,9 @@ runtime seats only a local model server, exactly as before.
 Grandpa's word (2026-12-17, 11:55 AM Eastern): "I have apis and api money, can you make it so we
 can add more api?" The pinned rules are H1 to H8 of the run plan (version 9).
 
-**Status of this guide.** Plan v9 item 19 (the keyed OpenAI-compatible connection) is what is built.
-Still to come: item 20 (the spend caps are read and checked but **not yet enforced**), item 21 (the
-Anthropic Messages protocol), item 22 (the `hosted check` command, the full guide and sample
-profiles). Every real provider is **Unverified**: no Opie has called one, and none will; the first
+**Status of this guide.** Built: plan v9 item 19 (the keyed OpenAI-compatible connection) and item
+20 (the spend caps and what you see). Still to come: item 21 (the Anthropic Messages protocol), item 22
+(the `hosted check` command, the full guide and sample profiles). Every real provider is **Unverified**: no Opie has called one, and none will; the first
 real call to each is Grandpa's, by his own hand.
 
 ## What leaves the lab
@@ -52,8 +51,8 @@ A JSON file of yours, outside the workspace, not writable by others, with exactl
 - `protocol`: `openai` (the OpenAI-compatible chat completions request). `anthropic` comes with
   item 21.
 - `key_name`: the name of the key in your key file.
-- `caps`: tokens per task and per day, whole numbers; per task no more than per day. Item 20
-  enforces them.
+- `caps`: tokens per task and per day, whole numbers; per task no more than per day. Required: a
+  profile without them is refused.
 
 ## Using it
 
@@ -65,6 +64,37 @@ xenteck --workspace DIR --hosted-profile PROFILE.json --hosted start --open-seat
 with `--local-model`, `--model-port` or `--model-protocol` (those are for the local server);
 `--model-context` and `--model-seconds` apply to either. The terminal UI and the web API take the
 same options.
+
+## Spend caps
+
+Every hosted call's token counts come from the provider's own reply (its usage block) and are kept
+in the task's record. Before each model call of a hosted task the runtime checks:
+
+- **The task's cap.** Prompt plus output tokens of all its calls so far, against `tokens_per_task`
+  (or the cap you raised for that task).
+- **The day's cap.** Prompt plus output tokens of every task seated on this provider label since
+  midnight UTC, against `tokens_per_day`.
+- **Unreported usage.** If the provider's last answer reported no token counts, the cap cannot be
+  kept, so the task stops too.
+
+At a cap the task stops in the state `CAP_REACHED` before anything more is sent, and the record says
+which cap, how much was used and the limit. It never runs on silently. One call can pass a cap by its
+own size; the next one does not start. To let it go on:
+
+```
+xenteck --workspace DIR raise-cap TASK_ID TOKENS      # the task's own cap, above what it has used
+xenteck --workspace DIR --hosted-profile PROFILE.json --hosted resume TASK_ID
+```
+
+For the day's cap, raise `tokens_per_day` in the profile, or wait for the next UTC day, then resume.
+`raise-cap` sends nothing; like `approve`, it goes through the hold's admission check, and it takes the task's worker lock.
+
+## What you see
+
+`xenteck status` and the web API's task view show the seat (`"seat"`: provider label, model, host
+and the caps in force), the usage the provider reported (`"usage"`) and, for a stopped task, the cap
+it reached (`"cap_reached"`). The task history shows the usage per task. The console's task view shows
+the hosted seat, its caps, the usage and a TOKEN CAP REACHED notice.
 
 ## Where the bench calls, and what is refused
 
