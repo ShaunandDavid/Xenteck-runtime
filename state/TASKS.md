@@ -3610,3 +3610,29 @@ no Docker inside the distro so Docker cases skip):
 - Missing: a room peer reaching a listed host through the task's gateway; the
   room host guide and lifecycle (A10), which must say where room peers live (a
   folder the room's account cannot change).
+
+## Time and token counts of every model call (2026-12-17, Opus 5.5 hourly run, 05:06Z; plan v7 item 13, B3)
+
+- Implemented: `src/xenteck/model_usage.py` (`KIND = "model_usage"`, `record`,
+  `totals`, `totals_by_task`); `models.Usage`, `reported_count`,
+  `reported_usage` and a `usage` field on `ModelEvent` (only on `done`, checked
+  by `checked_event`); the Ollama adapter reads `prompt_eval_count` and
+  `eval_count` from its final frame, the OpenAI-compatible adapter reads the
+  `usage` block; the engine records one event per model call (turn or summary,
+  answered or failed) in the same change as what the call produced; totals in
+  `cli.status` (so `GET /tasks/{id}` and the command line) when the task called
+  its model, in every `task_history.page` item (`GET /task-history`, null when
+  none) and as a third line of the terminal history row.
+- Fixture-tested: `tests/test_model_usage.py` (8 tests: the two parsers, the
+  event check, the engine's turn, failure and summary records, and two round
+  trips through synthetic loopback servers with the real adapters, one through
+  the real web API). Local as an ordinary user. Hosted CI: not yet run when
+  this was written. Pinned in the CI test job ("Ran 8 tests", pass line, OK).
+- Changed contract: every `GET /task-history` item now has a `usage` key
+  (`tests/test_task_history.py` updated); a task that called its model has a
+  `usage` key in its status.
+- Unverified: a real Ollama or OpenAI-compatible server on a real model (no
+  model server in this cloud box).
+- Not counted (by design, DECISIONS "Time and token counts"): calls interrupted
+  by a hold, a cancel or the task's time limit; the runtime's own window
+  refusals; a reviewer's or child's calls in its parent's totals.

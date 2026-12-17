@@ -47,7 +47,11 @@ The authenticated `GET /task-history` route additionally accepts `created_since`
 (whole Unix seconds), `limit` (1–50), and its own `cursor`. Results are ordered by
 creation time and task ID. For a given search, newer tasks are excluded from later
 pages, but state and queue metadata are current and can change between requests.
-Only the configured server workspace is searched. This route never returns task
+Only the configured server workspace is searched. Each result carries `usage`: the
+totals of the task's model calls (`model_calls`, `seconds`, `prompt_tokens`,
+`output_tokens`, `tokens_complete`), or null for a task that has not called its model;
+a token count the model server did not report is null. `GET /tasks/{id}` carries the
+same totals once the task has called its model. This route never returns task
 instructions, audit payloads, answers, approval details or worker leases. No search
 state is stored in the browser. On PostgreSQL, apply the current schema migrations
 before opening the console.

@@ -2225,3 +2225,26 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The solid board's header now names the browser, MCP and skills; ROOM_PENDING
   holds only row 2 (A10). When A10 lands, remove it and regenerate with a test
   room up (`. DIR/room.env; python tests/seat_acceptance.py --solid --write`).
+
+## Time and token counts (2026-12-17, Opus 5.5 hourly run, 05:06Z; plan v7 B3)
+
+- Every model call site in the engine (`_summarize`, the turn in `_loop`) sets
+  `began = monotonic()` right before `provider.generate(...)` and records
+  `model_usage.record(purpose, row["turns"] + 1, seconds, usage, outcome)` in
+  the same `_change` as its result. A new model call site must do the same, or
+  its calls vanish from the totals.
+- A provider reports counts ONLY on its `done` event:
+  `ModelEvent("done", usage=reported_usage(prompt, output))`. `reported_usage`
+  turns odd values into None and returns None when neither count was given, so
+  `ModelEvent("done")` stays equal for servers that report nothing. A new
+  adapter should use it rather than its own checks.
+- The event goes directly BEFORE the answer (`assistant`) or the summary record,
+  and before `failure` on a failed call. The model view ignores it; tests that
+  count events of a turn will see one more.
+- Totals are computed from the events every time (no stored column, no
+  migration): `model_usage.totals(events)` for one task,
+  `model_usage.totals_by_task(db, ids)` for a history page (one query, `?`
+  placeholders, works through the PostgreSQL adapter's translation; PostgreSQL
+  itself not exercised here).
+- If a future item adds token budgets, read them from these events; nothing
+  decides anything from them today.
