@@ -193,11 +193,10 @@ class RoomHelperBrowser(unittest.TestCase):
 
     def fake(self, name, body):
         """A stand-in browser: logs each start (its PID and profile), then does body. In body, NAP
-        is a copy of sleep(1) whose path carries this test's marker, so alive() finds it."""
-        nap = self.root / self.marker
-        if not nap.exists():
-            shutil.copy(shutil.which("sleep"), nap)
-        body = body.replace("NAP", str(nap))
+        sleeps 300 seconds with this test's marker in its command line, so alive() finds it. (Not
+        a renamed copy of sleep(1): a multi-call coreutils, as on newer runners, refuses that name.)"""
+        body = body.replace("NAP", f"/usr/bin/python3 -c 'import sys,time; time.sleep(int(sys.argv[1]))' 300 "
+                                   f"{self.marker}")
         log = self.root / f"{name}.log"
         script = self.root / name
         script.write_text('#!/bin/sh\nfor a in "$@"; do case "$a" in --user-data-dir=*) profile="${a#*=}";; esac; '
@@ -211,7 +210,7 @@ class RoomHelperBrowser(unittest.TestCase):
         self.assertEqual(profiles(os.getuid()), self.before, "a browser profile is left on the room")
 
     def test_a_start_that_stays_silent_twice_is_ended_on_the_room_twice(self):
-        binary, log = self.fake("silent", "NAP 300 & setsid NAP 300 & exec NAP 300")
+        binary, log = self.fake("silent", "NAP & setsid NAP & exec NAP")
         site = Site()
         with self.stand_in as channel, mock.patch.object(seat_browser, "STARTS", (1, 1)), \
                 self.assertRaises(BrowserError) as caught:
@@ -252,7 +251,7 @@ class RoomHelperBrowser(unittest.TestCase):
         self.assert_nothing_left()
 
     def test_the_room_ends_the_browser_when_the_bench_closes_its_side_or_its_time_runs_out(self):
-        binary, _ = self.fake("hangs", "NAP 300 & exec NAP 300")
+        binary, _ = self.fake("hangs", "NAP & exec NAP")
 
         async def scenario(channel, seconds, close):
             job = room.new_job_id()
@@ -284,7 +283,7 @@ class RoomHelperBrowser(unittest.TestCase):
         # Without its helper, the job's stop finds the browser's processes by its group and session
         # (as for a shell job whose supervisor died); one that left both is found only while the
         # helper, their subreaper, lives (the test above).
-        binary, _ = self.fake("orphans", "NAP 300 & exec NAP 300")
+        binary, _ = self.fake("orphans", "NAP & exec NAP")
 
         async def scenario(channel):
             job = room.new_job_id()
