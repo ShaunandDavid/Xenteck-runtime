@@ -1565,7 +1565,9 @@ jobs:
           set -euo pipefail
           scratch="$(mktemp -d)"
           trap 'rm -rf -- "$scratch"' EXIT
-          (cd web && npx playwright test tests/hosted-seat.spec.js --reporter=list) 2>&1 | tee "$scratch/console.log"
+          # Its own output folder: a second run in web/test-results would wipe the review artifact uploaded below.
+          (cd web && npx playwright test tests/hosted-seat.spec.js --reporter=list --output "$scratch/results") 2>&1 \
+            | tee "$scratch/console.log"
           grep -Fqx 'Hosted seat in the console: provider label, model, caps, usage and the cap reached were shown' "$scratch/console.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hosted_caps.py -v 2>&1 | tee "$scratch/caps.log"
