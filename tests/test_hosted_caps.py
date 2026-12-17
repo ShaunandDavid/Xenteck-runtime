@@ -71,11 +71,17 @@ class Caps(unittest.TestCase):
                                                   caps={"tokens_per_task": task, "tokens_per_day": day})
 
     def cli(self, *argv):
-        """The operator's own command, as `xenteck` would run it (no hosted flags: raising sends nothing)."""
+        """The operator's own command, as `xenteck` would run it (no hosted flags: raising sends nothing).
+
+        The CLI sets the process umask to 077, as it should for itself; put this test process's back, or
+        every later test in the same run would make private files where it means to make open ones."""
+        previous = os.umask(0o077)
         try:
             code = cli_main(["--db", str(self.lab.root / "state.sqlite"), "--workspace", str(self.lab.work), *argv])
         except SystemExit as exc:
             code = exc.code
+        finally:
+            os.umask(previous)
         return code
 
     def test_a_task_stops_at_its_cap_and_goes_on_only_after_the_operator_raises_it(self):
