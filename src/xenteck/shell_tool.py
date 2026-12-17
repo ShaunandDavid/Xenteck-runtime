@@ -46,6 +46,11 @@ _IMAGE = re.compile(r"(?:[a-z0-9][a-z0-9./:_-]*@)?sha256:[0-9a-f]{64}")
 _ROOT = re.compile(r"/[A-Za-z0-9_./@+-]+")
 _MASKED_DIRS = (".ssh", ".aws", ".codex")
 _MASKED_FILES = (".env",)
+# Every other .env or .env.* entry at any depth is masked too (run plan v7 B4): files with
+# /dev/null, folders with an empty tmpfs. A path the --mount syntax cannot carry refuses the shell.
+_MOUNTABLE = re.compile(r"[A-Za-z0-9_./@+-]+")
+_ENV_WALK_ENTRIES = 500_000
+_ENV_MASKS = 256
 NETWORK = "--network=none"
 _PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -155,7 +160,51 @@ class ShellTool:
                 if not stat.S_ISREG(path.lstat().st_mode):
                     raise ShellUnavailable(f"the workspace {name} is not a plain file")
                 mounts += ["--mount", f"type=bind,src=/dev/null,dst=/workspace/{name},readonly"]
+        for rel, folder in self._env_entries(root):
+            if folder:
+                mounts += ["--mount", f"type=tmpfs,dst=/workspace/{rel},tmpfs-size=65536"]
+            else:
+                mounts += ["--mount", f"type=bind,src=/dev/null,dst=/workspace/{rel},readonly"]
         return mounts
+
+    def _env_entries(self, root):
+        """Every .env / .env.* file or folder below the top one, as (path, is folder), found
+        without following links. A link of that name is left alone: in the container it can only
+        point at what the container shows anyway, where the masks apply. The masked top-level
+        folders are skipped: their contents are not shown."""
+        found, seen, stack = [], 0, [""]
+        while stack:
+            rel = stack.pop()
+            try:
+                with os.scandir(root / rel if rel else root) as entries:
+                    listing = list(entries)
+            except PermissionError:
+                if self.uid == os.getuid():
+                    continue  # the container runs as this account: it cannot read it either
+                raise ShellUnavailable("a workspace folder could not be checked for .env files") from None
+            for entry in listing:
+                seen += 1
+                if seen > _ENV_WALK_ENTRIES:
+                    raise ShellUnavailable(f"the workspace has more than {_ENV_WALK_ENTRIES} entries to check "
+                                           "for .env files")
+                path = f"{rel}/{entry.name}" if rel else entry.name
+                folded = entry.name.casefold()
+                if not rel and entry.name in _MASKED_DIRS + _MASKED_FILES:
+                    continue
+                if folded == ".env" or folded.startswith(".env."):
+                    if entry.is_symlink():
+                        continue
+                    folder = entry.is_dir(follow_symlinks=False)
+                    if not folder and not entry.is_file(follow_symlinks=False):
+                        raise ShellUnavailable(f"the workspace {path} is not a plain file or folder")
+                    if not _MOUNTABLE.fullmatch(path) or ".." in path.split("/"):
+                        raise ShellUnavailable("a .env file sits at a path the container mount cannot carry")
+                    found.append((path, folder))
+                    if len(found) > _ENV_MASKS:
+                        raise ShellUnavailable(f"the workspace has more than {_ENV_MASKS} .env files to mask")
+                elif entry.is_dir(follow_symlinks=False):
+                    stack.append(path)
+        return sorted(found)
 
     def argv(self, name, config, command, interactive=False, extra=()):
         if not isinstance(command, str) or not command.strip() or "\0" in command:

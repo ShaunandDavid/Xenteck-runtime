@@ -1,6 +1,7 @@
 """Confined UTF-8 file operations with no symlink following (Linux/WSL)."""
 from contextlib import contextmanager
 from difflib import unified_diff
+import errno
 import fcntl
 from hashlib import sha256
 import os
@@ -50,18 +51,38 @@ class Workspace:
         return os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
 
     @contextmanager
-    def entry(self, path):
+    def entry(self, path, create=False):
+        """The open folder of a workspace path and its last name, every folder opened without
+        following links. create=True makes missing folders on the way (private, like the files the
+        tools write); each one made is then opened the same way, so a link put in its place is
+        refused, never followed."""
         parts = workspace_path_parts(path)
         flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
         fd = self.open_root()
         try:
             for part in parts[:-1]:
-                nxt = os.open(part, flags, dir_fd=fd)
+                try:
+                    nxt = os.open(part, flags, dir_fd=fd)
+                except FileNotFoundError:
+                    if not create:
+                        raise
+                    try:
+                        os.mkdir(part, 0o700, dir_fd=fd)
+                    except FileExistsError:
+                        pass  # made meanwhile: opened below like any existing folder
+                    nxt = os.open(part, flags, dir_fd=fd)
                 os.close(fd)
                 fd = nxt
             yield fd, parts[-1]
         finally:
             os.close(fd)
+
+    @staticmethod
+    def _plain_file(fd, name):
+        meta = os.stat(name, dir_fd=fd, follow_symlinks=False)
+        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+            raise ValueError("not a regular workspace file")
+        return meta
 
     @staticmethod
     def _read(fd, name):
@@ -140,9 +161,62 @@ class Workspace:
         data = text.encode()
         if len(data) > MAX_FILE:
             raise ValueError("file exceeds size limit")
-        with self.entry(path) as (fd, name):
+        with self.entry(path, create=True) as (fd, name):
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             return self._checked(self._write(fd, name, path, data), path, data)
+
+    async def move(self, source, destination):
+        """Give one plain workspace file a new path inside the workspace, never replacing a file.
+
+        The file keeps its bytes and mode (same inode). The new name is made with a hard link, which
+        fails when the destination exists, then the old name is removed; where the filesystem will
+        not link, an unoccupied destination is renamed onto. Missing destination folders are made."""
+        self.writable(source)
+        self.writable(destination)
+        workspace_path_parts(destination)  # refuse a bad destination before anything is made
+        with self.entry(source) as (sfd, sname):
+            fcntl.flock(sfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            meta = self._plain_file(sfd, sname)
+            with self.entry(destination, create=True) as (dfd, dname):
+                try:
+                    os.link(sname, dname, src_dir_fd=sfd, dst_dir_fd=dfd, follow_symlinks=False)
+                    linked = True
+                except FileExistsError:
+                    raise ValueError("the destination exists; file.move never replaces a file") from None
+                except OSError as exc:
+                    if exc.errno not in {errno.EPERM, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EMLINK}:
+                        raise
+                    linked = False
+                if linked:
+                    try:
+                        moved = os.stat(dname, dir_fd=dfd, follow_symlinks=False)
+                        if (moved.st_dev, moved.st_ino) != (meta.st_dev, meta.st_ino) or not stat.S_ISREG(moved.st_mode):
+                            raise ValueError("the file changed while it was moved")
+                        os.unlink(sname, dir_fd=sfd)
+                    except BaseException:
+                        os.unlink(dname, dir_fd=dfd)
+                        raise
+                else:
+                    try:
+                        os.stat(dname, dir_fd=dfd, follow_symlinks=False)
+                    except FileNotFoundError:
+                        pass
+                    else:
+                        raise ValueError("the destination exists; file.move never replaces a file")
+                    os.rename(sname, dname, src_dir_fd=sfd, dst_dir_fd=dfd)
+                os.fsync(dfd)
+            os.fsync(sfd)
+        return {"source": source, "destination": destination, "bytes": meta.st_size}
+
+    async def delete(self, path):
+        """Remove one plain workspace file; never a folder, a link or a file with other names."""
+        self.writable(path)
+        with self.entry(path) as (fd, name):
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            meta = self._plain_file(fd, name)
+            os.unlink(name, dir_fd=fd)
+            os.fsync(fd)
+        return {"path": path, "bytes": meta.st_size}
 
     @staticmethod
     def _checked(result, path, data):
@@ -210,6 +284,10 @@ class Workspace:
                      "files:write", "ask", self.patch),
             ToolSpec("file.write", "Replace a workspace UTF-8 file", {"path": 1024, "text": MAX_FILE},
                      "files:write", "ask", self.write),
+            ToolSpec("file.move", "Move a workspace file to a new path; never replaces an existing file",
+                     {"source": 1024, "destination": 1024}, "files:write", "ask", self.move),
+            ToolSpec("file.delete", "Delete one workspace file (not a folder or a link)", {"path": 1024},
+                     "files:write", "ask", self.delete),
             ToolSpec("file.list", "List a workspace directory; use '.' for root", {"directory": 512},
                      "files:read", "allow", self.list_directory),
             ToolSpec("file.grep", "Search bounded readable text files for one literal; narrow directory if truncated",

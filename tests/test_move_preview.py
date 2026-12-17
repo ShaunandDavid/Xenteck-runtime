@@ -122,4 +122,8 @@ class MovePreview(TestCase):
         self.src.write_bytes(b"x" * 65_537)
         self.assertEqual(self.cli(self.src.name, "dest/test").returncode, 2)
         self.assertEqual(list(self.dest.iterdir()), [])
-        self.assertFalse(any(spec.name.startswith("file.move") for spec in self.ws.specs()))
+        # A preview authorizes nothing: the source stays put. The seat's own file.move (run plan
+        # v7 B4) is a separate tool with file.write's scope and risk, never granted by a preview.
+        self.assertTrue(self.src.is_file())
+        move = {spec.name: spec for spec in self.ws.specs()}["file.move"]
+        self.assertEqual((move.scope, move.risk), ("files:write", "ask"))

@@ -2268,3 +2268,20 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The cockpit's interval timer calls `Cockpit._tick`, not `refresh_views`:
   `_tick` drops `NoMatches` (widgets gone while the app closes). Do not route
   user actions through `_tick`; a missing widget there is a real bug.
+
+## Small tool gaps (2026-12-17, Opus 5.5 hourly run, 05:06Z; plan v7 B4)
+
+- `Workspace.entry(path, create=True)` is the only place folders are made;
+  only `file.write` and `file.move`'s destination use it. Keep every other
+  tool on `create=False`.
+- `file.move` holds a `flock` on the SOURCE folder only: taking a second lock
+  on the same folder through another descriptor would refuse a move within one
+  folder.
+- The solid room needs nothing more for new workspace tools than their names in
+  `solid_files.TOOLS` (and `WRITES` for writes): the room runs the light
+  `workspace.py` it is sent.
+- `ShellTool._env_entries` walks the workspace on every container start
+  (bounded at 500,000 entries). If shell starts get slow on huge workspaces,
+  this walk is the first suspect.
+- Row 6 of both boards now names "with the seat's own file.move and
+  file.delete"; regenerate both boards if its probe changes.

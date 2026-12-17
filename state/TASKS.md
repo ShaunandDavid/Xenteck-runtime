@@ -3664,3 +3664,22 @@ no Docker inside the distro so Docker cases skip):
   `test_a_refresh_that_fires_while_the_cockpit_closes_is_dropped` (SQLite and
   PostgreSQL) reproduces the error with `refresh_views()` and passes with the
   tick. Fixture-tested.
+
+## Small tool gaps (2026-12-17, Opus 5.5 hourly run, 05:06Z; plan v7 item 14, B4)
+
+- Implemented: `file.write` makes missing folders inside the workspace (0700,
+  each opened without following links); `file.move` (one plain file, never
+  onto an existing one, same inode, makes destination folders) and
+  `file.delete` (one plain file), scope `files:write`, risk `ask`, served from
+  the room in the solid room (`solid_files.TOOLS`, `WRITES`); the light shell
+  masks every `.env` / `.env.*` file (`/dev/null`) and folder (empty tmpfs)
+  below the top one and the top-level `.env.*` files
+  (`ShellTool._env_entries`). Scoreboard row 6 moves and deletes with the new
+  tools in both rooms (light 16 of 16, solid count unchanged).
+- Fixture-tested: `tests/test_tool_gaps.py` (11 tests). Integration-tested on
+  one machine: `RealSolidGaps` against a local test room (second account,
+  real sshd), and the solid board (row 6 updated) matched a fresh run there. The real
+  container case (`RealDockerMasks`) runs in hosted CI's sandbox job; not run
+  here (no Docker daemon). Hosted CI: not yet run when this was written.
+- Unverified: two real machines; a workspace on a filesystem that refuses hard
+  links (the rename fallback is exercised only by code reading).

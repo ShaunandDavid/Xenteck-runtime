@@ -593,6 +593,15 @@ jobs:
           grep -Fqx "Time and token counts: every model call of a task recorded its wall time and the token counts its server reported (Ollama's prompt_eval_count and eval_count, the OpenAI-compatible usage block); a count the server did not report stayed null; a failed call and a summary call were counted too; the model never saw the counts; and each task's totals reached its status, the web API and the task history." "$scratch/model-usage.log"
           grep -Eq '^Ran 8 tests' "$scratch/model-usage.log"
           grep -Fqx 'OK' "$scratch/model-usage.log"
+      - name: Verify file.write folders, file.move, file.delete and the nested .env masks
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tool_gaps.py -v 2>&1 | tee "$scratch/tool-gaps.log"
+          grep -Fqx "Tool gaps: file.write created missing folders inside the workspace; file.move and file.delete moved and deleted workspace files with file.write's scope and risk and the same path rules; a move onto an existing file, a folder, a link, a hard link, a private name, a parent or absolute path and a linked folder were refused with nothing changed inside or outside the workspace; the light shell masked every nested .env file and folder as it masks the top one." "$scratch/tool-gaps.log"
+          grep -Eq '^Ran 11 tests' "$scratch/tool-gaps.log"
+          grep -Fqx 'OK (skipped=2)' "$scratch/tool-gaps.log"  # the real container runs in the sandbox job, the solid room in the room step
       - name: Verify CI apt installs survive a failing apt source the step does not use
         run: |
           set -euo pipefail
@@ -630,6 +639,10 @@ jobs:
           grep -Fqx "Solid files: the seat created, read, searched, patched, listed, grepped and found files in the room's workspace through its own file tools, as the room's account, with the light room's path rules; a file that exists only on the bench was not found; the bench's workspace was neither read nor written." "$scratch/solid-files.log"
           grep -Eq '^Ran 10 tests' "$scratch/solid-files.log"
           grep -Fqx 'OK' "$scratch/solid-files.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tool_gaps.py -k RealSolidGaps -v 2>&1 | tee "$scratch/tool-gaps-room.log"
+          grep -Fqx "Tool gaps, solid room: file.write made folders and file.move and file.delete moved and deleted files in the room's workspace as the room's account, and refused the same hostile paths there; the bench's workspace was neither read nor written." "$scratch/tool-gaps-room.log"
+          grep -Eq '^Ran 1 test' "$scratch/tool-gaps-room.log"
+          grep -Fqx 'OK' "$scratch/tool-gaps-room.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_file_wall.py -v 2>&1 | tee "$scratch/file-wall-room.log"
           grep -Fqx "Files: create, read, patch, list and search worked in the room workspace; all 25 hostile paths were refused in the light room and in the solid room; no bench file was read or written." "$scratch/file-wall-room.log"
           grep -Eq '^Ran 2 tests' "$scratch/file-wall-room.log"
@@ -1142,6 +1155,11 @@ jobs:
           grep -Eq '^Ran 22 tests' seat-shell.log
           grep -Fqx 'OK' seat-shell.log
           rm seat-shell.log
+          PYTHONPATH=src python -m unittest discover -s tests -p test_tool_gaps.py -k RealDockerMasks -v 2>&1 | tee tool-gaps-docker.log
+          grep -Fqx 'A real container saw every nested .env file empty and read-only and every .env folder empty' tool-gaps-docker.log
+          grep -Eq '^Ran 1 test' tool-gaps-docker.log
+          grep -Fqx 'OK' tool-gaps-docker.log
+          rm tool-gaps-docker.log
           docker build --tag xenteck-seat:ci infra/seat
           export XENTECK_TEST_SEAT_IMAGE="$(docker image inspect --format '{{.Id}}' xenteck-seat:ci)"
           PYTHONPATH=src python -m unittest discover -s tests -p test_seat_image.py -v 2>&1 | tee seat-image.log

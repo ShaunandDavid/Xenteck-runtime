@@ -154,7 +154,7 @@ side of the keys under `/etc/xenteck-test-room` owned by root.
 
 - **The same tools, the same rules, by construction (P9).** In the solid room
   `file.read`, `file.search`, `file.diff`, `file.patch`, `file.write`,
-  `file.list`, `file.grep`, `file.rank`, `file.rank_language`, `file.line`,
+  `file.move`, `file.delete` (B4), `file.list`, `file.grep`, `file.rank`, `file.rank_language`, `file.line`,
   `file.page`, `python.symbols`, `python.imports` and `file.find` keep the light
   room's names, descriptions, fields, scopes and risks
   (`src/xenteck/solid_files.py`). They act on the room's workspace folder as
@@ -181,7 +181,7 @@ side of the keys under `/etc/xenteck-test-room` owned by root.
   any other class name becomes `RoomError`, so a room can never raise the
   engine's own hold or cancellation exceptions on the bench.
 - **The hold (P8).** The hold is checked just before each call is sent. A write
-  (`file.write`, `file.patch`) whose call was sent but whose answer never came
+  (`file.write`, `file.patch`, `file.move`, `file.delete`) whose call was sent but whose answer never came
   may have landed: it raises `RoomUnconfirmed` (outcome unknown), so the engine
   keeps its lease unverified for signed review.
 - **Time.** Each tool's time limit is the light one plus 30 seconds for the SSH
