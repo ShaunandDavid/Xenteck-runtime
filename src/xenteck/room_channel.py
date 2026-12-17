@@ -72,6 +72,8 @@ END_SECONDS = 10  # after the bench closes its side, how long it waits for the r
 # The seat's MCP peers on the room (solid_mcp.py): one long call per peer call, the same frames.
 PEER_SECONDS = 90  # the most a peer may live on the room; the room ends it then by itself
 PEER_REQUEST_BYTES = 65_536  # its request: the peer's command, arguments and working folder
+# The operator's room commands (room_admin.py): what "room fetch" brings back, compressed.
+FETCH_BYTES = 8_388_608
 ROOM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 MAX_WAIT = 30
 CALL_SECONDS = 60
@@ -641,6 +643,30 @@ class RoomChannel:
             raise
         return stream
 
+    async def survey(self):
+        """What the operator's 'room check' reads from the room: its Python, Git and other tools on
+        the room's PATH, its free disk and the state of its workspace folder. Changes nothing."""
+        return await self._call("survey", self.settings.workspace)
+
+    async def reset(self):
+        """Empty the room's workspace folder (the operator's 'room reset', between tasks). The room
+        refuses while a job of any task is still running there. Returns {"removed": entries}."""
+        return await self._call("reset", self.settings.workspace)
+
+    async def fetch(self):
+        """The room's workspace as data (the operator's 'room fetch'): a gzip tar of its regular
+        files and folders, without .git anywhere and without links or special files, at most
+        FETCH_BYTES compressed. Returns (archive bytes, files, skipped)."""
+        reply = await self._call("fetch", self.settings.workspace, reply_bytes=FILES_REPLY_MAX)
+        try:
+            data = decode(reply["archive"])
+            files, skipped = reply["files"], reply["skipped"]
+        except (KeyError, TypeError, ValueError):
+            raise RoomUnavailable("the room did not answer as the room helper does") from None
+        if len(data) > FETCH_BYTES or type(files) is not int or type(skipped) is not int:
+            raise RoomUnavailable("the room did not answer as the room helper does")
+        return data, files, skipped
+
 
 class BrowserStream:
     """One browser on the room, over one SSH connection. The bench writes the browser's DevTools
@@ -781,6 +807,7 @@ BROWSER_REQUEST = $BROWSER_REQUEST
 FRAME = $FRAME
 PENDING = $PENDING
 PEER_SECONDS = $PEER_SECONDS
+FETCH = $FETCH
 PEER_REQUEST = $PEER_REQUEST
 MAX_SECONDS = $MAX_SECONDS
 PATH = "$PATH"
@@ -1965,8 +1992,103 @@ def op_peer(job, seconds, owner, size):
     os._exit(0)
 
 
+def op_survey(workspace):
+    """What a room needs for the seat (the operator's 'room check'). Changes nothing."""
+    plain_parts(workspace)
+    tools = {name: shutil.which(name, path=PATH) is not None for name in ("bash", "git", "node", "pwsh")}
+    disk = os.statvfs(home())
+    path = os.path.join(home(), workspace)
+    try:
+        meta = os.lstat(path)
+        if not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.getuid():
+            state = "not a plain folder of this account"
+        else:
+            state = "empty" if not os.listdir(path) else "in use"
+    except FileNotFoundError:
+        state = "absent"
+    reply({"python": "%d.%d.%d" % sys.version_info[:3], "python_ok": sys.version_info[:2] >= (3, 11),
+           "git": os.access("/usr/bin/git", os.X_OK), "tools": tools, "free": disk.f_bavail * disk.f_frsize,
+           "workspace": state})
+
+
+def running_jobs():
+    """Job folders whose supervisor still runs."""
+    folder = os.path.join(base(), "jobs")
+    found = []
+    for name in os.listdir(folder):
+        d = os.path.join(folder, name)
+        if not JOB.fullmatch(name) or not os.path.isdir(d) or os.path.islink(d):
+            continue
+        raw = read_small(os.path.join(d, "supervisor"))
+        try:
+            pid, start = raw.decode().split()[:2]
+        except (AttributeError, ValueError):
+            continue
+        if started(int(pid)) == start:
+            found.append(name)
+    return found
+
+
+def op_reset(workspace):
+    """Empty the room's workspace folder, refusing while any job runs. Links are removed, never
+    followed (shutil.rmtree with the folder's descriptor)."""
+    if running_jobs():
+        fail("a job is still running on the room; stop it first")
+    fd = open_dir(workspace, True)
+    removed = 0
+    try:
+        for name in os.listdir(fd):
+            meta = os.lstat(name, dir_fd=fd)
+            if stat.S_ISDIR(meta.st_mode):
+                shutil.rmtree(name, dir_fd=fd)
+            else:
+                os.unlink(name, dir_fd=fd)
+            removed += 1
+    finally:
+        os.close(fd)
+    reply({"removed": removed})
+
+
+def op_fetch(workspace):
+    """The workspace as a gzip tar of its regular files and folders (no .git anywhere, no links,
+    no special files), for the bench to unpack as data. Refuses past FETCH bytes compressed."""
+    import io, tarfile
+    os.close(open_dir(workspace, False))
+    root = os.path.join(home(), workspace)
+    buffer, files, skipped = io.BytesIO(), 0, 0
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        for top, folders, names in os.walk(root, followlinks=False):
+            kept = []
+            for name in sorted(folders):
+                if name == ".git" or os.path.islink(os.path.join(top, name)):
+                    skipped += 1
+                    continue
+                kept.append(name)
+            folders[:] = kept
+            relative = os.path.relpath(top, root)
+            if relative != ".":
+                tar.add(top, arcname=relative, recursive=False)
+            for name in sorted(names):
+                path = os.path.join(top, name)
+                meta = os.lstat(path)
+                if name == ".git" or not stat.S_ISREG(meta.st_mode):
+                    skipped += 1
+                    continue
+                with open(path, "rb") as stream:
+                    info = tar.gettarinfo(arcname=os.path.normpath(os.path.join(relative, name)), fileobj=stream)
+                    tar.addfile(info, stream)
+                files += 1
+                if buffer.tell() > FETCH:
+                    fail("the workspace is larger than one fetch carries (%d bytes compressed)" % FETCH)
+    data = buffer.getvalue()
+    if len(data) > FETCH:
+        fail("the workspace is larger than one fetch carries (%d bytes compressed)" % FETCH)
+    reply({"archive": base64.b64encode(data).decode("ascii"), "files": files, "skipped": skipped})
+
+
 OPS = {"hello": op_hello, "netprobe": op_netprobe, "start": op_start, "output": op_output, "input": op_input, "stop": op_stop,
-       "forget": op_forget, "put": op_put, "get": op_get, "files": op_files, "browser": op_browser, "peer": op_peer}
+       "forget": op_forget, "put": op_put, "get": op_get, "files": op_files, "browser": op_browser, "peer": op_peer,
+       "survey": op_survey, "reset": op_reset, "fetch": op_fetch}
 try:
     CALLS = count_call()
     operation = OPS.get(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -1987,5 +2109,6 @@ HELPER = _HELPER.substitute(PACKAGES=SEAT_PACKAGES, PROTOCOL=PROTOCOL, BASE=BASE
                             PATH=ROOM_PATH, FILES=FILES_BYTES, FILES_PLAIN=FILES_PLAIN_BYTES,
                             BROWSER_SECONDS=BROWSER_SECONDS, BROWSER_REQUEST=BROWSER_REQUEST_BYTES,
                             FRAME=FRAME_BYTES, PENDING=PENDING_BYTES,
-                            PEER_SECONDS=PEER_SECONDS, PEER_REQUEST=PEER_REQUEST_BYTES)
+                            PEER_SECONDS=PEER_SECONDS, PEER_REQUEST=PEER_REQUEST_BYTES,
+                            FETCH=FETCH_BYTES)
 HELPER_BYTES = HELPER.encode("utf-8")

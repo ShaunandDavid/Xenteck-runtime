@@ -276,6 +276,10 @@ class SeatGit:
         if bundle != SEED:
             raise ValueError("the seed bundle has a fixed name")
         if sorted(os.listdir(self.root)) != [SEED]:
+            # Refused: take back the bundle the bench just put here, so a refusal leaves nothing behind.
+            leftover = self.root / SEED
+            if leftover.is_file() and not leftover.is_symlink():
+                leftover.unlink()
             raise ValueError("the room's workspace must hold nothing but the seed bundle; reset it first")
         source = self.root / SEED
         meta = source.lstat()
