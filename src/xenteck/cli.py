@@ -116,10 +116,16 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         from importlib.util import find_spec
         if find_spec("httpx") is None:
             raise ValueError("--seat-browser needs httpx (install the 'search' extra)")
-        if not (os.path.isabs(seat_browser) and os.path.isfile(seat_browser) and os.access(seat_browser, os.X_OK)):
+        if seat_room is not None:
+            # The solid room: the path is the browser's on the room, which starts it (A8); the
+            # browser is built with the room's channel below.
+            from .solid_browser import room_browser_path
+            room_browser_path(seat_browser)
+        elif not (os.path.isabs(seat_browser) and os.path.isfile(seat_browser) and os.access(seat_browser, os.X_OK)):
             raise ValueError("--seat-browser needs the absolute path of an executable Chromium or Chrome")
-        from .seat_browser import SeatBrowser
-        browser = SeatBrowser(seat_browser)
+        else:
+            from .seat_browser import SeatBrowser
+            browser = SeatBrowser(seat_browser)
     checkpoints = None
     if checkpoint_dir is not None:
         if workspace is None:
@@ -151,6 +157,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             gateway = Gateway(settings.gateway, ledger.network, governance=governance)
         shell = SolidShell(RoomChannel(settings), seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
                            output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, gateway=gateway)
+        if seat_browser is not None:
+            from .solid_browser import SolidBrowser
+            browser = SolidBrowser(shell.channel, seat_browser)
     elif shell_image is not None:
         if workspace is None:
             raise ValueError("the seat shell needs a workspace")
@@ -237,6 +246,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs = SolidFiles(shell.channel, workspace.readonly_prefixes).serve(specs)
         keep = {spec.name for spec in (shell.spec(), *shell.job_specs())} | ROOM_FILE_TOOLS | {
             spec.name for spec in specs if spec.scope in SOLID_ROOM_BENCH_SCOPES}
+        if browser is not None:
+            keep.add(browser.spec().name)  # Chromium runs on the room (A8)
         specs = refuse_outside_room(specs, keep)
     if model_context is not None:
         # Fit the byte budgets to the operator's window: the tool schemas travel outside the
@@ -328,7 +339,8 @@ def add_seat_options(parser):
                         help="Offer browser.open: one public https:// page in a headless Chromium at this absolute "
                              "path, each page approved by you; the browser has no network of its own and every "
                              "request it makes is fetched or refused, and listed, by the runtime (needs the "
-                             "'search' extra; not as root)")
+                             "'search' extra; not as root). With --seat-room, PATH is the browser on the room "
+                             "machine, which runs it as the room's account")
     parser.add_argument("--checkpoint-dir", metavar="DIR",
                         help="Save workspace checkpoints in this private folder outside the workspace: each "
                              "open-seat task saves its start, the seat may save and restore, and "
