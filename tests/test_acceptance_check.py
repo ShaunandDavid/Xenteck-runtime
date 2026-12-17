@@ -30,6 +30,7 @@ from xenteck.ledger import Ledger
 from xenteck.models import ModelEvent, ProviderRegistry, ScriptedProvider
 from xenteck.policy import Broker, ToolSpec
 from xenteck import room_channel as room
+from xenteck.solid_files import TOOLS as ROOM_FILE_TOOLS, SolidFiles
 from xenteck.solid_shell import SolidShell, refuse_outside_room
 from xenteck.state import State
 from xenteck.worker import once
@@ -43,8 +44,8 @@ PASS_LINE = ("Acceptance check: a task's command ran in the seat's own shell and
              "checked again and completed")
 
 SOLID_PASS_LINE = ("Acceptance check, solid room: the check's command ran on the room account in the room's "
-                   "workspace, its file part was refused by the room's file tools and failed the check, and "
-                   "nothing of the check ran or was read on the bench")
+                   "workspace and its file part was read there by the room's file tools; a file that exists "
+                   "only on the bench failed the check; nothing of the check ran or was read on the bench")
 
 
 def kinds(ledger, task):
@@ -306,19 +307,22 @@ class RealSolidRoomCheck(unittest.IsolatedAsyncioTestCase):
         (work / "notes.txt").write_text("bench file\n")
         ws = Workspace(work)
         shell = SolidShell(room.RoomChannel(settings), seconds=60)
-        keep = {spec.name for spec in (shell.spec(), *shell.job_specs())}
+        keep = {spec.name for spec in (shell.spec(), *shell.job_specs())} | ROOM_FILE_TOOLS
+        files = SolidFiles(shell.channel).serve(ws.specs())  # as build_runtime serves them (A4)
         ledger = Ledger(root / "seat.sqlite")
         provider = ScriptedProvider({0: (ModelEvent("text", "Done."), ModelEvent("done"))})
         engine = Engine(ledger, ProviderRegistry({"fixture": provider}),
-                        Broker([*refuse_outside_room(ws.specs(), keep), shell.spec(), *shell.job_specs()]),
+                        Broker([*refuse_outside_room(files, keep), shell.spec(), *shell.job_specs()]),
                         workspace=ws.identity())
         engine.releases.append(shell.release)
         marker = "xt-accept-" + os.urandom(4).hex()
         command = f'test "$(id -u)" = {uid} && printf {marker} > checked.txt'
-        passed = ledger.create("check in the room", workspace=ws.identity(), check={"command": command})
+        passed = ledger.create("check in the room", workspace=ws.identity(),
+                               check={"command": command, "files": [{"path": "checked.txt", "text": marker}]})
         row = await engine.run(passed)
         [result] = results(ledger, passed)
-        self.assertEqual((row["state"], result["result"], result["by"]), ("COMPLETE", "passed", ["command"]), result)
+        self.assertEqual((row["state"], result["result"], result["by"]), ("COMPLETE", "passed", ["command", "files"]),
+                         result)
         self.assertEqual(await shell.channel.get("checked.txt", 100), marker.encode())
         refused = ledger.create("check a file in the room", workspace=ws.identity(),
                                 check={"command": "true", "files": [{"path": "notes.txt", "text": "bench file\n"}]})
@@ -326,7 +330,7 @@ class RealSolidRoomCheck(unittest.IsolatedAsyncioTestCase):
         [result] = results(ledger, refused)
         self.assertEqual((row["state"], result["result"], result["command"]["passed"]), ("FAILED", "failed", True))
         self.assertEqual(result["files"], [{"path": "notes.txt", "passed": False,
-                                            "reason": "not readable by the seat's file tools: NoSolidRoomVersionYet"}])
+                                            "reason": "not readable by the seat's file tools: FileNotFoundError"}])
         self.assertEqual(sorted(p.name for p in work.iterdir()), ["notes.txt"])
         self.assertNotIn("verified", kinds(ledger, refused))
         print(SOLID_PASS_LINE)

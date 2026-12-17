@@ -119,8 +119,9 @@ side of the keys under `/etc/xenteck-test-room` owned by root.
 - **Never on the bench, no fallback (P4, P5).** Every other tool that runs a
   program or touches a file keeps its name and fields, says in its description
   that it is not available in the solid room yet, and refuses every call with
-  the error `NoSolidRoomVersionYet`: the file tools, `file.find`, Git, the
-  forge, skills, checkpoints, MCP peers, the browser and the Python use tool.
+  the error `NoSolidRoomVersionYet`: Git, the forge, skills, checkpoints, MCP
+  peers, the browser and the Python use tool. (The file tools and `file.find`
+  did too until A4; see "The solid files".)
   `plan.update`, memory, `web.fetch` and `web.search` stay on the bench (they
   neither run a program nor touch a file); subagents use the same refusing
   catalog as their parent.
@@ -146,6 +147,50 @@ side of the keys under `/etc/xenteck-test-room` owned by root.
 - **The test room** (`scripts/test_room.sh`) closes the room account's network
   with an owner-match firewall rule (`DROP` for everything but loopback) and
   writes `XENTECK_TEST_ROOM_NETWORK=closed`.
+
+## The solid files (A4)
+
+- **The same tools, the same rules, by construction (P9).** In the solid room
+  `file.read`, `file.search`, `file.diff`, `file.patch`, `file.write`,
+  `file.list`, `file.grep`, `file.rank`, `file.rank_language`, `file.line`,
+  `file.page`, `python.symbols`, `python.imports` and `file.find` keep the light
+  room's names, descriptions, fields, scopes and risks
+  (`src/xenteck/solid_files.py`). They act on the room's workspace folder as
+  the room's account. Each call sends the light room's own file code
+  (`workspace.py` and the standard-library-only modules it uses, plus
+  `seat_find.py`, about 43 KB, compressed) to the room helper's `files`
+  operation, which loads it from memory under the room's
+  `/usr/bin/python3 -I -S`, builds the light room's `Workspace` on the room's
+  workspace folder and runs the tool's own handler there. So the room refuses
+  exactly what the light room refuses (parent and absolute paths, NUL, links,
+  hard-linked files, `.env`, `.git`, `.ssh`, `.aws`, `.codex`, read-only
+  prefixes), with the same limits, and the light room's edit check runs on what
+  was written. Nothing is installed or cached on the room. The room's Python
+  must be 3.11 or newer (the edit check reads TOML); an older one says so and
+  runs nothing.
+- **Never on the bench, no fallback (P4, P5).** When the room is not
+  configured, not reachable or refused, the tool fails and nothing is read or
+  written anywhere; a file that exists only in the bench's workspace is not
+  found.
+- **The room's answer is data.** The bench parses one JSON line and runs
+  nothing it sends. A tool's own refusal comes back as the light room's
+  built-in exception class (`ValueError`, `FileNotFoundError` and the others
+  listed in `RAISED`), so the record shows the same error code in both rooms;
+  any other class name becomes `RoomError`, so a room can never raise the
+  engine's own hold or cancellation exceptions on the bench.
+- **The hold (P8).** The hold is checked just before each call is sent. A write
+  (`file.write`, `file.patch`) whose call was sent but whose answer never came
+  may have landed: it raises `RoomUnconfirmed` (outcome unknown), so the engine
+  keeps its lease unverified for signed review.
+- **Time.** Each tool's time limit is the light one plus 30 seconds for the SSH
+  round trip to another machine; a reply is at most 1 MiB.
+- **Tests.** `tests/test_solid_files.py` (the wiring without a room, the
+  helper's `files` operation on this account, and the seat against the test
+  room) and `tests/test_file_wall.py`, whose `BothRoomsFileWall` works the same
+  25 hostile paths against the light room and against the solid room (planted
+  on the room machine, with a separate planted copy on the bench that no call
+  may reach) and prints this item's pass line. The acceptance check's file part
+  now reads in the room too.
 
 ## The rules (P1 to P10)
 
@@ -224,7 +269,7 @@ Not promised:
 | This note (A1) | Implemented (docs) | |
 | Room channel (A2) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Solid shell (A3) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
-| Solid files (A4) | Integration-tested (one machine, second account) | a second machine |
+| Solid files (A4) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine; a room whose Python is older than 3.11 refuses |
 | Solid scoreboard in hosted CI (A5) | Integration-tested in hosted CI, rows without a room version PARTIAL with the reason | a second machine |
 | Git and dependencies on the room (A6), browser (A8), MCP peers (A9) | Integration-tested (one machine) | a second machine |
 | Allow-list gateway (A7) | Integration-tested (real proxy, real refusals in the ledger) | firewall on a real room: Unverified |

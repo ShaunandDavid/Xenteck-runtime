@@ -3440,3 +3440,25 @@ no Docker inside the distro so Docker cases skip):
 - Missing: the web API and the terminal UI cannot attach a check yet (the
   command line and `Ledger.create` can); the model is not told the check (the
   working brief, B1, may choose to).
+
+## Solid room: the solid files (2026-12-17, Opus 5.5 hourly run, 00:06Z; plan v7 item 4, A4 part 2)
+
+- Implemented: `src/xenteck/solid_files.py` (SolidFiles, `TOOLS`, `WRITES`,
+  `bundle()`, `raised()`); the room helper's `files` operation and
+  `RoomChannel.files` in `src/xenteck/room_channel.py`; the solid branch of
+  `build_runtime` serves the 14 light file tools from the room and keeps them
+  out of the refusing wrapper. The room runs the light room's own file code,
+  sent with each call. `seat_acceptance.Rig(seat_room=...)` builds the seat as
+  `--seat-room` does (for A5).
+- Fixture-tested and Integration-tested (one machine, a second account behind
+  a real sshd) as labelled in `docs/TEST_MATRIX.md` ("Solid room: the solid
+  files"); the both-rooms file wall prints plan v7 A4's pass line. Local as an
+  ordinary user against a local test room. Hosted CI: not yet run when this was
+  written.
+- Changed tests: `test_solid_shell`'s refusal test now expects the file tools
+  served and Git and skills refusing; `RealSolidRoomCheck`'s file part now reads
+  in the room (new pass line, pinned in CI).
+- Unverified: two real machines; a room whose Python is older than 3.11.
+- Missing: the solid scoreboard (A5); Git, dependencies, browser and MCP peers
+  on the room (A6, A8, A9); `file.write` creating parent folders (B4, both
+  rooms).

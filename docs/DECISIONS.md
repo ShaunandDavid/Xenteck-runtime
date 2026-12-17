@@ -1870,6 +1870,21 @@ Same direction as the open seat. Three changes, each with the default path uncha
   `policy.WORKSPACE_INTERNAL`); a room making no claim asks for every command.
   The hold's promise is unchanged: a hold stops the seat's processes on the
   room, and an unconfirmed stop leaves the lease unverified for signed review.
+- **Built on it: the solid files (run plan v7 A4, part 2; 2026-12-17).** Same
+  ruling, same words: Grandpa asked for "a version that's just more solid" and
+  answered "just keep pushing threw it". In the solid room the seat's file
+  tools act on the room's workspace (P3) and never on the bench (P4, P5), with
+  the light room's names, fields, scopes and risks (P9). Choices that are mine,
+  for Grandpa or the attended chat to strike: (1) the room runs the light
+  room's OWN file code, sent with every call and loaded from memory, rather
+  than a second implementation of the path rules, so the two rooms cannot
+  drift apart; the price is about 43 KB (compressed to about 11 KB) per call
+  and a Python 3.11 or newer on the room. (2) Each file tool's time limit is
+  the light one plus 30 seconds for the network round trip. (3) A room's
+  refusal is reported with the light room's exception class only for built-in
+  classes; anything else is `RoomError`. The hold's promise is unchanged: the
+  hold is checked before each call is sent, and a write whose answer never came
+  is outcome unknown, so its lease waits for signed review.
 
 ## The acceptance check: what a finished task's record may claim (2026-12-16, plan v7 B2)
 
