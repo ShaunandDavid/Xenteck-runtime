@@ -172,6 +172,7 @@ class Settings(unittest.TestCase):
         shell = SolidShell(channel, gateway=Gateway(settings.gateway, lambda *_: None))
         self.assertIn("pypi.org", shell.brief_room)
         self.assertIn("https_proxy", shell.brief_room)
+        self.assertIn("where your file tools work too", shell.brief_room)
         with self.assertRaises(ValueError):
             SolidShell(room.RoomChannel(room.RoomSettings.load(path)), gateway=Gateway(settings.gateway,
                                                                                        lambda *_: None))

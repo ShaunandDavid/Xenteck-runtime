@@ -84,8 +84,8 @@ class SolidShell:
                         ", every request recorded" if hosts else
                         "; the operator's gateway lists no host, so nothing goes out")
         return ("Room: solid. Your shell runs Bash on a separate Linux machine as an ordinary account, in its "
-                f"workspace folder, which persists; {network}. A tool not available in the solid room refuses "
-                "every call.")
+                f"workspace folder, which persists and where your file tools work too; {network}. A tool not "
+                "available in the solid room refuses every call.")
 
     def spec(self):
         return ToolSpec(NAME, "Run one Bash command on the solid room: a separate Linux machine where you work as "

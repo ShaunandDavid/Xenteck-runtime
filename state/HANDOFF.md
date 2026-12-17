@@ -2116,3 +2116,6 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   revoke with the task; do not add a second gateway.
 - The test room's loopback is open to the room account: a test must not take a
   room program reaching a bench loopback server as proof of anything.
+- `SolidShell.brief_room` now also says the file tools work in the room's
+  workspace folder (the 00:06Z run's A4 follow-up note) and, with a gateway,
+  names it and up to six listed hosts.
