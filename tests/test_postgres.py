@@ -68,7 +68,7 @@ class PostgresTests(unittest.TestCase):
     def test_long_tasks_pass_the_migrated_turn_check(self):
         from xenteck.ledger import MAX_TURNS
         from xenteck.postgres import SCHEMA_VERSION
-        self.assertEqual(SCHEMA_VERSION, 9)
+        self.assertEqual(SCHEMA_VERSION, 10)  # v10 adds the event link (tamper-evident record)
         key = self.ledger.create("long seat", max_turns=MAX_TURNS, workspace="postgres-turns")
         self.assertEqual(self.ledger.get(key)["max_turns"], MAX_TURNS)
         import psycopg

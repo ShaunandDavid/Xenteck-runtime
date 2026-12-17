@@ -6,6 +6,7 @@ from time import time
 from uuid import uuid4
 
 from .agent_context import EVENT as AGENT_EVENT, PROFILE as AGENT_PROFILE, payload_for as agent_payload
+from .ledger_chain import link, previous
 from .review_notice_schema import FIXTURE_REVIEW_NOTICE_SCHEMA
 from .skill_context import EVENT as SKILL_EVENT, PROFILE as SKILL_PROFILE, payload_for as skill_payload
 from .workflow_schema import IDENTITY_INTAKE_PIN
@@ -58,7 +59,7 @@ class Ledger:
             CREATE TABLE IF NOT EXISTS event(
               id INTEGER PRIMARY KEY, task_id TEXT NOT NULL REFERENCES task(id),
               seq INT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, created REAL NOT NULL,
-              UNIQUE(task_id, seq));
+              chain TEXT, UNIQUE(task_id, seq));
             CREATE TABLE IF NOT EXISTS hold_binding(
               singleton INTEGER PRIMARY KEY CHECK(singleton=1), enrollment TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS approval(
@@ -67,6 +68,16 @@ class Ledger:
             """)
             db.executescript(FIXTURE_REVIEW_NOTICE_SCHEMA)
             db.execute(HISTORY_INDEX)
+            # The tamper-evident record (ledger_chain.py): a store from before it gains the link
+            # column; its existing events stay unlinked and are reported as from before the change.
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                if "chain" not in {row["name"] for row in db.execute("PRAGMA table_info(event)")}:
+                    db.execute("ALTER TABLE event ADD COLUMN chain TEXT")
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
 
     def connect(self):
         db = sqlite3.connect(self.path, isolation_level=None, timeout=5)
@@ -86,9 +97,13 @@ class Ledger:
                 raise
 
     def _append(self, db, task_id, kind, payload):
-        db.execute("""INSERT INTO event(task_id, seq, kind, payload, created)
-        SELECT ?, COALESCE(MAX(seq), 0)+1, ?, ?, ? FROM event WHERE task_id=?""",
-                   (task_id, kind, json.dumps(payload, ensure_ascii=False, allow_nan=False), time(), task_id))
+        # Every caller holds the store's write transaction, so the last event read here is still
+        # the last one when this one is inserted. Each event links to the one before it.
+        text = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+        created = time()
+        seq, prev = previous(db, task_id)
+        db.execute("""INSERT INTO event(task_id, seq, kind, payload, created, chain)
+        VALUES(?, ?, ?, ?, ?, ?)""", (task_id, seq, kind, text, created, link(task_id, seq, kind, text, created, prev)))
 
     def create(self, prompt, *, profile="fixture", max_turns=8, scopes=(), workspace="", guidance=None, skill_reference=None, agent_identity=None, check=None):
         with self.transaction() as db:

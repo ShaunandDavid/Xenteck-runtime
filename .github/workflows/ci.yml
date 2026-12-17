@@ -557,6 +557,15 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_context_window.py -v | tee context-window.log
           grep -Fqx 'Reopened SQLite task continued after bounded context compaction without replaying or crossing reviews' context-window.log
           rm context-window.log
+      - name: Verify the tamper-evident record (linked events, verify, signed export) on SQLite
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_evidence.py -v 2>&1 | tee "$scratch/evidence.log"
+          grep -Fqx "Tamper-evident record: every new event carried a link to the one before; verify named the first broken link after an edited payload, an edited time, a deleted event, two swapped events and an event written without a link; a store from before the change kept working and its old events were reported as unchained from before the change; a signed export of one task checked out against the operator's public key, and a changed export, a different key and a store changed after the export were each refused." "$scratch/evidence.log"
+          grep -Eq '^Ran 8 tests' "$scratch/evidence.log"
+          grep -Fqx 'OK (skipped=1)' "$scratch/evidence.log"  # the PostgreSQL case runs in the postgres job
       - name: Verify the acceptance check decides what a finished task's record may claim
         run: |
           set -euo pipefail
@@ -1044,6 +1053,15 @@ jobs:
           grep -Fqx 'PostgreSQL v9 accepted a 10,000-turn task and its own check refused 10,001' postgres.log
           grep -Fqx 'OK' postgres.log
           rm postgres.log
+      - name: Verify the tamper-evident record on a PostgreSQL store migrated from v9
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_evidence.py -k ChainOnPostgres -v 2>&1 | tee "$scratch/pg-evidence.log"
+          grep -Fqx "Tamper-evident record on PostgreSQL: a v9 store migrated to v10 kept its old events as unchained from before the change, new events were linked, verify named an edited payload, and a signed export checked out against the store." "$scratch/pg-evidence.log"
+          grep -Eq '^Ran 1 test' "$scratch/pg-evidence.log"
+          grep -Fqx 'OK' "$scratch/pg-evidence.log"
       - run: uv run --locked --all-extras python -m unittest discover -s tests -p test_task_history.py -v
       - name: Verify private agent roles in actual PostgreSQL
         run: uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_agent_context.py -k PostgresIdentity -v

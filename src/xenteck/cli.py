@@ -607,6 +607,9 @@ def main(argv=None):
     if argv and argv[0] == "room":
         from .room_admin import main as room_main
         return room_main(argv[1:])
+    if argv and argv[0] == "evidence":
+        from .evidence import main as evidence_main
+        return evidence_main(argv[1:])
     if argv and argv[0] == "sqlite-checkpoint":
         from .sqlite_checkpoint import main as sqlite_checkpoint_main
         return sqlite_checkpoint_main(argv[1:])
@@ -632,7 +635,7 @@ def main(argv=None):
         from .workflow_preview import main as workflow_preview_main
         return workflow_preview_main(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="xenteck", epilog="See also: agent-profile, bash-job, brain-fixture, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, doctor, document-capture, first-run, governance-control, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, npm-lock-review, npm-rehearsal, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, room, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, task-handoff, telegram-fixture, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
+        prog="xenteck", epilog="See also: agent-profile, bash-job, brain-fixture, ci-log-diagnose, compose-status, connectors, dependency-inventory, dependency-lock-review, dependency-rehearsal, dependency-wheel-check, doctor, document-capture, evidence, first-run, governance-control, git-bundle-receive, git-rehearsal, github-fixture, host-preflight, media, node-tests, npm-lock-review, npm-rehearsal, pending-review, plugins, powershell-job, powershell-rehearsal, project-tests, queue-recovery, release-evidence, room, skills, source, sqlite-checkpoint, ssh-rehearsal, task-audit, task-handoff, telegram-fixture, workflow-handoff, workflow-intake, workflow-preview, workflow-progress, workspace-profile, zipapp-rehearsal.")
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--db")
     backend.add_argument("--postgres", action="store_true", help="Read PostgreSQL DSN from the operator environment")

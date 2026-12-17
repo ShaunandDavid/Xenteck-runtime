@@ -13,7 +13,7 @@ from .state import JOB_HISTORY_INDEX, MEMORY_NAMESPACE_SQL
 from .recurrence_schema import RECURRENCE_SCHEMA
 from .review_notice_schema import FIXTURE_REVIEW_NOTICE_SCHEMA
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 MIGRATIONS = {
     1: """
     CREATE TABLE task(
@@ -49,6 +49,9 @@ MIGRATIONS = {
     # Lift the 100-turn cap so an open seat can work a long task; MAX_TURNS in ledger.py.
     9: "ALTER TABLE task DROP CONSTRAINT task_max_turns_check;"
        "ALTER TABLE task ADD CONSTRAINT task_max_turns_check CHECK(max_turns BETWEEN 1 AND 10000);",
+    # The tamper-evident record (ledger_chain.py): each event's link to the one before. Events
+    # written before this migration keep no link and are reported as from before the change.
+    10: "ALTER TABLE event ADD COLUMN chain TEXT;",
 }
 
 
