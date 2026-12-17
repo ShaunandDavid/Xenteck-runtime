@@ -1956,3 +1956,41 @@ Same direction as the open seat. Three changes, each with the default path uncha
   taken as it always was. A seat under second-opinion review is not nudged: its
   text-only answer goes to the reviewer as before. The nudge never repeats and
   grants nothing: policy, approvals and the hold are unchanged.
+
+## The allow-list gateway (2026-12-17, run plan v7 A7)
+
+- **Ruling built on.** Decision `runtime_solid_room_ruling_20261216`. What was
+  proposed to Grandpa on 2026-12-16: "Take from Codex the network rule (nothing
+  out unless switched on, then only to listed domains)." His answer, 3:11 PM
+  Eastern: "Just like before, non stop write up a plan first so there's no
+  drift and just keep pushing threw it, I like where your head is". The
+  decision's scope: "Includes the allow-list network gateway and the working
+  brief." Run plan v7 item 9 describes it: a bench-side HTTPS CONNECT proxy,
+  standard library only, default deny, the operator's list of allowed domains,
+  the same address refusals as web fetch, every allowed and refused request
+  recorded as a ledger event.
+- **Built.** `src/xenteck/gateway.py`, configured in the room's private
+  settings file (`"gateway"`), started on the bench with the solid room,
+  reached by the room's jobs through `https_proxy`/`http_proxy` carrying their
+  task's own key. Only `CONNECT` to a listed host name on port 443, resolved on
+  the bench to public addresses only. Every request is a `network` event in
+  the task's ledger; an allowed one is recorded before its tunnel opens or is
+  refused. Keys are revoked and tunnels closed when the task's run ends. A
+  gateway needs a room whose network is closed.
+- **Three choices of mine, for Grandpa or the attended chat to strike.**
+  1. *The list is the switch.* A room with a gateway keeps the closed room's
+     scope (`shell:room-closed`), so an open seat runs its commands without
+     asking, and those commands may reach the listed hosts. Reading "nothing
+     out unless switched on, then only to listed domains" as: the operator
+     switches it on by listing hosts. The other reading (every command asks
+     once any host is listed) would end every background job at each ask.
+  2. *Port 443 only, CONNECT only.* No plain HTTP and no other port, even to a
+     listed host. A later change can add listed ports; nothing needs one yet.
+  3. *A request with no live key* (a straggler after a run ended, or a program
+     that dropped its proxy settings) is refused and recorded, marked not
+     attributed, on every task that holds a key at that moment, because the
+     gateway cannot tell which of them sent it; with none, it is counted on
+     the gateway.
+- **Not changed.** What the hold promises (the gateway adds a refusal after a
+  hold; it releases nothing); the light room (its shell still has no network
+  at all); `web.fetch`, which still asks for every fetch.

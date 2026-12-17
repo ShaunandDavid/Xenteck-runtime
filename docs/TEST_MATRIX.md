@@ -2802,3 +2802,28 @@ OK; the light wall step now pins "Ran 2 tests" and "OK (skipped=1)".
 | Two real machines | Unverified (waits on Grandpa's rental) |
 | A room whose `/usr/bin/python3` is older than 3.11 | Unverified here (the helper refuses with a sentence naming the version; not run against such a room) |
 
+## The allow-list gateway (2026-12-17, Opus 5.5 hourly run, 01:06Z; plan v7 item 9, A7)
+
+`src/xenteck/gateway.py` (the gateway), `Ledger.network` (its events),
+`RoomSettings.gateway` and the room helper's job environment
+(`src/xenteck/room_channel.py`), `SolidShell` (keys per task, revoked when the
+task's run ends; its brief line), `build_runtime` (one gateway per room).
+`tests/test_gateway.py`, 11 tests; the CI test job's room step runs the file
+against the runner's test room and pins both pass lines, "Ran 11 tests" and OK;
+the room case is skipped in the full suite.
+
+| Check | Status |
+| --- | --- |
+| Pass line, a real proxy (the gateway listening on loopback, real client connections, a real ledger): CONNECT to a listed host with the task's key opened a tunnel to the checked public address and carried bytes both ways; an unlisted host, an IPv4 and an IPv6 literal, and listed hosts resolving to a private, metadata (169.254.169.254), IPv4-mapped private, link-local, loopback or mixed public-and-private address were refused (403); no key and a wrong key were refused (407); a plain-HTTP GET was refused (405); nothing refused reached the upstream; every request and the tunnel's end (bytes each way) is a `network` event in the task's ledger, refusals without a key recorded as not attributed | Fixture-tested (real sockets on one machine; names under `.test` resolved by the test's resolver to public addresses, the gateway's opener connecting the checked address to a local server, so the address rule is the real one and nothing leaves the machine) |
+| Other refusals: port 22; `files.test` against the entry `*.files.test` (its subdomains pass); a listed name that does not resolve (502); a target without a port; an invalid name; a request head over 8 KiB (400); each recorded | Fixture-tested |
+| A governance hold that committed after the task's grant refuses new tunnels with "the governance hold is in effect" (recorded) | Fixture-tested (a stand-in gate raising the real `GovernanceHeld`) |
+| Revoking a task (its run ended) closes its open tunnel at once, records the tunnel's end, and its key stops working; a request with no live key when no task holds one is counted on the gateway | Fixture-tested |
+| A request that cannot be recorded is not allowed (503) and opens nothing; a finished task takes no more network events | Fixture-tested |
+| A new event loop (the command line runs one per command) listens again, on the same port when one is set, and drops every key the old loop issued | Fixture-tested |
+| Settings: list entries normalised (case, IDNA, trailing dot), IP literals, single labels and bad names refused, at most 256 entries, default list empty (nothing allowed); the listen address must be one IP address (not unspecified or multicast); a gateway needs `"network": "closed"`; a loopback gateway only for a test room; a room with a gateway cannot run without it | Fixture-tested |
+| The room helper started directly on this account: a job started with a gateway URL has it as `https_proxy`, `HTTPS_PROXY`, `http_proxy` and `HTTP_PROXY`, with `no_proxy` for the room's loopback; a job without one has no proxy variable; any other URL is refused before a job starts; the channel sends only a gateway URL, on standard input | Fixture-tested |
+| Pass line, against a real sshd and a second ordinary account whose outbound network is closed (owner-match firewall, loopback open): the seat (real engine, scripted model) ran one `shell.run` on the room as the room account; the job's own environment carried its task's gateway URL; Python's `urllib` on the room fetched `https://allowed.test/` through the gateway (TLS verified end to end against the test's certificate) and got the listed host's answer; `https://unlisted.test/` failed with the gateway's 403; a direct TCP connection from the room to a public address did not get through (dropped by the firewall); the task's ledger holds exactly those two requests and the tunnel's end; the task's key was revoked when its run ended and then refused (407) | Integration-tested (one machine; local as an ordinary user with the room set up as root; hosted CI: not yet run when this was written) |
+| Scratch mutations, each reverted, each failing the file: the public-address rule dropped; IP literals let through; every host allowed; `*.x` matching names that merely end in `x`; the key check dropped; allowed requests not recorded first; revoke not closing tunnels (caught once the test bounded revoke to 10 s); the port rule dropped; the job's `https_proxy` not set; the solid shell not revoking at run end; the hold not checked | Fixture-tested |
+| The one-machine test room's loopback is open to the room account, so on it a room program could reach a server on the bench's loopback without the gateway | Known limit of the test room (P4/P10): a real room is another machine whose firewall allows only the bench's gateway address |
+| On a real room machine, nothing gets around the gateway (the firewall in `docs/SEAT_HOST.md`, "The solid room's network") | Unverified (waits on a rented machine) |
+| What a program sends to a listed host | Not inspected (CONNECT carries TLS end to end); listing a host lets the room's programs send it anything |
