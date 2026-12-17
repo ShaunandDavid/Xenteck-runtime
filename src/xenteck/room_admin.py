@@ -23,8 +23,9 @@ any workspace; every command reaches the room over the same key-pinned SSH as th
 - reset: the room's workspace is emptied between tasks; the room refuses while a job runs.
 
 These are the operator's own commands, like the other standalone operator commands: they do not
-take the governance hold (Grandpa did not approve a hold on operator commands). Nothing here rents,
-buys or reaches anything but the room named in ROOM.json.
+check the hold (Grandpa did not approve a hold on operator commands; the hold document lists
+them among the standalone entry points). Nothing here rents, buys or reaches anything but the
+room named in ROOM.json.
 """
 import argparse
 import asyncio

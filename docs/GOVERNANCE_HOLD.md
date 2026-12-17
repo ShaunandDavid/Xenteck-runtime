@@ -320,8 +320,8 @@ person to review each lease; it no longer needs one signature per lease.
 A command-line entry is a module with a `__main__` guard (run as
 `python -m xenteck.<module>`) or a module whose `main` the `xenteck` command
 hands its arguments to before any hold handling (`xenteck <subcommand>`).
-There are 64. Twelve mention the hold in their own source; the other 52 never
-do, and every one of those 52 is named below.
+There are 65. Twelve mention the hold in their own source; the other 53 never
+do, and every one of those 53 is named below.
 `tests/test_standalone_entries.py` fails when a new entry that never mentions
 the hold is not named here, or when this section names a module that is no
 longer an entry. The test checks only the names. The "starts or opens" column
@@ -341,7 +341,7 @@ governed agent must not be able to reach them, and a hold does not stop them.
 Whether any of them should check the hold is Shaun's decision. This list does
 not change what the hold promises.
 
-**Start a process or open a connection, with no hold check (29).** "Docker"
+**Start a process or open a connection, with no hold check (30).** "Docker"
 means the operator's `docker` CLI talking to the Docker daemon's Unix socket.
 The Python process only checks that socket's identity, and the containers run
 with `--network=none`. "PostgreSQL" means a Unix socket or a literal loopback
@@ -369,6 +369,7 @@ address, with the DSN taken from the operator environment.
 | `queue_recovery` | `xenteck queue-recovery` | PostgreSQL, with `--postgres` only |
 | `rehearsal` | `python -m xenteck.rehearsal` | git; Docker with `--image` |
 | `repository` | `python -m xenteck.repository` | local git, network protocols off |
+| `room_admin` | `xenteck room` | `ssh` to the operator's solid room with its pinned key (every action); local git, `seed` only (added 2026-12-17, run plan v7 A10) |
 | `sandbox` | `python -m xenteck.sandbox` | Docker |
 | `search` | `python -m xenteck.search` | the operator's SearXNG on loopback, with `--searxng` only |
 | `source_cli` | `xenteck source` | Docker, for the lint, format, syntax, dependency and TypeScript subcommands only |
