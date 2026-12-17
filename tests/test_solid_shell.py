@@ -82,10 +82,12 @@ class SolidShellWiring(unittest.TestCase):
         _, engine = self.runtime()
         self.assertEqual(engine.broker.specs[NAME].scope, SCOPE)
         self.assertNotIn("deps.install", engine.broker.specs)
-        for clash in ({"shell_image": "sha256:" + "0" * 64}, {"shell_runtime": "runsc"},
-                      {"seat_packages": str(self.root)}):
+        for clash in ({"shell_image": "sha256:" + "0" * 64}, {"shell_runtime": "runsc"}):
             with self.subTest(clash), self.assertRaises(ValueError):
                 self.runtime(**clash)
+        # The operator's wheelhouse is no longer a light-room-only flag: deps.install runs on the room (A6).
+        _, engine = self.runtime(seat_packages=str(self.root))
+        self.assertFalse(engine.broker.specs["deps.install"].description.startswith("Not available"))
         inside = self.work / "room.json"
         inside.write_text(json.dumps(self.body))
         inside.chmod(0o600)

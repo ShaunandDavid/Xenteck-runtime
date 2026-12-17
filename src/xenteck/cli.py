@@ -132,9 +132,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         # key-pinned SSH; the light room's container options do not apply to it.
         if workspace is None:
             raise ValueError("the solid room needs a workspace")
-        if shell_image is not None or shell_runtime is not None or seat_packages is not None:
-            raise ValueError("--seat-room picks the solid room; --shell-image, --shell-runtime and "
-                             "--seat-packages belong to the light room")
+        if shell_image is not None or shell_runtime is not None:
+            raise ValueError("--seat-room picks the solid room; --shell-image and --shell-runtime belong to the "
+                             "light room")
         from .room_channel import RoomChannel, RoomSettings
         from .shell_tool import DEFAULT_SECONDS, OUTPUT_BYTES
         from .solid_shell import SolidShell
@@ -149,8 +149,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             # the bench, and every request it allows or refuses is recorded in the task's ledger.
             from .gateway import Gateway
             gateway = Gateway(settings.gateway, ledger.network, governance=governance)
+        # deps.install: the operator's wheelhouse stays here; its wheels travel to the room as data (A6).
         shell = SolidShell(RoomChannel(settings), seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
-                           output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, gateway=gateway)
+                           output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, gateway=gateway,
+                           packages=seat_packages, workspace=workspace)
     elif shell_image is not None:
         if workspace is None:
             raise ValueError("the seat shell needs a workspace")
@@ -242,7 +244,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             # Git runs on the room with the light room's own Git code; the forge stays here (A6).
             from .solid_git import SERVED as room_git, SolidGit
             specs = SolidGit(shell.channel, seat_git, workspace.readonly_prefixes).serve(specs)
-        keep = {spec.name for spec in (shell.spec(), *shell.job_specs())} | ROOM_FILE_TOOLS | room_git | {
+        keep = {spec.name for spec in (shell.spec(), *shell.job_specs(), *(
+            [shell.deps_spec()] if shell.packages is not None else []))} | ROOM_FILE_TOOLS | room_git | {
             spec.name for spec in specs if spec.scope in SOLID_ROOM_BENCH_SCOPES}
         specs = refuse_outside_room(specs, keep)
     if model_context is not None:
@@ -342,7 +345,8 @@ def add_seat_options(parser):
                              "'xenteck rewind' puts a task's workspace back")
     parser.add_argument("--seat-packages", metavar="DIR",
                         help="Offer deps.install: Python packages named in DIR/allow.txt, installed from the wheels "
-                             "in that private folder outside the workspace (no network, no package index)")
+                             "in that private folder outside the workspace (no network, no package index); in the "
+                             "solid room the wheels are sent to the room for each install")
     parser.add_argument("--seat-skills", metavar="DIR",
                         help="Skills you installed for the seat: a private folder outside the workspace with one "
                              "folder per skill holding a SKILL.md; the seat lists and reads them as reference text "
