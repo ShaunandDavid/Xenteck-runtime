@@ -2698,13 +2698,9 @@ no Docker inside the distro so Docker cases skip):
   worker's mapping removed.
 - Imports the peer and runner scripts from `tests/test_auto_recover_real.py`.
 - CI: the governance step runs it after the auto-recover block and pins its
-  pass line, "Ran 1 test" and OK. Hosted CI: not yet run when this was
-  written.
+  pass line, "Ran 1 test" and OK. Hosted CI: push 49810378306 and pull_request
+  49810421251 on 3f23866, both all five jobs green.
 - Test, CI pin, labels and notes only; no runtime code.
-
-  Hosted CI: not yet run when this was written.
-
-  step pins the new pass lines. Hosted CI: not yet run when this was written.
 
 ## Batch review: one signature for a named list of leases (2026-12-16, Opus 5.5 hourly run, 13:06Z)
 
@@ -2828,7 +2824,8 @@ no Docker inside the distro so Docker cases skip):
   busy-store rows; a DECISIONS.md entry for the busy-store retry (it had
   none) with the words it was decided under. CI: the governance step runs
   the file right after the submit-retry block and pins both pass lines,
-  "Ran 2 tests" and OK. Hosted CI: not yet run when this was written.
+  "Ran 2 tests" and OK. Hosted CI: push 49827974788 and pull_request
+  49827995211 on 9252443, both all five jobs green.
 
 ## A started call whose lease owner is still alive, with real processes (2026-12-16, Opus 5.5 hourly run, 15:06Z)
 
@@ -2907,7 +2904,8 @@ no Docker inside the distro so Docker cases skip):
   recovery by themselves at startup" entry in DECISIONS.md. CI: the
   governance step runs the file right after the live-owner block and pins
   its three pass lines, "Ran 3 tests" and OK.
-- Hosted CI: not yet run when this was written.
+- Hosted CI: push 49841309334 and pull_request 49841354059 on 190217e, both
+  all five jobs green.
 
 ## A batch review naming a running lease, with real processes (2026-12-16, Opus 5.5 hourly run)
 
@@ -2934,7 +2932,8 @@ no Docker inside the distro so Docker cases skip):
   GOVERNANCE_HOLD.md and TEST_MATRIX.md; a bullet under the "Batch review"
   entry in DECISIONS.md. CI: the governance step runs the file right after
   the batch-review-resume block and pins its pass line, "Ran 1 test" and
-  OK. Hosted CI: not yet run when this was written.
+  OK. Hosted CI: push 49847209598 and pull_request 49847250867 on fc03036,
+  both all five jobs green.
 
 ## Row 10: ninth hosted-CI failure, the first with the 30 s start budget (2026-12-16, Opus 5.5 hourly run)
 
@@ -3104,7 +3103,10 @@ no Docker inside the distro so Docker cases skip):
   live-owner real rows; a bullet under the "Wait, don't fail" entry in
   DECISIONS.md. CI: the governance step runs the file right after the
   startup-recovery-busy block and pins its pass line, "Ran 1 test" and OK.
-- Hosted CI: not yet run when this was written.
+- Hosted CI: push 49863389755 and pull_request 49863403991 on 08b6623, both
+  all five jobs green. The live branch's own push run on 08b6623 (49868561689)
+  failed only in the speech step's apt-get update (a 403 from a third-party
+  apt source), fixed by be4e8d8.
 
 ## A runner stopped inside its own hold-store read keeps every commit out (2026-12-16, Opus 5.5 hourly run, 17:06Z)
 
@@ -3193,7 +3195,8 @@ no Docker inside the distro so Docker cases skip):
   tables in GOVERNANCE_HOLD.md and TEST_MATRIX.md; a bullet at the end of
   the "Batch review" entry in DECISIONS.md. CI: the governance step runs the
   file right after the batch-review-running block and pins its pass line,
-  "Ran 1 test" and OK. Hosted CI: not yet run when this was written.
+  "Ran 1 test" and OK. Hosted CI: push 49869193548 and pull_request
+  49869233942 on 0497b6d, both all five jobs green.
 
 ## Hosted CI runs named for today's real-process landings (2026-12-16, Opus 5.5 hourly run, 18:06Z)
 
@@ -3256,7 +3259,8 @@ no Docker inside the distro so Docker cases skip):
   test built installs from a local repository; the probe and both source
   files are gone afterwards. With the old `update || exit` the real test
   fails (100 != 0). In hosted CI the test job runs all three tests as the
-  runner user with sudo. Hosted CI: not yet run when this was written.
+  runner user with sudo. Hosted CI: push 49882089797 and pull_request
+  49882155673 on be4e8d8, both all five jobs green.
 
 ## Solid room design note (2026-12-16, Opus 5.5 hourly run, 21:06Z; plan v7 item 1, A1)
 
@@ -3390,7 +3394,8 @@ no Docker inside the distro so Docker cases skip):
   Local as an ordinary user (umask 022, `PYTHONUNBUFFERED` unset). Eight
   scratch mutations of `workspace.py`; seven fail the test with a BREACH
   line, the eighth (absolute paths let through the first check) is still
-  refused by the second check. Hosted CI: not yet run when this was written.
+  refused by the second check. Hosted CI: push 49921831890 and pull_request
+  49921869229 on 63951fe, both all five jobs green.
 - Unverified: whether these are the audit's exact 25 (only the count and
   the categories were kept).
 - Missing (A4 part 2): the solid room's file tools, which need A3's room
@@ -3409,7 +3414,10 @@ no Docker inside the distro so Docker cases skip):
   `stop_confirmed`, the closed network in `scripts/test_room.sh`.
 - Fixture-tested and Integration-tested as labelled in `docs/TEST_MATRIX.md`
   ("Solid room: the solid shell"); the pass line printed 3 of 3 locally as an
-  ordinary user. Hosted CI: not yet run when this was written.
+  ordinary user. Hosted CI: push 49927541457 and pull_request 49927547382 on
+  43346a9, both all five jobs green. The live branch's own push run on 43346a9
+  (49931835489) failed in the governance step on test_auto_recover_real,
+  before the room step ran (named in the room 2026-12-17 00:11Z).
 - Missing: row 14's second drill in the solid room (hold mid-`shell.run`, signed
   review of its lease, resume); the solid room in the scoreboard (A5); files,
   Git, dependencies, browser and MCP peers on the room (A4, A6, A8, A9).
@@ -3431,8 +3439,9 @@ no Docker inside the distro so Docker cases skip):
   check"): 10 tests with a scripted model, a stand-in shell, the real file
   tools and a real hold coordinator store; nine scratch mutations caught.
   Rebased onto the solid shell (43346a9) before landing.
-  Scoreboard rows 1, 6 and 7 carry real checks; 16 of 16 pass locally.
-  Hosted CI: not yet run when this was written.
+  Scoreboard rows 1, 6 and 7 carry real checks; 16 of 16 pass locally. Hosted
+  CI: push 49932943132 and pull_request 49932991323 on efcce91, both all five
+  jobs green.
 - Integration-tested on one machine: in the solid room the check's command
   runs on the room account and its file part fails closed (the room has no
   `file.read` yet); `RealSolidRoomCheck`, pinned in the CI room step.
@@ -3455,7 +3464,8 @@ no Docker inside the distro so Docker cases skip):
   for the nudge.
 - Fixture-tested, as labelled in `docs/TEST_MATRIX.md` ("The seat's working
   brief and one nudge"): 10 tests, local as an ordinary user; seven scratch
-  mutations each fail the file. Hosted CI: not yet run when this was written.
+  mutations each fail the file. Hosted CI: push 49937753300 and pull_request
+  49937762421 on 6fdbc50, both all five jobs green.
 - Unverified: whether a real model works more with tools because of it.
 - The solid room (A3, landed first; this was rebased onto it): `SolidShell`
   states its own room line (`brief_room`): a separate Linux machine, an
@@ -3475,8 +3485,8 @@ no Docker inside the distro so Docker cases skip):
 - Fixture-tested and Integration-tested (one machine, a second account behind
   a real sshd) as labelled in `docs/TEST_MATRIX.md` ("Solid room: the solid
   files"); the both-rooms file wall prints plan v7 A4's pass line. Local as an
-  ordinary user against a local test room. Hosted CI: not yet run when this was
-  written.
+  ordinary user against a local test room. Hosted CI: push 49945452481 and
+  pull_request 49945459072 on b0f355b, both all five jobs green.
 - Changed tests: `test_solid_shell`'s refusal test now expects the file tools
   served and Git and skills refusing; `RealSolidRoomCheck`'s file part now reads
   in the room (new pass line, pinned in CI).
@@ -3493,8 +3503,8 @@ no Docker inside the distro so Docker cases skip):
   9, 10, 11 PARTIAL with the reason), `SolidScoreboard` in
   `tests/test_seat_acceptance.py`, pinned in the CI room step.
 - Integration-tested on one machine as labelled in `docs/TEST_MATRIX.md`
-  ("Solid room: the solid scoreboard"). Hosted CI: not yet run when this was
-  written.
+  ("Solid room: the solid scoreboard"). Hosted CI: push 49949206338 and
+  pull_request 49949235375 on 77d6da6, both all five jobs green.
 - Missing: rows 2, 8, 9, 10, 11 in the solid room (A10, A6, A8, A9).
 
 ## The allow-list gateway (2026-12-17, Opus 5.5 hourly run, 01:06Z; plan v7 item 9, A7)
@@ -3516,8 +3526,9 @@ no Docker inside the distro so Docker cases skip):
 - Integration-tested on one machine: the seat's program on the test room
   account fetched a listed HTTPS host through the gateway, an unlisted one was
   refused, a direct connection was dropped by the firewall, and both requests
-  are in the task's ledger. Local as an ordinary user against a local test room.
-  Hosted CI: not yet run when this was written.
+  are in the task's ledger. Local as an ordinary user against a local test
+  room. Hosted CI: push 49954891252 and pull_request 49954904408 on 0decec8,
+  both all five jobs green.
 - Unverified: the firewall on a real room machine (no rented machine).
 - Missing: listed ports other than 443; the gateway for anything but the solid
   room's shell jobs (browser A8, MCP peers A9 will need it when they move to
@@ -3551,7 +3562,8 @@ no Docker inside the distro so Docker cases skip):
 - Fixture-tested and Integration-tested (one machine, a second account behind
   a real sshd, network closed) as labelled in `docs/TEST_MATRIX.md` ("Solid
   room: dependencies on the room"). Local as an ordinary user against a local
-  test room. Hosted CI: not yet run when this was written.
+  test room. Hosted CI: push 49965632367 and pull_request 49965638564 on
+  bacfe10, both all five jobs green.
 - Solid scoreboard: row 8 PASS, 13 of 16. Plan v7 item 8 (A6) is complete when
   both parts land.
 - Unverified: two real machines; a room without `python3-pip`.
@@ -3577,7 +3589,8 @@ no Docker inside the distro so Docker cases skip):
 - Fixture-tested and Integration-tested (one machine, a second account behind
   a real sshd, real headless Chromium) as labelled in `docs/TEST_MATRIX.md`
   ("The browser on the room"). Local as an ordinary user against a local test
-  room. Hosted CI: not yet run when this was written.
+  room. Hosted CI: push 49971092641 and pull_request 49971116367 on 77bde1c,
+  both all five jobs green.
 - Unverified: two real machines; a room whose Chrome uses the setuid sandbox
   helper (the hosted runner's Google Chrome is the first check).
 - Not promised: a browser process that left both its group and its session
@@ -3605,7 +3618,8 @@ no Docker inside the distro so Docker cases skip):
 - Fixture-tested and Integration-tested (one machine, a second account behind
   a real sshd, network closed) as labelled in `docs/TEST_MATRIX.md` ("MCP peers
   and skills on the room"). Local as an ordinary user against a local test
-  room. Hosted CI: not yet run when this was written.
+  room. Hosted CI: push 49977699516 and pull_request 49977705436 on 32d514b,
+  both all five jobs green.
 - Unverified: two real machines.
 - Missing: a room peer reaching a listed host through the task's gateway; the
   room host guide and lifecycle (A10), which must say where room peers live (a
@@ -3624,7 +3638,8 @@ no Docker inside the distro so Docker cases skip):
 - Fixture-tested and Integration-tested (one machine, a second account behind
   a real sshd, network closed) as labelled in `docs/TEST_MATRIX.md` ("Room
   lifecycle"). Local as an ordinary user against a local test room. Hosted CI:
-  not yet run when this was written.
+  push 49981838753 and pull_request 49981846197 on 1e87176, both all five jobs
+  green.
 - Unverified: the host guide's commands on a real rented machine; two
   machines (waits on Grandpa's rental).
 
@@ -3643,8 +3658,9 @@ no Docker inside the distro so Docker cases skip):
 - Fixture-tested: `tests/test_model_usage.py` (8 tests: the two parsers, the
   event check, the engine's turn, failure and summary records, and two round
   trips through synthetic loopback servers with the real adapters, one through
-  the real web API). Local as an ordinary user. Hosted CI: not yet run when
-  this was written. Pinned in the CI test job ("Ran 8 tests", pass line, OK).
+  the real web API). Local as an ordinary user. Hosted CI: push 49987316031
+  and pull_request 49987325487 on 57a2fd4, both all five jobs green. Pinned in
+  the CI test job ("Ran 8 tests", pass line, OK).
 - Changed contract: every `GET /task-history` item now has a `usage` key
   (`tests/test_task_history.py` updated); a task that called its model has a
   `usage` key in its status.
@@ -3680,8 +3696,8 @@ no Docker inside the distro so Docker cases skip):
   (66/54/31). Operator notes in `docs/SECURITY.md`.
 - Fixture-tested and Integration-tested (real SQLite files; real PostgreSQL
   through pgserver) as labelled in `docs/TEST_MATRIX.md` ("The tamper-evident
-  record"). Local as an ordinary user. Hosted CI: not yet run when this was
-  written.
+  record"). Local as an ordinary user. Hosted CI: push 49991981800 and
+  pull_request 49991987311 on f44a9f5, both all five jobs green.
 - Not promised: the link is not keyed; a writer of the store can rebuild every
   link, and a deleted tail or task leaves no gap. A signed export kept out of
   that writer's reach, checked with `check --db`, shows those.
@@ -3703,7 +3719,9 @@ no Docker inside the distro so Docker cases skip):
   one machine: `RealSolidGaps` against a local test room (second account,
   real sshd), and the solid board (row 6 updated) matched a fresh run there. The real
   container case (`RealDockerMasks`) runs in hosted CI's sandbox job; not run
-  here (no Docker daemon). Hosted CI: not yet run when this was written.
+  here (no Docker daemon). Hosted CI, the sandbox job's real container
+  included: push 49996535163 and pull_request 49996551640 on 4275d74, both all
+  five jobs green.
 - Unverified: two real machines; a workspace on a filesystem that refuses hard
   links (the rename fallback is exercised only by code reading).
 
@@ -3715,7 +3733,8 @@ no Docker inside the distro so Docker cases skip):
   (rewritten around bench, rooms, engine, hold and record) and a 2026-12-17
   section at the top of `docs/CAPABILITY_MATRIX.md`; the stale status lines of
   `docs/SOLID_ROOM.md` (it said only A2 and A3 were built).
-- Fixture-tested: the pin check. Hosted CI: not yet run when this was written.
+- Fixture-tested: the pin check. Hosted CI: push 50000608257 and pull_request
+  50000613754 on 4911b6d, both all five jobs green.
 - Missing: the load-dependent `RowTenFailureNote` test (item 16's third part,
   not claimed): reading `seat_browser._launch` and `_Pipe.call` found no path
   that lets `ConnectionResetError` escape (every write or drain `OSError`
@@ -3744,3 +3763,53 @@ no Docker inside the distro so Docker cases skip):
   is `connect-src 'none'` is refused in table mode.
 - Unverified: requests from a page's own workers are not ordered by the settle
   request.
+
+## Hosted CI runs named for plan v7's landings (2026-12-17, Opus 5.5 hourly run, 09:06Z)
+
+- Docs only, no ruling beyond the standing order's own step (honest status
+  labels after each landing). Every label that still said "hosted CI: not
+  yet run when this was written" for a landed commit now names that commit's
+  push and pull_request runs: 18 cells and one paragraph in TEST_MATRIX.md,
+  22 places in this file. Each run's commit and its five job conclusions
+  were read back through the GitHub API before being written, and each test
+  file was checked to be pinned in that commit's own `ci.yml` (the room-step
+  files in the test job's room step, the PostgreSQL evidence case and
+  `test_memory_admin` in the postgres job, `RealDockerMasks` in the sandbox
+  job), so a green job means the case passed where its pass line is pinned.
+- Two stray fragments at the end of "The queue's wait for review" section
+  (added by b2758c7 in a rebase; each was the tail of another section's
+  sentence) are removed.
+- Left as they are: the native-child section's line (already says it was
+  named later) and the 18:06Z table's own note quoting the phrase.
+
+| Landed commit | What | push | pull_request | Live branch's own push run |
+| --- | --- | --- | --- | --- |
+| 3f23866 | queue's wait for review, real processes | 49810378306 | 49810421251 | 49815536236 green |
+| 9252443 | signed submit's busy-store window, real processes | 49827974788 | 49827995211 | 49833223406 green |
+| 190217e | startup recovery meeting a busy store, real processes | 49841309334 | 49841354059 | 49846425120 green |
+| fc03036 | batch list naming a running lease, real processes | 49847209598 | 49847250867 | 49852544825 green |
+| 08b6623 | resume while the runner still works the call, real processes | 49863389755 | 49863403991 | 49868561689 red: speech step's apt-get update, a third-party source's 403 (fixed by be4e8d8) |
+| 0497b6d | batch review refusals, real processes | 49869193548 | 49869233942 | 49874727107 green |
+| be4e8d8 | CI apt installs survive a failing source | 49882089797 | 49882155673 | 49887369024 green |
+| 663fda9 | v7 A2 room channel (with A1's design note) | 49909180263 | 49910211166 | 49914309840 green |
+| 63951fe | v7 A4 part 1, the file wall in the light room | 49921831890 | 49921869229 | 49927044366 green |
+| 43346a9 | v7 A3 solid shell | 49927541457 | 49927547382 | 49931835489 red: governance step, test_auto_recover_real, before the room step (named 2026-12-17 00:11Z) |
+| efcce91 | v7 B2 acceptance check, both rooms | 49932943132 | 49932991323 | 49937476168 green |
+| 6fdbc50 | v7 B1 working brief and one nudge | 49937753300 | 49937762421 | 49941767926 green |
+| b0f355b | v7 A4 part 2, solid files and the file wall in both rooms | 49945452481 | 49945459072 | 49949146769 green |
+| 77d6da6 | v7 A5 solid scoreboard (11 of 16) | 49949206338 | 49949235375 | 49953594402 green |
+| 0decec8 | v7 A7 allow-list gateway | 49954891252 | 49954904408 | 49958764010 green |
+| bacfe10 | v7 A6 Git and dependencies on the room, bytecode cache (13 of 16) | 49965632367 | 49965638564 | 49969682266 green |
+| 77bde1c | v7 A8 browser on the room (14 of 16) | 49971092641 | 49971116367 | 49975288408 green |
+| 32d514b | v7 A9 MCP peers and skills on the room (15 of 16) | 49977699516 | 49977705436 | 49981424124 green |
+| 1e87176 | v7 A10 room lifecycle and host guide (16 of 16) | 49981838753 | 49981846197 | 49986028729 green |
+| 57a2fd4 | v7 B3 time and token counts | 49987316031 | 49987325487 | 49991776680 green |
+| f44a9f5 | v7 B5 tamper-evident record | 49991981800 | 49991987311 | 49996351804 green |
+| 4275d74 | v7 B4 small tool gaps | 49996535163 | 49996551640 | 50000268186 green |
+| 4911b6d | v7 item 16 (a) CI pins and (b) front pages | 50000608257 | 50000613754 | 50005016147 green |
+| 707be15 | v7 item 16 (c) load-dependent tests | 50005132543 | 50005138450 | 50010158472 green |
+
+- "Green" above means all five jobs succeeded, read back through the API on
+  2026-12-17 between 09:08Z and 09:13Z. 2683cdb (707be15's labels, docs
+  only): push 50010237631 and pull_request 50010256456 all five green; its
+  live-branch run 50015104096 was still running when this was written.

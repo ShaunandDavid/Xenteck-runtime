@@ -2341,3 +2341,19 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   test pins the first for requests sent while or just after the table is read.
 - Other preview modes (button, link, fields, artifact, screenshot) still judge
   page activity at a moment without a settle request; none has missed in CI.
+
+## Naming plan v7's CI runs (2026-12-17, Opus 5.5 hourly run, 09:06Z)
+
+- `grep -rn "not yet run when this was" docs state` lists what is left; after
+  this commit only two TASKS lines remain and both are meant (one already says
+  it was named later, one quotes the phrase).
+- To fill a label: `actions/runs?head_sha=<full sha>` gives the push and
+  pull_request runs of the landed commit and the live branch's own push run;
+  `actions/runs/<id>/jobs` must show five `success`; `git show
+  <sha>:.github/workflows/ci.yml` must pin the test file (the room-step files
+  run only in the test job's room step, which a failure in an earlier step of
+  that job skips).
+- A replacement that spans wrapped lines: match the phrase with any run of
+  spaces or newlines between words, inside its own `##` section only, and
+  rewrap only the lines you changed (TASKS is wrapped at 78 columns); a
+  rewrap of the whole file touches other Opies' lines.
