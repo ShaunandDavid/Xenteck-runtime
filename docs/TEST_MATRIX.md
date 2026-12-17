@@ -3006,3 +3006,26 @@ and token counts of every model call" runs the file and pins its pass line,
 | An Ollama-protocol server on loopback through the web API: `POST /tasks` (open seat) then `/resume`; `GET /tasks/{id}` shows 2 calls, 92 in, 13 out, complete, time above zero; `GET /task-history` shows the same totals; the audit stream carries the `model_usage` events | Fixture-tested (synthetic loopback server, real adapter, real API) |
 | Scratch mutations, each reverted, each failing the file (12): Ollama counts dropped; OpenAI output count taken from the total; counts allowed on text events; over-range counts admitted; a failed call not recorded; the clock started before the context was built; a summary's record dropped; the record put after the answer; status without totals; history without totals; a total of 0 instead of null; `tokens_complete` true when any call reported. One equivalent mutation survived (the clock started inside the stream's context, before its first event: the same instant) | Fixture-tested |
 | A real Ollama or llama.cpp server's counts and time on a real model | Unverified (no model server here; the next laptop drill can read them from the task's status) |
+
+## The tamper-evident record (2026-12-17, Opus 5.5 hourly run, 06:06Z; plan v7 item 15, B5)
+
+`src/xenteck/ledger_chain.py` (`link`, `Seal`, `previous`, `Walk`, `walk`),
+`Ledger._append` writing each event's link inside the store's write
+transaction, the SQLite `chain` column added on open and PostgreSQL migration
+10, `src/xenteck/evidence.py` (`xenteck evidence verify|export|check`).
+`tests/test_evidence.py`, 10 tests; the CI test job runs the file and pins its
+pass line, "Ran 10 tests" and OK (skipped=1); the postgres job runs the
+PostgreSQL case and pins its pass line.
+
+| Check | Status |
+| --- | --- |
+| Every event a working ledger writes (task creation, state changes, tool records, a gateway network event) carries a 64-hex link, and `verify` over the whole store and over one task reports every event linked, exit 0, and changes nothing in the store | Fixture-tested (real SQLite files, the command's own `main`) |
+| `verify` names the first broken link at the right event for an edited payload (3), an edited time (4), a deleted event (2), two swapped events (3), an event written without a link after the chain began (8), and a task whose events were all deleted (1); an untouched task in the same store still verifies | Fixture-tested |
+| Four threads, each opening its own ledger, append 100 events to one task at once: one unbroken chain of 101 | Fixture-tested (SQLite) |
+| A store written by the runtime before the change (the old schema and the old append, copied from 1e87176): read-only `verify` reports its 3 events as unchained from before the change, exit 0; the runtime opens it (adds the column), reads the old task, writes new events with links; an old event changed afterwards breaks the task's first link | Fixture-tested |
+| A signed export of one task: a new 0600 file holding only that task's events, which `check` accepts with the operator's public key, alone and against the store; refused with a different key, with one payload changed in the file, and when re-signed by another key that is put into the file; against a store changed after the export, even with every link rebuilt, the first differing event is named; an old (unlinked) event changed after the export is named; a deleted task is reported missing | Fixture-tested |
+| The evidence key and the export: refused when the key is 0644, inside a workspace the store records, in a folder others can enter, or reached through a link; refused when the export already exists, would sit inside a workspace or in a folder others can enter; an unknown task is refused | Fixture-tested |
+| The real command line (`python -m xenteck.cli evidence verify|export|check`) on a store made by `Ledger`, with a key made by the OpenSSL commands in `docs/SECURITY.md` (public key printed by the documented `od` line matched the export's) | Integration-tested (local, as an ordinary user, by hand once, 2026-12-17) |
+| PostgreSQL: a v9 store with three events written the old way is refused until migrated; migration 10 keeps them as unchained from before the change, new events are linked, a signed export checks out against the store, and an edited payload is named by `verify --postgres` | Integration-tested (real PostgreSQL through pgserver; local as an ordinary user; hosted CI: not yet run when this was written) |
+| Scratch mutations, each reverted: an append with no link (9 failures), a link without the one before, `verify` ignoring a gap, a legacy task chained to GENESIS instead of its seal, an unlinked event after the chain began accepted, `check` ignoring payloads, the key's 0600 rule, the key's and the export's workspace rules, `verify` skipping tasks with no events, a missing task reported as matching: 11 caught. Verifying with the key inside the file, or dropping the check that the file's key is the named key, each survive alone (the other still refuses) and are caught together | Fixture-tested |
+| A writer of the store who rebuilds every link after an edit, a deleted tail, a deleted task: not shown by `verify`; shown only by `check --db` against an export kept out of that writer's reach | Not promised (by design; DECISIONS "The tamper-evident record") |

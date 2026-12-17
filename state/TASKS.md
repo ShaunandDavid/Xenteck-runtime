@@ -3664,3 +3664,26 @@ no Docker inside the distro so Docker cases skip):
   `test_a_refresh_that_fires_while_the_cockpit_closes_is_dropped` (SQLite and
   PostgreSQL) reproduces the error with `refresh_views()` and passes with the
   tick. Fixture-tested.
+
+## The tamper-evident record (2026-12-17, Opus 5.5 hourly run, 06:06Z; plan v7 item 15, B5)
+
+- Implemented: `src/xenteck/ledger_chain.py` (each event's link: SHA-256 of
+  its task, seq, kind, stored payload text, time and the link before it; a
+  seal over a task's events from before the change); `Ledger._append` writes
+  the link inside the store's write transaction (both stores); SQLite stores
+  gain the `chain` column on open, PostgreSQL migration 10 (`SCHEMA_VERSION`
+  10); `src/xenteck/evidence.py` (`xenteck evidence verify|export|check`:
+  read-only verify naming each task's first broken link; a signed export of
+  one task with the operator's Ed25519 evidence key; check of an export's
+  signature, chain and, with a store, the store against it).
+  `docs/GOVERNANCE_HOLD.md` names `evidence` among the standalone entries
+  (66/54/31). Operator notes in `docs/SECURITY.md`.
+- Fixture-tested and Integration-tested (real SQLite files; real PostgreSQL
+  through pgserver) as labelled in `docs/TEST_MATRIX.md` ("The tamper-evident
+  record"). Local as an ordinary user. Hosted CI: not yet run when this was
+  written.
+- Not promised: the link is not keyed; a writer of the store can rebuild every
+  link, and a deleted tail or task leaves no gap. A signed export kept out of
+  that writer's reach, checked with `check --db`, shows those.
+- Missing: nothing exports or checks automatically on a schedule; where the
+  operator keeps exports is the operator's choice.

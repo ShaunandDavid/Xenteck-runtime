@@ -2268,3 +2268,23 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The cockpit's interval timer calls `Cockpit._tick`, not `refresh_views`:
   `_tick` drops `NoMatches` (widgets gone while the app closes). Do not route
   user actions through `_tick`; a missing widget there is a real bug.
+
+## The tamper-evident record (2026-12-17, Opus 5.5 hourly run, 06:06Z)
+
+- Every event goes through `Ledger._append`, which now reads the task's last
+  event (`ledger_chain.previous`) and inserts with an explicit seq and link.
+  Callers must hold the store's write transaction (all do: `transaction()` is
+  BEGIN IMMEDIATE on SQLite, the ledger-tx advisory lock on PostgreSQL). A new
+  writer of the event table that bypasses `_append` writes an unlinked event,
+  which `verify` reports as a break.
+- The link covers the payload TEXT as stored (not re-serialized JSON) and the
+  time as a float; never rewrite stored payloads or times (a migration that
+  reformats them breaks every chain).
+- A task with events from before the change: its first new event links to a
+  seal over those events (`Seal`), so `verify` re-reads them in seq order.
+- `evidence.py` must not mention the hold's module by name in its source, or
+  `test_standalone_entries` moves it to the read-path-by-path section.
+- `evidence export` refuses keys and exports inside any workspace the store's
+  task rows record (`root:dev:ino` identities); fixture workspaces with no
+  path are ignored.
+- A test that pins PostgreSQL's `SCHEMA_VERSION` now sees 10.

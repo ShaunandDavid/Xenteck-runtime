@@ -2216,3 +2216,60 @@ Same direction as the open seat. Three changes, each with the default path uncha
      limit was asked for and none was added.
 - **Not changed.** What the hold promises; the model view; the scoreboards;
   every byte limit; the light and solid rooms.
+
+## The tamper-evident record (2026-12-17, run plan v7 B5)
+
+- **Ruling built on.** Run plan version 7, item 15, under Grandpa's standing
+  order of 2026-12-16 for that plan (3:11 PM Eastern): "Just like before, non
+  stop write up a plan first so there's no drift and just keep pushing threw
+  it, I like where your head is" (decision `runtime_solid_room_ruling_20261216`).
+  The plan's writer put the audit's no-cost fixes, this one among them, in plan
+  v7 as ordinary lab work and told Grandpa, who can strike them. Item 15, as
+  written: "Each ledger event carries a hash chained to the one before; a
+  verify command reports the first broken link; a signed export of one task's
+  evidence (Ed25519, an operator evidence key kept outside any workspace).
+  Existing stores keep working and are reported as unchained from before the
+  change."
+- **Built.** Every event the ledger appends carries a link: the SHA-256 of its
+  task, sequence number, kind, stored payload text and time, and the link of
+  the event before it in the same task (`src/xenteck/ledger_chain.py`, written
+  in `Ledger._append` inside the store's write transaction). `xenteck evidence
+  verify|export|check` (`src/xenteck/evidence.py`). SQLite stores gain the
+  column when the runtime opens them; PostgreSQL gets migration 10.
+- **Choices of mine, for Grandpa or the attended chat to strike.**
+  1. *One chain per task*, not one chain for the whole store. A task is the
+     unit that is exported and reviewed, and tasks are written independently.
+     A whole deleted task leaves no gap in any chain; only a signed export of
+     it (checked with `check --db`) shows it is gone.
+  2. *The link is not keyed.* Anyone who can write the store can rebuild every
+     link after an edit, so the chain alone catches edits that did not rebuild
+     it (a careless or partial edit, a bad restore, a bug). What pins the
+     record against a deliberate rewrite is a signed export kept somewhere the
+     store's writer cannot reach, checked against the store later. A keyed
+     link would need the key on the bench at every append, where the engine
+     already runs.
+  3. *Old events are sealed, not trusted.* A task that already had events when
+     its store was upgraded starts its chain from a digest of those events, so
+     an old event changed after the upgrade breaks the first link; what
+     happened to them before the upgrade cannot be known and is reported as
+     "unchained from before the change". Their count is in every report.
+  4. *An event without a link after the chain began is a break*, not an old
+     event. Only an older build of the runtime writing to an upgraded store, or
+     a hand edit, makes one.
+  5. *The export holds the whole record*, every stored payload of the task,
+     private ones (skills, agent identities) included, plus the task row as it
+     was at export time (the task row itself is not linked: its state and turn
+     count change). It is a new 0600 file in a private folder outside every
+     workspace the store records, signed over its canonical JSON with the
+     domain line `xenteck-evidence-v1`. `check` takes the public key from the
+     operator, never from the file. An export larger than 64 MiB is refused.
+  6. *The evidence key* is an unencrypted PKCS#8 PEM Ed25519 private key: one
+     file, 0600, one link, owned by the operator, in a private (0700) folder,
+     outside every workspace the store records. The runtime never makes or
+     stores it; `docs/SECURITY.md` shows how to make one with OpenSSL.
+  7. *No hold on these commands*: they read the store read-only and write only
+     the export; a hold on operator commands was not approved.
+- **Not changed.** What the hold promises; what the ledger records (the same
+  events, kinds and payloads); the model's view of a task; approvals. A
+  signature on an export says what the store held when it was exported; it
+  approves nothing and is not a signature on the live store.

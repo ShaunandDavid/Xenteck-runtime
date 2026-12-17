@@ -1718,3 +1718,38 @@ limits). runsc must be installed and registered with Docker by the operator;
 only `runsc` is accepted. The default stays Docker's own runtime. This hardens
 the defendants' cell; the trusted side (hold store, keys, control CLI) never
 runs in these containers.
+
+### Tamper-evident record (2026-12-17)
+
+Every event the ledger appends carries a link: the SHA-256 of its task,
+sequence number, kind, stored payload text and time, and the link of the
+event before it in the same task (`src/xenteck/ledger_chain.py`). A store
+from before the change keeps working; its older events have no link, are
+counted as "unchained from before the change" and are sealed by the task's
+first new link, so changing one of them afterwards breaks that link.
+
+    xenteck evidence verify --db STATE.db            # or --postgres; --task ID for one task
+    xenteck evidence export --db STATE.db --task ID --key KEY.pem --out NEW.json
+    xenteck evidence check NEW.json --public-key HEX [--db STATE.db | --postgres]
+
+`verify` opens the store read-only and names each task's first broken link
+(an edited payload or time, a missing or swapped event, an event written
+without a link after the chain began, a task with no record); it exits 0 only
+when nothing is broken. `export` writes one task's whole record and the
+verify report into a new 0600 file in a private folder, signed with the
+operator's Ed25519 evidence key; the key and the export must both sit
+outside every workspace the store records. Make a key once, for example:
+
+    umask 077 && mkdir -p ~/.xenteck-evidence && openssl genpkey -algorithm ed25519 -out ~/.xenteck-evidence/key.pem
+    openssl pkey -in ~/.xenteck-evidence/key.pem -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n'
+
+The second line prints the public key that `check --public-key` takes (also
+printed by every `export`). `check` refuses an export whose signature does not
+match the key the operator names, re-walks the exported chain, and with a
+store reports whether the store still holds exactly the exported events.
+
+Known gaps: the link is not keyed, so a writer of the store can rebuild every
+link after an edit; a deleted tail or a deleted task leaves no gap in any
+chain. Only an export kept where the store's writer cannot reach, checked
+against the store later, shows those. An export holds every stored payload of
+the task, private ones included: it is operator-only and never published.
