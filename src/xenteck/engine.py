@@ -4,6 +4,7 @@ from contextlib import aclosing, contextmanager
 import fcntl
 import json
 from pathlib import Path
+from time import monotonic
 from dataclasses import asdict
 
 from .agent_context import (
@@ -18,7 +19,7 @@ from .models import ProviderLimit, ScriptedProvider, ToolCall, checked_event
 from .policy import OPEN_SEAT, ToolSpec, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
-from . import acceptance, seat_brief, seat_review, seat_summary
+from . import acceptance, model_usage, seat_brief, seat_review, seat_summary
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
 from .skill_context import (
@@ -301,8 +302,8 @@ class Engine:
             return []
         return self.extensions.tool_records(phase, tool, status=status)
 
-    def _fail(self, row, code):
-        return self._change(row, target="FAILED", records=[("failure", {"code": code})])
+    def _fail(self, row, code, records=()):
+        return self._change(row, target="FAILED", records=[*records, ("failure", {"code": code})])
 
     @staticmethod
     def _agent_context(row, events):
@@ -453,8 +454,10 @@ class Engine:
         if messages is None:
             self._change(row, records=[(seat_summary.FAILED, {"through": target, "code": "no_room"})])
             return True
+        began, usage = None, None
         try:
             text, ended, count = "", False, 0
+            began = monotonic()
             async with asyncio.timeout(limits.provider_seconds), aclosing(
                     provider.generate([*messages, request], [], settings)) as stream:
                 while True:
@@ -471,7 +474,7 @@ class Engine:
                         if len(text.encode()) > settings.output_units:
                             raise ValueError("output limit exceeded")
                     elif event.kind == "done":
-                        ended = True
+                        ended, usage = True, event.usage
                     else:
                         raise ValueError("summary requests take no tools")
             if not ended or not text.strip():
@@ -480,14 +483,18 @@ class Engine:
             raise
         except Exception as exc:
             if self.ledger.get(task_id)["state"] != "CANCELLED":
-                self._change(row, records=[(seat_summary.FAILED, {"through": until, "code": type(exc).__name__})])
+                spent = ([model_usage.record("summary", row["turns"] + 1, monotonic() - began, usage, "failed")]
+                         if began is not None and type(exc) is not ProviderLimit else [])
+                self._change(row, records=[*spent,
+                                           (seat_summary.FAILED, {"through": until, "code": type(exc).__name__})])
             return True
+        spent = model_usage.record("summary", row["turns"] + 1, monotonic() - began, usage, "answered")
         if self.ledger.get(task_id)["state"] == "CANCELLED":
             return True
         payload = {"through": until, "text": text[:seat_summary.MAX_SUMMARY]}
         if len(text) > seat_summary.MAX_SUMMARY:
             payload["clipped"] = True
-        self._change(row, records=[(seat_summary.KIND, payload)])
+        self._change(row, records=[spent, (seat_summary.KIND, payload)])
         return True
 
     async def _loop(self, task_id, lease=None):
@@ -649,6 +656,7 @@ class Engine:
                 return self._fail(row, "turn budget exhausted")
             if await self._summarize(task_id, row, events, scopes, lease):
                 continue
+            began, usage = None, None
             try:
                 provider = self.providers.resolve(row["profile"])
                 settings = self.providers.settings_for(row["profile"], prior_turns=row["turns"])
@@ -672,6 +680,7 @@ class Engine:
                 # seat; every other task keeps the original one-call contract.
                 call_limit = MAX_CALLS_PER_TURN if OPEN_SEAT in scopes else 1
                 tools = [] if agent_fixture else self.broker.catalog(scopes)
+                began = monotonic()
                 async with asyncio.timeout(limits.provider_seconds), aclosing(provider.generate(messages, tools, settings)) as stream:
                     event_count = 0
                     while True:
@@ -696,7 +705,7 @@ class Engine:
                                 raise ValueError("reviewed identity fixture cannot emit a tool call")
                             calls.append(event.call)
                         elif event.kind == "done":
-                            ended = True
+                            ended, usage = True, event.usage
                         else:
                             raise ValueError("invalid model event")
                 if not ended:
@@ -707,10 +716,16 @@ class Engine:
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
                 reason = f": {exc}" if type(exc) is ProviderLimit else ""
-                return self._fail(row, f"provider failed: {type(exc).__name__}{reason}")
+                # A call that reached the model is counted even when it failed; a failure before
+                # the request (no room for the prompt, the runtime's own window check, an unknown
+                # profile) made no call.
+                spent = ([model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "failed")]
+                         if began is not None and type(exc) is not ProviderLimit else [])
+                return self._fail(row, f"provider failed: {type(exc).__name__}{reason}", records=spent)
+            spent = model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "answered")
             if ledger.get(task_id)["state"] == "CANCELLED":
                 return ledger.get(task_id)
-            records = [("assistant", {"role": "assistant", "content": answer})]
+            records = [spent, ("assistant", {"role": "assistant", "content": answer})]
             binding = {"governance_generation": lease.generation} if lease is not None else {}
             if not calls and seat_review.SCOPE in scopes and row["profile"] not in {AGENT_PROFILE, SKILL_PROFILE}:
                 # Finished work waits for a second opinion before it may be verified.

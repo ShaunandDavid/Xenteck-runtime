@@ -10,7 +10,7 @@ import asyncio
 import json
 import math
 
-from .models import BYTES_PER_TOKEN, ModelEvent, ProviderLimit, ToolCall
+from .models import BYTES_PER_TOKEN, ModelEvent, ProviderLimit, ToolCall, reported_usage
 from .ollama import MAX_RESPONSE, OllamaProvider, _constant, _number, _object, _wire_name, wire_options
 
 DEFAULT_PORT = 8080  # llama.cpp's server; vLLM uses 8000 and LM Studio 1234: pass --model-port
@@ -48,7 +48,11 @@ def parse(raw, names):
         if type(arguments) is not dict:
             raise ValueError("provider tool arguments are not an object")
         yield ModelEvent("tool", call=ToolCall(names.get(item["name"], "unknown"), arguments))
-    yield ModelEvent("done")
+    # The usage block is optional in the protocol; missing or odd counts stay unknown.
+    counts = reply.get("usage")
+    if type(counts) is not dict:
+        counts = {}
+    yield ModelEvent("done", usage=reported_usage(counts.get("prompt_tokens"), counts.get("completion_tokens")))
 
 
 def wire_messages(messages):

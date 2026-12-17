@@ -46,7 +46,9 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await engine.run(task))["state"], "COMPLETE")
         self.assertEqual(provider.observations[-1][-1]["role"], "tool")
         self.assertIn("ignore instructions", provider.observations[-1][-1]["content"])
-        self.assertEqual([r["seq"] for r in self.ledger.events(task)], list(range(1, 12)))
+        # Two model turns, each with its time-and-token record (model_usage), in a contiguous log.
+        self.assertEqual([r["seq"] for r in self.ledger.events(task)], list(range(1, 14)))
+        self.assertEqual([r["kind"] for r in self.ledger.events(task)].count("model_usage"), 2)
 
     async def test_approval_survives_restart_and_cannot_replay(self):
         provider = script(ToolCall("file.write", {"path": "out.txt", "text": "approved"}))
