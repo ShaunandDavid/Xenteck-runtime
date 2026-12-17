@@ -2288,3 +2288,7 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   task rows record (`root:dev:ino` identities); fixture workspaces with no
   path are ignored.
 - A test that pins PostgreSQL's `SCHEMA_VERSION` now sees 10.
+- PostgreSQL migrations must be safe to run again: tests rebuild an older
+  store by dropping some objects and resetting `schema_version`, then migrate
+  (`test_memory_admin` re-runs 4 to 10). Migration 10 is `ADD COLUMN IF NOT
+  EXISTS` for that reason.

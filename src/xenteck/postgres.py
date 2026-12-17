@@ -51,7 +51,7 @@ MIGRATIONS = {
        "ALTER TABLE task ADD CONSTRAINT task_max_turns_check CHECK(max_turns BETWEEN 1 AND 10000);",
     # The tamper-evident record (ledger_chain.py): each event's link to the one before. Events
     # written before this migration keep no link and are reported as from before the change.
-    10: "ALTER TABLE event ADD COLUMN chain TEXT;",
+    10: "ALTER TABLE event ADD COLUMN IF NOT EXISTS chain TEXT;",
 }
 
 
