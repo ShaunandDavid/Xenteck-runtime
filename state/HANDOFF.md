@@ -2442,3 +2442,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `anthropic-version` is pinned in `anthropic_messages.VERSION` and the test
   pins the literal; change both together, and only after reading Anthropic's
   current documentation (say which pages and the date in DECISIONS).
+
+## Light room gateway, NOT SHIPPED (2026-12-17, Opus 5.5 hourly run, 15:06Z; plan v8 item 18, branch only)
+
+- Branch only. Never push `opus/light-gateway*` to `claude/runtime-build`, and
+  never let its files ride along with another landing. When something lands,
+  rebase the branch and push it as -r2, -r3; keep the draft PR "NOT SHIPPED:".
+- `ShellTool._attached` builds the plain argv first (so a bad command never
+  reaches Docker), then, only with a gateway and inside a task, checks the
+  network (`LightGateway.ready`: inspect, listen on the bridge address, probe)
+  and rebuilds argv with `--network=NAME` and `--env-file`. Keep that order.
+- `release()` revokes the task's key after its jobs stop; the gateway closes the
+  task's tunnels then.

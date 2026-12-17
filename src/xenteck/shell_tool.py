@@ -12,6 +12,12 @@ into its standard input (only jobs have one; shell.run never does) and shell.sto
 Jobs live in this runtime process, belong to the task that started them, are capped at
 MAX_JOBS per task and are all stopped when that task's run ends (finished, cancelled, held or
 timed out). A runtime that dies leaves containers the next sweep removes.
+
+The one network option (light_gateway.py, built on a branch and not landed, by Grandpa's word):
+with an operator's gateway, a task's containers join an internal Docker network whose only
+reachable service is the allow-list gateway, get the task's proxy URL through an env file, and use
+scope shell:gateway, which is not workspace-internal, so an open seat asks before each command.
+Without it, every container runs with --network=none exactly as before.
 """
 import asyncio
 import os
@@ -96,7 +102,7 @@ def _canonical(name):
 
 class ShellTool:
     def __init__(self, workspace, image, *, docker, socket="/var/run/docker.sock", seconds=DEFAULT_SECONDS,
-                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None, runtime=None):
+                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None, runtime=None, gateway=None):
         if not _IMAGE.fullmatch(image or ""):
             raise ValueError("configure a preloaded, pinned shell image (name@sha256:... or an image id sha256:...)")
         if not docker or not Path(docker).is_absolute() or not Path(socket).is_absolute():
@@ -120,6 +126,12 @@ class ShellTool:
         if runtime not in RUNTIMES:
             raise ValueError("the shell runtime is runsc (gVisor) or none for Docker's default")
         self.runtime = runtime
+        # The operator's light-room gateway (light_gateway.LightGateway), or None: no network at all.
+        if gateway is not None:
+            from .light_gateway import LightGateway
+            if not isinstance(gateway, LightGateway):
+                raise ValueError("configure the light room's gateway with LightGateway")
+        self.gateway = gateway
         self.packages = None
         if packages is not None:
             packages = Path(packages).absolute()
@@ -131,13 +143,38 @@ class ShellTool:
                 raise ValueError("the package folder must be the operator's own and not writable by others")
             self.packages = packages
 
+    @property
+    def scope(self):
+        """shell:run with no network; shell:gateway, which an open seat must ask for, with the gateway."""
+        if self.gateway is None:
+            return SCOPE
+        from .light_gateway import SCOPE as GATEWAY_SCOPE
+        return GATEWAY_SCOPE
+
+    def _network_words(self):
+        if self.gateway is None:
+            return "there is no network"
+        hosts = self.gateway.allow
+        return ("the only network is HTTPS through the operator's gateway (already set as https_proxy) to " +
+                ", ".join(hosts[:6]) + (f" and {len(hosts) - 6} more" if len(hosts) > 6 else "") +
+                ", every request recorded" if hosts else
+                "the only network is the operator's gateway, which lists no host, so nothing goes out")
+
+    @property
+    def brief_room(self):
+        """The working brief's room line when the gateway is on (seat_brief.room_line); without it the
+        brief keeps its own light-room line."""
+        return ("Room: light. Your shell runs Bash in a throwaway container, the workspace mounted at /workspace; "
+                f"{self._network_words()}. File tools reach only the workspace and refuse private files (.env, "
+                ".git, .ssh and the like) and links out of it.")
+
     def spec(self):
         return ToolSpec(NAME, "Run one Bash command in a disposable Linux container. The workspace is the working "
-                              "directory /workspace and changes to it persist; .git is read-only; there is no "
-                              f"network; each call is a fresh container. timeout is optional, in seconds, up to "
-                              f"{self.seconds} (the default). Returns exit_code, timed_out, truncated and the "
-                              "combined output.",
-                        {"command": MAX_COMMAND, "timeout": self.seconds}, SCOPE, "ask", self.run,
+                              "directory /workspace and changes to it persist; .git is read-only; "
+                              f"{self._network_words()}; each call is a fresh container. timeout is optional, in "
+                              f"seconds, up to {self.seconds} (the default). Returns exit_code, timed_out, "
+                              "truncated and the combined output.",
+                        {"command": MAX_COMMAND, "timeout": self.seconds}, self.scope, "ask", self.run,
                         timeout=self.seconds + 30, types={"timeout": "integer"}, optional=frozenset({"timeout"}))
 
     def _mounts(self):
@@ -206,7 +243,11 @@ class ShellTool:
                     stack.append(path)
         return sorted(found)
 
-    def argv(self, name, config, command, interactive=False, extra=()):
+    def argv(self, name, config, command, interactive=False, extra=(), env_file=None, networked=False):
+        """networked (the gateway's network) and env_file (the task's proxy URL) only with a gateway;
+        without them the container has no network, as always."""
+        if (networked or env_file is not None) and self.gateway is None:
+            raise ValueError("a container joins a network only through the operator's gateway")
         if not isinstance(command, str) or not command.strip() or "\0" in command:
             raise ValueError("give one non-empty Bash command without NUL characters")
         if len(command.encode("utf-8")) > MAX_COMMAND:
@@ -214,7 +255,9 @@ class ShellTool:
         # A background job keeps its standard input open for shell.input; shell.run never does.
         return [self.docker, "--config", str(config), "--host=unix://" + self.socket, "run",
                 "--name", name, "--label", LABEL + "=v1", "--label", OWNER + "=" + owner(),
-                *(["--interactive"] if interactive else []), "--pull=never", "--init", NETWORK,
+                *(["--interactive"] if interactive else []), "--pull=never", "--init",
+                NETWORK if not networked else "--network=" + self.gateway.network,
+                *(["--env-file=" + str(env_file)] if env_file is not None else []),
                 *(["--runtime=" + self.runtime] if self.runtime else []),
                 "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", "--memory=4g",
                 "--memory-swap=4g", "--cpus=2", f"--user={self.uid}:{self.gid}", "--read-only",
@@ -280,17 +323,41 @@ class ShellTool:
             raise ValueError(f"timeout must be 1 to {self.seconds} seconds")
         return self.seconds if timeout is None else timeout
 
-    async def _attached(self, command, limit, captures, started=None, job=None, extra=()):
+    def _proxy(self):
+        """The calling task's gateway URL, or None with no gateway or outside a task (no network)."""
+        caller = CALLER.get()
+        if self.gateway is None or caller is None:
+            return None
+        return self.gateway.proxy(caller[0], caller[1])
+
+    async def _attached(self, command, limit, captures, started=None, job=None, extra=(), networked=True,
+                        probe=False):
         """Run one container to the end (or the limit), feeding its output to every capture.
 
         Returns (exit code or None, timed out). The container is removed even when cancelled,
         including a cancel that lands while Docker is still being launched. `started`, if given,
         is set once the Docker client process exists. A `job` gets the container's standard
-        input as a pipe; every other run gets none."""
+        input as a pipe; every other run gets none. With the operator's gateway, a container a
+        task starts joins the gateway's network with that task's proxy URL (networked=False keeps
+        it off, as deps.install does; probe is the gateway's own check of its network)."""
         name = "xenteck-shell-" + uuid4().hex
         timed_out = False
         with tempfile.TemporaryDirectory(prefix="xt-shell-") as config:
             argv = self.argv(name, config, command, interactive=job is not None, extra=extra)
+            if self.gateway is not None and networked and (probe or CALLER.get() is not None):
+                env_file = None
+                if not probe:
+                    from .light_gateway import GatewayRefused
+                    try:
+                        await self.gateway.ready(self, config)
+                    except GatewayRefused as exc:
+                        raise ShellUnavailable(str(exc)) from None
+                    env_file = Path(config) / "gateway.env"
+                    fd = os.open(env_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                    with os.fdopen(fd, "w") as stream:
+                        stream.write(self.gateway.env_file(self._proxy()))
+                argv = self.argv(name, config, command, interactive=job is not None, extra=extra,
+                                 env_file=env_file, networked=True)
             if not self.swept:
                 await self.sweep(config)
                 self.swept = True
@@ -373,7 +440,8 @@ class ShellTool:
         command = ("python3 -m pip install --disable-pip-version-check --no-input --no-index --no-cache-dir "
                    f"--find-links /packages --target {PACKAGES} --upgrade {project}")
         code, timed_out = await self._attached(command, self.seconds, [capture], extra=[
-            "--mount", f"type=bind,src={self.packages},dst=/packages,readonly,bind-propagation=rprivate"])
+            "--mount", f"type=bind,src={self.packages},dst=/packages,readonly,bind-propagation=rprivate"],
+            networked=False)
         return {"package": project, "installed": code == 0 and not timed_out, "exit_code": code,
                 "timed_out": timed_out, "where": PACKAGES} | capture.render()
 
@@ -387,25 +455,26 @@ class ShellTool:
 
     def job_specs(self):
         return [
-            ToolSpec(START, "Start one Bash command as a background job in the same kind of disposable, networkless "
+            ToolSpec(START, "Start one Bash command as a background job in the same kind of disposable"
+                            + (", networkless" if self.gateway is None else "") + " "
                             "container as shell.run, and return its job id at once. Use it for long test runs or "
                             f"builds while you keep working. At most {MAX_JOBS} jobs run at a time; every job is "
                             f"stopped when this task's run ends. timeout is optional, in seconds, up to "
                             f"{self.seconds} (the default).",
-                     {"command": MAX_COMMAND, "timeout": self.seconds}, SCOPE, "ask", self.start,
+                     {"command": MAX_COMMAND, "timeout": self.seconds}, self.scope, "ask", self.start,
                      timeout=60, types={"timeout": "integer"}, optional=frozenset({"timeout"})),
             ToolSpec(OUTPUT, "Read a background job: whether it is still running, its exit code once finished, and "
                              "the output it printed since your last read of that job. wait is optional: up to "
                              f"{MAX_WAIT} seconds to wait for the job to finish first.",
-                     {"job": 64, "wait": MAX_WAIT}, SCOPE, "allow", self.output,
+                     {"job": 64, "wait": MAX_WAIT}, self.scope, "allow", self.output,
                      timeout=MAX_WAIT + 30, types={"wait": "integer"}, optional=frozenset({"wait"})),
             ToolSpec(STOP, "Stop a background job and remove its container; returns its last unread output.",
-                     {"job": 64}, SCOPE, "allow", self.stop, timeout=60),
+                     {"job": 64}, self.scope, "allow", self.stop, timeout=60),
             ToolSpec(INPUT, "Type text into a running background job's standard input, as a person would at a "
                             "terminal; end a line with '\\n'. close is optional: true ends its input afterwards, "
                             "like Ctrl-D. Use it for programs that ask questions or read commands, then read "
                             f"the replies with {OUTPUT}. Up to {MAX_INPUT} bytes per call.",
-                     {"job": 64, "text": MAX_INPUT, "close": 1}, SCOPE, "ask", self.input,
+                     {"job": 64, "text": MAX_INPUT, "close": 1}, self.scope, "ask", self.input,
                      timeout=30, types={"close": "boolean"}, optional=frozenset({"close"})),
         ]
 
@@ -493,6 +562,8 @@ class ShellTool:
         await asyncio.gather(*(job.task for job in mine), return_exceptions=True)
         for identity in [key for key, job in self.jobs.items() if job.owner == task_id]:
             del self.jobs[identity]
+        if self.gateway is not None:  # the task's key stops working and every tunnel of it closes
+            await self.gateway.revoke(task_id)
         return not any(job.unconfirmed() for job in owned)
 
 
