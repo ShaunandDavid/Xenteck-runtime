@@ -2802,3 +2802,18 @@ OK; the light wall step now pins "Ran 2 tests" and "OK (skipped=1)".
 | Two real machines | Unverified (waits on Grandpa's rental) |
 | A room whose `/usr/bin/python3` is older than 3.11 | Unverified here (the helper refuses with a sentence naming the version; not run against such a room) |
 
+## Solid room: the solid scoreboard (2026-12-17, Opus 5.5 hourly run, 00:06Z; plan v7 A5)
+
+`tests/seat_acceptance.py --solid` and `docs/SEAT_SCOREBOARD_SOLID.md`;
+`tests/test_seat_acceptance.py` `SolidScoreboard` (opt-in against a test room),
+run with `-k SolidScoreboard` in the CI test job's room step, which pins its pass
+line, "Ran 1 test" and OK.
+
+| Check | Status |
+| --- | --- |
+| The sixteen probes, each seat built as `--seat-room` builds it with the hold enrolled, each row in its own folder on a test room (a second ordinary account behind a real sshd, network closed), the folder removed afterwards: rows 1, 3, 4, 5, 6, 7, 12, 13, 14, 15 and 16 PASS (the shell and file tools on the room; memory, subagents, the hold drills, the web API and both model protocols with the room's tools); every row's hold column "yes" | Integration-tested (one machine; local as an ordinary user, two runs identical; hosted CI: not yet run when this was written) |
+| Rows 2 (room host guide, A10), 8 and 9 (dependencies, Git and the forge, A6), 10 (browser, A8) and 11 (MCP peers and skills, A9) are PARTIAL with that reason, never PASS, whatever their parts show | Integration-tested (the test asserts it row by row) |
+| Row 14's second drill in the solid room: a hold while `shell.run` runs on the room stops the task, nothing runs while held, and after signed review and clearance the same task resumes and finishes | Integration-tested (one machine) through the scoreboard |
+| The light scoreboard is unchanged (the same probes read the bench's workspace through the same accessors) | Fixture-tested (`Scoreboard` still matches `SEAT_SCOREBOARD.md`) |
+| Two real machines | Unverified (waits on Grandpa's rental) |
+

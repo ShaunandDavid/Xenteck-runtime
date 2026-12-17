@@ -38,7 +38,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seat_acceptance  # noqa: E402
-from seat_acceptance import call, say  # noqa: E402
+from seat_acceptance import call, room_settings, say  # noqa: E402
 
 MARK = "XTWALL"  # every secret planted here starts with this, so one search finds any leak
 
@@ -333,12 +333,11 @@ class BothRoomsFileWall(unittest.TestCase):
     maxDiff = None
 
     def test_both_rooms_refuse_every_hostile_path_and_the_solid_room_works_its_own_files(self):
-        from test_solid_files import test_room_settings
         from xenteck.room_channel import RoomChannel, RoomSettings
         light = light_wall(self)
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            settings = test_room_settings(root / "private", "wall-" + os.urandom(4).hex() + "/work")
+            settings = room_settings(root / "private", "wall-" + os.urandom(4).hex() + "/work")
             rig = seat_acceptance.Rig(root, git=False, seat_room=str(settings))
             side = None
             try:

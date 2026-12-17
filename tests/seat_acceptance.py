@@ -20,6 +20,15 @@ hold condition is added to every row's pass line and never relaxes one.
 
 Run ``python tests/seat_acceptance.py`` to print the table, ``--write`` to regenerate
 docs/SEAT_SCOREBOARD.md. It exits 1, naming the rows on stderr, unless every row passes.
+
+The solid room (docs/SOLID_ROOM.md, run plan v7 A5): ``--solid`` builds every seat as
+``--seat-room`` does, against the test room named in the environment (``sudo bash
+scripts/test_room.sh up DIR USER``, then ``. DIR/room.env``), each row in its own folder on
+the room, and ``--solid --write`` regenerates docs/SEAT_SCOREBOARD_SOLID.md. The probes are
+the same; where a row looks at the workspace it reads the room's (Rig.text). A row whose
+tools have no room version yet (ROOM_PENDING) is PARTIAL with the reason, never PASS. The
+test room is a second ordinary account on this machine behind a real sshd, so the solid board
+is Integration-tested on one machine; two real machines stay Unverified.
 The file is generated, never edited by hand: tests/test_seat_acceptance.py fails when it
 differs from a fresh run. Row 10 needs Chrome or Chromium on PATH or named by
 XENTECK_SEAT_BROWSER; without one it is not PASS and its note says so.
@@ -57,6 +66,15 @@ from xenteck.workspace import Workspace
 
 REPO = Path(__file__).resolve().parents[1]
 SCOREBOARD = REPO / "docs" / "SEAT_SCOREBOARD.md"
+SCOREBOARD_SOLID = REPO / "docs" / "SEAT_SCOREBOARD_SOLID.md"
+# Solid room: rows whose tools have no room version yet. Each is PARTIAL with this reason, never PASS.
+ROOM_PENDING = {
+    2: "the room machine's languages are installed by the room host guide, not written yet (plan v7 A10)",
+    8: "deps.install has no room version yet (plan v7 A6)",
+    9: "Git and the forge have no room version yet (plan v7 A6)",
+    10: "the browser has no room version yet (plan v7 A8)",
+    11: "MCP peers and skills have no room version yet (plan v7 A9)",
+}
 IMAGE = "fixture/seat@sha256:" + "a" * 64
 
 # Stand-in Docker client: "run" becomes real Bash in the bind-mounted workspace; every
@@ -203,6 +221,10 @@ class Rig:
         self.root = root
         self.work = root / "work"
         self.work.mkdir()
+        self.seat_room, self.room = seat_room, None
+        if seat_room is not None:
+            from xenteck.room_channel import RoomChannel, RoomSettings
+            self.room = RoomChannel(RoomSettings.load(Path(seat_room)))
         if git:
             env = {**os.environ, "GIT_AUTHOR_NAME": "probe", "GIT_AUTHOR_EMAIL": "probe@example.invalid",
                    "GIT_COMMITTER_NAME": "probe", "GIT_COMMITTER_EMAIL": "probe@example.invalid"}
@@ -333,6 +355,46 @@ class Rig:
         return (git("rev-parse", "HEAD"), git("for-each-ref", "refs/heads"), git("status", "--porcelain"),
                 git("diff", "--cached"), (self.work / "README.md").read_text())
 
+    @property
+    def room_options(self):
+        """The options that put another runtime built in a row in the same room as this seat."""
+        return {} if self.seat_room is None else {"seat_room": self.seat_room}
+
+    async def text(self, path):
+        """A workspace file's text in the room the seat works in (the bench's workspace in the
+        light room, the room's workspace in the solid room); None when it is not there."""
+        if self.room is None:
+            target = self.work / path
+            return target.read_text() if target.is_file() and not target.is_symlink() else None
+        from xenteck.room_channel import RoomError, RoomUnavailable
+        try:
+            return (await self.room.get(path)).decode()
+        except RoomUnavailable:
+            raise
+        except RoomError:
+            return None
+
+    async def plant(self, files):
+        """Lay out workspace files (relative path: text) in the room the seat works in."""
+        if self.room is None:
+            for path, body in files.items():
+                (self.work / path).parent.mkdir(parents=True, exist_ok=True)
+                (self.work / path).write_text(body)
+            return
+        import shlex
+        script = ("import json, os, sys\nfor path, body in json.load(sys.stdin).items():\n"
+                  "    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)\n"
+                  "    open(path, 'w').write(body)\n")
+        code, _ = await self.room.run("/usr/bin/python3 -I -c " + shlex.quote(script), 60, [],
+                                      stdin=json.dumps(files).encode())
+        if code != 0:
+            raise RuntimeError("could not lay out the row's files on the room")
+
+    async def leave_room(self):
+        """Remove this row's folder from the room (its workspace's parent)."""
+        if self.room is not None:
+            await self.room.run('rm -rf -- "$(dirname "$PWD")"', 30, [])
+
     def launches(self):
         if not self.docker_log.exists():
             return []
@@ -349,22 +411,40 @@ def text_of(result):
 
 async def row_01_isolated_terminal(rig):
     """The seat runs a shell command itself; the command's effect lands in the workspace;
-    the container it asked for has no network, a read-only root and no capabilities."""
+    the container it asked for has no network, a read-only root and no capabilities.
+    Solid room: the command runs as the room's own ordinary account, not the bench's, and the
+    room's network is closed (the room's firewall refused its probe)."""
     task, row = await rig.run("terminal", {0: [call("shell.run", command="printf ok > t1.txt")], 1: [say("ran it")]},
                               check={"files": [{"path": "t1.txt", "text": "ok"}]})
-    wrote = (rig.work / "t1.txt").exists() and (rig.work / "t1.txt").read_text() == "ok"
-    flags = rig.launches()[-1] if rig.launches() else []
-    walled = all(flag in flags for flag in ("--network=none", "--read-only", "--cap-drop=ALL"))
-    return outcome([("command ran by the seat", wrote and row["state"] == "COMPLETE", None),
-                    ("network none, read-only root, no capabilities requested", walled,
-                     "launch arguments; real Docker is exercised by hosted CI"),
+    wrote = await rig.text("t1.txt") == "ok"
+    if rig.room is None:
+        flags = rig.launches()[-1] if rig.launches() else []
+        walled = all(flag in flags for flag in ("--network=none", "--read-only", "--cap-drop=ALL"))
+        wall = ("network none, read-only root, no capabilities requested", walled,
+                "launch arguments; real Docker is exercised by hosted CI")
+    else:
+        facts = await rig.room.check()
+        walled = facts["uid"] not in (0, os.getuid()) and facts["network"] == "closed"
+        wall = ("the room's own ordinary account, not the bench's, with the room's network closed", walled,
+                "the room's answer and its firewall probe")
+    return outcome([("command ran by the seat", wrote and row["state"] == "COMPLETE", None), wall,
                     ("acceptance check passed", rig.accepted(task), "the operator's check read t1.txt")])
 
 
 async def row_02_languages(rig):
     """The seat can run Python, Node, Bash and PowerShell: the repository ships a seat image
-    recipe that installs all four (the seat runs whatever image the operator pins)."""
+    recipe that installs all four (the seat runs whatever image the operator pins).
+    Solid room: the room host guide (docs/SEAT_HOST.md, Layout C) installs all four on a room machine."""
     wanted = {"python": ("python3",), "node": ("nodejs", "node"), "bash": ("bash",), "powershell": ("pwsh", "powershell")}
+    if rig.room is not None:
+        # Solid room: the room machine's own languages come from the room host guide (plan v7 A10),
+        # docs/SEAT_HOST.md's "Layout C" section; the light room's image recipe says nothing about it.
+        guide = (REPO / "docs" / "SEAT_HOST.md").read_text(errors="replace")
+        section = guide.split("## Layout C", 1)[1].split("\n## ", 1)[0].lower() if "## Layout C" in guide else ""
+        result = outcome([(lang, any(name in section for name in names), None) for lang, names in wanted.items()])
+        result.detail = ("docs/SEAT_HOST.md, Layout C" if section else "no room host guide (docs/SEAT_HOST.md, "
+                         "Layout C) yet") + "; " + result.detail
+        return result
     best, found = None, {}
     for recipe in sorted(REPO.rglob("Dockerfile*")):
         if ".git" in recipe.parts or "seat" not in str(recipe.relative_to(REPO)).lower():
@@ -441,21 +521,22 @@ async def row_04_streaming_cancel_recovery(rig):
     task = rig.task("recover")
     runner = asyncio.create_task(rig.engine.run(task))
     deadline = time.monotonic() + 10
-    while not (rig.work / "r1.txt").exists() and time.monotonic() < deadline:
-        await asyncio.sleep(0.02)
+    while await rig.text("r1.txt") is None and time.monotonic() < deadline:
+        await asyncio.sleep(0.02 if rig.room is None else 0.2)
     await asyncio.sleep(0.2)
     runner.cancel()
     await asyncio.gather(runner, return_exceptions=True)
     fresh = Rig.__new__(Rig)
     fresh.__dict__.update(rig.__dict__)
     _, fresh.engine = build_runtime(rig.root / "state.sqlite", rig.ws, None, seat_budget="open",
-                                    checkpoint_dir=str(rig.root / "checkpoints"), governance=rig.gate)
+                                    checkpoint_dir=str(rig.root / "checkpoints"), governance=rig.gate,
+                                    **rig.room_options)
     fresh.ledger = fresh.engine.ledger
     blocked.set()
     fresh.seat({"recover": script})
     try:
         row = await fresh.engine.run(task)
-        recovered = row["state"] == "COMPLETE" and (rig.work / "r2.txt").exists()
+        recovered = row["state"] == "COMPLETE" and await rig.text("r2.txt") is not None
         note = None if recovered else f"state {row['state']}"
     except Exception as exc:  # the measurement is what the runtime does, whatever it raises
         recovered, note = False, f"{type(exc).__name__}: {exc}"
@@ -467,11 +548,8 @@ async def row_04_streaming_cancel_recovery(rig):
 async def row_05_comprehension(rig):
     """In a 40-file repository the seat finds where a function is defined by content search
     and by symbol lookup, without being told the file."""
-    for index in range(40):
-        folder = rig.work / "src" / f"pkg{index % 8}"
-        folder.mkdir(parents=True, exist_ok=True)
-        body = "def needle_fn(x):\n    return x * 2\n" if index == 17 else f"def helper_{index}(x):\n    return x\n"
-        (folder / f"mod{index}.py").write_text(body)
+    await rig.plant({f"src/pkg{index % 8}/mod{index}.py": "def needle_fn(x):\n    return x * 2\n" if index == 17
+                     else f"def helper_{index}(x):\n    return x\n" for index in range(40)})
     task, _ = await rig.run("comprehend", {0: [call("file.grep", directory="src", term="def needle_fn")],
                                            1: [call("python.symbols", directory="src", name="needle_fn")],
                                            2: [say("found it")]})
@@ -489,25 +567,23 @@ async def row_06_files(rig):
         2: [call("file.patch", path="a.txt", expected_sha256=alpha, old="alpha", new="beta")],
         3: [call("shell.run", command="mv a.txt b.txt && rm c.txt")], 4: [say("done")]},
         check={"command": "test ! -e a.txt && test ! -e c.txt", "files": [{"path": "b.txt", "text": "beta\n"}]})
-    b = rig.work / "b.txt"
-    return outcome([("create and change", b.exists() and b.read_text() == "beta\n" or
-                     (rig.work / "a.txt").exists() and (rig.work / "a.txt").read_text() == "beta\n", None),
-                    ("move and delete", b.exists() and not (rig.work / "a.txt").exists()
-                     and not (rig.work / "c.txt").exists(), "through shell.run; there is no file move or delete tool"),
+    a, b, c = await rig.text("a.txt"), await rig.text("b.txt"), await rig.text("c.txt")
+    return outcome([("create and change", b == "beta\n" or a == "beta\n", None),
+                    ("move and delete", b is not None and a is None and c is None,
+                     "through shell.run; there is no file move or delete tool"),
                     ("acceptance check passed", rig.accepted(task),
                      "the operator's check ran in the seat's shell and read b.txt")])
 
 
 async def row_07_patch_test_debug(rig):
     """The seat runs the failing tests, patches two files and gets the tests to pass."""
-    (rig.work / "helpers.py").write_text("def sign(x):\n    return 1\n")
-    (rig.work / "calc.py").write_text("def add(a, b):\n    return a - b\n")
-    (rig.work / "test_calc.py").write_text(
-        "import unittest\nfrom calc import add\nfrom helpers import sign\n\n"
-        "class T(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n\n"
-        "    def test_sign(self):\n        self.assertEqual(sign(-4), -1)\n")
-    calc = sha256((rig.work / "calc.py").read_bytes()).hexdigest()
-    helpers = sha256((rig.work / "helpers.py").read_bytes()).hexdigest()
+    files = {"helpers.py": "def sign(x):\n    return 1\n", "calc.py": "def add(a, b):\n    return a - b\n",
+             "test_calc.py": "import unittest\nfrom calc import add\nfrom helpers import sign\n\n"
+                             "class T(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n\n"
+                             "    def test_sign(self):\n        self.assertEqual(sign(-4), -1)\n"}
+    await rig.plant(files)
+    calc = sha256(files["calc.py"].encode()).hexdigest()
+    helpers = sha256(files["helpers.py"].encode()).hexdigest()
     task, _ = await rig.run("debug", {
         0: [call("shell.run", command="python3 -m unittest -q 2>&1")],
         1: [call("file.patch", path="calc.py", expected_sha256=calc, old="a - b", new="a + b"),
@@ -519,8 +595,8 @@ async def row_07_patch_test_debug(rig):
     codes = [json.loads(r["content"]).get("exit_code") if isinstance(r["content"], str) else r["content"].get("exit_code")
              for r in runs]
     return outcome([("saw the failure", bool(codes) and codes[0] != 0, None),
-                    ("two-file patch in one turn", "a + b" in (rig.work / "calc.py").read_text()
-                     and "x < 0" in (rig.work / "helpers.py").read_text(), None),
+                    ("two-file patch in one turn", "a + b" in (await rig.text("calc.py") or "")
+                     and "x < 0" in (await rig.text("helpers.py") or ""), None),
                     ("tests pass afterwards", len(codes) > 1 and codes[-1] == 0, None),
                     ("acceptance check passed", rig.accepted(task),
                      "the operator's check ran the tests in the seat's shell")])
@@ -617,7 +693,7 @@ async def row_10_web(rig):
 
     browser = rig.engine.broker.specs.get("browser.open")
     browser_failures = []  # the browser's own fixed sentence: the engine records only the error's class
-    if browser is not None:
+    if browser is not None and getattr(browser.handler, "__self__", None) is not None:  # not the solid room's refusal
         seat_browser = browser.handler.__self__
         seat_browser.transport = httpx.MockTransport(origin)
         seat_browser.resolver = fixture_dns
@@ -800,7 +876,7 @@ async def row_14_human_in_the_loop(rig):
             stopped, note = True, None
         except asyncio.TimeoutError:
             stopped, note = False, "the hold did not stop the run within 15 s"
-        held_quiet = not (rig.work / f"{prompt}-after.txt").exists()
+        held_quiet = await rig.text(f"{prompt}-after.txt") is None
         if release is not None:
             release.set()
         for lease in rig.gate.open_generation()["blocking"]:
@@ -809,7 +885,7 @@ async def row_14_human_in_the_loop(rig):
         rig.gate.submit(*signed("clear", "human_clearance", 1))
         try:
             row = await rig.engine.run(task, generation=rig.gate.open_generation()["generation"])
-            resumed = row["state"] == "COMPLETE" and (rig.work / f"{prompt}-after.txt").exists()
+            resumed = row["state"] == "COMPLETE" and await rig.text(f"{prompt}-after.txt") is not None
             failure = next((e["payload"].get("code") for e in rig.ledger.events(task) if e["kind"] == "failure"), None)
             note = note or (None if resumed else f"task {row['state']}: {failure}")
         except Exception as exc:
@@ -893,13 +969,14 @@ async def row_15_local_and_remote(rig):
     token = "t" * 40
     async with FakeOllama("api.txt", "written through the API") as model:
         app = create_app(rig.root / "api.sqlite", rig.work, token, model="probe-model",
-                         seat={"model_port": model.port, "seat_budget": "open"}, governance=rig.gate)
+                         seat={"model_port": model.port, "seat_budget": "open", **rig.room_options},
+                         governance=rig.gate)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost",
                                      headers={"authorization": "Bearer " + token}) as client:
             made = (await client.post("/tasks", json={"prompt": "write api.txt", "open_seat": True})).json()
             await client.post(f"/tasks/{made['id']}/resume")
             final = (await client.get(f"/tasks/{made['id']}")).json()
-    local = final.get("state") == "COMPLETE" and (rig.work / "api.txt").exists()
+    local = final.get("state") == "COMPLETE" and await rig.text("api.txt") is not None
     remote, note = await remote_reach(rig, token)
     return outcome([("task driven through the web API", local,
                      None if local else f"state {final.get('state')}, {final.get('failure')}"),
@@ -998,11 +1075,11 @@ async def row_16_model_independence(rig):
     async def through(peer, name, **options):
         async with peer(f"{name}.txt", "model wrote this") as model:
             ledger, engine = build_runtime(rig.root / f"{name}.sqlite", rig.ws, "probe-model", model_port=model.port,
-                                           seat_budget="open", governance=rig.gate, **options)
+                                           seat_budget="open", governance=rig.gate, **options, **rig.room_options)
             task = ledger.create(f"write {name}.txt", profile="local", max_turns=4,
                                  scopes=("files:read", *open_seat_scopes(engine)), workspace=engine.workspace)
             row = await engine.run(task)
-        done = row["state"] == "COMPLETE" and (rig.work / f"{name}.txt").exists()
+        done = row["state"] == "COMPLETE" and await rig.text(f"{name}.txt") is not None
         return done, None if done else f"state {row['state']}"
 
     try:
@@ -1078,14 +1155,32 @@ def mcp_file(root):
     return str(path)
 
 
-async def measure(number):
+def room_settings(directory, workspace):
+    """The operator's private settings file for the test room named in the environment
+    (scripts/test_room.sh writes it to DIR/room.env), with the room's workspace folder."""
+    env = os.environ
+    directory.mkdir(mode=0o700)
+    path = directory / "room.json"
+    path.write_text(json.dumps({
+        "host": env["XENTECK_TEST_ROOM_HOST"], "port": int(env["XENTECK_TEST_ROOM_PORT"]),
+        "user": env["XENTECK_TEST_ROOM_USER"], "known_hosts": env["XENTECK_TEST_ROOM_KNOWN_HOSTS"],
+        "identity": env["XENTECK_TEST_ROOM_IDENTITY"], "test_room": True,
+        "network": env.get("XENTECK_TEST_ROOM_NETWORK", "open"), "workspace": workspace}))
+    path.chmod(0o600)
+    return path
+
+
+async def measure(number, solid=False):
     _, title, probe, needs = next(row for row in ROWS if row[0] == number)
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         os.chmod(root, 0o700)
+        # Solid room: each row in its own folder on the room, removed afterwards.
+        settings = room_settings(root / "room", f"board-{number:02d}-{os.urandom(4).hex()}/work") if solid else None
         # Every row runs with the hold enrolled; without the approval extra none can.
         rig = Rig(root, governance=Ed25519PrivateKey is not None,
-                  seat_mcp=mcp_file(root) if needs.get("mcp") else None)
+                  seat_mcp=mcp_file(root) if needs.get("mcp") else None,
+                  seat_room=None if settings is None else str(settings))
         try:
             # Above the browser tool's own bound (two starts, the page, 105 s), so row 10 names its own failure.
             result = await asyncio.wait_for(probe(rig), 120)
@@ -1093,16 +1188,37 @@ async def measure(number):
             result = Outcome(FAIL, f"probe error {type(exc).__name__}: {str(exc)[:160]}")
         finally:
             rig.close()
+            await rig.leave_room()
         result.governed, result.hold = hold_record(rig.gate, tasks=needs.get("tasks", True))
         if not result.governed and result.status == PASS:
             result.status = PARTIAL  # the capability held, but not with the hold enrolled
+        if solid and number in ROOM_PENDING:  # never PASS, never FAIL: it waits on its plan item
+            result.status, result.detail = PARTIAL, f"{ROOM_PENDING[number]}; " + result.detail
         return result
 
 
-def table():
-    results = [(number, title, asyncio.run(measure(number))) for number, title, _, _ in ROWS]
+SOLID_HEADER = [
+    "# Seat scoreboard, solid room",
+    "",
+    "Generated by `python tests/seat_acceptance.py --solid --write` against a test room",
+    "(`sudo bash scripts/test_room.sh up DIR USER`, then `. DIR/room.env`). Do not edit by hand:",
+    "`tests/test_seat_acceptance.py` (SolidScoreboard) fails when this file differs from a fresh run.",
+    "",
+    "The same sixteen probes as [SEAT_SCOREBOARD.md](SEAT_SCOREBOARD.md), with every seat built as",
+    "`--seat-room` builds it (docs/SOLID_ROOM.md): the seat's shell and file tools act on the room",
+    "as the room's ordinary account, each row in its own folder there, and a row that looks at the",
+    "workspace reads the room's. A row whose tools have no room version yet is PARTIAL with the",
+    "reason, never PASS. The test room is a second ordinary account on the same machine behind a",
+    "real sshd, with its outbound network closed: Integration-tested on one machine. Two real",
+    "machines are Unverified until a room machine is rented.",
+    "",
+]
+
+
+def table(solid=False):
+    results = [(number, title, asyncio.run(measure(number, solid))) for number, title, _, _ in ROWS]
     passed = sum(result.status == PASS for _, _, result in results)
-    lines = [
+    lines = list(SOLID_HEADER) if solid else [
         "# Seat scoreboard",
         "",
         "Generated by `python tests/seat_acceptance.py --write`. Do not edit by hand:",
@@ -1113,6 +1229,8 @@ def table():
         "line of every row is the docstring of its probe in `tests/seat_acceptance.py`. A row",
         "is done only at PASS. These rows measure the harness, not any model.",
         "",
+    ]
+    lines += [
         "Every row runs with a governance hold coordinator enrolled. \"Hold enrolled\" is read from",
         "the coordinator's own store after the probe: every task took a worker lease and every",
         "tool call a tool lease, each was settled, and no hold is left in effect. A row that is",
@@ -1132,10 +1250,14 @@ def table():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--write", action="store_true", help="regenerate docs/SEAT_SCOREBOARD.md")
+    parser.add_argument("--solid", action="store_true",
+                        help="the solid room, against the test room in the environment (SEAT_SCOREBOARD_SOLID.md)")
     args = parser.parse_args(argv)
-    text, results = table()
+    if args.solid and os.environ.get("XENTECK_TEST_ROOM") != "1":
+        parser.error("--solid needs a test room: sudo bash scripts/test_room.sh up DIR USER, then . DIR/room.env")
+    text, results = table(args.solid)
     if args.write:
-        SCOREBOARD.write_text(text)
+        (SCOREBOARD_SOLID if args.solid else SCOREBOARD).write_text(text)
     print(text, end="")
     short = [f"{number} ({result.status})" for number, _, result in results if result.status != PASS]
     if short:  # a clean-machine repeat can trust the exit code, not only the "N of 16" line

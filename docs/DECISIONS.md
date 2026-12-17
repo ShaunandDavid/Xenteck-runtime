@@ -1885,6 +1885,11 @@ Same direction as the open seat. Three changes, each with the default path uncha
   classes; anything else is `RoomError`. The hold's promise is unchanged: the
   hold is checked before each call is sent, and a write whose answer never came
   is outcome unknown, so its lease waits for signed review.
+- **Built on it: the solid scoreboard (run plan v7 A5; 2026-12-17).** Same
+  ruling. `docs/SEAT_SCOREBOARD_SOLID.md` runs the light board's sixteen probes
+  with the seat built for the solid room, against a test room. Rows whose tools
+  have no room version yet are PARTIAL with the reason (P5, P10), never PASS;
+  nothing about the light board, the hold or the rooms changes.
 
 ## The acceptance check: what a finished task's record may claim (2026-12-16, plan v7 B2)
 

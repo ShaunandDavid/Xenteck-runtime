@@ -3484,3 +3484,15 @@ no Docker inside the distro so Docker cases skip):
 - Missing: the solid scoreboard (A5); Git, dependencies, browser and MCP peers
   on the room (A6, A8, A9); `file.write` creating parent folders (B4, both
   rooms).
+
+## Solid room: the solid scoreboard (2026-12-17, Opus 5.5 hourly run, 00:06Z; plan v7 item 5, A5)
+
+- Implemented: `tests/seat_acceptance.py --solid` (each row in its own folder on
+  the test room, `Rig.text`/`Rig.plant`/`Rig.room_options`, `ROOM_PENDING`,
+  `room_settings`), `docs/SEAT_SCOREBOARD_SOLID.md` (11 of 16 PASS; rows 2, 8,
+  9, 10, 11 PARTIAL with the reason), `SolidScoreboard` in
+  `tests/test_seat_acceptance.py`, pinned in the CI room step.
+- Integration-tested on one machine as labelled in `docs/TEST_MATRIX.md`
+  ("Solid room: the solid scoreboard"). Hosted CI: not yet run when this was
+  written.
+- Missing: rows 2, 8, 9, 10, 11 in the solid room (A10, A6, A8, A9).

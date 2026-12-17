@@ -2081,3 +2081,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The red push run on claude/runtime-build for 43346a9 (49931835489) failed in
   `test_auto_recover_real` (not this work); see the room entry
   opie_room_20261217_0011z_red_run_on_43346a9_auto_recover.
+
+## The solid scoreboard (2026-12-17, Opus 5.5 hourly run, 00:06Z)
+
+- Regenerate with a test room up: `. DIR/room.env; python tests/seat_acceptance.py
+  --solid --write`. The light board is still `--write` alone; both use the same
+  probes. A probe that looks at the workspace must use `await rig.text(path)` /
+  `await rig.plant({...})`, never `rig.work` directly, or the solid board reads
+  the bench by mistake; another runtime built inside a row takes
+  `**rig.room_options`.
+- When A6/A8/A9/A10 land, remove that row from `ROOM_PENDING`, regenerate the
+  solid board and make sure the row reaches PASS for the right reason (its tools
+  ran on the room).

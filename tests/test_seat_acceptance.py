@@ -33,6 +33,35 @@ class Scoreboard(unittest.TestCase):
         print("Every scoreboard row ran with the governance hold enrolled and left no lease open")
 
 
+SOLID_PASS = ("Solid seat scoreboard: every row ran against the test room with the hold enrolled; every row "
+              "whose tools have no room version yet is PARTIAL with its reason; the committed "
+              "SEAT_SCOREBOARD_SOLID.md matches this run")
+
+
+@unittest.skipUnless(os.environ.get("XENTECK_TEST_ROOM") == "1" and os.getuid() != 0,
+                     "requires a test room: sudo bash scripts/test_room.sh up DIR USER, then source DIR/room.env")
+class SolidScoreboard(unittest.TestCase):
+    """Run plan v7 A5: the sixteen probes in the solid room (docs/SOLID_ROOM.md)."""
+
+    maxDiff = None
+
+    def test_committed_solid_scoreboard_matches_a_fresh_run_in_the_test_room(self):
+        text, results = seat_acceptance.table(solid=True)
+        passed = [number for number, _, result in results if result.status == seat_acceptance.PASS]
+        print(f"Solid seat scoreboard: {len(passed)} of {len(results)} rows pass ({', '.join(map(str, passed))})")
+        for number, _, result in results:
+            if number in seat_acceptance.ROOM_PENDING:
+                with self.subTest(row=number):
+                    self.assertEqual(result.status, seat_acceptance.PARTIAL)
+                    self.assertTrue(result.detail.startswith(seat_acceptance.ROOM_PENDING[number]), result.detail)
+        ungoverned = [(number, result.hold) for number, _, result in results if not result.governed]
+        self.assertEqual(ungoverned, [], "every solid scoreboard row must run with the governance hold enrolled")
+        self.assertEqual(seat_acceptance.SCOREBOARD_SOLID.read_text(), text,
+                         "docs/SEAT_SCOREBOARD_SOLID.md is out of date: run 'python tests/seat_acceptance.py --solid "
+                         "--write' against a test room and commit the result with the change.")
+        print(SOLID_PASS)
+
+
 @unittest.skipUnless(seat_acceptance.Ed25519PrivateKey is not None, "needs the approval extra")
 class HoldRecord(unittest.TestCase):
     """The scoreboard's hold column reads the coordinator's own store. These controls show it

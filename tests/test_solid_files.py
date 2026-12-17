@@ -33,7 +33,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seat_acceptance  # noqa: E402
-from seat_acceptance import call, say  # noqa: E402
+from seat_acceptance import call, room_settings, say  # noqa: E402
 from test_room_channel import _helper  # noqa: E402
 from xenteck import room_channel as room  # noqa: E402
 from xenteck import solid_files  # noqa: E402
@@ -241,20 +241,6 @@ class FilesHelperOnThisAccount(unittest.TestCase):
         self.assertFalse((self.home.parent / "escape").exists())
 
 
-def test_room_settings(directory, workspace):
-    """The operator's private settings file for the test room named in the environment."""
-    env = os.environ
-    directory.mkdir(mode=0o700)
-    path = directory / "room.json"
-    path.write_text(json.dumps({
-        "host": env["XENTECK_TEST_ROOM_HOST"], "port": int(env["XENTECK_TEST_ROOM_PORT"]),
-        "user": env["XENTECK_TEST_ROOM_USER"], "known_hosts": env["XENTECK_TEST_ROOM_KNOWN_HOSTS"],
-        "identity": env["XENTECK_TEST_ROOM_IDENTITY"], "test_room": True,
-        "network": env.get("XENTECK_TEST_ROOM_NETWORK", "open"), "workspace": workspace}))
-    path.chmod(0o600)
-    return path
-
-
 @unittest.skipUnless(os.environ.get("XENTECK_TEST_ROOM") == "1",
                      "requires a test room: sudo bash scripts/test_room.sh up DIR USER, then source DIR/room.env")
 class RealSolidFiles(unittest.TestCase):
@@ -264,7 +250,7 @@ class RealSolidFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             workspace = "files-" + os.urandom(4).hex()
-            settings = test_room_settings(root / "private", workspace)
+            settings = room_settings(root / "private", workspace)
             rig = seat_acceptance.Rig(root, git=False, seat_room=str(settings))
             try:
                 self.run_files(rig, uid, workspace)
