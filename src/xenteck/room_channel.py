@@ -69,6 +69,9 @@ FRAME_BYTES = 65_536  # one frame of the browser's own output relayed to the ben
 CONTROL_BYTES = 4_096  # the room's ready and end frames
 PENDING_BYTES = 67_108_864  # bytes either side may leave unread before the room stops the browser
 END_SECONDS = 10  # after the bench closes its side, how long it waits for the room's end frame
+# The seat's MCP peers on the room (solid_mcp.py): one long call per peer call, the same frames.
+PEER_SECONDS = 90  # the most a peer may live on the room; the room ends it then by itself
+PEER_REQUEST_BYTES = 65_536  # its request: the peer's command, arguments and working folder
 ROOM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 MAX_WAIT = 30
 CALL_SECONDS = 60
@@ -78,6 +81,7 @@ _HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-
 _USER = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
 _FILE = re.compile(r"/[A-Za-z0-9_./@+-]+")
 _JOB = re.compile(r"[0-9a-f]{24}")
+_PEER_PATH = re.compile(r"/[A-Za-z0-9_./@+-]{0,4095}")  # a peer's command or working folder ("/" too)
 _KEYS = frozenset({"host", "port", "user", "known_hosts", "identity", "test_room", "workspace", "network",
                    "gateway"})
 # The proxy URL a job is started with when the room has a gateway (gateway.Gateway.proxy).
@@ -592,6 +596,51 @@ class RoomChannel:
             raise
         return stream
 
+    async def peer(self, job, command, args, cwd, seconds):
+        """Start one of the seat's MCP peers on the room as the room's account and return the
+        PeerStream that carries its standard input and output. command is the peer's absolute path
+        on the room, args its arguments, cwd its working folder there. The room refuses a peer
+        whose command, working folder or argument paths the room's account could change (the
+        helper's op_peer), and ends it after seconds at the latest.
+
+        The peer is a job on the room (job comes from new_job_id()): stop_confirmed(job) stops it
+        and every process it started and removes its folder, whatever became of this call."""
+        if not isinstance(job, str) or not _JOB.fullmatch(job):
+            raise ValueError("a job id comes from new_job_id()")
+        for path in (command, cwd):
+            if not isinstance(path, str) or not _PEER_PATH.fullmatch(path) or ".." in path.split("/"):
+                raise ValueError("a peer's command and working folder are absolute paths of plain characters "
+                                 "on the room")
+        if (not isinstance(args, (list, tuple)) or len(args) > 32
+                or not all(isinstance(a, str) and "\0" not in a and len(a.encode("utf-8")) <= 1024 for a in args)):
+            raise ValueError("a peer's arguments are at most 32 strings of at most 1024 bytes")
+        if type(seconds) is not int or not 1 <= seconds <= PEER_SECONDS:
+            raise ValueError(f"seconds must be 1 to {PEER_SECONDS}")
+        body = json.dumps({"command": command, "args": list(args), "cwd": cwd}, separators=(",", ":")).encode("utf-8")
+        if len(body) > PEER_REQUEST_BYTES:
+            raise ValueError("the peer request is too large")
+        await self.check()
+        if not SSH.is_file():
+            raise RoomUnavailable("the bench has no system OpenSSH client at " + str(SSH))
+        argv = ssh_argv(self.settings, remote_command("peer", job, seconds, self.owner, len(body)))
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *argv, env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}, stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        except OSError:
+            raise RoomUnavailable("could not start the system OpenSSH client") from None
+        stream = PeerStream(proc, job)
+        try:
+            # Nothing else is sent until the room says the peer runs (see the helper's op_peer).
+            proc.stdin.write(HELPER_BYTES + body)
+            await proc.stdin.drain()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the room's answer, or its absence, says why
+        except BaseException:
+            stream.kill()
+            raise
+        return stream
+
 
 class BrowserStream:
     """One browser on the room, over one SSH connection. The bench writes the browser's DevTools
@@ -707,6 +756,14 @@ class BrowserStream:
         return self.end
 
 
+class PeerStream(BrowserStream):
+    """One MCP peer on the room, over one SSH connection, with the browser's frames: the bench
+    writes the peer's standard input to `writer` as it is; the room sends R once the peer runs
+    ({"uid", "pid"}), D for what the peer writes to its standard output, fed to `reader`, and E
+    last ({"ended", "remaining", "timed_out"}, or {"error"} when the room refused to start it).
+    Everything the room sends is data: the bench parses it and runs nothing it says."""
+
+
 _HELPER = Template(r'''
 import base64, ctypes, errno, fcntl, json, os, re, select, shutil, signal, stat, struct, sys, tempfile, time
 
@@ -723,6 +780,8 @@ BROWSER_SECONDS = $BROWSER_SECONDS
 BROWSER_REQUEST = $BROWSER_REQUEST
 FRAME = $FRAME
 PENDING = $PENDING
+PEER_SECONDS = $PEER_SECONDS
+PEER_REQUEST = $PEER_REQUEST
 MAX_SECONDS = $MAX_SECONDS
 PATH = "$PATH"
 PACKAGES = "$PACKAGES"
@@ -1434,7 +1493,9 @@ def op_files(workspace, size):
     With "git" (the room's own Git, an absolute path) and the light room's Git modules
     (repository, seat_git) in the request, the light room's Git tools are built on the same
     workspace with that Git, plus the solid room's own two steps, git.seed and git.export
-    (seat_git.py). A room without that Git says so and runs nothing."""
+    (seat_git.py). A room without that Git says so and runs nothing. With the light room's skill
+    modules (local_paths, local_skills, seat_skills), skill.list and skill.load read the project's
+    skills in the same workspace."""
     import asyncio, importlib, importlib.abc, importlib.util, zlib
     size = number(size, 1, FILES)
     raw = read_exact(size)
@@ -1489,6 +1550,11 @@ def op_files(workspace, size):
     if git is not None:
         specs.update(dict.fromkeys(("git.tracked", "git.history", "git.inspect", "git.worktree", "git.commit",
                                     "git.seed", "git.export")))
+    if {"local_paths", "local_skills", "seat_skills"} <= set(modules):
+        # The project's skills in this workspace, read by the light room's own skill code; the
+        # operator's private skills stay on the bench (solid_skills.py).
+        skills = importlib.import_module(package + ".seat_skills").SeatSkills(space)
+        specs.update({spec.name: spec.handler for spec in skills.specs()})
     if tool not in specs:
         fail("no such file tool")
 
@@ -1731,8 +1797,176 @@ def op_browser(job, seconds, owner, size):
     os._exit(0)
 
 
+def changeable(path):
+    """Whether this account could change what path names: the file or folder itself, a sibling
+    planted next to it (a script's folder is where Python imports from), or any folder on the way
+    to it, as written or through its links. A folder on the way that this account may write
+    (such as /tmp) counts only when it lacks the sticky bit or this account owns it or the entry
+    in it on the way, since the sticky bit lets nobody else rename or remove that entry."""
+    me = os.getuid()
+    for form in (os.path.abspath(path), os.path.realpath(path)):
+        parts = [part for part in form.split("/") if part]
+        if os.access(form, os.W_OK):
+            return True
+        if not os.path.isdir(form) and os.access(os.path.dirname(form) or "/", os.W_OK):
+            return True  # a file's folder: a sibling could be planted next to it
+        folder = "/"
+        for part in parts:
+            entry = os.path.join(folder, part)
+            try:
+                meta, holder = os.lstat(entry), os.lstat(folder)
+            except OSError:
+                return True
+            if os.access(folder, os.W_OK) and (not holder.st_mode & stat.S_ISVTX or me in (meta.st_uid, holder.st_uid)):
+                return True
+            folder = entry
+    return False
+
+
+def op_peer(job, seconds, owner, size):
+    """Run one of the seat's MCP peers on the room, as this account, for one peer call.
+
+    The request names the peer's absolute command, its arguments and its working folder. The
+    operator approved them on the bench; the room makes sure the seat cannot have changed them:
+    the command, the working folder and every argument that names an existing path must be ones
+    this account cannot change (changeable), and the command must be an executable file. The peer
+    starts in a session of its own with the minimal environment the MCP SDK gives a local peer
+    (HOME, PATH, LANG, SHELL, USER, LOGNAME) and Python's bytecode cache in the job's folder, its
+    standard input and output relayed to the bench in frames (as op_browser relays the browser's
+    pipe) and its error output on /dev/null. This helper stays its parent and subreaper. When the
+    bench closes its side, the peer closes its output or exits, the job is stopped (op_stop), or the
+    time runs out, every process of the peer is killed and the end frame sent: whether the peer
+    had ended by itself (its wait status) and how many of its processes are still alive. The bench
+    sends nothing after the request until the ready frame, so standard input holds nothing beyond
+    it in Python's buffer."""
+    seconds, size = number(seconds, 1, PEER_SECONDS), number(size, 1, PEER_REQUEST)
+    if not OWNER.fullmatch(owner):
+        fail("invalid room request")
+    try:
+        request = json.loads(read_exact(size))
+        command, args, cwd = request["command"], request["args"], request["cwd"]
+    except (ValueError, KeyError, TypeError):
+        fail("invalid room request")
+    plain = r"/[A-Za-z0-9_./@+-]{0,4095}"
+    if (not isinstance(command, str) or not re.fullmatch(plain, command) or ".." in command.split("/")
+            or not isinstance(cwd, str) or not re.fullmatch(plain, cwd) or ".." in cwd.split("/")
+            or not isinstance(args, list) or len(args) > 32
+            or not all(isinstance(a, str) and "\0" not in a and len(a.encode("utf-8")) <= 1024 for a in args)):
+        fail("invalid room request")
+    d = jobdir(job, create=True)
+    me = os.getpid()
+    # Recorded first, so op_stop can always find and stop this peer and what it starts. Until the
+    # peer runs, its group and session are this helper's pid, which no other process has.
+    write_file(os.path.join(d, "supervisor"), ("%d %s %d %d" % (me, started(me), me, me)).encode())
+    write_file(os.path.join(d, "owner"), owner.encode())
+    out = bytearray()
+
+    def ended_early(message, remaining=0):
+        write_file(os.path.join(d, "status.json"), json.dumps({
+            "exit_code": None, "timed_out": False, "stopped": True, "remaining": remaining, "written": 0}).encode())
+        frame(out, b"E", {"error": message, "remaining": remaining})
+        flush(out, 5)
+        os._exit(0)
+
+    if not (os.path.isfile(command) and os.access(command, os.X_OK)):
+        ended_early("the room has no executable peer command at that path")
+    if not os.path.isdir(cwd):
+        ended_early("the peer's working folder is not a folder on the room")
+    named = [cwd, command] + [piece for arg in args for piece in (arg, arg.split("=", 1)[-1])
+                              if "/" in piece and os.path.exists(piece)]
+    if any(changeable(path) for path in named):
+        ended_early("the room's account could change the peer's command, working folder or argument paths")
+    try:
+        ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER
+    except (OSError, AttributeError):
+        pass
+    wake_r, wake_w = os.pipe()
+    for fd in (wake_r, wake_w):
+        os.set_blocking(fd, False)
+    signal.set_wakeup_fd(wake_w)
+    stop = []
+    for number_ in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(number_, lambda *_: stop.append(True))
+    signal.signal(signal.SIGCHLD, lambda *_: None)
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    commands_r, commands_w = os.pipe()  # bench -> peer, its standard input
+    replies_r, replies_w = os.pipe()  # peer -> bench, its standard output
+    exec_r, exec_w = os.pipe()  # closed by a successful exec; carries the errno of a failed one
+    null = os.open("/dev/null", os.O_RDWR)
+    env = {"HOME": home(), "PATH": PATH, "LANG": "C.UTF-8", "SHELL": "/bin/sh",
+           "PYTHONPYCACHEPREFIX": os.path.join(d, "pycache")}
+    for name in ("USER", "LOGNAME"):
+        if os.environ.get(name):
+            env[name] = os.environ[name]
+    child = os.fork()
+    if child == 0:
+        try:
+            os.setsid()
+            for number_ in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGCHLD, signal.SIGPIPE):
+                signal.signal(number_, signal.SIG_DFL)
+            signal.set_wakeup_fd(-1)
+            high = [fcntl.fcntl(fd, fcntl.F_DUPFD, 100) for fd in (commands_r, replies_w, null)]
+            report = fcntl.fcntl(exec_w, fcntl.F_DUPFD_CLOEXEC, 200)
+            for target, fd in zip((0, 1, 2), high):
+                os.dup2(fd, target)
+            os.closerange(3, report)
+            os.closerange(report + 1, 65536)
+            os.chdir(cwd)
+            os.execve(command, [command, *args], env)
+        except BaseException as exc:
+            try:
+                os.write(report, str(getattr(exc, "errno", 0) or 0).encode())
+            except BaseException:
+                pass
+        finally:
+            os._exit(127)
+    for fd in (commands_r, replies_w, exec_w, null):
+        os.close(fd)
+    write_file(os.path.join(d, "supervisor"), ("%d %s %d %d" % (me, started(me), child, child)).encode())
+    failed = b""
+    while True:
+        try:
+            piece = os.read(exec_r, 64)
+        except InterruptedError:
+            continue
+        if not piece:
+            break
+        failed += piece
+    os.close(exec_r)
+    if failed:
+        remaining, _ = kill_all(me, child, child, child=child)
+        ended_early("the peer could not be started", remaining)
+    for fd in (commands_w, 1):
+        os.set_blocking(fd, False)
+    frame(out, b"R", {"ready": True, "uid": os.getuid(), "pid": child})
+    inbound = bytearray()
+    deadline = time.monotonic() + seconds
+    status = reason = None
+    bench_open = peer_open = True
+    try:
+        relay = True
+        while relay:
+            relay, status, reason, bench_open, peer_open = relay_once(
+                wake_r, commands_w, replies_r, inbound, out, child, status, deadline, stop, bench_open, peer_open)
+    except Exception:
+        reason = "failed"
+    if status is None and not peer_open:  # it closed its output: give it a moment to end by itself
+        for _ in range(20):
+            status = reap(child)
+            if status is not None:
+                break
+            time.sleep(0.05)
+    remaining, _ = kill_all(me, child, child, child=child)
+    write_file(os.path.join(d, "status.json"), json.dumps({
+        "exit_code": None, "timed_out": reason == "timed_out", "stopped": True, "remaining": remaining,
+        "written": 0}).encode())
+    frame(out, b"E", {"ended": status, "remaining": remaining, "timed_out": reason == "timed_out"})
+    flush(out, 5)
+    os._exit(0)
+
+
 OPS = {"hello": op_hello, "netprobe": op_netprobe, "start": op_start, "output": op_output, "input": op_input, "stop": op_stop,
-       "forget": op_forget, "put": op_put, "get": op_get, "files": op_files, "browser": op_browser}
+       "forget": op_forget, "put": op_put, "get": op_get, "files": op_files, "browser": op_browser, "peer": op_peer}
 try:
     CALLS = count_call()
     operation = OPS.get(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -1752,5 +1986,6 @@ HELPER = _HELPER.substitute(PACKAGES=SEAT_PACKAGES, PROTOCOL=PROTOCOL, BASE=BASE
                             READ=READ_BYTES, PUT=PUT_BYTES, INPUT=INPUT_BYTES, MAX_SECONDS=MAX_SECONDS,
                             PATH=ROOM_PATH, FILES=FILES_BYTES, FILES_PLAIN=FILES_PLAIN_BYTES,
                             BROWSER_SECONDS=BROWSER_SECONDS, BROWSER_REQUEST=BROWSER_REQUEST_BYTES,
-                            FRAME=FRAME_BYTES, PENDING=PENDING_BYTES)
+                            FRAME=FRAME_BYTES, PENDING=PENDING_BYTES,
+                            PEER_SECONDS=PEER_SECONDS, PEER_REQUEST=PEER_REQUEST_BYTES)
 HELPER_BYTES = HELPER.encode("utf-8")

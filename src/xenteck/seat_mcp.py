@@ -19,6 +19,12 @@ what a peer runs). The peer gets the MCP SDK's minimal environment, never the ru
 
 Run "python -m xenteck.seat_mcp inspect FILE PEER TOOL" to see the input schema a peer
 advertises and the pin to put in the file. Inspection lists tools and calls none.
+
+In the solid room (--seat-room, docs/SOLID_ROOM.md) the same file names each peer's command,
+arguments and working folder ON THE ROOM, and solid_mcp.SolidMcp starts the peer there for each
+call, as the room's ordinary account, never on the bench; "inspect --seat-room ROOM.json" lists
+a room peer's tool the same way. The bench checks the file and the shape of those paths; the
+room checks that its own account cannot change them (room_channel's op_peer).
 """
 import asyncio
 import json
@@ -39,6 +45,7 @@ _PEER = re.compile(r"[a-z][a-z0-9_]{0,23}")
 _TOOL = re.compile(r"[a-z][a-z0-9_-]{0,47}")
 _FIELD = re.compile(r"[a-zA-Z_][a-zA-Z0-9_-]{0,47}")
 _PIN = re.compile(r"[0-9a-f]{64}")
+_ROOM_PATH = re.compile(r"/[A-Za-z0-9_./@+-]{0,4095}")
 _PEER_KEYS = {"command", "args", "cwd", "timeout", "tools"}
 _TOOL_KEYS = {"description", "arguments", "pin", "risk"}
 
@@ -73,8 +80,9 @@ def _private(path, what, loose=0):
         raise ValueError(f"the seat MCP {what} must not be writable by other users")
 
 
-def load(path, workspace=None):
-    """Read and check the operator file. Contacts no peer."""
+def load(path, workspace=None, room=False):
+    """Read and check the operator file. Contacts no peer. With room=True the peers' command,
+    arguments and working folder are paths on the solid room: only their shape is checked here."""
     path = _outside(path, workspace, "file")
     _private(path, "file")
     data = path.read_bytes()
@@ -93,19 +101,23 @@ def load(path, workspace=None):
     for name, peer in peers.items():
         if type(name) is not str or not _PEER.fullmatch(name):
             raise ValueError("seat MCP peer names are lowercase letters, digits and underscores")
-        checked[name] = _peer(name, peer, path.parent, workspace)
+        checked[name] = _peer(name, peer, path.parent, workspace, room)
         count += len(checked[name]["tools"])
     if count > MAX_TOOLS:
         raise ValueError(f"offer at most {MAX_TOOLS} seat MCP tools in all")
     return checked
 
 
-def _peer(name, peer, base, workspace):
+def _peer(name, peer, base, workspace, room=False):
     if type(peer) is not dict or not {"command", "tools"} <= set(peer) or set(peer) - _PEER_KEYS:
         raise ValueError(f"peer {name}: give command and tools (optional: args, cwd, timeout)")
     command = peer["command"]
     if type(command) is not str or not Path(command).is_absolute():
         raise ValueError(f"peer {name}: the command must be an absolute path")
+    if room:
+        command, args, cwd = _on_room(name, peer)
+        return {"command": command, "args": args, "cwd": cwd, "timeout": _timeout(name, peer),
+                "tools": {tool: _tool(name, tool, body) for tool, body in _tools(name, peer).items()}}
     _outside(command, workspace, "peer command")
     # Keep the path as written: a virtual environment's python is a link, and running
     # the link's target would leave the environment behind.
@@ -127,14 +139,36 @@ def _peer(name, peer, base, workspace):
     if type(cwd) is not str or not Path(cwd).is_absolute() or not os.path.isdir(cwd):
         raise ValueError(f"peer {name}: cwd must be an absolute directory")
     cwd = str(_outside(cwd, workspace, "peer working directory"))
+    return {"command": command, "args": tuple(args), "cwd": cwd, "timeout": _timeout(name, peer),
+            "tools": {tool: _tool(name, tool, body) for tool, body in _tools(name, peer).items()}}
+
+
+def _timeout(name, peer):
     timeout = peer.get("timeout", 8)
     if type(timeout) not in (int, float) or not 0 < timeout <= 30:
         raise ValueError(f"peer {name}: timeout must be above 0 and at most 30 seconds")
+    return float(timeout)
+
+
+def _tools(name, peer):
     tools = peer["tools"]
     if type(tools) is not dict or not tools:
         raise ValueError(f"peer {name}: list at least one tool")
-    return {"command": command, "args": tuple(args), "cwd": cwd, "timeout": float(timeout),
-            "tools": {tool: _tool(name, tool, body) for tool, body in tools.items()}}
+    return tools
+
+
+def _on_room(name, peer):
+    """A solid-room peer's command, arguments and working folder (default "/"): paths on the room,
+    so only their shape is checked here; the room refuses any its own account could change."""
+    command, args, cwd = peer["command"], peer.get("args", []), peer.get("cwd", "/")
+    for path, what in ((command, "command"), (cwd, "cwd")):
+        if type(path) is not str or not _ROOM_PATH.fullmatch(path) or ".." in path.split("/"):
+            raise ValueError(f"peer {name}: in the solid room the {what} is an absolute path of plain "
+                             "characters on the room")
+    if (type(args) is not list or len(args) > 32
+            or any(type(arg) is not str or len(arg) > 1024 or "\x00" in arg for arg in args)):
+        raise ValueError(f"peer {name}: args must be at most 32 strings")
+    return command, tuple(args), cwd
 
 
 def _tool(peer, name, body):
@@ -199,11 +233,19 @@ class SeatMcp:
         from .seat_agents import admit_caller
         admit_caller(getattr(self.engine, "governance", None))
 
-    async def call(self, peer, tool, arguments):
+    def client(self, config, tool):
+        """The peer for one call: a local process on this machine (the light room)."""
         from .mcp_local import LocalPeer
+        return LocalPeer(config["command"], config["args"], frozenset({tool}), config["timeout"], cwd=config["cwd"])
+
+    def kept(self, exc):
+        """An exception that leaves call() as it is instead of as SeatMcpError: none here."""
+        return None
+
+    async def call(self, peer, tool, arguments):
         config = self.peers[peer]
         body = config["tools"][tool]
-        client = LocalPeer(config["command"], config["args"], frozenset({tool}), config["timeout"], cwd=config["cwd"])
+        client = self.client(config, tool)
         try:
             result = await client.call(tool, arguments, expected_input_schema_sha256=body["pin"],
                                        before_call=self._check_hold)
@@ -211,6 +253,9 @@ class SeatMcp:
             held = _held(exc)
             if held is not None:
                 raise held from None
+            kept = self.kept(exc)
+            if kept is not None:
+                raise kept from None
             raise SeatMcpError("the MCP peer call failed or was refused") from None
         text, clipped = _render(result)
         return {"peer": peer, "tool": tool, "untrusted": True, "content": text, **({"clipped": True} if clipped else {})}
@@ -228,19 +273,31 @@ def _held(exc):
     return None
 
 
-async def inspect(path, peer, tool):
+async def inspect(path, peer, tool, room=None):
+    """List one peer tool's advertised input schema and its pin; calls nothing. room: the solid
+    room's settings file, when the peer is one that runs on the room."""
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
     from .governed_surface import check_connector, connector_operation
     from .mcp_tool_review import inspect_tool
-    config = load(path)[peer]
+    config = load(path, room=room is not None)[peer]
     pin = config["tools"].get(tool, {}).get("pin")
     params = StdioServerParameters(command=config["command"], args=list(config["args"]), cwd=config["cwd"])
 
     @connector_operation
     async def listed():
-        # Inspection starts the operator's peer on the host. Under an enrolled launcher it
-        # takes a connector lease, and a hold refuses it before the process exists.
+        # Inspection starts the operator's peer on the host (or on the room). Under an enrolled
+        # launcher it takes a connector lease, and a hold refuses it before the process exists.
+        if room is not None:
+            from .room_channel import RoomChannel, RoomSettings
+            from .solid_mcp import lifetime, room_session
+            channel = RoomChannel(RoomSettings.load(Path(room).absolute()))
+            await channel.check()
+            async with asyncio.timeout(config["timeout"]):
+                check_connector()
+                async with room_session(channel, config["command"], config["args"], config["cwd"],
+                                        lifetime(config["timeout"])) as session:
+                    return await inspect_tool(session, tool, pin, verify=False)
         async with asyncio.timeout(config["timeout"]):
             check_connector()
             async with stdio_client(params) as (reader, writer):
@@ -258,10 +315,12 @@ def main(argv=None):
     look.add_argument("file")
     look.add_argument("peer")
     look.add_argument("tool")
+    look.add_argument("--seat-room", metavar="ROOM.json",
+                      help="The peer runs on the solid room named by these room settings")
     args = cli.parse_args(argv)
     from .governance import GovernanceHeld
     try:
-        output = asyncio.run(inspect(args.file, args.peer, args.tool))
+        output = asyncio.run(inspect(args.file, args.peer, args.tool, room=args.seat_room))
     except GovernanceHeld as exc:
         cli.exit(2, f"Governance refused the inspection: {exc}\n")
     except KeyError:

@@ -20,7 +20,11 @@ class SeatSkills:
         self.index = LocalSkills(str(workspace.root), global_root)
 
     async def list(self):
-        found = self.index.list()
+        return self.render(self.index.list())
+
+    @staticmethod
+    def render(found):
+        """What skill.list answers for a LocalSkills listing."""
         return {"skills": [{key: item[key] for key in ("id", "description", "origin") if key in item}
                            | ({"status": item["status"]} if "status" in item else {})
                            for item in found["skills"]],

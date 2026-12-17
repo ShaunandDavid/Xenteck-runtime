@@ -96,7 +96,12 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         if workspace is None:
             raise ValueError("--seat-mcp needs a workspace")
         from .seat_mcp import SeatMcp, load as load_seat_mcp
-        mcp = SeatMcp(load_seat_mcp(seat_mcp, workspace.root))
+        if seat_room is None:
+            mcp = SeatMcp(load_seat_mcp(seat_mcp, workspace.root))
+        else:
+            # The solid room: the peers' paths are on the room, which starts them (A9); the
+            # peers are served with the room's channel below.
+            room_peers = load_seat_mcp(seat_mcp, workspace.root, room=True)
     web = None
     if web_fetch:
         from importlib.util import find_spec
@@ -162,6 +167,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         if seat_browser is not None:
             from .solid_browser import SolidBrowser
             browser = SolidBrowser(shell.channel, seat_browser)
+        if seat_mcp is not None:
+            from .solid_mcp import SolidMcp
+            mcp = SolidMcp(shell.channel, room_peers)
     elif shell_image is not None:
         if workspace is None:
             raise ValueError("the seat shell needs a workspace")
@@ -212,7 +220,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.append(plan_spec())
         specs.append(find_spec(workspace))
         specs.extend(SeatMemory(ledger, workspace.identity()).specs())
-        specs.extend(SeatSkills(workspace, seat_skills).specs())
+        skills = SeatSkills(workspace, seat_skills)
+        specs.extend(skills.specs())
     elif seat_skills is not None:
         raise ValueError("--seat-skills needs a workspace")
     if shell is not None:
@@ -253,11 +262,16 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             # Git runs on the room with the light room's own Git code; the forge stays here (A6).
             from .solid_git import SERVED as room_git, SolidGit
             specs = SolidGit(shell.channel, seat_git, workspace.readonly_prefixes).serve(specs)
+        # The project's skills are read in the room's workspace; the operator's stay here (A9).
+        from .solid_skills import TOOLS as ROOM_SKILL_TOOLS, SolidSkills
+        specs = SolidSkills(shell.channel, skills, workspace.readonly_prefixes).serve(specs)
         keep = {spec.name for spec in (shell.spec(), *shell.job_specs(), *(
             [shell.deps_spec()] if shell.packages is not None else []))} | ROOM_FILE_TOOLS | room_git | {
-            spec.name for spec in specs if spec.scope in SOLID_ROOM_BENCH_SCOPES}
+            spec.name for spec in specs if spec.scope in SOLID_ROOM_BENCH_SCOPES} | ROOM_SKILL_TOOLS
         if browser is not None:
             keep.add(browser.spec().name)  # Chromium runs on the room (A8)
+        if mcp is not None:
+            keep |= {spec.name for spec in mcp.specs()}  # each peer runs on the room (A9)
         specs = refuse_outside_room(specs, keep)
     if model_context is not None:
         # Fit the byte budgets to the operator's window: the tool schemas travel outside the

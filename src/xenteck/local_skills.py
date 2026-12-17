@@ -143,8 +143,10 @@ class LocalSkills:
                  "bytes": len(raw), "content_sha256": digest, "review_sha256": pin,
                  "untrusted": True, "authority": "none"}, body)
 
-    def list(self):
-        scopes = ["project"] + (["global"] if self.global_root is not None else [])
+    def list(self, scopes=None):
+        """Every skill in the given scopes (default: project, then global when configured)."""
+        configured = ["project"] + (["global"] if self.global_root is not None else [])
+        scopes = configured if scopes is None else [scope for scope in configured if scope in scopes]
         items = []
         for scope in scopes:
             for name in self._available(scope):

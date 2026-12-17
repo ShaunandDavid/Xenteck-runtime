@@ -48,10 +48,10 @@ RAISED = {kind.__name__: kind for kind in (
     NotADirectoryError, PermissionError, BlockingIOError, InterruptedError, RecursionError, UnicodeError)}
 
 
-def bundle():
-    """The light room's file modules, as the bench has them, by module name."""
+def bundle(names=MODULES):
+    """The light room's file modules (or the named ones), as the bench has them, by module name."""
     root = package_files("xenteck")
-    return {name: root.joinpath(name + ".py").read_text(encoding="utf-8") for name in MODULES}
+    return {name: root.joinpath(name + ".py").read_text(encoding="utf-8") for name in names}
 
 
 def raised(name, message):
