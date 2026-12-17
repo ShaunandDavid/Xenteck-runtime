@@ -20,7 +20,7 @@ from textual.widgets import Button, Checkbox, Footer, Header, Input, Select, Sta
 
 from .bash_recipe_panel import BashRecipePanel, BashRecipeSelection
 from .bash_transcript_panel import BashTranscriptPanel, TranscriptSelection
-from .cli import add_seat_options, build_runtime, seat_options, status
+from .cli import add_seat_options, build_runtime, new_task_profile, seat_options, status
 from .execution_receipt import review_receipts
 from .governed_surface import add_options, selected_gate
 from .ledger import LIVE_REVIEW_SCOPE, TERMINAL, Conflict
@@ -1070,7 +1070,7 @@ def main(argv=None):
         gate = selected_gate(args.governance_config, outside=workspace.root)
         ledger, engine = build_runtime(args.db, workspace, args.local_model, postgres_dsn=dsn, governance=gate,
                                        **seat_options(args))
-        Cockpit(ledger, engine, workspace, profile="local" if args.local_model else "fixture",
+        Cockpit(ledger, engine, workspace, profile=new_task_profile(engine, args.local_model),
                 require_live_review=args.require_live_review, receipt_store=args.receipt_store,
                 observe_workflow=observe, observe_pending=inspect_pending, repository=repository,
                 test_recipe=args.test_recipe, show_repository_text=args.show_repository_text,

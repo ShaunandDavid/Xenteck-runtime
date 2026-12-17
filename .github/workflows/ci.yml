@@ -192,6 +192,11 @@ jobs:
           grep -Eq '^Ran 4 tests' "$scratch/openai-compat.log"
           grep -Fqx 'OK' "$scratch/openai-compat.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hosted_seats.py -v 2>&1 | tee "$scratch/hosted-seats.log"
+          grep -Fqx 'Hosted seat, OpenAI-compatible: a task ran its tool calls through a stand-in HTTPS provider with a key from the key file; the key appeared in no ledger event, log line, process argument, seat-tool environment or room file; plain http, a wrong host, a redirect to another host, a private address, a missing key and a missing hosted flag were each refused before anything was sent; a hold closed the call.' "$scratch/hosted-seats.log"
+          grep -Eq '^Ran 5 tests' "$scratch/hosted-seats.log"
+          grep -Fqx 'OK' "$scratch/hosted-seats.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_skills.py -v 2>&1 | tee "$scratch/seat-skills.log"
           grep -Fqx "The seat listed the operator's installed skills and read one as reference text" "$scratch/seat-skills.log"
           grep -Eq '^Ran 3 tests' "$scratch/seat-skills.log"

@@ -3100,3 +3100,24 @@ names it."
 | On a real test room (second account, real sshd, network closed) whose account has python3, node and bash and no pwsh: row 2 asked the room four times and said PARTIAL, "powershell: no (pwsh is not on the room account's PATH)"; with node also taken off the room account's PATH it named node too; the hold column read "yes (no task runs in this row)" | Integration-tested (local, one machine, as an ordinary user, umask 022, absolute PYTHONPATH, `PYTHONUNBUFFERED` unset, Python 3.12) |
 | The other fifteen solid rows and the light board's row 2 unchanged by this: a local `--solid` run matched the committed board on every row but row 2; the light row 2 still reads the image recipe and passes | Integration-tested (local, one machine) |
 | Row 2 PASS on a room whose account has all four, and PARTIAL naming PowerShell with pwsh taken off that account's PATH (`SolidRowTwo`); the committed SEAT_SCOREBOARD_SOLID.md row 2 matches a fresh run (`SolidScoreboard`) | Integration-tested (hosted CI room step: not yet run when this was written; the room entry for this landing names the runs) |
+
+## Hosted seats, keyed OpenAI-compatible (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 19)
+
+`tests/test_hosted_seats.py` (5 tests). The CI test job runs it and pins its
+pass line, printed only after the three tests that prove its parts passed in
+the same run: "Hosted seat, OpenAI-compatible: a task ran its tool calls
+through a stand-in HTTPS provider with a key from the key file; the key
+appeared in no ledger event, log line, process argument, seat-tool environment
+or room file; plain http, a wrong host, a redirect to another host, a private
+address, a missing key and a missing hosted flag were each refused before
+anything was sent; a hold closed the call."
+
+| Check | Status |
+| --- | --- |
+| Profile and key file rules: https only, port 443, DNS name, plain path, exact fields, caps present; key file a plain private file of the operator's own outside the workspace; no refusal message holds the key | Fixture-tested |
+| Default unchanged: no hosted option means no `hosted` profile and the loopback Ollama port; a profile without `--hosted`, `--hosted` without a profile, keys without a profile, hosted beside a local model, `--model-port` with hosted: each refused | Fixture-tested |
+| The real CLI in its own process, `--hosted-profile ... --hosted start --open-seat`: two turns through a stand-in HTTPS provider (its own certificate, a made-up key), a file write and a shell command in the light room's shell (stand-in Docker client); request path, Host, `Authorization: Bearer <key>`, model and the brief's hosted line checked at the stand-in; status shows the HOSTED seat and usage; the key found in no ledger event, status, CLI output, process argument list or readable environment (all of /proc, read while the call was open), shell environment, Docker client log or file under the lab other than the key file | Integration-tested (local, as an ordinary user, umask 022, absolute PYTHONPATH, `PYTHONUNBUFFERED` unset, Python 3.12; hosted CI: not yet run when this was written) |
+| Refused before the request was sent: plain http, missing key and missing `--hosted` (at start, no connection); a private address (never dialled); a server whose certificate is for another name (no request reached it); a redirect (refused, the other host got no connection); none recorded a model call or the key | Integration-tested (local; hosted CI: not yet run when this was written) |
+| A hold landed while the stand-in held the call open: the run stopped with the hold and the bench closed the connection; a hold that committed after the engine's own check but before the request was written (during name resolution) stopped the call with nothing sent; a run while held sent nothing | Integration-tested (local, real hold coordinator and signed commands; hosted CI: not yet run when this was written) |
+| Scratch mutations, each reverted: public-address check removed, socket shutdown on cancel removed, the `--hosted` check removed, the key put in the seat mark, the redirect check removed, the last hold check before the request removed (3 of 3 runs): each caught | Integration-tested (local) |
+| Any real provider, model or key | Unverified (by rule H8: no Opie calls one) |

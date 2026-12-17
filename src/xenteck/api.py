@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .ledger import DEFAULT_TURNS, OPEN_SEAT_TURNS
-from .cli import add_seat_options, build_runtime, open_seat_scopes, seat_options, status
+from .cli import add_seat_options, build_runtime, new_task_profile, open_seat_scopes, seat_options, status
 from .governance import GovernanceHeld
 from .ledger import Conflict, TERMINAL
 from .inbox import Inbox, MAX_BODY
@@ -166,7 +166,7 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
         if args.open_seat:
             scopes += tuple(item for item in open_seat_scopes(engine) if item not in scopes)
         with admission():
-            key = ledger.create(args.prompt, profile="local" if model else "fixture",
+            key = ledger.create(args.prompt, profile=new_task_profile(engine, model),
                                 max_turns=args.max_turns or (OPEN_SEAT_TURNS if args.open_seat else DEFAULT_TURNS),
                                 scopes=scopes, workspace=engine.workspace)
         return status(ledger, key)

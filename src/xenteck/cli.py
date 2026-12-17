@@ -17,6 +17,7 @@ from . import model_usage
 from .models import (
     MAX_WALL_SECONDS, OPEN_SEAT_LIMITS, OPEN_SEAT_WALL_SECONDS, ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall,
 )
+from .hosted import DEFAULT_KEYS as DEFAULT_HOSTED_KEYS
 from .ollama import OllamaProvider
 from .policy import Broker
 from .workspace import Workspace
@@ -49,7 +50,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   shell_seconds=None, seat_review=False, seat_mcp=None, checkpoint_dir=None,
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
-                  seat_browser=None, shell_runtime=None, seat_room=None):
+                  seat_browser=None, shell_runtime=None, seat_room=None, hosted_profile=None, hosted_keys=None,
+                  hosted=False, hosted_network=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -82,12 +84,26 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         raise ValueError("--model-protocol needs a local model")
     if model_port is not None and not model:
         raise ValueError("--model-port needs --local-model")
-    if model_context is not None and not model:
-        raise ValueError("--model-context needs --local-model")
+    # Hosted seats (docs/HOSTED_SEATS.md, plan v9 H1 to H5): only with a profile AND the explicit
+    # flag, every time; never beside a local model. Nothing is read or contacted before these pass.
+    if hosted not in {True, False}:
+        raise ValueError("--hosted is a yes or no")
+    if hosted and hosted_profile is None:
+        raise ValueError("--hosted needs --hosted-profile")
+    if hosted_profile is not None and not hosted:
+        raise ValueError("a hosted profile sends the task's instructions, the files it reads and its tool results "
+                         "to that provider: pass --hosted to turn it on for this command")
+    if hosted_keys is not None and hosted_profile is None:
+        raise ValueError("--hosted-keys needs --hosted-profile and --hosted")
+    if hosted and model:
+        raise ValueError("choose a local model (--local-model) or a hosted seat (--hosted), not both")
+    seat = "hosted" if hosted else "local"
+    if model_context is not None and not (model or hosted):
+        raise ValueError("--model-context needs --local-model or --hosted")
     if model_seconds is not None:
         from .models import MAX_MODEL_SECONDS
-        if not model:
-            raise ValueError("--model-seconds needs --local-model")
+        if not (model or hosted):
+            raise ValueError("--model-seconds needs --local-model or --hosted")
         if type(model_seconds) is not int or not 1 <= model_seconds <= MAX_MODEL_SECONDS:
             raise ValueError(f"model seconds must be 1 to {MAX_MODEL_SECONDS}")
     if seat_review and workspace is None:
@@ -187,23 +203,31 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         raise ValueError("--shell-seconds needs --shell-image")
     elif seat_packages is not None:
         raise ValueError("--seat-packages needs --shell-image")
-    if model:
-        if model_protocol == "openai":
-            from .openai_compat import DEFAULT_PORT as default_port, OpenAICompatProvider as provider
+    if model or hosted:
+        timing = ({"timeout": model_seconds} if model_seconds is not None else
+                  {"timeout": 300} if seat_budget == "open" else {})
+        if hosted:
+            from . import hosted as hosted_seat
+            # The profile and the key file sit outside the workspace and the state (H2, H3).
+            outside = (workspace.root if workspace is not None else None,)
+            configured[seat] = hosted_seat.provider(
+                hosted_profile, hosted_seat.DEFAULT_KEYS if hosted_keys is None else hosted_keys, inside=outside,
+                network=hosted_network, context_tokens=model_context, **timing)
         else:
-            provider, default_port = OllamaProvider, 11434
-        configured["local"] = provider(model, port=default_port if model_port is None else model_port,
-                                       context_tokens=model_context,
-                                       **({"timeout": model_seconds} if model_seconds is not None else
-                                          {"timeout": 300} if seat_budget == "open" else {}))
+            if model_protocol == "openai":
+                from .openai_compat import DEFAULT_PORT as default_port, OpenAICompatProvider as provider
+            else:
+                provider, default_port = OllamaProvider, 11434
+            configured[seat] = provider(model, port=default_port if model_port is None else model_port,
+                                        context_tokens=model_context, **timing)
         if seat_budget == "open":
-            profile_limits = dict(profile_limits or {}) | {"local": OPEN_SEAT_LIMITS}
+            profile_limits = dict(profile_limits or {}) | {seat: OPEN_SEAT_LIMITS}
         if model_seconds is not None:
             from dataclasses import replace
             from .models import ProfileLimits
             profile_limits = dict(profile_limits or {})
-            profile_limits["local"] = replace(profile_limits.get("local", ProfileLimits()),
-                                              provider_seconds=model_seconds)
+            profile_limits[seat] = replace(profile_limits.get(seat, ProfileLimits()),
+                                           provider_seconds=model_seconds)
     if wall_seconds is None:
         wall_seconds = OPEN_SEAT_WALL_SECONDS if seat_budget == "open" else 30
 
@@ -280,7 +304,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         from .models import ProfileLimits, fitted_limits
         reserved = len(json.dumps([spec.schema() for spec in specs]).encode("utf-8")) + 4_096
         profile_limits = dict(profile_limits or {})
-        profile_limits["local"] = fitted_limits(profile_limits.get("local", ProfileLimits()), model_context, reserved)
+        profile_limits[seat] = fitted_limits(profile_limits.get(seat, ProfileLimits()), model_context, reserved)
     engine = Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs),
                     verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance,
                     wall_seconds=wall_seconds)
@@ -307,6 +331,13 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         engine.starts.append(checkpoints.start)
         engine.checkpoints = checkpoints
     return ledger, engine
+
+
+def new_task_profile(engine, model):
+    """The profile a new model task gets: the hosted seat when --hosted chose one, the local model
+    when --local-model did, otherwise the fixture."""
+    from .hosted import PROFILE as HOSTED
+    return HOSTED if HOSTED in engine.providers.profiles else "local" if model else "fixture"
 
 
 # Seat tools that neither run a program nor touch a file: they stay on the bench in the solid
@@ -378,6 +409,18 @@ def add_seat_options(parser):
                         help="Skills you installed for the seat: a private folder outside the workspace with one "
                              "folder per skill holding a SKILL.md; the seat lists and reads them as reference text "
                              "(the project's own skills/ folder is always offered)")
+    parser.add_argument("--hosted-profile", metavar="FILE",
+                        help="A hosted seat: the model is reached over HTTPS with a key, as this operator profile "
+                             "outside the workspace describes (label, https endpoint, protocol, model, key name, "
+                             "caps). Needs --hosted every time. See docs/HOSTED_SEATS.md")
+    parser.add_argument("--hosted-keys", metavar="FILE",
+                        help="Your private key file (JSON of key names to keys, readable only by you, outside the "
+                             f"workspace; default {DEFAULT_HOSTED_KEYS}). The key is read here and sent only to the "
+                             "profile's host")
+    parser.add_argument("--hosted", action="store_true",
+                        help="Yes, use the hosted profile for this command: the task's instructions, the files the "
+                             "seat reads and its tool results are sent to that provider. Without it a hosted profile "
+                             "is refused")
     parser.add_argument("--seat-forge", metavar="DIR",
                         help="A private folder outside the workspace that stands in for GitHub: the seat's "
                              "forge.pull_request pushes its seat branch into a bare repository there and records "
@@ -391,7 +434,8 @@ def seat_options(args):
             "model_context": args.model_context, "model_seconds": args.model_seconds, "seat_forge": args.seat_forge,
             "seat_packages": args.seat_packages, "model_protocol": args.model_protocol,
             "seat_skills": args.seat_skills, "seat_search": args.seat_search, "seat_browser": args.seat_browser,
-            "seat_room": args.seat_room}
+            "seat_room": args.seat_room, "hosted_profile": args.hosted_profile, "hosted_keys": args.hosted_keys,
+            "hosted": args.hosted}
 
 
 def open_seat_scopes(engine):
@@ -452,6 +496,11 @@ def status(ledger, task_id):
     if usage is not None:
         # Only a task that called its model reports the calls' time and token counts.
         result["usage"] = usage
+    from .hosted import seat_of
+    seat = seat_of(events)
+    if seat is not None:
+        # A hosted seat's task says which provider and model it is sent to (H5).
+        result["seat"] = seat
     return result
 
 
@@ -761,7 +810,7 @@ def main(argv=None):
                 arg is not None for arg in (args.skill, args.skill_sha256, args.global_skill_root)):
             if workspace is None or args.skill is None or args.skill_sha256 is None:
                 raise ValueError("reviewed skill requires a workspace, qualified ID and review SHA-256")
-            if (args.local_model is not None
+            if (args.local_model is not None or args.hosted
                     or args.allow_file_write or args.require_live_review or args.git_read
                     or args.python_uses_directory is not None
                     or args.memory_scope is not None or args.project_guidance is not None
@@ -779,7 +828,8 @@ def main(argv=None):
         if args.command == "start" and (args.agent_manifest is not None or args.agent_sha256 is not None):
             if workspace is None or args.agent_manifest is None or args.agent_sha256 is None:
                 raise ValueError("reviewed agent identity requires a workspace, private manifest and review SHA-256")
-            if (args.local_model is not None or args.allow_file_write or args.require_live_review or args.git_read
+            if (args.local_model is not None or args.hosted or args.allow_file_write or args.require_live_review
+                    or args.git_read
                     or args.python_uses_directory is not None or args.memory_scope is not None
                     or args.project_guidance is not None or args.guidance_sha256 is not None or skill is not None):
                 raise ValueError("reviewed agent identity tasks are tool-free standalone simulations")
@@ -892,7 +942,7 @@ def main(argv=None):
                 if args.guidance_sha256 != guidance["sha256"]:
                     raise ValueError("project guidance changed; preview and review it again")
             profile = (AGENT_PROFILE if identity is not None else SKILL_PROFILE if skill is not None else
-                       "local" if args.local_model else "fixture")
+                       new_task_profile(engine, args.local_model))
             check = None
             if args.check_command is not None or args.check_file or args.check_text:
                 if args.check_command is not None and "shell.run" not in engine.broker.specs:

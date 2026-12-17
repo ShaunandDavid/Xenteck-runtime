@@ -1,5 +1,6 @@
 """Model contracts have no dependency on an inference vendor."""
 from collections.abc import AsyncIterator, Mapping, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 import math
 from typing import Protocol
@@ -147,6 +148,21 @@ MAX_WINDOW_TOKENS = 131_072
 
 class ProviderLimit(ValueError):
     """A request refused by the runtime's own model-window check; the message is runtime-written."""
+
+
+class ProviderRefused(ValueError):
+    """A model call refused or failed under the runtime's own rules (hosted.py); the message is
+    runtime-written, never provider text and never a key, so the record may show it. `sent` is
+    False when it stopped before the request was written: no call reached the model."""
+
+    def __init__(self, message, *, sent=True):
+        super().__init__(message)
+        self.sent = sent
+
+
+# The engine's hold check for the model call in progress (engine._loop sets it for a run): a
+# provider that sends outside the bench calls it once more just before it writes the request.
+ADMIT = ContextVar("xenteck_model_admit", default=None)
 
 
 def fitted_limits(limits, tokens, reserved_bytes):

@@ -1,0 +1,371 @@
+"""Hosted seats: a seat whose model is reached over HTTPS with a key (run plan v9, items 19 to 22).
+
+Grandpa's word of 2026-12-17 (decision runtime_hosted_seats_word_20261217): "I have apis and api
+money, can you make it so we can add more api?" The pinned rules are H1 to H8 of the run plan.
+
+H1, the default. Nothing here runs unless the operator chooses a hosted profile AND passes the
+explicit --hosted flag (cli.add_seat_options). Without both, the runtime seats only a model server
+on the bench's loopback, exactly as before.
+
+H2, the profile: a JSON file of the operator's, outside every workspace, with exactly these fields:
+
+    {"label": "openai-main", "endpoint": "https://api.example.com/v1/chat/completions",
+     "protocol": "openai", "model": "model-name", "key_name": "openai-main",
+     "caps": {"tokens_per_task": 200000, "tokens_per_day": 1000000}}
+
+Providers are settings, not code; the standard library only, no vendor SDK. The caps are read and
+checked here; item 20 enforces them.
+
+H3, keys. The key file is ONE JSON object of key names to keys, made by the operator on their own
+machine: a plain file of the operator's own, readable by nobody else, outside every workspace. The
+runtime reads the one key the profile names, at start, and keeps it in this process only: it goes
+into the Authorization header of requests to the profile's host and nowhere else. It is never on
+a command line or in an environment, and no message this module raises contains it. A reply that
+contains it is refused, so it cannot reach the record through the model's answer.
+
+H4, where the bench may call: exactly the profile's host, port 443, TLS verified for that name,
+every address the name resolves to public (web fetch's rule, seat_web.checked_address), the
+connection made to that checked address. A redirect is refused, never followed.
+
+H5, data leaving: the task's record gets a SEAT_EVENT naming the provider and model before the
+first call of each run (engine._mark_seat); `status` shows it as "seat"; the seat's brief says it.
+
+H7, the hold: the engine's admit check runs once more just before the request is written
+(models.ADMIT), and a hold that lands during the call shuts the connection (the same shield and
+shutdown as the loopback adapter).
+"""
+import asyncio
+from dataclasses import dataclass
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import ssl
+import stat
+from urllib.parse import urlsplit
+
+from .models import ADMIT, ProviderRefused
+from .ollama import MAX_RESPONSE, _LocalResponse
+from .openai_compat import OpenAICompatProvider
+
+PROFILE = "hosted"  # the task profile a hosted seat's tasks carry
+SEAT_EVENT = "hosted_seat"
+PROTOCOLS = ("openai",)  # item 21 adds "anthropic"
+DEFAULT_KEYS = "~/.config/xenteck/hosted-keys.json"
+MAX_FILE = 65_536
+MAX_CAP = 10 ** 10
+_LABEL = re.compile(r"[a-z0-9][a-z0-9._-]{0,47}")
+_MODEL = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_./:@-]{0,127}")
+_HOST = re.compile(r"(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+")
+_PATH = re.compile(r"/[A-Za-z0-9/._~-]{0,255}")
+_KEY = re.compile(r"[\x21-\x7e]{8,4096}")
+_FIELDS = {"label", "endpoint", "protocol", "model", "key_name", "caps"}
+_CAPS = {"tokens_per_task", "tokens_per_day"}
+_REDIRECTS = {301, 302, 303, 307, 308}
+
+
+class HostedRefused(ProviderRefused):
+    """A hosted call refused by the runtime's own rules (H3, H4); the message is runtime-written."""
+
+
+class HostedFailed(ProviderRefused):
+    """A hosted call that failed; the message is runtime-written and never holds provider text."""
+
+
+@dataclass(frozen=True)
+class HostedProfile:
+    label: str
+    host: str
+    path: str
+    protocol: str
+    model: str
+    key_name: str
+    tokens_per_task: int
+    tokens_per_day: int
+
+    @property
+    def endpoint(self):
+        return f"https://{self.host}{self.path}"
+
+    def mark(self):
+        """What the task's record and status say about this seat (H5); no key, ever."""
+        return {"seat": "HOSTED", "provider": self.label, "model": self.model, "protocol": self.protocol,
+                "host": self.host}
+
+
+def _plain_file(path, what, *, private, inside=()):
+    """The operator's own plain file outside every given root: (path, its lstat)."""
+    path = Path(path).expanduser()
+    if not path.is_absolute():
+        raise ValueError(f"the hosted {what} must be an absolute path")
+    try:
+        meta = path.lstat()
+    except OSError:
+        raise ValueError(f"the hosted {what} does not exist") from None
+    if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid() or meta.st_nlink != 1:
+        raise ValueError(f"the hosted {what} must be a plain file of the operator's own (not a link)")
+    if meta.st_mode & (0o077 if private else 0o022):
+        raise ValueError(f"the hosted {what} must not be {'readable' if private else 'writable'} by others")
+    resolved = path.resolve()
+    for root in inside:
+        if root is not None and resolved.is_relative_to(Path(root).resolve()):
+            raise ValueError(f"the hosted {what} must sit outside the workspace")
+    return path, meta
+
+
+def _read(path, meta, what):
+    """Read the file through a descriptor that refuses links, checking it is the file looked at."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0))
+    except OSError:
+        raise ValueError(f"the hosted {what} could not be opened") from None
+    with os.fdopen(fd, "rb") as file:
+        if not os.path.samestat(os.fstat(file.fileno()), meta):
+            raise ValueError(f"the hosted {what} changed while it was read")
+        data = file.read(MAX_FILE + 1)
+    if len(data) > MAX_FILE:
+        raise ValueError(f"the hosted {what} is too large")
+    try:
+        body = json.loads(data)
+    except (ValueError, RecursionError):
+        raise ValueError(f"the hosted {what} is not valid JSON") from None
+    if type(body) is not dict:
+        raise ValueError(f"the hosted {what} must be one JSON object")
+    return body
+
+
+def endpoint_parts(endpoint):
+    """(host, path) of an https endpoint on the default port, named by a DNS name (H4)."""
+    if type(endpoint) is not str or len(endpoint) > 512 or any(ord(c) < 33 or ord(c) > 126 for c in endpoint):
+        raise ValueError("the hosted endpoint must be one https:// URL")
+    try:
+        parts = urlsplit(endpoint)
+        port = parts.port
+    except ValueError:
+        raise ValueError("the hosted endpoint could not be read") from None
+    if parts.scheme != "https":
+        raise ValueError("the hosted endpoint must use https://; plain http is refused")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError("the hosted endpoint must not carry a user name or password; the key goes in the key file")
+    if port not in (None, 443):
+        raise ValueError("the hosted endpoint must use the default https port 443")
+    if parts.query or parts.fragment or endpoint.endswith(("?", "#")):
+        raise ValueError("the hosted endpoint must not carry a query or fragment")
+    host = (parts.hostname or "").rstrip(".")
+    if not _HOST.fullmatch(host) or host == "localhost" or host.endswith(".localhost") or host.split(".")[-1].isdigit():
+        raise ValueError("the hosted endpoint must name the provider's host by its DNS name (no address, no localhost)")
+    if not _PATH.fullmatch(parts.path or "") or "/../" in parts.path + "/" or "/./" in parts.path + "/":
+        raise ValueError("the hosted endpoint needs a plain path, such as /v1/chat/completions")
+    return host, parts.path
+
+
+def load_profile(path, *, inside=()):
+    """Read and check the operator's hosted profile (H2). Contacts nothing."""
+    path, meta = _plain_file(path, "profile", private=False, inside=inside)
+    body = _read(path, meta, "profile")
+    if set(body) != _FIELDS:
+        raise ValueError("the hosted profile needs exactly these fields: " + ", ".join(sorted(_FIELDS)))
+    label, protocol, model, key_name, caps = (body[k] for k in ("label", "protocol", "model", "key_name", "caps"))
+    if type(label) is not str or not _LABEL.fullmatch(label):
+        raise ValueError("the hosted label is 1 to 48 lowercase letters, digits, dots, dashes or underscores")
+    if protocol not in PROTOCOLS:
+        raise ValueError("the hosted protocol must be one of: " + ", ".join(PROTOCOLS))
+    if type(model) is not str or not _MODEL.fullmatch(model):
+        raise ValueError("the hosted model must be the provider's model name (letters, digits and _ . / : @ -)")
+    if type(key_name) is not str or not _LABEL.fullmatch(key_name):
+        raise ValueError("the hosted key_name is 1 to 48 lowercase letters, digits, dots, dashes or underscores")
+    if type(caps) is not dict or set(caps) != _CAPS or any(
+            type(caps[k]) is not int or not 1 <= caps[k] <= MAX_CAP for k in _CAPS):
+        raise ValueError("a hosted profile needs caps: tokens_per_task and tokens_per_day, each a whole number "
+                         f"from 1 to {MAX_CAP}")
+    if caps["tokens_per_task"] > caps["tokens_per_day"]:
+        raise ValueError("the hosted tokens_per_task cap cannot be above tokens_per_day")
+    host, endpoint_path = endpoint_parts(body["endpoint"])
+    return HostedProfile(label, host, endpoint_path, protocol, model, key_name,
+                         caps["tokens_per_task"], caps["tokens_per_day"])
+
+
+def read_key(path, name, *, inside=()):
+    """The one key the profile names, from the operator's private key file (H3).
+
+    No message raised here contains a key: a key that is missing or malformed is named only by the
+    name the profile gives it."""
+    path, meta = _plain_file(path, "key file", private=True, inside=inside)
+    keys = _read(path, meta, "key file")
+    if name not in keys:
+        raise ValueError(f"the hosted key file has no key named {name}")
+    key = keys[name]
+    if type(key) is not str or not _KEY.fullmatch(key):
+        raise ValueError(f"the key named {name} must be 8 to 4096 visible ASCII characters with no spaces")
+    return key
+
+
+async def _default_resolver(host):
+    from .seat_web import resolve
+    return await resolve(host)
+
+
+@dataclass(frozen=True)
+class Network:
+    """How the bench reaches a hosted provider. The defaults are the only production values: the
+    system resolver, the checked address on port 443, the system's trusted certificates. Tests point
+    `dial` at a stand-in on loopback and `cafile` at the stand-in's own certificate."""
+    resolver: object = _default_resolver
+    dial: object = None
+    cafile: str | None = None
+
+
+class HostedOpenAIProvider(OpenAICompatProvider):
+    """The OpenAI-compatible protocol over HTTPS with a bearer key, under H3, H4 and H7."""
+    SERVER = "hosted provider"
+
+    def __init__(self, profile, key, *, network=Network(), **options):
+        super().__init__(profile.model, port=443, **options)
+        if type(profile) is not HostedProfile or profile.protocol != "openai":
+            raise ValueError("an OpenAI-compatible hosted seat needs an openai hosted profile")
+        if type(key) is not str or not _KEY.fullmatch(key):
+            raise ValueError("the hosted key is not usable")
+        self.profile, self.network = profile, network
+        self.PATH = profile.path
+        self._secret = key
+        self.seat_mark = profile.mark()
+
+    def __repr__(self):
+        return f"HostedOpenAIProvider({self.profile.label!r}, {self.profile.model!r})"
+
+    def brief_line(self):
+        return hosted_brief(self.profile)
+
+    def _headers(self):
+        return {"Authorization": "Bearer " + self._secret}
+
+    async def _address(self):
+        from .seat_web import public
+        try:
+            addresses = await self.network.resolver(self.profile.host)
+        except Exception:
+            raise HostedFailed(f"the provider's host {self.profile.host} did not resolve", sent=False) from None
+        if (type(addresses) not in {list, tuple} or not addresses
+                or not all(type(a) is str and public(a) for a in addresses)):
+            raise HostedRefused(f"the provider's host {self.profile.host} resolves to an address that is not public; "
+                                "nothing was sent", sent=False)
+        return addresses[0]
+
+    async def _local_chat(self, body):
+        # Same shape as the loopback adapter: one connect awaited here, the blocking exchange in a
+        # thread, and a duplicate descriptor that shuts the socket if the call is cancelled (a hold,
+        # a cancel or a timeout), so the provider sees the connection close.
+        encoded = json.dumps(body).encode("utf-8")
+        async with asyncio.timeout(self.timeout):
+            address = await self._address()
+            target = (address, 443) if self.network.dial is None else self.network.dial(address, 443)
+            family = socket.AF_INET6 if ":" in target[0] else socket.AF_INET
+            with socket.socket(family, socket.SOCK_STREAM) as connected:
+                connected.setblocking(False)
+                try:
+                    await asyncio.get_running_loop().sock_connect(connected, target)
+                except OSError:
+                    raise HostedFailed(f"could not connect to the provider's host {self.profile.host}", sent=False) from None
+                connected.settimeout(self.timeout)
+                with connected.dup() as interrupter:
+                    reader = asyncio.create_task(asyncio.to_thread(self._exchange, encoded, connected))
+                    try:
+                        return await asyncio.shield(reader)
+                    finally:
+                        if not reader.done():
+                            try:
+                                interrupter.shutdown(socket.SHUT_RDWR)
+                            except OSError:
+                                pass  # It may already have closed on the other side.
+                            reader.cancel()
+                        await asyncio.gather(reader, return_exceptions=True)
+
+    def _context(self):
+        context = ssl.create_default_context(cafile=self.network.cafile)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        return context  # verifies the certificate chain and the host name
+
+    def _exchange(self, encoded, connected):
+        host = self.profile.host
+        try:
+            tls = self._context().wrap_socket(connected, server_hostname=host)
+        except ssl.SSLCertVerificationError:
+            raise HostedRefused(f"the server is not {host}: its certificate is not valid for that name; "
+                                "nothing was sent", sent=False) from None
+        except (ssl.SSLError, OSError):
+            raise HostedFailed(f"the TLS connection to {host} failed; nothing was sent", sent=False) from None
+        # HTTPSConnection only for its default port, so the Host header is the bare name; the socket
+        # is the one connected and verified above, and the connection never opens another.
+        conn = http.client.HTTPSConnection(host, 443, timeout=self.timeout)
+        conn.response_class = _LocalResponse
+        conn.auto_open = False
+        conn.sock = tls
+        try:
+            check = ADMIT.get()
+            if check is not None:
+                check()  # H7: a hold that committed since the engine's last look stops the call here
+            try:
+                conn.request("POST", self.PATH, body=encoded, headers={
+                    **self._headers(), "Content-Type": "application/json", "Accept": "application/json",
+                    "Connection": "close", "Accept-Encoding": "identity", "User-Agent": "xenteck-runtime"})
+                with conn.getresponse() as response:
+                    if response.status in _REDIRECTS:
+                        raise HostedRefused(f"the provider at {host} answered with a redirect, which is never "
+                                            "followed; nothing was sent anywhere else")
+                    if response.status in {401, 403}:
+                        raise HostedFailed(f"the provider at {host} refused the key (HTTP {response.status})")
+                    if response.status != 200:
+                        raise HostedFailed(f"the provider at {host} answered HTTP {response.status}")
+                    raw = _body(response)
+            except ProviderRefused:
+                raise
+            except ValueError:
+                raise HostedFailed(f"the reply from {host} was malformed") from None
+            except (http.client.HTTPException, ssl.SSLError, OSError):
+                raise HostedFailed(f"the exchange with {host} failed (connection, TLS or timeout)") from None
+            if self._secret.encode("ascii") in raw:
+                raise HostedRefused(f"the reply from {host} contained the key; it was not recorded")
+            return raw
+        finally:
+            conn.close()
+
+
+def _body(response):
+    transfer = response.headers.get_all("Transfer-Encoding") or []
+    lengths = response.headers.get_all("Content-Length") or []
+    encodings = response.headers.get_all("Content-Encoding") or []
+    if (len(lengths) > 1 or (transfer and (lengths or len(transfer) != 1 or not response.chunked))
+            or (encodings and [v.lower() for v in encodings] != ["identity"])):
+        raise ValueError("unsupported framing")
+    declared = None
+    if lengths:
+        if not re.fullmatch(r"[0-9]{1,7}", lengths[0]) or int(lengths[0]) > MAX_RESPONSE:
+            raise ValueError("invalid content length")
+        declared = int(lengths[0])
+    raw = response.read(MAX_RESPONSE + 1)
+    if len(raw) > MAX_RESPONSE or (declared is not None and len(raw) != declared):
+        raise ValueError("incomplete or oversized reply")
+    return raw
+
+
+def hosted_brief(profile):
+    """The brief's line for a hosted seat (H5)."""
+    return (f"Model: hosted. You are {profile.model} at the provider {profile.label}, reached over the internet: "
+            "this task's instructions, the files you read and your tool results are sent to that provider.")
+
+
+def provider(profile_path, keys_path, *, inside=(), network=None, **options):
+    """The hosted seat's provider from the operator's profile and key file (H2, H3)."""
+    profile = load_profile(profile_path, inside=inside)
+    key = read_key(keys_path, profile.key_name, inside=inside)
+    if profile.protocol == "openai":
+        return HostedOpenAIProvider(profile, key, network=network or Network(), **options)
+    raise ValueError("the hosted protocol has no adapter")
+
+
+def seat_of(events):
+    """The newest hosted-seat mark in a task's record, or None."""
+    return next((dict(e["payload"]) for e in reversed(events)
+                 if e["kind"] == SEAT_EVENT and type(e["payload"]) is dict), None)

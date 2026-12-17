@@ -78,11 +78,12 @@ def families(tool_names):
     return list(seen.items())
 
 
-def brief(tool_names, room=None):
-    """The open seat's system brief for this set of offered tools and this room description."""
+def brief(tool_names, room=None, model=None):
+    """The open seat's system brief for this set of offered tools and this room description. A
+    hosted seat's provider states its own model line (hosted.hosted_brief); a local seat has none."""
     parts = []
     for family, count in families(tool_names):
         what = FAMILIES.get(family)
         parts.append(f"{family} ({what})" if what else family)
     tools = "Your tools by family: " + "; ".join(parts) + "." if parts else "No tools are offered."
-    return " ".join(filter(None, [SEAT, room, tools, WORK, UNTRUSTED]))
+    return " ".join(filter(None, [SEAT, room, model, tools, WORK, UNTRUSTED]))

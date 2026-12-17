@@ -15,11 +15,11 @@ from .context_window import compact, turns as saved_turns
 from .governed_surface import Fence, connector_scope
 from .governance import GovernanceHeld, WorkLease, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
-from .models import ProviderLimit, ScriptedProvider, ToolCall, checked_event
+from .models import ADMIT, ProviderLimit, ProviderRefused, ScriptedProvider, ToolCall, checked_event
 from .policy import OPEN_SEAT, ToolSpec, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
-from . import acceptance, model_usage, seat_brief, seat_review, seat_summary
+from . import acceptance, hosted, model_usage, seat_brief, seat_review, seat_summary
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
 from .skill_context import (
@@ -320,7 +320,12 @@ class Engine:
         scopes = json.loads(row.get("scopes") or "[]")
         if not seat_brief.working_seat(scopes) or row.get("profile") in {AGENT_PROFILE, SKILL_PROFILE}:
             return seat_brief.UNTRUSTED
-        return seat_brief.brief([tool["name"] for tool in self.broker.catalog(scopes)], self.room)
+        try:
+            line = getattr(self.providers.resolve(row["profile"]), "brief_line", None)
+        except ValueError:
+            line = None
+        return seat_brief.brief([tool["name"] for tool in self.broker.catalog(scopes)], self.room,
+                                line() if callable(line) else None)
 
     def context(self, row, events, budget, *, preview_chars=512, until=None):
         system = {"role": "system", "content": self._brief(row)}
@@ -484,7 +489,8 @@ class Engine:
         except Exception as exc:
             if self.ledger.get(task_id)["state"] != "CANCELLED":
                 spent = ([model_usage.record("summary", row["turns"] + 1, monotonic() - began, usage, "failed")]
-                         if began is not None and type(exc) is not ProviderLimit else [])
+                         if began is not None and type(exc) is not ProviderLimit and getattr(exc, "sent", True)
+                         else [])
                 self._change(row, records=[*spent,
                                            (seat_summary.FAILED, {"through": until, "code": type(exc).__name__})])
             return True
@@ -498,6 +504,26 @@ class Engine:
         return True
 
     async def _loop(self, task_id, lease=None):
+        # A provider that sends outside the bench (hosted.py) checks the hold once more just
+        # before it writes a request (H7); the check is this run's own lease.
+        admit = ADMIT.set(lambda: self._admit(lease))
+        try:
+            return await self._turns(task_id, lease)
+        finally:
+            ADMIT.reset(admit)
+
+    def _mark_seat(self, row, events):
+        """A hosted seat's task records which provider and model it is sent to before this run's
+        first model call (H5); the mark is recorded again only when it changes (a reseat)."""
+        try:
+            mark = getattr(self.providers.resolve(row["profile"]), "seat_mark", None)
+        except ValueError:
+            return row  # an unknown profile fails at the model call, as before
+        if type(mark) is not dict or hosted.seat_of(events) == mark:
+            return row
+        return self._change(row, records=[(hosted.SEAT_EVENT, dict(mark))])
+
+    async def _turns(self, task_id, lease=None):
         ledger = self.ledger
         while True:
             self._admit(lease)
@@ -654,6 +680,7 @@ class Engine:
                 continue
             if row["turns"] >= row["max_turns"]:
                 return self._fail(row, "turn budget exhausted")
+            row = self._mark_seat(row, events)
             if await self._summarize(task_id, row, events, scopes, lease):
                 continue
             began, usage = None, None
@@ -715,12 +742,13 @@ class Engine:
             except Exception as exc:
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
-                reason = f": {exc}" if type(exc) is ProviderLimit else ""
+                reason = f": {exc}" if isinstance(exc, (ProviderLimit, ProviderRefused)) else ""
                 # A call that reached the model is counted even when it failed; a failure before
                 # the request (no room for the prompt, the runtime's own window check, an unknown
-                # profile) made no call.
+                # profile, a hosted call refused before its request was written) made no call.
                 spent = ([model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "failed")]
-                         if began is not None and type(exc) is not ProviderLimit else [])
+                         if began is not None and type(exc) is not ProviderLimit and getattr(exc, "sent", True)
+                         else [])
                 return self._fail(row, f"provider failed: {type(exc).__name__}{reason}", records=spent)
             spent = model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "answered")
             if ledger.get(task_id)["state"] == "CANCELLED":

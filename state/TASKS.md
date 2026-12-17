@@ -3838,3 +3838,25 @@ no Docker inside the distro so Docker cases skip):
   above as "still running", finished all five jobs green at 09:23Z; aaefe26's
   own live-branch run 50023573943 finished all five green at 10:14Z (both read
   back through the API by the 09:06Z hourly run, and again by this run).
+
+## Hosted seats, keyed OpenAI-compatible (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 19, D1)
+
+- Status: Integration-tested against stand-in HTTPS providers on loopback
+  with a made-up key (local; hosted CI: not yet run when this was written;
+  the room entry for this landing names the runs). Every real provider:
+  Unverified (H8: no Opie calls one).
+- What changed: `src/xenteck/hosted.py` (profile, key file, the
+  OpenAI-compatible protocol over HTTPS with a bearer key, standard library
+  only); `--hosted-profile`, `--hosted-keys`, `--hosted` in the shared seat
+  options (CLI, terminal UI, web API); tasks on a hosted seat carry profile
+  `hosted`; a `hosted_seat` event names provider, model, protocol and host
+  before each run's first call and `status` shows it as `seat`; the brief
+  gains a hosted model line; the engine checks the hold once more just before
+  a hosted request is written. `docs/HOSTED_SEATS.md` started.
+- Default unchanged: no profile and no flag seats only the loopback model
+  server; both boards unchanged.
+- Not yet: the caps are required and checked in the profile but not enforced
+  (item 20); the Anthropic protocol (item 21); `hosted check`, sample
+  profiles and the full guide (item 22).
+- CI: the test job runs `tests/test_hosted_seats.py` and pins its pass line
+  (`Ran 5 tests`).

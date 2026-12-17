@@ -2443,3 +2443,49 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not changed.** What the hold promises; the seat, both rooms and the
   runtime; the light board; the other fifteen solid rows (they matched the
   committed board in a local run, row for row).
+
+## Hosted seats, keyed OpenAI-compatible connection (2026-12-17, run plan v9 item 19)
+
+- **Ruling built on.** Grandpa's word of 2026-12-17, 11:55 AM Eastern: "Well
+  thats good stuff and I have apis and api money, can you make it so we can
+  add more api?" (decision `runtime_hosted_seats_word_20261217`), read by the
+  attended chat as: build hosted seats as an operator opt-in, default
+  unchanged; no Opie calls a real provider, spends his API money or handles a
+  real key. Built under run plan version 9, item 19 [D1], rules H1 to H5 and
+  H7, and his yes to merge on green (2026-12-15, 6:57 AM Eastern): "Yes
+  absolutely let me know when to switch to opus cause I dont want to waste
+  your usage on coding I have other plans" (decision
+  `runtime_run_plan_three_yeses_20261215`).
+- **Built.** `src/xenteck/hosted.py`: the operator's profile (label, https
+  endpoint, protocol, model, key name, caps), the private key file and its
+  checks, and `HostedOpenAIProvider`, the existing OpenAI-compatible protocol
+  over HTTPS with a bearer key, standard library only. `--hosted-profile`,
+  `--hosted-keys` and the explicit `--hosted` flag in the shared seat options
+  (CLI, terminal UI, web API). New tasks on a hosted seat carry the profile
+  `hosted`; the record gets a `hosted_seat` event naming provider, model,
+  protocol and host before the run's first model call; `status` (CLI and
+  API) shows it as `seat`; the seat's brief gains a model line saying where
+  it runs and what is sent. The engine checks the hold once more just before
+  a hosted request is written (`models.ADMIT`), and a hold during the call
+  shuts the connection, as for the loopback adapter. `docs/HOSTED_SEATS.md`
+  is started (item 22 finishes it).
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) The
+  endpoint must name the provider by DNS name: an address or `localhost` is
+  refused. (2) The caps are required in the profile now, so its format is
+  final; item 20 enforces them (until it lands they are read and checked
+  only). (3) One process seats either a local model or a hosted one, not
+  both. (4) A reply that contains the key is refused and not recorded.
+  (5) A hosted refusal or failure is recorded with the runtime's own message
+  (`provider failed: HostedRefused: ...`), never provider text; a call
+  refused before its request was written records no model call. (6) The
+  default key file is `~/.config/xenteck/hosted-keys.json`. (7) The bench
+  connects to the provider directly; a machine that reaches the internet only
+  through an HTTP proxy cannot use a hosted seat yet. (8) A hosted call's
+  time limit follows the local model's rules (10 s, 300 s with an open
+  budget, or `--model-seconds`).
+- **Tested only against stand-ins.** Stand-in HTTPS servers on loopback with
+  certificates made by the test, and a made-up key. Every real provider is
+  Unverified.
+- **Not changed.** The default (no profile and no flag: only a loopback model
+  server); the local adapters; what the hold promises; both rooms; both
+  boards.

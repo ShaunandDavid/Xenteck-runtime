@@ -2374,3 +2374,26 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   naming pwsh: that is the row working, not a regression. The committed board
   is 16 of 16 because hosted CI's room account has all four; the room step
   prints "room account: <program> -> <path>" for each before the tests.
+
+## Hosted seats (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 19)
+
+- Every hosted test talks to `StandIn` in `tests/test_hosted_seats.py`: an
+  HTTPS server on loopback with a certificate `certificate()` makes for one
+  name with openssl. `hosted.Network` is the only seam: `resolver` answers a
+  public-looking address (93.184.216.34), `dial` sends that address to the
+  stand-in's loopback port, `cafile` trusts the stand-in's certificate. The
+  production values are the defaults; never add a flag that sets them.
+- The CLI test runs the real `cli.main` in its own process through `WRAPPER`
+  (it sets the network seam and points the light shell at a stand-in Docker
+  socket); the stand-in reads all of /proc while it holds each call, so a
+  key in any argv or readable environment fails the test.
+- Items 20 and 21 should extend `HostedSeat` (or add their own class) rather
+  than loosen any check here; the pass line is printed in `tearDownClass`
+  only when the three parts passed in the same run, so a new test in that
+  class does not change it.
+- Item 21: `PROTOCOLS` in hosted.py, `hosted.provider()` and the profile
+  check are where a second protocol plugs in; `HostedOpenAIProvider._exchange`
+  holds the transport rules (TLS, hold check, redirect, key-in-reply) and
+  should be shared, not copied.
+- Never put a real key in a test or a log; the made-up key starts
+  `made-up-key-`.
