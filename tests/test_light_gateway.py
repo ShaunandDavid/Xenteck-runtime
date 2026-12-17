@@ -415,15 +415,19 @@ class RealLightGateway(Base):
         self.assertEqual(raw.closed, 1, "the hold did not close the tunnel")
         self.assertEqual(shell.jobs, {})
         self.assertEqual(gateway.gateway._issued, {}, "the task's key outlived its run")
-        self.assertEqual(len(set(issued)), 1, issued)  # one key per task, every container of it
-        reader, writer = await asyncio.open_connection(gateway.address, gateway.gateway.port)
-        user_key = issued[0].split("//", 1)[1].split("@", 1)[0]
+        # One key per run of the task: the run that stopped for the operator's approval of shell.start
+        # ended, so its key was revoked; the next run got a new one. After the hold, neither works.
+        self.assertEqual(len(issued), 2, "expected one container in each of the two runs that ran one")
+        self.assertEqual(len(set(issued)), 2, "each run of the task should get its own key")
         import base64
-        writer.write(b"CONNECT allowed.test:443 HTTP/1.1\r\nProxy-Authorization: Basic " +
-                     base64.b64encode(user_key.encode()) + b"\r\n\r\n")
-        await writer.drain()
-        self.assertIn(b" 407 ", await asyncio.wait_for(reader.readline(), 10))
-        writer.close()
+        for url in issued:
+            reader, writer = await asyncio.open_connection(gateway.address, gateway.gateway.port)
+            user_key = url.split("//", 1)[1].split("@", 1)[0]
+            writer.write(b"CONNECT allowed.test:443 HTTP/1.1\r\nProxy-Authorization: Basic " +
+                         base64.b64encode(user_key.encode()) + b"\r\n\r\n")
+            await writer.drain()
+            self.assertIn(b" 407 ", await asyncio.wait_for(reader.readline(), 10))
+            writer.close()
         closed = [e for e in (e["payload"] for e in ledger.events(task) if e["kind"] == EVENT)
                   if e["phase"] == "closed" and e["host"] == "allowed.test"]
         self.assertEqual(len(closed), 2, closed)
