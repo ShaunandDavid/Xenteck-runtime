@@ -94,6 +94,38 @@ test('actual Chromium refuses cross-origin and dynamic GET attempts without send
   assert.deepEqual(other.requests, []);
 });
 
+// Found in hosted CI (pull_request run 49991393588, 2026-12-17): the /fetch case above was
+// accepted once. The page's request reaches this tool's request handler by a different path
+// from the page's answers, so on a busy machine the table could be read, and the browser
+// closed, before the request was counted. Extraction now sends one settle request of its own
+// from an isolated world of the page after reading the table, and judges the page only once
+// that request has come back: the page's earlier requests are counted first.
+test('actual Chromium judges page activity only after its own settle request', {skip:live}, async t => {
+  // Each page fires a request at a different moment; /patched replaces the page's fetch.
+  const during = "<script>const style = getComputedStyle; window.getComputedStyle = (...args) => " +
+    "{ fetch('/must-not-fetch').catch(()=>{}); window.getComputedStyle = style; return style(...args); };</script>";
+  const late = rendered.replace("document.body.append(marker);",
+    "document.body.append(marker); setTimeout(() => fetch('/must-not-fetch').catch(()=>{}), 0);");
+  const patched = "<script>window.fetch = () => new Promise(() => {}); " +
+    "window.XMLHttpRequest = function () { throw new Error('no requests'); };</script>";
+  const docs = await server(t, (req, res) => html(res, subject + table + ({
+    '/during': rendered + during, '/late': late, '/patched': rendered + patched}[req.url] ?? rendered)));
+  // The refusal must come from the judgment made before any row is shaped ("check the exact
+  // preview ..."), not from the last look taken after the browser closed ("unexpected page
+  // activity"), which sees a late request only when its count arrives before the browser dies.
+  // Without the settle request about one /during run in three was caught only by that last look.
+  const paths = [...Array(6).fill('/during'), '/late', '/late'];
+  for (const path of paths) {
+    await assert.rejects(inspectPreview(docs.origin + path, {...chosen, waitFor:'Table ready'}),
+      /^Error: Table extraction refused: check the exact preview, table shape, or page activity\.$/, path);
+  }
+  const accepted = await inspectPreview(docs.origin + '/patched', {...chosen, waitFor:'Table ready'});
+  assert.deepEqual(accepted.rows.map(row => row.cells), [['flute','cuts material'],['shank','held by toolholder']]);
+  assert.deepEqual(docs.requests, [...paths, '/patched'].map(path => ['GET', path, null]));
+  console.log('Pinned Chromium judged table pages only after its own settle request: requests sent while ' +
+              'or after the table was read were refused, and the settle request never reached the preview');
+});
+
 test('actual Chromium refuses redirect, hidden cell, and non-rectangular table', {skip:live}, async t => {
   const docs = await server(t, (req, res) => {
     if (req.url === '/redirect') {res.writeHead(302,{location:'/must-not-follow'}); res.end(); return;}
