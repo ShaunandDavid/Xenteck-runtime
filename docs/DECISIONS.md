@@ -1913,6 +1913,19 @@ Same direction as the open seat. Three changes, each with the default path uncha
   a bundle. The hold's promise is unchanged: the hold is checked before each
   call is sent and before the forge is changed, and a worktree or commit whose
   answer never came is outcome unknown, so its lease waits for signed review.
+- **Built on it: dependencies on the room (run plan v7 A6, part 2; 2026-12-17).**
+  Same ruling and the same plan item ("its dependency install run on the
+  room"). `--seat-packages` now offers `deps.install` in the solid room too,
+  with the light tool's contract: the operator's allow list and wheelhouse on
+  the bench, pip on the room with no index and no network, packages found by
+  later room jobs. Choices that are mine, for Grandpa or the attended chat to
+  strike: (1) the whole wheelhouse is sent for each install, as the light room
+  mounts the whole folder, bounded at 64 wheels and 32 MiB, and removed from the
+  room when pip ends; (2) the room's own `python3 -m pip` does the install, so a
+  room needs `python3-pip`; (3) the install does not use the allow-list gateway
+  (A7) at all: the light room's install has no network, and this keeps it so.
+  The hold's promise is unchanged: checked before the first wheel and before
+  pip starts; an unanswered upload is outcome unknown.
 
 ## The acceptance check: what a finished task's record may claim (2026-12-16, plan v7 B2)
 

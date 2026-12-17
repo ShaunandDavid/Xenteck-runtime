@@ -2868,3 +2868,25 @@ CI test job's room step, which pins its pass line, "Ran 11 tests" and OK.
 | Scratch mutations, each reverted, each failing a test: forced forge fetch (history rewrite landed); no fsck anywhere (corrupt commit landed); the heads check accepting extra refs (pull 2 recorded); the bench's handlers kept (the room bypassed); the hold not checked before send; seeding a non-empty workspace | Fixture-tested and Integration-tested |
 | Dependencies on the room (`deps.install`, solid row 8) | Missing (plan v7 A6 part 2) |
 | Two real machines; a room without `/usr/bin/git` | Unverified (the helper refuses with a sentence naming the path; not run against such a room) |
+
+## Solid room: dependencies on the room (2026-12-17, Opus 5.5 hourly run, 02:06Z; plan v7 A6 part 2)
+
+`SolidShell.install`, `deps_spec` and `_wheels` in `src/xenteck/solid_shell.py`;
+`RoomChannel.start(packages=)` and the room job's `PYTHONPATH` in
+`src/xenteck/room_channel.py`; `--seat-packages` accepted with `--seat-room` in
+`build_runtime`. `tests/test_solid_deps.py` (7 tests, one opt-in against a test
+room), run in the CI test job's room step, which pins its pass line, "Ran 7
+tests" and OK (and installs `python3-pip` first if the runner's
+`/usr/bin/python3` has no pip).
+
+| Check | Status |
+| --- | --- |
+| With `--seat-room` and `--seat-packages`, `deps.install` has the light tool's description, field, types, scope and risk, its time limit plus 30 s, and does not refuse; without a wheelhouse there is no `deps.install`, as in the light room | Fixture-tested (built through `build_runtime`) |
+| The wheelhouse keeps the light room's folder rules (inside the workspace refused; writable by others refused); the light room's flags `--shell-image` and `--shell-runtime` still refuse with `--seat-room` | Fixture-tested |
+| A name not on the allow list, or not a package name, is refused before the room is asked; while held nothing is sent; then an install sends every wheel of the folder to one fresh `.xenteck-wheels-...` folder, runs the light room's pip command with `--no-index --find-links` that folder `--target .seat-packages/python`, removes the folder on exit, and starts the job with the packages path | Fixture-tested (stand-in channel methods) |
+| A link in the wheelhouse stops the install before anything is sent; an unanswered upload raises `RoomUnconfirmed` (outcome unknown) and pip never starts; an unreachable room changes nothing on the bench and is not outcome-unknown | Fixture-tested |
+| Pass line, against a real sshd and a second ordinary account with its network closed: the seat (real engine, scripted model, open seat, hold enrolled) installed `allowed-probe`; `shell.run` imported it and `stat` shows the room account owns it; a background job (`shell.start`, read with `shell.output`) imported it; no `.xenteck-wheels-` folder remained; `other-probe` was refused (`ValueError`) and is not in the room's workspace; the bench's workspace is unchanged; no container ran | Integration-tested (one machine; local as an ordinary user; hosted CI: not yet run when this was written) |
+| Solid scoreboard row 8 (authorized dependency installation) PASS in the solid room: 13 of 16 | Integration-tested (one machine, local; hosted CI: not yet run when this was written) |
+| Scratch mutations, each reverted, each failing a test: room jobs without the packages path; the allow list skipped; the wheels left on the room; the hold not checked before the wheels go | Fixture-tested and Integration-tested |
+| A pip killed at its time limit leaves its wheel folder in the room's workspace | Known, not tested |
+| Two real machines; a room without `python3-pip` | Unverified (pip's own error comes back in the install's output; not run against such a room) |

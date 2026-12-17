@@ -2145,3 +2145,19 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - A6 part 2 (deps.install on the room): remove row 8 from `ROOM_PENDING`,
   regenerate the solid board; use the gateway's proxy (A7) for any index
   access, never a second gateway.
+
+## Dependencies on the room (2026-12-17, Opus 5.5 hourly run, 02:06Z)
+
+- `SolidShell(channel, packages=DIR, workspace=ws)` offers `deps.install` with
+  the light spec (`ShellTool.deps_spec` called on the solid shell, timeout +30)
+  and the light allow-list reader (`allowed = ShellTool.allowed`). If the light
+  install command or allow-list rules change, change both rooms together.
+- Every room job of a shell with a wheelhouse is started with
+  `packages=True` (helper `start` gets an 8th argument "1"), so the supervisor
+  sets `PYTHONPATH=<room home>/<workspace>/.seat-packages/python`.
+- The wheels go to `.xenteck-wheels-<16 hex>` in the room's workspace with
+  `RoomChannel.put` (one SSH call per wheel), and the pip command's `trap`
+  removes the folder on exit; the gateway is NOT used (no network for
+  installs, as in the light room).
+- The CI room step installs `python3-pip` if the runner's `/usr/bin/python3`
+  lacks pip; A10's host guide must install `python3-pip` and `git` on a room.

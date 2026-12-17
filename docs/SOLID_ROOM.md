@@ -205,11 +205,11 @@ looks at the workspace reads the room's (`Rig.text`, `Rig.plant`). Row 1's wall
 part in the solid room is "the room's own ordinary account, not the bench's,
 with the room's network closed" instead of the container's launch flags; row
 2's languages are the room host guide's (A10), not the light image recipe's.
-Rows whose tools have no room version yet (`ROOM_PENDING`: 2 waits on A10, 8
-on A6's dependency half, 10 on A8, 11 on A9) are PARTIAL with that reason, never
-PASS. Row 9 passes since A6's Git half landed: each solid row's room workspace is
-seeded from the bench's checkout first (`Rig.enter`), as the operator does. The
-light scoreboard is unchanged.
+Rows whose tools have no room version yet (`ROOM_PENDING`: 2 waits on A10, 10
+on A8, 11 on A9) are PARTIAL with that reason, never PASS. Rows 8 and 9 pass since
+A6 landed: each solid row's room workspace is seeded from the bench's checkout
+first (`Rig.enter`), as the operator does, and the operator's wheelhouse is
+offered in both rooms. The light scoreboard is unchanged.
 
 ## The allow-list gateway (A7)
 
@@ -313,7 +313,36 @@ Tested by `tests/test_gateway.py` (TEST_MATRIX, "The allow-list gateway").
   name, bytes that are not a bundle, a corrupt object, a rewrite of the forge's
   history: each refused, the forge unchanged), the helper's Git on this account,
   and the seat against the test room, which prints this item's pass line.
-- **Not yet (A6, part 2).** `deps.install` on the room: solid row 8 stays PARTIAL.
+
+## Dependencies on the room (A6, part 2)
+
+- **The light tool's contract (P9).** With `--seat-room` and `--seat-packages
+  DIR`, `deps.install` keeps the light tool's name, description, field, scope
+  and risk: a package named in the operator's `DIR/allow.txt` (read with the
+  light room's own rules), from the wheels in that private folder on the bench,
+  into the workspace's `.seat-packages/python`, with no package index and no
+  network. Every later `shell.run` and background job on the room finds it
+  (the room job's `PYTHONPATH`, as the light container's).
+- **The wheelhouse stays on the bench; its wheels go as data.** For each
+  install every plain `*.whl` file of the operator's own in the folder (at most
+  64 wheels and 32 MiB; the light room mounts the same whole folder read-only)
+  is put in a fresh `.xenteck-wheels-...` folder in the room's workspace, the
+  light room's own `pip install --no-index --find-links ... --target
+  .seat-packages/python --upgrade NAME` runs there as a room job, and the
+  folder is removed when pip ends (a pip killed at its time limit can leave it).
+  A link or a file not the operator's own in the wheelhouse stops the install
+  before anything is sent. The room needs `python3 -m pip` (Ubuntu's
+  `python3-pip`; the host guide, A10, installs it).
+- **Never on the bench.** A name not on the list, or not a package name, is
+  refused before the room is asked. A room that cannot be reached changes
+  nothing.
+- **The hold (P8).** The hold is checked before the first wheel is sent and
+  again before pip starts. A wheel whose upload got no answer raises
+  `RoomUnconfirmed` (outcome unknown); pip runs as a room job, stopped with
+  every process it started, as `shell.run` is.
+- **Time.** The light limit plus 30 seconds for sending the wheels.
+- **Tests.** `tests/test_solid_deps.py`: the wiring without a room and the seat
+  against the test room (network closed), which prints this part's pass line.
 
 ## The rules (P1 to P10)
 
@@ -393,9 +422,10 @@ Not promised:
 | Room channel (A2) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Solid shell (A3) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
 | Solid files (A4) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine; a room whose Python is older than 3.11 refuses |
-| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 12 of 16 PASS, rows 2, 8, 10 and 11 PARTIAL with the reason; see SEAT_SCOREBOARD_SOLID.md | the other items; a second machine |
+| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 13 of 16 PASS, rows 2, 10 and 11 PARTIAL with the reason; see SEAT_SCOREBOARD_SOLID.md | the other items; a second machine |
 | Git on the room (A6, part 1) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
-| Dependencies on the room (A6, part 2), browser (A8), MCP peers (A9) | Integration-tested (one machine) | a second machine |
+| Dependencies on the room (A6, part 2) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
+| Browser (A8), MCP peers (A9) | Integration-tested (one machine) | a second machine |
 | Allow-list gateway (A7) | Integration-tested (real proxy, real refusals in the ledger) | firewall on a real room: Unverified |
 | Room lifecycle and host guide (A10) | Integration-tested commands; host guide Unverified | a rented machine |
 | Two-machine drill | Unverified | Grandpa's rental |

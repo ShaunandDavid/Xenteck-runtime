@@ -629,6 +629,13 @@ jobs:
           grep -Fqx "Solid Git: the room's workspace was seeded from the bench's checkout as a Git bundle; the seat read history, made its own worktree, committed on its seat branch and opened a pull request on the bench's local forge, with Git run on the room as the room's account; the seat branch came back as a bundle that the bench's trusted Git checked object by object and fetched without forcing; the bench's checkout and the room's seeded checkout are unchanged." "$scratch/solid-git.log"
           grep -Eq '^Ran 11 tests' "$scratch/solid-git.log"
           grep -Fqx 'OK' "$scratch/solid-git.log"
+          if ! /usr/bin/python3 -m pip --version >/dev/null 2>&1; then
+            bash scripts/ci_apt_install.sh -y --no-install-recommends python3-pip
+          fi
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_solid_deps.py -v 2>&1 | tee "$scratch/solid-deps.log"
+          grep -Fqx "Solid dependencies: the seat installed an allow-listed package from the operator's wheelhouse into the room's workspace with pip run on the room and no network; the seat's commands and background jobs on the room imported it; a package not on the list was refused before anything was sent; the wheels did not stay on the room and the bench's workspace was untouched." "$scratch/solid-deps.log"
+          grep -Eq '^Ran 7 tests' "$scratch/solid-deps.log"
+          grep -Fqx 'OK' "$scratch/solid-deps.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_seat_acceptance.py -k SolidScoreboard -v 2>&1 | tee "$scratch/solid-board.log"
           grep -Fqx "Solid seat scoreboard: every row ran against the test room with the hold enrolled; every row whose tools have no room version yet is PARTIAL with its reason; the committed SEAT_SCOREBOARD_SOLID.md matches this run" "$scratch/solid-board.log"
           grep -Eq '^Ran 1 test' "$scratch/solid-board.log"

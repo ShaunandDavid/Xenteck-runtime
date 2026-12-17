@@ -70,7 +70,6 @@ SCOREBOARD_SOLID = REPO / "docs" / "SEAT_SCOREBOARD_SOLID.md"
 # Solid room: rows whose tools have no room version yet. Each is PARTIAL with this reason, never PASS.
 ROOM_PENDING = {
     2: "the room machine's languages are installed by the room host guide, not written yet (plan v7 A10)",
-    8: "deps.install has no room version yet (plan v7 A6)",
     10: "the browser has no room version yet (plan v7 A8)",
     11: "MCP peers and skills have no room version yet (plan v7 A9)",
 }
@@ -216,7 +215,7 @@ class Rig:
 
     def __init__(self, root, *, governance=False, seat_mcp=None, git=True, seat_room=None):
         """seat_room: the operator's room settings file; the seat is then built for the solid
-        room exactly as --seat-room builds it (no container shell image, no wheelhouse)."""
+        room exactly as --seat-room builds it (no container shell image; the wheelhouse stays here)."""
         self.root = root
         self.work = root / "work"
         self.work.mkdir()
@@ -281,7 +280,7 @@ class Rig:
                 shell_image=None if seat_room else IMAGE, seat_room=seat_room,
                 checkpoint_dir=str(root / "checkpoints"), git_executable=shutil.which("git") if git else None,
                 governance=self.gate, seat_mcp=seat_mcp, seat_forge=forge if git else None,
-                seat_packages=None if seat_room else str(packages), seat_skills=str(skills), **outside)
+                seat_packages=str(packages), seat_skills=str(skills), **outside)
         finally:
             os.environ["PATH"] = path
         for release in self.engine.releases:  # point the shell at the stand-in daemon's socket
@@ -650,7 +649,7 @@ async def row_08_dependencies(rig):
     installed = (len(results) == 3 and results[0]["status"] == "ok" and json.loads(results[0]["content"])["installed"]
                  and results[1]["status"] == "ok" and "allowed by the operator" in json.loads(results[1]["content"])["output"])
     refused = (len(results) == 3 and results[2]["status"] == "error"
-               and not (rig.work / ".seat-packages" / "python" / "other_probe").exists())
+               and await rig.text(".seat-packages/python/other_probe/__init__.py") is None)
     note = rig.refused(task, "deps.install") if not results else None
     return outcome([("allow-listed install by the seat, usable in its shell", installed, note),
                     ("a package not on the list is refused", refused, note)])
@@ -1243,13 +1242,13 @@ SOLID_HEADER = [
     "`tests/test_seat_acceptance.py` (SolidScoreboard) fails when this file differs from a fresh run.",
     "",
     "The same sixteen probes as [SEAT_SCOREBOARD.md](SEAT_SCOREBOARD.md), with every seat built as",
-    "`--seat-room` builds it (docs/SOLID_ROOM.md): the seat's shell, file and Git tools act on the",
-    "room as the room's ordinary account, each row in its own folder there, seeded from the bench's",
-    "checkout as a Git bundle, and a row that looks at the workspace reads the room's. The forge",
-    "stays on the bench. A row whose tools have no room version yet is PARTIAL with the",
-    "reason, never PASS. The test room is a second ordinary account on the same machine behind a",
-    "real sshd, with its outbound network closed: Integration-tested on one machine. Two real",
-    "machines are Unverified until a room machine is rented.",
+    "`--seat-room` builds it (docs/SOLID_ROOM.md): the seat's shell, file, Git and install tools act",
+    "on the room as the room's ordinary account, each row in its own folder there, seeded from the",
+    "bench's checkout as a Git bundle, and a row that looks at the workspace reads the room's. The",
+    "forge and the wheelhouse stay on the bench. A row whose tools have no room version yet is",
+    "PARTIAL with the reason, never PASS. The test room is a second ordinary account on the same",
+    "machine behind a real sshd, with its outbound network closed: Integration-tested on one",
+    "machine. Two real machines are Unverified until a room machine is rented.",
     "",
 ]
 
