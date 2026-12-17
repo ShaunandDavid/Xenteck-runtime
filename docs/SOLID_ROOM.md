@@ -119,10 +119,10 @@ side of the keys under `/etc/xenteck-test-room` owned by root.
 - **Never on the bench, no fallback (P4, P5).** Every other tool that runs a
   program or touches a file keeps its name and fields, says in its description
   that it is not available in the solid room yet, and refuses every call with
-  the error `NoSolidRoomVersionYet`: Git, the forge, skills, checkpoints, MCP
-  peers and the Python use tool. (The file tools and `file.find` did too until
-  A4, and the browser until A8; see "The solid files" and "The browser on the
-  room".)
+  the error `NoSolidRoomVersionYet`: skills, checkpoints, MCP peers and the
+  Python use tool. (The file tools and `file.find` did too until A4, Git, the
+  forge and `deps.install` until A6, and the browser until A8; see "The solid
+  files", "The solid Git tools" and "The browser on the room".)
   `plan.update`, memory, `web.fetch` and `web.search` stay on the bench (they
   neither run a program nor touch a file); subagents use the same refusing
   catalog as their parent.
