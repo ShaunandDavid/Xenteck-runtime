@@ -911,6 +911,11 @@ Exact 47572552165 passed all five jobs and nine focused terminal repository case
   the visible HTML table. Check exact rows and provenance, no surrounding text,
   early budgets and shape checks, no relay of cross-origin or dynamic fetch
   attempts, and no output on redirect, hidden cells or malformed tables.
+  Since 2026-12-17 (plan v7 item 16, part c): a page that sends a request while
+  or just after its table is read is refused by the judgment made before any row
+  is shaped (the tool's own settle request), not only by the last look after the
+  browser closed; the settle request never reaches the preview, and a page that
+  replaces its own `fetch` is still read. See "Load-dependent tests" below.
 
 - X05/X11: `test_cli_workspace_profile.py` creates two private names, reopens two
   existing CLI review states in separate processes, rejects crossed requests,
@@ -3030,3 +3035,20 @@ PostgreSQL case and pins its pass line.
 | Migration 10 runs again over an event table that already has the column (`ADD COLUMN IF NOT EXISTS`): `test_memory_admin`'s v3 store re-runs migrations 4 to 10. Found by hosted CI: the first version (`ADD COLUMN`) failed that test in the postgres job of push 49991359656 and pull_request 49991393588 on 1c25bb7 (`DuplicateColumn`) | Integration-tested (real PostgreSQL through pgserver; local as an ordinary user, every test file of the postgres job; hosted CI: not yet run on the fix when this was written) |
 | Scratch mutations, each reverted: an append with no link (9 failures), a link without the one before, `verify` ignoring a gap, a legacy task chained to GENESIS instead of its seal, an unlinked event after the chain began accepted, `check` ignoring payloads, the key's 0600 rule, the key's and the export's workspace rules, `verify` skipping tasks with no events, a missing task reported as matching: 11 caught. Verifying with the key inside the file, or dropping the check that the file's key is the named key, each survive alone (the other still refuses) and are caught together | Fixture-tested |
 | A writer of the store who rebuilds every link after an edit, a deleted tail, a deleted task: not shown by `verify`; shown only by `check --db` against an export kept out of that writer's reach | Not promised (by design; DECISIONS "The tamper-evident record") |
+
+## Load-dependent tests (2026-12-17, Opus 5.5 hourly run, 07:06Z; plan v7 item 16, part c)
+
+`web/scripts/inspect-preview.mjs` and `web/scripts/preview-table.mjs` (`settle`,
+`settleRequest`): table extraction judges the page only after its own settle
+request has come back. `web/scripts/preview-table.test.mjs` gains one live test;
+the console job's table step pins its pass line. No Python changed.
+
+| Check | Status |
+| --- | --- |
+| `RowTenFailureNote.test_a_browser_that_stops_is_named_by_its_own_sentence` against the live branch (f44a9f5): 2,000 runs (four processes of 500, two CPU-burning loops, a 2-CPU machine), 2,000 passed. Control in the same harness with `_Pipe.call`'s write restored to its form before d700a7a: 406 of 600 runs failed with exactly the reported "ConnectionResetError: Connection lost". The fix landed with d700a7a on 2026-12-16; nothing in it changed here | Integration-tested (local, as an ordinary user, umask 022, absolute PYTHONPATH, `PYTHONUNBUFFERED` unset, Python 3.12) |
+| The console job's miss (pull_request run 49991393588): a page that sends a request while its table is read, with the code before this change, 40 runs: 4 accepted, and in 16 the request was not yet counted when the page was judged. With the settle request, the same 40 runs: 0 accepted, the request counted at the judgment every time. The page's request was never relayed in either | Integration-tested (local, Playwright's pinned Chromium 159, scratch instrumented copy, as an ordinary user) |
+| `actual Chromium judges page activity only after its own settle request`: six pages that send a request while the table is read and two that send one just after the ready cue are refused by the judgment made before any row is shaped (the exact message is pinned), a page that replaces its own `fetch` and `XMLHttpRequest` is read with its two rows, and the preview server sees only the eight page loads and that one | Integration-tested (local; hosted CI: not yet run when this was written) |
+| The four other table tests and every other preview script test (inspect-preview 3, preview-button 5, private-preview-capture 3, preview-link 2, preview-artifact 4, preview-fields 2) | Integration-tested (local) |
+| Scratch mutations, each reverted: no settle request (the new test failed in 2 of 3 runs, by the race it pins), the settle request sent from the page's own world (caught: the page that replaces `fetch` is refused), the settle request relayed and counted like a page request (caught: every extraction refused) | Integration-tested (local) |
+| A page whose own Content-Security-Policy is `connect-src 'none'`: read before this change, refused after (by design; DECISIONS "Load-dependent tests") | Integration-tested (local, by hand once) |
+| Requests a page sends from its own workers, and anything it does after the settle request returned | Unverified (not ordered by the settle request, by reasoning) |

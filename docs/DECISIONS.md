@@ -2273,3 +2273,47 @@ Same direction as the open seat. Three changes, each with the default path uncha
   events, kinds and payloads); the model's view of a task; approvals. A
   signature on an export says what the store held when it was exported; it
   approves nothing and is not a signature on the live store.
+
+## Load-dependent tests (2026-12-17, run plan v7 item 16, part c)
+
+- **Ruling built on.** Run plan version 7, item 16, under Grandpa's standing
+  order of 2026-12-16 for that plan (3:11 PM Eastern): "Just like before, non
+  stop write up a plan first so there's no drift and just keep pushing threw
+  it, I like where your head is" (decision `runtime_solid_room_ruling_20261216`).
+  Item 16, as written, begins: "fix the load-dependent test
+  `RowTenFailureNote.test_a_browser_that_stops_is_named_by_its_own_sentence`
+  (passed alone, failed in two full local runs: ConnectionResetError where it
+  expects BrowserError)".
+- **That test was already fixed.** `_Pipe.call` names a write to a closed pipe
+  as `BrowserError("the browser stopped")` since the 16:06Z run of 2026-12-16
+  (DECISIONS "The browser's second start", "Also"), before plan v7 was written.
+  This run repeated the test 2,000 times against the live branch under load
+  instead of changing it again (TEST_MATRIX "Load-dependent tests").
+- **Choice of mine, for Grandpa or the attended chat to strike.** I read "the
+  load-dependent test" to cover the one load-dependent miss hosted CI had shown
+  and nobody had fixed: the console job's
+  `scripts/preview-table.test.mjs` "actual Chromium refuses cross-origin and
+  dynamic GET attempts without sending them" accepted a page that sends a
+  request (pull_request run 49991393588, 2026-12-17, first sighting). Cause: a
+  page's request reaches the tool's request handler on another path than the
+  page's answers, so the table could be read, and the browser closed, before
+  the request was counted. Nothing was ever relayed (the handler refuses it
+  whenever it arrives); only the refusal was missed. Reproduced locally: a page
+  that sends a request while its table is read was accepted in 4 of 40 runs.
+- **Built.** Table extraction sends one settle request of its own after reading
+  the table, from an isolated world of the page's main frame (so the page can
+  neither see nor replace that `fetch`), answers it itself with 204 without
+  relaying or counting it, and judges the page only once it has come back. It
+  travels the frame's one request path behind every request the page sent
+  before it. Same page, 40 runs: 0 accepted, every request counted at the
+  judgment.
+- **What that costs.** A page whose own Content-Security-Policy forbids
+  same-origin connections (`connect-src 'none'`) is now refused in table mode
+  (it was read before): the settle request is the page's own origin, and the
+  page's policy applies to it. Refusing is the safe direction; the operator
+  guide says so. Not ordered by the settle request, by reasoning and not
+  tested: requests a page sends from its own workers, and anything the page
+  does after the settle request returned (the browser is closed right after).
+- **Not changed.** What the hold promises; the seat, rooms and runtime; the
+  other preview modes (button, link, fields, artifact, screenshot) and the
+  console app.
