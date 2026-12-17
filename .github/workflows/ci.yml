@@ -6,10 +6,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, as GitHub resolved it on 2026-12-17
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5, as GitHub resolved it on 2026-12-17
         with:
           python-version: "3.12"
       - run: python -m pip install 'uv==0.13.9'
@@ -961,38 +961,38 @@ jobs:
           rm sqlite-checkpoint.log
       - run: XENTECK_RESTART_SOCKET_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_restart_rehearsal.py -v
       - run: uv run --locked --all-extras python -m scripts.restart_rehearsal > review-restart.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-review-restart
           path: review-restart.json
           if-no-files-found: error
       - run: uv run --locked --all-extras xenteck git-rehearsal --json > git-rehearsal.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-git-rehearsal
           path: git-rehearsal.json
           if-no-files-found: error
       - run: uv run --locked --all-extras python -m scripts.github_metadata_rehearsal > github-metadata-fixture.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-github-metadata
           path: github-metadata-fixture.json
           if-no-files-found: error
       - run: XENTECK_GITHUB_LOOPBACK_TEST=1 uv run --locked --all-extras python -m unittest discover -s tests -p test_github_http_rehearsal.py -v
       - run: uv run --locked --all-extras python -m scripts.github_http_rehearsal > github-loopback-fixture.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-github-loopback
           path: github-loopback-fixture.json
           if-no-files-found: error
       - run: uv run --locked --all-extras python -m scripts.git_metadata_correlation > git-metadata-correlation.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-git-metadata-correlation
           path: git-metadata-correlation.json
           if-no-files-found: error
       - run: uv run --locked --all-extras python -m scripts.git_conflict_rehearsal > git-conflict-rehearsal.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-git-conflict-rehearsal
           path: git-conflict-rehearsal.json
@@ -1002,33 +1002,33 @@ jobs:
           set -euo pipefail
           uv run --locked --all-extras python -m scripts.git_move_rehearsal > git-move-rehearsal.json
           python -c 'import json; d=json.load(open("git-move-rehearsal.json")); assert d["forward"]==d["reverse"]=="R100" and len(d["checks"])==8 and all(d["checks"].values()); print("Reviewed Git move and reverse verified; exact baseline tree restored")'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-git-move-rehearsal
           path: git-move-rehearsal.json
           if-no-files-found: error
       - run: uv run --locked --all-extras python -m scripts.node_staging_rehearsal > node-staging-evidence.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-node-staging
           path: node-staging-evidence.json
           if-no-files-found: error
       - run: uv run --locked --all-extras python -m xenteck.benchmark > coding-benchmark.json
       - run: uv run --locked python -m xenteck.runtime_checks > runtime-qualification.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         if: success() || failure()
         with:
           name: fixture-runtime-qualification
           path: runtime-qualification.json
           if-no-files-found: ignore
       - run: uv run --locked python -m xenteck.policy_checks > policy-qualification.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         if: success() || failure()
         with:
           name: fixture-policy-qualification
           path: policy-qualification.json
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-coding-benchmark
           path: coding-benchmark.json
@@ -1038,10 +1038,10 @@ jobs:
     env:
       XENTECK_RUN_POSTGRES_TESTS: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, as GitHub resolved it on 2026-12-17
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5, as GitHub resolved it on 2026-12-17
         with:
           python-version: "3.12"
       - run: python -m pip install 'uv==0.13.9'
@@ -1138,10 +1138,10 @@ jobs:
   sandbox:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, as GitHub resolved it on 2026-12-17
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5, as GitHub resolved it on 2026-12-17
         with:
           python-version: "3.12"
       - run: docker pull python:3.12-slim
@@ -1423,7 +1423,7 @@ jobs:
           image="$(docker image inspect --format '{{index .RepoDigests 0}}' python:3.12-slim)"
           uv run --locked --extra approval python -m xenteck.agent_coding --image "$image" > agent-coding-evidence.json
           python -c 'import json; d=json.load(open("agent-coding-evidence.json")); assert d["worker_processes"]==6 and d["pending_reopened"] and d["stale_refused"] and d["test_exit_codes"]==[1,0,0] and d["false_claim_exit_codes"]==[1,1] and d["false_completion_refused"] and d["exact_protected_publications"]==1 and d["original_unchanged"] and not d["live_human_authentication"]; print("Broker drove native isolated tests, reopened pending review, refused stale authority and a false claim, and published once")'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: agent-coding-evidence
           path: agent-coding-evidence.json
@@ -1434,47 +1434,47 @@ jobs:
           set -euo pipefail
           uv run --locked --extra approval python -m scripts.node_signed_staged > node-signed-staged.json
           python -c 'import json; d=json.load(open("node-signed-staged.json")); assert d["observed_container_starts"]==1 and d["unauthorized_or_replayed_starts"]==0 and d["worker_reopened"] is True and d["result"]=={"tests":3,"passed":3,"failed":0,"exit_code":0} and d["operator_execution_enabled"] is False and d["live_authentication_tested"] is False; print("Signed staged Node: one observed Docker start after approval, zero on replay, 3/3 passed")'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-node-signed-staged
           path: node-signed-staged.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-node-signed-receipt
           path: node-signed-receipt.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-node-joint-binding
           path: node-joint-binding.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-node-backend
           path: node-backend-evidence.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-node-staged-execution
           path: node-staged-execution.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-node-test
           path: node-test-evidence.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-polyglot-navigation
           path: polyglot-navigation.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-js-parse
           path: js-parse-evidence.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: coding-rehearsal
           path: rehearsal-evidence
@@ -1482,13 +1482,13 @@ jobs:
   console:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, as GitHub resolved it on 2026-12-17
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5, as GitHub resolved it on 2026-12-17
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, as GitHub resolved it on 2026-12-17
         with:
           node-version: "24"
       - run: python -m pip install 'uv==0.13.9'
@@ -1553,7 +1553,7 @@ jobs:
           XENTECK_PREVIEW_FIELDS_TEST=1 node --test --test-reporter=tap scripts/preview-fields.test.mjs | tee preview-fields.log
           grep -Fqx '# Pinned Chromium extracted only two exact visible local fields after one anonymous document GET' preview-fields.log
           rm preview-fields.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, as GitHub resolved it on 2026-12-17
         with:
           name: fixture-browser-review
           path: web/test-results/**/two-file-review.json
@@ -1561,10 +1561,10 @@ jobs:
   deploy-fixture:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, as GitHub resolved it on 2026-12-17
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5, as GitHub resolved it on 2026-12-17
         with:
           python-version: "3.12"
       - run: python -m pip install 'uv==0.13.9'
