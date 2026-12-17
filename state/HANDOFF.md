@@ -2442,3 +2442,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `anthropic-version` is pinned in `anthropic_messages.VERSION` and the test
   pins the literal; change both together, and only after reading Anthropic's
   current documentation (say which pages and the date in DECISIONS).
+
+## Hosted check (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 22)
+
+- `hosted.check` talks through the same provider class a hosted seat uses,
+  so a new protocol (item 21) gets the check for free if `hosted.provider()`
+  builds it. Its output lines are pinned word for word in
+  `tests/test_hosted_check.py`; change both together.
+- Never run `xenteck hosted check` against a real provider: that is
+  Grandpa's, by his own hand (H8).
+- Any test that calls `cli.main` in-process must save and restore the
+  process umask: `cli.main` sets 077 (see the room entry
+  opie_room_20261217_1825z_red_hosted_caps_umask_named).

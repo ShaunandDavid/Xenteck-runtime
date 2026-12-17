@@ -3899,3 +3899,16 @@ no Docker inside the distro so Docker cases skip):
   guide (item 22).
 - CI: the test job runs `tests/test_hosted_anthropic.py` and pins its pass
   line (`Ran 6 tests`).
+
+## Hosted check and the guide (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 22, D4)
+
+- Status: Integration-tested against a stand-in HTTPS provider (local;
+  hosted CI: not yet run when this was written; the room entry for this
+  landing names the runs). Every real provider: Unverified until Grandpa's
+  own `xenteck hosted check`.
+- What changed: `xenteck hosted check PROFILE` (`hosted.check`, `hosted.main`,
+  dispatched from `cli.main`); `docs/HOSTED_SEATS.md` finished: steps, the
+  key file by Grandpa's own hand, the check, caps, sample profiles for
+  OpenAI and Anthropic with the documentation read and its date; a known
+  risk named (OpenAI marks `max_tokens` deprecated; this runtime sends it).
+- CI: test job pins `tests/test_hosted_check.py` (`Ran 4 tests`).

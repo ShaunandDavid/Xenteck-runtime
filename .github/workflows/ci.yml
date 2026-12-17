@@ -207,6 +207,11 @@ jobs:
           grep -Eq '^Ran 6 tests' "$scratch/hosted-anthropic.log"
           grep -Fqx 'OK' "$scratch/hosted-anthropic.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hosted_check.py -v 2>&1 | tee "$scratch/hosted-check.log"
+          grep -Fqx 'Hosted check: against a stand-in it reported the answer and the usage and printed no key; with a wrong key it said so plainly.' "$scratch/hosted-check.log"
+          grep -Eq '^Ran 4 tests' "$scratch/hosted-check.log"
+          grep -Fqx 'OK' "$scratch/hosted-check.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_skills.py -v 2>&1 | tee "$scratch/seat-skills.log"
           grep -Fqx "The seat listed the operator's installed skills and read one as reference text" "$scratch/seat-skills.log"
           grep -Eq '^Ran 3 tests' "$scratch/seat-skills.log"

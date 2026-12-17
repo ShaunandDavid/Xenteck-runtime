@@ -563,6 +563,9 @@ def main(argv=None):
     if argv and argv[0] == "workspace-profile":
         from .workspace_profile import main as profile_main
         return profile_main(argv[1:])
+    if argv and argv[0] == "hosted":
+        from .hosted import main as hosted_main
+        return hosted_main(argv[1:])
     if argv and argv[0] == "plugins":
         from .plugin_store import main as plugins_main
         return plugins_main(argv[1:])

@@ -137,10 +137,11 @@ class StandIn:
     mode "script" answers each request with the next reply; "redirect" answers 307 to another host;
     "hang" reads the request and then waits for the bench to close the connection."""
 
-    def __init__(self, key, cert, *, replies=(), mode="script", location=None, secret=None):
+    def __init__(self, key, cert, *, replies=(), mode="script", location=None, secret=None, expect=None):
         self.context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
         self.context.load_cert_chain(cert, key)
         self.replies, self.mode, self.location, self.secret = list(replies), mode, location, secret
+        self.expect = expect  # a key: any other Authorization is answered 401, as a provider would
         self.connections, self.requests, self.closed, self.hits = 0, [], [], []
         self.holding = threading.Event()
         self.server = self.port = None
@@ -195,7 +196,13 @@ class StandIn:
                 await reader.read()  # returns at end of stream: the bench closed the call
                 self.closed.append(time.monotonic())
                 return
-            if self.mode == "redirect":
+            if self.expect is not None and headers.get("authorization") != "Bearer " + self.expect:
+                # A provider may echo part of the key it refused; the bench must never show this body.
+                data = json.dumps({"error": {"message": "Incorrect API key provided: "
+                                             + headers.get("authorization", "")[-12:]}}).encode()
+                writer.write(b"HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\n"
+                             b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(data) + data)
+            elif self.mode == "redirect":
                 writer.write(b"HTTP/1.1 307 Temporary Redirect\r\nLocation: %s\r\nContent-Length: 0\r\n"
                              b"Connection: close\r\n\r\n" % self.location.encode())
             else:

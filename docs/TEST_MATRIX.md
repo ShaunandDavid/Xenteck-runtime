@@ -3163,3 +3163,18 @@ and 20."
 | Board row 16, light and solid: the same task through the keyed OpenAI-compatible protocol and the Anthropic protocol, each a stand-in HTTPS provider with a made-up key that answers only a request carrying the key in that protocol's own header | Integration-tested (local light board 16 of 16; solid board on a local test room) |
 | Scratch mutations, each reverted: key moved to an Authorization header, `max_tokens` treated as finished, the failed call's counts dropped, cache tokens not counted, results answering the newest call, the last hold check removed, calls under `end_turn` accepted, another `anthropic-version`: each caught | Integration-tested (local) |
 | Any real Anthropic model or key; the error body; older `anthropic-version` values | Unverified (by rule H8: no Opie calls a real provider) |
+
+## Hosted check and the guide (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 22)
+
+`tests/test_hosted_check.py` (4 tests). The CI test job pins its pass line:
+"Hosted check: against a stand-in it reported the answer and the usage and
+printed no key; with a wrong key it said so plainly."
+
+| Check | Status |
+| --- | --- |
+| Against a stand-in HTTPS provider (test certificate, made-up key): the check printed the provider, "The model answered: ..." and the reported usage; one request with one user message, no tools, at most 1,024 output tokens; the key in no printed line | Integration-tested (local; hosted CI: not yet run when this was written) |
+| A wrong key: the stand-in answered 401 and echoed the key's tail; the check said the provider refused the key named NAME and printed neither key, tail nor the provider's text; exit 1 | Integration-tested (local; hosted CI: not yet run when this was written) |
+| A key file readable by others: refused before anything was sent (exit 2); a reply without usage reported as none | Integration-tested (local; hosted CI: not yet run when this was written) |
+| The Anthropic protocol (item 21's stand-in): the check printed the answer and the reported usage with the key sent only in `x-api-key`; a 401 was said plainly without the provider's text | Integration-tested (local; hosted CI: not yet run when this was written) |
+| `xenteck hosted check --help` reaches the command through the CLI | Fixture-tested |
+| The check against any real provider; the sample profiles | Unverified (Grandpa's own check, H8) |

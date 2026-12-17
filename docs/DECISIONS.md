@@ -2609,3 +2609,38 @@ Same direction as the open seat. Three changes, each with the default path uncha
   server); the OpenAI-compatible protocol's behaviour (item 19's tests pass
   unchanged); the local adapters; what the hold promises; both rooms; the
   other fifteen rows of both boards.
+
+## Hosted seats, Grandpa's check and the guide (2026-12-17, run plan v9 item 22)
+
+- **Ruling built on.** Grandpa's word of 2026-12-17, 11:55 AM Eastern: "Well
+  thats good stuff and I have apis and api money, can you make it so we can
+  add more api?" (decision `runtime_hosted_seats_word_20261217`), run plan
+  version 9, item 22 [D4] and rule H8: "The first real call to each provider
+  is made by Grandpa's own hand with the check command (item 22). Until then
+  that provider is labelled Unverified. Before writing a provider's sample
+  profile, read that provider's current API documentation and say in the
+  docs what was read and on what date."
+- **Built.** `xenteck hosted check PROFILE [--hosted-keys FILE] [--seconds
+  N]` (`hosted.check`): one small request (a fixed sentence, no tools,
+  nothing from a workspace, at most 1,024 output tokens) under the same
+  transport rules as a hosted seat; it prints that the model answered with
+  its first words and the usage the provider reported, never the key; a
+  refused key is said plainly without the provider's error text; a profile
+  or key file it cannot use stops it before anything is sent.
+  `docs/HOSTED_SEATS.md` now has the step-by-step, how Grandpa makes the key
+  file himself, the check, and sample profiles for OpenAI and Anthropic.
+- **Documentation read, 2026-12-17, by web fetch only (nothing sent to a
+  provider).** OpenAI: the API reference page "Create chat completion"
+  (endpoint, bearer key, tools, tool calls, usage; it marks `max_tokens`
+  deprecated in favor of `max_completion_tokens`, which I learned from a
+  summary of the page, not its verbatim text). Anthropic: the Claude API
+  reference "Create a Message" and "Stop reasons and fallback". xAI: its
+  documentation redirected to a site the fetch was not allowed to read, so
+  no xAI sample was written.
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) The
+  check is not counted against any cap and is not written to any task
+  record. (2) The sample profiles carry placeholder model names; Grandpa
+  puts in the model his account uses. (3) I did not change the `openai`
+  protocol's `max_tokens`; the guide names it as the likely cause if
+  OpenAI's check is refused on a reasoning model, for his word.
+- **Not changed.** Everything a hosted task does; the default.
