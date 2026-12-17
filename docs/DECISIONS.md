@@ -2081,3 +2081,52 @@ Same direction as the open seat. Three changes, each with the default path uncha
   steps the room version overrides); what the hold promises (the room browser
   stops with the hold and is confirmed gone, or its lease waits for signed
   review); the gateway; the light room.
+
+## MCP peers and skills on the room (2026-12-17, run plan v7 A9)
+
+- **Ruling built on.** Decision `runtime_solid_room_ruling_20261216`. Grandpa,
+  10:50 AM Eastern on 2026-12-16: "I'd like a version that's just more solid,
+  even if I have to rent a computer and run it on a computer". What was
+  proposed back: "Solid room = a whole separate rented Linux machine is the
+  room; the agent gets a full shell and real tools inside it; the Sanhedrin's
+  side (the cord, the keys, the record) lives on a different machine it cannot
+  touch." His answer, 3:11 PM Eastern: "Just like before, non stop write up a
+  plan first so there's no drift and just keep pushing threw it, I like where
+  your head is". Run plan v7 pins P3 ("Every seat tool that runs a program or
+  touches a file runs on the room: shell, file tools, git, dependency installs,
+  browser, local MCP peers") and item 11: "Local stdio peers start on the room
+  through the channel. In the solid room no peer process runs under the bench
+  account."
+- **Built.** `src/xenteck/solid_mcp.py`: with `--seat-room`, each of the seat's
+  MCP peers starts on the room as the room's account for each call, through one
+  SSH connection (the room helper's `peer` operation, with the browser's frames
+  and relay), and is stopped and confirmed gone when the call ends; the light
+  room's contract code (pin, listing bounds, hold check before the call) runs
+  unchanged over that connection. `src/xenteck/solid_skills.py`: the project's
+  skills are read in the room's workspace with the light room's own skill code;
+  the operator's skills stay on the bench.
+- **Choices of mine, for Grandpa or the attended chat to strike.**
+  1. *The seat may not be able to change the peer.* The light room requires a
+     peer's files to sit outside the workspace because the seat can write the
+     workspace. On the room the seat can write whatever the room's account can,
+     so the room refuses a peer whose command, working folder or argument paths
+     that account could change (the path, a file's folder, any folder on the
+     way, as written or through links; a sticky folder such as `/tmp` counts
+     only when the sticky bit does not protect the entry). The operator puts
+     room peers in a folder owned by root or another account.
+  2. *`--seat-mcp` names paths on the room* when `--seat-room` is set; the bench
+     checks only their shape (it cannot see the room's files), and the working
+     folder defaults to `/` instead of the operator file's folder.
+  3. *One peer process per call*, as in the light room (`LocalPeer` starts one
+     per call too); the room ends it after its time limit plus 30 seconds.
+  4. *Peers get no network from the bench.* The room's own rules apply to them;
+     the task's gateway stays the shell's. A peer that needs a listed host is
+     Missing.
+  5. *Skills are split by where they live*: the project's from the room's
+     workspace, the operator's from the bench. A skill only in the bench's
+     checkout is not the seat's and is not listed.
+- **Not changed.** The light room's MCP peers and skills (the code paths only
+  gained a client hook, a scope filter and a render step, with the same
+  results); approvals (an `ask` tool still waits for the operator in the solid
+  room); what the hold promises (a room peer stops with the hold and is
+  confirmed gone, or its lease waits for signed review); the gateway.

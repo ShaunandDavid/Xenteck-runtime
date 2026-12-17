@@ -2194,3 +2194,34 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   (the singleton socket must fit 107 bytes): keep the room profile short.
 - When A6/A9/A10 land, row 10's room evidence (`SolidBrowser.started`, the
   room's uid for each start) is what makes it PASS; do not drop it.
+
+## MCP peers and skills on the room (2026-12-17, Opus 5.5 hourly run, 04:06Z)
+
+- `SolidMcp` is the light `SeatMcp` with two hooks: `client()` returns a
+  `RoomPeer` (one per call, like `LocalPeer`) and `kept()` lets `RoomError`s
+  (above all `RoomUnconfirmed`, outcome unknown) leave `call()` as they are;
+  every other failure is still the fixed `SeatMcpError`. The contract checks
+  are `mcp_local.approved_call`, shared: change them once for both rooms.
+- `RoomChannel.peer` follows the browser's order: helper + JSON request, then
+  NOTHING until the R frame. `PeerStream` is `BrowserStream` unchanged (only
+  its name and docstring). `room_stdio` is the SDK's stdio transport over that
+  stream (newline-delimited JSON-RPC). `room_session` ALWAYS finishes the
+  stream and calls `stop_confirmed(job)` (except after `RoomRefused`, when
+  nothing ran), even when cancelled.
+- The room refuses a peer whose command, working folder or argument paths the
+  room's account could change (`changeable` in the helper): CI and the solid
+  board put the peer in a fresh `/tmp/xt-...` folder of the bench's account,
+  mode 755 (sticky `/tmp` protects the entry). A10's host guide should tell
+  operators to put room peers under a root-owned folder.
+- A room's `python3` has no MCP SDK, so tests use `tests/room_mcp_peer.py`
+  (standard library only). Its "hang" variant starts a program that leaves its
+  session (`<marker>-called`), which the hold test uses to know the call arrived.
+- Skills: the helper's `files` operation builds the light `SeatSkills` on the
+  room's workspace when the request carries `local_paths`, `local_skills` and
+  `seat_skills`; the bench adds the operator's (`LocalSkills.list(["global"])`)
+  and names collisions. If the light skill code or its listing order changes,
+  both rooms follow by construction; re-run `RealSolidSkills`, which compares
+  the room's listing with the light room's for the same layout.
+- The solid board's header now names the browser, MCP and skills; ROOM_PENDING
+  holds only row 2 (A10). When A10 lands, remove it and regenerate with a test
+  room up (`. DIR/room.env; python tests/seat_acceptance.py --solid --write`).

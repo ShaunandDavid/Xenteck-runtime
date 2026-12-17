@@ -2936,3 +2936,34 @@ OK; the room case is skipped in the full suite. The solid scoreboard's row 10.
 | A Chromium whose profile path is long: its singleton socket path passes 107 bytes and it aborts (found while building; the room's profile is a short private folder in `/tmp`) | Fixed; covered by the real-browser cases |
 | Processes of a browser that left both its group and its session after the room helper itself was killed outright | Not promised (same as a shell job whose supervisor died) |
 | Two real machines; a room whose Chromium needs Chrome's setuid sandbox helper | Unverified (no rented machine; the hosted runner's Google Chrome is the first real check of the second) |
+
+## MCP peers and skills on the room (2026-12-17, Opus 5.5 hourly run, 04:06Z; plan v7 item 11, A9)
+
+`src/xenteck/solid_mcp.py` (`SolidMcp`, `RoomPeer`, `room_session`,
+`room_stdio`), `src/xenteck/solid_skills.py` (`SolidSkills`), the room helper's
+`peer` operation and its `changeable` check, `RoomChannel.peer` and
+`PeerStream` (`src/xenteck/room_channel.py`; the frames and relay are the
+browser's), the room helper's `files` operation serving `skill.list` and
+`skill.load` with the light room's skill modules, `seat_mcp.load(room=True)`,
+`SeatMcp.client`/`kept`, `seat_mcp inspect --seat-room`,
+`LocalSkills.list(scopes)`, `SeatSkills.render`, and `build_runtime` (with
+`--seat-room`, the peers and the skill tools are served from the room and kept).
+`tests/room_mcp_peer.py` is a standard-library MCP peer for the room (a room's
+`python3` has no MCP SDK). `tests/test_solid_mcp.py`, 10 tests; the CI test
+job's room step runs the file against the runner's test room and pins both pass
+lines, "Ran 10 tests" and OK; the two room cases are skipped in the full suite.
+The solid scoreboard's row 11.
+
+| Check | Status |
+| --- | --- |
+| Pass line, against a real sshd and a second ordinary account whose network is closed: the seat's `mcp.notes.lookup` (risk `ask`) waited for the operator's approval with no peer started, then ran on a peer the room started as the room's account; the answer named the room's uid; every process seen on the machine with the peer's marker ran under the room's account, none under the bench's; nothing of the peer was alive on the room afterwards and no lease waited for review; `inspect --seat-room` listed the room peer's pin as a match | Integration-tested (one machine; local as an ordinary user with the room set up as root; hosted CI: not yet run when this was written) |
+| A peer advertising a changed schema was started, listed and never called (`SeatMcpError`, the light room's contract code); a peer copied into the room account's own home was refused by the room before it started (`RoomError`), and no process of it was seen | Integration-tested (one machine) |
+| A hold committed while a call ran on the room (the peer had started a program that left its session) stopped the task (`GovernanceHeld`); afterwards neither the peer nor that program was alive and the room account had no process left | Integration-tested (one machine) |
+| Skills: the project's skills planted in the room's workspace (one plain, one sharing a name with an operator skill, one oversized, one link) were listed by `skill.list` exactly as the light room lists the same layout (statuses, order, the collision named); `skill.load` read the room's project skill and the bench's operator skill; a skill only in the bench's checkout was not listed and could not be loaded, nor could the link or the oversized one | Integration-tested (one machine) |
+| In the solid room every `mcp.<peer>.<tool>` keeps the light tool's name, fields, types, scope, risk and description and `skill.list`/`skill.load` theirs; time limits are the light ones plus 30 s; without `--seat-room` a file naming paths only on the room is refused as before; the room file is checked for shape (absolute, plain characters, no `..`, at most 32 arguments, no NUL) and is still private and outside the workspace | Fixture-tested |
+| The room's own failures (`RoomUnconfirmed`, `RoomRefused`, `RoomError`) leave an MCP call as they are, `RoomUnconfirmed` with outcome unknown; a peer's own failure or timeout is still `SeatMcpError` | Fixture-tested |
+| Every room session has the room stop the peer's job and confirm it (finish, then `stop_confirmed`), when cancelled mid-call, when the room refused to start the peer, and with `RoomUnconfirmed` winning over the cancel when the room cannot confirm; after `RoomRefused` (nothing ran) the SSH client is only killed | Fixture-tested |
+| Scratch mutations, each reverted, each failing the file: the room helper's `changeable` always false; the room's failures turned into `SeatMcpError`; a session without the room's confirmed stop; the helper not killing the peer's processes at the end; the MCP tools not kept in the solid room; the project's skills read from the bench's checkout | Fixture-tested and Integration-tested |
+| The room helper's `peer` operation on this account through `/bin/sh`: the peer's input and output relayed; when the bench closes its side, and when its time runs out (end frame `timed_out`), the peer and a child that left its session are gone and no job folder is left; a peer whose command, an argument path, a `--config=` path or its working folder this account could change, or whose command is a link this account could change, is refused with the room's sentence and never runs; a missing command and a working folder that is not a folder are refused | Fixture-tested |
+| Solid scoreboard row 11: PASS only when the MCP peer answered as the room's account; the light board's row 11 text is unchanged; the solid board is 15 of 16 | Integration-tested (one machine) through the scoreboard |
+| Two real machines; a peer on the room reaching the network through the task's gateway | Unverified / Missing |

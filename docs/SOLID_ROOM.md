@@ -206,8 +206,9 @@ looks at the workspace reads the room's (`Rig.text`, `Rig.plant`). Row 1's wall
 part in the solid room is "the room's own ordinary account, not the bench's,
 with the room's network closed" instead of the container's launch flags; row
 2's languages are the room host guide's (A10), not the light image recipe's.
-Rows whose tools have no room version yet (`ROOM_PENDING`: 2 waits on A10, 11
-on A9) are PARTIAL with that reason, never PASS. Rows 8 and 9 pass since A6
+Rows whose tools have no room version yet (`ROOM_PENDING`: 2 waits on A10)
+are PARTIAL with that reason, never PASS; row 11 left the list with A9 and
+passes only when the MCP peer answered as the room's account. Rows 8 and 9 pass since A6
 landed: each solid row's room workspace is seeded from the bench's checkout
 first (`Rig.enter`), as the operator does, and the operator's wheelhouse is
 offered in both rooms. Row 10 passes in the solid room only when the browser
@@ -407,6 +408,67 @@ room machine, never on the bench (P3, P4).
 Tested by `tests/test_solid_browser.py` (TEST_MATRIX, "The browser on the
 room").
 
+## MCP peers and skills on the room (A9)
+
+`src/xenteck/solid_mcp.py` and `src/xenteck/solid_skills.py`: the seat's local
+MCP peers run on the room machine, never on the bench, and the project's skills
+are read in the room's workspace (P3, P4). Solid scoreboard row 11.
+
+- **The same tools (P9).** Every `mcp.<peer>.<tool>` keeps the light room's
+  name, operator description, fields, scope (`mcp:<peer>`), risk (the operator
+  approves each call unless the file marks the tool `allow`), input-schema pin
+  and result; `skill.list` and `skill.load` keep theirs. The time limits are
+  the light ones plus 30 seconds for the SSH round trips. Subagents and the
+  reviewer never get MCP scopes, as in the light room.
+- **Where a peer runs.** With `--seat-room`, the `--seat-mcp` file (still on
+  the bench, private, outside the workspace) names each peer's command,
+  arguments and working folder (default `/`) as paths on the room; the bench
+  checks only their shape. Each call is one SSH connection running the room
+  helper's `peer` operation as the room's account: the helper starts the peer
+  in a session of its own with the minimal environment the MCP SDK gives a
+  local peer, its error output on `/dev/null`, stays its parent and subreaper,
+  and relays its standard input and output over the connection in the
+  browser's frames. The bench speaks MCP over that relay with the SDK's own
+  client session, and the light room's own contract code
+  (`mcp_local.approved_call`) checks the arguments, bounds the listing, checks
+  the pin and checks the hold again just before the call is sent.
+- **The seat cannot rewrite the peer.** A light-room peer runs on the bench
+  with the operator's trust, so its files must sit outside the workspace the
+  seat can write. A room peer runs as the room's account, the same account as
+  the seat's shell, so the room refuses to start one whose command, working
+  folder or any argument naming an existing path that account could change:
+  the path itself, a file's folder (a sibling module could be planted there),
+  or any folder on the way, as written or through links (a folder such as
+  `/tmp` counts only when its sticky bit does not protect the entry). In
+  practice the peer lives in a folder owned by root or another account.
+  `python -m xenteck.seat_mcp inspect FILE PEER TOOL --seat-room ROOM.json`
+  lists a room peer's tool and pin the same way, calling nothing.
+- **Ending it (P8).** The peer is a job on the room, for one call. When the
+  call ends (answered, refused, failed, timed out, cancelled or held), the
+  bench closes its side, the room kills the peer and every process it started,
+  and the bench has the room confirm with the job's stop that none is left;
+  otherwise the call raises `RoomUnconfirmed` (outcome unknown) and the engine
+  keeps the lease for signed review. The room ends a peer by itself after its
+  time limit plus 30 seconds.
+- **Skills on two machines.** The project's `skills/` folder is in the
+  workspace, which is the room's: `skill.list` and `skill.load` read it there
+  with the light room's own skill code (`local_skills.py`, `seat_skills.py`,
+  standard library only) sent to the room helper's `files` operation, as the
+  file tools are. The operator's private skills (`--seat-skills`) stay on the
+  bench, read there by the same code. The listing is the project's skills
+  first, then the operator's, with the light room's collisions. A skill that
+  is only in the bench's checkout is not the seat's and is not listed.
+- **Network.** A peer gets no network from the bench: the room's own rules
+  apply to it (P7). The task's gateway is for the seat's shell.
+- **Not promised.** Only built-in exception classes cross back from the room
+  for skills (as for the file tools); a room's refusal of a peer reaches the
+  ledger as `RoomError` with no peer text. If the room helper itself is killed
+  outright, the job's stop finds the peer's processes by its group and session,
+  as for the browser.
+
+Tested by `tests/test_solid_mcp.py` (TEST_MATRIX, "MCP peers and skills on
+the room").
+
 ## The rules (P1 to P10)
 
 These are pinned. Reopening any of them needs Grandpa.
@@ -485,11 +547,11 @@ Not promised:
 | Room channel (A2) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Solid shell (A3) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
 | Solid files (A4) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine; a room whose Python is older than 3.11 refuses |
-| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 14 of 16 PASS, rows 2 and 11 PARTIAL with the reason; see SEAT_SCOREBOARD_SOLID.md | the other items; a second machine |
+| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 15 of 16 PASS, row 2 PARTIAL with the reason; see SEAT_SCOREBOARD_SOLID.md | A10; a second machine |
 | Git on the room (A6, part 1) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Dependencies on the room (A6, part 2) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
 | Browser on the room (A8) | Integration-tested (real sshd, a second account with its network closed and real headless Chromium, on one machine; see TEST_MATRIX) | a second machine |
-| MCP peers (A9) | Integration-tested (one machine) | a second machine |
+| MCP peers and skills (A9) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
 | Allow-list gateway (A7) | Integration-tested (real proxy, real refusals in the ledger) | firewall on a real room: Unverified |
 | Room lifecycle and host guide (A10) | Integration-tested commands; host guide Unverified | a rented machine |
 | Two-machine drill | Unverified | Grandpa's rental |

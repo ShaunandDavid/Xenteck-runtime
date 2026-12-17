@@ -3585,3 +3585,28 @@ no Docker inside the distro so Docker cases skip):
   supervisor died).
 - Missing: MCP peers on the room (A9), the room host guide and lifecycle
   (A10); the room's Chromium is installed by the host guide (A10).
+
+## Solid room: MCP peers and skills on the room (2026-12-17, Opus 5.5 hourly run, 04:06Z; plan v7 item 11, A9)
+
+- Implemented: `src/xenteck/solid_mcp.py` (`SolidMcp`, `RoomPeer`,
+  `room_session`, `room_stdio`, `lifetime`, `ROOM_SECONDS`); the room helper's
+  `peer` operation and `changeable` check, `RoomChannel.peer` and `PeerStream`
+  in `src/xenteck/room_channel.py` (one SSH connection per peer call, the
+  browser's frames and relay); `src/xenteck/solid_skills.py` (`SolidSkills`:
+  project skills read in the room's workspace by the light room's own skill
+  code through the helper's `files` operation, operator skills on the bench);
+  `seat_mcp.load(room=True)`, `SeatMcp.client`/`kept`, `seat_mcp inspect
+  --seat-room`; `LocalSkills.list(scopes)` and `SeatSkills.render` (same
+  results); with `--seat-room`, `build_runtime` serves the MCP tools and the
+  skill tools from the room and keeps them. `tests/room_mcp_peer.py`: a
+  standard-library MCP peer for rooms. Solid scoreboard row 11 leaves
+  `ROOM_PENDING` and passes only when the peer answered as the room's account:
+  15 of 16 (row 2 waits on A10).
+- Fixture-tested and Integration-tested (one machine, a second account behind
+  a real sshd, network closed) as labelled in `docs/TEST_MATRIX.md` ("MCP peers
+  and skills on the room"). Local as an ordinary user against a local test
+  room. Hosted CI: not yet run when this was written.
+- Unverified: two real machines.
+- Missing: a room peer reaching a listed host through the task's gateway; the
+  room host guide and lifecycle (A10), which must say where room peers live (a
+  folder the room's account cannot change).
