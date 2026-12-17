@@ -3522,3 +3522,21 @@ no Docker inside the distro so Docker cases skip):
 - Missing: listed ports other than 443; the gateway for anything but the solid
   room's shell jobs (browser A8, MCP peers A9 will need it when they move to
   the room).
+
+## Solid room: Git on the room (2026-12-17, Opus 5.5 hourly run, 02:06Z; plan v7 item 8, A6 part 1)
+
+- Implemented: `src/xenteck/solid_git.py` (SolidGit, `seed()`, `TOOLS`,
+  `WRITES`, `SERVED`, `bundle()`, `raised()`); `SeatGit.seed`/`export` (run on
+  the room) and `SeatGit.pull_request_bundle` (bench) in
+  `src/xenteck/seat_git.py`, with the light pull request's forge steps shared
+  and its behaviour unchanged; the room helper's `files` operation builds the
+  light Git tools with the room's `/usr/bin/git`; `build_runtime` serves the
+  Git tools from the room in the solid branch.
+- Fixture-tested and Integration-tested (one machine, a second account behind
+  a real sshd) as labelled in `docs/TEST_MATRIX.md` ("Solid room: Git on the
+  room"). Local as an ordinary user against a local test room. Hosted CI: not
+  yet run when this was written.
+- Solid scoreboard: row 9 PASS, 12 of 16.
+- Missing: `deps.install` on the room (A6 part 2, solid row 8); the operator
+  command for seeding (A10's `room seed`; today `solid_git.seed` from Python).
+- Unverified: two real machines; a room without `/usr/bin/git`.

@@ -2842,3 +2842,29 @@ the room case is skipped in the full suite.
 | The one-machine test room's loopback is open to the room account, so on it a room program could reach a server on the bench's loopback without the gateway | Known limit of the test room (P4/P10): a real room is another machine whose firewall allows only the bench's gateway address |
 | On a real room machine, nothing gets around the gateway (the firewall in `docs/SEAT_HOST.md`, "The solid room's network") | Unverified (waits on a rented machine) |
 | What a program sends to a listed host | Not inspected (CONNECT carries TLS end to end); listing a host lets the room's programs send it anything |
+
+
+## Solid room: Git on the room (2026-12-17, Opus 5.5 hourly run, 02:06Z; plan v7 A6 part 1)
+
+`src/xenteck/solid_git.py`; `seat_git.SeatGit.seed`, `export` and
+`pull_request_bundle` in `src/xenteck/seat_git.py` (the light pull request
+unchanged, its forge steps shared); the room helper's `files` operation with
+`"git"` and `RoomChannel.files(git=, reply_bytes=)` in
+`src/xenteck/room_channel.py`; the solid branch of `build_runtime`.
+`tests/test_solid_git.py` (11 tests, one opt-in against a test room), run in the
+CI test job's room step, which pins its pass line, "Ran 11 tests" and OK.
+
+| Check | Status |
+| --- | --- |
+| With `--seat-room` and trusted Git, the six light Git tools (`git.tracked`, `git.history`, `git.inspect`, `git.worktree`, `git.commit`, `forge.pull_request`, and no other) are served from the room with the same description, fields, types, optional fields, scope and risk, time limit plus 30 s; none refuses with `NoSolidRoomVersionYet` any more | Fixture-tested (built through `build_runtime`; `test_solid_shell` updated) |
+| The code sent is the bench's own file modules plus `local_paths.py`, `repository.py` and `seat_git.py`, byte for byte, standard library only (the operator command line in `repository.main` excepted); the request stays under an eighth of the channel's limit | Fixture-tested |
+| A room that cannot be reached: every Git tool fails with `RoomUnavailable` (not outcome-unknown), the bench's workspace and forge unchanged | Fixture-tested (SSH to a closed loopback port) |
+| `git.worktree` / `git.commit` whose answer never came raise `RoomUnconfirmed` (outcome unknown); `git.history` and the pull request's export do not; a refused room is a known outcome; every call names the room's own Git | Fixture-tested (stand-in channel methods) |
+| The hold is checked before any Git call or export is sent (nothing sent while held); `RepositoryError` and built-in classes come back by class, `GovernanceHeld` and `TaskCancelled` named by a room become `RoomError`; a pull request's title is checked on the bench before the room is asked | Fixture-tested |
+| The forge's intake: the seat branch the room named lands with its base, one request recorded, the received bundle removed; refused with the forge's refs and requests unchanged: another commit than named, an extra ref, no base, a base name with `..`, a base the bundle does not hold, bytes that are not a bundle, not base64, too large, another field, a commit with a corrupt committer line (`fsck --strict` in staging, then `fetch.fsckObjects`), a rewrite of the forge's history (never forced; atomic) | Fixture-tested (real Git on this machine) |
+| The room helper's `files` operation with Git, started directly on this account with a private HOME: seeding from a one-branch bundle makes a checkout and removes the bundle; history, tracked paths, worktree, commit and export run with the light code; the export holds exactly the seat branch and its base; the seeded checkout's HEAD is unchanged; nothing seeded refuses; a second seed into a non-empty workspace refuses; a configuration outside the allowlist refuses (`RepositoryError`); a bad worktree name refuses; a request with Git but without the Git modules, a relative Git path, a missing Git and an unknown tool are refused before any tool runs | Fixture-tested (real helper process, no SSH) |
+| Pass line, against a real sshd and a second ordinary account (network closed): the room's workspace seeded from the bench's checkout; the seat (real engine, scripted model, open seat, hold enrolled) read history (the bench's commit), made `.worktrees/probe` on `seat/probe` with base `main`, wrote and committed a file, opened pull request 1 on the bench's forge; `stat` through the solid shell shows the room account owns `.git` and the clone, and the commit's author is the seat's fixed identity; the forge's `seat/probe` holds the file; the bench's and the room's checkouts are unchanged and nothing was written in the bench's workspace | Integration-tested (one machine; local as an ordinary user; hosted CI: not yet run when this was written) |
+| Solid scoreboard row 9 (Git, GitHub and isolated worktrees) PASS in the solid room: 12 of 16 | Integration-tested (one machine, local; hosted CI: not yet run when this was written) |
+| Scratch mutations, each reverted, each failing a test: forced forge fetch (history rewrite landed); no fsck anywhere (corrupt commit landed); the heads check accepting extra refs (pull 2 recorded); the bench's handlers kept (the room bypassed); the hold not checked before send; seeding a non-empty workspace | Fixture-tested and Integration-tested |
+| Dependencies on the room (`deps.install`, solid row 8) | Missing (plan v7 A6 part 2) |
+| Two real machines; a room without `/usr/bin/git` | Unverified (the helper refuses with a sentence naming the path; not run against such a room) |

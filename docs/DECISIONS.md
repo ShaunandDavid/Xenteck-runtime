@@ -1890,6 +1890,29 @@ Same direction as the open seat. Three changes, each with the default path uncha
   with the seat built for the solid room, against a test room. Rows whose tools
   have no room version yet are PARTIAL with the reason (P5, P10), never PASS;
   nothing about the light board, the hold or the rooms changes.
+- **Built on it: Git on the room (run plan v7 A6, part 1; 2026-12-17).** Same
+  ruling, same words: Grandpa asked for "a version that's just more solid" and
+  answered "just keep pushing threw it"; the run plan (v7, item 8) asks that
+  "the seat's worktree, commit and pull-request tools ... run on the room" and
+  that "seeding the room workspace from the bench and fetching results back go
+  as data (bundle or archive), never executed on the bench". In the solid room
+  the seat's Git tools run the room's own Git on the room's workspace (P3) with
+  the light room's names, fields, scopes and risks (P9) and the light room's
+  own Git code sent with each call, as the file tools do. Choices that are
+  mine, for Grandpa or the attended chat to strike: (1) the forge stays on the
+  bench, because it stands in for GitHub, whose keys would live there; the
+  seat branch comes back as a Git bundle that the bench accepts only with
+  exactly the seat branch and its base, opens into a private staging
+  repository, checks with `git fsck --strict`, and fetches into the forge with
+  object checks, without forcing and atomically (the light room's push is not
+  atomic; this is stricter). (2) Seeding is an operator step,
+  `solid_git.seed`, which sends the operator's current branch as one bundle to
+  an empty room workspace; its command line is A10's `room seed`. (3) The
+  room's Git is the fixed path `/usr/bin/git`, as the room's Python is
+  `/usr/bin/python3`. (4) A seed or an exported seat branch is at most 8 MiB as
+  a bundle. The hold's promise is unchanged: the hold is checked before each
+  call is sent and before the forge is changed, and a worktree or commit whose
+  answer never came is outcome unknown, so its lease waits for signed review.
 
 ## The acceptance check: what a finished task's record may claim (2026-12-16, plan v7 B2)
 

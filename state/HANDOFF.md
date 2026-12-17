@@ -2119,3 +2119,29 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `SolidShell.brief_room` now also says the file tools work in the room's
   workspace folder (the 00:06Z run's A4 follow-up note) and, with a gateway,
   names it and up to six listed hosts.
+
+## Git on the room (2026-12-17, Opus 5.5 hourly run, 02:06Z)
+
+- Same trick as the solid files: `solid_git.bundle()` sends the file modules
+  plus `local_paths`, `repository`, `seat_git`; the helper's `files` operation,
+  given `"git"`, builds `Repository` and `SeatGit` on the room's workspace with
+  that Git and runs the named tool (or `git.seed` / `git.export`, the room-only
+  steps). If `repository.py` or `seat_git.py` gains a module-level relative
+  import, add that module to `solid_git.MODULES` (a test checks; imports inside
+  `repository.main` are the operator's and exempt).
+- The forge stays on the bench. `forge.pull_request` in the solid room =
+  `git.export` on the room (bundle, base64, reply bound `EXPORT_REPLY_BYTES`)
+  then `SeatGit.pull_request_bundle` on the bench: exact refs check, staging
+  repo + `fsck --strict` (Git 2.43 does not fsck bundle fetches), then an
+  atomic, unforced fetch with `fetch.fsckObjects` into `forge/repo.git`.
+- Seeding: `await solid_git.seed(channel, workspace, git)` needs an EMPTY room
+  workspace (nothing but the bundle it puts there). A10's `room seed` should
+  call it; `room reset` must empty the workspace first.
+  `seat_acceptance.Rig.enter()` seeds every solid row (git=True), so solid rows
+  see README.md and `.git` as the light rows do.
+- `Rig.checkout()` is now async and, in the solid room, returns (bench, room)
+  views; `Rig.show(folder, revision)` reads a clone in the room the seat works
+  in; `Rig.sh(command)` runs a command on the room as the test.
+- A6 part 2 (deps.install on the room): remove row 8 from `ROOM_PENDING`,
+  regenerate the solid board; use the gateway's proxy (A7) for any index
+  access, never a second gateway.

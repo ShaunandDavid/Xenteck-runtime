@@ -206,7 +206,9 @@ part in the solid room is "the room's own ordinary account, not the bench's,
 with the room's network closed" instead of the container's launch flags; row
 2's languages are the room host guide's (A10), not the light image recipe's.
 Rows whose tools have no room version yet (`ROOM_PENDING`: 2 waits on A10, 8
-and 9 on A6, 10 on A8, 11 on A9) are PARTIAL with that reason, never PASS. The
+on A6's dependency half, 10 on A8, 11 on A9) are PARTIAL with that reason, never
+PASS. Row 9 passes since A6's Git half landed: each solid row's room workspace is
+seeded from the bench's checkout first (`Rig.enter`), as the operator does. The
 light scoreboard is unchanged.
 
 ## The allow-list gateway (A7)
@@ -260,6 +262,58 @@ it on, and then only to the hosts listed.
   directly; a real room is another machine.
 
 Tested by `tests/test_gateway.py` (TEST_MATRIX, "The allow-list gateway").
+
+## The solid Git tools (A6, part 1)
+
+- **The same tools, the same rules, by construction (P9).** In the solid room
+  `git.tracked`, `git.history`, `git.inspect`, `git.worktree`, `git.commit` and
+  `forge.pull_request` keep the light room's names, descriptions, fields,
+  scopes and risks (`src/xenteck/solid_git.py`). Git runs on the room, as the
+  room's account, with the room's own Git at `/usr/bin/git`, in the room's
+  workspace (P3). As with the files, each call sends the light room's own code
+  (the file modules plus `repository.py`, `seat_git.py` and `local_paths.py`,
+  standard library only) to the room helper's `files` operation, which builds
+  the light room's `Repository` and `SeatGit` there. So the room keeps the light
+  room's Git rules: Git metadata must be ordinary local files, the checkout's
+  configuration must pass the read tools' allowlist (a clone whose hooks,
+  filters or external `.git` were tampered with is refused), and Git runs with
+  no system or global configuration, hooks off, no credential helper and no
+  transport but local files.
+- **Seeding goes as data.** The room's workspace starts empty. `solid_git.seed`
+  (an operator step, not a seat tool; its command is A10's `room seed`) checks
+  the operator's checkout with the light room's rules, has the bench's trusted
+  Git write the current branch as one Git bundle (at most 8 MiB, the channel's
+  file limit), puts it in the room's empty workspace, and the room's own Git
+  checks it out there and removes the bundle. Only the operator's trusted Git
+  runs on the bench, on the operator's own checkout.
+- **The forge stays on the bench; the seat branch comes back as data.** The
+  forge stands in for GitHub, whose keys would live on the bench, so it stays
+  there. `forge.pull_request` asks the room for the seat branch and its base as
+  one Git bundle (`git.export`, read only on the room, at most 8 MiB). The bench
+  accepts it only if it holds exactly those two refs, with the seat branch at
+  the commit the room named; opens it into a private staging repository inside
+  the forge folder; checks every object there with `git fsck --strict` (Git
+  before 2.46 does not check objects fetched from a bundle); then fetches the
+  two refs into the forge with `fetch.fsckObjects`, without forcing and
+  atomically (both refs move or neither does), and records the request as the
+  light room does. Nothing in a bundle runs.
+- **Never on the bench, no fallback (P4, P5).** When the room is not
+  configured, not reachable or refused, a Git tool fails and nothing changes on
+  the bench; a room without `/usr/bin/git` says so and runs nothing.
+- **The hold (P8).** The hold is checked just before each call is sent, and
+  again before a pull request changes the forge. `git.worktree` and
+  `git.commit` change the room: a call sent whose answer never came raises
+  `RoomUnconfirmed` (outcome unknown), so the engine keeps its lease for signed
+  review. A room's refusal comes back as the light room's class (the built-in
+  ones and `RepositoryError`); any other class becomes `RoomError`.
+- **Time.** The light time limits plus 30 seconds; seeding and the export get
+  180 seconds.
+- **Tests.** `tests/test_solid_git.py`: the wiring without a room, the forge's
+  intake of hostile bundles (another commit, an extra or missing ref, a bad base
+  name, bytes that are not a bundle, a corrupt object, a rewrite of the forge's
+  history: each refused, the forge unchanged), the helper's Git on this account,
+  and the seat against the test room, which prints this item's pass line.
+- **Not yet (A6, part 2).** `deps.install` on the room: solid row 8 stays PARTIAL.
 
 ## The rules (P1 to P10)
 
@@ -339,8 +393,9 @@ Not promised:
 | Room channel (A2) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Solid shell (A3) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
 | Solid files (A4) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine; a room whose Python is older than 3.11 refuses |
-| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 11 of 16 PASS, rows 2, 8, 9, 10 and 11 PARTIAL with the reason; see SEAT_SCOREBOARD_SOLID.md | the other items; a second machine |
-| Git and dependencies on the room (A6), browser (A8), MCP peers (A9) | Integration-tested (one machine) | a second machine |
+| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 12 of 16 PASS, rows 2, 8, 10 and 11 PARTIAL with the reason; see SEAT_SCOREBOARD_SOLID.md | the other items; a second machine |
+| Git on the room (A6, part 1) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
+| Dependencies on the room (A6, part 2), browser (A8), MCP peers (A9) | Integration-tested (one machine) | a second machine |
 | Allow-list gateway (A7) | Integration-tested (real proxy, real refusals in the ledger) | firewall on a real room: Unverified |
 | Room lifecycle and host guide (A10) | Integration-tested commands; host guide Unverified | a rented machine |
 | Two-machine drill | Unverified | Grandpa's rental |
