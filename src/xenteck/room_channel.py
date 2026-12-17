@@ -61,6 +61,7 @@ INPUT_BYTES = 65_536
 FILES_BYTES = 1_048_576  # one compressed file-tool request (the file modules plus the tool's arguments)
 FILES_PLAIN_BYTES = 4_194_304  # the same request, uncompressed
 FILES_REPLY_BYTES = 1_048_576
+FILES_REPLY_MAX = 12_582_912  # the largest bound a caller may ask for (a seat branch's bundle, base64)
 ROOM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 MAX_WAIT = 30
 CALL_SECONDS = 60
@@ -500,16 +501,25 @@ class RoomChannel:
             raise RoomUnavailable("the room's file reply does not add up")
         return data
 
-    async def files(self, tool, args, modules, readonly=(), *, seconds=CALL_SECONDS):
+    async def files(self, tool, args, modules, readonly=(), *, seconds=CALL_SECONDS, git=None,
+                    reply_bytes=FILES_REPLY_BYTES):
         """Run one of the seat's file tools in the room's workspace with the bench's own file code
         (modules: name -> source of standard-library-only modules, among them "workspace").
+
+        git: the room's own Git (an absolute path on the room); the modules then also carry the light
+        room's Git tools (repository, seat_git), which the helper builds on the same workspace
+        (solid_git.py, run plan v7 A6). reply_bytes bounds what the bench reads back.
 
         Returns the room helper's reply: {"result": ...} when the tool answered, or {"raised":
         class name, "message": ...} when it refused or failed. Either is the room's word, data only."""
         if not isinstance(tool, str) or not isinstance(args, dict) or not isinstance(modules, dict):
             raise ValueError("invalid file tool request")
-        body = json.dumps({"modules": modules, "tool": tool, "args": args, "readonly": sorted(readonly)},
-                          separators=(",", ":")).encode("utf-8")
+        if git is not None and not (isinstance(git, str) and _FILE.fullmatch(git) and "/../" not in git + "/"):
+            raise ValueError("the room's Git is an absolute path")
+        if type(reply_bytes) is not int or not 1 <= reply_bytes <= FILES_REPLY_MAX:
+            raise ValueError("invalid reply bound")
+        body = json.dumps({"modules": modules, "tool": tool, "args": args, "readonly": sorted(readonly)}
+                          | ({"git": git} if git is not None else {}), separators=(",", ":")).encode("utf-8")
         if len(body) > FILES_PLAIN_BYTES:
             raise ValueError("the file request is too large")
         payload = zlib.compress(body, 6)
@@ -517,7 +527,7 @@ class RoomChannel:
             raise ValueError("the file request is too large")
         await self.check()
         reply = await self._call("files", self.settings.workspace, len(payload), payload=payload,
-                                 reply_bytes=FILES_REPLY_BYTES, seconds=seconds)
+                                 reply_bytes=reply_bytes, seconds=seconds)
         if "result" in reply or (isinstance(reply.get("raised"), str) and isinstance(reply.get("message"), str)):
             return reply
         raise RoomUnavailable("the room did not answer as the room helper does")
@@ -1225,7 +1235,12 @@ def op_files(workspace, size):
     and the tool's own handler runs: the same path rules, limits and results as in the light
     room. Nothing is written to the room but what the tool itself writes. A tool that raises
     answers with the exception's class name and message (exit 0); this helper's own refusals
-    (fail, exit 3) all come before the tool runs."""
+    (fail, exit 3) all come before the tool runs.
+
+    With "git" (the room's own Git, an absolute path) and the light room's Git modules
+    (repository, seat_git) in the request, the light room's Git tools are built on the same
+    workspace with that Git, plus the solid room's own two steps, git.seed and git.export
+    (seat_git.py). A room without that Git says so and runs nothing."""
     import asyncio, importlib, importlib.abc, importlib.util, zlib
     size = number(size, 1, FILES)
     raw = read_exact(size)
@@ -1236,14 +1251,19 @@ def op_files(workspace, size):
             fail("the file request is too large")
         request = json.loads(body)
         modules, tool, args, readonly = request["modules"], request["tool"], request["args"], request["readonly"]
-    except (ValueError, KeyError, TypeError, zlib.error):
+        git = request.get("git")
+    except (ValueError, KeyError, TypeError, AttributeError, zlib.error):
         fail("invalid room request")
     if (not isinstance(modules, dict) or not all(isinstance(k, str) and re.fullmatch(r"[a-z_]{1,40}", k)
                                                   and isinstance(v, str) for k, v in modules.items())
             or not isinstance(tool, str) or not isinstance(args, dict)
             or not all(isinstance(k, str) for k in args) or not isinstance(readonly, list)
-            or not all(isinstance(p, str) for p in readonly) or "workspace" not in modules):
+            or not all(isinstance(p, str) for p in readonly) or "workspace" not in modules
+            or (git is not None and (not isinstance(git, str) or not re.fullmatch(r"/[A-Za-z0-9_.@+-]+(?:/[A-Za-z0-9_.@+-]+)*", git)
+                                     or "/../" in git + "/" or not {"repository", "seat_git"} <= set(modules)))):
         fail("invalid room request")
+    if git is not None and not (os.path.isfile(git) and os.access(git, os.X_OK)):
+        fail("the room has no Git at %s" % git)
     os.close(open_dir(workspace, True))
     root = os.path.join(home(), workspace)
     package = "xenteck_room_files"
@@ -1271,11 +1291,23 @@ def op_files(workspace, size):
         fail("the room's python3 %s cannot load the seat's file tools (%s); the solid room needs 3.11 or newer"
              % (sys.version.split()[0], type(exc).__name__))
     space = tools.Workspace(root, readonly_prefixes=tuple(readonly))
-    specs = {spec.name: spec for spec in space.specs() + ([finder.spec(space)] if finder else [])}
+    specs = {spec.name: spec.handler for spec in space.specs() + ([finder.spec(space)] if finder else [])}
+    if git is not None:
+        specs.update(dict.fromkeys(("git.tracked", "git.history", "git.inspect", "git.worktree", "git.commit",
+                                    "git.seed", "git.export")))
     if tool not in specs:
         fail("no such file tool")
+
+    async def run():
+        handler = specs[tool]
+        if handler is None:  # a Git tool: the light room's own, built on this workspace with the room's Git
+            repository = importlib.import_module(package + ".repository").Repository(space, git)
+            seat = importlib.import_module(package + ".seat_git").SeatGit(space, git)
+            handler = ({spec.name: spec.handler for spec in repository.specs() + seat.specs()}
+                       | {"git.seed": seat.seed, "git.export": seat.export})[tool]
+        return await handler(**args)
     try:
-        text = json.dumps({"result": asyncio.run(specs[tool].handler(**args))}, separators=(",", ":"))
+        text = json.dumps({"result": asyncio.run(run())}, separators=(",", ":"))
     except Exception as exc:
         text = json.dumps({"raised": type(exc).__name__, "message": str(exc)[:500]}, separators=(",", ":"))
     sys.stdout.write(text + "\n")

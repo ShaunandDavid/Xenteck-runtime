@@ -221,13 +221,15 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.append(finder.spec())
     if browser is not None:
         specs.append(browser.spec())
+    seat_git = None
     if git_executable:
         if workspace is None:
             raise ValueError("Git read access requires an explicit workspace")
         from .repository import Repository
         from .seat_git import SeatGit
+        seat_git = SeatGit(workspace, git_executable, forge=seat_forge)
         specs.extend(Repository(workspace, git_executable).specs())
-        specs.extend(SeatGit(workspace, git_executable, forge=seat_forge).specs())
+        specs.extend(seat_git.specs())
     elif seat_forge is not None:
         raise ValueError("a seat forge needs trusted Git and a workspace")
     if seat_room is not None:
@@ -235,7 +237,12 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         from .solid_shell import refuse_outside_room
         # The file tools act on the room's workspace with the light room's own code (A4).
         specs = SolidFiles(shell.channel, workspace.readonly_prefixes).serve(specs)
-        keep = {spec.name for spec in (shell.spec(), *shell.job_specs())} | ROOM_FILE_TOOLS | {
+        room_git = frozenset()
+        if seat_git is not None:
+            # Git runs on the room with the light room's own Git code; the forge stays here (A6).
+            from .solid_git import SERVED as room_git, SolidGit
+            specs = SolidGit(shell.channel, seat_git, workspace.readonly_prefixes).serve(specs)
+        keep = {spec.name for spec in (shell.spec(), *shell.job_specs())} | ROOM_FILE_TOOLS | room_git | {
             spec.name for spec in specs if spec.scope in SOLID_ROOM_BENCH_SCOPES}
         specs = refuse_outside_room(specs, keep)
     if model_context is not None:

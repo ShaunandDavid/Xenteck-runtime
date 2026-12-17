@@ -31,6 +31,7 @@ from xenteck import room_channel as room
 from xenteck.shell_tool import INPUT, NAME, OUTPUT, START, STOP, ShellTool
 from xenteck.solid_shell import CLOSED_SCOPE, SCOPE, NoSolidRoomVersionYet, SolidShell, refuse_outside_room
 from xenteck.solid_files import TOOLS as ROOM_FILE_TOOLS
+from xenteck.solid_git import SERVED as ROOM_GIT_TOOLS
 from xenteck.workspace import Workspace
 
 PASS = ("Solid shell: the seat ran, started, fed, read and stopped programs on the room; nothing ran under the "
@@ -100,10 +101,12 @@ class SolidShellWiring(unittest.TestCase):
         refused = [spec for name, spec in engine.broker.specs.items()
                    if spec.description.startswith("Not available in the solid room yet")]
         names = {spec.name for spec in refused}
-        self.assertTrue({"git.history", "git.commit", "skill.load"} <= names, names)
+        self.assertTrue({"skill.load"} <= names, names)
         self.assertEqual(names & ROOM_FILE_TOOLS, set(), "the file tools have room versions (A4)")
+        self.assertEqual(names & ROOM_GIT_TOOLS, set(), "the Git tools have room versions (A6)")
+        self.assertTrue({"git.history", "git.commit"} <= set(engine.broker.specs))
         for spec in engine.broker.specs.values():
-            if spec.name in SHELL or spec.name in ROOM_FILE_TOOLS:
+            if spec.name in SHELL or spec.name in ROOM_FILE_TOOLS or spec.name in ROOM_GIT_TOOLS:
                 self.assertNotIn(spec, refused)
             elif spec.scope in SOLID_ROOM_BENCH_SCOPES or spec.scope.startswith("seat:agents") or \
                     spec.scope == "seat:messages":

@@ -15,14 +15,26 @@ Host Git runs with no system or global configuration, hooks off, no credential h
 every transport refused except local files for the clone and the forge push. Before each
 command the repository's own configuration must pass the read tools' allowlist, so a
 clone the seat's shell tampered with (filters, hooks, an external .git) is refused.
+
+The solid room (docs/SOLID_ROOM.md, run plan v7 A6) runs this same module on the room machine
+(solid_git.py sends it there): the worktree and commit tools act on the room's workspace with
+the room's own Git. Three methods exist for it alone: seed() and export() run on the room, and
+pull_request_bundle() runs on the bench, where the forge stays. Code and data cross between the
+two only as data: the operator's branch goes to the room as a Git bundle, and the seat branch
+comes back as one, which the bench's trusted Git checks object by object and fetches into the
+forge without forcing. Nothing in a bundle runs.
 """
 import asyncio
+import base64
+import binascii
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import re
 import stat
+
+import tempfile
 
 from .policy import ToolSpec
 from .repository import _GIT_ENV, Repository, RepositoryError
@@ -37,7 +49,12 @@ MAX_MESSAGE = 2_000
 MAX_TITLE = 200
 MAX_BODY = 8_000
 MAX_PULLS = 1_000
+# Solid room: the seed bundle's fixed name in the room's empty workspace, and the largest seat
+# branch (with its base) that travels back to the bench's forge as one bundle.
+SEED = ".xenteck-seed.bundle"
+MAX_BUNDLE = 8_388_608
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}", re.ASCII)
+_BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,99}){0,7}", re.ASCII)
 _OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}", re.ASCII)
 _IDENTITY = ("-c", "user.name=XenTeck seat", "-c", "user.email=seat@xenteck.invalid")
 _EXCLUDE = f"/{FOLDER}/"
@@ -73,7 +90,7 @@ class SeatGit:
                 raise ValueError("the seat forge folder must be private and owned by the operator")
             self.forge = forge
 
-    async def _run(self, args, *, cwd="/", files=False, seconds=60):
+    async def _run(self, args, *, cwd="/", files=False, seconds=60, limit=65_536):
         """Trusted Git with a fixed environment; returns stdout. Raises with a fixed message."""
         env = dict(_GIT_ENV)
         transport = ["-c", "protocol.allow=never"]
@@ -99,7 +116,7 @@ class SeatGit:
                 await proc.communicate()
         if proc.returncode:
             raise RepositoryError("Git refused or failed")
-        return out[:65_536]
+        return out[:limit]
 
     def _clone_path(self, name):
         folder = self.root / FOLDER
@@ -118,9 +135,9 @@ class SeatGit:
             raise ValueError(f"the worktree is no longer on its branch seat/{name}")
         return path
 
-    async def _git(self, path, *args, files=False, seconds=60):
+    async def _git(self, path, *args, files=False, seconds=60, limit=65_536):
         return await self._run(["--git-dir", str(path / ".git"), "--work-tree", str(path), *args],
-                               cwd=str(path), files=files, seconds=seconds)
+                               cwd=str(path), files=files, seconds=seconds, limit=limit)
 
     def _exclude(self):
         info = self.repository.gitdir / "info"
@@ -203,38 +220,151 @@ class SeatGit:
         if proc.returncode:
             raise RepositoryError("Git refused or failed")
 
-    async def pull_request(self, name, title, body=""):
+    def _pull_fields(self, title, body):
         if self.forge is None:
             raise ValueError("no local forge is configured")
         if not isinstance(title, str) or not title.strip() or "\0" in title or len(title) > MAX_TITLE:
             raise ValueError(f"give a title of 1 to {MAX_TITLE} characters")
         if not isinstance(body, str) or "\0" in body or len(body) > MAX_BODY:
             raise ValueError(f"give a body of at most {MAX_BODY} characters")
-        path = await self._clone(name)
-        base = await self._base(path)
-        if base is None:
-            raise ValueError("the worktree's base branch is not known")
-        oid = (await self._git(path, "rev-parse", "--verify", f"refs/heads/seat/{name}")).strip()
+
+    async def _forge_dirs(self):
         bare = self.forge / "repo.git"
         if not _real_dir(bare):
             await self._run(["init", "--quiet", "--bare", "--", str(bare)])
         pulls = self.forge / "pulls"
         if not _real_dir(pulls):
             pulls.mkdir(mode=0o700)
-        await self._git(path, "push", "--quiet", "--no-verify", "--", str(bare),
-                        f"refs/remotes/origin/{base}:refs/heads/{base}", f"refs/heads/seat/{name}:refs/heads/seat/{name}",
-                        files=True, seconds=120)
+        return bare, pulls
+
+    def _record(self, pulls, name, base, oid, title, body):
         numbers = [int(item.stem) for item in pulls.iterdir() if item.suffix == ".json" and item.stem.isdigit()]
         if len(numbers) >= MAX_PULLS:
             raise ValueError("the local forge already holds its limit of pull requests")
         number = max(numbers, default=0) + 1
-        record = {"number": number, "head": f"seat/{name}", "base": base, "commit": oid.decode(),
+        record = {"number": number, "head": f"seat/{name}", "base": base, "commit": oid,
                   "title": title, "body": body, "opened": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         fd = os.open(pulls / f"{number}.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(record, stream, ensure_ascii=False, indent=2)
-        return {"number": number, "head": f"seat/{name}", "base": base, "commit": oid.decode(),
+        return {"number": number, "head": f"seat/{name}", "base": base, "commit": oid,
                 "where": "the operator's local forge (not GitHub)"}
+
+    async def pull_request(self, name, title, body=""):
+        self._pull_fields(title, body)
+        path = await self._clone(name)
+        base = await self._base(path)
+        if base is None:
+            raise ValueError("the worktree's base branch is not known")
+        oid = (await self._git(path, "rev-parse", "--verify", f"refs/heads/seat/{name}")).strip()
+        bare, pulls = await self._forge_dirs()
+        await self._git(path, "push", "--quiet", "--no-verify", "--", str(bare),
+                        f"refs/remotes/origin/{base}:refs/heads/{base}", f"refs/heads/seat/{name}:refs/heads/seat/{name}",
+                        files=True, seconds=120)
+        return self._record(pulls, name, base, oid.decode(), title, body)
+
+    # --- The solid room (run plan v7 A6). seed() and export() run on the room; ---------------
+    # --- pull_request_bundle() runs on the bench. ---------------------------------------------
+
+    async def seed(self, bundle):
+        """On the room: make this empty workspace a checkout of the one branch in the Git bundle the
+        bench put at SEED (solid_git.seed). The workspace must hold nothing else. The bundle is
+        removed before the checkout, and the result must pass the light room's checkout rules."""
+        if bundle != SEED:
+            raise ValueError("the seed bundle has a fixed name")
+        if sorted(os.listdir(self.root)) != [SEED]:
+            raise ValueError("the room's workspace must hold nothing but the seed bundle; reset it first")
+        source = self.root / SEED
+        meta = source.lstat()
+        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+            raise RepositoryError("the seed bundle is not an ordinary file")
+        heads = [line.split(b" ") for line in (await self._run(["bundle", "list-heads", "--", str(source)])).splitlines()
+                 if line]
+        if (len(heads) != 1 or len(heads[0]) != 2 or not _OID.fullmatch(heads[0][0])
+                or not heads[0][1].startswith(b"refs/heads/")
+                or not _BRANCH.fullmatch(heads[0][1][len(b"refs/heads/"):].decode("ascii", "replace"))):
+            raise ValueError("the seed bundle must hold exactly one branch")
+        ref = heads[0][1].decode("ascii")
+        try:
+            await self._run(["init", "--quiet", "--template=", "--", str(self.root)])
+            await self._git(self.root, "fetch", "--quiet", "--no-tags", "--update-head-ok", "--", str(source),
+                            f"{ref}:{ref}", files=True, seconds=120)
+        finally:
+            source.unlink()
+        await self._git(self.root, "symbolic-ref", "HEAD", ref)
+        await self._git(self.root, "reset", "--quiet", "--hard", seconds=120)
+        await self.repository._verify_checkout()
+        oid = (await self._git(self.root, "rev-parse", "--verify", "HEAD")).strip()
+        if oid != heads[0][0]:
+            raise RepositoryError("the seeded checkout is not the bundle's branch")
+        return {"branch": ref[len("refs/heads/"):], "commit": oid.decode()}
+
+    async def export(self, name):
+        """On the room: the worktree's seat branch and its base as one Git bundle (base64), for the
+        bench's forge. Reads only."""
+        path = await self._clone(name)
+        base = await self._base(path)
+        if base is None:
+            raise ValueError("the worktree's base branch is not known")
+        oid = (await self._git(path, "rev-parse", "--verify", f"refs/heads/seat/{name}")).strip()
+        data = await self._git(path, "bundle", "create", "--quiet", "-", f"refs/remotes/origin/{base}",
+                               f"refs/heads/seat/{name}", seconds=120, limit=MAX_BUNDLE + 1)
+        if len(data) > MAX_BUNDLE:
+            raise ValueError(f"the seat branch is larger than {MAX_BUNDLE} bytes as a bundle")
+        return {"base": base, "commit": oid.decode(), "bundle": base64.b64encode(data).decode("ascii")}
+
+    async def pull_request_bundle(self, name, title, body, sent):
+        """On the bench: open a pull request on this bench's forge for a seat branch the room sent
+        as data (export()'s answer). The bundle must hold exactly the seat branch at the commit
+        the room named and its base; this machine's trusted Git checks every object (fsck) and
+        fetches the two refs into the forge without forcing, as the light room's push does, and
+        atomically: either both refs move or neither does."""
+        self._pull_fields(title, body)
+        name = _checked_name(name)
+        if not isinstance(sent, dict) or set(sent) != {"base", "commit", "bundle"}:
+            raise RepositoryError("the room's answer is not a seat branch export")
+        base, oid, packed = sent["base"], sent["commit"], sent["bundle"]
+        if (not isinstance(base, str) or not _BRANCH.fullmatch(base) or ".." in base or base.endswith(".lock")
+                or not isinstance(oid, str) or not _OID.fullmatch(oid.encode()) or not isinstance(packed, str)
+                or len(packed) > (MAX_BUNDLE + 2) // 3 * 4):
+            raise RepositoryError("the room's answer is not a seat branch export")
+        try:
+            data = base64.b64decode(packed, validate=True)
+        except (binascii.Error, ValueError):
+            raise RepositoryError("the room's answer is not a seat branch export") from None
+        if not data or len(data) > MAX_BUNDLE:
+            raise RepositoryError("the room's answer is not a seat branch export")
+        await self._run(["check-ref-format", f"refs/heads/{base}"])
+        bare, pulls = await self._forge_dirs()
+        with tempfile.TemporaryDirectory(prefix=".incoming-", dir=self.forge) as incoming:
+            source = Path(incoming) / "seat.bundle"
+            fd = os.open(source, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+            heads = sorted(tuple(line.split(b" ")) for line in
+                           (await self._run(["bundle", "list-heads", "--", str(source)])).splitlines() if line)
+            if (len(heads) != 2 or any(len(head) != 2 or not _OID.fullmatch(head[0]) for head in heads)
+                    or (oid.encode(), f"refs/heads/seat/{name}".encode()) not in heads
+                    or f"refs/remotes/origin/{base}".encode() not in [head[1] for head in heads]):
+                raise RepositoryError("the bundle does not hold exactly the seat branch and its base")
+            # Git before 2.46 does not check objects fetched from a bundle, so the bundle is opened
+            # into a private staging repository first and every object in it is checked there
+            # (fsck --strict); only then does the forge fetch it, checking each object again.
+            staging = Path(incoming) / "staging.git"
+            await self._run(["init", "--quiet", "--bare", "--template=", "--", str(staging)])
+            await self._run(["--git-dir", str(staging), "fetch", "--quiet", "--no-tags", "--atomic", "--no-write-fetch-head",
+                             "--", str(source), f"refs/remotes/origin/{base}:refs/heads/{base}",
+                             f"refs/heads/seat/{name}:refs/heads/seat/{name}"], files=True, seconds=120)
+            await self._run(["--git-dir", str(staging), "fsck", "--strict", "--no-dangling", "--no-reflogs",
+                             "--no-progress"], seconds=120)
+            await self._run(["--git-dir", str(bare), "-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags",
+                             "--atomic", "--no-write-fetch-head", "--", str(staging), f"refs/heads/{base}:refs/heads/{base}",
+                             f"refs/heads/seat/{name}:refs/heads/seat/{name}"], files=True, seconds=120)
+        landed = (await self._run(["--git-dir", str(bare), "rev-parse", "--verify",
+                                   f"refs/heads/seat/{name}"])).strip()
+        if landed != oid.encode():
+            raise RepositoryError("the forge's seat branch is not the commit the room named")
+        return self._record(pulls, name, base, oid, title, body)
 
     def specs(self):
         specs = [
