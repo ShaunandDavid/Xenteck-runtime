@@ -557,6 +557,15 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_context_window.py -v | tee context-window.log
           grep -Fqx 'Reopened SQLite task continued after bounded context compaction without replaying or crossing reviews' context-window.log
           rm context-window.log
+      - name: Verify every CI action is pinned by commit
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_ci_pins.py -v 2>&1 | tee "$scratch/ci-pins.log"
+          grep -Fqx "Every action the CI workflows use is pinned to a full 40-character commit SHA, with the tag it stands for named beside it; a tag or branch reference is reported." "$scratch/ci-pins.log"
+          grep -Eq '^Ran 2 tests' "$scratch/ci-pins.log"
+          grep -Fqx 'OK' "$scratch/ci-pins.log"
       - name: Verify the tamper-evident record (linked events, verify, signed export) on SQLite
         run: |
           set -euo pipefail

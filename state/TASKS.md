@@ -3706,3 +3706,18 @@ no Docker inside the distro so Docker cases skip):
   here (no Docker daemon). Hosted CI: not yet run when this was written.
 - Unverified: two real machines; a workspace on a filesystem that refuses hard
   links (the rename fallback is exercised only by code reading).
+
+## Run plan v7 item 16, two of three parts (2026-12-17, Opus 5.5 hourly run, 06:06Z)
+
+- Implemented: CI actions pinned by commit (`.github/workflows/ci.yml`,
+  `tests/test_ci_pins.py`); the README top (the open seat, the two
+  scoreboards, two rooms, the hold and the record), `docs/ARCHITECTURE.md`
+  (rewritten around bench, rooms, engine, hold and record) and a 2026-12-17
+  section at the top of `docs/CAPABILITY_MATRIX.md`; the stale status lines of
+  `docs/SOLID_ROOM.md` (it said only A2 and A3 were built).
+- Fixture-tested: the pin check. Hosted CI: not yet run when this was written.
+- Missing: the load-dependent `RowTenFailureNote` test (item 16's third part,
+  not claimed): reading `seat_browser._launch` and `_Pipe.call` found no path
+  that lets `ConnectionResetError` escape (every write or drain `OSError`
+  becomes `BrowserError`), and 12 parallel runs and one full local run did not
+  reproduce it. The capability matrix's table rows are not re-audited.

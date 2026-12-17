@@ -1,13 +1,17 @@
 # The solid room
 
-Status: **design note, with its first part built**. It fixes the rules the
-solid room is built to, the order it is built in, and how each part will be
-labelled. Each part gets its own tests and its own status label in
-`docs/TEST_MATRIX.md`; until a part has landed through green hosted CI it is
-**Missing**. Built so far: the room channel (A2, `src/xenteck/room_channel.py`)
-and the solid shell (A3, `src/xenteck/solid_shell.py`, `--seat-room FILE`); see
-"The room channel" and "The solid shell" below. Every other seat tool that runs
-a program or touches a file refuses in the solid room until its own part lands.
+Status: **built through A10 (2026-12-17), on one machine**. This note fixes
+the rules the solid room is built to, the order it was built in, and how each
+part is labelled; each part has its own tests and its own status label in
+`docs/TEST_MATRIX.md`. Built and landed through green hosted CI: the room
+channel (A2), the solid shell (A3), the solid files (A4), the solid
+scoreboard (A5, 16 of 16), Git and dependencies on the room (A6), the
+allow-list gateway (A7), the browser (A8), MCP peers and skills (A9), and the
+room lifecycle with the host guide (A10); each has its section below. They are
+Integration-tested on one machine (a second ordinary account behind a real
+sshd); two real machines are Unverified until a room machine is rented. A seat
+tool that runs a program or touches a file and has no room version refuses in
+the solid room (P5).
 
 Ruling: `runtime_solid_room_ruling_20261216` (2026-12-16), recorded with
 Grandpa's words in [DECISIONS.md](DECISIONS.md#the-solid-room-one-runtime-two-rooms-2026-12-16).
@@ -18,7 +22,7 @@ Work order: the run plan, version 7, items A1 to A10.
 The seat is one runtime: one engine, one broker, one ledger, one governance
 hold, one set of tools. What changes is the room the seat's programs run in.
 
-- **Light room** (what exists today, and the default). The seat's shell runs
+- **Light room** (the default). The seat's shell runs
   in a throwaway Docker container on the operator's machine: no network,
   read-only root, every capability dropped, the task's workspace mounted in.
   The seat's other tools run on the operator's machine itself, each behind
@@ -29,7 +33,7 @@ hold, one set of tools. What changes is the room the seat's programs run in.
   programs the operator listed (`src/xenteck/seat_mcp.py`).
   See [SANDBOX.md](SANDBOX.md) and the seat scoreboard
   ([SEAT_SCOREBOARD.md](SEAT_SCOREBOARD.md)). Nothing here weakens it.
-- **Solid room** (to be built). A whole separate Linux machine is the room.
+- **Solid room** (`--seat-room FILE`). A whole separate Linux machine is the room.
   The seat gets an ordinary user account, a full shell and real tools on it.
   The engine, broker, ledger, hold store and signing keys stay on the
   operator's machine, the **bench**, which the room cannot reach.

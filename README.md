@@ -1,8 +1,30 @@
 # XenTeck Independent Agent Runtime
 
-XenTeck is a self-hosted workspace for running and reviewing AI-assisted coding tasks. It separates the model from the runtime: the model proposes work, the runtime checks which tools it can use, and the operator decides whether each requested write is allowed. The runtime keeps task state and an audit trail so a pending review can survive closing the console or restarting the service.
+XenTeck is a self-hosted runtime for an AI agent that does real work on machines you control. It separates the model from the runtime: the model proposes each step, the runtime decides which tools it may use, runs them in a room the agent cannot leave, records every step, and stops when a person pulls the hold. Task state and the record survive closing the console or restarting the service.
 
-**Status: working development build, not a v1.0 release.** Review [draft PR #1](https://github.com/ShaunandDavid/Xenteck-runtime/pull/1). The default uses a deterministic simulated model. You can run the demos without an inference key, model download, GPU, or paid service. There are no OpenAI or Anthropic runtime dependencies. The model interface can accept a different provider, including an operator-selected local Ollama model, but real-model performance is not yet qualified.
+**Status: working development build, not a v1.0 release.** Work lands on the `claude/runtime-build` branch only after hosted CI passes on the exact commit; `main` stays untouched until independent acceptance. The default model is a deterministic simulated one, so everything here runs without an inference key, model download, GPU or paid service, and there are no OpenAI or Anthropic runtime dependencies. A local model can take the seat through Ollama or an OpenAI-compatible server; real-model quality is not qualified.
+
+## The open seat
+
+The seat is one agent working one task with real tools: a shell with background jobs and input, file tools, search and symbols, Git worktrees and pull requests on a local forge stand-in, allow-listed dependency installs, web search, a controlled browser, MCP peers and skills, memory, child agents and checkpoints. It starts from a [working brief](docs/DECISIONS.md#the-seats-working-brief-and-one-nudge-2026-12-16-run-plan-v7-b1) that names its room, its tools and when to stop.
+
+Sixteen capabilities are measured by the seat itself, through the real engine with a scripted model and the hold enrolled on every row. These scoreboards measure the harness, not any model:
+
+- [Light room scoreboard](docs/SEAT_SCOREBOARD.md): 16 of 16 in hosted CI.
+- [Solid room scoreboard](docs/SEAT_SCOREBOARD_SOLID.md): 16 of 16 in hosted CI, over real SSH to a second ordinary account on the same machine. Two real machines are Unverified until a room machine is rented.
+
+## Two rooms
+
+One runtime, two places for the seat's programs to run ([SOLID_ROOM.md](docs/SOLID_ROOM.md)):
+
+- **Light room** (the default): the seat's shell runs in a throwaway Docker container on the operator's machine with no network, a read-only root, no capabilities and an ordinary user; [gVisor](docs/SECURITY.md#gvisor-as-an-optional-seat-runtime-2026-12-16) is optional. See [SANDBOX.md](docs/SANDBOX.md).
+- **Solid room**: a separate Linux machine is the room. The seat's shell, file, Git, install, browser and MCP tools run there as an ordinary account, reached over key-pinned SSH. The engine, ledger, hold store and keys stay on the operator's machine (the bench), and the room's shell reaches the network only through the bench's allow-list gateway (the firewall that enforces this on a real machine is in the host guide, Unverified). Set one up with [SEAT_HOST.md](docs/SEAT_HOST.md) Layout C (`xenteck room check|seed|fetch|reset`).
+
+## The hold and the record
+
+- **The hold** ([GOVERNANCE_HOLD.md](docs/GOVERNANCE_HOLD.md)): a durable stop shared by every enrolled worker. Once a hold commits, nothing of the seat runs; the same task resumes after signed clearance. A tool call cut off mid-run waits for a person's signed review instead of failing or running twice, and one signature can review a named list of such calls.
+- **The record**: every ledger event carries a link to the one before it. `xenteck evidence verify` names the first broken link, and `xenteck evidence export` writes one task's record signed with the operator's key ([SECURITY.md](docs/SECURITY.md#tamper-evident-record-2026-12-17)).
+- **What a finished task may claim**: an operator's [acceptance check](docs/DECISIONS.md#the-acceptance-check-what-a-finished-tasks-record-may-claim-2026-12-16-plan-v7-b2) runs in the seat's own room; only a check that passed records the task as verified. Every model call records its time and, when the server reports them, its token counts.
 
 ## What works today
 
@@ -39,8 +61,9 @@ To repeat the open seat's scoreboard, build its four-language image, and run the
 governance hold drill against a real local model, follow [SEAT_DRILL.md](docs/SEAT_DRILL.md).
 
 The seat's shell runs in a throwaway Docker container on your machine (the
-light room). A second room on a separate Linux machine, the solid room, is
-designed but not built yet: see [SOLID_ROOM.md](docs/SOLID_ROOM.md).
+light room). To give the seat a separate Linux machine instead (the solid
+room), follow Layout C of [SEAT_HOST.md](docs/SEAT_HOST.md); see
+[SOLID_ROOM.md](docs/SOLID_ROOM.md).
 
 In a trusted checkout of the review branch, with Python 3.12 and uv available:
 

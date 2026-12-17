@@ -3050,3 +3050,15 @@ Scoreboard row 6 in both rooms.
 | A link put where `file.write` has just made a folder (the race forced by a stand-in `mkdir`): refused, never followed; nothing written outside | Fixture-tested |
 | A real Docker container (`RealDockerMasks`, sandbox job): `.env`, `sub/.env`, `a/b/.env.local` and `.env.production` read empty; writes to `sub/.env` and `a/b/.env.local` land in the container's `/dev/null` (a device ignores the read-only mount flag) and the next read is empty; the `venv/.env` folder is empty inside; every file unchanged on the host | Integration-tested in hosted CI's sandbox job (not run here: no Docker daemon in this cloud box) |
 | Scratch mutations, each reverted (14): folders not made; folders 0755; a made folder opened following links (caught by the race test); hard links moved; a move without the destination's read-only check; delete without the plain-file check; delete without approval; the room tools not served; only `.env` masked, not `.env.*`; unmountable paths not refused; links named `.env` masked; folders not masked; masks not read-only. 13 caught; one equivalent survived (an existing destination falling to the rename path, whose own check refuses it) | Fixture-tested |
+
+## CI actions pinned by commit (2026-12-17, Opus 5.5 hourly run, 06:06Z; plan v7 item 16)
+
+`.github/workflows/ci.yml` names `actions/checkout`, `actions/setup-node`,
+`actions/setup-python` and `actions/upload-artifact` by the commits GitHub
+resolved their tags to in this repository's CI logs on 2026-12-17.
+`tests/test_ci_pins.py`, 2 tests, pinned in the CI test job.
+
+| Check | Status |
+| --- | --- |
+| Every `uses:` in the workflows names a 40-hex commit with its tag beside it; a tag (`@v4`), a branch (`@main`), a short SHA or a pin without its tag is reported; the unpinned workflow from before the change fails the test | Fixture-tested |
+| The pinned workflow runs all five jobs green in hosted CI | Integration-tested once its runs are green (hosted CI: not yet run when this was written) |

@@ -1,12 +1,48 @@
 # XenTeck capability comparison
 
-Evidence baseline: 2026-12-04. Competitor columns describe documented capabilities, not our own tests, feature parity, or a claim that all surfaces have the same features. “Not established” means we did not establish the equivalent from the cited source. Our labels apply only to the named behavior, not the entire row's goal.
+Evidence baseline: 2026-12-04 for the table below, with the open seat, its two rooms, the hold and the record summarized as of 2026-12-17 in the next section. Competitor columns describe documented capabilities, not our own tests, feature parity, or a claim that all surfaces have the same features. “Not established” means we did not establish the equivalent from the cited source. Our labels apply only to the named behavior, not the entire row's goal.
 
 - **Missing:** the named behavior is not available.
 - **Implemented:** working path exists; no matched test evidence linked here yet.
 - **Fixture-tested:** automated tests drove a deterministic scenario, including the actual CLI or runtime when named.
 - **Integration-tested:** automated tests exercised the real named system (such as Git, Chromium, Docker, or PostgreSQL), with disposable inputs and no production account.
 - **Independently verified:** acceptance repeated by an independent verifier on the intended target. No rows claim this level yet. A byte-level oracle in our own tests is not independent release acceptance.
+
+## The open seat, as of 2026-12-17
+
+This section is XenTeck's own evidence only; it makes no comparison with the
+competitor columns below.
+
+- **The open seat** ([SEAT_BLUEPRINT.md](SEAT_BLUEPRINT.md)): one agent with
+  the full seat toolset works a task through the real engine. Sixteen
+  agent-facing capabilities are measured by the seat itself with a scripted
+  model and the hold enrolled on every row: the [light room
+  scoreboard](SEAT_SCOREBOARD.md) and the [solid room
+  scoreboard](SEAT_SCOREBOARD_SOLID.md) are each 16 of 16 in hosted CI. They
+  measure the harness, not any model. Real-model performance is not qualified;
+  the real-model hold drill is in [SEAT_DRILL.md](SEAT_DRILL.md).
+- **Two rooms** ([SOLID_ROOM.md](SOLID_ROOM.md)): the light room (a throwaway
+  Docker container, no network) is Integration-tested with a real Docker
+  daemon. The solid room (a separate machine over key-pinned SSH, network only
+  through the bench's allow-list gateway) is Integration-tested on one machine
+  (a second ordinary account behind a real sshd); two real machines and the
+  host guide's firewall on a real machine are Unverified.
+- **The hold** ([GOVERNANCE_HOLD.md](GOVERNANCE_HOLD.md)): stop, signed
+  clearance, resume of the same task, signed review of a call cut off
+  mid-run (one call or a named list), and startup recovery are
+  Integration-tested with real processes, real Docker and real MCP peers as
+  labelled there; the standalone operator commands do not check the hold (by
+  decision).
+- **The record** ([SECURITY.md](SECURITY.md#tamper-evident-record-2026-12-17)):
+  linked ledger events, `xenteck evidence verify|export|check`:
+  Fixture-tested on SQLite and Integration-tested on PostgreSQL. The link is
+  not keyed; a signed export kept out of the store writer's reach is what
+  shows a rebuilt chain.
+
+Where a row below still lists as Missing something a scoreboard row now
+passes (for example general Bash in an isolated workspace, or MCP tools for
+the seat), the scoreboard row is the newer evidence; the row's text has not
+been re-audited since its baseline date.
 
 | Capability | Claude Code | Codex | OpenCode | XenTeck evidence and remaining gap |
 | --- | --- | --- | --- | --- |
