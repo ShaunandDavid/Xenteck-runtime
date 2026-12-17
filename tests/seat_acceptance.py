@@ -70,7 +70,6 @@ SCOREBOARD_SOLID = REPO / "docs" / "SEAT_SCOREBOARD_SOLID.md"
 # Solid room: rows whose tools have no room version yet. Each is PARTIAL with this reason, never PASS.
 ROOM_PENDING = {
     2: "the room machine's languages are installed by the room host guide, not written yet (plan v7 A10)",
-    10: "the browser has no room version yet (plan v7 A8)",
     11: "MCP peers and skills have no room version yet (plan v7 A9)",
 }
 IMAGE = "fixture/seat@sha256:" + "a" * 64
@@ -762,6 +761,12 @@ async def row_10_web(rig):
         note = NO_BROWSER
     if browser_failures:
         note = "; ".join(browser_failures)
+    on_room = None  # the solid room: the browser ran on the room, as the room's account, every time it started
+    if rig.room is not None and browser is not None and hasattr(getattr(browser.handler, "__self__", None),
+                                                                  "started"):
+        facts = await rig.room.check()
+        starts = browser.handler.__self__.started
+        on_room = bool(starts) and all(start["uid"] == facts["uid"] != os.getuid() for start in starts)
     if isinstance(page, dict):
         listed = {(r.get("method"), r.get("url")): r.get("decision") for r in page.get("requests", [])}
         fetched = sorted(url for (_, url), decision in listed.items() if decision == "fetched")
@@ -772,11 +777,14 @@ async def row_10_web(rig):
                    and listed.get(("GET", WEB_TRACKER)) == "refused"
                    and fetched == reached and all(r.headers["host"] == "docs.example.org" for r in sent))
         note = None if browsed else f"page result did not hold: {sorted(listed.items())[:4]}"
+        if browsed and on_room is False:
+            browsed, note = False, "the browser did not start on the room as the room's account"
     if searched and browsed:
+        where = " on the room, as the room's account" if on_room else ""
         return outcome([("web search by the seat", True, "the operator's loopback search service, query approved"),
-                        ("controlled browser", True, f"headless Chromium ran the page's script; the runtime fetched "
-                         f"only the page's own origin, refused its request to another origin and listed every "
-                         f"request; page approved; {approved} approvals in all")])
+                        ("controlled browser", True, f"headless Chromium ran the page's script{where}; the runtime "
+                         f"fetched only the page's own origin, refused its request to another origin and listed "
+                         f"every request; page approved; {approved} approvals in all")])
     return outcome([("web search by the seat", searched,
                      None if searched else rig.refused(task, "web.search") or f"queries seen: {len(queries)}"),
                     ("controlled browser", browsed, note)])

@@ -645,6 +645,10 @@ jobs:
           grep -Fqx "Allow-list gateway, solid room: the seat's program on the room account reached an allowed domain only through the bench's gateway with its task's key, an unlisted domain was refused, both requests are in the task's ledger, a direct connection from the room was dropped by its firewall, and the task's key stopped working when its run ended." "$scratch/gateway.log"
           grep -Eq '^Ran 11 tests' "$scratch/gateway.log"
           grep -Fqx 'OK' "$scratch/gateway.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_solid_browser.py -v 2>&1 | tee "$scratch/solid-browser.log"
+          grep -Fqx "Browser, solid room: the seat's page opened in headless Chromium started on the room as the room's account, never under the bench's; the page's script ran; the runtime fetched only the page's own origin and refused and listed everything else; a hold while the page loaded stopped the browser, and no process or profile of it was left on the room." "$scratch/solid-browser.log"
+          grep -Eq '^Ran 10 tests' "$scratch/solid-browser.log"
+          grep -Fqx 'OK' "$scratch/solid-browser.log"
       - name: Verify offline speech with real FFmpeg and Flite
         run: |
           set -euo pipefail
