@@ -3496,3 +3496,29 @@ no Docker inside the distro so Docker cases skip):
   ("Solid room: the solid scoreboard"). Hosted CI: not yet run when this was
   written.
 - Missing: rows 2, 8, 9, 10, 11 in the solid room (A10, A6, A8, A9).
+
+## The allow-list gateway (2026-12-17, Opus 5.5 hourly run, 01:06Z; plan v7 item 9, A7)
+
+- Implemented: `src/xenteck/gateway.py` (`GatewaySettings`, `Gateway`: HTTPS
+  CONNECT only, port 443, listed host names only, every address public by
+  `seat_web.public`, per-task keys, a refusal after a hold, a `network` event
+  for every request and every tunnel's end); `Ledger.network`;
+  `RoomSettings.gateway` (needs `"network": "closed"`; loopback only for a test
+  room); the room helper starts a job with its task's gateway URL in
+  `https_proxy`/`http_proxy` (sent on standard input); `SolidShell` issues the
+  key per task, revokes it and closes its tunnels when the task's run ends, and
+  names the gateway in its brief line; `build_runtime` builds one gateway per
+  room. Docs: SOLID_ROOM ("The allow-list gateway"), SEAT_HOST ("The solid
+  room's network", Unverified), DECISIONS (three choices flagged as mine).
+- Fixture-tested, as labelled in `docs/TEST_MATRIX.md` ("The allow-list
+  gateway"): a real proxy with real sockets on loopback; settings; the room
+  helper's job environment; eleven scratch mutations caught.
+- Integration-tested on one machine: the seat's program on the test room
+  account fetched a listed HTTPS host through the gateway, an unlisted one was
+  refused, a direct connection was dropped by the firewall, and both requests
+  are in the task's ledger. Local as an ordinary user against a local test room.
+  Hosted CI: not yet run when this was written.
+- Unverified: the firewall on a real room machine (no rented machine).
+- Missing: listed ports other than 443; the gateway for anything but the solid
+  room's shell jobs (browser A8, MCP peers A9 will need it when they move to
+  the room).

@@ -135,8 +135,9 @@ side of the keys under `/etc/xenteck-test-room` owned by root.
   scope `shell:room-closed`, which an open seat runs without asking. A room
   that makes no claim has scope `shell:room`, so every command and every input
   asks. (A run that stops to ask ends the task's background jobs, as in the
-  light room's standard seat.) Until the allow-list gateway (A7) exists,
-  "closed" means nothing out at all.
+  light room's standard seat.) With no gateway configured, "closed" means
+  nothing out at all; with one, it means nothing out except through the
+  gateway (A7, below).
 - **The hold reaches the room (P8).** A hold that lands while the seat works
   cancels the call as before; the call's job on the room is stopped with every
   process it started before the call returns, and the task's background jobs
@@ -207,6 +208,58 @@ with the room's network closed" instead of the container's launch flags; row
 Rows whose tools have no room version yet (`ROOM_PENDING`: 2 waits on A10, 8
 and 9 on A6, 10 on A8, 11 on A9) are PARTIAL with that reason, never PASS. The
 light scoreboard is unchanged.
+
+## The allow-list gateway (A7)
+
+`src/xenteck/gateway.py`: the only way the room's programs reach the network
+(P7), the rule taken from Codex: nothing goes out unless the operator switches
+it on, and then only to the hosts listed.
+
+- **Settings.** The room's settings file may carry
+  `"gateway": {"listen": "BENCH-IP", "port": 3128, "allow": ["pypi.org",
+  "*.pythonhosted.org"]}`. `listen` is one IP address of the bench that the
+  room can reach (port 0 picks a free port); `allow` lists host names, exactly,
+  or `*.` and a name for the names under it (not the name itself); an empty
+  list allows nothing. A gateway needs `"network": "closed"` (otherwise the
+  room's programs could go around it), and a gateway on the bench's loopback is
+  only for a test room.
+- **What it serves.** An HTTPS `CONNECT` proxy on the bench, standard library
+  only. A request must carry a live key of one task; must be `CONNECT` (405
+  otherwise); must not come after a governance hold that the task's grant
+  predates; must name a listed host name (an IP address is refused) on port
+  443. The bench resolves the name once and every address must be public, by
+  the same rule as `web.fetch` (no loopback, private, link-local, metadata,
+  multicast, reserved or unspecified address; an IPv4-mapped address is judged
+  by its IPv4 form); the tunnel goes to that checked address.
+- **The record.** Every request, allowed or refused, is a `network` event in
+  the ledger of the task whose key came with it, and an allowed tunnel's end
+  is one more, with the bytes each way. An allowed request is recorded before
+  its tunnel opens; if it cannot be recorded it is refused. A request without
+  a live key cannot be tied to one task: it is recorded, marked not
+  attributed, on each task that holds a key at that moment (one task tree per
+  room, P6), or counted on the gateway when none does. The model's view of the
+  task ignores these events.
+- **Keys.** The solid shell starts every job of a task with that task's
+  gateway URL in `https_proxy` and `http_proxy` (the room's own loopback left
+  out in `no_proxy`); the URL travels to the room on standard input, never on a
+  command line. When the task's run ends (finished, held, cancelled, waiting),
+  its key is revoked and every tunnel of it is closed, before its jobs are
+  stopped. A job started outside a task gets no proxy, so no network.
+- **Asking.** A room with a gateway keeps the closed room's scope: an open seat
+  runs its commands without asking, and they may reach the listed hosts. The
+  operator's list is the switch (the decision is recorded in
+  [DECISIONS.md](DECISIONS.md#the-allow-list-gateway-2026-12-17-run-plan-v7-a7)).
+- **The brief.** The solid shell's room line names the gateway and up to six
+  of the listed hosts.
+- **What it does not do.** It does not look inside the tunnel: listing a host
+  lets the room's programs send that host anything. It does not keep a room
+  machine from going around it; that is the room's firewall, written in
+  [SEAT_HOST.md](SEAT_HOST.md#the-solid-rooms-network) and Unverified until a
+  real room exists. On the one-machine test room, the room account's loopback
+  is open, so a room program could reach a server on the bench's loopback
+  directly; a real room is another machine.
+
+Tested by `tests/test_gateway.py` (TEST_MATRIX, "The allow-list gateway").
 
 ## The rules (P1 to P10)
 

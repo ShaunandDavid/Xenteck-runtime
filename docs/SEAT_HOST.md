@@ -172,3 +172,56 @@ Raise the call limit with `--model-seconds` and the run limit with
 xenteck --db STATE --workspace WORK --local-model qwen3:4b --seat-budget open \
   --model-context 16384 --model-seconds 1200 --wall-seconds 10800 start --open-seat "..."
 ```
+
+## The solid room's network
+
+Status: **Unverified.** Nothing here has run on a real room machine yet;
+renting one is Grandpa's decision. The one-machine test room
+(`scripts/test_room.sh`) closes its account's network the same way with an
+iptables owner match, and that is Integration-tested (TEST_MATRIX, "The
+allow-list gateway"). The full room setup (accounts, sshd, keys) is run plan
+v7 A10 and will join this guide.
+
+In the solid room the seat's programs reach the network only through the
+bench's allow-list gateway (`docs/SOLID_ROOM.md`, "The allow-list gateway").
+The room's settings file names it:
+
+```
+"network": "closed",
+"gateway": {"listen": "BENCH_IP", "port": 3128, "allow": ["pypi.org", "*.pythonhosted.org"]}
+```
+
+`BENCH_IP` is an address of the bench that the room machine can reach (a
+private network or VPN between the two is best). On the room machine, as
+root, let the room account (`ROOM_USER`) send only loopback traffic, replies on
+connections made to it (its SSH sessions), and new connections to the
+gateway; drop everything else it sends, on IPv4 and IPv6:
+
+```
+cat > /etc/nftables.d/xenteck-room.nft <<'NFT'
+table inet xenteck_room {
+  chain out {
+    type filter hook output priority 0; policy accept;
+    meta skuid "ROOM_USER" oif "lo" accept
+    meta skuid "ROOM_USER" ct state established,related accept
+    meta skuid "ROOM_USER" ip daddr BENCH_IP tcp dport 3128 accept
+    meta skuid "ROOM_USER" drop
+  }
+}
+NFT
+nft -f /etc/nftables.d/xenteck-room.nft
+```
+
+Include the file from `/etc/nftables.conf` and enable the `nftables` service
+so it survives a reboot. Before every use the bench's room check sends one UDP
+datagram from the room account to a documentation address; only a refusal by
+this firewall counts as closed, so a room without it is refused.
+
+On the bench, accept connections to the gateway's port only from the room
+machine's address. The gateway refuses any request without a live task key
+and records it, but it should not be reachable from anywhere else.
+
+What this does not cover: what a program sends to a host the operator listed
+(the gateway sees only the host name and port); a room program that breaks the
+room machine's kernel (it owns the room; rooms are disposable and hold no
+keys, ledger or hold store).

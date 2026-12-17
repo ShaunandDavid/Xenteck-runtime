@@ -2093,3 +2093,26 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - When A6/A8/A9/A10 land, remove that row from `ROOM_PENDING`, regenerate the
   solid board and make sure the row reaches PASS for the right reason (its tools
   ran on the room).
+
+## The allow-list gateway (2026-12-17, Opus 5.5 hourly run, 01:06Z)
+
+- One gateway per solid room, built in `cli.build_runtime` from
+  `RoomSettings.gateway`; it starts listening lazily, in the running event
+  loop, at the first job of a task (`SolidShell._proxy`). A room job gets a
+  proxy only when it is started inside a task (`seat_agents.CALLER`); outside
+  one it has no network.
+- Keys belong to tasks and are revoked in `SolidShell.release` (engine
+  `releases`), BEFORE the jobs are stopped. A new run of the same task gets a
+  new key. Keep that order if `release` changes.
+- `network` events are appended with `Ledger.network`, which does not touch the
+  task's state or revision (like `Ledger.note`), so the gateway never races the
+  engine's own changes; a finished task refuses them (Conflict), and an allowed
+  request that cannot be recorded is refused.
+- The room helper's `op_start` takes a seventh argument, the proxy URL's length;
+  the URL follows the command on standard input and must match `_PROXY`. Never
+  put it on a command line (the bench's process list would show the key).
+- A8 (browser on the room) and A9 (MCP peers on the room): give their room
+  processes the same task gateway URL (`gateway.proxy(task, generation)`) and
+  revoke with the task; do not add a second gateway.
+- The test room's loopback is open to the room account: a test must not take a
+  room program reaching a bench loopback server as proof of anything.
