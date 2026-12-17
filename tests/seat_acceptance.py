@@ -197,7 +197,9 @@ class Rig:
     subagents, web search through a loopback search service, a browser, the enrolled hold
     coordinator (measure() always asks for it) and, when asked, seat MCP peers."""
 
-    def __init__(self, root, *, governance=False, seat_mcp=None, git=True):
+    def __init__(self, root, *, governance=False, seat_mcp=None, git=True, seat_room=None):
+        """seat_room: the operator's room settings file; the seat is then built for the solid
+        room exactly as --seat-room builds it (no container shell image, no wheelhouse)."""
         self.root = root
         self.work = root / "work"
         self.work.mkdir()
@@ -253,10 +255,11 @@ class Rig:
         os.environ["PATH"] = f"{bindir}:{path}"
         try:
             self.ledger, self.engine = build_runtime(
-                root / "state.sqlite", self.ws, None, seat_budget="open", shell_image=IMAGE,
+                root / "state.sqlite", self.ws, None, seat_budget="open",
+                shell_image=None if seat_room else IMAGE, seat_room=seat_room,
                 checkpoint_dir=str(root / "checkpoints"), git_executable=shutil.which("git") if git else None,
                 governance=self.gate, seat_mcp=seat_mcp, seat_forge=forge if git else None,
-                seat_packages=str(packages), seat_skills=str(skills), **outside)
+                seat_packages=None if seat_room else str(packages), seat_skills=str(skills), **outside)
         finally:
             os.environ["PATH"] = path
         for release in self.engine.releases:  # point the shell at the stand-in daemon's socket

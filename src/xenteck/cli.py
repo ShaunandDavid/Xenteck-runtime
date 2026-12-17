@@ -225,8 +225,11 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     elif seat_forge is not None:
         raise ValueError("a seat forge needs trusted Git and a workspace")
     if seat_room is not None:
+        from .solid_files import TOOLS as ROOM_FILE_TOOLS, SolidFiles
         from .solid_shell import refuse_outside_room
-        keep = {spec.name for spec in (shell.spec(), *shell.job_specs())} | {
+        # The file tools act on the room's workspace with the light room's own code (A4).
+        specs = SolidFiles(shell.channel, workspace.readonly_prefixes).serve(specs)
+        keep = {spec.name for spec in (shell.spec(), *shell.job_specs())} | ROOM_FILE_TOOLS | {
             spec.name for spec in specs if spec.scope in SOLID_ROOM_BENCH_SCOPES}
         specs = refuse_outside_room(specs, keep)
     if model_context is not None:
