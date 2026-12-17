@@ -1174,7 +1174,7 @@ jobs:
           grep -Fqx 'OK' seat-shell.log
           rm seat-shell.log
           PYTHONPATH=src python -m unittest discover -s tests -p test_tool_gaps.py -k RealDockerMasks -v 2>&1 | tee tool-gaps-docker.log
-          grep -Fqx 'A real container saw every nested .env file empty and read-only and every .env folder empty' tool-gaps-docker.log
+          grep -Fqx 'A real container saw every nested .env file empty, wrote nothing through one, and saw every .env folder empty' tool-gaps-docker.log
           grep -Eq '^Ran 1 test' tool-gaps-docker.log
           grep -Fqx 'OK' tool-gaps-docker.log
           rm tool-gaps-docker.log
