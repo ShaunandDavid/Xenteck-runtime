@@ -63,7 +63,7 @@ def room_line(shell):
     if shell is None:
         return NO_SHELL
     from .shell_tool import ShellTool
-    if type(shell) is ShellTool:
+    if type(shell) is ShellTool and shell.gateway is None:
         return LIGHT_ROOM
     line = getattr(shell, "brief_room", None)
     return line if isinstance(line, str) and line else None
