@@ -115,6 +115,18 @@ class Store:
             db.execute(statement, params)
             db.commit()
 
+    def old_store(self):
+        """A store written by the runtime before the change: one task with three unlinked events."""
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript(OLD_SCHEMA)
+            db.execute("INSERT INTO task VALUES(lower(hex(randomblob(16))),'NEW','fixture',8,0,0,'old','old-ws','[]',0)")
+            old = db.execute("SELECT id FROM task").fetchone()[0]
+            for kind, payload in (("state", {"from": None, "to": "NEW"}), ("note", {"n": 1}), ("note", {"n": 2})):
+                db.execute(OLD_APPEND, (old, kind, json.dumps(payload), 1.5, old))
+            db.commit()
+        self.db.chmod(0o600)
+        return old
+
     def busy_task(self, ledger, *, workspace=None):
         task = ledger.create("evidence fixture", workspace=workspace or Workspace(self.work).identity())
         row = ledger.change(ledger.get(task), target="PLANNING")
@@ -198,15 +210,19 @@ class ChainOnSQLite(Store, unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual((result["events"], result["linked"]), (101, 101))
 
+    def test_a_task_with_no_record_is_named(self):
+        ledger = Ledger(self.db)
+        self.busy_task(ledger)
+        task = self.busy_task(ledger)
+        self.sql("DELETE FROM event WHERE task_id=?", (task,))
+        code, result, _ = report("verify", "--db", str(self.db))
+        self.assertEqual(code, 1)
+        self.assertEqual((result["first_broken"]["task"], result["first_broken"]["seq"]), (task, 1))
+        self.assertIn("no record", result["first_broken"]["reason"])
+        self.assertEqual(result["broken_tasks"], 1)
+
     def test_a_store_from_before_the_change_keeps_working(self):
-        with closing(sqlite3.connect(self.db)) as db:
-            db.executescript(OLD_SCHEMA)
-            db.execute("INSERT INTO task VALUES(lower(hex(randomblob(16))),'NEW','fixture',8,0,0,'old','old-ws','[]',0)")
-            old = db.execute("SELECT id FROM task").fetchone()[0]
-            for kind, payload in (("state", {"from": None, "to": "NEW"}), ("note", {"n": 1}), ("note", {"n": 2})):
-                db.execute(OLD_APPEND, (old, kind, json.dumps(payload), 1.5, old))
-            db.commit()
-        self.db.chmod(0o600)
+        old = self.old_store()
         # Before the runtime opens it: read-only, every event is from before the change.
         code, result, err = report("verify", "--db", str(self.db))
         self.assertEqual(code, 0, err)
@@ -303,6 +319,33 @@ class SignedExport(Store, unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(checked["store"]["outcome"], "task missing")
         print(PASS)
+
+    def test_a_re_signed_export_and_an_old_event_changed_after_export_are_refused(self):
+        old = self.old_store()
+        ledger = Ledger(self.db)
+        ledger.change(ledger.get(old), target="CANCELLED")
+        key, public = write_key(self.keys)
+        self.assertEqual(self.export(old, key, "old.json")[0], 0)
+        exported = self.out / "old.json"
+        document = json.loads(exported.read_text())
+        self.assertEqual([e["chain"] is None for e in document["events"]], [True, True, True, False])
+        self.assertEqual(report("check", str(exported), "--public-key", public, "--db", str(self.db))[0], 0)
+        # Someone re-signs a changed export with a key of their own and puts that key in it.
+        stranger = Ed25519PrivateKey.generate()
+        del document["signature"]
+        document["events"][1]["payload"] = '{"n":7}'
+        document["public_key"] = evidence.public_hex(stranger)
+        document["signature"] = stranger.sign(evidence.DOMAIN + evidence.canonical(document)).hex()
+        resigned = self.out / "resigned.json"
+        resigned.write_text(json.dumps(document))
+        code, checked, _ = report("check", str(resigned), "--public-key", public)
+        self.assertEqual(code, 1)
+        self.assertFalse(checked["signature_valid"])
+        # An old event, which has no link of its own, changed in the store after the export.
+        self.sql("UPDATE event SET payload='{\"n\":8}' WHERE task_id=? AND seq=2", (old,))
+        code, checked, _ = report("check", str(exported), "--public-key", public, "--db", str(self.db))
+        self.assertEqual(code, 1)
+        self.assertEqual(checked["store"]["first_difference"], {"seq": 2, "reason": "differs from the export"})
 
     def test_the_evidence_key_and_the_export_stay_private_and_outside_every_workspace(self):
         ledger = Ledger(self.db)

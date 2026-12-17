@@ -564,7 +564,7 @@ jobs:
           trap 'rm -rf "$scratch"' EXIT
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_evidence.py -v 2>&1 | tee "$scratch/evidence.log"
           grep -Fqx "Tamper-evident record: every new event carried a link to the one before; verify named the first broken link after an edited payload, an edited time, a deleted event, two swapped events and an event written without a link; a store from before the change kept working and its old events were reported as unchained from before the change; a signed export of one task checked out against the operator's public key, and a changed export, a different key and a store changed after the export were each refused." "$scratch/evidence.log"
-          grep -Eq '^Ran 8 tests' "$scratch/evidence.log"
+          grep -Eq '^Ran 10 tests' "$scratch/evidence.log"
           grep -Fqx 'OK (skipped=1)' "$scratch/evidence.log"  # the PostgreSQL case runs in the postgres job
       - name: Verify the acceptance check decides what a finished task's record may claim
         run: |
