@@ -45,6 +45,7 @@ import secrets
 import shlex
 import stat
 from string import Template
+import zlib
 
 from .shell_tool import MAX_COMMAND, MAX_SECONDS, owner as _process_owner
 from .ssh_rehearsal import SSH, pinned_options
@@ -56,6 +57,9 @@ SPOOL_BYTES = 8_388_608
 READ_BYTES = 1_048_576
 PUT_BYTES = 8_388_608
 INPUT_BYTES = 65_536
+FILES_BYTES = 1_048_576  # one compressed file-tool request (the file modules plus the tool's arguments)
+FILES_PLAIN_BYTES = 4_194_304  # the same request, uncompressed
+FILES_REPLY_BYTES = 1_048_576
 ROOM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 MAX_WAIT = 30
 CALL_SECONDS = 60
@@ -472,6 +476,28 @@ class RoomChannel:
             raise RoomUnavailable("the room's file reply does not add up")
         return data
 
+    async def files(self, tool, args, modules, readonly=(), *, seconds=CALL_SECONDS):
+        """Run one of the seat's file tools in the room's workspace with the bench's own file code
+        (modules: name -> source of standard-library-only modules, among them "workspace").
+
+        Returns the room helper's reply: {"result": ...} when the tool answered, or {"raised":
+        class name, "message": ...} when it refused or failed. Either is the room's word, data only."""
+        if not isinstance(tool, str) or not isinstance(args, dict) or not isinstance(modules, dict):
+            raise ValueError("invalid file tool request")
+        body = json.dumps({"modules": modules, "tool": tool, "args": args, "readonly": sorted(readonly)},
+                          separators=(",", ":")).encode("utf-8")
+        if len(body) > FILES_PLAIN_BYTES:
+            raise ValueError("the file request is too large")
+        payload = zlib.compress(body, 6)
+        if len(payload) > FILES_BYTES:
+            raise ValueError("the file request is too large")
+        await self.check()
+        reply = await self._call("files", self.settings.workspace, len(payload), payload=payload,
+                                 reply_bytes=FILES_REPLY_BYTES, seconds=seconds)
+        if "result" in reply or (isinstance(reply.get("raised"), str) and isinstance(reply.get("message"), str)):
+            return reply
+        raise RoomUnavailable("the room did not answer as the room helper does")
+
 
 _HELPER = Template(r'''
 import base64, ctypes, errno, fcntl, json, os, re, select, shutil, signal, stat, struct, sys, time
@@ -483,6 +509,8 @@ SPOOL = $SPOOL
 READ = $READ
 PUT = $PUT
 INPUT = $INPUT
+FILES = $FILES
+FILES_PLAIN = $FILES_PLAIN
 MAX_SECONDS = $MAX_SECONDS
 PATH = "$PATH"
 JOB = re.compile(r"[0-9a-f]{24}")
@@ -1153,8 +1181,75 @@ def op_netprobe():
     reply({"closed": closed, "results": results})
 
 
+def op_files(workspace, size):
+    """Run one of the seat's file tools in the room's workspace with the light room's own code.
+
+    The request (zlib-compressed JSON) carries the bench's standard-library file modules, the
+    tool's name, its arguments and the workspace's read-only prefixes. They are loaded from
+    memory as one package, the light room's Workspace is built on the room's workspace folder,
+    and the tool's own handler runs: the same path rules, limits and results as in the light
+    room. Nothing is written to the room but what the tool itself writes. A tool that raises
+    answers with the exception's class name and message (exit 0); this helper's own refusals
+    (fail, exit 3) all come before the tool runs."""
+    import asyncio, importlib, importlib.abc, importlib.util, zlib
+    size = number(size, 1, FILES)
+    raw = read_exact(size)
+    try:
+        inflate = zlib.decompressobj()
+        body = inflate.decompress(raw, FILES_PLAIN)
+        if not inflate.eof or inflate.unconsumed_tail:
+            fail("the file request is too large")
+        request = json.loads(body)
+        modules, tool, args, readonly = request["modules"], request["tool"], request["args"], request["readonly"]
+    except (ValueError, KeyError, TypeError, zlib.error):
+        fail("invalid room request")
+    if (not isinstance(modules, dict) or not all(isinstance(k, str) and re.fullmatch(r"[a-z_]{1,40}", k)
+                                                  and isinstance(v, str) for k, v in modules.items())
+            or not isinstance(tool, str) or not isinstance(args, dict)
+            or not all(isinstance(k, str) for k in args) or not isinstance(readonly, list)
+            or not all(isinstance(p, str) for p in readonly) or "workspace" not in modules):
+        fail("invalid room request")
+    os.close(open_dir(workspace, True))
+    root = os.path.join(home(), workspace)
+    package = "xenteck_room_files"
+
+    class Bundle(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+        def find_spec(self, name, path=None, target=None):
+            leaf = name[len(package) + 1:] if name.startswith(package + ".") else None
+            if name == package or leaf in modules:
+                return importlib.util.spec_from_loader(name, self, is_package=name == package)
+            return None
+
+        def create_module(self, spec):
+            return None
+
+        def exec_module(self, module):
+            if module.__name__ != package:
+                leaf = module.__name__[len(package) + 1:]
+                exec(compile(modules[leaf], "room-files/" + leaf + ".py", "exec"), module.__dict__)
+
+    sys.meta_path.insert(0, Bundle())
+    try:
+        tools = importlib.import_module(package + ".workspace")
+        finder = importlib.import_module(package + ".seat_find") if "seat_find" in modules else None
+    except ImportError as exc:
+        fail("the room's python3 %s cannot load the seat's file tools (%s); the solid room needs 3.11 or newer"
+             % (sys.version.split()[0], type(exc).__name__))
+    space = tools.Workspace(root, readonly_prefixes=tuple(readonly))
+    specs = {spec.name: spec for spec in space.specs() + ([finder.spec(space)] if finder else [])}
+    if tool not in specs:
+        fail("no such file tool")
+    try:
+        text = json.dumps({"result": asyncio.run(specs[tool].handler(**args))}, separators=(",", ":"))
+    except Exception as exc:
+        text = json.dumps({"raised": type(exc).__name__, "message": str(exc)[:500]}, separators=(",", ":"))
+    sys.stdout.write(text + "\n")
+    sys.stdout.flush()
+    os._exit(0)
+
+
 OPS = {"hello": op_hello, "netprobe": op_netprobe, "start": op_start, "output": op_output, "input": op_input, "stop": op_stop,
-       "forget": op_forget, "put": op_put, "get": op_get}
+       "forget": op_forget, "put": op_put, "get": op_get, "files": op_files}
 try:
     CALLS = count_call()
     operation = OPS.get(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -1171,5 +1266,5 @@ except Exception as exc:
 
 HELPER = _HELPER.substitute(PROTOCOL=PROTOCOL, BASE=BASE, SEGMENT=SEGMENT_BYTES, SPOOL=SPOOL_BYTES,
                             READ=READ_BYTES, PUT=PUT_BYTES, INPUT=INPUT_BYTES, MAX_SECONDS=MAX_SECONDS,
-                            PATH=ROOM_PATH)
+                            PATH=ROOM_PATH, FILES=FILES_BYTES, FILES_PLAIN=FILES_PLAIN_BYTES)
 HELPER_BYTES = HELPER.encode("utf-8")
