@@ -654,6 +654,10 @@ jobs:
           grep -Fqx "Skills, solid room: the project's skills were listed and read in the room's workspace by the light room's own skill code, as the room's account; the operator's skills were read on the bench; a skill only in the bench's checkout was not seen; a name in both places was named a collision as in the light room." "$scratch/solid-mcp.log"
           grep -Eq '^Ran 10 tests' "$scratch/solid-mcp.log"
           grep -Fqx 'OK' "$scratch/solid-mcp.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_room_admin.py -v 2>&1 | tee "$scratch/room-admin.log"
+          grep -Fqx "Room lifecycle: room check reached the test room by its pinned key and reported its account, Python, Git, workspace and free disk, and refused a wrong host key; room seed made the empty room workspace a checkout of the bench's branch; room fetch brought the room's workspace back as data into a new private folder, without .git, links or anything outside it; room reset emptied the room's workspace, and refused while a job ran." "$scratch/room-admin.log"
+          grep -Eq '^Ran 3 tests' "$scratch/room-admin.log"
+          grep -Fqx 'OK' "$scratch/room-admin.log"
       - name: Verify offline speech with real FFmpeg and Flite
         run: |
           set -euo pipefail

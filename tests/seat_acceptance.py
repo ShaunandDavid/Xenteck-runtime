@@ -68,9 +68,7 @@ REPO = Path(__file__).resolve().parents[1]
 SCOREBOARD = REPO / "docs" / "SEAT_SCOREBOARD.md"
 SCOREBOARD_SOLID = REPO / "docs" / "SEAT_SCOREBOARD_SOLID.md"
 # Solid room: rows whose tools have no room version yet. Each is PARTIAL with this reason, never PASS.
-ROOM_PENDING = {
-    2: "the room machine's languages are installed by the room host guide, not written yet (plan v7 A10)",
-}
+ROOM_PENDING = {}
 IMAGE = "fixture/seat@sha256:" + "a" * 64
 
 # Stand-in Docker client: "run" becomes real Bash in the bind-mounted workspace; every

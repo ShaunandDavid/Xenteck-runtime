@@ -173,14 +173,163 @@ xenteck --db STATE --workspace WORK --local-model qwen3:4b --seat-budget open \
   --model-context 16384 --model-seconds 1200 --wall-seconds 10800 start --open-seat "..."
 ```
 
+## Layout C: solid room on a rented machine
+
+Status: **Unverified.** No real room machine has been set up from these steps
+yet; renting one is Grandpa's decision, and nothing here rents anything. The
+same steps on one machine (a second account behind a real sshd, network
+closed: `scripts/test_room.sh`) are Integration-tested, and so are the four
+`xenteck room` commands below (TEST_MATRIX, "Room lifecycle").
+
+In the solid room (`docs/SOLID_ROOM.md`) the seat's shell, file, Git, install,
+browser and MCP tools run on a separate Linux machine, the room, as an
+ordinary account; the engine, ledger, hold store, keys and model stay on your
+machine, the bench. The bench reaches the room over SSH with a pinned host key
+and its own key only.
+
+**What it costs (named, not incurred).** A rented machine is billed by its
+provider for as long as it exists (often by the hour or month), plus any
+traffic, snapshots or extra disk the provider charges for. The provider's own
+price list is the only source for the amount. Nothing in this guide creates,
+resizes or pays for anything; Grandpa rents the machine.
+
+**The room machine.** A fresh Ubuntu LTS server (24.04 or newer: the room's
+`/usr/bin/python3` must be 3.11 or newer), with at least 2 GB of memory and
+10 GB of free disk. Use it for nothing else: rooms are disposable, and a
+program that breaks the room's kernel owns the room. Put no keys, ledgers or
+hold stores on it.
+
+1. On the bench, make the bench's own key for the room (it never leaves the
+   bench) and keep the room's files together, outside any workspace:
+
+   ```
+   install -d -m 700 ~/.xenteck/room
+   ssh-keygen -q -t ed25519 -N '' -C xenteck-bench -f ~/.xenteck/room/client
+   cat ~/.xenteck/room/client.pub
+   ```
+
+2. On the room machine, as root (the provider's console or your own admin
+   login), install what the seat uses: Python with pip, Git, Bash, Node and
+   PowerShell (the seat's four languages), Google Chrome for `browser.open`,
+   and nftables for the network rule below:
+
+   ```
+   apt-get update
+   apt-get install -y --no-install-recommends openssh-server python3 python3-pip git bash \
+     nodejs ca-certificates wget nftables
+   . /etc/os-release
+   wget -q "https://packages.microsoft.com/config/ubuntu/$VERSION_ID/packages-microsoft-prod.deb" -O /tmp/ms.deb
+   dpkg -i /tmp/ms.deb && apt-get update && apt-get install -y --no-install-recommends powershell
+   wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -O /tmp/chrome.deb
+   apt-get install -y /tmp/chrome.deb
+   ```
+
+   Ubuntu's own `chromium` package is a snap; a snap browser on the room is
+   Unverified. The room's languages and browser come only from this step.
+
+3. Still as root, make the room account: an ordinary account (never root),
+   no password, the bench's public key only:
+
+   ```
+   useradd --create-home --shell /bin/bash seatroom
+   usermod -p '*' seatroom
+   install -d -m 700 -o seatroom -g seatroom /home/seatroom/.ssh
+   printf '%s\n' 'ssh-ed25519 AAAA...the line client.pub printed... xenteck-bench' \
+     > /home/seatroom/.ssh/authorized_keys
+   chown seatroom:seatroom /home/seatroom/.ssh/authorized_keys
+   chmod 600 /home/seatroom/.ssh/authorized_keys
+   ```
+
+4. Still as root, let SSH accept keys only, and give the room account no
+   forwarding, tunnels or terminal:
+
+   ```
+   cat > /etc/ssh/sshd_config.d/10-xenteck-room.conf <<'SSHD'
+   PasswordAuthentication no
+   KbdInteractiveAuthentication no
+   Match User seatroom
+       AllowTcpForwarding no
+       AllowStreamLocalForwarding no
+       AllowAgentForwarding no
+       X11Forwarding no
+       PermitTunnel no
+       PermitTTY no
+       PermitUserRC no
+   SSHD
+   sshd -t && systemctl reload ssh
+   ```
+
+5. Close the room account's network (P7): follow "The solid room's network"
+   below with `ROOM_USER` set to `seatroom`. The bench's room check refuses a
+   room whose settings say `"network": "closed"` until that holds.
+
+6. Read the room's host key on the room machine itself (the provider's console,
+   not over the network you are about to trust), and pin it on the bench:
+
+   ```
+   cat /etc/ssh/ssh_host_ed25519_key.pub          # on the room machine
+   printf '%s %s\n' ROOM_IP 'ssh-ed25519 AAAA...that key...' > ~/.xenteck/room/known-host   # on the bench
+   ```
+
+   Use `[ROOM_IP]:PORT` instead of `ROOM_IP` if SSH listens on a port other
+   than 22.
+
+7. On the bench, write the room's settings file (private, outside any
+   workspace):
+
+   ```
+   cat > ~/.xenteck/room/room.json <<JSON
+   {"host": "ROOM_IP", "port": 22, "user": "seatroom",
+    "known_hosts": "$HOME/.xenteck/room/known-host", "identity": "$HOME/.xenteck/room/client",
+    "network": "closed", "workspace": "workspace"}
+   JSON
+   chmod 600 ~/.xenteck/room/room.json
+   ```
+
+   Add `"gateway": {...}` as shown in "The solid room's network" to let the
+   seat's shell reach listed hosts.
+
+8. On the bench, check the room. Every required line must say `ok`; the
+   command exits 0 only then:
+
+   ```
+   xenteck room check --seat-room ~/.xenteck/room/room.json
+   ```
+
+**Each task.** Seed the room's empty workspace with your checkout's branch
+(sent as a Git bundle, checked out by the room's Git), run the seat with
+`--seat-room`, bring the workspace back as data into a new folder if you want
+it (no `.git`, links or special files; Git work comes back through the seat's
+pull request), and empty the room for the next task:
+
+```
+xenteck room seed  --seat-room ~/.xenteck/room/room.json --workspace ~/work/project
+xenteck --db ~/.xenteck/state.sqlite --workspace ~/work/project --seat-room ~/.xenteck/room/room.json \
+  --git-read --seat-budget open start --open-seat "..."
+xenteck room fetch --seat-room ~/.xenteck/room/room.json --into ~/.xenteck/fetched/task-1
+xenteck room reset --seat-room ~/.xenteck/room/room.json
+```
+
+`room reset` refuses while a job of the seat still runs on the room.
+
+**MCP peers on the room.** With `--seat-room`, the `--seat-mcp` file names
+each peer's command, arguments and `cwd` (default `/`) as paths on the room.
+The room refuses a peer its own account could change, so install peers as
+root, for example under `/opt/xenteck-peers` (owned by root, not writable by
+others), and get each pin with
+`python -m xenteck.seat_mcp inspect FILE PEER TOOL --seat-room ~/.xenteck/room/room.json`.
+A room's `python3` has no MCP SDK unless you install one there for the peer.
+
+**Browser on the room.** Pass `--seat-browser /usr/bin/google-chrome` (the path
+on the room) with `--seat-room`.
+
 ## The solid room's network
 
 Status: **Unverified.** Nothing here has run on a real room machine yet;
 renting one is Grandpa's decision. The one-machine test room
 (`scripts/test_room.sh`) closes its account's network the same way with an
 iptables owner match, and that is Integration-tested (TEST_MATRIX, "The
-allow-list gateway"). The full room setup (accounts, sshd, keys) is run plan
-v7 A10 and will join this guide.
+allow-list gateway"). The rest of the room's setup is "Layout C" above.
 
 In the solid room the seat's programs reach the network only through the
 bench's allow-list gateway (`docs/SOLID_ROOM.md`, "The allow-list gateway").
