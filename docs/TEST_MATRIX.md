@@ -2812,7 +2812,7 @@ line, "Ran 1 test" and OK.
 | Check | Status |
 | --- | --- |
 | The sixteen probes, each seat built as `--seat-room` builds it with the hold enrolled, each row in its own folder on a test room (a second ordinary account behind a real sshd, network closed), the folder removed afterwards: rows 1, 3, 4, 5, 6, 7, 12, 13, 14, 15 and 16 PASS (the shell and file tools on the room; memory, subagents, the hold drills, the web API and both model protocols with the room's tools); every row's hold column "yes" | Integration-tested (one machine; local as an ordinary user, two runs identical; hosted CI: not yet run when this was written) |
-| Rows 2 (room host guide, A10), 8 and 9 (dependencies, Git and the forge, A6), 10 (browser, A8) and 11 (MCP peers and skills, A9) are PARTIAL with that reason, never PASS, whatever their parts show | Integration-tested (the test asserts it row by row) |
+| Rows 2 (room host guide, A10), 8 and 9 (dependencies, Git and the forge, A6), 10 (browser, A8) and 11 (MCP peers and skills, A9) are PARTIAL with that reason, never PASS, whatever their parts show | Integration-tested (the test asserts it row by row); row 10 left the list with A8 (see "The browser on the room") |
 | Row 14's second drill in the solid room: a hold while `shell.run` runs on the room stops the task, nothing runs while held, and after signed review and clearance the same task resumes and finishes | Integration-tested (one machine) through the scoreboard |
 | The light scoreboard is unchanged (the same probes read the bench's workspace through the same accessors) | Fixture-tested (`Scoreboard` still matches `SEAT_SCOREBOARD.md`) |
 | Two real machines | Unverified (waits on Grandpa's rental) |
@@ -2842,3 +2842,31 @@ the room case is skipped in the full suite.
 | The one-machine test room's loopback is open to the room account, so on it a room program could reach a server on the bench's loopback without the gateway | Known limit of the test room (P4/P10): a real room is another machine whose firewall allows only the bench's gateway address |
 | On a real room machine, nothing gets around the gateway (the firewall in `docs/SEAT_HOST.md`, "The solid room's network") | Unverified (waits on a rented machine) |
 | What a program sends to a listed host | Not inspected (CONNECT carries TLS end to end); listing a host lets the room's programs send it anything |
+
+## The browser on the room (2026-12-17, Opus 5.5 hourly run, 03:06Z; plan v7 item 10, A8)
+
+`src/xenteck/solid_browser.py` (`SolidBrowser`, `room_browser_path`), the room
+helper's `browser` operation, `RoomChannel.browser` and `BrowserStream`
+(`src/xenteck/room_channel.py`), the light browser's steps made overridable
+(`src/xenteck/seat_browser.py`: `_preflight`, `_new_profile`, `_drop_profile`,
+`_finish`, `failure_sentence`), `build_runtime` (with `--seat-room`,
+`--seat-browser` names the room's browser and `browser.open` is kept).
+`tests/test_solid_browser.py`, 10 tests; the CI test job's room step runs the
+file against the runner's test room and pins its pass line, "Ran 10 tests" and
+OK; the room case is skipped in the full suite. The solid scoreboard's row 10.
+
+| Check | Status |
+| --- | --- |
+| Pass line, against a real sshd and a second ordinary account whose network is closed, with a real headless Chromium: the page opened in Chromium started on the room as the room account (every Chrome process seen on the machine during the visit ran under the room account, none under the bench's; the room reported the same account for the start); the page's script ran; the runtime on the bench fetched only the page's own origin's GETs and refused and listed another origin, an image elsewhere and a POST; then a hold committed while a page loaded stopped the browser before it fetched anything more; after each, no process of the room account was alive and no browser profile was left in the room's `/tmp` | Integration-tested (one machine; local as an ordinary user with the room set up as root; hosted CI: not yet run when this was written) |
+| `browser.open` in the solid room keeps the light tool's name, fields, types, scope (`web:browse`), risk (`ask`) and description; its time limit is the light one plus 30 s; `--seat-browser` names a path on the room (absolute, plain characters, no `..`) that the bench does not look for; without `--seat-room` the light rule (an executable on this machine) is unchanged | Fixture-tested |
+| The room helper's `browser` operation on this account, with `/bin/sh` standing in for the SSH client: a start that stays silent is stopped and started once more with a new profile, and when that one is silent too the page fails with the light room's sentence after exactly two starts; every process each start began, including one that left its session, is gone, and no job folder or profile is left | Fixture-tested |
+| A browser that exits while starting is named by its exit and not started again; a known startup failure in its error output is named by the light room's sentence without the browser's own words; a path with no executable browser on the room is refused with "the room has no executable browser at that path" | Fixture-tested |
+| The room ends a browser when the bench closes its side (in under 10 s, its end frame says it had not ended by itself) and when the bench keeps its side open past the browser's time limit (end frame `timed_out`) | Fixture-tested |
+| The room helper itself killed outright: the browser's processes keep running; the job's stop then finds and kills them by the browser's group and session and removes the job's folder and profile | Fixture-tested |
+| A real Chromium reads the page through the room helper's relay (scripts ran, the same requests fetched and refused as in the light room) | Fixture-tested (this account through `/bin/sh`; needs Chrome or Chromium) |
+| Solid scoreboard row 10: PASS only when every browser start was reported by the room as the room's account, not the bench's; the light board's row 10 text is unchanged | Integration-tested (one machine) through the scoreboard |
+| The light browser after its steps were split out (`tests/test_seat_browser.py`, 14 tests) | Fixture-tested (unchanged results) |
+| Scratch mutations, each reverted, each failing the file: the room helper not killing the browser at the end; `browser.open` not kept in the solid room (refused instead); the bench not having the room confirm the job's stop | Fixture-tested |
+| A Chromium whose profile path is long: its singleton socket path passes 107 bytes and it aborts (found while building; the room's profile is a short private folder in `/tmp`) | Fixed; covered by the real-browser cases |
+| Processes of a browser that left both its group and its session after the room helper itself was killed outright | Not promised (same as a shell job whose supervisor died) |
+| Two real machines; a room whose Chromium needs Chrome's setuid sandbox helper | Unverified (no rented machine; the hosted runner's Google Chrome is the first real check of the second) |

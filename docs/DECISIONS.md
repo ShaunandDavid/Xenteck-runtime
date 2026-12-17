@@ -1999,3 +1999,44 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not changed.** What the hold promises (the gateway adds a refusal after a
   hold; it releases nothing); the light room (its shell still has no network
   at all); `web.fetch`, which still asks for every fetch.
+
+## The browser on the room (2026-12-17, run plan v7 A8)
+
+- **Ruling built on.** Decision `runtime_solid_room_ruling_20261216`. Grandpa,
+  10:50 AM Eastern on 2026-12-16: "I'd like a version that's just more solid,
+  even if I have to rent a computer and run it on a computer". What was
+  proposed back: "Solid room = a whole separate rented Linux machine is the
+  room; the agent gets a full shell and real tools inside it; the Sanhedrin's
+  side (the cord, the keys, the record) lives on a different machine it cannot
+  touch." His answer, 3:11 PM Eastern: "Just like before, non stop write up a
+  plan first so there's no drift and just keep pushing threw it, I like where
+  your head is". Run plan v7 pins P3 ("Every seat tool that runs a program or
+  touches a file runs on the room: shell, file tools, git, dependency installs,
+  browser, local MCP peers") and item 10: "Chromium starts on the room, not on
+  the bench; the runtime still fetches and checks every request, or routes it
+  through the gateway."
+- **Built.** `src/xenteck/solid_browser.py`: with `--seat-room`, Chromium runs
+  on the room as the room's account through one SSH connection per start
+  (the room helper's `browser` operation relays its DevTools pipe); every
+  request the page makes is still decided and fetched by the runtime on the
+  bench, by the light room's rules, unchanged. The browser is a job on the
+  room, stopped and confirmed gone when its page ends.
+- **Choices of mine, for Grandpa or the attended chat to strike.**
+  1. *The runtime fetches, not the gateway.* Of the plan's two ways, the page's
+     requests stay with the runtime on the bench (the light room's rule: the
+     approved page's own origin only, from the checked address), so the room
+     needs no network for the browser and the result is the same in both rooms.
+     The task's gateway is not given to the browser.
+  2. *`--seat-browser` means the path on the room* when `--seat-room` is set; the
+     bench does not check it (it cannot see the room's files); the room refuses
+     a path with no executable there.
+  3. *The time limit is the light one plus 30 seconds*, as for the room's file
+     tools; the room ends the browser by itself after that limit.
+  4. *The room's profile lives in `/tmp`* (a private folder, as in the light
+     room), not in the job's folder: Chromium aborts when its profile path is
+     long enough that its socket path passes 107 bytes. The job's folder records
+     the profile so the job's cleanup removes it too.
+- **Not changed.** The light browser's behaviour (its code was only split into
+  steps the room version overrides); what the hold promises (the room browser
+  stops with the hold and is confirmed gone, or its lease waits for signed
+  review); the gateway; the light room.

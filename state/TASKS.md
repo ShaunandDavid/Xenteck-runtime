@@ -3522,3 +3522,29 @@ no Docker inside the distro so Docker cases skip):
 - Missing: listed ports other than 443; the gateway for anything but the solid
   room's shell jobs (browser A8, MCP peers A9 will need it when they move to
   the room).
+
+## Solid room: the browser on the room (2026-12-17, Opus 5.5 hourly run, 03:06Z; plan v7 item 10, A8)
+
+- Implemented: `src/xenteck/solid_browser.py` (`SolidBrowser`,
+  `room_browser_path`, `ROOM_SECONDS`, `LIFETIME`); the room helper's `browser`
+  operation, `RoomChannel.browser` and `BrowserStream` in
+  `src/xenteck/room_channel.py` (one SSH connection per browser start; the
+  DevTools pipe relayed in frames; the profile a private folder in the room's
+  `/tmp`, removed by the helper or by the job's `forget`); the light
+  `SeatBrowser` split into overridable steps (`_preflight`, `_new_profile`,
+  `_drop_profile`, `_finish`) and `failure_sentence`, same behaviour; with
+  `--seat-room`, `--seat-browser` names the browser on the room and
+  `browser.open` is kept, not refused. Solid scoreboard row 10 leaves
+  `ROOM_PENDING` and passes only when the room reported every start as the
+  room's account: 12 of 16.
+- Fixture-tested and Integration-tested (one machine, a second account behind
+  a real sshd, real headless Chromium) as labelled in `docs/TEST_MATRIX.md`
+  ("The browser on the room"). Local as an ordinary user against a local test
+  room. Hosted CI: not yet run when this was written.
+- Unverified: two real machines; a room whose Chrome uses the setuid sandbox
+  helper (the hosted runner's Google Chrome is the first check).
+- Not promised: a browser process that left both its group and its session
+  after the room helper itself was killed outright (same as a shell job whose
+  supervisor died).
+- Missing: MCP peers on the room (A9), the room host guide and lifecycle
+  (A10); the room's Chromium is installed by the host guide (A10).

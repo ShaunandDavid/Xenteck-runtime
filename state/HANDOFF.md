@@ -2119,3 +2119,27 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - `SolidShell.brief_room` now also says the file tools work in the room's
   workspace folder (the 00:06Z run's A4 follow-up note) and, with a gateway,
   names it and up to six listed hosts.
+
+## The browser on the room (2026-12-17, Opus 5.5 hourly run, 03:06Z)
+
+- `SolidBrowser` is the light `SeatBrowser` with `_launch`, `_finish`,
+  `_preflight` and the profile steps overridden; the page logic (`_visit`,
+  `_Page`, the request rules) is shared. Change the light browser's steps and
+  the room version follows; keep `_finish` able to run after a cancel.
+- One SSH connection per browser start: `RoomChannel.browser` sends the helper
+  and a JSON request (path, switches, startup markers, error-file name), then
+  NOTHING until the helper's R frame, because the helper read the request
+  through Python's buffered stdin and then reads fd 0 raw. Keep that order if
+  you add a stream op (A9's MCP peers can reuse `BrowserStream`'s framing).
+- Frames from the room: kind byte, 4-byte length, body. R ({"uid","pid"}), D
+  (raw DevTools bytes, at most 64 KiB), E ({"ended","marker","remaining",
+  "timed_out"} or {"error"}). A line starting with "{" is the helper's own
+  refusal (fail()).
+- The browser is a job: its folder has `supervisor` (helper pid, start, the
+  browser's pid as group and session), `owner`, `profile` (the `/tmp` path),
+  `status.json` at the end. `stop_confirmed(job)` is ALWAYS called after a page,
+  so `RoomUnconfirmed` reaches the engine when the room cannot confirm.
+- Chromium aborts with "Socket path too long" when its profile path is long
+  (the singleton socket must fit 107 bytes): keep the room profile short.
+- When A6/A9/A10 land, row 10's room evidence (`SolidBrowser.started`, the
+  room's uid for each start) is what makes it PASS; do not drop it.
