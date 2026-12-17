@@ -3653,3 +3653,14 @@ no Docker inside the distro so Docker cases skip):
 - Not counted (by design, DECISIONS "Time and token counts"): calls interrupted
   by a hold, a cancel or the task's time limit; the runtime's own window
   refusals; a reviewer's or child's calls in its parent's totals.
+- Fixed on the way (named red run): the push run on ba1de91 (49986563771)
+  failed only in the postgres job's `PostgresCockpitHistory.
+  test_workspace_replacement_and_bad_filter_clear_old_results`: the cockpit's
+  once-a-second refresh fired while its screen was being taken down and its
+  notice found no `#feedback` (the same flake as run 49847995430 on
+  2026-12-16; its pull_request twin was green). The timer now calls
+  `Cockpit._tick`, which drops a `NoMatches` from that refresh; user-started
+  refreshes are unchanged. Regression test
+  `test_a_refresh_that_fires_while_the_cockpit_closes_is_dropped` (SQLite and
+  PostgreSQL) reproduces the error with `refresh_views()` and passes with the
+  tick. Fixture-tested.

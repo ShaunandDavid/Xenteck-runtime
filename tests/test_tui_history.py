@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 try:
+    from textual.css.query import NoMatches
     from textual.widgets import Button, Input, Select, Static, TabbedContent
     from xenteck.tui import Cockpit
     from xenteck.tui_history import page
@@ -110,6 +111,21 @@ class HistoryTerminalScenarios:
                 self.assertEqual(self.app.selected, initial_task)
             self.assertEqual(before, {key: (self.ledger.get(key), self.ledger.events(key)) for key in all_tasks})
         print("Real Textual task history paged one workspace without reading payloads or changing tasks")
+
+    async def test_a_refresh_that_fires_while_the_cockpit_closes_is_dropped(self):
+        # Hosted CI (push runs 49847995430 and 49986563771, postgres job): the once-a-second refresh
+        # fired after the workspace was replaced while the screen was being taken down, and its
+        # notice found no #feedback. Remove it as teardown does, then tick.
+        self.task()
+        async with self.app.run_test(size=(96, 31)) as pilot:
+            await pilot.pause()
+            self.work.rename(self.root / "previous")
+            self.work.mkdir()
+            await self.app.query_one("#feedback").remove()
+            with self.assertRaises(NoMatches):  # the error those runs reported
+                self.app.refresh_views()
+            self.app._tick()  # the timer's own call drops it
+            await pilot.pause()
 
     async def test_workspace_replacement_and_bad_filter_clear_old_results(self):
         task = self.task()

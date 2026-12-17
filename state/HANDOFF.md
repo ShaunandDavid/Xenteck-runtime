@@ -2265,3 +2265,6 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   itself not exercised here).
 - If a future item adds token budgets, read them from these events; nothing
   decides anything from them today.
+- The cockpit's interval timer calls `Cockpit._tick`, not `refresh_views`:
+  `_tick` drops `NoMatches` (widgets gone while the app closes). Do not route
+  user actions through `_tick`; a missing widget there is a real bug.

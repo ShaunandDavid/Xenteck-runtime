@@ -12,6 +12,7 @@ from time import time
 from rich.text import Text
 from textual import events, on, work
 from textual.app import App, ComposeResult, ScreenStackError
+from textual.css.query import NoMatches
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
@@ -605,7 +606,15 @@ class Cockpit(App[None]):
 
     def on_mount(self):
         self.refresh_views()
-        self.set_interval(1.0, self.refresh_views)
+        self.set_interval(1.0, self._tick)
+
+    def _tick(self):
+        """The once-a-second refresh. It can fire once more while the app is closing and its
+        widgets are already gone; that refresh has nothing to show and is dropped."""
+        try:
+            self.refresh_views()
+        except NoMatches:
+            pass
 
     def _notice(self, text):
         cleaned = "".join(ch if ch.isprintable() else " " for ch in str(text))
