@@ -2225,3 +2225,20 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - The solid board's header now names the browser, MCP and skills; ROOM_PENDING
   holds only row 2 (A10). When A10 lands, remove it and regenerate with a test
   room up (`. DIR/room.env; python tests/seat_acceptance.py --solid --write`).
+
+## Room lifecycle (2026-12-17, Opus 5.5 hourly run, 04:06Z)
+
+- `xenteck room ...` dispatches to `room_admin.main` before the main parser
+  (like `skills`, `task-audit`). It takes only `--seat-room ROOM.json` (plus
+  `--workspace`/`--git` for seed, `--into` for fetch).
+- Helper ops: `survey WORKSPACE` (python version, `/usr/bin/git`, bash/git/node/
+  pwsh on the room PATH, free bytes, workspace absent/empty/in use), `reset
+  WORKSPACE` (refuses while any job's supervisor is alive: `running_jobs()`),
+  `fetch WORKSPACE` (gzip tar, base64 in the JSON reply, `FETCH_BYTES` 8 MiB,
+  reply bound `FILES_REPLY_MAX`).
+- `room_admin.unpack` is the only place the bench reads a fetched archive:
+  keep its member check (plain files and folders, plain names, no `.git`,
+  `MEMBERS`, `UNPACKED_BYTES`) ahead of `extractall(filter="data")`.
+- The solid board is 16 of 16 with `ROOM_PENDING` empty; row 2 is a text
+  check of SEAT_HOST.md's Layout C, so keep the four language names in that
+  section.

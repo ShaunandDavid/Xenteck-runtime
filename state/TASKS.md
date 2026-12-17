@@ -3610,3 +3610,20 @@ no Docker inside the distro so Docker cases skip):
 - Missing: a room peer reaching a listed host through the task's gateway; the
   room host guide and lifecycle (A10), which must say where room peers live (a
   folder the room's account cannot change).
+
+## Solid room: room lifecycle and the host guide (2026-12-17, Opus 5.5 hourly run, 04:06Z; plan v7 item 12, A10)
+
+- Implemented: `src/xenteck/room_admin.py` (`xenteck room check|seed|fetch|
+  reset`, `unpack`); the room helper's `survey`, `reset` and `fetch`
+  operations with `RoomChannel.survey`/`reset`/`fetch`; a refused seed takes
+  back its bundle (`SeatGit.seed`); `docs/SEAT_HOST.md` "Layout C: solid room
+  on a rented machine" (packages for the four languages and Chrome, the room
+  account, sshd, the P7 network rule, pinning, settings, per-task commands,
+  costs named). Solid scoreboard row 2 reads Layout C: `ROOM_PENDING` is
+  empty and the solid board is 16 of 16.
+- Fixture-tested and Integration-tested (one machine, a second account behind
+  a real sshd, network closed) as labelled in `docs/TEST_MATRIX.md` ("Room
+  lifecycle"). Local as an ordinary user against a local test room. Hosted CI:
+  not yet run when this was written.
+- Unverified: the host guide's commands on a real rented machine; two
+  machines (waits on Grandpa's rental).

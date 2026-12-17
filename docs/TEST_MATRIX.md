@@ -2967,3 +2967,21 @@ The solid scoreboard's row 11.
 | The room helper's `peer` operation on this account through `/bin/sh`: the peer's input and output relayed; when the bench closes its side, and when its time runs out (end frame `timed_out`), the peer and a child that left its session are gone and no job folder is left; a peer whose command, an argument path, a `--config=` path or its working folder this account could change, or whose command is a link this account could change, is refused with the room's sentence and never runs; a missing command and a working folder that is not a folder are refused | Fixture-tested |
 | Solid scoreboard row 11: PASS only when the MCP peer answered as the room's account; the light board's row 11 text is unchanged; the solid board is 15 of 16 | Integration-tested (one machine) through the scoreboard |
 | Two real machines; a peer on the room reaching the network through the task's gateway | Unverified / Missing |
+
+## Room lifecycle (2026-12-17, Opus 5.5 hourly run, 04:06Z; plan v7 item 12, A10)
+
+`src/xenteck/room_admin.py` (`xenteck room check|seed|fetch|reset`, `unpack`),
+the room helper's `survey`, `reset` and `fetch` operations and
+`RoomChannel.survey`/`reset`/`fetch` (`src/xenteck/room_channel.py`), a refused
+seed taking back its bundle (`SeatGit.seed`), `docs/SEAT_HOST.md` "Layout C:
+solid room on a rented machine". `tests/test_room_admin.py`, 3 tests; the CI
+test job's room step runs the file against the runner's test room and pins its
+pass line, "Ran 3 tests" and OK; the room case is skipped in the full suite.
+
+| Check | Status |
+| --- | --- |
+| Pass line, against a real sshd and a second ordinary account whose network is closed, through the real CLI (`python -m xenteck.cli room ...`): `room check` reached the room with the pinned key and printed `ok` for the account (its uid), the test-room machine, the closed network, Python 3.11+, Git, bash, free disk and the workspace, exit 0; with a wrong host key it was refused (exit 2, "the room's host key is not the pinned key"); `room seed` made the empty room workspace a checkout of the bench's branch (the room's HEAD is the bench's commit); a second seed into the used workspace was refused before anything was sent, and a seed the room itself refused left no bundle behind; `room fetch` brought back exactly the regular files and folders into a new private (0700) folder, leaving out two `.git` entries, a link to `/etc/passwd`, a link inside and a FIFO, and refused an existing folder; `room reset` was refused while a job ran and, after the job was stopped, emptied the workspace | Integration-tested (one machine; local as an ordinary user with the room set up as root; hosted CI: not yet run when this was written) |
+| Unpacking a fetched archive on the bench: plain files and folders land in a new 0700 folder without set-user-ID bits; a link (outside or inside), a hard link, an absolute path, a parent path, `.git` top or nested, a device, a FIFO and an archive past the size bound are each refused before anything is written, and no folder is left | Fixture-tested |
+| Solid scoreboard row 2 reads the host guide's Layout C (Python, Node, Bash, PowerShell): PASS; `ROOM_PENDING` is empty; the solid board is 16 of 16 | Integration-tested (one machine) through the scoreboard |
+| Scratch mutations, each reverted, each failing the file: unpacking without the member check (the "data" filter alone lets an inside link through); the room's fetch keeping `.git`; reset without the running-job refusal; a refused seed keeping its bundle | Fixture-tested and Integration-tested |
+| The host guide's commands on a real rented Ubuntu machine (packages, account, sshd, nftables, pinning) | Unverified (no rented machine) |

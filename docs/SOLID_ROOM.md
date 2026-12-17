@@ -206,9 +206,10 @@ looks at the workspace reads the room's (`Rig.text`, `Rig.plant`). Row 1's wall
 part in the solid room is "the room's own ordinary account, not the bench's,
 with the room's network closed" instead of the container's launch flags; row
 2's languages are the room host guide's (A10), not the light image recipe's.
-Rows whose tools have no room version yet (`ROOM_PENDING`: 2 waits on A10)
-are PARTIAL with that reason, never PASS; row 11 left the list with A9 and
-passes only when the MCP peer answered as the room's account. Rows 8 and 9 pass since A6
+Rows whose tools have no room version yet (`ROOM_PENDING`) are PARTIAL with
+that reason, never PASS; the list is empty since A10 (row 2 reads the room
+host guide's Layout C), and row 11 left it with A9 and passes only when the MCP
+peer answered as the room's account. Rows 8 and 9 pass since A6
 landed: each solid row's room workspace is seeded from the bench's checkout
 first (`Rig.enter`), as the operator does, and the operator's wheelhouse is
 offered in both rooms. Row 10 passes in the solid room only when the browser
@@ -469,6 +470,45 @@ are read in the room's workspace (P3, P4). Solid scoreboard row 11.
 Tested by `tests/test_solid_mcp.py` (TEST_MATRIX, "MCP peers and skills on
 the room").
 
+## Room lifecycle and the host guide (A10)
+
+`src/xenteck/room_admin.py` (`xenteck room check|seed|fetch|reset`) and
+`docs/SEAT_HOST.md`, "Layout C: solid room on a rented machine".
+
+- **`room check`** reaches the room as the seat does (pinned host key, the
+  bench's key only), then reports what the seat needs: an ordinary account,
+  not root and not the bench's own; another machine than the bench unless the
+  settings mark a test room; the network as the settings say (a room said to
+  be closed must prove it); Python 3.11 or newer at `/usr/bin/python3`; Git at
+  `/usr/bin/git`; bash; at least 1 GiB free; a usable workspace folder. Node
+  and PowerShell are reported, not required. Exit 0 only when every required
+  line holds. It changes nothing on the room.
+- **`room seed`** makes the room's empty workspace a checkout of the bench
+  checkout's branch (`solid_git.seed`: one Git bundle, checked out by the
+  room's own Git). It refuses before sending anything when the room's
+  workspace is not empty, and a seed the room refuses takes back the bundle it
+  was sent.
+- **`room fetch`** brings the room's workspace back as data: the room packs
+  its regular files and folders into a gzip tar, leaving out `.git` anywhere,
+  links and special files (at most 8 MiB compressed); the bench unpacks it
+  into a NEW private folder, refusing any member that is not a plain file or
+  folder with a plain relative name, bounded in count and size, with the tar
+  "data" filter on top. Nothing in it runs on the bench. Git work comes back
+  through the seat's pull request (the forge's checked bundle), not here.
+- **`room reset`** empties the room's workspace between tasks (links removed,
+  never followed) and refuses while any job of the seat still runs there.
+- **These are the operator's own commands**, like the other standalone
+  operator commands: they do not take the hold (Grandpa did not approve a hold
+  on operator commands).
+- **The host guide** gives the exact commands for a fresh Ubuntu machine: the
+  four languages, Google Chrome, an ordinary room account with the bench's key
+  only, SSH limited to keys with no forwarding for that account, the network
+  rule (P7, nftables), pinning the host key read on the machine itself, the
+  settings file, and the per-task seed / run / fetch / reset. The cost of a
+  rented machine is named there, never incurred.
+
+Tested by `tests/test_room_admin.py` (TEST_MATRIX, "Room lifecycle").
+
 ## The rules (P1 to P10)
 
 These are pinned. Reopening any of them needs Grandpa.
@@ -547,13 +587,13 @@ Not promised:
 | Room channel (A2) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Solid shell (A3) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
 | Solid files (A4) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine; a room whose Python is older than 3.11 refuses |
-| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 15 of 16 PASS, row 2 PARTIAL with the reason; see SEAT_SCOREBOARD_SOLID.md | A10; a second machine |
+| Solid scoreboard in hosted CI (A5) | Integration-tested (one machine): 16 of 16 PASS; see SEAT_SCOREBOARD_SOLID.md | a second machine |
 | Git on the room (A6, part 1) | Integration-tested (real sshd and a second account on one machine; see TEST_MATRIX) | a second machine |
 | Dependencies on the room (A6, part 2) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
 | Browser on the room (A8) | Integration-tested (real sshd, a second account with its network closed and real headless Chromium, on one machine; see TEST_MATRIX) | a second machine |
 | MCP peers and skills (A9) | Integration-tested (real sshd and a second account with its network closed, on one machine; see TEST_MATRIX) | a second machine |
 | Allow-list gateway (A7) | Integration-tested (real proxy, real refusals in the ledger) | firewall on a real room: Unverified |
-| Room lifecycle and host guide (A10) | Integration-tested commands; host guide Unverified | a rented machine |
+| Room lifecycle and host guide (A10) | Integration-tested commands (real sshd and a second account on one machine; see TEST_MATRIX); host guide Unverified | a rented machine |
 | Two-machine drill | Unverified | Grandpa's rental |
 
 A row of `docs/SEAT_SCOREBOARD_SOLID.md` is PASS only when its tools ran on

@@ -2130,3 +2130,37 @@ Same direction as the open seat. Three changes, each with the default path uncha
   results); approvals (an `ask` tool still waits for the operator in the solid
   room); what the hold promises (a room peer stops with the hold and is
   confirmed gone, or its lease waits for signed review); the gateway.
+
+## Room lifecycle and the room host guide (2026-12-17, run plan v7 A10)
+
+- **Ruling built on.** Decision `runtime_solid_room_ruling_20261216`, as quoted
+  in "MCP peers and skills on the room" above; Grandpa's answer, 3:11 PM
+  Eastern on 2026-12-16: "Just like before, non stop write up a plan first so
+  there's no drift and just keep pushing threw it, I like where your head is".
+  Run plan v7 item 12: "`room check` (reachable, pinned key matches, account is
+  not root, not the bench's own machine unless marked a test room, python3 and
+  git present, workspace folder, free disk), `room seed`, `room fetch`, `room
+  reset` (clears the room's workspace between tasks). `docs/SEAT_HOST.md` gets
+  "Layout C: solid room on a rented machine" with the exact commands for a
+  fresh Ubuntu box, including the firewall for P7. Costs are named, never
+  incurred." Not in the yes: renting anything (Grandpa rents).
+- **Built.** `xenteck room check|seed|fetch|reset` (`src/xenteck/room_admin.py`)
+  and the host guide's Layout C.
+- **Choices of mine, for Grandpa or the attended chat to strike.**
+  1. *Fetch is files only.* The room leaves out `.git` anywhere, links and
+     special files; the bench refuses them too and unpacks into a new private
+     folder only. A `.git` folder unpacked on the bench could run hooks the
+     next time Git is used there; Git work comes back through the seat's pull
+     request (the forge's checked bundle).
+  2. *Fetch carries at most 8 MiB compressed* (one SSH reply); larger
+     workspaces are refused, not split.
+  3. *Reset refuses while any job of the seat runs on the room.*
+  4. *Check requires* Python 3.11+, Git at `/usr/bin/git`, bash and 1 GiB free;
+     Node and PowerShell are reported, not required.
+  5. *No hold on these commands*: they are the operator's own commands, and a
+     hold on operator commands was not approved.
+  6. *A refused seed takes back its bundle* (`SeatGit.seed`), and `room seed`
+     refuses before sending when the room's workspace is not empty.
+  7. *The guide recommends Google Chrome's .deb* for the room browser; Ubuntu's
+     snap Chromium is Unverified.
+- **Not changed.** What the hold promises; the light room; the seat's tools.
