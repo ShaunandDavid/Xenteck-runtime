@@ -486,3 +486,76 @@ def raise_cap(ledger, task_id, tokens, by):
         raise ValueError(f"the new cap must be above the task's current cap ({current}) and what it has used ({used})")
     return ledger.change(row, records=[(RAISE_EVENT, {"tokens_per_task": tokens, "was": current, "used": used,
                                                       "by": by})])
+
+
+CHECK_PROMPT = "Reply with one short sentence saying the XenTeck hosted check reached you."
+
+
+def check(profile_path, keys_path, *, network=None, seconds=60, out=print):
+    """Grandpa's check (plan v9 item 22): one tiny request to the profile's provider, run by the
+    operator by hand. Prints the provider, that the model answered (with its first words) and the usage
+    the provider reported; never the key. Returns 0 when the model answered, 1 when the call failed, 2
+    when the profile or key file was refused before anything was sent."""
+    from .models import Settings
+    try:
+        profile = load_profile(profile_path)
+        seat = provider(profile_path, keys_path, network=network, timeout=seconds, context_tokens=4_096)
+    except ValueError as exc:
+        out(f"The check did not start, nothing was sent: {exc}")
+        return 2
+    out(f"Sending one small request to {profile.host} ({profile.label}, model {profile.model}). The provider "
+        "bills it as a few tokens; nothing from any workspace is sent.")
+
+    async def ask():
+        events = []
+        async for event in seat.generate([{"role": "user", "content": CHECK_PROMPT}], [],
+                                         Settings(profile=PROFILE, context_units=2_000, output_units=400)):
+            events.append(event)
+        return events
+
+    try:
+        events = asyncio.run(ask())
+    except ProviderRefused as exc:
+        message = str(exc)
+        if "refused the key" in message:
+            out(f"The provider refused the key named {profile.key_name}: {message}. Check that key in your key "
+                "file; it was not printed.")
+        else:
+            out(f"The check failed: {message}")
+        return 1
+    except ValueError:
+        out(f"The check failed: the reply from {profile.host} was not a chat answer this runtime can read")
+        return 1
+    text = " ".join("".join(e.text for e in events if e.kind == "text").split())
+    usage = next((e.usage for e in events if e.kind == "done"), None)
+    if not text:
+        out(f"The provider at {profile.host} answered, but the model's reply had no text")
+        return 1
+    out(f"The model answered: {text[:300]}")
+    if usage is None or (usage.prompt_tokens is None and usage.output_tokens is None):
+        out("Usage the provider reported: none (a hosted task on this provider would stop at once: its caps "
+            "need the provider's counts)")
+    else:
+        def count(value):
+            return "not reported" if value is None else f"{value:,}"
+        out(f"Usage the provider reported: {count(usage.prompt_tokens)} prompt tokens, "
+            f"{count(usage.output_tokens)} output tokens")
+    return 0
+
+
+def main(argv=None, *, network=None):
+    """`xenteck hosted check PROFILE [--hosted-keys FILE]`: the operator's own check of one provider."""
+    import argparse
+    import sys
+    parser = argparse.ArgumentParser(prog="xenteck hosted")
+    sub = parser.add_subparsers(dest="command", required=True)
+    one = sub.add_parser("check", help="Send one small request to the profile's provider and say whether the "
+                                       "model answered and what usage it reported (the key is never printed)")
+    one.add_argument("profile")
+    one.add_argument("--hosted-keys", metavar="FILE", default=DEFAULT_KEYS,
+                     help=f"Your private key file (default {DEFAULT_KEYS})")
+    one.add_argument("--seconds", type=int, default=60, help="Time allowed for the call (default 60)")
+    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if not 1 <= args.seconds <= 600:
+        parser.error("--seconds must be 1 to 600")
+    return check(args.profile, args.hosted_keys, network=network, seconds=args.seconds)

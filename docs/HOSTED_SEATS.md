@@ -7,10 +7,19 @@ runtime seats only a local model server, exactly as before.
 Grandpa's word (2026-12-17, 11:55 AM Eastern): "I have apis and api money, can you make it so we
 can add more api?" The pinned rules are H1 to H8 of the run plan (version 9).
 
-**Status of this guide.** Built: plan v9 item 19 (the keyed OpenAI-compatible connection) and item
-20 (the spend caps and what you see). Still to come: item 21 (the Anthropic Messages protocol), item 22
-(the `hosted check` command, the full guide and sample profiles). Every real provider is **Unverified**: no Opie has called one, and none will; the first
-real call to each is Grandpa's, by his own hand.
+**Status of this guide.** Built: plan v9 item 19 (the keyed OpenAI-compatible connection), item 20
+(the spend caps and what you see) and item 22 (`xenteck hosted check` and this guide). Item 21 (the
+Anthropic Messages protocol) is being built by another run. Every real provider is **Unverified**: no
+Opie has called one, and none will. The first real call to each is yours, by your own hand, with
+`xenteck hosted check` (below).
+
+## Your first hosted seat, step by step
+
+1. Make the key file yourself (next section). Never paste a key into a chat with any Opie.
+2. Write a profile for the provider (see "The profile" and the samples at the end).
+3. Run `xenteck hosted check PROFILE.json`. It sends one small request and prints whether the model
+   answered and the usage the provider reported. It never prints the key.
+4. Run a task with `--hosted-profile PROFILE.json --hosted`.
 
 ## What leaves the lab
 
@@ -23,7 +32,17 @@ operator passes `--hosted`. The task's record names the provider and model befor
 ## The key file (yours to make, on your own machine)
 
 One JSON object of key names to keys, for example `{"openai-main": "..."}`. Make it yourself; no
-Opie types, reads back, prints, stores or asks for a key.
+Opie types, reads back, prints, stores or asks for a key. On Linux or WSL:
+
+```
+mkdir -p ~/.config/xenteck
+chmod 700 ~/.config/xenteck
+nano ~/.config/xenteck/hosted-keys.json      # type {"openai-main": "your key here"} and save
+chmod 600 ~/.config/xenteck/hosted-keys.json
+```
+
+Several keys go in the same object, one name each (`{"openai-main": "...", "anthropic-main":
+"..."}`); each profile names the one it uses.
 
 - A plain file (not a link) owned by your own account, readable by nobody else (`chmod 600`).
 - Outside every workspace. Default path `~/.config/xenteck/hosted-keys.json`; another path with
@@ -96,6 +115,25 @@ and the caps in force), the usage the provider reported (`"usage"`) and, for a s
 it reached (`"cap_reached"`). The task history shows the usage per task. The console's task view shows
 the hosted seat, its caps, the usage and a TOKEN CAP REACHED notice.
 
+## Checking a provider: `xenteck hosted check`
+
+```
+xenteck hosted check ~/.config/xenteck/openai-main.json [--hosted-keys FILE] [--seconds 60]
+```
+
+It reads the profile and the key file, sends ONE small request (a fixed sentence, no tools, nothing
+from any workspace, at most 1,024 output tokens) to the profile's host under the same rules as a
+hosted seat, and prints:
+
+- `The model answered: ...` with the first words of the answer, and
+- `Usage the provider reported: N prompt tokens, M output tokens`, or that it reported none (a
+  hosted task on that provider would then stop at once, since its caps need the counts).
+
+With a key the provider refuses it says `The provider refused the key named NAME ... (HTTP 401)`
+and prints neither the key nor the provider's error text. A profile or key file the runtime cannot
+use stops it before anything is sent. Exit status: 0 answered, 1 the call failed, 2 not started.
+The check's few tokens are billed by the provider and are not counted against any cap here.
+
 ## Where the bench calls, and what is refused
 
 Exactly the profile's host, on port 443, with TLS verified for that name, after every address the
@@ -111,3 +149,53 @@ and a hold that lands during a call closes the connection.
   `max_tokens` rather than a newer field name) is for item 22's check and Grandpa's first call.
 - Providers behind an HTTP proxy: the bench connects directly; a machine that can only reach the
   internet through a proxy cannot use a hosted seat yet.
+
+## Sample profiles
+
+Each is **Unverified** until your own `hosted check` passes. Put the model name your account uses in
+`model`; the names below are placeholders. Save each as its own file, for example
+`~/.config/xenteck/openai-main.json`, not writable by others.
+
+### OpenAI (protocol `openai`)
+
+Read on 2026-12-17: the OpenAI API reference page "Create chat completion"
+(developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/), which
+gives `POST https://api.openai.com/v1/chat/completions` with `Authorization: Bearer` and
+`tools`/`tool_calls`/`usage` in the shape this runtime speaks.
+
+```json
+{"label": "openai-main",
+ "endpoint": "https://api.openai.com/v1/chat/completions",
+ "protocol": "openai",
+ "model": "YOUR-OPENAI-MODEL",
+ "key_name": "openai-main",
+ "caps": {"tokens_per_task": 200000, "tokens_per_day": 1000000}}
+```
+
+**Known risk, not tested:** the same page marks the request field `max_tokens` as deprecated in favor
+of `max_completion_tokens` and says it does not work with OpenAI's reasoning (o-series) models. This
+runtime sends `max_tokens`. If your check is refused with HTTP 400 on such a model, that is the
+likely cause; tell an Opie and it can be changed with your word.
+
+### Anthropic (protocol `anthropic`, plan v9 item 21)
+
+Read on 2026-12-17: the Claude API reference page "Create a Message"
+(platform.claude.com/docs/en/api/http/messages/create), which gives `POST
+https://api.anthropic.com/v1/messages`. The `anthropic` protocol is item 21; until it lands this
+profile is refused with "the hosted protocol must be one of: openai".
+
+```json
+{"label": "anthropic-main",
+ "endpoint": "https://api.anthropic.com/v1/messages",
+ "protocol": "anthropic",
+ "model": "YOUR-CLAUDE-MODEL",
+ "key_name": "anthropic-main",
+ "caps": {"tokens_per_task": 200000, "tokens_per_day": 1000000}}
+```
+
+### Others
+
+No other provider's documentation was read for this guide (xAI's documentation could not be loaded
+on 2026-12-17), so there is no sample for it. An OpenAI-compatible provider is a profile with its own
+https chat completions endpoint and `"protocol": "openai"`; read its documentation first and run the
+check.
