@@ -273,6 +273,21 @@ class RealSolidShell(direct.Enrolled):
         self.assertEqual(self.blocking(), [])
         print(PASS)
 
+    async def test_a_same_size_edit_in_the_same_second_runs_the_new_code(self):
+        """As in the light room's container (PYTHONPYCACHEPREFIX in its own /tmp), a room job's
+        bytecode cache is its own, never the workspace's. Solid scoreboard row 7 went red on the
+        runner (PR run 49961875792) when the tests' second run used the first run's cached calc.py."""
+        shell = SolidShell(room.RoomChannel(self.settings), seconds=60)
+        self.addAsyncCleanup(shell.channel.run, f'rm -rf -- "$HOME/{self.settings.workspace}"', 30, [])
+        first = await shell.run("printf 'V = 1\\n' > m.py && python3 -c 'import m; print(m.V)' && ls -a")
+        self.assertEqual(first["exit_code"], 0, first)
+        self.assertEqual(first["output"].split()[0], "1")
+        self.assertNotIn("__pycache__", first["output"], "the cache stayed out of the workspace")
+        # The same size and the same modification second: only a fresh cache sees the change.
+        second = await shell.run("stamp=$(stat -c %Y m.py); printf 'V = 2\\n' > m.py; touch -d @$stamp m.py; "
+                                 "python3 -c 'import m; print(m.V)'")
+        self.assertEqual((second["exit_code"], second["output"].split()), (0, ["2"]), second)
+
 
 if __name__ == "__main__":
     unittest.main()

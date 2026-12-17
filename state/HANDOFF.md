@@ -2166,3 +2166,7 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   installs, as in the light room).
 - The CI room step installs `python3-pip` if the runner's `/usr/bin/python3`
   lacks pip; A10's host guide must install `python3-pip` and `git` on a room.
+- Room jobs' environment now: HOME, PATH, LANG, SHELL, USER/LOGNAME, the
+  gateway's proxy variables (A7), PYTHONPATH (with a wheelhouse) and
+  PYTHONPYCACHEPREFIX=<job folder>/pycache. A same-size edit in the same second
+  made solid row 7 PARTIAL on the runner before the last one existed.

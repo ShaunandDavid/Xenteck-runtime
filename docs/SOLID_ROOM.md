@@ -316,6 +316,11 @@ Tested by `tests/test_gateway.py` (TEST_MATRIX, "The allow-list gateway").
 
 ## Dependencies on the room (A6, part 2)
 
+- **A room job's Python cache.** As the light container sends Python's bytecode
+  cache to its own `/tmp`, every room job sends it to the job's own folder on
+  the room (`PYTHONPYCACHEPREFIX`), removed with the job; a same-size edit in
+  the same second then never runs stale code. Before this, solid scoreboard row
+  7 could go PARTIAL on a fast runner.
 - **The light tool's contract (P9).** With `--seat-room` and `--seat-packages
   DIR`, `deps.install` keeps the light tool's name, description, field, scope
   and risk: a package named in the operator's `DIR/allow.txt` (read with the

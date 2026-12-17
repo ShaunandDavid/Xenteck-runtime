@@ -858,6 +858,10 @@ def supervise(d, command, seconds, interactive, workdir, ready, proxy=None, pack
         env["no_proxy"] = env["NO_PROXY"] = NO_PROXY
     if packages:
         env["PYTHONPATH"] = packages
+    # As in the light room's container: Python's bytecode cache goes to this job's own folder (removed
+    # with the job), never the workspace, where a same-size edit in the same second would otherwise
+    # run the old cached code.
+    env["PYTHONPYCACHEPREFIX"] = os.path.join(d, "pycache")
     child = os.fork()
     if child == 0:
         try:

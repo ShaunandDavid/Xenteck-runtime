@@ -3555,3 +3555,7 @@ no Docker inside the distro so Docker cases skip):
 - Solid scoreboard: row 8 PASS, 13 of 16. Plan v7 item 8 (A6) is complete when
   both parts land.
 - Unverified: two real machines; a room without `python3-pip`.
+- Fixed on the way (A3's solid shell, the light room's own rule): room jobs
+  send Python's bytecode cache to the job's own folder (`PYTHONPYCACHEPREFIX`),
+  as the light container does; solid row 7 had gone PARTIAL on the runner
+  (PR run 49961875792). Integration-tested (one machine).

@@ -2891,3 +2891,20 @@ tests" and OK (and installs `python3-pip` first if the runner's
 | Scratch mutations, each reverted, each failing a test: room jobs without the packages path; the allow list skipped; the wheels left on the room; the hold not checked before the wheels go | Fixture-tested and Integration-tested |
 | A pip killed at its time limit leaves its wheel folder in the room's workspace | Known, not tested |
 | Two real machines; a room without `python3-pip` | Unverified (pip's own error comes back in the install's output; not run against such a room) |
+
+## Solid room: a room job's Python bytecode cache (2026-12-17, Opus 5.5 hourly run, 02:06Z)
+
+Found by the PR run on the Git work (49961875792): solid scoreboard row 7 went
+PARTIAL on the runner ("tests pass afterwards: no") because the room job wrote
+Python's bytecode cache into the workspace, and the patch to `calc.py` kept its
+size and landed in the same second as the first test run, so the second run
+used the stale cache. The light room has always sent the cache to each
+container's own `/tmp` (`PYTHONPYCACHEPREFIX`); room jobs now send it to the
+job's own folder on the room (removed with the job). `tests/test_solid_shell.py`
+is now 7 tests (CI pin "Ran 7 tests"); the solid shell section above still
+says 6, as written then.
+
+| Check | Status |
+| --- | --- |
+| On the test room: a module imported by one `shell.run`, then rewritten with the same size and its modification time set back to the same second, is imported fresh by the next `shell.run` (prints the new value); no `__pycache__` appears in the room's workspace | Integration-tested (one machine; local as an ordinary user; hosted CI: not yet run when this was written) |
+| Scratch mutation: without the per-job cache the test fails (the stale value or a `__pycache__` in the workspace) | Integration-tested |

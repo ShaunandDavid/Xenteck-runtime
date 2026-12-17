@@ -610,7 +610,7 @@ jobs:
           grep -Fqx 'OK' "$scratch/room-channel.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_solid_shell.py -v 2>&1 | tee "$scratch/solid-shell.log"
           grep -Fqx 'Solid shell: the seat ran, started, fed, read and stopped programs on the room; nothing ran under the bench account; a hold stopped the running job, after the hold committed no process of the seat was alive on the room, and the task resumed after signed clearance.' "$scratch/solid-shell.log"
-          grep -Eq '^Ran 6 tests' "$scratch/solid-shell.log"
+          grep -Eq '^Ran 7 tests' "$scratch/solid-shell.log"
           grep -Fqx 'OK' "$scratch/solid-shell.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_acceptance_check.py -v 2>&1 | tee "$scratch/acceptance-room.log"
           grep -Fqx "Acceptance check, solid room: the check's command ran on the room account in the room's workspace and its file part was read there by the room's file tools; a file that exists only on the bench failed the check; nothing of the check ran or was read on the bench" "$scratch/acceptance-room.log"
