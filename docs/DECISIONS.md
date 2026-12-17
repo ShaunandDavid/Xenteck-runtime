@@ -2260,7 +2260,10 @@ Same direction as the open seat. Three changes, each with the default path uncha
      passes 500,000 entries or 256 masks; a folder the bench cannot read is
      skipped when the container runs as the same account (it cannot read it
      either), and refuses otherwise. As before, masks are set when a container
-     starts: a `.env` made while a job runs is not masked in that job.
+     starts: a `.env` made while a job runs is not masked in that job. A
+     command that writes to a masked file writes into the container's
+     `/dev/null` (a device ignores the read-only mount flag): nothing reaches
+     the file on the host, as with the top-level mask since it was added.
 - **The operator's move preview.** `tests/test_move_preview.py` pinned that the
   workspace offered no `file.move` tool, from the time a move was only an
   operator preview. Plan v7 adds the seat's own `file.move`, so that line now

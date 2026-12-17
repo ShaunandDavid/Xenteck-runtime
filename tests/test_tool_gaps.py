@@ -306,12 +306,15 @@ class RealDockerMasks(unittest.TestCase):
             shell = ShellTool(Workspace(work), os.environ["XENTECK_TEST_SANDBOX_IMAGE"], docker="/usr/bin/docker")
             result = asyncio.run(shell.run(
                 "cat .env sub/.env a/b/.env.local .env.production; ls -A venv/.env | wc -l; cat sub/plain.txt;"
-                " { echo x > sub/.env; } 2>/dev/null; echo write=$?"))
-            self.assertEqual(result["output"].split(), ["0", "plain", "write=1"], result)
+                # A write lands in the container's /dev/null (a device ignores the read-only mount
+                # flag): the file on the host keeps its bytes, and the next read is empty again.
+                " echo planted > sub/.env; echo > a/b/.env.local; cat sub/.env a/b/.env.local; echo read"))
+            self.assertEqual(result["output"].split(), ["0", "plain", "read"], result)
             self.assertNotIn(MARK, result["output"])
             for name in (".env", "sub/.env", "a/b/.env.local", ".env.production", "venv/.env/lib/site.py"):
                 self.assertEqual((work / name).read_text(), MARK + "\n", name)
-        print("A real container saw every nested .env file empty and read-only and every .env folder empty")
+        print("A real container saw every nested .env file empty, wrote nothing through one, and saw every .env "
+              "folder empty")
 
 
 @unittest.skipUnless(os.environ.get("XENTECK_TEST_ROOM") == "1", "needs a test room (scripts/test_room.sh)")
