@@ -9,6 +9,7 @@ wrong key it said so plainly."
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -112,9 +113,13 @@ class HostedCheck(unittest.TestCase):
     def test_xenteck_hosted_check_is_the_command(self):
         from xenteck.cli import main
         out = io.StringIO()
-        with redirect_stdout(out):
-            with self.assertRaises(SystemExit) as caught:
-                main(["hosted", "check", "--help"])
+        previous = os.umask(0o077)  # cli.main sets 077 for itself; give this test process its own back
+        try:
+            with redirect_stdout(out):
+                with self.assertRaises(SystemExit) as caught:
+                    main(["hosted", "check", "--help"])
+        finally:
+            os.umask(previous)
         self.assertEqual(caught.exception.code, 0)
         self.assertIn("usage: xenteck hosted check", out.getvalue())
         self.assertIn("--hosted-keys", out.getvalue())
