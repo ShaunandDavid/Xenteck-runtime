@@ -47,7 +47,9 @@ Editing filters clears the results until you search again; switching tabs,
 opening the view and F5 do not query history.
 
 Results show task ID, creation time (UTC), state, profile, turn count, and the
-latest saved queue state and attempt count for this workspace. The view never
+latest saved queue state and attempt count for this workspace. A task that called
+its model also shows its model calls, their wall time and the token counts its
+model server reported ("unknown" where the server reported none). The view never
 selects a task, opens a proposal, or shows prompts, results, or lease tokens.
 Use the separate task selector to act on a task. The history cursor lives only
 in this cockpit. Rows may change between pages; this is not an audit snapshot.

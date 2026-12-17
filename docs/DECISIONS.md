@@ -2164,3 +2164,55 @@ Same direction as the open seat. Three changes, each with the default path uncha
   7. *The guide recommends Google Chrome's .deb* for the room browser; Ubuntu's
      snap Chromium is Unverified.
 - **Not changed.** What the hold promises; the light room; the seat's tools.
+
+## Time and token counts of every model call (2026-12-17, run plan v7 B3)
+
+- **Ruling built on.** Run plan version 7, item 13, under Grandpa's standing
+  order of 2026-12-16 for that plan (3:11 PM Eastern): "Just like before, non
+  stop write up a plan first so there's no drift and just keep pushing threw
+  it, I like where your head is" (decision `runtime_solid_room_ruling_20261216`).
+  The plan's writer put the audit's no-cost fixes, this one among them, in plan
+  v7 as ordinary lab work and told Grandpa, who can strike them. The plan's
+  words for this item: "Per model turn: wall time, and token counts when the
+  model server reports them (Ollama's counts, the OpenAI-compatible usage
+  block). Per task totals in the task history and API. Unknown stays null."
+- **Built.** Every model call the engine makes for a task records one
+  `model_usage` event (`src/xenteck/model_usage.py`) in the same ledger change
+  as what the call produced: `{"purpose": "turn" | "summary", "turn": n,
+  "seconds": s, "prompt_tokens": n | null, "output_tokens": n | null,
+  "outcome": "answered" | "failed"}`. The adapters read the counts from the
+  reply: Ollama's final frame (`prompt_eval_count`, `eval_count`), the
+  OpenAI-compatible `usage` block (`prompt_tokens`, `completion_tokens`); they
+  travel on the `done` model event only (`models.Usage`). Totals of a task
+  (`model_calls`, `seconds`, `prompt_tokens`, `output_tokens`,
+  `tokens_complete`) are in its status (command line, `GET /tasks/{id}`) when it
+  called its model, in every `GET /task-history` item (null for a task with no
+  call) and on the terminal history view.
+- **Choices of mine, for Grandpa or the attended chat to strike.**
+  1. *What counts as a call.* A summary request is counted (purpose
+     `summary`) though it is not a turn. A call that reached the model server
+     and failed is counted (`failed`, its time, counts null). A call
+     interrupted by a hold, a cancel or the task's own time limit records
+     nothing; the hold's record covers it. A refusal by the runtime's own
+     window check, or a failure before the request (no room for the prompt),
+     made no call and records nothing.
+  2. *Wall time is the bench's clock*: from the request to the end of the
+     reply (monotonic), so it includes the network and the server's queue. The
+     servers' own durations (Ollama's `total_duration` and the like) are not
+     recorded.
+  3. *Odd counts are recorded as unknown, not refused*: a count that is not a
+     whole number from 0 to 2^31-1 (text, a fraction, a negative, true/false)
+     becomes null and the call's answer is kept. The counts are the operator's
+     record, not a contract, so a server's bookkeeping never fails a task.
+     Between the adapters and the engine the check is strict: only a `done`
+     event may carry counts, and only valid ones.
+  4. *Totals sum what was reported*, null when no call reported that count;
+     `tokens_complete` is true only when every call reported both, so a total
+     over some calls is never read as a total over all of them. Totals are per
+     task: a second-opinion reviewer, a child seat or a subagent is its own task
+     with its own totals, not added into its parent's.
+  5. *The model never sees the counts* (the model view ignores these events),
+     and nothing in the runtime decides anything from them: no token budget or
+     limit was asked for and none was added.
+- **Not changed.** What the hold promises; the model view; the scoreboards;
+  every byte limit; the light and solid rooms.

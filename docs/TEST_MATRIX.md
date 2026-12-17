@@ -2985,3 +2985,24 @@ pass line, "Ran 3 tests" and OK; the room case is skipped in the full suite.
 | Solid scoreboard row 2 reads the host guide's Layout C (Python, Node, Bash, PowerShell): PASS; `ROOM_PENDING` is empty; the solid board is 16 of 16 | Integration-tested (one machine) through the scoreboard |
 | Scratch mutations, each reverted, each failing the file: unpacking without the member check (the "data" filter alone lets an inside link through); the room's fetch keeping `.git`; reset without the running-job refusal; a refused seed keeping its bundle | Fixture-tested and Integration-tested |
 | The host guide's commands on a real rented Ubuntu machine (packages, account, sshd, nftables, pinning) | Unverified (no rented machine) |
+
+## Time and token counts (2026-12-17, Opus 5.5 hourly run, 05:06Z; plan v7 item 13, B3)
+
+`src/xenteck/model_usage.py`, `models.Usage`, the two adapters, the engine's
+two model-call sites, `cli.status`, `task_history.page`, the terminal history
+row; `tests/test_model_usage.py` (8 tests). The test job's step "Verify time
+and token counts of every model call" runs the file and pins its pass line,
+"Ran 8 tests" and OK; it also runs in the full suite.
+
+| Case | Label |
+| --- | --- |
+| Ollama: counts read from the final frame only (`prompt_eval_count`, `eval_count`); a frame without them gives no counts; a missing prompt count (cached prompt) stays null while the output count is kept; seven odd values (text, -1, a fraction, true, null, a list, 2^40) each recorded as null | Fixture-tested (the real parser) |
+| OpenAI-compatible: counts read from the `usage` block (`prompt_tokens`, `completion_tokens`); no block, or a block that is text, a list, null or holds odd values, gives no counts | Fixture-tested (the real parser) |
+| Only a `done` event may carry counts; text and tool events with counts, negative, text, boolean and over-range counts, and a mapping instead of `Usage` are refused between adapter and engine | Fixture-tested |
+| Each turn records one `model_usage` event directly before its answer: purpose, turn number, outcome, counts as reported (null when not), wall time at least the model's own 0.15 s delay; the status totals equal the sum of the events; `tokens_complete` false when one turn reported nothing; neither the counts nor the event kind reached any message sent to the model | Fixture-tested (scripted model, real engine and ledger) |
+| A call that failed after 0.1 s: counted as `failed` with its time and null counts, directly before the failure; status totals show one call. A prompt too large for the window: FAILED with no `model_usage` event and no `usage` in its status | Fixture-tested |
+| A summary of older turns: counted as purpose `summary`, directly before the summary record, with its own counts; turn events numbered 1..turns (a summary is not a turn); totals add turns and summaries, `tokens_complete` true | Fixture-tested |
+| An OpenAI-compatible server on loopback (synthetic peer, real HTTP adapter): a task whose server reported usage has totals 2 calls, 260 in, 14 out, complete; a second task whose server reported none has 2 calls, null counts, not complete; `task_history.page` items carry the same totals and the terminal history row shows them ("unknown" for the second); no count reached the requests' messages | Fixture-tested (synthetic loopback server, real adapter, engine, ledger) |
+| An Ollama-protocol server on loopback through the web API: `POST /tasks` (open seat) then `/resume`; `GET /tasks/{id}` shows 2 calls, 92 in, 13 out, complete, time above zero; `GET /task-history` shows the same totals; the audit stream carries the `model_usage` events | Fixture-tested (synthetic loopback server, real adapter, real API) |
+| Scratch mutations, each reverted, each failing the file (12): Ollama counts dropped; OpenAI output count taken from the total; counts allowed on text events; over-range counts admitted; a failed call not recorded; the clock started before the context was built; a summary's record dropped; the record put after the answer; status without totals; history without totals; a total of 0 instead of null; `tokens_complete` true when any call reported. One equivalent mutation survived (the clock started inside the stream's context, before its first event: the same instant) | Fixture-tested |
+| A real Ollama or llama.cpp server's counts and time on a real model | Unverified (no model server here; the next laptop drill can read them from the task's status) |
