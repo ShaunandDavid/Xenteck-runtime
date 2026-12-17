@@ -3540,3 +3540,18 @@ no Docker inside the distro so Docker cases skip):
 - Missing: `deps.install` on the room (A6 part 2, solid row 8); the operator
   command for seeding (A10's `room seed`; today `solid_git.seed` from Python).
 - Unverified: two real machines; a room without `/usr/bin/git`.
+
+## Solid room: dependencies on the room (2026-12-17, Opus 5.5 hourly run, 02:06Z; plan v7 item 8, A6 part 2)
+
+- Implemented: `deps.install` in the solid room (`SolidShell.install`,
+  `deps_spec`, `_wheels` in `src/xenteck/solid_shell.py`); the room job's
+  `PYTHONPATH` for installed packages (`RoomChannel.start(packages=)`, the room
+  helper's `start` operation); `--seat-packages` with `--seat-room` in
+  `build_runtime`.
+- Fixture-tested and Integration-tested (one machine, a second account behind
+  a real sshd, network closed) as labelled in `docs/TEST_MATRIX.md` ("Solid
+  room: dependencies on the room"). Local as an ordinary user against a local
+  test room. Hosted CI: not yet run when this was written.
+- Solid scoreboard: row 8 PASS, 13 of 16. Plan v7 item 8 (A6) is complete when
+  both parts land.
+- Unverified: two real machines; a room without `python3-pip`.
