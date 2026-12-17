@@ -3706,3 +3706,24 @@ no Docker inside the distro so Docker cases skip):
   here (no Docker daemon). Hosted CI: not yet run when this was written.
 - Unverified: two real machines; a workspace on a filesystem that refuses hard
   links (the rename fallback is exercised only by code reading).
+
+## Load-dependent tests (2026-12-17, Opus 5.5 hourly run, 07:06Z; plan v7 item 16, part c)
+
+- `RowTenFailureNote` (the test plan v7 item 16 names): already fixed by
+  d700a7a (2026-12-16, `_Pipe.call` names a write to a closed pipe), before
+  the plan was written. Integration-tested locally under load: 2,000 of 2,000
+  runs passed on f44a9f5; the same harness with the old write restored failed
+  406 of 600 with the reported ConnectionResetError. No code changed for it.
+- Implemented: table extraction's settle request (`web/scripts/preview-table.mjs`
+  `settle`/`settleRequest`, used by `inspect-preview.mjs`): after reading the
+  table, one request from an isolated world of the page, answered by the tool
+  (204) and never relayed or counted; the page is judged only once it is back.
+  Fixes the console job's miss in pull_request run 49991393588 ("Missing
+  expected rejection": a page's request counted too late). Reproduced locally
+  before the change (4 of 40 accepted), 0 of 40 after.
+- Integration-tested locally (as labelled in TEST_MATRIX "Load-dependent
+  tests"); hosted CI: not yet run when this was written.
+- Changed on purpose (DECISIONS "Load-dependent tests"): a page whose own CSP
+  is `connect-src 'none'` is refused in table mode.
+- Unverified: requests from a page's own workers are not ordered by the settle
+  request.
