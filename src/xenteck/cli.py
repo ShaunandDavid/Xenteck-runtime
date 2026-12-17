@@ -143,8 +143,14 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         for path in (Path(seat_room).absolute(), settings.known_hosts, settings.identity):
             if path.resolve().is_relative_to(inside):
                 raise ValueError("the room's settings and keys must sit outside the workspace")
+        gateway = None
+        if settings.gateway is not None:
+            # P7: the room's programs reach the network only through this allow-list gateway on
+            # the bench, and every request it allows or refuses is recorded in the task's ledger.
+            from .gateway import Gateway
+            gateway = Gateway(settings.gateway, ledger.network, governance=governance)
         shell = SolidShell(RoomChannel(settings), seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
-                           output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024)
+                           output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, gateway=gateway)
     elif shell_image is not None:
         if workspace is None:
             raise ValueError("the seat shell needs a workspace")
