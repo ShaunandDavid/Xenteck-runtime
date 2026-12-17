@@ -13,6 +13,7 @@ from .agent_context import AgentIdentityFixture, PROFILE as AGENT_PROFILE
 from .acceptance import CHECK as ACCEPTANCE_CHECK, NOT_CHECKED, RESULT as ACCEPTANCE_RESULT
 from .engine import Engine, awaiting_review, exclusively
 from .ledger import LIVE_REVIEW_SCOPE, Conflict, Ledger
+from . import model_usage
 from .models import (
     MAX_WALL_SECONDS, OPEN_SEAT_LIMITS, OPEN_SEAT_WALL_SECONDS, ModelEvent, ProviderRegistry, ScriptedProvider, ToolCall,
 )
@@ -447,6 +448,10 @@ def status(ledger, task_id):
         # Only a task that carries the operator's check reports how it went.
         result["acceptance"] = next((event["payload"]["result"] for event in reversed(events)
                                      if event["kind"] == ACCEPTANCE_RESULT), "not yet run")
+    usage = model_usage.totals(events)
+    if usage is not None:
+        # Only a task that called its model reports the calls' time and token counts.
+        result["usage"] = usage
     return result
 
 

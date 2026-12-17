@@ -11,11 +11,38 @@ class ToolCall:
     arguments: dict
 
 
+# Largest token count the runtime records for one call; a larger report is not believed.
+MAX_TOKEN_COUNT = 2 ** 31 - 1
+
+
+@dataclass(frozen=True)
+class Usage:
+    """Token counts a model server reported for one call. None is "not reported", never zero."""
+    prompt_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+def reported_count(value):
+    """A server-reported token count, or None when it is absent or not a whole number in range.
+
+    The counts are the operator's record, not a contract: an odd value is recorded as
+    unknown instead of failing the call that produced the answer."""
+    return value if type(value) is int and 0 <= value <= MAX_TOKEN_COUNT else None
+
+
+def reported_usage(prompt, output):
+    """Usage from two raw reported values, or None when the server reported neither."""
+    usage = Usage(reported_count(prompt), reported_count(output))
+    return None if usage == Usage() else usage
+
+
 @dataclass(frozen=True)
 class ModelEvent:
     kind: str
     text: str = ""
     call: ToolCall | None = None
+    # Only on "done": the token counts the server reported for the whole reply.
+    usage: Usage | None = None
 
 
 DEFAULT_CONTEXT_BYTES = 8_000
@@ -27,14 +54,26 @@ _MAX_ARGUMENT_NODES = 4096
 _MAX_ARGUMENT_DEPTH = 8
 
 
+def _checked_usage(usage):
+    if usage is None:
+        return None
+    if type(usage) is not Usage or any(
+            value is not None and (type(value) is not int or not 0 <= value <= MAX_TOKEN_COUNT)
+            for value in (usage.prompt_tokens, usage.output_tokens)):
+        raise ValueError("invalid model token counts")
+    return Usage(usage.prompt_tokens, usage.output_tokens)
+
+
 def checked_event(event):
     """Admit one normalized event and detach its data from the provider."""
     if type(event) is not ModelEvent or type(event.kind) is not str or type(event.text) is not str:
         raise ValueError("invalid model event")
+    if event.kind == "done" and event.text == "" and event.call is None:
+        return ModelEvent("done", usage=_checked_usage(event.usage))
+    if event.usage is not None:
+        raise ValueError("only a finished reply carries token counts")
     if event.kind == "text" and event.call is None:
         return ModelEvent("text", event.text)
-    if event.kind == "done" and event.text == "" and event.call is None:
-        return ModelEvent("done")
     if event.kind != "tool" or event.text != "" or type(event.call) is not ToolCall:
         raise ValueError("invalid model event")
     call = event.call

@@ -34,7 +34,14 @@ def _row(row):
     queue = _label(row["queue_state"], r"[A-Z_]{1,32}") if row["queue_state"] is not None else "none"
     attempts = row["queue_attempts"] if type(row["queue_attempts"]) is int else "—"
     turns = row["turns"] if type(row["turns"]) is int else "—"
-    return f"{task}  {state}\n{created}  profile: {profile}  turns: {turns}  queue: {queue}  attempts: {attempts}"
+    text = f"{task}  {state}\n{created}  profile: {profile}  turns: {turns}  queue: {queue}  attempts: {attempts}"
+    usage = row.get("usage")
+    if type(usage) is dict:
+        def shown(value, suffix=""):
+            return f"{value}{suffix}" if type(value) in {int, float} else "unknown"
+        text += (f"\nmodel calls: {shown(usage.get('model_calls'))}  time: {shown(usage.get('seconds'), ' s')}"
+                 f"  tokens in: {shown(usage.get('prompt_tokens'))}  out: {shown(usage.get('output_tokens'))}")
+    return text
 
 
 class TaskHistoryPanel(VerticalScroll):

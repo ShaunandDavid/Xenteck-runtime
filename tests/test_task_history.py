@@ -56,7 +56,7 @@ class HistoryScenarios:
         self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(response.json(), {"items": [{
             "id": target, "profile": "history-fixture", "state": "NEW", "created": 1700000000,
-            "turns": 0, "queue_state": "PENDING", "queue_attempts": 0,
+            "turns": 0, "queue_state": "PENDING", "queue_attempts": 0, "usage": None,
         }], "next": None})
         for private in ("synthetic private prompt", "synthetic hidden tool payload", "files:read", foreign,
                         self.binding, self.token):

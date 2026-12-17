@@ -6,7 +6,8 @@ import math
 import re
 import socket
 
-from .models import BYTES_PER_TOKEN, MAX_MODEL_SECONDS, MAX_WINDOW_TOKENS, MIN_WINDOW_TOKENS, ModelEvent, ProviderLimit, ToolCall
+from .models import (BYTES_PER_TOKEN, MAX_MODEL_SECONDS, MAX_WINDOW_TOKENS, MIN_WINDOW_TOKENS, ModelEvent,
+                     ProviderLimit, ToolCall, reported_usage)
 
 MAX_LINE = 262_144
 MAX_RESPONSE = 1_048_576
@@ -81,7 +82,9 @@ def parse(lines, names, *, max_line=MAX_LINE):
             yield ModelEvent("tool", call=ToolCall(names.get(item["name"], "unknown"), item["arguments"]))
         ended = frame["done"]
         if ended:
-            yield ModelEvent("done")
+            # Ollama reports the reply's counts on its final frame; a prompt served from its
+            # cache may come without prompt_eval_count. Missing or odd counts stay unknown.
+            yield ModelEvent("done", usage=reported_usage(frame.get("prompt_eval_count"), frame.get("eval_count")))
     if not ended:
         raise ValueError("provider stream ended early")
 

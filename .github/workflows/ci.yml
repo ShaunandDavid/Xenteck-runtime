@@ -584,6 +584,15 @@ jobs:
           grep -Fqx "Working brief: an open-seat task started with the seat's brief (its room, its tool families, how to work, when to stop and the untrusted-output sentence) inside the small-context budget; every other task kept the one sentence; a text-only first answer was asked once to use the tools, the seat then did the work, and a second text-only answer was taken as final." "$scratch/seat-brief.log"
           grep -Eq '^Ran 10 tests' "$scratch/seat-brief.log"
           grep -Fqx 'OK' "$scratch/seat-brief.log"
+      - name: Verify time and token counts of every model call
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_model_usage.py -v 2>&1 | tee "$scratch/model-usage.log"
+          grep -Fqx "Time and token counts: every model call of a task recorded its wall time and the token counts its server reported (Ollama's prompt_eval_count and eval_count, the OpenAI-compatible usage block); a count the server did not report stayed null; a failed call and a summary call were counted too; the model never saw the counts; and each task's totals reached its status, the web API and the task history." "$scratch/model-usage.log"
+          grep -Eq '^Ran 8 tests' "$scratch/model-usage.log"
+          grep -Fqx 'OK' "$scratch/model-usage.log"
       - name: Verify CI apt installs survive a failing apt source the step does not use
         run: |
           set -euo pipefail

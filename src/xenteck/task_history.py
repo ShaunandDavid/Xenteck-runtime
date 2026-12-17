@@ -8,6 +8,7 @@ import re
 from time import time
 
 from .ledger import TERMINAL, TRANSITIONS
+from .model_usage import totals_by_task
 
 STATES = set(TRANSITIONS) | TERMINAL
 PAGE_MAX = 50
@@ -95,7 +96,11 @@ def page(ledger, *, workspace, secret, task_prefix="", profile="", state="",
             )
             ORDER BY t.created DESC,t.id DESC
             """, parameters).fetchall()
-    entries = [dict(row) for row in rows[:limit]]
+        entries = [dict(row) for row in rows[:limit]]
+        # Time and token totals of each task's model calls, or null for a task that made none.
+        usage = totals_by_task(db, [entry["id"] for entry in entries])
+    for entry in entries:
+        entry["usage"] = usage[entry["id"]]
     next_cursor = None
     if len(rows) > limit:
         anchor = entries[-1]
