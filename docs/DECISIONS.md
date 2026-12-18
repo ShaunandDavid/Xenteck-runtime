@@ -2644,3 +2644,34 @@ Same direction as the open seat. Three changes, each with the default path uncha
   protocol's `max_tokens`; the guide names it as the likely cause if
   OpenAI's check is refused on a reasoning model, for his word.
 - **Not changed.** Everything a hosted task does; the default.
+
+## Internet for the light room's terminal, built on a branch and not shipped (2026-12-17, run plan v8 item 18)
+
+- **Ruling built on.** Grandpa's word, 2026-12-17, 9:56 AM Eastern: "Id like to
+  be home for that lol, so remind me later tonight, but if the test is warented
+  now its the right move, its gonna need terminal and internet, hold off on
+  internet for now or if its a pain in the butt job maybe wire it up just dont
+  ship, also a list of tools and such it would need plainly" (decision
+  `runtime_light_room_internet_word_20261217`), recorded in run plan v8 as item
+  18, BRANCH ONLY, DO NOT LAND. This is built on `opus/light-gateway` and its
+  pull request is a draft titled "NOT SHIPPED: ...". It is not on
+  `claude/runtime-build`; landing it needs a new word from him.
+- **Built, as the plan pins it.** An operator opt-in (`--shell-gateway FILE`)
+  puts the light room's containers on an internal Docker network whose only
+  service the runtime offers is the existing allow-list gateway
+  (`gateway.Gateway`, unchanged), listening on that network's bridge address;
+  each container gets its task's proxy URL through an env file, never on a
+  command line. With no setting, `--network=none` byte for byte as before.
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) The
+  networked shell's scope is `shell:gateway`, not workspace-internal, so an
+  open seat asks before every command that runs (policy.py says a networked
+  shell must not share `shell:run`'s rule); the solid room with a gateway does
+  not ask, so the two rooms differ here. (2) Before first use the runtime
+  probes the network from one container for every TCP port this machine
+  listens on for the bridge address and refuses if any but the gateway's
+  answers; the operator closes them with the firewall rule in
+  docs/LIGHT_GATEWAY.md. UDP is not probed. (3) `deps.install` never joins the
+  network. (4) The CI sandbox job adds that firewall rule with sudo for its own
+  network and installs `cryptography==51.0.0` there for the hold drill.
+- **Not changed.** The light room's default; the gateway's rules; what the hold
+  promises; the solid room.
