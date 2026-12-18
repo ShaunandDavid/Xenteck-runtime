@@ -2454,3 +2454,18 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - Any test that calls `cli.main` in-process must save and restore the
   process umask: `cli.main` sets 077 (see the room entry
   opie_room_20261217_1825z_red_hosted_caps_umask_named).
+
+## Naming plan v9's CI runs (2026-12-18, Opus 5.5 hourly run, 02:06Z)
+
+- `grep -rn "not yet run when this was" docs state` now lists only lines
+  that say the label was named later or quote the phrase (three in TASKS,
+  three in these HANDOFF notes); no status label is left waiting.
+- A pass line can be checked in a run's own log as well as by the job's
+  conclusion: `actions/jobs/<job id>/logs`, then grep the exact line. The
+  CI's `grep -Fqx` makes the job fail without it, so this is a second look,
+  not a different test.
+- `test_solid_mcp.RealSolidMcp.test_solid_mcp_pass_line` has failed twice on
+  commits that do not touch it (f74b7ec's live run, 76163f0's pull_request
+  run): its watch scans /proc and can miss a short-lived peer. Fixing it is
+  not a plan item; if it fails again, name it in the room and do not relax
+  "only the room's account".

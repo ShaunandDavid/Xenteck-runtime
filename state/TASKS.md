@@ -3818,8 +3818,9 @@ no Docker inside the distro so Docker cases skip):
 
 - Status: Integration-tested (one machine, local test room) for the room's
   answers and a language missing from the room's PATH; the full PASS with all
-  four on the room is judged by hosted CI's room step (not yet run when this
-  was written; the room entry for this landing names the runs).
+  four on the room is judged by hosted CI's room step: Integration-tested
+  there in push 50086897573 and pull_request 50086954236 on 1c533e4, both
+  all five jobs green, the room step printing its pass line.
 - What changed: the solid board's row 2 asks the room account over the room
   channel to run `python3`, `node`, `bash` and `pwsh` by name and reads each
   answer the language computed; PASS only when all four answered, a missing one
@@ -3842,8 +3843,8 @@ no Docker inside the distro so Docker cases skip):
 ## Hosted seats, keyed OpenAI-compatible (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 19, D1)
 
 - Status: Integration-tested against stand-in HTTPS providers on loopback
-  with a made-up key (local; hosted CI: not yet run when this was written;
-  the room entry for this landing names the runs). Every real provider:
+  with a made-up key (local; hosted CI: push 50114014622 and pull_request
+  50114079113 on 1829491, both all five jobs green). Every real provider:
   Unverified (H8: no Opie calls one).
 - What changed: `src/xenteck/hosted.py` (profile, key file, the
   OpenAI-compatible protocol over HTTPS with a bearer key, standard library
@@ -3864,8 +3865,9 @@ no Docker inside the distro so Docker cases skip):
 ## Hosted caps and what the operator sees (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 20, D2)
 
 - Status: Integration-tested against stand-in HTTPS providers (local; hosted
-  CI: not yet run when this was written; the room entry for this landing
-  names the runs). Postgres day count and every real provider: Unverified.
+  CI: push 50125400049 and pull_request 50125412779 on 6811c30, both all five
+  jobs green, the console job printing the plan's pass line). Postgres day
+  count and every real provider: Unverified.
 - What changed: task state `CAP_REACHED` (from RUNNING; to RUNNING, FAILED,
   CANCELLED); the engine checks the task cap, the provider's UTC-day cap and
   unreported counts before each hosted model call and stops there with a
@@ -3880,9 +3882,9 @@ no Docker inside the distro so Docker cases skip):
 ## Hosted seats, Anthropic Messages protocol (2026-12-17, Opus 5.5 hourly run, 18:06Z; plan v9 item 21, D3)
 
 - Status: Integration-tested against stand-in HTTPS providers on loopback
-  with a made-up key (local; hosted CI: not yet run when this was written;
-  the room entry for this landing names the runs). Every real provider:
-  Unverified (H8: no Opie calls one).
+  with a made-up key (local; hosted CI: push 50126575792 and pull_request
+  50126621958 on f74b7ec, both all five jobs green, the caps part run and
+  not skipped). Every real provider: Unverified (H8: no Opie calls one).
 - What changed: `src/xenteck/anthropic_messages.py` (Anthropic's Messages
   API: the brief as `system`, user and assistant turns as blocks, `tool_use`
   calls answered by `tool_result` blocks, stop reasons, usage);
@@ -3903,12 +3905,40 @@ no Docker inside the distro so Docker cases skip):
 ## Hosted check and the guide (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 22, D4)
 
 - Status: Integration-tested against a stand-in HTTPS provider (local;
-  hosted CI: not yet run when this was written; the room entry for this
-  landing names the runs). Every real provider: Unverified until Grandpa's
-  own `xenteck hosted check`.
+  hosted CI: push 50135379034 and pull_request 50135390672 on dbeece1, both
+  all five jobs green). Every real provider: Unverified until Grandpa's own
+  `xenteck hosted check`.
 - What changed: `xenteck hosted check PROFILE` (`hosted.check`, `hosted.main`,
   dispatched from `cli.main`); `docs/HOSTED_SEATS.md` finished: steps, the
   key file by Grandpa's own hand, the check, caps, sample profiles for
   OpenAI and Anthropic with the documentation read and its date; a known
   risk named (OpenAI marks `max_tokens` deprecated; this runtime sends it).
 - CI: test job pins `tests/test_hosted_check.py` (`Ran 4 tests`).
+
+## Hosted CI runs named for plan v8 item 17 and plan v9's landings (2026-12-18, Opus 5.5 hourly run, 02:06Z)
+
+- Docs only, no ruling beyond the standing order's own step (honest status
+  labels after each landing), as the 09:06Z run did for plan v7. Every label
+  that still said "hosted CI: not yet run when this was written" for items
+  17 and 19 to 22 now names that commit's push and pull_request runs: 16
+  cells in TEST_MATRIX.md and 5 status lines in this file. Two more matrix
+  cells of item 21 gain what hosted CI showed: its caps part ran and passed
+  (not skipped) on f74b7ec, which has item 20, and both committed boards
+  matched a fresh run there.
+- Each run's commit and its five job conclusions were read back through the
+  GitHub API on 2026-12-18 between 02:08Z and 02:10Z; each test file is
+  pinned in that commit's own `ci.yml`; and each pass line was found printed
+  in the job log of both runs (the test job's for items 17, 19, 21 and 22,
+  the room step's for item 17, the test and console jobs' for item 20).
+
+| Landed commit | What | push | pull_request | Live branch's own push run |
+| --- | --- | --- | --- | --- |
+| 1c533e4 | v8 item 17, solid row 2 asks the room | 50086897573 | 50086954236 | 50092498762 green |
+| 1829491 | v9 item 19, keyed OpenAI-compatible hosted seat | 50114014622 | 50114079113 | 50120124157 green |
+| 6811c30 | v9 item 20, hosted caps and what the operator sees | 50125400049 | 50125412779 | 50131178533 green |
+| f74b7ec | v9 item 21, Anthropic Messages protocol | 50126575792 | 50126621958 | 50133022383 red: test job's room step, `test_solid_mcp_pass_line`'s watch saw no peer process (named 2026-12-17 19:30Z; not item 21's code) |
+| dbeece1 | v9 item 22, hosted check and the guide | 50135379034 | 50135390672 | 50142160316 green |
+
+- "Green" above means all five jobs succeeded. Item 18 (the light room's
+  terminal through the gateway) is BRANCH ONLY and not in this table: it is
+  not on this branch and lands only on Grandpa's word.
