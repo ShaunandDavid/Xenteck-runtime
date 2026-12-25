@@ -25,6 +25,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -164,7 +165,10 @@ def prepare(config, home, *, search=SEARCH):
 
 
 def _free_port(port):
+    """Whether nothing listens on this port here. Connections a window left behind when it closed (the system
+    keeps them for a minute) do not count, or closing it and opening it again would be refused."""
     with socket.socket() as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind(("127.0.0.1", port))
         except OSError:
@@ -226,6 +230,9 @@ def main(argv=None):
     if not args.no_open:
         import threading
         threading.Timer(1.5, _open, (url,)).start()
+    # Closing the terminal window this runs in hangs up on it. Stop then as Ctrl+C does, so that no program a
+    # model started is left running in its container.
+    signal.signal(signal.SIGHUP, lambda *_: signal.raise_signal(signal.SIGTERM))
     uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False, log_level="warning")
     return 0
 
