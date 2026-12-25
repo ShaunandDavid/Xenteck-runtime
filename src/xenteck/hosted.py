@@ -321,6 +321,7 @@ class HostedProvider(OllamaProvider):
         self._secret = key
         self.seat_mark = profile.mark()
         self.pauses = BUSY_PAUSES
+        self.busy = None  # while waiting to ask a busy provider again: what the chat window says
 
     def names_of(self, tools):
         plain = {self.wire_name(tool["name"]): tool["name"] for tool in tools}
@@ -364,7 +365,7 @@ class HostedProvider(OllamaProvider):
         names or the runtime's own growing one, whichever is longer (Grandpa's first call, 2026-12-24: a
         full free model named a short pause and five tries went by in six seconds); anything that may
         already have been billed is never sent twice."""
-        for pause in (*self.pauses, None):
+        for tried, pause in enumerate((*self.pauses, None), start=1):
             try:
                 return await self._send(body)
             except HostedBusy as exc:
@@ -373,7 +374,12 @@ class HostedProvider(OllamaProvider):
                         "; free models are often full, so pick another model or try again in a minute"
                         if self.model.endswith(":free") else ""),)
                     raise
-                await asyncio.sleep(min(max(pause, exc.wait or 0), MAX_PAUSE))
+                wait = min(max(pause, exc.wait or 0), MAX_PAUSE)
+                self.busy = f"{self.model} is full right now. Trying again in {wait:g}s (try {tried + 1} of {len(self.pauses) + 1})"
+                try:
+                    await asyncio.sleep(wait)
+                finally:
+                    self.busy = None
 
     async def models(self):
         """The provider's own list of its models (GET .../models beside the endpoint, same host, same

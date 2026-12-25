@@ -260,6 +260,11 @@ class Chats:
                   "items": shown, "last": shown[-1]["seq"] if shown else after,
                   "usage": model_usage.totals(events), "problem": self.problems.get(key),
                   "waiting": len(conversation.undelivered(events))}
+        if result["working"]:
+            try:
+                result["busy"] = getattr(self.engine.providers.resolve(row["profile"]), "busy", None)
+            except ValueError:
+                pass  # its API was just taken away; the turn itself says so
         if row["state"] == "WAITING_APPROVAL":
             call = conversation.open_calls(events)
             if call and self.ledger.decision(key, call[0]["operation"]) == "pending":

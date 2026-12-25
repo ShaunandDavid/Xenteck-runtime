@@ -294,10 +294,11 @@ class ChatWindow(unittest.TestCase):
                          "temporarily rate-limited upstream. Please retry shortly.)")
 
     def test_a_busy_providers_short_pause_never_shortens_the_runtimes_own(self):
-        slept = []
+        slept, said = [], []
 
         async def nap(seconds):
             slept.append(seconds)
+            said.append(seat.busy)
 
         async def busy(body, path=None):
             exc = hosted.HostedBusy("busy")
@@ -309,6 +310,18 @@ class ChatWindow(unittest.TestCase):
         with mock.patch.object(hosted.asyncio, "sleep", nap), self.assertRaisesRegex(hosted.HostedBusy, "after 5 tries$"):
             asyncio.run(seat._local_chat({}))
         self.assertEqual(slept, [2, 5, 10, 30])
+        self.assertEqual((said[0], said[-1]), ("maker/one is full right now. Trying again in 2s (try 2 of 5)",
+                                               "maker/one is full right now. Trying again in 30s (try 5 of 5)"))
+        self.assertIsNone(seat.busy)
+
+    def test_the_window_says_when_a_model_is_full_instead_of_only_working(self):
+        with mock.patch.object(hosted, "BUSY_PAUSES", (1.5,)):
+            window = self.window((429, {}, {"error": {"message": "slow down"}}), said("Here."))
+            key = window.post("/chats", text="Hi")["id"]
+            view = window.until(key, lambda view: view.get("busy"))
+            self.assertEqual(view["busy"], "maker/one is full right now. Trying again in 1.5s (try 2 of 2)")
+            view = window.rest(key)
+        self.assertEqual((kinds(view, "model")[-1]["text"], view.get("busy")), ("Here.", None))
 
     def test_a_tool_that_refuses_says_why_without_this_machines_paths(self):
         window = self.window(called(("file_read", {"path": "../outside"})), said("Right."))

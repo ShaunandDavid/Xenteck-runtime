@@ -218,7 +218,7 @@ function showWorking(view) {
   if (view.working && !view.ask) {
     const began = state.turn || Date.now();
     c.append(make('div', {class: 'working'}, make('span', {class: 'pulse'}),
-      make('span', {textContent: (view.waiting ? 'Working. It will read your message at its next step' : 'Working') + ' · ' + Math.max(0, Math.round((Date.now() - began) / 1000)) + 's'})));
+      make('span', {textContent: (view.busy || (view.waiting ? 'Working. It will read your message at its next step' : 'Working')) + ' · ' + Math.max(0, Math.round((Date.now() - began) / 1000)) + 's'})));
   }
   $('stop').hidden = !(view.working || view.ask);
 }

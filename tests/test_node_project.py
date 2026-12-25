@@ -41,7 +41,7 @@ test('child process denied', () => {
         entry = ["xenteck.cli", "node-tests"] if root_dispatch else ["xenteck.node_tests"]
         return subprocess.run([sys.executable, "-m", *entry, "--workspace",
                                str(self.root), command, "--source", self.source, "--test", self.test,
-                               *flags], capture_output=True, text=True, timeout=45)
+                               *flags], capture_output=True, text=True, timeout=90)
 
     def review(self, *flags):
         result = self.cli("project-preview", *flags)
@@ -153,8 +153,11 @@ test('child process denied', () => {
 
     @unittest.skipUnless(os.environ.get("XENTECK_NODE_PROJECT_TEST") == "1", "requires native local Docker")
     def test_native_docker_runs_only_reviewed_files_distinguishes_failure_and_removes_container(self):
-        original = self.review()
-        passed = self.cli("project-run", "--approve", original["run_sha256"])
+        # 45 seconds, not the default 15: hosted CI's Docker once stalled for about 22 (2026-12-25), and how
+        # long it takes is not what this test is about.
+        room = ("--timeout", "45")
+        original = self.review(*room)
+        passed = self.cli("project-run", "--approve", original["run_sha256"], *room)
         self.assertEqual(passed.returncode, 0, passed.stderr)
         receipt = json.loads(passed.stdout)
         self.assertEqual(receipt["exit_code"], 0)
@@ -163,11 +166,11 @@ test('child process denied', () => {
         self.assertIn("ok 2 - child process denied", receipt["output"])
         self.assertNotIn("unselected", receipt["output"])
         self.write(self.source, "export const sum = (a, b) => a - b;\n")
-        stale = self.cli("project-run", "--approve", original["run_sha256"])
+        stale = self.cli("project-run", "--approve", original["run_sha256"], *room)
         self.assertEqual(stale.returncode, 3, stale.stderr)
         self.assertEqual(stale.stdout, "")
-        changed = self.review()
-        failed = self.cli("project-run", "--approve", changed["run_sha256"])
+        changed = self.review(*room)
+        failed = self.cli("project-run", "--approve", changed["run_sha256"], *room)
         self.assertEqual(failed.returncode, 1, failed.stderr)
         receipt = json.loads(failed.stdout)
         self.assertEqual(receipt["exit_code"], 1)
