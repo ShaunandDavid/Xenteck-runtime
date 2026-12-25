@@ -399,6 +399,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if github_account is not None:
         from .seat_git import SeatGit
         github_account.join(engine, seat_git or SeatGit(workspace, git_for_github), checkout=seat_git is not None)
+    if hosted:
+        from .hosted import one_name_each
+        one_name_each(engine.broker.specs)  # a clash is refused here, not in the middle of a task
     if connectors is not None:
         if not tryout:
             raise ValueError("connected apps are the chat window's")

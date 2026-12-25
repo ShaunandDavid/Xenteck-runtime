@@ -147,6 +147,18 @@ def plain_name(name):
     return plain
 
 
+def one_name_each(names):
+    """{plain name: the tool's own name}. Two tools a hosted model would see under one name are refused, by
+    name: cli.build_runtime asks at the start, and names_of asks again before every request."""
+    plain = {}
+    for name in names:
+        other = plain.setdefault(plain_name(name), name)
+        if other != name:
+            raise HostedRefused(f"the tools {other} and {name} would reach the model under one name; nothing was sent",
+                                sent=False)
+    return plain
+
+
 def _detail(raw, secret, model=None):
     """The provider's own error sentence, made safe to show the operator, or None. A provider that passes
     on another's refusal says only "Provider returned error" and puts the reason in metadata.raw."""
@@ -382,9 +394,9 @@ class HostedProvider(OllamaProvider):
         self.busy = None  # while waiting to ask a busy provider again: what the chat window says
 
     def names_of(self, tools):
-        plain = {self.wire_name(tool["name"]): tool["name"] for tool in tools}
+        plain = one_name_each(tool["name"] for tool in tools)
         if len(plain) != len(tools):
-            raise HostedRefused("two tools would reach the model under one name; nothing was sent", sent=False)
+            raise HostedRefused("one tool is on the model's list twice; nothing was sent", sent=False)
         # An older record's coded names still lead back to their tools, and so do granted tools that are not
         # shown (policy.Offered); a shown tool's name always wins.
         also = {self.wire_name(name): name for name in getattr(tools, "also", ())}
@@ -953,61 +965,120 @@ def raise_cap(ledger, task_id, tokens, by):
                                                       "by": by})])
 
 
-CHECK_SYSTEM = "The XenTeck runtime's operator is checking that this provider answers. Answer in one short sentence."
-CHECK_PROMPT = "Reply with one short sentence saying the XenTeck hosted check reached you."
+CHECK_SYSTEM = ("The XenTeck runtime's operator is checking that you answer and that you can use a tool. Nothing here "
+                "is real work.")
+CHECK_ITEM = "lamp"
+CHECK_PROMPT = (f"Call the tool check_lookup once, with the item {CHECK_ITEM}. Then answer in one short sentence that "
+                "contains the code word it gives you.")
+CHECK_TOOL = {"name": "check.lookup", "description": "Look up the code word of one item. It belongs to the operator's "
+              "check: it reads nothing and changes nothing.", "parameters": {
+                  "type": "object", "properties": {"item": {"type": "string", "description": "the item to look up"}},
+                  "required": ["item"], "additionalProperties": False}}
+CHECK_WORDS = ("amber", "birch", "cedar", "coral", "ember", "maple", "olive", "pearl", "raven", "slate")
+CHECK_AGAIN = "Run the check once more, and if it says the same, pick another model for work."
 
 
 def check(profile_path, keys_path, *, network=None, seconds=60, out=print):
-    """Grandpa's check (plan v9 item 22): one tiny request to the profile's provider, run by the
-    operator by hand. Prints the provider, that the model answered (with its first words) and the usage
-    the provider reported; never the key. Returns 0 when the model answered, 1 when the call failed, 2
-    when the profile or key file was refused before anything was sent."""
+    """Grandpa's check (plan v9 item 22, v11 item 36), run by the operator by hand: does the model answer, and
+    can it use a tool? The first request offers one made-up tool of the check's own; the second gives back what
+    the tool said, a code word made up for this run, and the model's answer has to hold it. Never more than two
+    requests: when the first is refused outright (HTTP 400, 404, 422) the second asks for a plain answer with no
+    tool, which tells a model that cannot use tools from one that is not there. (A provider that is only busy is
+    asked again as always, HostedBusy.) Prints what happened and the usage the provider reported; never the key.
+    Returns 0 when the model answered and used the tool, 1 when it did not or a call failed, 2 when the profile
+    or key file was refused before anything was sent."""
+    import secrets
     from .models import Settings
     try:
         profile = load_profile(profile_path)
-        seat = provider(profile_path, keys_path, network=network, timeout=seconds, context_tokens=4_096)
+        # A quarter of the window is the reply's: 4,096 tokens, room for a model that thinks before it writes.
+        seat = provider(profile_path, keys_path, network=network, timeout=seconds, context_tokens=16_384)
     except ValueError as exc:
         out(f"The check did not start, nothing was sent: {exc}")
         return 2
-    out(f"Sending one small request to {profile.host} ({profile.label}, model {profile.model}). The provider "
-        "bills it as a few tokens; nothing from any workspace is sent.")
+    out(f"Sending two small requests to {profile.host} ({profile.label}, model {profile.model}). The provider "
+        "bills them as a few tokens; nothing from any workspace is sent.")
+    history = [{"role": "system", "content": CHECK_SYSTEM}, {"role": "user", "content": CHECK_PROMPT}]
+    word = f"{secrets.choice(CHECK_WORDS)}-{secrets.randbelow(9_000) + 1_000}"
+    counted = []  # each answered request's Usage, or None where the provider reported none
 
-    async def ask():
-        events = []
-        async for event in seat.generate([{"role": "system", "content": CHECK_SYSTEM},
-                                          {"role": "user", "content": CHECK_PROMPT}], [],
-                                         Settings(profile=PROFILE, context_units=2_000, output_units=400)):
-            events.append(event)
-        return events
+    def ask(messages, tools):
+        """(the model's text as one printable line, its tool calls)."""
+        async def run():
+            settings = Settings(profile=PROFILE, context_units=8_000, output_units=16_384)
+            return [event async for event in seat.generate(messages, tools, settings)]
+        try:
+            events = asyncio.run(run())
+        except TimeoutError:
+            raise HostedFailed(f"the provider at {profile.host} did not answer in time", code="timeout") from None
+        except ProviderRefused:
+            raise
+        except ValueError:
+            raise HostedFailed(f"the reply from {profile.host} was not a chat answer this runtime can read",
+                               code="unreadable") from None
+        counted.append(next((event.usage for event in events if event.kind == "done"), None))
+        text = "".join(event.text for event in events if event.kind == "text")
+        return (" ".join("".join(c if c.isprintable() else " " for c in text).split()),
+                [event.call for event in events if event.kind == "tool"])
 
-    try:
-        events = asyncio.run(ask())
-    except ProviderRefused as exc:
+    def failed(exc, when=""):
         message = str(exc)
         if "refused the key" in message:
             out(f"The provider refused the key named {profile.key_name}: {message}. Check that key in your key "
                 "file; it was not printed.")
         else:
-            out(f"The check failed: {message}")
+            out(f"The check failed{when}: {message}")
         return 1
-    except ValueError:
-        out(f"The check failed: the reply from {profile.host} was not a chat answer this runtime can read")
-        return 1
-    text = " ".join("".join(e.text for e in events if e.kind == "text").split())
-    usage = next((e.usage for e in events if e.kind == "done"), None)
-    if not text:
-        out(f"The provider at {profile.host} answered, but the model's reply had no text")
-        return 1
-    out(f"The model answered: {text[:300]}")
-    if usage is None or (usage.prompt_tokens is None and usage.output_tokens is None):
-        out("Usage the provider reported: none (a hosted task on this provider would stop at once: its caps "
-            "need the provider's counts)")
-    else:
-        def count(value):
-            return "not reported" if value is None else f"{value:,}"
-        out(f"Usage the provider reported: {count(usage.prompt_tokens)} prompt tokens, "
-            f"{count(usage.output_tokens)} output tokens")
-    return 0
+
+    def verdict(text, words, code=1):
+        if text:
+            out(f"The model answered: {text[:300]}")
+        out(words)
+        if any(usage is None or usage.prompt_tokens is None and usage.output_tokens is None for usage in counted):
+            out("Usage the provider reported: none (a hosted task on this provider would stop at once: its caps "
+                "need the provider's counts)")
+        else:
+            def total(values):
+                values = list(values)
+                return "not reported" if None in values else f"{sum(values):,}"
+            out(f"Usage the provider reported: {total(usage.prompt_tokens for usage in counted)} prompt tokens, "
+                f"{total(usage.output_tokens for usage in counted)} output tokens")
+        return code
+
+    try:
+        text, calls = ask(history, [CHECK_TOOL])
+    except ProviderRefused as exc:
+        status = getattr(exc, "http", None)
+        if status not in {400, 404, 422}:
+            return failed(exc)
+        try:
+            text, _ = ask([history[0], {"role": "user", "content": "Say hello in one short sentence."}], [])
+        except ProviderRefused as again:
+            return failed(again)
+        return verdict(text, f"No tool call: the provider refused the same request with a tool in it (HTTP {status}). "
+                             "It can talk, but it cannot do a job here. Pick another model for work.")
+    if not calls:
+        return verdict(text, "No tool call: the model answered in words instead of calling the check's tool. It can "
+                             f"talk, but this check does not show that it can do a job. {CHECK_AGAIN}")
+    right = [call.name == CHECK_TOOL["name"] and CHECK_ITEM in str(call.arguments.get("item")).lower() for call in calls]
+    if not any(right):
+        return verdict(text, "No tool call: the model called something other than the check's tool, or left out what "
+                             f"the tool asks for. {CHECK_AGAIN}")
+    history.append({"role": "assistant", "content": text, "tool_calls": [
+        {"name": call.name if fine else CHECK_TOOL["name"], "arguments": call.arguments} for call, fine in zip(calls, right)]})
+    history.extend({"role": "tool", "name": CHECK_TOOL["name"], "content": json.dumps(
+        {"status": "ok", "content": word} if fine else {"status": "error", "content": "no such item"})} for fine in right)
+    try:
+        text, _ = ask(history, [CHECK_TOOL])
+    except ProviderRefused as exc:
+        return failed(exc, " when it gave the tool's answer back")
+
+    def bare(text):
+        return re.sub(r"[^a-z0-9]", "", text.lower())
+    if bare(word) not in bare(text):
+        return verdict(text, "Half a tool call: the model called the check's tool, but its answer does not use what the "
+                             f"tool gave back. {CHECK_AGAIN}")
+    return verdict(text, "A tool call works: the model called the check's own harmless tool and used what it gave back.", 0)
 
 
 def main(argv=None, *, network=None):
@@ -1016,12 +1087,13 @@ def main(argv=None, *, network=None):
     import sys
     parser = argparse.ArgumentParser(prog="xenteck hosted")
     sub = parser.add_subparsers(dest="command", required=True)
-    one = sub.add_parser("check", help="Send one small request to the profile's provider and say whether the "
-                                       "model answered and what usage it reported (the key is never printed)")
+    one = sub.add_parser("check", help="Send two small requests to the profile's provider and say whether the model "
+                                       "answered, whether it can use a tool, and what usage was reported (the key is "
+                                       "never printed)")
     one.add_argument("profile")
     one.add_argument("--hosted-keys", metavar="FILE", default=DEFAULT_KEYS,
                      help=f"Your private key file (default {DEFAULT_KEYS})")
-    one.add_argument("--seconds", type=int, default=60, help="Time allowed for the call (default 60)")
+    one.add_argument("--seconds", type=int, default=60, help="Time allowed for each request (default 60)")
     keep = sub.add_parser("key", help="Save one key in your private key file: it is asked for with nothing shown, "
                                       "and never printed (run it yourself, in your own terminal)")
     keep.add_argument("name", help="The key_name your profile uses, such as openrouter")

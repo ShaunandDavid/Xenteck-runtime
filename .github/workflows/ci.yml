@@ -209,7 +209,8 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hosted_check.py -v 2>&1 | tee "$scratch/hosted-check.log"
           grep -Fqx 'Hosted check: against a stand-in it reported the answer and the usage and printed no key; with a wrong key it said so plainly.' "$scratch/hosted-check.log"
-          grep -Eq '^Ran 4 tests' "$scratch/hosted-check.log"
+          grep -Fqx 'Any model, one key: two different models named in one profile each finished the same tool job; the key was saved unseen and appeared nowhere; the check proved a tool call and said so plainly when a model could not make one; every tool arrived under its plain name.' "$scratch/hosted-check.log"
+          grep -Eq '^Ran 10 tests' "$scratch/hosted-check.log"
           grep -Fqx 'OK' "$scratch/hosted-check.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hosted_trouble.py -v 2>&1 | tee "$scratch/hosted-trouble.log"
