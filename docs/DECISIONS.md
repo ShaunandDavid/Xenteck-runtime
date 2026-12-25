@@ -2843,6 +2843,11 @@ Same direction as the open seat. Three changes, each with the default path uncha
   because the index goes to whichever provider he picked: right for the runtime's own brain, not for a private one.
   A conversation that has begun keeps its beginning. An app that does not answer is named, so an empty memory and
   a silent one are told apart. Its three working tools stay on the model's list; the rest wait behind `tools.more`.
+- **A picture too big for a model** (2026-12-25, his run at 15:25). The window had already sent a smaller copy of his
+  5.4 MB picture, but the model opened the file itself, was refused for its size, and spent over a minute installing a
+  picture library. Now `picture.look` opens a file of 3.5 to 7.5 MB in the headless browser and gives its whole view,
+  smaller, and the words beside an attached picture say it is already in front of the model. No picture library was
+  added: the browser is there anyway and opens a stranger's file inside its own sandbox.
 - **Making pictures** (2026-12-25; the fifth item of his list). One tool, `picture.make`, over the OpenRouter key he
   already has and OpenRouter's own picture route (`/api/v1/images`), so no second way out and no second key. It costs
   money per picture, so the tool does not exist until he picks a picture model: the pick is his yes, and no card

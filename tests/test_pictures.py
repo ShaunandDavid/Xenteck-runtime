@@ -102,7 +102,7 @@ class InTheWindow(unittest.TestCase):
         self.assertEqual(kinds(view, "you")[0]["text"], "What is this?\n\nAttached: `attached/part.png`, `attached/sizes.txt`")
         self.assertEqual([(item["path"], item["by"]) for item in kinds(view, "picture")], [("attached/part.png", "operator")])
         self.assertEqual(window.http.get("/chat/picture/" + kinds(view, "picture")[0]["picture"]).content, first)
-        self.assertEqual(images_of(asked(window)[0]), [("[Picture from the operator: attached/part.png]", first)])
+        self.assertEqual(images_of(asked(window)[0]), [("[Picture from the operator, in front of you here: attached/part.png]", first)])
         # The file changes afterwards: what the model was shown does not.
         (window.root / "work" / "attached" / "part.png").write_bytes(second)
         two = self.attach(window, "other.png", second).json()["path"]
@@ -252,6 +252,23 @@ class BuiltPage(unittest.TestCase):
                     asyncio.run(pictures.look(path))
         print("A real browser photographed a page from the workspace: its own files loaded, a private address was "
               "not reached, and its script error came back in words")
+
+    def test_a_picture_too_big_for_a_model_is_looked_at_smaller(self):
+        # Grandpa's run of 2026-12-25, 15:25: a 5.4 MB picture was refused, and the model had to shrink it itself.
+        with TemporaryDirectory() as folder:
+            work = Path(folder).resolve() / "work"
+            work.mkdir()
+            big = png(200, 1400) + b"\0" * 5_400_000
+            (work / "photo.jpg").write_bytes(big)  # a PNG by its bytes, as his was
+            (work / "broken.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 5_400_000)
+            pictures = Pictures(Path(folder) / "pictures", Workspace(work), SeatBrowser(CHROME))
+            seen = asyncio.run(pictures.look("photo.jpg"))
+            self.assertIn("The file is 5.4 MB, so this is a smaller view of it", seen["note"])
+            self.assertEqual((seen["path"], seen["picture"]["kind"]), ("photo.jpg", "image/jpeg"))
+            self.assertLess(seen["picture"]["bytes"], MAX_PICTURE)
+            self.assertEqual((work / "photo.jpg").read_bytes(), big)
+            with self.assertRaisesRegex(ValueError, "Make a smaller copy"):
+                asyncio.run(pictures.look("broken.png"))
 
 
 if __name__ == "__main__":

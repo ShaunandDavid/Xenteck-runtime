@@ -28,6 +28,7 @@ from .policy import ToolSpec
 NAME = "picture.look"
 SCOPE = "files:read"
 MAX_PICTURE = 3_500_000   # bytes; the smallest limit among the providers is 5 MB after base64
+MAX_OPENED = 7_500_000    # bytes; a bigger file than MAX_PICTURE is opened in the browser up to this, and its view is sent
 MAX_SHOWN = 6
 _SHA = re.compile(r"[0-9a-f]{64}")
 _PAGES = (".html", ".htm")
@@ -134,7 +135,35 @@ class Pictures:
             return {"path": path} | shown | {"picture": self.keep(base64.b64decode(shown.pop("picture")))}
         if held:
             raise ValueError("this model's provider is not taking pictures right now; go on without, and tell the operator")
-        return {"path": path, "picture": self.keep(self.read(path, 25_000_000))}
+        data = self.read(path, 25_000_000)
+        if self.browser is not None and MAX_PICTURE < len(data) <= MAX_OPENED and kind_of(data) is not None:
+            view = await self._view(data)
+            if view is not None:
+                return {"path": path, "picture": view, "note": f"The file is {len(data) / 1e6:.1f} MB, so this is a smaller view of "
+                        "it, whole, on a white page. For fine detail cut out the part you want and look at that."}
+        return {"path": path, "picture": self.keep(data)}
+
+    async def _view(self, data):
+        """A picture too big for a model as the browser shows it, whole and smaller, or None when it cannot.
+
+        Grandpa's run of 2026-12-25, 15:25: a 5.4 MB picture was refused here, and the model spent over a minute
+        installing a picture library to make the smaller copy itself."""
+        from .seat_browser import BrowserError
+        name = "picture." + kind_of(data).removeprefix("image/")
+        files = {name: data, "view.html": (
+            "<!doctype html><title>whole</title><style>html,body{margin:0;height:100%;background:#fff}"
+            "img{display:block;width:100%;height:100%;object-fit:contain;object-position:0 0}</style>"
+            f"""<img src="{name}" onerror="document.title='broken'">""").encode()}
+
+        def read(path, _most):
+            if path not in files:
+                raise ValueError("there is no such file")
+            return files[path]
+        try:
+            shown = await self.browser.built("view.html", read)
+            return self.keep(base64.b64decode(shown["picture"])) if shown["title"] == "whole" else None
+        except (BrowserError, ValueError):
+            return None
 
     async def seen_by(self, profile):
         sees = getattr(self.engine, "sees", None)
@@ -175,6 +204,6 @@ class Pictures:
 
 def message(payload):
     """A PICTURE event as the model's history has it, before the bytes are put in."""
-    who = {"operator": "from the operator", "made": "that you made"}.get(payload.get("by"), "that you asked to look at")
+    who = {"operator": "from the operator, in front of you here", "made": "that you made"}.get(payload.get("by"), "that you asked to look at")
     return {"role": "user", "content": f"[Picture {who}: {payload['path']}]",
             "images": [{"sha256": payload["sha256"], "kind": payload["kind"]}]}
