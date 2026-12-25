@@ -149,6 +149,8 @@ then. If it did, it writes a short skill: a name, when to use it, the steps, wha
 - All conversations share one workspace, one home folder and one `/tmp`.
 - Every 15 steps on one message the runtime reminds the model of what you asked and tells it to move on
   if one part will not give way. The conversation shows a line when it does.
+- **⋯** beside a conversation renames it or deletes it. Deleting asks once more and is for good; the files it made
+  stay in **Files**. Skills you kept are changed or deleted under **Skills**.
 - **Attach**, a drop or a paste puts files in the workspace's `attached` folder, up to 25 MB each, never over
   another file. A model that takes pictures sees the attached ones ("sees pictures" in the list of models); a
   big one goes out as a smaller copy. Any model can open the files themselves with its terminal.

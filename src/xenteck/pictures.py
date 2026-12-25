@@ -86,6 +86,11 @@ class Pictures:
             fresh.replace(place)
         return {"sha256": sha, "kind": kind, "bytes": len(data)}
 
+    def drop(self, sha):
+        """Remove one kept picture; the caller has checked that no record names it any more."""
+        if type(sha) is str and _SHA.fullmatch(sha):
+            (self.folder / sha).unlink(missing_ok=True)
+
     def load(self, sha):
         """The kept bytes, checked against their hash; None when they are gone."""
         if type(sha) is not str or not _SHA.fullmatch(sha):

@@ -301,6 +301,45 @@ class Chats:
             raise HTTPException(404, "that conversation is not here")
         return row
 
+    # Deleting one
+
+    def family(self, key):
+        """The conversation and the helpers it started, newest last."""
+        with closing(self.ledger.connect()) as db:
+            helpers = [row["task_id"] for row in db.execute(
+                "SELECT task_id, payload FROM event WHERE kind='agent_parent' ORDER BY id")
+                if json.loads(row["payload"]).get("task") == key]
+        return [key, *dict.fromkeys(helpers)]
+
+    async def forget(self, key):
+        """Delete one conversation for good: what was said, its steps, its helpers and the pictures only it had.
+
+        What it made in the workspace is the operator's and stays. Only in the tryout's own window; an install
+        whose record is evidence (a governance hold) keeps every conversation."""
+        self.row(key)
+        if self.engine.preferences is None or getattr(self.engine, "governance", None) is not None:
+            raise HTTPException(409, "this window keeps its conversations")
+        if self.working(key):
+            raise HTTPException(409, "it is still working: press Stop first, then delete it")
+        await asyncio.gather(*(release(key) for release in self.engine.releases), return_exceptions=True)
+        keys = self.family(key)
+        try:
+            for one in keys:
+                self.ledger.cancel(one)
+            events = [event for one in keys for event in self.ledger.events(one)]
+            self.ledger.forget(keys)
+        except Conflict:
+            raise HTTPException(409, "something in it is still busy; try again in a moment") from None
+        for held in (self.running, self.problems, self.engine.writing):
+            held.pop(key, None)
+        if self.engine.pictures is not None:
+            waiting = {kept["sha256"] for kept in self.views.values()}
+            for sha in {event["payload"].get("sha256") for event in events if event["kind"] == conversation.PICTURE} - waiting:
+                with closing(self.ledger.connect()) as db:
+                    shared = db.execute("SELECT 1 FROM event WHERE kind=? AND instr(payload, ?) LIMIT 1", (conversation.PICTURE, sha)).fetchone()
+                if shared is None:
+                    self.engine.pictures.drop(sha)
+
     # Running turns
 
     def working(self, key):
@@ -744,6 +783,12 @@ def attach(app, chats, facts):
         except Conflict:
             raise HTTPException(409, "that conversation is closed") from None
         return {"title": said.title}
+
+    @app.post("/chats/{key}/delete")
+    async def delete(key: str):
+        with admission():
+            await chats.forget(key)
+        return {"deleted": True}
 
     @app.post("/chats/{key}/close")
     async def close(key: str):

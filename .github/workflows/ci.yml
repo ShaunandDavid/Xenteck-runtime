@@ -241,6 +241,11 @@ jobs:
           grep -Eq '^Ran 9 tests' "$scratch/own-skills.log"
           grep -Fqx 'OK' "$scratch/own-skills.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_chat_delete.py -v 2>&1 | tee "$scratch/chat-delete.log"
+          grep -Fqx 'A deleted conversation left the list, the record and the pictures only it had; the next one, its files and a shared picture stayed' "$scratch/chat-delete.log"
+          grep -Eq '^Ran 5 tests' "$scratch/chat-delete.log"
+          grep -Fqx 'OK' "$scratch/chat-delete.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_preferences.py -v 2>&1 | tee "$scratch/preferences.log"
           grep -Eq '^Ran 4 tests' "$scratch/preferences.log"
           grep -Fqx 'OK' "$scratch/preferences.log"

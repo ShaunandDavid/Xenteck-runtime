@@ -383,11 +383,38 @@ async function listChats() {
   const chats = await get('chats');
   $('list').replaceChildren(...chats.map(chat => {
     const words = chat.state === 'WAITING_APPROVAL' ? 'needs your OK' : chat.working ? 'working' : plainModel(chat.model);
-    return make('button', {type: 'button', class: 'chat', 'aria-current': String(chat.id === state.chat), onclick: () => open(chat)},
-      make('span', {textContent: chat.title}), make('small', {}, chat.working || chat.state === 'WAITING_APPROVAL' ? make('span', {class: 'dot', textContent: '●'}) : null, words));
+    return make('div', {class: 'line'}, make('button', {type: 'button', class: 'chat', 'aria-current': String(chat.id === state.chat), onclick: () => open(chat)},
+      make('span', {textContent: chat.title}), make('small', {}, chat.working || chat.state === 'WAITING_APPROVAL' ? make('span', {class: 'dot', textContent: '●'}) : null, words)),
+      make('button', {type: 'button', class: 'icon', title: 'Rename or delete', 'aria-label': 'Rename or delete: ' + chat.title, textContent: '⋯', onclick: () => editChat(chat)}));
   }));
   const mine = chats.find(chat => chat.id === state.chat);
   if (mine) $('title').textContent = mine.title;
+}
+
+// Rename a conversation, or delete it for good; deleting asks once more on the button itself.
+const editing = {chat: null, sure: false, timer: 0};
+function unsure() { clearTimeout(editing.timer); editing.sure = false; $('edit-delete').textContent = 'Delete'; $('edit-delete').className = 'quiet'; }
+function editChat(chat) {
+  editing.chat = chat; unsure(); $('edit-said').hidden = true; $('edit-name').value = chat.title;
+  $('edit').showModal(); $('edit-name').select();
+}
+async function changeChat(action) {
+  try { await action(); $('edit').close(); await listChats(); }
+  catch (error) { $('edit-said').hidden = false; $('edit-said').textContent = error.message; }
+}
+function saveName() {
+  const title = $('edit-name').value.trim();
+  if (title) changeChat(() => post('chats/' + editing.chat.id + '/title', {title}));
+}
+function deleteChat() {
+  if (!editing.sure) { editing.sure = true; $('edit-delete').textContent = 'Delete for good?'; $('edit-delete').className = 'stop'; editing.timer = setTimeout(unsure, 5000); return; }
+  unsure();
+  changeChat(async () => {
+    const gone = editing.chat.id;
+    if (gone === state.chat) { clearTimeout(state.poll); state.chat = null; }
+    try { await post('chats/' + gone + '/delete'); } catch (error) { if (state.chat === null) open(editing.chat); throw error; }
+    if (state.chat === null) fresh();
+  });
 }
 
 function clear() {
@@ -792,6 +819,10 @@ $('models-find').addEventListener('input', drawModels);
 $('models-close').addEventListener('click', () => $('models').close());
 $('apis-open').addEventListener('click', guarded(openApis));
 $('maker-model').addEventListener('change', guarded(pickMaker));
+$('edit-close').addEventListener('click', () => $('edit').close());
+$('edit-save').addEventListener('click', saveName);
+$('edit-delete').addEventListener('click', deleteChat);
+$('edit-name').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); saveName(); } });
 $('apis-close').addEventListener('click', () => { $('api-key').value = ''; $('apis').close(); });
 $('api-form').addEventListener('submit', addApi);
 $('github-open').addEventListener('click', guarded(openGithub));

@@ -19,6 +19,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,
 #list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:0 -.3rem}
 .chat{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);font-weight:500;padding:.5rem .6rem;border-radius:8px}
 .chat:hover{background:var(--you)}
+.line{display:flex;align-items:center;gap:.15rem}.line .chat{flex:1;min-width:0}.line .icon{flex:none;color:var(--soft);padding:.35rem .5rem}
 .chat[aria-current=true]{background:var(--card);border-color:var(--line)}
 .chat span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat small{color:var(--soft);font-weight:400;display:flex;gap:.4rem;overflow:hidden;white-space:nowrap}
@@ -116,7 +117,7 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 .pick[aria-current=true]{border-color:var(--accent)}
 .pick small{color:var(--soft);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pick .price{text-align:right;font-variant-numeric:tabular-nums}
-#apis .body,#github .body,#skills .body,#voice .body,#connectors .body,#prefs .body{overflow:auto;padding:.9rem 1rem 1rem}
+#apis .body,#github .body,#skills .body,#voice .body,#connectors .body,#prefs .body,#edit .body{overflow:auto;padding:.9rem 1rem 1rem}
 #apis h2,#github h2,#skills h2,#connectors h2{font-size:1rem;margin:1.1rem 0 .6rem}
 .api{display:flex;gap:.7rem;align-items:center;padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;margin-bottom:.45rem}
 .api span{flex:1;min-width:0}.api small{display:block;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -134,6 +135,8 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 .tool select{font:inherit;font-size:.9rem;padding:.2rem .4rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .tool.lit select{border-color:var(--accent)}
 .app .row{margin-top:.5rem}
+#edit label{display:block;font-size:.92rem;color:var(--soft)}#edit .row{margin-top:.9rem}
+#edit input{display:block;width:100%;box-sizing:border-box;margin-top:.25rem;font:inherit;padding:.5rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 #maker{margin:1rem 0 1.2rem}#maker label{display:block;font-size:.92rem;color:var(--soft)}
 #maker select{display:block;width:100%;margin-top:.2rem;font:inherit;padding:.5rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .memory{display:flex;gap:.6rem;align-items:flex-start;padding:.6rem 0;cursor:pointer}.memory input{margin-top:.25rem;width:1.05rem;height:1.05rem;flex:none}

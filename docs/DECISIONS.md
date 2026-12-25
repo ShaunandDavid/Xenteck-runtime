@@ -2843,6 +2843,12 @@ Same direction as the open seat. Three changes, each with the default path uncha
   because the index goes to whichever provider he picked: right for the runtime's own brain, not for a private one.
   A conversation that has begun keeps its beginning. An app that does not answer is named, so an empty memory and
   a silent one are told apart. Its three working tools stay on the model's list; the rest wait behind `tools.more`.
+- **Deleting a conversation** (2026-12-25, "make them deletable and or editable"). Everywhere else the record is
+  evidence and nothing leaves it. The tryout window is his own notebook, so there a conversation he deletes is really
+  gone: its rows, events and approvals, its helpers', and the pictures no other conversation names, overwritten in
+  the file. Files it made are his and stay. Refused while it works, and in any install that is not the tryout's or has
+  the governance hold. Three things are not touched and may still hold words from it: a skill he kept, the seat's
+  own notes, and a connected brain.
 - **A picture too big for a model** (2026-12-25, his run at 15:25). The window had already sent a smaller copy of his
   5.4 MB picture, but the model opened the file itself, was refused for its size, and spent over a minute installing a
   picture library. Now `picture.look` opens a file of 3.5 to 7.5 MB in the headless browser and gives its whole view,

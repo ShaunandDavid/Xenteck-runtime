@@ -397,6 +397,29 @@ class Ledger:
                          {"from": row["profile"], "to": profile, "after_turn": row["turns"]})
         return self.get(task_id)
 
+    def forget(self, task_ids):
+        """Take finished tasks out of the store for good: their rows, events and approvals, overwritten on disk.
+
+        Only the tryout window asks for this, for a conversation its operator deletes (chat_api.py). A task that
+        has not ended, or that other work refers to, stays and nothing is removed."""
+        marks, keys = ",".join("?" * len(task_ids)), list(task_ids)
+        with closing(self.connect()) as db:
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                if any(row["state"] not in TERMINAL for row in db.execute(f"SELECT state FROM task WHERE id IN ({marks})", keys)):
+                    raise Conflict("a task that has not ended is not removed")
+                for table, column in (("approval", "task_id"), ("event", "task_id"), ("task", "id")):
+                    db.execute(f"DELETE FROM {table} WHERE {column} IN ({marks})", keys)
+                db.commit()
+            except sqlite3.IntegrityError:
+                db.rollback()
+                raise Conflict("other work refers to that task") from None
+            except BaseException:
+                db.rollback()
+                raise
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
     def cancel(self, task_id):
         row = self.get(task_id)
         if row["state"] not in TERMINAL:
