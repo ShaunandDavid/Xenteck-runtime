@@ -95,8 +95,10 @@ def step_back(events, prompt):
     return (STEP_BACK, {"steps": steps, "text": (
         f"[Runtime reminder, not the operator: {steps} steps so far on this request: \"{asked}\" Take stock now. "
         "Which parts of the request are not started yet? If one part will not give way, stop working on it, use the "
-        "best answer you have, say plainly what you could not find, and do the parts that are not started. "
-        "If the work is moving, carry on.]")})
+        "best answer you have, say plainly what you could not find, and do the parts that are not started. " + (
+            "You were reminded before. If a part is still not started, your very next step must start it, for example "
+            "by writing its file; do not search or look any further first.]" if told else
+            "If the work is moving, carry on.]"))})
 
 
 def open_calls(events):

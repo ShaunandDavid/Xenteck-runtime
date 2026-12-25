@@ -234,6 +234,8 @@ class ChatWindow(unittest.TestCase):
         for text, steps in ((first, 15), (second, 30)):
             self.assertTrue(text.startswith(f'[Runtime reminder, not the operator: {steps} steps so far on this '
                                             'request: "Find it, then build the page"'))
+        self.assertIn("If the work is moving, carry on.", first)
+        self.assertIn("your very next step must start it", second)  # one that did not help is followed by a firmer one
         self.assertEqual([item["steps"] for item in kinds(view, "reminded")], [15, 30])
         self.assertEqual({item["status"] for item in kinds(view, "result")}, {"ok"})  # /workspace is the folder itself
         self.assertEqual(kinds(view, "refused"), [])

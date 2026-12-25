@@ -2783,7 +2783,9 @@ Same direction as the open seat. Three changes, each with the default path uncha
   ran (11 in the first 45 answers), but the brief's sentence did not hold a small
   model, and it was lost on the same address again. So: every 15 answers in one
   turn the runtime adds a reminder with the request's own words, marked as the
-  runtime's and recorded (`step_back`); it refuses and stops nothing. The file
+  runtime's and recorded (`step_back`); it refuses and stops nothing. From the
+  second on it is firmer, since at step 100 the model wrote "time to step back"
+  by itself and went on digging. The file
   tools take `/workspace/...`, the name the terminal shows. The terminal's
   `/tmp` lasts between commands, as on any computer. It is a folder of its own,
   never inside the home or the workspace, because a command could put a link
