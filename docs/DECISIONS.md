@@ -2757,3 +2757,27 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not here.** Google directly: its models need a thought signature returned
   with each tool result (ai.google.dev, same day).
 - **Unverified.** Every maker but OpenRouter's front door, until Grandpa uses it.
+
+## A provider in trouble does not kill a task (2026-12-25, run plan v11 item 37)
+
+- **Ruling built on.** Grandpa's yes of 2026-12-24, 9:22 PM Eastern, to the question that named six
+  things, the sixth being "fixes so a busy provider does not kill a job": "I'm probably going to go
+  100% with what you said. Yes." (decision `runtime_plan_v11_yes_20261224`). The tryout version had
+  built the part inside a conversation and the asking again; this is the rest.
+- **Built.** A hosted task outside a conversation whose provider stays busy, breaks off, cannot be
+  reached or refuses stops in the named state `PROVIDER_STOPPED`; `resume` continues it. Before, one
+  HTTP 500 ended it `FAILED` for good. The record holds the kind of trouble, the HTTP status and the
+  provider's short error code (letters and digits only), never its text.
+- **"No request that may have been billed was sent twice"** is about the runtime: it never sends one
+  again by itself, not from the queue and not through a subagent. The operator's `resume` asks the
+  model again, and the provider may bill that; the status and the console say so before they press it.
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) The runtime's own refusals (a
+  private address, a wrong certificate, a redirect, a reply holding the key) and replies cut short by
+  the model's limit or a content filter still end the task: waiting does not change them. (2) An HTTP
+  408 and an error inside a 200 count as "may have been billed". (3) Trouble during a second-opinion
+  review stops the task instead of counting as the reviewer's rejection; a fresh review starts after
+  `resume`. (4) An Anthropic reply that cannot be read is now named the way the other protocol names it.
+- **Documentation read, 2026-12-25, by web fetch only (nothing sent to a provider).** The error pages
+  of OpenRouter, Anthropic and OpenAI, named in docs/HOSTED_SEATS.md. OpenAI's came as a summary.
+- **Not changed.** Conversations; local seats; the caps; what the hold promises; how often and how long
+  a busy provider is asked again.
