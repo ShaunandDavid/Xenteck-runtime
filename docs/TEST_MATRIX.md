@@ -2971,7 +2971,7 @@ The solid scoreboard's row 11.
 | Scratch mutations, each reverted, each failing the file: the room helper's `changeable` always false; the room's failures turned into `SeatMcpError`; a session without the room's confirmed stop; the helper not killing the peer's processes at the end; the MCP tools not kept in the solid room; the project's skills read from the bench's checkout | Fixture-tested and Integration-tested |
 | The room helper's `peer` operation on this account through `/bin/sh`: the peer's input and output relayed; when the bench closes its side, and when its time runs out (end frame `timed_out`), the peer and a child that left its session are gone and no job folder is left; a peer whose command, an argument path, a `--config=` path or its working folder this account could change, or whose command is a link this account could change, is refused with the room's sentence and never runs; a missing command and a working folder that is not a folder are refused | Fixture-tested |
 | Solid scoreboard row 11: PASS only when the MCP peer answered as the room's account; the light board's row 11 text is unchanged; the solid board is 15 of 16 | Integration-tested (one machine) through the scoreboard |
-| The pass line's watch cannot miss a peer that answers at once (plan v11 item 35): the watch makes a file after its first whole reading of /proc that found the peer, under whatever account, and the peer waits for that file (20 s at most) before it works. A watch that reads only every 2 seconds saw it; with the wait taken out, the same slow watch missed it 4 times of 4. "Only the room's account" is judged as before | Integration-tested (one machine; the pass line 50 runs in a row with 8 busy processes on 2 cores, none missed; hosted CI: not yet run when this was written; the room entry names the runs) |
+| The pass line's watch cannot miss a peer that answers at once (plan v11 item 35): the watch makes a file after its first whole reading of /proc that found the peer, under whatever account, and the peer waits for that file (20 s at most) before it works. A watch that reads only every 2 seconds saw it; with the wait taken out, the same slow watch missed it 4 times of 4. "Only the room's account" is judged as before | Integration-tested (one machine; the pass line 50 runs in a row with 8 busy processes on 2 cores, none missed; hosted CI: push 51721712428 and pull_request 51721718463 on c913c07, both all five jobs green) |
 | Two real machines; a peer on the room reaching the network through the task's gateway | Unverified / Missing |
 
 ## Room lifecycle (2026-12-17, Opus 5.5 hourly run, 04:06Z; plan v7 item 12, A10)
@@ -3243,7 +3243,7 @@ sent twice."
 
 | Check | Status |
 | --- | --- |
-| Turned away with 429 and 529, then 503: the task finished without stopping; the reported costs were recorded per call and summed | Integration-tested (local; hosted CI: not yet run when this was written, the room entry names the runs) |
+| Turned away with 429 and 529, then 503: the task finished without stopping; the reported costs were recorded per call and summed | Integration-tested (local; hosted CI: push 51733311897 and pull_request 51733316738 on ae8cc98, both all five jobs green) |
 | Busy five times: stopped with `overloadederror` recorded, stopped again the same way while still busy, finished after a later resume | Integration-tested (same) |
 | A lost connection, HTTP 500 and 408, an error inside a 200, an unreadable reply and no answer in time: each sent once, recorded as a failed call with no counts made up, resumable | Integration-tested (same) |
 | A refused key and a spent quota: asked once; a new key and another model in the profile, and the same task went on | Integration-tested (same) |
@@ -3265,7 +3265,7 @@ opened a file it made."
 
 | Check | Status |
 | --- | --- |
-| The pass line's walk, in one sitting; each step on the page before the answer; the first message shown once while the model thought for two seconds (the page showed it five times before the fix) | Integration-tested (local; hosted CI: not yet run when this was written, the room entry names the runs) |
+| The pass line's walk, in one sitting; each step on the page before the answer; the first message shown once while the model thought for two seconds (the page showed it five times before the fix) | Integration-tested (local; hosted CI: push 51733311897 and pull_request 51733316738 on ae8cc98, both all five jobs green) |
 | Nothing ran before the yes; the refused call never ran, by the peer's own log | Integration-tested (same) |
 | Markup a model wrote was text, not HTML; the page asked for nothing outside its own server and logged no error; its code left the address bar | Integration-tested (same) |
 | After a reload the list and the old conversation were there; the downloaded file held the exact bytes | Integration-tested (same) |
@@ -3281,7 +3281,7 @@ seen; a reply that broke off was named and not asked for again; every other task
 
 | Check | Status |
 | --- | --- |
-| The text so far was in the window's own route while the provider still held the reply; a tool call that came in pieces ran only when the reply was whole; the answer was recorded once with its counts and cost | Integration-tested (local; hosted CI: not yet run when this was written, the room entry names the runs) |
+| The text so far was in the window's own route while the provider still held the reply; a tool call that came in pieces ran only when the reply was whole; the answer was recorded once with its counts and cost | Integration-tested (local; hosted CI: push 51733311897 and pull_request 51733316738 on ae8cc98, both all five jobs green) |
 | Stop: the stand-in saw its connection close in under 5 seconds, what was seen stayed, the next message worked | Integration-tested (same) |
 | A lost connection, an error inside a piece, an end with no last piece, a piece that is not JSON: named, once each, never sent twice | Integration-tested (same) |
 | The key split over two pieces: refused, and not one letter of it shown or recorded | Integration-tested (same) |
@@ -3303,7 +3303,7 @@ token appeared nowhere."
 
 | Check | Status |
 | --- | --- |
-| Through the runtime and the engine: a seat cloned, wrote a file, committed, pushed `seat/fix` and opened one pull request; merge and make-public waited for the operator, who refused, and nothing was sent for either; a push to another owner's public repository was refused by the runtime although the ask was allowed | Integration-tested (stand-in on loopback; local; hosted CI: not yet run when this was written; the room entry names the runs) |
+| Through the runtime and the engine: a seat cloned, wrote a file, committed, pushed `seat/fix` and opened one pull request; merge and make-public waited for the operator, who refused, and nothing was sent for either; a push to another owner's public repository was refused by the runtime although the ask was allowed | Integration-tested (stand-in on loopback; local; hosted CI: push 51733311897 and pull_request 51733316738 on ae8cc98, both all five jobs green) |
 | The token: in no process's arguments or readable environment while the stand-in held each request, in no file but the operator's key file, in no event and no output; not handed over when another owner's repository is cloned, even when the server asks | Integration-tested (same) |
 | Allowed by the operator, merge, make-public and create each happened once; a created repository is private and can be cloned at once | Integration-tested (same) |
 | A token of another account: nothing done, not even a read; another account's private repository never read; a moved repository, a private or loopback address, an untrusted certificate and a wrong token each refused | Integration-tested (same) |
@@ -3329,7 +3329,7 @@ searched, built a program, ran it and pushed it." The test job pins the other on
 
 | Check | Status |
 | --- | --- |
-| `infra/tryout/start.sh` opened the window; it answered on this machine only and only with its printed code; the API and the GitHub account were connected on the window's own screens | Integration-tested (stand-ins on loopback; local, 3 runs in a row and once installed as CI installs it; hosted CI: not yet run when this was written; the room entry names the runs) |
+| `infra/tryout/start.sh` opened the window; it answered on this machine only and only with its printed code; the API and the GitHub account were connected on the window's own screens | Integration-tested (stand-ins on loopback; local, 3 runs in a row and once installed as CI installs it; hosted CI: push 51733311897 and pull_request 51733316738 on ae8cc98, both all five jobs green) |
 | The stand-in model answered a greeting; then searched, cloned, downloaded through the gateway, wrote a program with a mistake, saw it fail in the terminal, fixed it, saw it pass, committed with the terminal's own Git, pushed `seat/hours` and opened a pull request: eleven steps, no ask, one site in the record | Integration-tested (same; locally in python:3.12-slim with Git added, in hosted CI in the seat's image) |
 | A merge stopped and asked, was refused, and main stayed as it was | Integration-tested (same) |
 | Both made-up keys: in the operator's key file (mode 600) and nowhere else in the home folder, no process's arguments or readable environment, no output, no conversation | Integration-tested (same) |
@@ -3349,7 +3349,7 @@ every tool arrived under its plain name."
 
 | Check | Status |
 | --- | --- |
-| The check's tool called, its made-up code word given back and found in the answer; the tool offered under its plain name in both requests, nothing said after its answer, both requests' tokens added up; the OpenAI-compatible, Anthropic and Responses forms | Integration-tested (stand-in over HTTPS, made-up key; local, hosted CI: not yet run when this was written, the room entry names the runs) |
+| The check's tool called, its made-up code word given back and found in the answer; the tool offered under its plain name in both requests, nothing said after its answer, both requests' tokens added up; the OpenAI-compatible, Anthropic and Responses forms | Integration-tested (stand-in over HTTPS, made-up key; local, hosted CI: push 51776605041 and pull_request 51776608626 on 1d2284e, both all five jobs green) |
 | Said plainly, with exit 1: a model that answers in words; a provider that refuses a request with a tool; another tool called; the argument left out; the tool's answer not used; the tool called again instead | Integration-tested (same) |
 | A 500 on either request, a model that is not there, and no answer in time are named; nothing that may have been billed is sent twice; control characters in a model's answer never reach the terminal | Integration-tested (same); no answer in time ended in a Python error before |
 | `xenteck hosted key` typed at a real terminal of its own: the key never on the screen, in any process's arguments or readable environment, or in any file but the key file (mode 600) | Integration-tested (same) |

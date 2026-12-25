@@ -3967,8 +3967,9 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
 ## The test that went red by chance (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 35)
 
 - Status: Integration-tested against a local test room (the pass line 50 runs in
-  a row with 8 busy processes on 2 cores, none missed; hosted CI: not yet run
-  when this was written; the room entry names the runs).
+  a row with 8 busy processes on 2 cores, none missed; hosted
+  CI: push 51721712428 and pull_request 51721718463
+  on c913c07, both all five jobs green).
 - What: `test_solid_mcp`'s watch reads /proc again and again and could miss a
   peer that lived only an instant. The peer (`tests/room_mcp_peer.py`) takes an
   optional last argument, a file the watch makes after its first whole reading
@@ -3979,7 +3980,8 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
 ## A provider in trouble does not kill a task (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 37)
 
 - Status: Integration-tested against a stand-in HTTPS provider (local; hosted
-  CI: not yet run when this was written, the room entry names the runs). Every
+  CI: push 51733311897 and pull_request 51733316738
+  on ae8cc98, both all five jobs green). Every
   real provider's error replies: Unverified.
 - What changed: task state `PROVIDER_STOPPED` (from RUNNING; to RUNNING, FAILED,
   CANCELLED) with a `hosted_provider_stopped` record (`hosted.trouble`); the
@@ -3995,7 +3997,9 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
 ## The chat window in a browser (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39's pass line)
 
 - Status: Integration-tested in Chromium against a stand-in provider (local;
-  hosted CI: not yet run when this was written, the room entry names the runs).
+  hosted
+  CI: push 51733311897 and pull_request 51733316738
+  on ae8cc98, both all five jobs green).
 - What changed: `web/tests/chat-window.spec.js` with
   `scripts/chat_window_fixture.py`; the console job pins its two lines. It found
   one bug, fixed in `chat_api.Chats.view`: the first message of a conversation
@@ -4005,8 +4009,9 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
 ## Replies word by word (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39)
 
 - Status: Integration-tested against a stand-in provider that sends its answer
-  in pieces (local; hosted CI: not yet run when this was written, the room entry
-  names the runs). Every real provider's stream: Unverified.
+  in pieces (local; hosted
+  CI: push 51733311897 and pull_request 51733316738
+  on ae8cc98, both all five jobs green). Every real provider's stream: Unverified.
 - What changed: `src/xenteck/hosted_stream.py`; `models.LIVE`, set by the engine
   only while a conversation's model call runs; `Engine.writing` holds the text
   so far (`conversation.Writing`); the window's route gives it as `writing`; a
@@ -4017,8 +4022,9 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
 ## The seat's own GitHub (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 42)
 
 - Status: Integration-tested against a stand-in on loopback with a made-up
-  token (local; hosted CI: not yet run when this was written; the room entry
-  names the runs). The real GitHub: Unverified until Grandpa's own token. The
+  token (local; hosted
+  CI: push 51733311897 and pull_request 51733316738
+  on ae8cc98, both all five jobs green). The real GitHub: Unverified until Grandpa's own token. The
   solid room: Missing (the option is refused there).
 - What changed: `src/xenteck/seat_github.py` and `--seat-github FILE`: list,
   clone, push `seat/NAME`, pull request, issues, test results (scope
@@ -4037,8 +4043,9 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
 ## The tryout version rehearsed whole (2026-12-25 UTC, Opus 5.6 hourly run, 05:06Z; plan v11 item 43, repository part)
 
 - Status: Integration-tested on stand-ins with the real starter, terminal,
-  gateway and Git (local; hosted CI: not yet run when this was written; the room
-  entry names the runs). The laptop part is the attended chat's.
+  gateway and Git (local; hosted
+  CI: push 51733311897 and pull_request 51733316738
+  on ae8cc98, both all five jobs green). The laptop part is the attended chat's.
 - What: `tests/test_tryout_rehearsed.py`: one command to the chat window; a
   stand-in model talked, searched, built a program, ran it and pushed it; closed
   and opened again; closed by a hang-up.
@@ -4051,8 +4058,9 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
 
 ## The check proves a tool call (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11 item 36)
 
-- Status: Integration-tested against stand-ins (local; hosted CI: not yet run when
-  this was written; the room entry names the runs). Every real provider with
+- Status: Integration-tested against stand-ins (local; hosted
+  CI: push 51776605041 and pull_request 51776608626
+  on 1d2284e, both all five jobs green). Every real provider with
   `hosted check`: Unverified until Grandpa's own hand.
 - Why now: item 36 landed on 2026-12-25 without this half and without its pass line;
   read against the plan at 11:06Z.
