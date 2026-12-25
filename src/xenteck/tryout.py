@@ -33,6 +33,7 @@ import sys
 from . import hosted, seat_github
 from .connections import CAPS, FIRST, PRESETS, Connections
 from .connected_apps import Connectors
+from .picture_maker import PictureMaker
 from .preferences import Preferences
 
 FREE = frozenset({"shell:gateway", "web:search", "web:fetch", "web:browse", seat_github.SCOPE})
@@ -174,9 +175,10 @@ def prepare(config, home, *, search=SEARCH):
         options["github_account"] = seat_github.Account(config, keys, write=private_write, inside=(home / "work",))
     else:
         gaps.append("GitHub: Git is not installed here")
+    apis = Connections(config, keys, write=private_write, inside=(home / "work",), timeout=MODEL_SECONDS)
+    options["picture_maker"] = PictureMaker(config / "picture-model.json", apis, private_write)
     return options | {
-        "hosted": True, "hosted_seat": Connections(
-            config, keys, write=private_write, inside=(home / "work",), timeout=MODEL_SECONDS),
+        "hosted": True, "hosted_seat": apis,
         "seat_budget": "open", "wall_seconds": 14_400,
         "model_seconds": MODEL_SECONDS, "tryout": True,
     }, can, gaps

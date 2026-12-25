@@ -162,6 +162,7 @@ function plain(tool, args) {
     case 'skill.load': return ['Read the skill', a.skill || '', ''];
     case 'skill.list': return ['Looked at its skills', '', ''];
     case 'picture.look': return ['Looked at', a.path || '', ''];
+    case 'picture.make': return [a.change ? 'Changed a picture' : 'Made a picture', a.path || '', a.prompt];
     case 'tools.more': return [a.need ? 'Asked for another tool to' : 'Looked at its other tools', a.need || '', ''];
     case 'plan.update': return ['Updated its plan', '', a.text];
     case 'memory.save': return ['Saved a note', '', a.text || a.content];
@@ -262,7 +263,7 @@ function keptCard(one) {
 
 function shot(item) {
   const image = make('img', {alt: item.path}), page = BUILT.test(item.path) && item.by !== 'operator' && state.setup && state.setup.show_key;
-  const line = make('small', {textContent: (item.by === 'operator' ? item.path : 'It looked at ' + item.path) + ' '});
+  const line = make('small', {textContent: ({operator: '', made: 'Made '}[item.by] ?? 'It looked at ') + item.path + ' '});
   const box = make('div', {class: 'shot' + (item.by === 'operator' ? ' mine' : '')}, image, line);
   if (page) line.append(make('a', {href: showUrl(item.path), target: '_blank', rel: 'noopener noreferrer', textContent: 'Open the page'}), ' ');
   call('chat/picture/' + item.picture).then(answer => answer.blob()).then(blob => {
@@ -462,7 +463,29 @@ async function apisChanged() {
   const own = /^@([^/]+)\//.exec(state.model || ''), label = own ? own[1] : 'openrouter';
   if (!state.model || !state.apis.some(api => api.label === label)) { if (!state.chat) pickModel(state.setup.model, false); } else pickModel(state.model, false);
 }
-async function openApis() { await readApis(); drawApis(); $('api-said').hidden = true; if (!$('apis').open) $('apis').showModal(); $('api-key').focus(); }
+// The model that makes pictures. Its list is asked for when this screen opens; that makes nothing and costs nothing.
+async function readMaker() {
+  const now = await get('chat/picture-model');
+  $('maker').hidden = !now.offered || !now.ready;
+  if ($('maker').hidden) return;
+  const pick = $('maker-model'), fill = rows => {
+    pick.replaceChildren(make('option', {value: '', textContent: 'Off'}), ...rows.map(row => make('option', {value: row.id, textContent: row.name + (row.price ? ' · ' + row.price : '')})));
+    pick.value = now.model ? now.model.id : '';
+  };
+  fill(now.model ? [now.model] : []);
+  $('maker-said').hidden = !(now.model && now.model.last != null);
+  if (now.model && now.model.last != null) saidIn('maker-said', 'The last picture cost ' + money(now.model.last) + '.', true);
+  try { fill(await get('chat/picture-models')); } catch (error) { saidIn('maker-said', error.message, false); }
+}
+async function pickMaker() {
+  const pick = $('maker-model'); pick.disabled = true;
+  try {
+    const now = await post('chat/picture-model', {model: pick.value});
+    saidIn('maker-said', now.model ? now.model.name + ' makes the pictures now. Start a new conversation and ask for one.' : 'No model can make pictures now.', true);
+  } catch (error) { saidIn('maker-said', error.message, false); }
+  finally { pick.disabled = false; }
+}
+async function openApis() { await readApis(); drawApis(); guarded(readMaker)(); $('api-said').hidden = true; if (!$('apis').open) $('apis').showModal(); $('api-key').focus(); }
 function saidIn(box, text, good) { $(box).textContent = text.charAt(0).toUpperCase() + text.slice(1); $(box).className = 'note ' + (good ? 'good' : 'bad'); $(box).hidden = false; }
 const saidApi = (text, good) => saidIn('api-said', text, good);
 const addApi = async event => {
@@ -474,7 +497,7 @@ const addApi = async event => {
     const other = state.offer.label === 'other';
     const done = await post('chat/apis', {api: state.offer.label, key, ...(other ? {name: $('api-name').value.trim(), address: $('api-address').value.trim(), model: $('api-model').value.trim() || null} : {})});
     const left = done.limit === undefined ? '' : done.limit === null ? ' This key has no spending limit; you can set one at OpenRouter.' : ' $' + Number(done.left).toFixed(2) + ' left of its $' + Number(done.limit).toFixed(2) + ' limit.';
-    await apisChanged(); drawApis();
+    await apisChanged(); drawApis(); guarded(readMaker)();
     if (!state.chat || !state.picked) pickModel(done.model, true);
     saidApi(done.name + ' works.' + (done.models ? ' ' + done.models + ' models are ready to pick.' : '') + left + (done.note ? ' ' + done.note : ''), true);
   } catch (error) { saidApi(error.message, false); }
@@ -768,6 +791,7 @@ $('model').addEventListener('click', guarded(openModels));
 $('models-find').addEventListener('input', drawModels);
 $('models-close').addEventListener('click', () => $('models').close());
 $('apis-open').addEventListener('click', guarded(openApis));
+$('maker-model').addEventListener('change', guarded(pickMaker));
 $('apis-close').addEventListener('click', () => { $('api-key').value = ''; $('apis').close(); });
 $('api-form').addEventListener('submit', addApi);
 $('github-open').addEventListener('click', guarded(openGithub));

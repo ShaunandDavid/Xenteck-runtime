@@ -63,6 +63,12 @@
   <div class="head"><b>Your APIs</b><button id="apis-close" class="icon" aria-label="Close">✕</button></div>
   <div class="body">
     <div id="apis-list"></div>
+    <section id="maker" hidden>
+      <h2>Making pictures</h2>
+      <label>Which model makes them <select id="maker-model"></select></label>
+      <p class="hint">Off until you pick one. Each picture costs money on your OpenRouter key; the price is as OpenRouter showed it on December 25, 2026, and each one's real cost is added to the chat's total. At most ten for each message you send. What goes out: the words, and a picture if you ask for it to be changed.</p>
+      <p id="maker-said" class="note" role="status" hidden></p>
+    </section>
     <form id="api-form" autocomplete="off">
       <h2 id="api-title">Add an API</h2>
       <div id="api-offers" role="radiogroup" aria-label="Which company"></div>

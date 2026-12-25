@@ -95,6 +95,10 @@ class ChooseTool(_Model):
     mode: str = Field(pattern="^(off|ask|on)$")
 
 
+class PickPictureModel(_Model):
+    model: str = Field(default="", max_length=128)
+
+
 class Remember(_Model):
     on: bool
 
@@ -526,6 +530,35 @@ def attach(app, chats, facts):
             raise HTTPException(504, "it did not answer in time. Nothing was saved.") from None
         chats._models = (None, 0.0)
         return added
+
+    def maker():
+        if chats.engine.picture_maker is None:
+            raise HTTPException(409, "this window makes no pictures")
+        return chats.engine.picture_maker
+
+    async def of_pictures(action):
+        """One of the operator's steps with the picture models: nothing is made and nothing is charged."""
+        with admission():
+            pass
+        try:
+            return await action
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, TimeoutError):
+            raise HTTPException(504, "OpenRouter did not answer in time") from None
+
+    @app.get("/chat/picture-model")
+    def picture_model():
+        return maker().view() if chats.engine.picture_maker is not None else {"offered": False, "ready": False, "model": None}
+
+    @app.get("/chat/picture-models")
+    async def picture_models():
+        return await of_pictures(maker().models())
+
+    @app.post("/chat/picture-model")
+    async def pick_picture_model(request: Request):
+        said = await _body(request, PickPictureModel)
+        return await of_pictures(maker().pick(said.model))
 
     @app.post("/chat/apis/{label}/remove")
     async def remove_api(label: str):

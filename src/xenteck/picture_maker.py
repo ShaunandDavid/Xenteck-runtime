@@ -1,0 +1,242 @@
+"""Making pictures in the chat window (Grandpa's list of 2026-12-25, after attached files and eyes).
+
+picture.make sends words, and if the model wants a picture changed that one picture, to the picture model the
+operator picked, through his OpenRouter connection: its key, its host, its checked https (hosted.py). What
+comes back is saved in the workspace under a free name, never over another file, and shown in the conversation,
+to him and to the model that asked for it.
+
+A picture costs money each time, so there is no such tool until he picks a picture model, and picking one is
+his yes to it. What each one cost, as OpenRouter reports it, is in the record and in the conversation's total.
+A model gets MAX_AT_ONCE pictures for each message of his, so one lost in a loop cannot run up a bill. A
+request whose answer never came may have been charged: that is said, and it is never sent again by itself.
+"""
+import base64
+import json
+import os
+from pathlib import Path
+import re
+
+from . import conversation, hosted, model_usage
+from .pictures import MAX_PICTURE, kind_of
+from .policy import ToolSpec
+
+NAME = "picture.make"
+SCOPE = "picture:make"
+MAKE, LIST = "/api/v1/images", "/api/v1/images/models"
+MAX_AT_ONCE = 10
+MAX_REPLY = 64 * 1024 * 1024
+MAX_PROMPT = 4_000
+SUFFIX = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif"}
+_SHAPE = re.compile(r"[0-9.]{1,4}:[0-9.]{1,4}")
+# OpenRouter's own collection page on 2026-12-25, most used first. Its list of picture models says no price, so
+# this is what the window can say before the first picture; after it, the window says what the last one cost.
+SEEN = {"meta/muse-image-2": "$0.01 each", "google/gemini-nano-banana-3": "priced by size",
+        "openai/gpt-image-2.5-flare": "priced by size", "google/gemini-3.1-flash-image": "priced by size",
+        "bytedance-seed/seedream-5-0-flash": "from $0.018 each", "bytedance-seed/seedream-5-5": "from $0.02 each",
+        "recraft/recraft-v4.1-flash-v2": "$0.007 each", "openai/gpt-image-2.6-sunburst": "priced by size",
+        "x-ai/grok-imagine-image-2.0": "from $0.04 each"}
+
+
+class PictureUnconfirmed(RuntimeError):
+    """The request went out and no usable answer came back: a picture may have been made and charged."""
+    outcome_unknown = True
+
+
+def listed(raw):
+    """OpenRouter's picture models, checked field by field; what is odd is left out."""
+    try:
+        rows = json.loads(raw)["data"]
+    except (ValueError, RecursionError, KeyError, TypeError):
+        raise ValueError("OpenRouter's list of picture models could not be read") from None
+    found = []
+    for row in rows if type(rows) is list else []:
+        if type(row) is not dict or type(row.get("id")) is not str or not hosted._MODEL.fullmatch(row["id"]):
+            continue
+        takes = row["supported_parameters"] if type(row.get("supported_parameters")) is dict else {}
+
+        def values(name):
+            one = takes.get(name)
+            one = one.get("values") if type(one) is dict else None
+            return [value for value in one if type(value) is str and len(value) <= 12][:40] if type(one) is list else []
+        name = row.get("name")
+        found.append({"id": row["id"], "name": name[:80] if type(name) is str and name.strip() and name.isprintable() else row["id"],
+                      "shapes": [shape for shape in values("aspect_ratio") if _SHAPE.fullmatch(shape)],
+                      "sizes": values("resolution"), "changes": "input_references" in takes, "price": SEEN.get(row["id"], "")})
+        if len(found) == 500:
+            break
+    order = {name: index for index, name in enumerate(SEEN)}
+    return sorted(found, key=lambda row: (order.get(row["id"], len(order)), row["name"].lower()))
+
+
+class PictureMaker:
+    def __init__(self, path, connections, write):
+        self.path, self.connections, self.write, self.engine = Path(path), connections, write, None
+
+    def join(self, engine):
+        self.engine, engine.picture_maker = engine, self
+        self._serve()
+
+    # The operator's side
+
+    def kept(self):
+        """The picked model as it was listed when he picked it, or None."""
+        try:
+            saved = json.loads(self.path.read_text(encoding="utf-8"))
+            if hosted._MODEL.fullmatch(saved["id"]) and type(saved["name"]) is str:
+                return {"id": saved["id"], "name": saved["name"][:80], "shapes": [str(one) for one in saved["shapes"]],
+                        "sizes": [str(one) for one in saved["sizes"]], "changes": saved["changes"] is True,
+                        "price": str(saved.get("price", "")), "last": saved.get("last")}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return None
+
+    def _seat(self):
+        seat = self.connections.connected(self.connections.FIRST)
+        if seat is None:
+            raise ValueError("pictures are made through OpenRouter, and it is not connected; add it with the APIs button")
+        return seat
+
+    def view(self):
+        kept = self.kept()
+        return {"offered": True, "ready": self.connections.connected(self.connections.FIRST) is not None,
+                "model": kept and {key: kept[key] for key in ("id", "name", "price", "last")}}
+
+    async def models(self):
+        """What can be picked. Asks OpenRouter for its list, which makes nothing and costs nothing."""
+        return listed(await self._seat()._send(None, path=LIST))
+
+    async def pick(self, model):
+        """Make pictures with this model from now on, or with none."""
+        if not model:
+            self.path.unlink(missing_ok=True)
+        else:
+            row = next((row for row in await self.models() if row["id"] == model), None)
+            if row is None:
+                raise ValueError("OpenRouter does not list that picture model")
+            self.write(self.path, json.dumps(row))
+        self._serve()
+        return self.view()
+
+    def _serve(self):
+        kept, specs = self.kept(), self.engine.broker.specs
+        specs.pop(NAME, None)
+        if kept is not None:
+            specs[NAME] = self.spec(kept)
+
+    # The model's side
+
+    def spec(self, kept):
+        fields = {"prompt": MAX_PROMPT, "path": 300}
+        how = "path is where it is saved, such as art/logo.png."
+        if kept["shapes"]:
+            fields["shape"] = 9
+            how += " shape is width:height, one of " + ", ".join(kept["shapes"][:14]) + "."
+        if kept["changes"]:
+            fields["change"] = 300
+            how += " To change a picture you already have, put its path in change and say in prompt what should be different."
+        return ToolSpec(NAME, f"Make a picture from words with {kept['name']}, the picture model the operator picked. Describe what is "
+                              f"in it, the style, the light and any words written in it. {how} It comes right after the result, so "
+                              "look at it before you say it is right. Each one costs the operator money: make one, and another only "
+                              "when it is needed.",
+                        fields, SCOPE, "allow", self.make, timeout=320, optional=frozenset(fields) - {"prompt", "path"})
+
+    def _made(self, task_id):
+        """How many were started since the operator's last message, this one included."""
+        count = 0
+        for event in self.engine.ledger.events(task_id):
+            if event["kind"] == conversation.MESSAGE:
+                count = 0
+            elif event["kind"] == "tool_started" and event["payload"].get("name") == NAME:
+                count += 1
+        return count
+
+    async def make(self, prompt, path, shape=None, change=None):
+        from .seat_agents import CALLER, admit_caller
+        kept, seat = self.kept(), self._seat()
+        if kept is None:
+            raise ValueError("the operator switched making pictures off")
+        if not prompt.strip():
+            raise ValueError("say in prompt what the picture should show")
+        caller = CALLER.get()
+        if caller is not None and self._made(caller[0]) > MAX_AT_ONCE:
+            raise ValueError(f"{MAX_AT_ONCE} pictures is the most for one message of the operator's; show what you have and ask")
+        pictures = self.engine.pictures
+        stem = re.sub(r"\.(png|jpe?g|webp|gif)$", "", path, flags=re.I)
+        with pictures.workspace.entry(stem + ".png", create=True):
+            pictures.workspace.writable(stem)  # a place it cannot be saved in is refused before anything is paid for
+        body = {"model": kept["id"], "prompt": prompt}
+        if shape:
+            if shape not in kept["shapes"]:
+                raise ValueError(f"{kept['name']} makes these shapes: " + ", ".join(kept["shapes"]))
+            body["aspect_ratio"] = shape
+        if "1K" in kept["sizes"]:
+            body["resolution"] = "1K"
+        if change:
+            data = pictures.read(change, MAX_PICTURE)
+            if kind_of(data) is None:
+                raise ValueError("the file in change is not a picture")
+            body["input_references"] = [{"type": "image_url", "image_url": {
+                "url": f"data:{kind_of(data)};base64," + base64.b64encode(data).decode("ascii")}}]
+        admit_caller(getattr(self.engine, "governance", None))
+        data, cost = self._answer(await self._sent(seat, body))
+        kind = kind_of(data)
+        saved = self._save(stem, SUFFIX[kind], data)
+        if cost is not None:
+            self.write(self.path, json.dumps((self.kept() or kept) | {"last": cost}))
+        return {"path": saved, "made with": kept["name"], "bytes": len(data)} | ({"cost": cost} if cost is not None else {}) | (
+            {"picture": pictures.keep(data)} if len(data) <= MAX_PICTURE else {"note": "too big to show here; it is in the file"})
+
+    @staticmethod
+    async def _sent(seat, body):
+        try:
+            return await seat._send(body, path=MAKE, most=MAX_REPLY)
+        except hosted.HostedFailed as exc:
+            if exc.http is None and getattr(exc, "sent", True):
+                raise PictureUnconfirmed("no answer came back, so the picture may or may not have been made and charged; "
+                                         "nothing was sent again") from None
+            if exc.http in {400, 403, 422}:
+                raise ValueError(f"OpenRouter would not make that picture (HTTP {exc.http}): often the words, sometimes the shape. "
+                                 "Nothing was made; say it another way once, or tell the operator") from None
+            raise ValueError(f"{exc}. No picture was made") from None
+        except TimeoutError:
+            raise PictureUnconfirmed("no answer came in time, so the picture may or may not have been made and charged; "
+                                     "nothing was sent again") from None
+
+    @staticmethod
+    def _answer(raw):
+        try:
+            said = json.loads(raw)
+            usage = said.get("usage")
+            cost = usage.get("cost") if type(usage) is dict else None
+            cost = round(cost, 6) if type(cost) in {int, float} and 0 <= cost < 1_000 else None
+            data = base64.b64decode(said["data"][0]["b64_json"], validate=True)
+        except (ValueError, RecursionError, KeyError, IndexError, TypeError, AttributeError):
+            raise PictureUnconfirmed("OpenRouter answered, but there was no picture in it; it may have been charged") from None
+        if kind_of(data) is None:
+            raise PictureUnconfirmed("what came back is not a picture this runtime can show; it was charged as one")
+        return data, cost
+
+    def _save(self, stem, suffix, data):
+        workspace = self.engine.pictures.workspace
+        for number in range(1, 1_000):
+            free = f"{stem}{'' if number == 1 else f'-{number}'}.{suffix}"
+            try:
+                with workspace.entry(free, create=True) as (folder, last):
+                    fd = os.open(last, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
+            except FileExistsError:
+                continue
+            with os.fdopen(fd, "wb") as file:
+                file.write(data)
+            return free
+        raise ValueError("too many files have that name")
+
+    @staticmethod
+    def record(name, payload):
+        """What a finished picture cost, for the conversation's total (model_usage.py)."""
+        if name != NAME or payload.get("status") != "ok":
+            return []
+        try:
+            cost = json.loads(payload["content"]).get("cost")
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return []
+        return [(model_usage.PICTURE_KIND, {"cost": cost})] if type(cost) in {int, float} else []

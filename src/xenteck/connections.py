@@ -128,6 +128,12 @@ class Connections:
             self._seats[label, name] = base.sibling(name)
         return self._seats[label, name]
 
+    FIRST = FIRST
+
+    def connected(self, label):
+        """The seat of a connected API with its own first model, or None."""
+        return self._bases.get(label)
+
     def default(self):
         """The model a new conversation starts with: the first connected API's own, or None."""
         label = next(iter(self._bases), None)

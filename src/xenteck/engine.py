@@ -100,6 +100,7 @@ class Engine:
         self.connectors = None  # connected_apps.Connectors: the apps the operator connected (the chat window)
         self.preferences = None  # preferences.Preferences: what the operator wants every model to know (the window)
         self.own_skills = None  # own_skills.OwnSkills: what models wrote down for each other (the chat window)
+        self.picture_maker = None  # picture_maker.PictureMaker: makes pictures with the model the operator picked (the window)
         self.sees = None      # async: whether the model of a task profile takes pictures
         self.mcp_scopes = ()
         # The room line of the open seat's brief (seat_brief.py), set by the runtime from its own
@@ -783,6 +784,7 @@ class Engine:
                     payload["note"] = pending["note"]  # what the runtime put right in the call (policy.tidied)
                 self._change(row, records=[("tool_result", payload | {"operation": operation}),
                                            *(self.pictures.record(call.name, payload) if self.pictures else ()),
+                                           *(self.picture_maker.record(call.name, payload) if self.picture_maker else ()),
                                            *self._tool_notices("after_tool", spec.name, status=payload["status"])])
                 continue
             if state == "WAITING_APPROVAL":

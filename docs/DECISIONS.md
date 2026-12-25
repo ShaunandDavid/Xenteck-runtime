@@ -2843,6 +2843,14 @@ Same direction as the open seat. Three changes, each with the default path uncha
   because the index goes to whichever provider he picked: right for the runtime's own brain, not for a private one.
   A conversation that has begun keeps its beginning. An app that does not answer is named, so an empty memory and
   a silent one are told apart. Its three working tools stay on the model's list; the rest wait behind `tools.more`.
+- **Making pictures** (2026-12-25; the fifth item of his list). One tool, `picture.make`, over the OpenRouter key he
+  already has and OpenRouter's own picture route (`/api/v1/images`), so no second way out and no second key. It costs
+  money per picture, so the tool does not exist until he picks a picture model: the pick is his yes, and no card
+  asks again each time. Ten for each of his messages is the runtime's bound on a model lost in a loop. A lost answer
+  is recorded as unknown and is not sent again, since the picture may have been made and billed. Prices are a note in
+  the window, not a promise: OpenRouter's list of picture models gives none, so the window shows what its page said
+  on 2026-12-25 and then what the last picture really cost. Muse Image 2 is listed first: the most used there that
+  day, one cent each, and it can change a picture. A model's own picture output in the chat route is not used.
 - **Talking to it** (2026-12-25; "voice right away", he likes Whisper). Four open models were tried here on eight
   sentences of shop and computer talk, read by two made-up voices, clean and with machine noise mixed in at 10
   and 3 dB: cohere-transcribe-2.0-nano (450 million parameters, Apache 2.0, 2026-12-04) and Parakeet TDT 0.6b v3

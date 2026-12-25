@@ -244,6 +244,11 @@ jobs:
             -s tests -p test_preferences.py -v 2>&1 | tee "$scratch/preferences.log"
           grep -Eq '^Ran 4 tests' "$scratch/preferences.log"
           grep -Fqx 'OK' "$scratch/preferences.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_picture_maker.py -v 2>&1 | tee "$scratch/picture-maker.log"
+          grep -Fq "No picture tool until he picked a picture model; then a model's picture was saved, shown and counted in the conversation's cost, and his key went only to the picture model's host" "$scratch/picture-maker.log"
+          grep -Eq '^Ran 5 tests' "$scratch/picture-maker.log"
+          grep -Fqx 'OK' "$scratch/picture-maker.log"
           # The voice model itself (1.4 GB) is not fetched here: its own test is the one that is skipped.
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hearing.py -v 2>&1 | tee "$scratch/hearing.log"

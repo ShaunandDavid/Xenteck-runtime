@@ -475,7 +475,7 @@ class HostedProvider(OllamaProvider):
         plain = [value if type(value) in {int, float} and math.isfinite(value) else None for value in (limit, left)]
         return {"limit": plain[0], "left": plain[1]}
 
-    async def _send(self, body, path=None):
+    async def _send(self, body, path=None, most=None):
         # Same shape as the loopback adapter: one connect awaited here, the blocking exchange in a
         # thread, and a duplicate descriptor that shuts the socket if the call is cancelled (a hold,
         # a cancel or a timeout), so the provider sees the connection close.
@@ -493,7 +493,7 @@ class HostedProvider(OllamaProvider):
                                        code="unreachable") from None
                 connected.settimeout(self.timeout)
                 with connected.dup() as interrupter:
-                    reader = asyncio.create_task(asyncio.to_thread(self._exchange, encoded, connected, path))
+                    reader = asyncio.create_task(asyncio.to_thread(self._exchange, encoded, connected, path, most))
                     try:
                         return await asyncio.shield(reader)
                     finally:
@@ -510,7 +510,7 @@ class HostedProvider(OllamaProvider):
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         return context  # verifies the certificate chain and the host name
 
-    def _exchange(self, encoded, connected, path=None):
+    def _exchange(self, encoded, connected, path=None, most=None):
         host = self.profile.host
         try:
             tls = self._context().wrap_socket(connected, server_hostname=host)
@@ -546,7 +546,7 @@ class HostedProvider(OllamaProvider):
                     if show is not None and response.headers.get_content_type() == "text/event-stream":
                         raw = self._written(response, show)
                     else:
-                        raw = _body(response, MAX_RESPONSE if encoded is not None else MAX_CATALOG)
+                        raw = _body(response, most or (MAX_RESPONSE if encoded is not None else MAX_CATALOG))
             except ProviderRefused:
                 raise
             except ValueError:

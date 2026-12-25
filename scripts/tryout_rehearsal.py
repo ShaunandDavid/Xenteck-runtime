@@ -71,7 +71,7 @@ def skills(window, view):
 def main():
     seat, can, gaps = tryout.prepare(tryout.folder(tryout.CONFIG), tryout.folder(tryout.HOME))
     print("Ready:", ", ".join(can), "| missing:", "; ".join(gaps) or "nothing")
-    for name in ("hosted", "hosted_seat", "seat_budget", "tryout", "github_account", "connectors", "preferences"):
+    for name in ("hosted", "hosted_seat", "seat_budget", "tryout", "github_account", "connectors", "preferences", "picture_maker"):
         seat.pop(name, None)
     bad = 0
     with TemporaryDirectory(prefix="xenteck-rehearsal-") as folder:

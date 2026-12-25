@@ -14,6 +14,7 @@ import json
 import math
 
 KIND = "model_usage"
+PICTURE_KIND = "picture_cost"  # what one made picture cost (picture_maker.py): money, no tokens
 PURPOSES = ("turn", "summary")
 OUTCOMES = ("answered", "failed")
 
@@ -52,6 +53,7 @@ def totals(events):
         return sum(known) if known else None
 
     costs = [call["cost"] for call in calls if type(call.get("cost")) in {int, float}]
+    costs += [event["payload"]["cost"] for event in events if event["kind"] == PICTURE_KIND]
     return {"model_calls": len(calls),
             "seconds": round(sum(_seconds(call.get("seconds")) for call in calls), 3),
             "prompt_tokens": total("prompt_tokens"), "output_tokens": total("output_tokens"),
@@ -66,7 +68,7 @@ def totals_by_task(db, task_ids):
     if not found:
         return {}
     marks = ",".join("?" * len(found))
-    for row in db.execute(f"SELECT task_id, payload FROM event WHERE kind=? AND task_id IN ({marks}) ORDER BY seq",
-                          (KIND, *found)):
-        found[row["task_id"]].append({"kind": KIND, "payload": json.loads(row["payload"])})
+    for row in db.execute(f"SELECT task_id, kind, payload FROM event WHERE kind IN (?,?) AND task_id IN ({marks}) ORDER BY seq",
+                          (KIND, PICTURE_KIND, *found)):
+        found[row["task_id"]].append({"kind": row["kind"], "payload": json.loads(row["payload"])})
     return {task_id: totals(events) for task_id, events in found.items()}

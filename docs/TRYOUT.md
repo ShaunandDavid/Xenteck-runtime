@@ -64,6 +64,19 @@ conversation only, and wins where the two differ; a check mark shows a chat has 
   is refused. A model cannot change them.
 - The file is `~/xenteck-tryout/preferences.txt`.
 
+## Making pictures
+
+**APIs** in the side bar, under your companies: **Making pictures**. It is off until you pick a model there, and
+picking one is your yes to what its pictures cost.
+
+- It goes through your OpenRouter key. The price beside a name is what OpenRouter showed on December 25, 2026; what
+  each picture really cost is on its step in the chat and in the chat's total.
+- In a new conversation, just ask for a picture. It is saved in the workspace, shown in the chat, and the model looks
+  at it too if it can see. It never saves over a file you have.
+- Ask for a picture to be changed and that one picture goes out with the words, if the model you picked can do that.
+- At most ten for each message you send. If no answer comes back, the chat says it may have been charged, and nothing
+  is sent a second time by itself.
+
 ## Connect an app
 
 **Connectors** in the side bar: a name, the app's MCP address, and its token if it has one. Pressing Connect asks

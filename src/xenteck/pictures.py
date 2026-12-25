@@ -141,12 +141,12 @@ class Pictures:
         return bool(sees is not None and await sees(profile))
 
     def record(self, name, payload):
-        """The PICTURE record a finished picture.look leaves, as a list of none or one."""
-        if name != NAME or payload.get("status") != "ok":
+        """The PICTURE record a finished picture.look or picture.make leaves, as a list of none or one."""
+        if name not in {NAME, "picture.make"} or payload.get("status") != "ok":
             return []
         try:
             result = json.loads(payload["content"])
-            return [(PICTURE, {"path": str(result["path"])[:1024], "by": "model"} | self.checked(result["picture"]))]
+            return [(PICTURE, {"path": str(result["path"])[:1024], "by": "model" if name == NAME else "made"} | self.checked(result["picture"]))]
         except (KeyError, TypeError, ValueError):
             return []
 
@@ -175,6 +175,6 @@ class Pictures:
 
 def message(payload):
     """A PICTURE event as the model's history has it, before the bytes are put in."""
-    who = "from the operator" if payload.get("by") == "operator" else "that you asked to look at"
+    who = {"operator": "from the operator", "made": "that you made"}.get(payload.get("by"), "that you asked to look at")
     return {"role": "user", "content": f"[Picture {who}: {payload['path']}]",
             "images": [{"sha256": payload["sha256"], "kind": payload["kind"]}]}

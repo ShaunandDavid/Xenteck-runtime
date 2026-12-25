@@ -134,6 +134,8 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 .tool select{font:inherit;font-size:.9rem;padding:.2rem .4rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .tool.lit select{border-color:var(--accent)}
 .app .row{margin-top:.5rem}
+#maker{margin:1rem 0 1.2rem}#maker label{display:block;font-size:.92rem;color:var(--soft)}
+#maker select{display:block;width:100%;margin-top:.2rem;font:inherit;padding:.5rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .memory{display:flex;gap:.6rem;align-items:flex-start;padding:.6rem 0;cursor:pointer}.memory input{margin-top:.25rem;width:1.05rem;height:1.05rem;flex:none}
 .memory b,.memory small{display:block}.memory small{color:var(--soft)}
 .hint{color:var(--soft);font-size:.9rem;margin:.5rem 0 0}

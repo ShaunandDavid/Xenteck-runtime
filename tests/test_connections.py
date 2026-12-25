@@ -69,8 +69,9 @@ class ApisWindow(Window):
         self.start()
 
     def start(self):
+        apis = self.apis()
         app = create_app(str(self.root / "state.sqlite"), str(self.root / "work"), self.token, chat={"can": ["files"]},
-                         seat={"seat_budget": "open", "tryout": True, "hosted": True, "hosted_seat": self.apis()})
+                         seat={"seat_budget": "open", "tryout": True, "hosted": True, "hosted_seat": apis} | self.beside(apis))
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error", access_log=False))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
@@ -78,6 +79,10 @@ class ApisWindow(Window):
             time.sleep(0.01)
         self.url = f"http://127.0.0.1:{self.server.servers[0].sockets[0].getsockname()[1]}"
         self.http = httpx.Client(base_url=self.url, headers={"authorization": "Bearer " + self.token}, trust_env=False, timeout=20)
+
+    def beside(self, apis):
+        """What else the window has, made with the same APIs."""
+        return {}
 
     def apis(self):
         return Connections(self.config, self.keys, write=tryout.private_write, inside=(self.root / "work",),

@@ -97,7 +97,7 @@ class Provider(StandIn):
             if self.keys is not None and sent not in self.keys:
                 status, answer = 401, {"error": {"message": f"Incorrect API key provided: {sent}"}}
             elif head[0].startswith("GET "):
-                answer = self.catalog if "/models" in head[0] else {"data": {"limit": 10, "limit_remaining": 9.5, "usage": 0.5}}
+                answer = self.painters if "/images/models" in head[0] else self.catalog if "/models" in head[0] else {"data": {"limit": 10, "limit_remaining": 9.5, "usage": 0.5}}
             else:
                 answer = self.replies.pop(0) if self.replies else said("Nothing more to say.")
                 if callable(answer):
@@ -117,6 +117,7 @@ class Provider(StandIn):
             writer.close()
 
     keys = None  # the keys it takes; None: any
+    painters = {"data": []}
     catalog = {"data": [
         {"id": "maker/one", "name": "Maker: One", "context_length": 200000, "supported_parameters": ["tools"],
          "pricing": {"prompt": "0.000004", "completion": "0.00002"}},
@@ -610,7 +611,7 @@ class FreeInside(unittest.TestCase):
         broker = Broker(specs, free=tryout.FREE)
         shelf = broker.catalog(scopes)
         self.assertEqual([tool["name"] for tool in shelf], [*FIRST, "notes.search"])  # a connected tool is always shown
-        self.assertEqual((len(shelf), len(SPARE)), (23, 16))
+        self.assertEqual((len(shelf), len(SPARE)), (24, 16))
         self.assertEqual(set(shelf.also), set(SPARE))
         self.assertEqual([tool["name"] for tool in broker.catalog(scopes, {"file.grep"})], [*FIRST, "file.grep", "notes.search"])
         call = hosted.HostedOpenAIProvider.names_of(mock.Mock(wire_name=hosted.plain_name), shelf)

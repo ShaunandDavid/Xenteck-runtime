@@ -53,7 +53,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
                   seat_browser=None, shell_runtime=None, seat_room=None, hosted_profile=None, hosted_keys=None,
                   hosted=False, hosted_network=None, shell_gateway=None, tryout=False, shell_home=None, shell_tmp=None,
-                  own_skills=None, connectors=None, preferences=None,
+                  own_skills=None, connectors=None, preferences=None, picture_maker=None,
                   hosted_seat=None, seat_github=None, github_network=None, github_account=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
@@ -387,6 +387,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             engine.pictures = Pictures(Path(db).absolute().parent / "pictures", workspace, browser, engine)
             look = engine.pictures.spec()
             engine.broker.specs[look.name] = look
+            if picture_maker is not None:
+                picture_maker.join(engine)
         if free and RUN in engine.broker.specs:
             engine.broker.specs[MORE] = more_spec(engine.broker)  # what the short shelf leaves out, on request
     if shell is not None:
@@ -573,7 +575,9 @@ def open_seat_scopes(engine):
         (shell_tool.DEPS_SCOPE,) if shell_tool.DEPS in engine.broker.specs else ()) + (
         (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + (
         # The operator's connected apps, connected now or later in the chat window.
-        (connected_apps.SCOPE,) if engine.connectors is not None else ()) + tuple(getattr(engine, "mcp_scopes", ()))
+        (connected_apps.SCOPE,) if engine.connectors is not None else ()) + (
+        # Making pictures: the tool is there only while the operator has a picture model picked.
+        ("picture:make",) if engine.picture_maker is not None else ()) + tuple(getattr(engine, "mcp_scopes", ()))
 
 
 def require_task_workspace(ledger, task_id, workspace):
