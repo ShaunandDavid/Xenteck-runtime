@@ -173,6 +173,8 @@ class ChatWindow(unittest.TestCase):
         view = window.rest(key)
         self.assertEqual(view["state"], conversation.WAITING)
         self.assertEqual([item["text"] for item in kinds(view, "model")], ["On it.", "Made it."])
+        # The first message is item 0: a page that already has it does not get it again on its next look.
+        self.assertEqual([len(kinds(window.http.get(f"/chats/{key}?after={n}").json(), "you")) for n in (-1, 0)], [1, 0])
         self.assertEqual((window.root / "work" / "one.txt").read_text(), "first")
         window.post(f"/chats/{key}/messages", text="What does it say?")
         view = window.rest(key)
