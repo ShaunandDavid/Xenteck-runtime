@@ -35,7 +35,7 @@ import xenteck
 from xenteck import hosted
 from xenteck.cli import add_seat_options, build_runtime, new_task_profile, open_seat_scopes, seat_options, status
 from xenteck.ledger import OPEN_SEAT_TURNS
-from xenteck.ollama import _wire_name
+from xenteck.hosted import plain_name
 from xenteck.workspace import Workspace
 
 PASS_LINE = ("Hosted seat, OpenAI-compatible: a task ran its tool calls through a stand-in HTTPS provider with a key "
@@ -45,7 +45,7 @@ PASS_LINE = ("Hosted seat, OpenAI-compatible: a task ran its tool calls through 
              "call.")
 PUBLIC = "93.184.216.34"  # what the test resolver answers; dial() sends it to the stand-in on loopback
 IMAGE = "fixture/seat@sha256:" + "a" * 64
-WRITE, SHELL = _wire_name("file.write"), _wire_name("shell.run")
+WRITE, SHELL = plain_name("file.write"), plain_name("shell.run")
 
 # Stand-in Docker client for the light room's shell: "run" becomes real Bash in the bind-mounted workspace
 # with exactly the --env values the shell asked for. Every call logs its arguments and its own environment.

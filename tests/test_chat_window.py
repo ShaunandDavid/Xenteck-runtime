@@ -4,6 +4,7 @@ Everything runs against a stand-in HTTPS provider on loopback with a made-up key
 called. The chat window's routes are driven over HTTP exactly as the page drives them.
 """
 import asyncio
+from datetime import date
 import json
 import os
 from pathlib import Path
@@ -23,11 +24,9 @@ except ImportError:
 
 from test_hosted_seats import PUBLIC, StandIn, certificate, files_with, reply
 from xenteck import conversation, hosted, tryout
-from xenteck.cli import build_runtime, open_seat_scopes
 from xenteck.gateway import ANY, GatewaySettings, list_entry
-from xenteck.models import ModelEvent, ScriptedProvider, ToolCall
+from xenteck.models import ToolCall
 from xenteck.policy import OPEN_SEAT, Broker, ToolSpec
-from xenteck.workspace import Workspace
 
 HOST = "provider.test"
 USAGE = {"prompt_tokens": 120, "completion_tokens": 30, "cost": 0.0125}
@@ -180,6 +179,7 @@ class ChatWindow(unittest.TestCase):
         self.assertEqual([m["role"] for m in last],
                          ["system", "user", "assistant", "tool", "assistant", "user", "assistant", "tool"])
         self.assertIn("conversation with the operator", last[0]["content"])
+        self.assertIn(f"Today is {date.today():%A, %B}", last[0]["content"])
         self.assertEqual(window.http.get("/chats").json()[0]["title"], "Make one.txt that says first")
 
     def test_a_message_sent_while_it_works_is_read_at_the_next_step(self):
@@ -357,6 +357,15 @@ class LongTurns(unittest.TestCase):
         long = hosted.plain_name("mcp." + "a" * 58)
         self.assertLessEqual(len(long), 64)
         self.assertNotEqual(long, hosted.plain_name("mcp." + "a" * 57 + "b"))
+
+    def test_only_claude_models_at_openrouter_are_asked_to_reuse_what_they_read(self):
+        def extras(host, model):
+            seat = hosted.HostedOpenAIProvider.__new__(hosted.HostedOpenAIProvider)
+            seat.profile, seat.model = mock.Mock(host=host), model
+            return seat.wire_extras()
+        self.assertEqual(extras("openrouter.ai", "anthropic/claude-opus-5.6"), {"cache_control": {"type": "ephemeral"}})
+        self.assertEqual(extras("openrouter.ai", "openai/gpt-6.3-astra"), {})
+        self.assertEqual(extras("provider.test", "anthropic/claude-opus-5.6"), {})
 
 
 if __name__ == "__main__":

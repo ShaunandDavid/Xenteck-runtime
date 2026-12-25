@@ -10,7 +10,6 @@ from contextlib import closing, nullcontext
 import json
 import os
 from pathlib import Path
-import re
 import stat
 from time import monotonic
 

@@ -95,6 +95,7 @@ class OpenAICompatProvider(OllamaProvider):
                           for tool in tools]}
         if not tools:
             del body["tools"]
+        body |= self.wire_extras()
         if cap is not None:
             need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + predict
             if need > cap:
@@ -102,6 +103,10 @@ class OpenAICompatProvider(OllamaProvider):
         raw = await (self._transported(body) if self.transport is not None else self._local_chat(body))
         for event in parse(raw, names):
             yield event
+
+    def wire_extras(self):
+        """Fields only one provider understands (hosted.py); a local server gets none."""
+        return {}
 
     async def _transported(self, body):
         return await asyncio.to_thread(self.transport, body)

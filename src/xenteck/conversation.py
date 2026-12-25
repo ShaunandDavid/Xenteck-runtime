@@ -16,6 +16,7 @@ the chat window". A conversation is an ordinary open-seat task that also carries
 
 Every other rule is the engine's own and holds per call: scopes, approvals, caps, the hold, the record.
 """
+from datetime import date
 import re
 
 SCOPE = "seat:chat"
@@ -39,6 +40,11 @@ BRIEF = (
     "just a question, answer it without tools. Look before you change anything and check the result. "
     "Say in a few plain words what you did and what is left. Markdown is shown formatted. Your answer ends your "
     "turn and the operator can reply.")
+
+
+def brief(today=None):
+    """BRIEF with the day on this machine's calendar: a model does not know it otherwise."""
+    return f"{BRIEF} Today is {(today or date.today()).strftime('%A, %B %-d, %Y')}."
 
 
 def is_chat(scopes):

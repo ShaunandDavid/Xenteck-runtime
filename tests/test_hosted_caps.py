@@ -24,7 +24,7 @@ import unittest
 from xenteck import hosted
 from xenteck.cli import build_runtime, main as cli_main
 from xenteck.ledger import Conflict
-from xenteck.ollama import _wire_name
+from xenteck.hosted import plain_name
 from xenteck.workspace import Workspace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -34,7 +34,7 @@ PASS_LINE = ("Hosted caps: a task stopped at its token cap in a named state and 
              "it; the daily cap stopped a second task; a hosted task with no cap was refused; the record, console and "
              "API showed provider label, model and usage.")
 RECORD_LINE = PASS_LINE.replace("the record, console and API", "the record and API")
-WRITE = _wire_name("file.write")
+WRITE = plain_name("file.write")
 
 
 def write_call(path):

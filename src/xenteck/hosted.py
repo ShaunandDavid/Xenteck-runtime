@@ -499,6 +499,14 @@ class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
     def _headers(self):
         return {"Authorization": "Bearer " + self._secret}
 
+    def wire_extras(self):
+        # OpenRouter's prompt caching guide, read 2026-12-24: Claude models reuse the part of a
+        # conversation they already read (at a fraction of the price) only when asked with this field;
+        # the other makers' models do it by themselves.
+        if self.profile.host == "openrouter.ai" and self.model.startswith("anthropic/"):
+            return {"cache_control": {"type": "ephemeral"}}
+        return {}
+
 
 class HostedAnthropicProvider(HostedProvider):
     """Anthropic's Messages API over HTTPS with the key in x-api-key (anthropic_messages.py)."""
