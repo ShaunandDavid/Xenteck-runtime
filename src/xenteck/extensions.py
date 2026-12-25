@@ -11,7 +11,7 @@ LABEL=r"[a-z][a-z0-9_-]{0,31}"
 TOOL_NAME=r"[a-z][a-z0-9_]*(?:[.][a-z][a-z0-9_]*)*"
 TOOL_PHASES=frozenset({"before_tool","after_tool"})
 TOOL_SCOPES=frozenset({"files:read","files:write"})
-STATES=frozenset({"PLANNING","RUNNING","WAITING_APPROVAL","WAITING_CHILD","RETRY_WAIT","CAP_REACHED",
+STATES=frozenset({"PLANNING","RUNNING","WAITING_APPROVAL","WAITING_CHILD","RETRY_WAIT","CAP_REACHED","PROVIDER_STOPPED",
                   "VERIFYING","COMPLETE","FAILED","CANCELLED"})
 
 
