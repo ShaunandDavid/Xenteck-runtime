@@ -26,7 +26,7 @@ from test_hosted_seats import PUBLIC, StandIn, certificate, files_with, reply
 from xenteck import conversation, hosted, tryout
 from xenteck.gateway import ANY, GatewaySettings, list_entry
 from xenteck.models import ToolCall
-from xenteck.policy import OPEN_SEAT, Broker, ToolSpec
+from xenteck.policy import FIRST, OPEN_SEAT, SPARE, Broker, ToolSpec
 from xenteck.seat_agents import CALLER
 from xenteck.shell_tool import ShellTool
 from xenteck.workspace import Workspace
@@ -486,6 +486,27 @@ class FreeInside(unittest.TestCase):
             self.assertEqual(list((root / "tmp").iterdir()), [])
             tryout.empty(root / "link")
             self.assertEqual((root / "home" / "keep").read_text(), "k")
+
+    def test_a_tryout_model_gets_a_short_shelf_and_the_rest_still_works(self):
+        async def nothing(**_):
+            return None
+        names = sorted({*FIRST, *SPARE, "notes.search"})
+        specs = [ToolSpec(name, "d", {"path": 9}, "shell:gateway" if name.startswith("shell.") else "files:read", "ask", nothing)
+                 for name in names]
+        scopes = {OPEN_SEAT, "files:read", "shell:gateway"}
+        broker = Broker(specs, free=tryout.FREE)
+        shelf = broker.catalog(scopes)
+        self.assertEqual([tool["name"] for tool in shelf], [*FIRST, "notes.search"])  # a connected tool is always shown
+        self.assertEqual(len(shelf), 20)
+        self.assertEqual(set(shelf.also), SPARE)
+        call = hosted.HostedOpenAIProvider.names_of(mock.Mock(wire_name=hosted.plain_name), shelf)
+        self.assertEqual((call["file_grep"], call["shell_run"]), ("file.grep", "shell.run"))
+        for name in SPARE:
+            self.assertEqual(broker.evaluate(ToolCall(name, {"path": "a"}), scopes)[0].outcome, "allow", name)
+        # Without the terminal nothing is a double, and outside tryout mode nothing changes.
+        for plain, room in ((broker, scopes - {"shell:gateway"}), (Broker(specs), scopes), (broker, scopes - {OPEN_SEAT})):
+            self.assertEqual([tool["name"] for tool in plain.catalog(room)],
+                             [name for name in names if "shell:gateway" in room or not name.startswith("shell.")])
 
     def test_file_tools_take_the_folder_name_the_terminal_shows(self):
         async def nothing(**_):

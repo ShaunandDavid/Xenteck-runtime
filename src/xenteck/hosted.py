@@ -327,8 +327,10 @@ class HostedProvider(OllamaProvider):
         plain = {self.wire_name(tool["name"]): tool["name"] for tool in tools}
         if len(plain) != len(tools):
             raise HostedRefused("two tools would reach the model under one name; nothing was sent", sent=False)
-        # An older record's coded names still lead back to their tools.
-        return {_wire_name(tool["name"]): tool["name"] for tool in tools} | plain
+        # An older record's coded names still lead back to their tools, and so do granted tools that are not
+        # shown (policy.Offered); a shown tool's name always wins.
+        also = {self.wire_name(name): name for name in getattr(tools, "also", ())}
+        return also | {_wire_name(tool["name"]): tool["name"] for tool in tools} | plain
 
     def sibling(self, model):
         """The same provider, key, caps and rules with another of its models in the seat."""

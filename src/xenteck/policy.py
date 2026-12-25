@@ -131,6 +131,21 @@ WORKSPACE_INTERNAL = frozenset({"files:read", "files:write", "shell:run", "shell
 OPEN_SEAT_VERSION = "1+open-seat"
 TRYOUT_VERSION = "1+tryout"
 RUN = "shell.run"  # the tool that runs one terminal command
+# Tryout mode's short shelf. With 35 tools a small free model took the wrong one in 5 of its first 10 calls and
+# reached for the terminal when it had said it would use the browser (Grandpa's Santa run, 2026-12-25).
+FIRST = ("shell.run", "file.write", "file.read", "file.patch", "file.list", "web.search", "web.fetch", "browser.open",
+         "plan.update", "memory.save", "memory.search", "agent.run", "agent.start", "agent.wait", "skill.list", "skill.load",
+         "shell.start", "shell.output", "shell.stop")
+SPARE = frozenset({"file.search", "file.diff", "file.move", "file.delete", "file.grep", "file.rank", "file.rank_language",
+                   "file.line", "file.page", "file.find", "python.symbols", "python.imports", "shell.input",
+                   "memory.forget", "agent.message", "agent.inbox"})
+
+
+class Offered(list):
+    """The tool schemas shown to a model, and the names it may call though they are not shown."""
+    def __init__(self, items, also=()):
+        super().__init__(items)
+        self.also = tuple(also)
 
 
 _PLACES = frozenset({"path", "directory", "source", "destination"})
@@ -163,8 +178,15 @@ class Broker:
         self.free = frozenset(free)
 
     def catalog(self, scopes):
-        return [spec.schema() for spec in self.specs.values()
-                if spec.scope in scopes and spec.risk in {"allow", "ask"}]
+        """The tools a model is offered. In tryout mode with a terminal, a short shelf (FIRST, then the rest):
+        what the terminal does as well (SPARE) is not shown, but a call to it still runs."""
+        granted = [spec for spec in self.specs.values() if spec.scope in scopes and spec.risk in {"allow", "ask"}]
+        run = self.specs.get(RUN)
+        if not self.free or OPEN_SEAT not in scopes or run not in granted:
+            return [spec.schema() for spec in granted]
+        place = {name: index for index, name in enumerate(FIRST)}
+        shelf = sorted((spec for spec in granted if spec.name not in SPARE), key=lambda spec: place.get(spec.name, len(place)))
+        return Offered((spec.schema() for spec in shelf), also=[spec.name for spec in granted if spec.name in SPARE])
 
     def tidied(self, call, scopes):
         """(the call as its tool can take it, what was changed). A terminal command handed to another shell

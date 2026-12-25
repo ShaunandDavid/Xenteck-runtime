@@ -2792,6 +2792,11 @@ Same direction as the open seat. Three changes, each with the default path uncha
   there and the next container would mount what it points at.
   Reading a background job without naming one reads the newest, or says that none
   was started.
+- **A short shelf** (2026-12-25, his question why it trips five or six times before
+  it starts: 5 of that run's first 10 calls were slips). A tryout model with a
+  terminal was offered 35 tools; it is now offered 19, the everyday ones first.
+  The other 16 do what the terminal does as well, or talk between seats. They are
+  not shown and still run when called by name. A connected tool is always shown.
 - **In tryout mode** the workspace is the model's own: `.env`, `.git` and the
   like are no longer held back from its tools or made read-only in its terminal.
   A Git folder a model wrote can hold hooks, so do not run your own Git inside
