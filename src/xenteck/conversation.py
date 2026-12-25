@@ -18,7 +18,7 @@ the chat window". A conversation is an ordinary open-seat task that also carries
 
 Every other rule is the engine's own and holds per call: scopes, approvals, caps, the hold, the record.
 """
-from datetime import date
+from datetime import date, datetime, timezone
 import re
 
 SCOPE = "seat:chat"
@@ -45,13 +45,24 @@ BRIEF = (
     "just a question, answer it without tools. Look before you change anything and check the result. "
     "Do not get stuck on one part: after about five tries that get nowhere, take the best answer you have, say "
     "plainly what you could not find, and finish the rest of the job. "
+    "State as fact only what you saw in a result, and say where; call a guess a guess, in your answer and in "
+    "what you make. A time given without its time zone has none you know. "
     "Say in a few plain words what you did and what is left. Markdown is shown formatted. Your answer ends your "
     "turn and the operator can reply.")
 
 
-def brief(today=None):
-    """BRIEF with the day on this machine's calendar: a model does not know it otherwise."""
-    return f"{BRIEF} Today is {(today or date.today()).strftime('%A, %B %-d, %Y')}."
+def brief(today=None, began=None):
+    """BRIEF with the day on this machine's calendar, and the clock time the conversation began: a model knows
+    neither otherwise. On 2026-12-25 one took the 25th for the whole answer and set a UTC time down as MST; it
+    was 11 PM on the 24th there. The time is the beginning's, not the present one, so the instructions stay
+    the same from step to step and a provider can reuse what it read."""
+    text = f"{BRIEF} Today is {(today or date.today()).strftime('%A, %B %-d, %Y')}."
+    if began is None:
+        return text
+    there, world = datetime.fromtimestamp(began).astimezone(), datetime.fromtimestamp(began, timezone.utc)
+    return (f"{text} This conversation began {there:%Y-%m-%d} at {there:%H:%M} on the operator's clock "
+            f"({there.tzname()}, UTC{there:%z}), which was {world:%Y-%m-%d %H:%M} UTC. Your terminal's clock is in UTC; "
+            "run date there for the time now.")
 
 
 def is_chat(scopes):

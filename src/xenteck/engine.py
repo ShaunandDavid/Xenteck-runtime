@@ -367,7 +367,7 @@ class Engine:
             line = None
         text = seat_brief.brief([tool["name"] for tool in self.broker.catalog(scopes)], self.room,
                                 line() if callable(line) else None)
-        return conversation.brief() + " " + text if conversation.is_chat(scopes) else text
+        return conversation.brief(began=row["created"]) + " " + text if conversation.is_chat(scopes) else text
 
     def context(self, row, events, budget, *, preview_chars=512, until=None):
         system = {"role": "system", "content": self._brief(row)}

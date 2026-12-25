@@ -10,10 +10,11 @@ from contextlib import closing, nullcontext
 import json
 import os
 from pathlib import Path
+import secrets
 import stat
 from time import monotonic
 
-from fastapi import HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -35,6 +36,16 @@ MODELS_SECONDS = 3_600
 MAX_FILES = 400
 MAX_SHOWN_FILE = 25 * 1024 * 1024
 _SKIP = {"node_modules", "__pycache__", ".venv", "venv", ".git", ".cache"}
+# A page a model built is shown under another name of this machine. To a browser that is another site, so
+# what runs in it cannot read the window's storage (the operator's code) or act in it, and its own storage
+# works. Under that name the server answers nothing but these files, and only with the address's own key.
+SHOW_HOST = "localhost"
+_SHOWN = {".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+          ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json",
+          ".svg": "image/svg+xml", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8",
+          ".md": "text/plain; charset=utf-8", ".csv": "text/plain; charset=utf-8", ".pdf": "application/pdf",
+          ".wasm": "application/wasm", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf",
+          ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm"}
 _IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 
 
@@ -152,6 +163,7 @@ class Chats:
         self.scopes = tuple(sorted({"files:read", *scopes, conversation.SCOPE}))
         self.running, self.problems = {}, {}
         self._models = (None, 0.0)
+        self.show_key = secrets.token_urlsafe(24)  # new with each start; in the address of every shown page
         self._default = next((name for name in ("hosted", "local") if name in engine.providers.profiles), "fixture")
         # The operator's connected APIs (connections.py) when the starter handed them over, else None.
         self.apis = engine.providers.connected(self._default)
@@ -336,7 +348,7 @@ def attach(app, chats, facts):
 
     @app.get("/chat/setup")
     def setup():
-        return facts | {"model": chats.default_model(), "held": bool(
+        return facts | {"model": chats.default_model(), "show": f"//{SHOW_HOST}", "show_key": chats.show_key, "held": bool(
             chats.governance is not None and chats.governance.open_generation().get("held"))}
 
     @app.get("/chat/apis")
@@ -495,6 +507,29 @@ def attach(app, chats, facts):
         name, data = chats.file(path)
         kind = _IMAGES.get(Path(name).suffix.lower(), "application/octet-stream")
         return Response(data, media_type=kind, headers={"content-disposition": "attachment"})
+
+
+def shown(chats):
+    """The workspace's files as a small web site of its own (SHOW_HOST), for pages a model built."""
+    site = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+
+    @site.get("/{key}/{path:path}")
+    def show(key: str, path: str):
+        if not secrets.compare_digest(key.encode(), chats.show_key.encode()):
+            raise HTTPException(404, "that page is from an earlier start of the window; open it from the window again")
+        path = path + "index.html" if not path or path.endswith("/") else path
+        if any(part.startswith(".") for part in path.split("/")):
+            raise HTTPException(404, "that file is not shown")
+        name, data = chats.file(path)
+        suffix = Path(name).suffix.lower()
+        return Response(data, media_type=_SHOWN.get(suffix) or _IMAGES.get(suffix, "application/octet-stream"))
+    return site
+
+
+def misplaced(request):
+    """True for a request that mixes the window's address with the shown pages': neither answers for the other."""
+    host = request.headers.get("host", "").rpartition(":")[0] or request.headers.get("host", "")
+    return (host.lower() == SHOW_HOST) != request.url.path.startswith("/show/")
 
 
 def page(name):

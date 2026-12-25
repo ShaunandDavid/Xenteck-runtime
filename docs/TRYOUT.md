@@ -69,8 +69,9 @@ never stopped on tokens; a paid one pauses at 3 million tokens a conversation wi
 - Every 15 steps on one message the runtime reminds the model of what you asked and tells it to move on
   if one part will not give way. The conversation shows a line when it does.
 - Replies come whole, not word by word. Pictures cannot be sent to a model yet.
-- A web page a model builds is downloaded, not opened inside the window: opened there it could act as
-  the window.
+- A web page a model builds opens in its own tab: click its name in the answer, or **Open** in the files
+  list. It is served under `localhost`, not the window's `127.0.0.1`. To a browser those are two sites, so
+  the page cannot read the window's code or act in it. It can read the workspace's other files.
 - No claim of absolute security.
 
 ## Set up a machine (once)

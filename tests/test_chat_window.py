@@ -187,6 +187,9 @@ class ChatWindow(unittest.TestCase):
                          ["system", "user", "assistant", "tool", "assistant", "user", "assistant", "tool"])
         self.assertIn("conversation with the operator", last[0]["content"])
         self.assertIn(f"Today is {date.today():%A, %B}", last[0]["content"])
+        first = window.provider.requests[0][2]["messages"][0]["content"]
+        self.assertRegex(first, r"This conversation began \d{4}-\d\d-\d\d at \d\d:\d\d on the operator's clock \([^)]+, UTC[+-]\d{4}\)")
+        self.assertEqual(last[0]["content"], first)  # the same from turn to turn, so what was read can be reused
         self.assertEqual(window.http.get("/chats").json()[0]["title"], "Make one.txt that says first")
 
     def test_a_message_sent_while_it_works_is_read_at_the_next_step(self):
@@ -412,6 +415,39 @@ class ChatWindow(unittest.TestCase):
         for path in ("sneaky", ".env", "../state.sqlite", "nothing"):
             self.assertEqual(window.http.get("/chat/file", params={"path": path}).status_code, 404)
         bare.close()
+
+
+    def test_a_built_page_opens_under_an_address_that_is_not_the_windows(self):
+        window = self.window()
+        work = window.root / "work"
+        (work / "site").mkdir()
+        (work / "site" / "index.html").write_text("<script src=app.js></script>")
+        (work / "site" / "app.js").write_text("1")
+        (work / "blob.bin").write_bytes(b"x")
+        (work / ".env").write_text("X=1")
+        (work / ".git").mkdir()
+        (work / ".git" / "a.html").write_text("no")
+        os.symlink("/etc/hostname", work / "sneaky.html")
+        setup = window.http.get("/chat/setup").json()
+        self.assertEqual(setup["show"], "//localhost")
+        there = httpx.Client(base_url=window.url.replace("127.0.0.1", "localhost"), trust_env=False,
+                             transport=httpx.HTTPTransport(local_address="127.0.0.1"))
+        base = "/show/" + setup["show_key"] + "/"
+        for path, kind in (("site/index.html", "text/html"), ("site/", "text/html"), ("site/app.js", "text/javascript"),
+                           ("blob.bin", "application/octet-stream")):
+            got = there.get(base + path)
+            self.assertEqual((got.status_code, got.headers["content-type"].split(";")[0]), (200, kind), path)
+            self.assertEqual((got.headers["x-content-type-options"], got.headers["referrer-policy"]), ("nosniff", "no-referrer"))
+            self.assertNotIn("access-control-allow-origin", got.headers)
+        for path in ("sneaky.html", ".env", ".git/a.html", "nothing.html", "%2e%2e/state.sqlite", "site/..%2f..%2fstate.sqlite"):
+            self.assertEqual(there.get(base + path).status_code, 404, path)
+        self.assertEqual(there.get("/show/wrong/site/index.html").status_code, 404)
+        # That address answers nothing of the window's, not even with the code; the window's shows no page.
+        code = {"authorization": window.http.headers["authorization"]}
+        for path in ("/window/", "/chats", "/chat/setup", "/chat/file?path=blob.bin", "/tasks"):
+            self.assertEqual(there.get(path, headers=code).status_code, 404, path)
+        self.assertEqual(window.http.get(base + "site/index.html").status_code, 404)
+        there.close()
 
 
 class FreeInside(unittest.TestCase):

@@ -51,7 +51,7 @@ function inline(text, into) {
   for (const hit of text.matchAll(rule)) {
     into.append(text.slice(at, hit.index));
     at = hit.index + hit[0].length;
-    if (hit[2] !== undefined) into.append(make('code', {textContent: hit[2]}));
+    if (hit[2] !== undefined) into.append(BUILT.test(hit[2].trim()) ? opener(hit[2].trim(), hit[2]) : make('code', {textContent: hit[2]}));
     else if (hit[3] !== undefined) { const strong = make('strong'); inline(hit[3], strong); into.append(strong); }
     else if (hit[4] !== undefined) into.append(link(hit[5], hit[4]));
     else if (hit[6] !== undefined) into.append(link(hit[6], hit[6]));
@@ -59,6 +59,13 @@ function inline(text, into) {
   }
   into.append(text.slice(at));
 }
+// A page the model built opens in its own tab, under an address that is another site to the browser.
+const BUILT = /^(?:\/workspace\/|\.\/)?(?!\/)[^\s:?#"'<>|*\\](?:[^\n:?#"'<>|*\\]*[^\s:?#"'<>|*\\])?\.html?$/i;
+const showUrl = path => location.protocol + state.setup.show + (location.port ? ':' + location.port : '') + '/show/' + state.setup.show_key + '/'
+  + path.replace(/^(?:\/workspace\/|\.\/)/, '').split('/').map(encodeURIComponent).join('/');
+const opener = (path, text) => state.setup && state.setup.show_key
+  ? make('a', {href: showUrl(path), target: '_blank', rel: 'noopener noreferrer', title: 'Open this page'}, make('code', {textContent: text}))
+  : make('code', {textContent: text});
 const link = (href, text) => make('a', {href, textContent: text, target: '_blank', rel: 'noopener noreferrer'});
 
 function codeBlock(text) {
@@ -383,7 +390,8 @@ async function showFile(file) {
   if (shownUrl) URL.revokeObjectURL(shownUrl);
   shownUrl = URL.createObjectURL(blob);
   const save = make('a', {href: shownUrl, download: file.path.split('/').pop(), textContent: 'Download'});
-  const view = [make('div', {class: 'row'}, make('b', {class: 'mono', textContent: file.path}), make('span', {class: 'grow'}), save)];
+  const view = [make('div', {class: 'row'}, make('b', {class: 'mono', textContent: file.path}), make('span', {class: 'grow'}),
+    ...(BUILT.test(file.path) ? [make('a', {href: showUrl(file.path), target: '_blank', rel: 'noopener noreferrer', textContent: 'Open'})] : []), save)];
   if (blob.type.startsWith('image/')) view.push(make('img', {src: shownUrl, alt: file.path}));
   else {
     const text = blob.size <= 400000 ? await blob.text() : null;

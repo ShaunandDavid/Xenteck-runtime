@@ -131,10 +131,15 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
         window.add_api_route("/{name}", chat_api.page, methods=["GET"])
         chat_api.attach(app, chats, chat)
         app.mount("/window", window, name="chat window")
+        app.mount("/show", chat_api.shown(chats), name="pages a model built")
 
     @app.middleware("http")
     async def private_responses(request, call_next):
-        response = await call_next(request)
+        if chats is not None and chat_api.misplaced(request):
+            from fastapi.responses import JSONResponse
+            response = JSONResponse(status_code=404, content={"detail": "nothing here; open the window from its shortcut"})
+        else:
+            response = await call_next(request)
         response.headers["cache-control"] = "no-store"
         response.headers["x-content-type-options"] = "nosniff"
         response.headers["x-frame-options"] = "DENY"

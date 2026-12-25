@@ -2797,6 +2797,14 @@ Same direction as the open seat. Three changes, each with the default path uncha
   terminal was offered 35 tools; it is now offered 19, the everyday ones first.
   The other 16 do what the terminal does as well, or talk between seats. They are
   not shown and still run when called by name. A connected tool is always shown.
+- **Time, guesses, and seeing the page** (2026-12-25). The first job finished (a free
+  Nemotron model, 149 s, 19 calls, none refused) put a UTC time down as MST and a
+  guess down as NORAD's word. A conversation's brief now gives the clock time and
+  zone it began at, and asks for guesses to be called guesses. A page a model built
+  opens in its own tab under `localhost`, while the window is only at `127.0.0.1`:
+  to a browser two sites, so the page cannot read the operator's code from the
+  window's storage or act in it, and its own storage works. `localhost` answers
+  only those files, under a key made new at each start.
 - **In tryout mode** the workspace is the model's own: `.env`, `.git` and the
   like are no longer held back from its tools or made read-only in its terminal.
   A Git folder a model wrote can hold hooks, so do not run your own Git inside
