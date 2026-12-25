@@ -169,7 +169,8 @@ class State:
                                             AND r.kind IN ('tool_result','acceptance_started','acceptance')
                                             AND r.seq>w.seq)
                         )) AND (
-                            t.state NOT IN ('WAITING_APPROVAL','WAITING_CHILD','RETRY_WAIT','CAP_REACHED','WAITING_USER') OR (
+                            t.state NOT IN ('WAITING_APPROVAL','WAITING_CHILD','RETRY_WAIT','CAP_REACHED','PROVIDER_STOPPED',
+                                            'WAITING_USER') OR (
                                 t.state='WAITING_APPROVAL' AND EXISTS (
                                     SELECT 1 FROM approval a WHERE a.task_id=t.id AND
                                     a.operation=(SELECT {operation} FROM event e WHERE e.task_id=t.id
