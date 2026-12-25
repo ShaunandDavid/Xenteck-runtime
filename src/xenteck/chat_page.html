@@ -13,6 +13,7 @@
     <div class="brand"><span class="mark" aria-hidden="true"></span><b>XenTeck</b></div>
     <button id="new" class="wide">New conversation</button>
     <nav id="list"></nav>
+    <button id="apis-open" class="quiet wide">APIs</button>
     <button id="stop-all" class="quiet wide">Stop everything</button>
   </aside>
   <div id="shade"></div>
@@ -48,6 +49,25 @@
   <div class="head"><b>Pick a model</b><button id="models-close" class="icon" aria-label="Close">✕</button></div>
   <input id="models-find" type="search" placeholder="Search by name" autocomplete="off">
   <div id="models-list"></div>
+</dialog>
+<dialog id="apis" aria-label="Your APIs">
+  <div class="head"><b>Your APIs</b><button id="apis-close" class="icon" aria-label="Close">✕</button></div>
+  <div class="body">
+    <div id="apis-list"></div>
+    <form id="api-form" autocomplete="off">
+      <h2 id="api-title">Add an API</h2>
+      <div id="api-offers" role="radiogroup" aria-label="Which company"></div>
+      <div id="api-other" hidden>
+        <label>Company name <input id="api-name" maxlength="40" autocomplete="off"></label>
+        <label>API address <input id="api-address" maxlength="512" placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false"></label>
+        <label>One of its models <input id="api-model" maxlength="128" placeholder="only if it does not list them" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <label>API key <input id="api-key" type="password" maxlength="4200" autocomplete="new-password" spellcheck="false" placeholder="Paste it here"></label>
+      <p id="api-hint" class="hint"></p>
+      <p id="api-said" class="note" role="status" hidden></p>
+      <div class="row"><span class="grow"></span><button id="api-add">Test and save</button></div>
+    </form>
+  </div>
 </dialog>
 <div id="gate" hidden>
   <p>This window opens from the XenTeck starter. Start it again, or paste the code it printed.</p>

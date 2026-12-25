@@ -197,7 +197,7 @@ function draw(item) {
       settle(item.operation, failed ? 'bad' : 'good', words, [item.reason, item.text].filter(Boolean).join('\n')); break;
     }
     case 'refused': settle(item.operation, 'bad', 'not done', item.reason); break;
-    case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + item.model})); break;
+    case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + plainModel(item.model)})); break;
     case 'ended': c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
       textContent: item.reason === 'stopped by you' ? 'You stopped it here.' : 'It stopped: ' + item.reason})); break;
     case 'capped': c.append(make('div', {class: 'note bad'}, item.cap === 'task'
@@ -267,7 +267,7 @@ async function refresh(now) {
 async function listChats() {
   const chats = await get('chats');
   $('list').replaceChildren(...chats.map(chat => {
-    const words = chat.state === 'WAITING_APPROVAL' ? 'needs your OK' : chat.working ? 'working' : chat.model;
+    const words = chat.state === 'WAITING_APPROVAL' ? 'needs your OK' : chat.working ? 'working' : plainModel(chat.model);
     return make('button', {type: 'button', class: 'chat', 'aria-current': String(chat.id === state.chat), onclick: () => open(chat)},
       make('span', {textContent: chat.title}), make('small', {}, chat.working || chat.state === 'WAITING_APPROVAL' ? make('span', {class: 'dot', textContent: '●'}) : null, words));
   }));
@@ -287,9 +287,12 @@ function fresh() {
   listChats().catch(error => toast(error.message)); $('text').focus();
 }
 
-function pickModel(id, chosen) { state.model = id; if (chosen) state.picked = true; $('model').textContent = id; $('model').title = 'Change the model'; if (chosen) remember('model', id); }
+// "@openai/gpt-x" is OpenAI's own gpt-x; a name without a label is OpenRouter's.
+const plainModel = id => { const own = /^@([^/]+)\/(.+)$/.exec(id || ''); if (!own) return id || 'Add an API'; const api = (state.apis || []).find(entry => entry.label === own[1]); return own[2] + ' · ' + (api ? api.name : own[1]); };
+function pickModel(id, chosen) { state.model = id || ''; if (chosen) state.picked = true; $('model').textContent = plainModel(id); $('model').title = 'Change the model'; if (chosen) remember('model', id); }
 
 async function openModels() {
+  if (!state.model && !(state.apis || []).length) return openApis();
   $('models').showModal(); $('models-find').value = ''; $('models-find').focus();
   if (!state.models) { $('models-list').textContent = 'Getting the list…'; state.models = await get('chat/models'); }
   drawModels();
@@ -297,16 +300,71 @@ async function openModels() {
 function drawModels() {
   const words = $('models-find').value.toLowerCase().split(/\s+/).filter(Boolean);
   const per = price => price == null ? '?' : '$' + (price * 1e6).toFixed(price * 1e6 < 1 ? 2 : price * 1e6 % 1 ? 2 : 0);
-  const hits = state.models.filter(model => words.every(word => (model.id + ' ' + model.name).toLowerCase().includes(word))).slice(0, 150);
+  const hits = state.models.filter(model => words.every(word => (model.id + ' ' + model.name + ' ' + (model.api || '')).toLowerCase().includes(word))).slice(0, 150);
   $('models-list').replaceChildren(...hits.map(model => make('button', {type: 'button', class: 'pick', 'aria-current': String(model.id === state.model),
     onclick: () => { pickModel(model.id, true); $('models').close(); $('text').focus(); }},
     make('span', {textContent: model.name}), make('span', {class: 'price', textContent: model.prompt === 0 && model.completion === 0 ? 'free' : model.prompt == null ? '' : per(model.prompt) + ' in · ' + per(model.completion) + ' out'}),
-    make('small', {class: 'mono', textContent: model.id}), make('small', {class: 'price', textContent: model.prompt ? 'per million tokens' : ''}))));
+    make('small', {class: 'mono', textContent: (model.api ? model.api + ' · ' : '') + model.id.replace(/^@[^/]+\//, '')}), make('small', {class: 'price', textContent: model.prompt ? 'per million tokens' : ''}))));
   if (!hits.length) {
     const typed = $('models-find').value.trim();
     $('models-list').replaceChildren(make('p', {textContent: 'Nothing by that name in the list. '}), typed ? make('button', {type: 'button', textContent: 'Use "' + typed + '" anyway', onclick: () => { pickModel(typed, true); $('models').close(); }}) : '');
   }
 }
+
+// Your APIs. The key goes from this box to the program on this machine and is then cleared; nothing here keeps it.
+let offered = [];
+const OTHER = {label: 'other', name: 'Another company', about: 'Any OpenAI-style API'};
+function chooseApi(offer) {
+  state.offer = offer;
+  for (const button of $('api-offers').children) button.setAttribute('aria-checked', String(button.dataset.label === offer.label));
+  const had = (state.apis || []).some(entry => entry.label === offer.label);
+  $('api-title').textContent = had ? 'Change the ' + offer.name + ' key' : 'Add an API';
+  $('api-other').hidden = offer.label !== 'other';
+  $('api-hint').textContent = offer.keys ? 'Keys are made at ' + offer.keys + '. Set a spending limit there if it lets you.' : offer.label === 'other' ? 'Put in the address from its documentation.' : '';
+}
+async function readApis() {
+  const found = await get('chat/apis');
+  state.apis = found.connected; offered = found.fixed ? [] : [...found.offers, OTHER];
+  $('apis-open').hidden = found.fixed;
+  return found;
+}
+function drawApis() {
+  $('apis-list').replaceChildren(...(state.apis.length ? state.apis.map(api => {
+    let sure = false;
+    const gone = make('button', {type: 'button', class: 'quiet', textContent: 'Remove', onclick: guarded(async () => {
+      if (!sure) { sure = true; gone.textContent = 'Remove for good?'; setTimeout(() => { sure = false; gone.textContent = 'Remove'; }, 4000); return; }
+      await post('chat/apis/' + encodeURIComponent(api.label) + '/remove'); await apisChanged(); drawApis();
+    })});
+    return make('div', {class: 'api'}, make('span', {}, make('b', {textContent: api.name}), make('small', {textContent: api.host + ' · starts with ' + api.model})),
+      make('button', {type: 'button', class: 'quiet', textContent: 'New key', onclick: () => { chooseApi(offered.find(offer => offer.label === api.label) || {label: api.label, name: api.name}); $('api-said').hidden = true; $('api-key').focus(); }}), gone);
+  }) : [make('p', {class: 'hint', textContent: 'None yet. Pick a company below and paste your key.'})]));
+  $('api-offers').replaceChildren(...offered.map(offer => make('button', {type: 'button', class: 'offer', role: 'radio', 'data-label': offer.label, onclick: () => { chooseApi(offer); $('api-said').hidden = true; }},
+    offer.name, make('small', {textContent: offer.about}))));
+  chooseApi(state.offer && offered.some(offer => offer.label === state.offer.label) ? state.offer : offered.find(offer => !state.apis.some(api => api.label === offer.label)) || offered[0]);
+}
+async function apisChanged() {
+  state.models = null; await readApis();
+  state.setup = await get('chat/setup');
+  const own = /^@([^/]+)\//.exec(state.model || ''), label = own ? own[1] : 'openrouter';
+  if (!state.model || !state.apis.some(api => api.label === label)) { if (!state.chat) pickModel(state.setup.model, false); } else pickModel(state.model, false);
+}
+async function openApis() { await readApis(); drawApis(); $('api-said').hidden = true; if (!$('apis').open) $('apis').showModal(); $('api-key').focus(); }
+function saidApi(text, good) { $('api-said').textContent = text.charAt(0).toUpperCase() + text.slice(1); $('api-said').className = 'note ' + (good ? 'good' : 'bad'); $('api-said').hidden = false; }
+const addApi = async event => {
+  event.preventDefault();
+  const key = $('api-key').value;
+  if (!key.trim()) { $('api-key').focus(); return; }
+  $('api-add').disabled = true; $('api-add').textContent = 'Testing…'; $('api-said').hidden = true;
+  try {
+    const other = state.offer.label === 'other';
+    const done = await post('chat/apis', {api: state.offer.label, key, ...(other ? {name: $('api-name').value.trim(), address: $('api-address').value.trim(), model: $('api-model').value.trim() || null} : {})});
+    const left = done.limit === undefined ? '' : done.limit === null ? ' This key has no spending limit; you can set one at OpenRouter.' : ' $' + Number(done.left).toFixed(2) + ' left of its $' + Number(done.limit).toFixed(2) + ' limit.';
+    await apisChanged(); drawApis();
+    if (!state.chat || !state.picked) pickModel(done.model, true);
+    saidApi(done.name + ' works.' + (done.models ? ' ' + done.models + ' models are ready to pick.' : '') + left + (done.note ? ' ' + done.note : ''), true);
+  } catch (error) { saidApi(error.message, false); }
+  finally { $('api-key').value = ''; $('api-add').disabled = false; $('api-add').textContent = 'Test and save'; }
+};
 
 const size = bytes => bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? (bytes / 1024).toFixed(0) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB';
 async function showFiles() {
@@ -332,6 +390,7 @@ async function showFile(file) {
 
 const grow = () => { const t = $('text'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
 const send = guarded(async () => {
+  if (!state.model && !$('apis-open').hidden) return openApis();
   const text = $('text').value.trim();
   if (!text || $('send').disabled) return;
   $('send').disabled = true;
@@ -355,8 +414,11 @@ async function begin() {
   $('gate').hidden = true; $('app').hidden = false;
   $('tools').textContent = (state.setup.can || []).join(' · ');
   $('tools').title = state.setup.note || '';
-  pickModel(recall('model') || state.setup.model, false);
+  await readApis();
+  const last = recall('model'), own = /^@([^/]+)\//.exec(last), known = !last || $('apis-open').hidden || state.apis.some(api => api.label === (own ? own[1] : 'openrouter'));
+  pickModel(known && last ? last : state.setup.model, false);
   fresh();
+  if (!$('apis-open').hidden && !state.apis.length) openApis();
 }
 
 $('composer').addEventListener('submit', send);
@@ -368,6 +430,9 @@ $('new').addEventListener('click', fresh);
 $('model').addEventListener('click', guarded(openModels));
 $('models-find').addEventListener('input', drawModels);
 $('models-close').addEventListener('click', () => $('models').close());
+$('apis-open').addEventListener('click', guarded(openApis));
+$('apis-close').addEventListener('click', () => { $('api-key').value = ''; $('apis').close(); });
+$('api-form').addEventListener('submit', addApi);
 $('files-open').addEventListener('click', guarded(() => $('files').hidden ? showFiles() : ($('files').hidden = true)));
 $('files-close').addEventListener('click', () => { $('files').hidden = true; });
 $('menu').addEventListener('click', () => document.body.classList.toggle('open'));

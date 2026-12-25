@@ -12,7 +12,7 @@ can add more api?" The pinned rules are H1 to H8 of the run plan (version 9).
 hosted check` and this guide). Every real provider is **Unverified**: no Opie has called one, and none
 will. The first real call to each is yours, by your own hand, with `xenteck hosted check` (below).
 
-**The easy way in is docs/TRYOUT.md:** one command, a chat window, and it asks for the key itself.
+**The easy way in is docs/TRYOUT.md:** one command, a chat window, and an APIs screen to paste keys into.
 
 ## Your first hosted seat, step by step
 

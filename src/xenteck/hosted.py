@@ -60,7 +60,7 @@ import ssl
 import stat
 from urllib.parse import urlsplit
 
-from . import anthropic_messages
+from . import anthropic_messages, openai_responses
 from .models import ADMIT, BYTES_PER_TOKEN, ProviderLimit, ProviderRefused, reported_usage
 from .ollama import MAX_RESPONSE, OllamaProvider, _LocalResponse, _wire_name, wire_options
 from .openai_compat import OpenAICompatProvider, _strict, parse
@@ -72,7 +72,10 @@ CAP_EVENT = "hosted_cap_reached"
 RAISE_EVENT = "hosted_cap_raised"
 RESUME_EVENT = "hosted_cap_cleared"
 USAGE_KIND = "model_usage"  # model_usage.KIND, the provider's own counts per call
-PROTOCOLS = ("openai", "anthropic")
+PROTOCOLS = ("openai", "anthropic", "responses")
+# Where each protocol's address keeps its list of models, beside the endpoint.
+_LISTS = {"openai": ("chat/completions", "models"), "responses": ("responses", "models"),
+          "anthropic": ("messages", "models?limit=1000")}
 DEFAULT_KEYS = "~/.config/xenteck/hosted-keys.json"
 MAX_FILE = 65_536
 MAX_CAP = 10 ** 10
@@ -103,6 +106,9 @@ class HostedBusy(HostedFailed):
     wait = None
 
 
+LONG_STEP = ("the model hit its length limit in the middle of a step, so the step was not run; ask it to go on in "
+             "smaller steps")
+CUT = "\n\n*(Cut off here at the length limit. Say \"go on\" for the rest.)*"
 BUSY = {429, 503, 529}
 BUSY_PAUSES = (2, 5, 10, 20)  # between tries inside one call, when the provider names no time
 MAX_PAUSE = 60
@@ -372,10 +378,23 @@ class HostedProvider(OllamaProvider):
     async def models(self):
         """The provider's own list of its models (GET .../models beside the endpoint, same host, same
         rules): [{"id", "name", "context", "prompt", "completion", "tools"}], prices per token."""
-        if not self.PATH.endswith("/chat/completions"):
+        tail, listing = _LISTS[self.PROTOCOL]
+        if not self.PATH.endswith("/" + tail):
             raise ValueError("this provider's model list is not read by the runtime")
-        raw = await self._send(None, path=self.PATH[:-len("chat/completions")] + "models")
+        raw = await self._send(None, path=self.PATH[:-len(tail)] + listing)
         return model_list(raw)
+
+    async def allowance(self):
+        """OpenRouter only: what is left on this key's own limit, in dollars: {"limit", "left"}, both None
+        when the key has no limit. Its list of models answers anyone, so this is also the key's test."""
+        raw = await self._send(None, path="/api/v1/key")
+        try:
+            data = json.loads(raw)["data"]
+            limit, left = data.get("limit"), data.get("limit_remaining")
+        except (ValueError, RecursionError, KeyError, TypeError, AttributeError):
+            raise HostedFailed(f"{self.profile.host} answered about the key in a way this runtime cannot read") from None
+        plain = [value if type(value) in {int, float} and math.isfinite(value) else None for value in (limit, left)]
+        return {"limit": plain[0], "left": plain[1]}
 
     async def _send(self, body, path=None):
         # Same shape as the loopback adapter: one connect awaited here, the blocking exchange in a
@@ -496,7 +515,8 @@ def model_list(raw):
         if type(row) is not dict or type(row.get("id")) is not str or not _MODEL.fullmatch(row["id"]):
             continue
         prices = row["pricing"] if type(row.get("pricing")) is dict else {}
-        name = row["name"] if type(row.get("name")) is str and row["name"].isprintable() else row["id"]
+        name = next((row[key] for key in ("name", "display_name") if type(row.get(key)) is str and row[key].strip()
+                     and row[key].isprintable()), row["id"])
         supported = row.get("supported_parameters")
         found.append({"id": row["id"], "name": name[:120],
                       "context": row["context_length"] if type(row.get("context_length")) is int else None,
@@ -552,8 +572,7 @@ class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
             exc.detail = _detail(json.dumps({"error": error}), self._secret, self.model)
             raise exc
         if stop == "length" and calls:
-            raise HostedFailed("the model hit its length limit in the middle of a step, so the step was not run; "
-                               "ask it to go on in smaller steps", usage=usage)
+            raise HostedFailed(LONG_STEP, usage=usage)
         if stop == "content_filter" and not calls and not (message.get("content") or "").strip():
             raise HostedFailed(f"the content filter at {host} stopped the reply", usage=usage)
         for call in calls if type(calls) is list else []:
@@ -566,12 +585,53 @@ class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
                 if not fine:
                     item["arguments"] = "{}"  # the tool then says which argument is missing, and the model tries again
         if stop == "length" and type(message.get("content")) is str and message["content"].strip():
-            message["content"] += "\n\n*(Cut off here at the length limit. Say \"go on\" for the rest.)*"
+            message["content"] += CUT
         try:
             events = list(parse(json.dumps(reply), names | {name: name for name in names.values()}))
         except ValueError:
             raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read", usage=usage) from None
         yield from events
+
+
+class HostedResponsesProvider(HostedProvider):
+    """The Responses API over HTTPS with the key as a bearer token (openai_responses.py)."""
+    PROTOCOL = "responses"
+    NAME = "a Responses API"
+
+    def __init__(self, *args, **options):
+        super().__init__(*args, **options)
+        self.memory = openai_responses.Memory()
+
+    def _headers(self):
+        return {"Authorization": "Bearer " + self._secret}
+
+    async def generate(self, messages, tools, settings):
+        names, host = self.names_of(tools), self.profile.host
+        predict, cap = wire_options(settings)["num_predict"], self.context_tokens
+        if cap is not None:
+            predict = min(predict, cap // 4)
+        body = openai_responses.request(self.model, messages, tools, predict, self.wire_name, self.memory)
+        if cap is not None:
+            need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + predict
+            if need > cap:
+                raise ProviderLimit(f"request needs about {need} tokens, over the {cap}-token model window")
+        raw = await (asyncio.to_thread(self.transport, body) if self.transport is not None else self._local_chat(body))
+        try:
+            text, calls, short, usage, error = openai_responses.parse(raw, names, self.memory)
+        except (ValueError, RecursionError):
+            raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read") from None
+        if short == "max_output_tokens" and text.strip() and not calls:
+            text += CUT
+        elif short == "max_output_tokens":
+            raise HostedFailed(LONG_STEP, usage=usage)
+        elif short == "content_filter":
+            raise HostedFailed(f"the content filter at {host} stopped the reply", usage=usage)
+        elif short is not None:
+            exc = HostedFailed(f"the provider at {host} broke off while answering", usage=usage)
+            exc.detail = _detail(json.dumps({"error": error}), self._secret, self.model)
+            raise exc
+        for event in openai_responses.events(text, calls, usage):
+            yield event
 
 
 class HostedAnthropicProvider(HostedProvider):
@@ -589,6 +649,8 @@ class HostedAnthropicProvider(HostedProvider):
         if cap is not None:
             predict = min(predict, cap // 4)
         body = anthropic_messages.request(self.model, messages, tools, predict, self.wire_name)
+        if self.profile.host == "api.anthropic.com":
+            body["cache_control"] = {"type": "ephemeral"}  # reuse what this conversation already read, far cheaper
         if cap is not None:
             need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + predict
             if need > cap:
@@ -629,9 +691,13 @@ def provider(profile_path, keys_path, *, inside=(), network=None, **options):
     """The hosted seat's provider from the operator's profile and key file (H2, H3)."""
     profile = load_profile(profile_path, inside=inside)
     key = read_key(keys_path, profile.key_name, inside=inside)
-    adapter = {"openai": HostedOpenAIProvider, "anthropic": HostedAnthropicProvider}.get(profile.protocol)
-    if adapter is None:
-        raise ValueError("the hosted protocol has no adapter")
+    return seat(profile, key, network=network, **options)
+
+
+def seat(profile, key, *, network=None, **options):
+    """The adapter for a checked profile and its key."""
+    adapter = {"openai": HostedOpenAIProvider, "anthropic": HostedAnthropicProvider,
+               "responses": HostedResponsesProvider}[profile.protocol]
     return adapter(profile, key, network=network or Network(), **options)
 
 

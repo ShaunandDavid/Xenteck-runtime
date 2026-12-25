@@ -262,10 +262,27 @@ class ProviderRegistry:
             self._limits[profile] = self._limits[base]
         return profile
 
+    def connected(self, name):
+        """The operator's connected APIs when they are what is registered under this name, else None."""
+        provider = self._providers.get(name)
+        return provider if hasattr(provider, "seat_for") else None
+
+    def _directory(self, profile):
+        """(the operator's connected APIs, the model asked of them) when that is what is registered
+        under this name (connections.py), else None. It seats models itself, since APIs come and go."""
+        base, _, model = profile.partition(":") if type(profile) is str else ("", "", "")
+        provider = self.connected(base)
+        return None if provider is None else (provider, model or None)
+
     def resolve(self, profile: str) -> ModelProvider:
+        directory = self._directory(profile)
+        if directory is not None:
+            return directory[0].seat_for(directory[1])
         return self._providers[self._seated(profile)]
 
     def limits_for(self, profile: str) -> ProfileLimits:
+        if self._directory(profile) is not None:
+            return self._limits.get(profile.partition(":")[0], ProfileLimits())
         return self._limits.get(self._seated(profile), ProfileLimits())
 
     def settings_for(self, profile: str, *, prior_turns: int) -> Settings:

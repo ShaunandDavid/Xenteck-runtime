@@ -44,6 +44,16 @@ class _Model(BaseModel):
 
 class Say(_Model):
     text: str = Field(min_length=1, max_length=conversation.MAX_MESSAGE)
+    model: str | None = Field(default=None, max_length=150)
+
+
+class AddApi(_Model):
+    """One API from the window's APIs screen. The key is used and saved by connections.py and never
+    returned; a request that cannot be read is refused without repeating any of it (_body)."""
+    api: str = Field(min_length=1, max_length=48)
+    key: str = Field(min_length=8, max_length=4_200)
+    name: str | None = Field(default=None, max_length=40)
+    address: str | None = Field(default=None, max_length=512)
     model: str | None = Field(default=None, max_length=128)
 
 
@@ -141,15 +151,24 @@ class Chats:
         self.running, self.problems = {}, {}
         self._models = (None, 0.0)
         self._default = next((name for name in ("hosted", "local") if name in engine.providers.profiles), "fixture")
+        # The operator's connected APIs (connections.py) when the starter handed them over, else None.
+        self.apis = engine.providers.connected(self._default)
 
     def provider(self):
         return self.engine.providers.resolve(self._default)
 
     def default_model(self):
+        """The model a new conversation starts with; None when no API is connected yet."""
+        if self.apis is not None:
+            return self.apis.default()
         return getattr(self.provider(), "model", self._default)
 
     def profile_for(self, model):
         """The profile that seats a model by name; ValueError when this runtime cannot."""
+        if self.apis is not None:
+            model = model or self.default_model()
+            self.apis.seat_for(model)  # ValueError, in plain words, when its API is not connected
+            return f"{self._default}:{model}"
         if not model or model == self.default_model():
             return self._default
         profile = f"{self._default}:{model}"
@@ -157,7 +176,7 @@ class Chats:
         return profile
 
     def model_of(self, row):
-        return row["profile"].partition(":")[2] or self.default_model()
+        return row["profile"].partition(":")[2] or self.default_model() or ""
 
     def row(self, key):
         try:
@@ -253,6 +272,10 @@ class Chats:
     async def models(self):
         known, at = self._models
         if known is None or monotonic() - at > MODELS_SECONDS:
+            if self.apis is not None:
+                known = await self.apis.models()
+                self._models = (known, monotonic())
+                return known
             provider = self.provider()
             ask = getattr(provider, "models", None)
             only = [{"id": self.default_model(), "name": self.default_model()}]
@@ -308,6 +331,40 @@ def attach(app, chats, facts):
     def setup():
         return facts | {"model": chats.default_model(), "held": bool(
             chats.governance is not None and chats.governance.open_generation().get("held"))}
+
+    @app.get("/chat/apis")
+    def apis():
+        if chats.apis is None:
+            return {"connected": [], "offers": [], "fixed": True}
+        return {"connected": chats.apis.listing(), "offers": chats.apis.offers(), "fixed": False,
+                "trouble": chats.apis.trouble}
+
+    @app.post("/chat/apis", status_code=201)
+    async def add_api(request: Request):
+        if chats.apis is None:
+            raise HTTPException(409, "this window was started with one fixed API")
+        said = await _body(request, AddApi)
+        try:
+            with admission():
+                pass  # nothing new goes out while the stop cord is on
+            added = await chats.apis.add(said.api, said.key, name=said.name, address=said.address, model=said.model)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, TimeoutError):
+            raise HTTPException(504, "it did not answer in time. Nothing was saved.") from None
+        chats._models = (None, 0.0)
+        return added
+
+    @app.post("/chat/apis/{label}/remove")
+    async def remove_api(label: str):
+        if chats.apis is None:
+            raise HTTPException(409, "this window was started with one fixed API")
+        try:
+            await chats.apis.remove(label)
+        except ValueError as exc:
+            raise HTTPException(404, str(exc)) from None
+        chats._models = (None, 0.0)
+        return {"removed": label}
 
     @app.get("/chat/models")
     async def models():
