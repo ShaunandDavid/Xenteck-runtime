@@ -2815,3 +2815,102 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not changed.** The outer wall: public HTTPS only, this machine and its
   network closed, the key out of reach, every step in the record. Every other
   way to start the runtime.
+
+## A provider in trouble does not kill a task (2026-12-25, run plan v11 item 37)
+
+- **Ruling built on.** Grandpa's yes of 2026-12-24, 9:22 PM Eastern, to the question that named six
+  things, the sixth being "fixes so a busy provider does not kill a job": "I'm probably going to go
+  100% with what you said. Yes." (decision `runtime_plan_v11_yes_20261224`). The tryout version had
+  built the part inside a conversation and the asking again; this is the rest.
+- **Built.** A hosted task outside a conversation whose provider stays busy, breaks off, cannot be
+  reached or refuses stops in the named state `PROVIDER_STOPPED`; `resume` continues it. Before, one
+  HTTP 500 ended it `FAILED` for good. The record holds the kind of trouble, the HTTP status and the
+  provider's short error code (letters and digits only), never its text.
+- **"No request that may have been billed was sent twice"** is about the runtime: it never sends one
+  again by itself, not from the queue and not through a subagent. The operator's `resume` asks the
+  model again, and the provider may bill that; the status and the console say so before they press it.
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) The runtime's own refusals (a
+  private address, a wrong certificate, a redirect, a reply holding the key) and replies cut short by
+  the model's limit or a content filter still end the task: waiting does not change them. (2) An HTTP
+  408 and an error inside a 200 count as "may have been billed". (3) Trouble during a second-opinion
+  review stops the task instead of counting as the reviewer's rejection; a fresh review starts after
+  `resume`. (4) An Anthropic reply that cannot be read is now named the way the other protocol names it.
+- **Documentation read, 2026-12-25, by web fetch only (nothing sent to a provider).** The error pages
+  of OpenRouter, Anthropic and OpenAI, named in docs/HOSTED_SEATS.md. OpenAI's came as a summary.
+- **Not changed.** Conversations; local seats; the caps; what the hold promises; how often and how long
+  a busy provider is asked again.
+
+## Replies word by word in the chat window (2026-12-25, run plan v11 item 39)
+
+- **Ruling built on.** Grandpa's words of 2026-12-24, 9:22 PM Eastern: "100% on the chat window ... it's
+  almost ridiculous not for it to have had one already" (decision `runtime_plan_v11_yes_20261224`), and
+  the plan's item 39: "the reply appearing as it is written".
+- **Built.** A conversation's model call asks for a stream; `hosted_stream.py` shows the text so far and
+  puts the finished reply back together into the form each protocol sends whole, so the parsers, the
+  counts, the caps and the record did not change.
+- **A second reason, about money.** OpenRouter's page, read 2026-12-25, says closing a call that was not
+  streamed does not stop the model and the whole reply is billed; closing a streamed one stops both at
+  the providers it supports. Unverified against a real bill.
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) What he saw of a stopped or broken
+  reply is kept in the record beside the reason and shown faded; the model is not shown it again. (2) An
+  ending that could be the start of the key is held back until the next piece shows it is not. (3) A
+  stopped reply's tokens stay uncounted, as before. (4) The model's own reasoning is not shown.
+- **Not changed.** Every task outside a conversation, local seats, the hold, the caps.
+
+## The seat's own GitHub (2026-12-25 UTC, run plan v11 item 42)
+
+- **Ruling built on.** Grandpa's word, 2026-12-24, 9:13 PM Eastern: "I want to
+  give it access to GitHub. Maybe we'll start a new GitHub just for this
+  specifically" (decision `runtime_tryout_version_word_20261224`), and his yes at
+  9:22 PM Eastern: "As far as what you said ... I'm probably going to go 100%
+  with what you said. Yes." (decision `runtime_plan_v11_yes_20261224`; the
+  question named "a new GitHub just for this" and "stopping for him only to
+  publish, delete outside its folder, spend money, message anyone or write to
+  the brains").
+- **Built.** `src/xenteck/seat_github.py` behind `--seat-github FILE`, off by
+  default; docs/SEAT_GITHUB.md says what was read and on what date.
+- **In tryout mode.** `github:work` joins what an open seat does without asking
+  (plan T3: "commits and pushes to its own branches in the tryout GitHub");
+  `github:gate` does not. He connects, changes and removes the account in the
+  chat window, beside the APIs screen and saved the same way (the attended chat's
+  ask, room entry opie_room_20261225_0428z; his words that night on APIs: "where
+  can i go to put a different api in, making that easy may be better lol").
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) Two
+  scopes: `github:work` asks outside tryout mode; `github:gate` (merge, make
+  public, create) always asks. (2) Creating a
+  repository asks, although it is always private: the plan says T4 covers what it
+  does not list. (3) The settings file names the account, and a token that
+  belongs to another account does nothing: a mistake with his main account's
+  token cannot reach his real repositories. (4) No tool deletes, releases,
+  comments or changes settings. (5) Clones go to `.worktrees/NAME` on
+  `seat/NAME`, as the seat's own worktrees do. (6) This machine's Git never runs
+  in a clone. Since tryout mode gives the model its Git folders (the entry of
+  11:48 PM above), a program left running in its terminal could change a clone's
+  configuration between a check and a Git command, and Git would run what it
+  names here, beside his keys. Copying files instead of checking them closes
+  that, and no setting of the model's refuses a push any more.
+- **Not changed.** Every default: without the option no tool, scope or
+  description differs. The solid room refuses the option (no version there yet).
+
+## The tryout version rehearsed whole, from its one command (2026-12-25 UTC, run plan v11 item 43)
+
+- **Ruling built on.** Grandpa's yes of 2026-12-24, 9:22 PM Eastern: "I want it
+  to be fully 100% functional, just the way you said" (decision
+  `runtime_plan_v11_yes_20261224`), and of 9:40 PM: "I just wanted this thing
+  ready to rip when I was ready" (decision
+  `runtime_tryout_no_restriction_word_20261224`). This is the repository part of
+  the item; the laptop part is the attended chat's.
+- **Built.** `tests/test_tryout_rehearsed.py` runs what the desktop icon runs
+  (`infra/tryout/start.sh`, then `xenteck tryout`) in a home folder of its own and
+  works the window by its routes: a stand-in model talks, searches, clones,
+  downloads through the gateway, writes a program with a mistake in it, runs it in
+  a real container, fixes it, commits with the terminal's own Git, pushes and opens
+  a pull request, with no ask; a merge stops and asks. The maker, GitHub, the search
+  service and the site are stand-ins on loopback with made-up keys, set in the
+  test's own launcher; no option of the command can point it at one.
+- **Two faults it found in the starter, fixed.** (1) After closing the window the
+  icon refused to open it again for about a minute ("already using port"): the
+  check counted connections the system keeps after a close. (2) Closing the black
+  window, unlike Ctrl+C, ended the starter on the spot and left a model's programs
+  running in their containers. It now stops the same way as Ctrl+C.
+- **Not changed.** Every default, what tryout mode frees and what it asks for.

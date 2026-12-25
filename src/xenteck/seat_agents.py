@@ -31,6 +31,7 @@ import re
 import time
 
 from .governance import GovernanceHeld
+from .hosted import STOPPED as PROVIDER_STOPPED
 from .ledger import TERMINAL, Conflict
 from .policy import ToolSpec
 
@@ -76,6 +77,7 @@ class SeatAgents:
     def __init__(self, engine):
         self.engine = engine
         self.children = {}  # background child task id -> Child, while its parent's run lasts
+        self._stopped = {}  # child whose provider was in trouble -> its parent, while the parent's run lasts
         self._mail = {}  # task id -> events of its inbox reads waiting here, set when a message is left
 
     def spec(self):
@@ -130,7 +132,7 @@ class SeatAgents:
         # A child starts no children of its own and is not reviewed on its own (the parent is).
         scopes = [scope for scope in json.loads(parent["scopes"])
                   if scope not in {SCOPE, "seat:review", "seat:checkpoints", "seat:chat"}
-                  and not scope.startswith(("mcp:", "web:"))]
+                  and not scope.startswith(("mcp:", "web:", "github:"))]
         child = ledger.create(prompt, profile=parent["profile"], max_turns=turns, scopes=scopes,
                               workspace=parent["workspace"])
         ledger.note(child, PARENT_EVENT, {"task": parent_id})
@@ -146,6 +148,8 @@ class SeatAgents:
             if ledger.get(child)["state"] not in TERMINAL:
                 ledger.cancel(child)
             raise
+        if row["state"] == PROVIDER_STOPPED:
+            self._stopped[child] = parent_id  # its broken call is not sent again in this run (wait)
         return {"task": child, "state": row["state"], "turns": row["turns"], "output": self._answer(child)}
 
     async def start(self, prompt, turns=DEFAULT_TURNS):
@@ -200,7 +204,7 @@ class SeatAgents:
         if wait is not None and (type(wait) is not int or not 1 <= wait <= MAX_WAIT):
             raise ValueError(f"wait must be 1 to {MAX_WAIT} seconds")
         found = self.children.get(task)
-        if found is None and row["state"] not in TERMINAL:
+        if found is None and row["state"] not in TERMINAL and task not in self._stopped:
             # Started by an earlier run of this task (its runner ended): carry it on here.
             found = self._launch(parent_id, task, generation)
         if found is not None and wait is not None:
@@ -226,6 +230,7 @@ class SeatAgents:
             if not child.runner.cancelled():
                 child.runner.exception()  # retrieved, so an ended child is never reported unread
             del self.children[key]
+        self._stopped = {child: parent for child, parent in self._stopped.items() if parent != task_id}
         return all(child.runner.done() for child in owned.values())
 
     # Messages

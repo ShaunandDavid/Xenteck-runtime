@@ -164,9 +164,26 @@ function plain(tool, args) {
     case 'agent.run': case 'agent.start': return ['Gave a helper a job', one(a.prompt), a.prompt];
     case 'agent.wait': return ['Waited for a helper', '', ''];
     case 'git.commit': return ['Committed', a.message, ''];
+    case 'github.repositories': return ['Listed its GitHub repositories', '', ''];
+    case 'github.clone': return ['Cloned from GitHub', a.repository, ''];
+    case 'github.push': return ['Pushed to GitHub', 'seat/' + a.name, ''];
+    case 'github.pull_request': return ['Opened a pull request', a.title, a.body];
+    case 'github.issues': return ['Read issues on GitHub', a.repository + (a.number ? ' #' + a.number : ''), ''];
+    case 'github.tests': return ['Looked at test results', a.repository + (a.branch ? ', ' + a.branch : ''), ''];
+    // These three wait for the operator, so their words are true before, after and when refused.
+    case 'github.merge': return ['Merge a pull request', a.repository + ' #' + a.number, ''];
+    case 'github.publish': return ['Make a repository public', a.repository, ''];
+    case 'github.create': return ['Create a private repository', a.name, a.description];
     default: return ['Used ' + tool, one(a.path || a.query || a.name || ''), Object.keys(a).length ? JSON.stringify(a, null, 1) : ''];
   }
 }
+
+// What an ask says it is about to do, in full, where a step's own words are too short.
+const ASKS = {
+  'github.merge': a => 'merge pull request ' + a.number + ' of ' + a.repository,
+  'github.publish': a => 'make ' + a.repository + ' public. Anyone on the internet could read it',
+  'github.create': a => 'create a private repository named ' + a.name,
+};
 
 const pin = () => { const t = $('thread'); return t.scrollHeight - t.scrollTop - t.clientHeight < 90; };
 const column = () => { let c = $('thread').firstElementChild; if (!c || !c.classList.contains('in')) { c = make('div', {class: 'in'}); $('thread').replaceChildren(c); } return c; };
@@ -209,13 +226,24 @@ function draw(item) {
       break;
     case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + plainModel(item.model)})); break;
     case 'reminded': c.append(make('div', {class: 'note', textContent: item.steps + ' steps in: reminded of what you asked, and to move on if stuck'})); break;
-    case 'ended': c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
+    case 'ended': if (item.partial) { const cut = markdown(item.partial); cut.classList.add('cut'); c.append(cut); }
+      c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
       textContent: item.reason === 'stopped by you' ? 'You stopped it here.' : 'It stopped: ' + item.reason})); break;
     case 'capped': c.append(make('div', {class: 'note bad'}, item.cap === 'task'
       ? 'This conversation reached its limit of ' + Number(item.limit).toLocaleString() + ' tokens.' : 'A spending limit in the profile was reached.',
       item.cap === 'task' ? make('button', {type: 'button', textContent: 'Keep going', onclick: guarded(async event => { event.target.disabled = true; await post('chats/' + state.chat + '/more'); refresh(true); })}) : null)); break;
     default: break;
   }
+}
+
+// The reply as it is being written. It is drawn again on each look and gives way to the finished one.
+function showWriting(text) {
+  const c = column(), old = c.querySelector('.writing');
+  if (!text) { if (old) old.remove(); return; }
+  if (old && old.source === text) return;
+  const node = markdown(text);
+  node.classList.add('writing'); node.source = text; node.setAttribute('aria-live', 'off');
+  if (old) old.replaceWith(node); else c.append(node);
 }
 
 const money = cost => cost == null ? '' : '$' + (cost < 0.01 && cost > 0 ? cost.toFixed(4) : cost.toFixed(2));
@@ -237,8 +265,9 @@ function showAsk(ask) {
   state.ask = key; $('ask').hidden = !ask;
   if (!ask) { $('ask').replaceChildren(); return; }
   const [verb, what, body] = plain(ask.tool, ask.arguments);
+  const about = ASKS[ask.tool] ? ASKS[ask.tool](ask.arguments || {}) : verb.toLowerCase() + ' ' + (what || '');
   const decide = decision => guarded(async () => { await post('chats/' + state.chat + '/approval', {operation: ask.operation, decision}); showAsk(null); refresh(true); });
-  $('ask').replaceChildren(make('b', {textContent: 'It needs your OK: ' + verb.toLowerCase() + ' ' + (what || '')}),
+  $('ask').replaceChildren(make('b', {textContent: 'It needs your OK: ' + about}),
     make('pre', {textContent: body || JSON.stringify(ask.arguments, null, 1)}),
     make('div', {class: 'row'}, make('span', {class: 'grow'}), make('button', {type: 'button', class: 'quiet', textContent: 'No', onclick: decide('deny')}),
       make('button', {type: 'button', textContent: 'Allow once', onclick: decide('allow')})));
@@ -256,7 +285,8 @@ async function refresh(now) {
     const view = await get('chats/' + key + '?after=' + state.last);
     if (key === state.chat) {
       const stay = pin();
-      if (view.items.length) { const w = column().querySelector('.working'); if (w) w.remove(); view.items.forEach(draw); state.last = view.last; }
+      if (view.items.length) { column().querySelectorAll('.working, .writing').forEach(node => node.remove()); view.items.forEach(draw); state.last = view.last; }
+      showWriting(view.writing);
       if (!view.working) state.turn = 0; else if (!state.turn) state.turn = Date.now();
       if (state.last < 0) state.last = 0;
       showWorking(view); showAsk(view.ask || null);
@@ -266,7 +296,7 @@ async function refresh(now) {
       if (trouble && trouble !== state.trouble) toast('It stopped: ' + trouble);
       state.trouble = trouble;
       if (stay) $('thread').scrollTop = $('thread').scrollHeight;
-      next = view.working ? 600 : 2500;
+      next = view.writing ? 200 : view.working ? 500 : 2500;
       if (state.was && !view.working) { listChats(); if (!$('files').hidden) showFiles(); }
       state.was = view.working;
     }
@@ -360,7 +390,8 @@ async function apisChanged() {
   if (!state.model || !state.apis.some(api => api.label === label)) { if (!state.chat) pickModel(state.setup.model, false); } else pickModel(state.model, false);
 }
 async function openApis() { await readApis(); drawApis(); $('api-said').hidden = true; if (!$('apis').open) $('apis').showModal(); $('api-key').focus(); }
-function saidApi(text, good) { $('api-said').textContent = text.charAt(0).toUpperCase() + text.slice(1); $('api-said').className = 'note ' + (good ? 'good' : 'bad'); $('api-said').hidden = false; }
+function saidIn(box, text, good) { $(box).textContent = text.charAt(0).toUpperCase() + text.slice(1); $(box).className = 'note ' + (good ? 'good' : 'bad'); $(box).hidden = false; }
+const saidApi = (text, good) => saidIn('api-said', text, good);
 const addApi = async event => {
   event.preventDefault();
   const key = $('api-key').value;
@@ -375,6 +406,33 @@ const addApi = async event => {
     saidApi(done.name + ' works.' + (done.models ? ' ' + done.models + ' models are ready to pick.' : '') + left + (done.note ? ' ' + done.note : ''), true);
   } catch (error) { saidApi(error.message, false); }
   finally { $('api-key').value = ''; $('api-add').disabled = false; $('api-add').textContent = 'Test and save'; }
+};
+
+// Its GitHub account. The token goes from this box to the program on this machine and is then cleared.
+async function readGithub() {
+  const found = await get('chat/github');
+  $('github-open').hidden = !found.offered;
+  $('github-title').textContent = found.account ? 'Change it' : 'Connect an account';
+  let sure = false;
+  const gone = make('button', {type: 'button', class: 'quiet', textContent: 'Remove', onclick: guarded(async () => {
+    if (!sure) { sure = true; gone.textContent = 'Remove for good?'; setTimeout(() => { sure = false; gone.textContent = 'Remove'; }, 4000); return; }
+    await post('chat/github/remove'); $('github-said').hidden = true; await readGithub();
+  })});
+  $('github-now').replaceChildren(found.account ? make('div', {class: 'api'}, make('span', {}, make('b', {textContent: found.account}), make('small', {textContent: 'Only this account can be changed'})), gone)
+    : found.trouble ? make('p', {class: 'note bad', textContent: 'The saved account cannot be used: ' + found.trouble}) : '');
+}
+async function openGithub() { await readGithub(); $('github-said').hidden = true; if (!$('github').open) $('github').showModal(); $('github-account').focus(); }
+const connectGithub = async event => {
+  event.preventDefault();
+  const account = $('github-account').value.trim(), token = $('github-token').value;
+  if (!account || !token.trim()) { $(account ? 'github-token' : 'github-account').focus(); return; }
+  $('github-add').disabled = true; $('github-add').textContent = 'Testing…'; $('github-said').hidden = true;
+  try {
+    const done = await post('chat/github', {account, token});
+    await readGithub(); $('github-account').value = '';
+    saidIn('github-said', 'GitHub says the token is ' + done.account + '\'s. ' + (done.repositories ? done.repositories + (done.repositories === 1 ? ' repository is' : ' repositories are') + ' there.' : 'It has no repository yet; ask it to create one.'), true);
+  } catch (error) { saidIn('github-said', error.message, false); }
+  finally { $('github-token').value = ''; $('github-add').disabled = false; $('github-add').textContent = 'Test and save'; }
 };
 
 const size = bytes => bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? (bytes / 1024).toFixed(0) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB';
@@ -426,7 +484,7 @@ async function begin() {
   $('gate').hidden = true; $('app').hidden = false;
   $('tools').textContent = (state.setup.can || []).join(' · ');
   $('tools').title = state.setup.note || '';
-  await readApis();
+  await readApis(); await readGithub();
   const last = recall('model'), own = /^@([^/]+)\//.exec(last), known = !last || $('apis-open').hidden || state.apis.some(api => api.label === (own ? own[1] : 'openrouter'));
   pickModel(known && last ? last : state.setup.model, false);
   fresh();
@@ -445,6 +503,9 @@ $('models-close').addEventListener('click', () => $('models').close());
 $('apis-open').addEventListener('click', guarded(openApis));
 $('apis-close').addEventListener('click', () => { $('api-key').value = ''; $('apis').close(); });
 $('api-form').addEventListener('submit', addApi);
+$('github-open').addEventListener('click', guarded(openGithub));
+$('github-close').addEventListener('click', () => { $('github-token').value = ''; $('github').close(); });
+$('github-form').addEventListener('submit', connectGithub);
 $('files-open').addEventListener('click', guarded(() => $('files').hidden ? showFiles() : ($('files').hidden = true)));
 $('files-close').addEventListener('click', () => { $('files').hidden = true; });
 $('menu').addEventListener('click', () => document.body.classList.toggle('open'));

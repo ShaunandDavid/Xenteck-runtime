@@ -107,7 +107,7 @@ def wire(messages, wire_name=_wire_name):
 
 
 def request(model, messages, tools, max_tokens, wire_name=_wire_name):
-    """The request body for POST /v1/messages; asked for whole, never streamed."""
+    """The request body for POST /v1/messages; asked for whole unless the caller adds "stream" (hosted.py)."""
     system, turns = wire(messages, wire_name)
     body = {"model": model, "max_tokens": max_tokens, "messages": turns}
     if system.strip():

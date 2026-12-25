@@ -3211,7 +3211,7 @@ provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 | 429 and 503 asked again; 500 not sent twice; 404, 402 and a spent quota said plainly, with a key echoed by the provider kept out of the page; the conversation stayed usable after each | Integration-tested (local) |
 | The page has a strict content policy; every data route needs the token; another Host is refused; `.env`, a link out of the workspace and a path outside it cannot be downloaded | Integration-tested (local) |
 | Tryout mode frees its four scopes for an open seat only; `mcp:peer` and `forge:publish` still ask; off, all ask | Fixture-tested |
-| The window in Chrome: a conversation, the model picker, steps, files, stop, a phone's width and dark mode, looked at by hand; markup a model wrote was shown as text | Looked at once (local); no browser test pins it yet |
+| The window in Chrome: a conversation, the model picker, steps, files, stop, a phone's width and dark mode, looked at by hand; markup a model wrote was shown as text | Integration-tested (Chromium, `web/tests/chat-window.spec.js`; the section "The chat window in a browser" below) |
 | On Grandpa's laptop (WSL 2, Ubuntu 24.04, Docker 29.1.3), with a stand-in model: curl, pip, a virtual environment, npm, git and gcc through the gateway, a package still there for the next command, search, a page read, a page opened in Chrome; no direct way out, this machine's ports closed, private addresses refused, no key in reach; no approval asked | Integration-tested (that machine, 8cf2c0d and again fd25348, 16 of 16 each) |
 | The starter after a cold start of WSL: ready in 12 seconds, firewall rule in place | Integration-tested (that machine) |
 | Grandpa's first real call (2026-12-24, late evening Eastern, OpenRouter, a free model): the key was accepted and the request reached the model's host, which was full (HTTP 429 five times in 5.5 seconds); the conversation stayed open and said so. The pauses now never go below the runtime's own, and the host's own reason is shown | Read from the record on his laptop |
@@ -3221,3 +3221,110 @@ provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 | OpenAI, Anthropic and xAI directly | Unverified |
 | The first answer from a real model, in his window (OpenRouter, recursive/flint-v1.1:free, 11:33 PM Eastern): 16.9 seconds, 3,899 tokens in, 385 out, cost reported 0; just before it, Stop and a switch of model inside the conversation both worked | Read from the record on his laptop |
 | A real model using a tool; a paid model; prompt caching at OpenRouter | Unverified |
+
+## A provider in trouble (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 37)
+
+`tests/test_hosted_trouble.py` (13) against a stand-in HTTPS provider with a made-up key, and
+`web/tests/hosted-seat.spec.js` (2). The CI test job pins the pass line: "Provider trouble: a task turned away
+twice went on and finished; one that stayed busy, one that lost its connection and one refused outright each
+stopped resumable with the code recorded, went on after resume, and no request that may have been billed was
+sent twice."
+
+| Check | Status |
+| --- | --- |
+| Turned away with 429 and 529, then 503: the task finished without stopping; the reported costs were recorded per call and summed | Integration-tested (local; hosted CI: not yet run when this was written, the room entry names the runs) |
+| Busy five times: stopped with `overloadederror` recorded, stopped again the same way while still busy, finished after a later resume | Integration-tested (same) |
+| A lost connection, HTTP 500 and 408, an error inside a 200, an unreadable reply and no answer in time: each sent once, recorded as a failed call with no counts made up, resumable | Integration-tested (same) |
+| A refused key and a spent quota: asked once; a new key and another model in the profile, and the same task went on | Integration-tested (same) |
+| A host that does not resolve: nothing sent, no call recorded, resumable | Integration-tested (same) |
+| A private address and a reply cut at its length limit still end the task | Integration-tested (same) |
+| The queue leaves the task to the operator; a subagent's broken call is not sent again when its parent waits for it; trouble during a review is no rejection; the operator can cancel | Integration-tested (same) |
+| The Anthropic and Responses protocols: a named error and an unreadable reply stop and go on the same way | Integration-tested (same) |
+| The provider's text and the key appear nowhere in the record; a code that is a sentence, too long or a piece of the key is dropped | Fixture-tested, and in every case above |
+| The console shows the reason, the code, the cost and that a resume may be billed again | Integration-tested (Chromium, the API's answer fixed by the test) |
+| Any real provider's error replies | Unverified |
+
+## The chat window in a browser (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39's pass line)
+
+`web/tests/chat-window.spec.js` (2) drives the real page in Chromium against the operator's own server
+(`scripts/chat_window_fixture.py`: a stand-in HTTPS provider with a made-up key and one real MCP peer that asks every
+time). The CI console job pins the pass line: "Chat window: in a real browser a person started a conversation, watched
+steps appear, allowed one ask, refused another, switched models, stopped a turn, reopened an old conversation and
+opened a file it made."
+
+| Check | Status |
+| --- | --- |
+| The pass line's walk, in one sitting; each step on the page before the answer; the first message shown once while the model thought for two seconds (the page showed it five times before the fix) | Integration-tested (local; hosted CI: not yet run when this was written, the room entry names the runs) |
+| Nothing ran before the yes; the refused call never ran, by the peer's own log | Integration-tested (same) |
+| Markup a model wrote was text, not HTML; the page asked for nothing outside its own server and logged no error; its code left the address bar | Integration-tested (same) |
+| After a reload the list and the old conversation were there; the downloaded file held the exact bytes | Integration-tested (same) |
+| A phone's width, touch and dark: the list, both asks and a file in reach, no sideways scroll | Integration-tested (same) |
+| Any browser but Chromium; the APIs screen | Unverified |
+
+## Replies word by word (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39)
+
+`tests/test_hosted_stream.py` (11) over HTTPS against a stand-in that sends its answer in pieces, and one more test in
+`web/tests/chat-window.spec.js`. The CI test job pins: "Word by word: a reply was on the page before it was finished
+and was recorded once, whole, with its counts; a stop in the middle closed the provider's connection and kept what was
+seen; a reply that broke off was named and not asked for again; every other task still asked for its replies whole."
+
+| Check | Status |
+| --- | --- |
+| The text so far was in the window's own route while the provider still held the reply; a tool call that came in pieces ran only when the reply was whole; the answer was recorded once with its counts and cost | Integration-tested (local; hosted CI: not yet run when this was written, the room entry names the runs) |
+| Stop: the stand-in saw its connection close in under 5 seconds, what was seen stayed, the next message worked | Integration-tested (same) |
+| A lost connection, an error inside a piece, an end with no last piece, a piece that is not JSON: named, once each, never sent twice | Integration-tested (same) |
+| The key split over two pieces: refused, and not one letter of it shown or recorded | Integration-tested (same) |
+| The Anthropic and Responses protocols, each with its own events, an error in the middle, tool input in pieces | Integration-tested (same), and the reader alone as fixtures |
+| A task outside a conversation sends `"stream": false` as before | Integration-tested (same) |
+| In Chromium: the reply seen before it was finished, replaced once by the finished one; a stopped one still there after a reload | Integration-tested (same) |
+| Any real provider's stream, xAI's most of all (its page could not be opened); what a stopped reply really costs | Unverified |
+
+## The seat's own GitHub (2026-12-25 UTC, Opus 5.6 hourly run, plan v11 item 42)
+
+`src/xenteck/seat_github.py`, `src/xenteck/seat_git.py` (`_run(https=)`), `src/xenteck/repository.py` (a refused setting is named),
+`src/xenteck/cli.py` (`--seat-github`), `src/xenteck/seat_agents.py`,
+`src/xenteck/seat_brief.py`, `src/xenteck/tryout.py`,
+`src/xenteck/chat_api.py`, the page; `tests/test_seat_github.py` (15) against
+`tests/github_standin.py`. The CI test job pins its pass line: "GitHub: a seat
+cloned, changed, pushed its own branch and opened a pull request on the stand-in;
+merging to main, going public and another account's repository each stopped; the
+token appeared nowhere."
+
+| Check | Status |
+| --- | --- |
+| Through the runtime and the engine: a seat cloned, wrote a file, committed, pushed `seat/fix` and opened one pull request; merge and make-public waited for the operator, who refused, and nothing was sent for either; a push to another owner's public repository was refused by the runtime although the ask was allowed | Integration-tested (stand-in on loopback; local; hosted CI: not yet run when this was written; the room entry names the runs) |
+| The token: in no process's arguments or readable environment while the stand-in held each request, in no file but the operator's key file, in no event and no output; not handed over when another owner's repository is cloned, even when the server asks | Integration-tested (same) |
+| Allowed by the operator, merge, make-public and create each happened once; a created repository is private and can be cloned at once | Integration-tested (same) |
+| A token of another account: nothing done, not even a read; another account's private repository never read; a moved repository, a private or loopback address, an untrusted certificate and a wrong token each refused | Integration-tested (same) |
+| A diverged branch is not forced; a push of 3 MB went through in chunks | Integration-tested (same) |
+| A clone filled with hooks and with 15 settings that name programs (fsmonitor, filters, credential helper, upload-pack and others), a proxy, TLS checking off, a rewritten address and a missing-objects source: the push went through and none of it ran; the seat's own `git status` there did run them (the control). A link in place of the objects, the branch, the configuration, `.git` or the whole clone is refused; a clone is never written through a linked `.worktrees`; a home changed to another site or another account's repository is refused with nothing sent | Integration-tested (same) |
+| The seat commits with its own Git, changes its own settings, repacks: push and pull request go through; a seat with a terminal is not offered `git.commit` | Integration-tested (same; the seat's Git ran as this account; once by hand in a real container, python:3.12-bookworm, with the starter's umask) |
+| Issues, comments and logs come back marked untrusted and clipped; a job's log is fetched from the other host without the token and its address is not shown | Integration-tested (same) |
+| A create whose answer never came, or that GitHub answered with a server error or something unreadable, is `GitHubUnconfirmed` (outcome unknown); a hold during a push stopped it, no Git process of it was left, and one lease waited for signed review | Integration-tested (same) |
+| Scratch mutations, each reverted, each failing the file: the token offered for another owner's clone; the account never checked; merge not asking; private addresses allowed; this machine's Git run once in the clone; links followed (folders, files); a server error after a change called a plain no. One did not fail it: killing only Git's first process on a hold (its helper ended by itself) | Fixture-tested |
+| In tryout mode, behind the real chat window: no GitHub tool offered before an account is connected; a wrong name, a token of another account and a wrong token each said in words with nothing saved; once connected, the same conversation cloned, wrote, committed and opened a pull request with no ask and no restart; the merge showed as an ask, was refused, and nothing was merged; removed, the tools and the token were gone and the model's key stayed | Integration-tested (same) |
+| A saved account is used at the next start with nobody asked; one that cannot be read is said and offers nothing | Integration-tested (same) |
+| The window in Chromium, desktop and phone width: the GitHub screen, a refused token, a connected account, the steps in plain words, an ask allowed and one refused | Looked at once (local, screenshots); no browser test pins it yet |
+| Without the option no `github.*` tool or scope exists; subagents never get these scopes; with `--seat-room` the option is refused | Fixture-tested |
+| The real GitHub, a real token, its rate limits and rules; the solid room | Unverified / Missing |
+
+## The tryout version rehearsed whole (2026-12-25 UTC, Opus 5.6 hourly run, plan v11 item 43, repository part)
+
+`tests/test_tryout_rehearsed.py` (2: one in every run, one opt-in with
+`XENTECK_TEST_TRYOUT=1` and real Docker), `src/xenteck/tryout.py` (two fixes). The
+CI sandbox job installs the app with `infra/tryout/app.sh` and pins the pass line:
+"Tryout rehearsed: one command to a working chat window; a stand-in model talked,
+searched, built a program, ran it and pushed it." The test job pins the other one.
+
+| Check | Status |
+| --- | --- |
+| `infra/tryout/start.sh` opened the window; it answered on this machine only and only with its printed code; the API and the GitHub account were connected on the window's own screens | Integration-tested (stand-ins on loopback; local, 3 runs in a row and once installed as CI installs it; hosted CI: not yet run when this was written; the room entry names the runs) |
+| The stand-in model answered a greeting; then searched, cloned, downloaded through the gateway, wrote a program with a mistake, saw it fail in the terminal, fixed it, saw it pass, committed with the terminal's own Git, pushed `seat/hours` and opened a pull request: eleven steps, no ask, one site in the record | Integration-tested (same; locally in python:3.12-slim with Git added, in hosted CI in the seat's image) |
+| A merge stopped and asked, was refused, and main stayed as it was | Integration-tested (same) |
+| Both made-up keys: in the operator's key file (mode 600) and nowhere else in the home folder, no process's arguments or readable environment, no output, no conversation | Integration-tested (same) |
+| Ctrl+C left no container and no server; the same command at once opened it again with the API, the account and the conversation as they were | Integration-tested (same); failed before the fix: "already using port", for 62 seconds measured |
+| Its window closed (a hang-up) while a program ran: no container left | Integration-tested (same); failed before the fix: 2 containers still up after 25 seconds |
+| With no Docker the command opens all the same, says the terminal is missing, and a model still clones, writes, commits and pushes; a second start while one runs is refused in words and changes nothing | Integration-tested (local; hosted CI's test job as above) |
+| Scratch mutations, each reverted, each failing the file: either fix taken out; the terminal asking again; listening on every address; the merge freed | Fixture-tested |
+| `infra/tryout/setup.sh` (Docker, Chrome, the firewall service, SearXNG) and the desktop icon in hosted CI | Not run there; the attended chat ran them on Grandpa's laptop |
+| Real SearXNG results, a real maker, the real GitHub in this rehearsal | Not used, on purpose |

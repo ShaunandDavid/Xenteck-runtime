@@ -5,7 +5,8 @@ give it work: it has a terminal with internet, web search, page reading, a headl
 folder to build in. Hard wall on the outside, free on the inside.
 
 **Status.** Integration-tested against a stand-in provider, and rehearsed on Grandpa's laptop with a
-stand-in model (16 of 16, 2026-12-24). No Opie has called a real provider; the first call is his.
+stand-in model (16 of 16, 2026-12-24). Hosted CI rehearses the whole path on stand-ins, from the one command
+to a pushed branch (`tests/test_tryout_rehearsed.py`). No Opie has called a real provider; the first call is his.
 
 ## Start it
 
@@ -45,6 +46,8 @@ this runtime does not carry back.
   hold hooks: do not run your own Git in there on this machine.) There is no undo in this mode; ask it to use Git
   inside a project folder.
 - Start helpers and keep notes.
+- Work in a GitHub account made for it, once you connected one (below): clone, push its own branches, open
+  pull requests, read issues and test results. Merging, making a repository public and creating one ask.
 
 A call filled in slightly wrong is put right and run, and the step says what was changed. A free model is
 never stopped on tokens; a paid one pauses at 3 million tokens a conversation with a **Keep going** button.
@@ -68,11 +71,17 @@ never stopped on tokens; a paid one pauses at 3 million tokens a conversation wi
 - All conversations share one workspace, one home folder and one `/tmp`.
 - Every 15 steps on one message the runtime reminds the model of what you asked and tells it to move on
   if one part will not give way. The conversation shows a line when it does.
-- Replies come whole, not word by word. Pictures cannot be sent to a model yet.
+- Pictures cannot be sent to a model yet.
 - A web page a model builds opens in its own tab: click its name in the answer, or **Open** in the files
   list. It is served under `localhost`, not the window's `127.0.0.1`. To a browser those are two sites, so
   the page cannot read the window's code or act in it. It can read the workspace's other files.
 - No claim of absolute security.
+
+## Give it a GitHub account
+
+Make a new GitHub account just for it and a token there (the window's GitHub screen says which boxes to
+tick; docs/SEAT_GITHUB.md has the whole story). Press **GitHub**, type the account's name, paste the token,
+**Test and save**. It never works in your other accounts: a token that is not the named account's is refused.
 
 ## Set up a machine (once)
 

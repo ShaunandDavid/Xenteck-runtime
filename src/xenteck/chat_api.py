@@ -58,6 +58,13 @@ class Say(_Model):
     model: str | None = Field(default=None, max_length=150)
 
 
+class ConnectGitHub(_Model):
+    """The seat's own GitHub account from the window's GitHub screen. The token is used and saved by
+    seat_github.Account and never returned; a request that cannot be read is refused without repeating it."""
+    account: str = Field(min_length=1, max_length=60)
+    token: str = Field(min_length=8, max_length=4_200)
+
+
 class AddApi(_Model):
     """One API from the window's APIs screen. The key is used and saved by connections.py and never
     returned; a request that cannot be read is refused without repeating any of it (_body)."""
@@ -142,7 +149,8 @@ def items(events):
             operation = open_calls.pop(0) if open_calls else None
             out.append(base | {"type": "refused", "operation": operation, "reason": payload.get("reason", "")})
         elif kind == conversation.TURN_ENDED:
-            out.append(base | {"type": "ended", "reason": payload["reason"]})
+            out.append(base | {"type": "ended", "reason": payload["reason"]}
+                       | ({"partial": payload["partial"]} if payload.get("partial") else {}))
         elif kind == conversation.STEP_BACK:
             out.append(base | {"type": "reminded", "steps": payload["steps"]})
         elif kind == "seat_changed":
@@ -265,10 +273,11 @@ class Chats:
         return sorted(found, key=lambda chat: chat["touched"], reverse=True)
 
     def view(self, key, after):
+        writing = self.engine.writing.get(key)  # looked at before the record, so a reply is never in both
         row = self.row(key)
         events = self.ledger.events(key)
         shown = [item for item in items(events) if item["seq"] > after][:PAGE_EVENTS]
-        if after < 0:  # only the first look; a poll that finds nothing new yet asks again with 0
+        if after < 0:  # the first message is item 0: a page that has it does not get it again
             shown.insert(0, {"seq": 0, "at": row["created"], "type": "you", "text": row["prompt"]})
         result = {"id": key, "state": row["state"], "working": self.working(key), "model": self.model_of(row),
                   "items": shown, "last": shown[-1]["seq"] if shown else after,
@@ -279,6 +288,8 @@ class Chats:
                 result["busy"] = getattr(self.engine.providers.resolve(row["profile"]), "busy", None)
             except ValueError:
                 pass  # its API was just taken away; the turn itself says so
+        if writing is not None and writing.turn > row["turns"] and writing.text.strip():
+            result["writing"] = writing.text
         if row["state"] == "WAITING_APPROVAL":
             call = conversation.open_calls(events)
             if call and self.ledger.decision(key, call[0]["operation"]) == "pending":
@@ -384,6 +395,37 @@ def attach(app, chats, facts):
             raise HTTPException(404, str(exc)) from None
         chats._models = (None, 0.0)
         return {"removed": label}
+
+    @app.get("/chat/github")
+    def github():
+        account = chats.engine.github
+        if account is None:
+            return {"offered": False, "account": None, "trouble": None}
+        return {"offered": True, "account": account.name, "trouble": account.trouble}
+
+    @app.post("/chat/github", status_code=201)
+    async def connect_github(request: Request):
+        if chats.engine.github is None:
+            raise HTTPException(409, "this window has no GitHub")
+        said = await _body(request, ConnectGitHub)
+        try:
+            with admission():
+                pass  # nothing new goes out while the stop cord is on
+            return await chats.engine.github.connect(said.account, said.token)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, TimeoutError):
+            raise HTTPException(504, "GitHub did not answer in time. Nothing was saved.") from None
+
+    @app.post("/chat/github/remove")
+    async def disconnect_github():
+        if chats.engine.github is None:
+            raise HTTPException(409, "this window has no GitHub")
+        try:
+            await chats.engine.github.disconnect()
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+        return {"account": None}
 
     @app.get("/chat/models")
     async def models():

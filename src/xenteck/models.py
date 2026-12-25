@@ -176,6 +176,10 @@ class ProviderRefused(ValueError):
 # The engine's hold check for the model call in progress (engine._loop sets it for a run): a
 # provider that sends outside the bench calls it once more just before it writes the request.
 ADMIT = ContextVar("xenteck_model_admit", default=None)
+# Set while a conversation's model call runs: a function that takes the text of the reply so far. A provider
+# that can (hosted.py) then asks for the reply as it is written and shows it; the reply itself still comes
+# back whole and is checked and recorded as always.
+LIVE = ContextVar("xenteck_model_live", default=None)
 
 
 def fitted_limits(limits, tokens, reserved_bytes):

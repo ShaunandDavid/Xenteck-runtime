@@ -3962,7 +3962,7 @@ no Docker inside the distro so Docker cases skip):
   refuses a network that reaches any other TCP port of this machine. No setting:
   `--network=none` as before.
 
-X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. Open: the first real provider call (operator's own), resumable hosted failures outside conversations, real GitHub, and a pinned browser test of the window.
+X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. A first real model, a free one at OpenRouter, answered in the window on 2026-12-24 at 11:33 PM Eastern (read by the attended chat from the record on Grandpa's laptop). Open: a tool call by a real model, real GitHub.
 
 ## The test that went red by chance (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 35)
 
@@ -3975,3 +3975,76 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   that found the peer, and does nothing until that file exists (20 s at most).
 - Tests only: nothing under `src/` changed. The accounts the watch may see are
   judged exactly as before. CI pins "Ran 11 tests" for the file.
+
+## A provider in trouble does not kill a task (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 37)
+
+- Status: Integration-tested against a stand-in HTTPS provider (local; hosted
+  CI: not yet run when this was written, the room entry names the runs). Every
+  real provider's error replies: Unverified.
+- What changed: task state `PROVIDER_STOPPED` (from RUNNING; to RUNNING, FAILED,
+  CANCELLED) with a `hosted_provider_stopped` record (`hosted.trouble`); the
+  operator's resume records `hosted_provider_resumed` and asks the model again;
+  status and API show `provider_stopped`; the console shows it and the running
+  cost; the queue leaves such a task to the operator; a subagent stopped this
+  way is not asked again in the same run; trouble during a review stops the
+  task instead of counting as a rejection.
+- Default unchanged: local seats and conversations behave as before.
+- CI: test job pins `tests/test_hosted_trouble.py` (`Ran 13 tests`) and its pass
+  line; console job pins the second line of `web/tests/hosted-seat.spec.js`.
+
+## The chat window in a browser (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39's pass line)
+
+- Status: Integration-tested in Chromium against a stand-in provider (local;
+  hosted CI: not yet run when this was written, the room entry names the runs).
+- What changed: `web/tests/chat-window.spec.js` with
+  `scripts/chat_window_fixture.py`; the console job pins its two lines. It found
+  one bug, fixed in `chat_api.Chats.view`: the first message of a conversation
+  was drawn again at every look of the page until the first step came.
+- Not here: the APIs screen has no browser test yet.
+
+## Replies word by word (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39)
+
+- Status: Integration-tested against a stand-in provider that sends its answer
+  in pieces (local; hosted CI: not yet run when this was written, the room entry
+  names the runs). Every real provider's stream: Unverified.
+- What changed: `src/xenteck/hosted_stream.py`; `models.LIVE`, set by the engine
+  only while a conversation's model call runs; `Engine.writing` holds the text
+  so far (`conversation.Writing`); the window's route gives it as `writing`; a
+  turn that ends early keeps it as `partial`.
+- CI: test job pins `tests/test_hosted_stream.py` (`Ran 11 tests`) and its pass
+  line; the console job's window step pins a third line.
+
+## The seat's own GitHub (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 42)
+
+- Status: Integration-tested against a stand-in on loopback with a made-up
+  token (local; hosted CI: not yet run when this was written; the room entry
+  names the runs). The real GitHub: Unverified until Grandpa's own token. The
+  solid room: Missing (the option is refused there).
+- What changed: `src/xenteck/seat_github.py` and `--seat-github FILE`: list,
+  clone, push `seat/NAME`, pull request, issues, test results (scope
+  `github:work`); merge, make public, create (scope `github:gate`, always asks).
+- In tryout mode `github:work` needs no ask; the account is connected, changed
+  and removed on the chat window's GitHub screen with no restart
+  (`seat_github.Account`); the window words the steps and asks plainly.
+- This machine's Git never runs in a clone the seat can write; files cross as
+  plain data (`_lay`, `_copy_out`). Run once by hand with a real container as the
+  terminal (tryout mode, umask 077, 2026-12-25): it cloned, ran, committed,
+  repacked, and the pull request opened on the stand-in. The pinned test uses the
+  same account's own Git; plan item 43's rehearsal is to pin the container.
+- Default unchanged: without the option nothing differs.
+- CI: the test job pins `tests/test_seat_github.py` (`Ran 15 tests`).
+
+## The tryout version rehearsed whole (2026-12-25 UTC, Opus 5.6 hourly run, 05:06Z; plan v11 item 43, repository part)
+
+- Status: Integration-tested on stand-ins with the real starter, terminal,
+  gateway and Git (local; hosted CI: not yet run when this was written; the room
+  entry names the runs). The laptop part is the attended chat's.
+- What: `tests/test_tryout_rehearsed.py`: one command to the chat window; a
+  stand-in model talked, searched, built a program, ran it and pushed it; closed
+  and opened again; closed by a hang-up.
+- Fixed in `src/xenteck/tryout.py`: opening again right after closing was
+  refused for about a minute; closing the black window left containers running.
+- Item 42's open point is answered: a real container's own Git commits in a clone
+  and `github.push` takes it.
+- CI: the sandbox job pins the pass line ("Ran 2 tests", none skipped), the test
+  job "Ran 2 tests" with the Docker one skipped.
