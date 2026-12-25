@@ -2483,7 +2483,7 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 
 ## The tryout version (2026-12-24)
 
-`xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model; no real provider has been called. Next, in order: fix whatever his first real call shows; a hosted task outside a conversation should stop resumable, not failed, when its provider does (rest of plan v11 item 37); real GitHub under its own account (item 42); a pinned browser test of the window; replies word by word.
+`xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model, and a real free model has answered him in it. Next, in order: fix whatever his own use shows; real GitHub under its own account (item 42); replies word by word.
 
 ## The solid MCP test's watch (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 35)
 
@@ -2496,8 +2496,6 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   account can look for it and cannot make it.
 - `tests/test_solid_browser.py` has a watch of its own; its Chromium lives for
   seconds and has not been missed, so it is unchanged.
-
-`xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model; no real provider has been called. Next, in order: fix whatever his first real call shows; real GitHub under its own account (item 42); a pinned browser test of the window; replies word by word.
 
 ## A provider in trouble (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 37)
 
@@ -2515,3 +2513,13 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   `ConnectionError` closes the connection with no answer.
 - To run one console spec here: a local config that sets
   `launchOptions.executablePath`, never committed.
+
+## The chat window's browser test (2026-12-25, Opus 5.6 hourly run, 04:06Z)
+
+- The spec starts `scripts/chat_window_fixture.py` itself and reads one JSON line
+  from it (address, code, the peer's log). `model()` there decides every answer
+  from the operator's newest message, so a new case is a new sentence.
+- A step's words and its target are two elements with no space between them:
+  match them with the spec's `step()` helper.
+- The message count (`.you`) is worth keeping in any new case: it is what caught
+  the repeated first message.
