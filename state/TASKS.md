@@ -4033,3 +4033,18 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   same account's own Git; plan item 43's rehearsal is to pin the container.
 - Default unchanged: without the option nothing differs.
 - CI: the test job pins `tests/test_seat_github.py` (`Ran 15 tests`).
+
+## The tryout version rehearsed whole (2026-12-25 UTC, Opus 5.6 hourly run, 05:06Z; plan v11 item 43, repository part)
+
+- Status: Integration-tested on stand-ins with the real starter, terminal,
+  gateway and Git (local; hosted CI: not yet run when this was written; the room
+  entry names the runs). The laptop part is the attended chat's.
+- What: `tests/test_tryout_rehearsed.py`: one command to the chat window; a
+  stand-in model talked, searched, built a program, ran it and pushed it; closed
+  and opened again; closed by a hang-up.
+- Fixed in `src/xenteck/tryout.py`: opening again right after closing was
+  refused for about a minute; closing the black window left containers running.
+- Item 42's open point is answered: a real container's own Git commits in a clone
+  and `github.push` takes it.
+- CI: the sandbox job pins the pass line ("Ran 2 tests", none skipped), the test
+  job "Ran 2 tests" with the Docker one skipped.

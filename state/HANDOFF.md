@@ -2562,3 +2562,19 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   from every API label connections.py can make.
 - A new step that waits for the operator needs words in `chat_page.js` that are
   true before it happens: "Merge a pull request", not "Merged".
+
+## The tryout version rehearsed whole (2026-12-25 UTC, Opus 5.6 hourly run, 05:06Z; plan v11 item 43, repository part)
+
+- Run it with real Docker: the image `xenteck-seat:local`, the internal network
+  `xenteck-gateway` with its firewall rule (`infra/tryout/setup.sh` makes them),
+  port 8888 free (stop `xenteck-search` first on a tryout machine), then
+  `XENTECK_TEST_TRYOUT=1` with `tests/test_tryout_rehearsed.py`.
+- `LAUNCHER` in that file is the installed command with its outside addresses
+  pointed at stand-ins. After changing `Connections.network` it calls `reload()`,
+  so that an API saved by an earlier start never keeps the real network. Keep that
+  order, or a second start would call the real maker with a made-up key.
+- A new way for the runtime to reach the outside needs its stand-in in `LAUNCHER`
+  too (today: the maker, GitHub, the gateway; search is told by its address).
+  `web.fetch` and the browser are not pointed anywhere: the script must not use them.
+- `scripts/tryout_rehearsal.py` is the other half: the real internet, on the machine
+  itself, by hand. It pushes nothing.

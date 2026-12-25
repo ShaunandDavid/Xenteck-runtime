@@ -667,6 +667,14 @@ jobs:
           grep -Fqx "GitHub: a seat cloned, changed, pushed its own branch and opened a pull request on the stand-in; merging to main, going public and another account's repository each stopped; the token appeared nowhere." "$scratch/seat-github.log"
           grep -Eq '^Ran 15 tests' "$scratch/seat-github.log"
           grep -Fqx 'OK' "$scratch/seat-github.log"
+      - name: Verify the tryout command opens, closes and opens again on stand-ins
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tryout_rehearsed.py -v 2>&1 | tee "$scratch/tryout.log"
+          grep -Eq '^Ran 2 tests' "$scratch/tryout.log"
+          grep -Fqx 'OK (skipped=1)' "$scratch/tryout.log"  # the whole rehearsal needs real Docker: the sandbox job
       - name: Verify CI apt installs survive a failing apt source the step does not use
         run: |
           set -euo pipefail
@@ -1582,6 +1590,25 @@ jobs:
           name: coding-rehearsal
           path: rehearsal-evidence
           if-no-files-found: error
+      - name: Rehearse the tryout version from its one command, with the real terminal and stand-ins for everything outside
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          # Run plan v11 item 43. The app goes in by its own installer (with uv pinned here). The image's name, the
+          # internal network and its firewall rule are what infra/tryout/setup.sh makes; the rest of that script
+          # (Docker itself, Chrome, a real search service) is not run here.
+          docker tag xenteck-seat:ci xenteck-seat:local
+          docker network create --internal -o com.docker.network.bridge.name=xtgw0 xenteck-gateway >/dev/null
+          sudo iptables -I INPUT -i xtgw0 -j REJECT
+          sudo iptables -I INPUT -i xtgw0 -p tcp --dport 3128 -j ACCEPT
+          python3.12 -m venv "$HOME/.local/share/xenteck-uv"
+          "$HOME/.local/share/xenteck-uv/bin/pip" install --quiet 'uv==0.13.9'
+          infra/tryout/app.sh
+          XENTECK_TEST_TRYOUT=1 PYTHONPATH="$PWD/src:$PWD/tests" .venv/bin/python -m unittest discover -s tests -p test_tryout_rehearsed.py -v 2>&1 | tee tryout.log
+          grep -Fqx 'Tryout rehearsed: one command to a working chat window; a stand-in model talked, searched, built a program, ran it and pushed it.' tryout.log
+          grep -Eq '^Ran 2 tests' tryout.log
+          grep -Fqx 'OK' tryout.log
+          rm tryout.log
   console:
     runs-on: ubuntu-24.04
     steps:

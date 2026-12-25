@@ -3307,3 +3307,24 @@ token appeared nowhere."
 | The window in Chromium, desktop and phone width: the GitHub screen, a refused token, a connected account, the steps in plain words, an ask allowed and one refused | Looked at once (local, screenshots); no browser test pins it yet |
 | Without the option no `github.*` tool or scope exists; subagents never get these scopes; with `--seat-room` the option is refused | Fixture-tested |
 | The real GitHub, a real token, its rate limits and rules; the solid room | Unverified / Missing |
+
+## The tryout version rehearsed whole (2026-12-25 UTC, Opus 5.6 hourly run, plan v11 item 43, repository part)
+
+`tests/test_tryout_rehearsed.py` (2: one in every run, one opt-in with
+`XENTECK_TEST_TRYOUT=1` and real Docker), `src/xenteck/tryout.py` (two fixes). The
+CI sandbox job installs the app with `infra/tryout/app.sh` and pins the pass line:
+"Tryout rehearsed: one command to a working chat window; a stand-in model talked,
+searched, built a program, ran it and pushed it." The test job pins the other one.
+
+| Check | Status |
+| --- | --- |
+| `infra/tryout/start.sh` opened the window; it answered on this machine only and only with its printed code; the API and the GitHub account were connected on the window's own screens | Integration-tested (stand-ins on loopback; local, 3 runs in a row and once installed as CI installs it; hosted CI: not yet run when this was written; the room entry names the runs) |
+| The stand-in model answered a greeting; then searched, cloned, downloaded through the gateway, wrote a program with a mistake, saw it fail in the terminal, fixed it, saw it pass, committed with the terminal's own Git, pushed `seat/hours` and opened a pull request: eleven steps, no ask, one site in the record | Integration-tested (same; locally in python:3.12-slim with Git added, in hosted CI in the seat's image) |
+| A merge stopped and asked, was refused, and main stayed as it was | Integration-tested (same) |
+| Both made-up keys: in the operator's key file (mode 600) and nowhere else in the home folder, no process's arguments or readable environment, no output, no conversation | Integration-tested (same) |
+| Ctrl+C left no container and no server; the same command at once opened it again with the API, the account and the conversation as they were | Integration-tested (same); failed before the fix: "already using port", for 62 seconds measured |
+| Its window closed (a hang-up) while a program ran: no container left | Integration-tested (same); failed before the fix: 2 containers still up after 25 seconds |
+| With no Docker the command opens all the same, says the terminal is missing, and a model still clones, writes, commits and pushes; a second start while one runs is refused in words and changes nothing | Integration-tested (local; hosted CI's test job as above) |
+| Scratch mutations, each reverted, each failing the file: either fix taken out; the terminal asking again; listening on every address; the merge freed | Fixture-tested |
+| `infra/tryout/setup.sh` (Docker, Chrome, the firewall service, SearXNG) and the desktop icon in hosted CI | Not run there; the attended chat ran them on Grandpa's laptop |
+| Real SearXNG results, a real maker, the real GitHub in this rehearsal | Not used, on purpose |

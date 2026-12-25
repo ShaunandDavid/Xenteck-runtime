@@ -5,7 +5,8 @@ give it work: it has a terminal with internet, web search, page reading, a headl
 folder to build in. Hard wall on the outside, free on the inside.
 
 **Status.** Integration-tested against a stand-in provider, and rehearsed on Grandpa's laptop with a
-stand-in model (16 of 16, 2026-12-24). No Opie has called a real provider; the first call is his.
+stand-in model (16 of 16, 2026-12-24). Hosted CI rehearses the whole path on stand-ins, from the one command
+to a pushed branch (`tests/test_tryout_rehearsed.py`). No Opie has called a real provider; the first call is his.
 
 ## Start it
 
