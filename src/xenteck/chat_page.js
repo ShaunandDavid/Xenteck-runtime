@@ -524,12 +524,74 @@ async function showFile(file) {
 }
 
 const grow = () => { const t = $('text'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+// Talking: the sound is made into text on this computer and put in the message box, to read before it is sent.
+const talk = {state: {}, recorder: null, began: 0, tick: 0, drop: false, busy: false}, LONGEST = 590;
+async function readVoice() { talk.state = await get('chat/voice'); $('talk').hidden = !talk.state.offered || !navigator.mediaDevices || !window.MediaRecorder; }
+function drawTalk() {
+  const seconds = Math.floor((Date.now() - talk.began) / 1000);
+  $('talk').textContent = talk.busy ? 'Writing it down' : talk.recorder ? 'Done · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : 'Talk';
+  $('talk').classList.toggle('on', Boolean(talk.recorder)); $('talk').disabled = talk.busy;
+  if (talk.recorder && seconds >= LONGEST) talk.recorder.stop();
+}
+async function samples(blob) {
+  const reader = new AudioContext(); let sound;
+  try { sound = await reader.decodeAudioData(await blob.arrayBuffer()); } finally { reader.close(); }
+  const slow = new OfflineAudioContext(1, Math.max(1, Math.ceil(sound.duration * 16000)), 16000), source = slow.createBufferSource();
+  source.buffer = sound; source.connect(slow.destination); source.start();
+  const line = (await slow.startRendering()).getChannelData(0), out = new Int16Array(line.length);
+  for (let i = 0; i < line.length; i++) out[i] = Math.max(-1, Math.min(1, line[i])) * 32767;
+  return new Blob([out]);
+}
+function put(text) {
+  const box = $('text'), before = box.value.slice(0, box.selectionStart), after = box.value.slice(box.selectionEnd);
+  const start = before + (before && !/\s$/.test(before) ? ' ' : '') + text;
+  box.value = start + (after && !/^\s/.test(after) ? ' ' : '') + after;
+  box.focus(); box.setSelectionRange(start.length, start.length); grow();
+}
+async function startTalking() {
+  talk.busy = true; let mic;
+  try { mic = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true}}); }
+  catch (error) { throw new Error(error.name === 'NotFoundError' ? 'No microphone was found on this computer.' : 'The browser does not let this page use the microphone. Press the icon left of the address and allow it.'); }
+  finally { talk.busy = false; }
+  const pieces = [], recorder = new MediaRecorder(mic);
+  recorder.ondataavailable = event => pieces.push(event.data);
+  recorder.onstop = guarded(async () => {
+    mic.getTracks().forEach(track => track.stop()); clearInterval(talk.tick); talk.recorder = null; talk.busy = !talk.drop; drawTalk();
+    if (talk.drop) return;
+    try {
+      const {text} = await upload('chat/voice/words', await samples(new Blob(pieces, {type: recorder.mimeType})), 'It could not make that out. Try it once more.');
+      if (text) put(text); else toast('Nothing was heard. Is the microphone muted?');
+    } finally { talk.busy = false; drawTalk(); }
+  });
+  talk.drop = false; talk.recorder = recorder; talk.began = Date.now(); recorder.start(); talk.tick = setInterval(drawTalk, 250); drawTalk();
+}
+async function pressTalk() {
+  if (talk.recorder) return talk.recorder.stop();
+  if (talk.busy) return;
+  if (!talk.state.ready) await readVoice();
+  if (talk.state.ready) return startTalking();
+  drawVoice(); if (!$('voice').open) $('voice').showModal();
+  if (talk.state.fetching) watchVoice();
+}
+const megabytes = size => Math.round(size / 1000000) + ' MB';
+function drawVoice() {
+  const {size, got, fetching, ready, trouble} = talk.state;
+  $('voice-size').textContent = megabytes(size); $('voice-bar').hidden = !fetching; $('voice-bar').value = got / size;
+  $('voice-get').disabled = fetching; $('voice-get').textContent = ready ? 'Start talking' : fetching ? 'Getting it' : 'Get it';
+  $('voice-said').textContent = ready ? 'It is here and checked.' : fetching ? megabytes(got) + ' of ' + megabytes(size) : trouble;
+}
+async function watchVoice() {
+  if (talk.watching) return;
+  talk.watching = true;
+  try { do { await readVoice(); drawVoice(); if (talk.state.fetching) await new Promise(done => setTimeout(done, 700)); } while (talk.state.fetching); }
+  finally { talk.watching = false; }
+}
 // Files the operator attaches: saved in the workspace at once, named in the message when it is sent. A big
 // picture is also sent as a smaller copy, which is what a model gets to see; the file itself stays as it is.
 const LONG_SIDE = 1568;
-async function upload(path, blob) {
+async function upload(path, blob, otherwise = 'That file could not be attached.') {
   const response = await fetch('/' + path, {method: 'POST', headers: {authorization: 'Bearer ' + state.token, 'content-type': 'application/octet-stream'}, body: blob});
-  if (!response.ok) { let why = ''; try { why = (await response.json()).detail; } catch { /* no reason given */ } throw new Error(typeof why === 'string' && why ? why : 'That file could not be attached.'); }
+  if (!response.ok) { let why = ''; try { why = (await response.json()).detail; } catch { /* no reason given */ } throw new Error(typeof why === 'string' && why ? why : otherwise); }
   return response.json();
 }
 async function smaller(file) {
@@ -567,6 +629,7 @@ async function attach(files) {
 const send = guarded(async () => {
   if (!state.model && !$('apis-open').hidden) return openApis();
   if (state.attached.some(one => !one.path)) return toast('One moment, a file is still being saved.');
+  if (talk.recorder || talk.busy) return toast('Finish talking first: press Done, and it is written down here.');
   const files = state.attached.map(one => one.path);
   const text = $('text').value.trim() || (files.length ? 'Have a look at what I attached.' : '');
   if (!text || $('send').disabled) return;
@@ -591,7 +654,7 @@ async function begin() {
   $('gate').hidden = true; $('app').hidden = false;
   $('tools').textContent = (state.setup.can || []).join(' · ');
   $('tools').title = state.setup.note || '';
-  await readApis(); await readGithub(); await readSkills();
+  await readApis(); await readGithub(); await readSkills(); await readVoice();
   const last = recall('model'), own = /^@([^/]+)\//.exec(last), known = !last || $('apis-open').hidden || state.apis.some(api => api.label === (own ? own[1] : 'openrouter'));
   pickModel(known && last ? last : state.setup.model, false);
   fresh();
@@ -600,6 +663,13 @@ async function begin() {
 
 $('composer').addEventListener('submit', send);
 $('attach').addEventListener('click', () => $('attach-pick').click());
+$('talk').addEventListener('click', guarded(pressTalk));
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && talk.recorder) { event.preventDefault(); talk.drop = true; talk.recorder.stop(); } });
+$('voice-get').addEventListener('click', guarded(async () => {
+  if (talk.state.ready) { $('voice').close(); return startTalking(); }
+  talk.state = await post('chat/voice/get'); drawVoice(); await watchVoice();
+}));
+$('voice-close').addEventListener('click', () => $('voice').close());
 $('attach-pick').addEventListener('change', guarded(async () => { const files = [...$('attach-pick').files]; $('attach-pick').value = ''; await attach(files); }));
 $('text').addEventListener('paste', event => { const files = [...(event.clipboardData ? event.clipboardData.files : [])]; if (files.length) { event.preventDefault(); guarded(() => attach(files))(); } });
 for (const name of ['dragenter', 'dragover']) document.addEventListener(name, event => { if (event.dataTransfer && [...event.dataTransfer.types].includes('Files')) { event.preventDefault(); document.body.classList.add('dropping'); } });

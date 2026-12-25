@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import conversation, hosted, model_usage
 from .governance import GovernanceHeld
+from .hearing import MAX_SOUND
 from .ledger import MAX_TURNS, TERMINAL, Conflict
 from .pictures import MAX_PICTURE, kind_of
 
@@ -221,7 +222,8 @@ def items(events):
 class Chats:
     """The conversations of one workspace and the turns running in this process."""
 
-    def __init__(self, engine, ledger, workspace, scopes, governance=None):
+    def __init__(self, engine, ledger, workspace, scopes, governance=None, hearing=None):
+        self.hearing = hearing  # hearing.Hearing: talking to the window, on this machine
         self.engine, self.ledger, self.workspace, self.governance = engine, ledger, workspace, governance
         self.scopes = tuple(sorted({"files:read", *scopes, conversation.SCOPE}))
         self.running, self.problems = {}, {}
@@ -298,6 +300,8 @@ class Chats:
 
     async def close(self):
         """The server is stopping: end every running turn and every job a conversation left running."""
+        if self.hearing is not None:
+            await self.hearing.close()
         tasks = [task for task in self.running.values() if not task.done()]
         for task in tasks:
             task.cancel()
@@ -698,6 +702,29 @@ def attach(app, chats, facts):
         except KeyError:
             raise HTTPException(404, "there is no skill by that name") from None
         return {"removed": name}
+
+    @app.get("/chat/voice")
+    def voice():
+        return chats.hearing.state() if chats.hearing is not None else {"offered": False}
+
+    @app.post("/chat/voice/get", status_code=202)
+    async def get_voice():
+        """The operator's press: fetch the voice model to this machine, once."""
+        if chats.hearing is None or not chats.hearing.offered:
+            raise HTTPException(409, "this window cannot listen")
+        with admission():
+            chats.hearing.get()
+        return chats.hearing.state()
+
+    @app.post("/chat/voice/words")
+    async def voice_words(request: Request):
+        """What he said, as text for the message box. The sound is not saved and nothing is recorded."""
+        if chats.hearing is None:
+            raise HTTPException(409, "this window cannot listen")
+        try:
+            return {"text": await chats.hearing.words(await _bytes(request, MAX_SOUND))}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @app.post("/chat/attach", status_code=201)
     async def attach_file(request: Request, name: str):

@@ -15,6 +15,7 @@ postgres = ["psycopg[binary]==3.3.9"]
 test-postgres = ["pgserver==0.1.4"]
 test-ssh = ["asyncssh==2.24.2"]
 tui = ["textual==8.2.8"]
+voice = ["transcribe-cpp==0.6.0"]
 
 [project.scripts]
 xenteck = "xenteck.cli:main"

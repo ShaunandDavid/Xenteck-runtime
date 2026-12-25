@@ -35,6 +35,7 @@
         <div class="row">
           <button type="button" id="attach" class="quiet" title="Attach files. You can also drop them here or paste a picture.">Attach</button>
           <input type="file" id="attach-pick" multiple hidden>
+          <button type="button" id="talk" class="quiet" title="Say it instead of typing it. Press again when you are done; Esc throws it away." hidden>Talk</button>
           <button type="button" id="model" class="quiet" aria-haspopup="dialog">model</button>
           <span id="tools"></span>
           <span class="grow"></span>
@@ -72,6 +73,16 @@
       <p id="api-said" class="note" role="status" hidden></p>
       <div class="row"><span class="grow"></span><button id="api-add">Test and save</button></div>
     </form>
+  </div>
+</dialog>
+<dialog id="voice" aria-label="Talking to it">
+  <div class="head"><b>Talk</b><button id="voice-close" class="icon" aria-label="Close">✕</button></div>
+  <div class="body">
+    <p>Talking needs one download to this computer: a voice model, <span id="voice-size"></span> from Hugging Face. Only once.</p>
+    <p class="hint">Your voice is made into text right here. It costs nothing, no company hears it, and the sound is not saved. You see the text before you send it.</p>
+    <progress id="voice-bar" max="1" value="0" hidden></progress>
+    <p class="hint" id="voice-said" role="status"></p>
+    <div class="row"><span class="grow"></span><button id="voice-get" type="button">Get it</button></div>
   </div>
 </dialog>
 <dialog id="skills" aria-label="Skills">

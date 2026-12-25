@@ -236,10 +236,11 @@ def main(argv=None):
     empty(home / "tmp")
     import uvicorn
     from .api import create_app
+    from .hearing import Hearing
     token = secrets.token_urlsafe(48)
     recover_on_start(gate)
     app = create_app(str(folder(home / "state") / "record.sqlite"), str(work), token, seat=seat, governance=gate,
-                     chat={"can": can, "note": "\n".join(gaps)})
+                     chat={"can": can, "note": "\n".join(gaps), "hearing": Hearing(home / "voice")})
     url = f"http://127.0.0.1:{args.port}/window/#{token}"
     print(f"\nChat window: {url}\nIts files: {work}\nLeave this open while you use it. Ctrl+C stops everything.\n", flush=True)
     if not args.no_open:

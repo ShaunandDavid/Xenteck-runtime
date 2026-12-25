@@ -239,6 +239,11 @@ jobs:
             -s tests -p test_own_skills.py -v 2>&1 | tee "$scratch/own-skills.log"
           grep -Eq '^Ran 9 tests' "$scratch/own-skills.log"
           grep -Fqx 'OK' "$scratch/own-skills.log"
+          # The voice model itself (528 MB) is not fetched here: its own test is the one that is skipped.
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hearing.py -v 2>&1 | tee "$scratch/hearing.log"
+          grep -Eq '^Ran 10 tests' "$scratch/hearing.log"
+          grep -Fqx 'OK (skipped=1)' "$scratch/hearing.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_skills.py -v 2>&1 | tee "$scratch/seat-skills.log"
           grep -Fqx "The seat listed the operator's installed skills and read one as reference text" "$scratch/seat-skills.log"

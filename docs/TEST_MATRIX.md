@@ -3220,6 +3220,9 @@ provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 | `tests/test_own_skills.py` (9): asked once after a long job and after one that got past a failure, not after a short one; what is said then is not shown as an answer, starts no more work and ends in no trouble; a draft is told to no one until kept; kept, changed, tossed, deleted; one written into the workspace is not used; key-looking text refused | Integration-tested (local) |
 | The skill card and the Skills screen in Chrome: change and keep, toss, delete with a second press, the same after a reload; markup in a skill shown as text | Looked at once (local) |
 | A real model writing a skill, or using one | Unverified |
+| `tests/test_hearing.py` (10, one needing the 528 MB model): one engine program for clip after clip with no key in its environment, started again after it dies or hangs, its memory given back; the download only over https, only the exact file, nothing left of a wrong one; "uh" and "um" out; a muted microphone told from a quiet room; every route needs the token | Integration-tested (local), the real model included |
+| Talking in Chrome with a recorded sentence as its microphone: the download screen, Talk, Done, the right words in the box in 1.6 s, Esc, no microphone; no sound file left behind | Looked at once (local) |
+| His own voice, microphone and room | Unverified |
 | The Responses API form: reasoning replayed with the calls it led to, plain calls after a restart, cut, failed and garbled replies | Fixture-tested, and one tool turn over HTTPS against the stand-in |
 | The APIs screen in Chrome, desktop and phone width: a refusal, two APIs added, a model picked, one removed; no key left in the page | Looked at once (local) |
 | OpenAI, Anthropic and xAI directly | Unverified |

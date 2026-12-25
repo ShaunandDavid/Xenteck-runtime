@@ -6,6 +6,7 @@ and nothing is spent. Everything it makes is in a temporary folder and is remove
 
     .venv/bin/python scripts/tryout_rehearsal.py
 """
+import asyncio
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -15,6 +16,7 @@ sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
 
 from test_chat_window import Window, called, kinds, said  # noqa: E402
 from xenteck import tryout  # noqa: E402
+from xenteck.hearing import RATE, Hearing  # noqa: E402
 
 
 def shell(command, **more):
@@ -106,6 +108,19 @@ def main():
             for what, fine in skills(window, view):
                 bad += not fine
                 print(("ok    " if fine else "WRONG ") + what)
+            ears = Hearing(tryout.HOME.expanduser() / "voice")
+            print(("ok    " if ears.offered else "WRONG ") + "the engine that turns speech into text is installed" +
+                  ("" if ears.ready() else "; its model is fetched on the first press of Talk"))
+            bad += not ears.offered
+            if ears.offered and ears.ready():
+                async def listen():
+                    try:
+                        return await ears.words(bytes(2 * RATE))
+                    finally:
+                        await ears.close()
+                fine = asyncio.run(listen()) == ""
+                bad += not fine
+                print(("ok    " if fine else "WRONG ") + "and it listens")
         finally:
             window.close()
     print("The rehearsal passed." if not bad else "The rehearsal did NOT pass.")

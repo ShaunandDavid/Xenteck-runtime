@@ -109,7 +109,9 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
     chats = None
     if chat is not None:
         from . import chat_api
-        chats = chat_api.Chats(engine, ledger, Workspace(workspace), open_seat_scopes(engine), governance)
+        chat = dict(chat)
+        chats = chat_api.Chats(engine, ledger, Workspace(workspace), open_seat_scopes(engine), governance,
+                               chat.pop("hearing", None))
 
     @asynccontextmanager
     async def lifespan(_):

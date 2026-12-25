@@ -2824,6 +2824,18 @@ Same direction as the open seat. Three changes, each with the default path uncha
   nobody, and the workspace's own `skills/` folder is not read in the window, so nothing gets in without his press.
   The model's tool list and everything before the question stay the same, so what its provider already read is
   not paid for twice; any other tool it calls then is dropped. The shelf is now 21 with `skill.save`.
+- **Talking to it** (2026-12-25; "voice right away", he likes Whisper). Four open models were tried here on eight
+  sentences of shop and computer talk, read by two made-up voices, clean and with machine noise mixed in at 10
+  and 3 dB: cohere-transcribe-2.0-nano (450 million parameters, Apache 2.0, 2026-12-04) and Parakeet TDT 0.6b v3
+  in full, the bigger Cohere Transcribe 2 and Whisper large-v3-turbo on three clean ones. For six seconds of
+  speech on two processor cores: 1.1, 1.3, 2.4 and 28 seconds. Whisper's words were as good as the best, and it is
+  too slow without a graphics card. With one of the two voices Parakeet lost "thou", "OKK" and "Rockwell",
+  clean and in noise; the small Cohere kept them. Its own misses: "board" for "bore", ZNMG for CNMG, "Sanhedrin"
+  about half the time. So the small Cohere it is; its maker puts it at 5.77% wrong words over nine English test sets, against 8.24
+  for Whisper large-v3 and 6.95 for Parakeet. His own voice and room were not tried. `hearing.MODEL` is the one
+  place that names the model. The engine (transcribe.cpp, MIT) is compiled code from outside, so it runs as a
+  program of its own without a key in reach, and one that falls over takes no job with it. At true silence, a
+  muted microphone, the model made up sentences, so such a clip is answered "nothing was heard" without asking it.
 - **In tryout mode** the workspace is the model's own: `.env`, `.git` and the
   like are no longer held back from its tools or made read-only in its terminal.
   A Git folder a model wrote can hold hooks, so do not run your own Git inside

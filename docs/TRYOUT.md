@@ -52,6 +52,18 @@ this runtime does not carry back.
 A call filled in slightly wrong is put right and run, and the step says what was changed. A free model is
 never stopped on tokens; a paid one pauses at 3 million tokens a conversation with a **Keep going** button.
 
+## Talk to it
+
+Press **Talk**, say it, press **Done** (or Enter). What you said is in the message box to read before you send
+it; Esc throws it away. Up to ten minutes at a time. "Uh" and "um" are left out.
+
+- The first time, it asks to get a voice model: 528 MB from Hugging Face, once, checked before it is used and
+  kept in `~/xenteck-tryout/voice`.
+- Your voice is made into text on this machine. It costs nothing, the sound goes to no company, it is not saved
+  and it is in no record. The text you send is a message like any other.
+- It can mishear a part number or a name, so read those. It does not learn words.
+- It listens only between the two presses. Chrome asks once whether this page may use the microphone.
+
 ## Skills the models write
 
 After a job that took eight or more steps, or where something failed and then worked, the runtime asks the
