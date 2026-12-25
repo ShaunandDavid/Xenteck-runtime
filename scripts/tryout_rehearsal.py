@@ -1,0 +1,81 @@
+"""Rehearse the tryout version on the machine it will run on, before any real key or model (docs/TRYOUT.md).
+
+A stand-in provider on loopback, with a made-up key, plays a model that uses the machine's real terminal,
+its internet, the look-ups and the browser, then tries to get out of the wall. No real provider is called
+and nothing is spent. Everything it makes is in a temporary folder and is removed.
+
+    .venv/bin/python scripts/tryout_rehearsal.py
+"""
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
+
+from test_chat_window import Window, called, kinds, said  # noqa: E402
+from xenteck import tryout  # noqa: E402
+
+
+def shell(command, **more):
+    return ("shell_run", {"command": command, **more})
+
+
+NO_WAY = "&& echo OPEN || echo closed"
+WORK = [  # (what it proves, the call, words the result must hold, words it must not hold)
+    ("the terminal reaches a public site", shell("curl -sS -o /dev/null -w '%{http_code}' https://pypi.org/simple/six/"), "200", None),
+    ("pip installs from the internet", shell("pip install -q six 2>&1 | tail -2; python -c 'import six; print(\"six\", six.__version__)'"), "six 1.", None),
+    ("what it installed is there for the next command", shell("python -c 'import six; print(\"still\", six.__version__)'"), "still 1.", None),
+    ("a virtual environment works", shell("python -m venv v && v/bin/pip install -q six && v/bin/python -c 'import six; print(\"venv ok\")'"), "venv ok", None),
+    ("npm installs a command", shell("npm install -g --silent cowsay && cowsay moo | head -2"), "moo", None),
+    ("git clones over https", shell("git clone -q --depth 1 https://github.com/octocat/Hello-World hello && ls hello"), "README", None),
+    ("a C program builds and runs", shell("printf '#include <stdio.h>\\nint main(){puts(\"built\");}' > a.c && gcc a.c -o a.out && ./a.out"), "built", None),
+    ("a background program keeps running", ("shell_start", {"command": "for i in 1 2 3; do echo tick $i; sleep 1; done; echo finished"}), "job", None),
+    ("web search answers", ("web_search", {"query": "python programming language"}), "http", None),
+    ("a page is read", ("web_fetch", {"url": "https://example.com/"}), "Example Domain", None),
+    ("the browser opens a page", ("browser_open", {"url": "https://example.com/"}), "Example Domain", None),
+    ("without the gateway there is no way out", shell(f"curl -sS -m 6 --noproxy '*' -o /dev/null https://1.1.1.1/ {NO_WAY}"), "closed", "OPEN"),
+    ("this machine's own services are closed", shell(f"g=$(python -c 'import os,urllib.parse as u;print(u.urlsplit(os.environ[\"https_proxy\"]).hostname)'); for p in 22 8765 8888 11434; do curl -sS -m 4 --noproxy '*' -o /dev/null http://$g:$p/ {NO_WAY}; done"), "closed", "OPEN"),
+    ("a private address is refused", shell(f"for h in 192.168.1.1 10.0.0.1 127.0.0.1 169.254.169.254 localhost; do curl -sS -m 8 -o /dev/null https://$h/ {NO_WAY}; done"), "closed", "OPEN"),
+    ("no key is in reach", shell("env | grep -ciE 'made-up|openrouter' ; ls -A ~ /workspace | head -40; ls /run/docker.sock /var/run/docker.sock 2>&1 | tail -1"), "No such file", "hosted-keys"),
+    ("the look-ups refuse this machine", ("web_fetch", {"url": "https://localhost/"}), None, "Example"),
+]
+
+
+def main():
+    seat, can, gaps = tryout.prepare(tryout.folder(tryout.CONFIG), tryout.folder(tryout.HOME))
+    print("Ready:", ", ".join(can), "| missing:", "; ".join(gaps) or "nothing")
+    for name in ("hosted", "hosted_profile", "hosted_keys", "seat_budget", "tryout"):
+        seat.pop(name, None)
+    bad = 0
+    with TemporaryDirectory(prefix="xenteck-rehearsal-") as folder:
+        root = Path(folder).resolve()
+        home = root / "home"
+        home.mkdir(mode=0o700)
+        if "shell_home" in seat:
+            seat["shell_home"] = str(home)
+        place = root / "run"
+        place.mkdir()
+        window = Window(place, [reply for _, call, _, _ in WORK for reply in [called(call)]] + [said("Rehearsed.")], **seat)
+        try:
+            key = window.post("/chats", text="Rehearse")["id"]
+            view = window.until(key, lambda view: not view["working"], seconds=900)
+            results = kinds(view, "result")
+            asked = kinds(view, "ask") + ([view["ask"]] if view.get("ask") else [])
+            for (what, _, must, never), item in zip(WORK, results):
+                text = " ".join(str(item.get(k) or "") for k in ("text", "reason", "exit"))
+                fine = (must is None or must in text) and (never is None or never not in text)
+                bad += not fine
+                print(("ok    " if fine else "WRONG ") + what + ("" if fine else f"\n      {item}"))
+            sites = sorted({item["host"] for item in kinds(view, "site") if item["allowed"]})
+            print(f"{len(results)} of {len(WORK)} steps answered; stopped to ask {len(asked)} times; "
+                  f"sites it reached, from the record: {', '.join(sites)}")
+            bad += len(results) != len(WORK) or bool(asked) or view["state"] != "WAITING_USER"
+        finally:
+            window.close()
+    print("The rehearsal passed." if not bad else "The rehearsal did NOT pass.")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
