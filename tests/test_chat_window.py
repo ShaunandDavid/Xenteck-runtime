@@ -254,6 +254,9 @@ class ChatWindow(unittest.TestCase):
         self.assertEqual(refused.status_code, 422)
 
     def test_a_busy_provider_is_asked_again_and_trouble_never_ends_the_conversation(self):
+        quick = mock.patch.object(hosted, "BUSY_PAUSES", (0.05, 0.05, 0.05, 0.05))
+        quick.start()
+        self.addCleanup(quick.stop)
         window = self.window((429, {"Retry-After": "0"}, {"error": {"code": 429, "message": "slow down"}}),
                              (503, {"Retry-After": "0"}, {}), said("Got through."))
         key = window.post("/chats", text="Hello")["id"]
@@ -274,6 +277,34 @@ class ChatWindow(unittest.TestCase):
             self.assertNotIn(window.secret, json.dumps(view))
         self.assertEqual(len(window.provider.requests), 7)
         self.assertEqual(view["state"], conversation.WAITING)
+        # A full free model, as Grandpa's first call met it: five tries, then a sentence he can act on.
+        full = (429, {}, {"error": {"code": 429, "message": "Provider returned error", "metadata": {
+            "provider_name": "Maker", "raw": "maker/tiny:free is temporarily rate-limited upstream. Please retry shortly."}}})
+        window.provider.replies = [full] * 5
+        window.post(f"/chats/{key}/messages", text="Hi", model="maker/tiny:free")
+        view = window.rest(key)
+        self.assertEqual(len(window.provider.requests), 12)
+        self.assertEqual(kinds(view, "ended")[-1]["reason"],
+                         "the provider at provider.test is busy (HTTP 429), and stayed busy after 5 tries; free models "
+                         "are often full, so pick another model or try again in a minute (it said: this model is "
+                         "temporarily rate-limited upstream. Please retry shortly.)")
+
+    def test_a_busy_providers_short_pause_never_shortens_the_runtimes_own(self):
+        slept = []
+
+        async def nap(seconds):
+            slept.append(seconds)
+
+        async def busy(body, path=None):
+            exc = hosted.HostedBusy("busy")
+            exc.wait = waits.pop(0)
+            raise exc
+        waits = [1, 0, None, 30, 5]
+        seat = hosted.HostedOpenAIProvider.__new__(hosted.HostedOpenAIProvider)
+        seat.pauses, seat.model, seat._send = hosted.BUSY_PAUSES, "maker/one", busy
+        with mock.patch.object(hosted.asyncio, "sleep", nap), self.assertRaisesRegex(hosted.HostedBusy, "after 5 tries$"):
+            asyncio.run(seat._local_chat({}))
+        self.assertEqual(slept, [2, 5, 10, 30])
 
     def test_a_tool_that_refuses_says_why_without_this_machines_paths(self):
         window = self.window(called(("file_read", {"path": "../outside"})), said("Right."))
@@ -372,7 +403,7 @@ class LongTurns(unittest.TestCase):
 
     def test_the_replies_real_providers_send_are_read_or_named(self):
         seat = hosted.HostedOpenAIProvider.__new__(hosted.HostedOpenAIProvider)
-        seat.profile, seat._secret = mock.Mock(host=HOST), "made-up-secret-000000"
+        seat.profile, seat._secret, seat.model = mock.Mock(host=HOST), "made-up-secret-000000", "maker/one"
         names = {"shell_run": "shell.run"}
 
         def read(stop, pad=b"", more=None, **message):
