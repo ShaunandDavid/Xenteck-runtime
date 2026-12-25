@@ -1,7 +1,7 @@
 """Deterministic model view of durable history; never a source of authority."""
 import json
 
-from .conversation import MESSAGE, PICTURE, STEP_BACK
+from .conversation import MESSAGE, PICTURE, SKILL_ASK, STEP_BACK
 from .reference_context import size
 from .seat_brief import NUDGE, NUDGE_EVENT
 
@@ -44,7 +44,7 @@ def _history(events, preview_chars):
                 held.append(picture(payload))
             elif turns:
                 turns[-1].append(picture(payload))
-        elif kind == STEP_BACK:
+        elif kind in {STEP_BACK, SKILL_ASK}:
             if queue or not turns:
                 raise ValueError("saved runtime reminder has no complete exchange before it")
             turns[-1].append({"role": "user", "content": payload["text"]})

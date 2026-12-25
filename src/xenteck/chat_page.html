@@ -15,6 +15,7 @@
     <nav id="list"></nav>
     <button id="apis-open" class="quiet wide">APIs</button>
     <button id="github-open" class="quiet wide" hidden>GitHub</button>
+    <button id="skills-open" class="quiet wide" hidden>Skills</button>
     <button id="stop-all" class="quiet wide">Stop everything</button>
   </aside>
   <div id="shade"></div>
@@ -71,6 +72,14 @@
       <p id="api-said" class="note" role="status" hidden></p>
       <div class="row"><span class="grow"></span><button id="api-add">Test and save</button></div>
     </form>
+  </div>
+</dialog>
+<dialog id="skills" aria-label="Skills">
+  <div class="head"><b>Skills</b><button id="skills-close" class="icon" aria-label="Close">✕</button></div>
+  <div class="body">
+    <p class="hint">After a job that taught it something, a model writes it down here. Nothing is used until you keep it. Every model sees the ones you kept.</p>
+    <div id="skills-waiting"></div>
+    <div id="skills-kept"></div>
   </div>
 </dialog>
 <dialog id="github" aria-label="Its GitHub account">

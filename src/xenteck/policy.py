@@ -135,7 +135,7 @@ RUN = "shell.run"  # the tool that runs one terminal command
 # reached for the terminal when it had said it would use the browser (Grandpa's Santa run, 2026-12-25).
 FIRST = ("shell.run", "file.write", "file.read", "file.patch", "file.list", "web.search", "web.fetch", "browser.open",
          "picture.look",
-         "plan.update", "memory.save", "memory.search", "agent.run", "agent.start", "agent.wait", "skill.list", "skill.load",
+         "plan.update", "memory.save", "memory.search", "agent.run", "agent.start", "agent.wait", "skill.list", "skill.load", "skill.save",
          "shell.start", "shell.output", "shell.stop", "tools.more")
 # Kept off the shelf, in plain words. A model asks for one with MORE (Grandpa, 2026-12-25: "hey, we've got more
 # tools ... if you need something, just ask") and has it from its next step on.

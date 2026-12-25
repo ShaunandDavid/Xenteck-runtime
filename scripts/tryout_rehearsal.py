@@ -49,6 +49,23 @@ WORK = [  # (what it proves, the call, words the result must hold, words it must
 ]
 
 
+SKILL = {"name": "build-a-c-program", "when": "building a small C program here", "steps": "gcc is installed: gcc a.c -o a.out"}
+
+
+def skills(window, view):
+    """What the runtime does after a job: it asks for a skill, and only the operator's word puts it to use."""
+    cards = kinds(view, "skill")
+    yield "after the job the model is asked for a skill, and writes one", [card["name"] for card in cards] == [SKILL["name"]]
+    before = window.http.get("/chat/skills").json()
+    yield "it waits for the operator, and is not in use yet", (len(before["waiting"]), before["kept"]) == (1, [])
+    window.post("/chat/skills/decide", draft=before["waiting"][0]["id"], keep=True)
+    key = window.post("/chats", text="Build a C program")["id"]
+    after = window.until(key, lambda view: not view["working"], seconds=60)
+    told = window.provider.requests[-1][2]["messages"][0]["content"]
+    yield "once kept, the next conversation knows of it", SKILL["name"] in told and SKILL["when"] in told
+    yield "and reads it", any("gcc a.c" in str(item.get("text")) for item in kinds(after, "result"))
+
+
 def main():
     seat, can, gaps = tryout.prepare(tryout.folder(tryout.CONFIG), tryout.folder(tryout.HOME))
     print("Ready:", ", ".join(can), "| missing:", "; ".join(gaps) or "nothing")
@@ -64,9 +81,12 @@ def main():
         if "shell_tmp" in seat:
             seat["shell_tmp"] = str(root / "tmp")
             (root / "tmp").mkdir(mode=0o700)
+        seat["own_skills"] = str(root / "skills")  # never the operator's own
+        (root / "skills").mkdir(mode=0o700)
         place = root / "run"
         place.mkdir()
-        window = Window(place, [reply for _, call, _, _ in WORK for reply in [called(call)]] + [said("Rehearsed.")], **seat)
+        window = Window(place, [reply for _, call, _, _ in WORK for reply in [called(call)]] + [
+            said("Rehearsed."), called(("skill_save", SKILL)), called(("skill_load", {"skill": SKILL["name"]})), said("Read it.")], **seat)
         window.provider.catalog = {"data": [dict(row, architecture={"input_modalities": ["text", "image"]})
                                             for row in window.provider.catalog["data"] if isinstance(row, dict)]}
         try:
@@ -80,9 +100,12 @@ def main():
                 bad += not fine
                 print(("ok    " if fine else "WRONG ") + what + ("" if fine else f"\n      {item}"))
             sites = sorted({item["host"] for item in kinds(view, "site") if item["allowed"]})
-            print(f"{len(results)} of {len(WORK)} steps answered; stopped to ask {len(asked)} times; "
+            print(f"{min(len(results), len(WORK))} of {len(WORK)} steps answered; stopped to ask {len(asked)} times; "
                   f"sites it reached, from the record: {', '.join(sites)}")
-            bad += len(results) != len(WORK) or bool(asked) or view["state"] != "WAITING_USER"
+            bad += len(results) != len(WORK) + 1 or bool(asked) or view["state"] != "WAITING_USER"
+            for what, fine in skills(window, view):
+                bad += not fine
+                print(("ok    " if fine else "WRONG ") + what)
         finally:
             window.close()
     print("The rehearsal passed." if not bad else "The rehearsal did NOT pass.")

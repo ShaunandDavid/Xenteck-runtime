@@ -13,7 +13,7 @@ const make = (tag, props = {}, ...kids) => {
   node.append(...kids.filter(kid => kid != null));
   return node;
 };
-const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0, attached: []};
+const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0, attached: [], cards: new Map(), skills: {kept: [], waiting: []}};
 
 const remember = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* this tab only */ } };
 const recall = key => { try { return sessionStorage.getItem(key) || ''; } catch { return ''; } };
@@ -158,6 +158,9 @@ function plain(tool, args) {
     case 'web.search': return ['Searched the web for', a.query, ''];
     case 'web.fetch': return ['Read a page', a.url, ''];
     case 'browser.open': return ['Opened in the browser', a.url, ''];
+    case 'skill.save': return ['Wrote down a skill', a.name || '', ''];
+    case 'skill.load': return ['Read the skill', a.skill || '', ''];
+    case 'skill.list': return ['Looked at its skills', '', ''];
     case 'picture.look': return ['Looked at', a.path || '', ''];
     case 'tools.more': return [a.need ? 'Asked for another tool to' : 'Looked at its other tools', a.need || '', ''];
     case 'plan.update': return ['Updated its plan', '', a.text];
@@ -209,6 +212,53 @@ function settle(operation, tone, words, text) {
   if (text) known.inside.append(make('pre', {textContent: text}));
 }
 
+// Skills the models write themselves. A draft is used by nobody until the operator keeps it.
+function skillCard(one) {
+  const card = make('div', {class: 'skill'});
+  const settle = kept => { card.classList.add('done'); card.replaceChildren(make('b', {textContent: kept ? 'Kept: ' + one.name : 'Tossed: ' + one.name}), make('p', {class: 'hint', textContent: kept ? 'Every model sees it from now on. You can change or delete it under Skills.' : 'Nobody will use it.'})); };
+  const decide = (keep, more = {}) => guarded(async () => {
+    card.querySelectorAll('button').forEach(button => { button.disabled = true; });
+    try { await post('chat/skills/decide', {draft: one.id, keep, ...more()}); settle(keep); const other = state.cards.get(one.id); if (other && other !== card) other.settle(keep); }
+    catch (error) { card.querySelectorAll('button').forEach(button => { button.disabled = false; }); throw error; }
+    finally { await readSkills(); if ($('skills').open) drawSkills(); }
+  });
+  const show = () => card.replaceChildren(make('b', {textContent: (one.replaces ? 'It wants to improve a skill: ' : 'It wants to remember this: ') + one.name}),
+    make('p', {textContent: one.when}), make('pre', {textContent: one.steps}),
+    ...(one.sites && one.sites.length ? [make('small', {textContent: 'On that job it read from ' + one.sites.join(', ')})] : []),
+    make('div', {class: 'row'}, make('button', {type: 'button', class: 'quiet', textContent: 'Change it', onclick: change}), make('span', {class: 'grow'}),
+      make('button', {type: 'button', class: 'quiet', textContent: 'Toss', onclick: decide(false, () => ({}))}), make('button', {type: 'button', textContent: 'Keep', onclick: decide(true, () => ({}))})));
+  const change = () => {
+    const when = make('input', {value: one.when, maxLength: 160, 'aria-label': 'When to use it'}), steps = make('textarea', {value: one.steps, 'aria-label': 'The steps'});
+    card.replaceChildren(make('b', {textContent: one.name}), when, steps, make('div', {class: 'row'}, make('button', {type: 'button', class: 'quiet', textContent: 'Back', onclick: show}), make('span', {class: 'grow'}),
+      make('button', {type: 'button', textContent: 'Keep it like this', onclick: decide(true, () => ({when: when.value.trim(), steps: steps.value.trim()}))})));
+  };
+  card.settle = settle; card.about = more => { one = {...one, ...more}; if (!card.classList.contains('done') && !card.querySelector('textarea')) show(); };
+  show();
+  return card;
+}
+async function readSkills() {
+  const found = await get('chat/skills');
+  state.skills = found; $('skills-open').hidden = !found.offered;
+  $('skills-open').textContent = 'Skills' + (found.waiting.length ? ' · ' + found.waiting.length + ' to look at' : '');
+  for (const one of found.waiting) { const card = state.cards.get(one.id); if (card) card.about(one); }
+}
+function drawSkills() {
+  const {kept, waiting} = state.skills;
+  $('skills-waiting').replaceChildren(...(waiting.length ? [make('h2', {textContent: 'Waiting for you'}), ...waiting.map(one => skillCard(one))] : []));
+  $('skills-kept').replaceChildren(make('h2', {textContent: 'Kept'}), ...(kept.length ? kept.map(keptCard) : [make('p', {class: 'hint', textContent: 'None yet.'})]));
+}
+function keptCard(one) {
+  const card = make('details', {class: 'skill done'}), when = make('input', {value: one.when, maxLength: 160, 'aria-label': 'When to use it'}), steps = make('textarea', {value: one.steps, 'aria-label': 'The steps'});
+  let sure = false;
+  const gone = make('button', {type: 'button', class: 'quiet', textContent: 'Delete', onclick: guarded(async () => {
+    if (!sure) { sure = true; gone.textContent = 'Delete for good?'; setTimeout(() => { sure = false; gone.textContent = 'Delete'; }, 4000); return; }
+    await post('chat/skills/' + encodeURIComponent(one.name) + '/remove'); await readSkills(); drawSkills();
+  })});
+  card.append(make('summary', {}, make('b', {textContent: one.name}), make('p', {textContent: one.when})), when, steps, make('div', {class: 'row'}, gone, make('span', {class: 'grow'}),
+    make('button', {type: 'button', textContent: 'Save', onclick: guarded(async () => { await post('chat/skills/save', {name: one.name, when: when.value.trim(), steps: steps.value.trim()}); await readSkills(); drawSkills(); toast('Saved.'); })})));
+  return card;
+}
+
 function shot(item) {
   const image = make('img', {alt: item.path}), box = make('div', {class: 'shot' + (item.by === 'operator' ? ' mine' : '')}, image,
     make('small', {textContent: item.by === 'operator' ? item.path : 'It looked at ' + item.path}));
@@ -238,6 +288,8 @@ function draw(item) {
       break;
     case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + plainModel(item.model)})); break;
     case 'picture': c.append(shot(item)); break;
+    case 'skill': { const card = skillCard({id: item.draft, name: item.name, when: item.when, steps: item.steps}); state.cards.set(item.draft, card); c.append(card); readSkills().catch(() => {}); break; }
+    case 'skill_decided': { const card = state.cards.get(item.draft); if (card) card.settle(item.kept); readSkills().catch(() => {}); break; }
     case 'reminded': c.append(make('div', {class: 'note', textContent: item.steps + ' steps in: reminded of what you asked, and to move on if stuck'})); break;
     case 'ended': if (item.partial) { const cut = markdown(item.partial); cut.classList.add('cut'); c.append(cut); }
       c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
@@ -331,7 +383,7 @@ async function listChats() {
 
 function clear() {
   clearTimeout(state.poll);
-  Object.assign(state, {last: -1, turn: 0, trouble: '', was: false, picked: false}); state.steps.clear(); showAsk(null);
+  Object.assign(state, {last: -1, turn: 0, trouble: '', was: false, picked: false}); state.steps.clear(); state.cards.clear(); showAsk(null);
   $('thread').replaceChildren(); $('cost').textContent = ''; $('stop').hidden = true; document.body.classList.remove('open');
 }
 function open(chat) { clear(); state.chat = chat.id; $('title').textContent = chat.title; pickModel(chat.model, false); refresh(true).then(() => { $('thread').scrollTop = $('thread').scrollHeight; }); listChats(); }
@@ -539,7 +591,7 @@ async function begin() {
   $('gate').hidden = true; $('app').hidden = false;
   $('tools').textContent = (state.setup.can || []).join(' · ');
   $('tools').title = state.setup.note || '';
-  await readApis(); await readGithub();
+  await readApis(); await readGithub(); await readSkills();
   const last = recall('model'), own = /^@([^/]+)\//.exec(last), known = !last || $('apis-open').hidden || state.apis.some(api => api.label === (own ? own[1] : 'openrouter'));
   pickModel(known && last ? last : state.setup.model, false);
   fresh();
@@ -565,6 +617,8 @@ $('apis-open').addEventListener('click', guarded(openApis));
 $('apis-close').addEventListener('click', () => { $('api-key').value = ''; $('apis').close(); });
 $('api-form').addEventListener('submit', addApi);
 $('github-open').addEventListener('click', guarded(openGithub));
+$('skills-open').addEventListener('click', guarded(async () => { await readSkills(); drawSkills(); if (!$('skills').open) $('skills').showModal(); }));
+$('skills-close').addEventListener('click', () => $('skills').close());
 $('github-close').addEventListener('click', () => { $('github-token').value = ''; $('github').close(); });
 $('github-form').addEventListener('submit', connectGithub);
 $('files-open').addEventListener('click', guarded(() => $('files').hidden ? showFiles() : ($('files').hidden = true)));

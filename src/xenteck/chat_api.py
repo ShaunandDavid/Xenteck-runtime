@@ -80,6 +80,20 @@ class AddApi(_Model):
     model: str | None = Field(default=None, max_length=128)
 
 
+class DecideSkill(_Model):
+    """The operator's word on a skill a model wrote; when and steps are his own wording, if he changed it."""
+    draft: str = Field(pattern=r"^[a-f0-9]{24}$")
+    keep: bool
+    when: str | None = Field(default=None, min_length=1, max_length=400)
+    steps: str | None = Field(default=None, min_length=1, max_length=8_000)
+
+
+class SaveSkill(_Model):
+    name: str = Field(min_length=1, max_length=48)
+    when: str = Field(min_length=1, max_length=400)
+    steps: str = Field(min_length=1, max_length=8_000)
+
+
 class Decide(_Model):
     operation: str = Field(pattern=r"^[a-f0-9]{64}$")
     decision: str = Field(pattern=r"^(allow|deny)$")
@@ -143,16 +157,25 @@ def _shown(content):
 
 def items(events):
     """The record of a conversation as the page's items, in order; each names the event it came from."""
-    out, open_calls = [], []
+    out, open_calls, aside, calls = [], [], False, {}
     for event in events:
         kind, payload, seq = event["kind"], event["payload"], event["seq"]
         base = {"seq": seq, "at": event["created"]}
-        if kind == conversation.INBOX:
+        if kind == conversation.MESSAGE:  # read by the model; one still on its way does not end the question
+            aside = False
+        if kind == conversation.SKILL_ASK:
+            aside = True  # what the model says to this question is no part of its answer to the operator
+        elif kind == conversation.INBOX:
             out.append(base | {"type": "you", "text": payload["text"]})
+        elif kind == conversation.SKILL_DECIDED:
+            out.append(base | {"type": "skill_decided", "draft": payload["draft"], "kept": payload["kept"]})
+        elif kind == "assistant" and aside:
+            continue
         elif kind == "assistant" and payload.get("content", "").strip():
             out.append(base | {"type": "model", "text": payload["content"]})
         elif kind == "tool_pending":
             open_calls.append(payload["operation"])
+            calls[payload["operation"]] = payload["arguments"]
             out.append(base | {"type": "step", "operation": payload["operation"], "tool": payload["name"],
                                "arguments": payload["arguments"]})
         elif kind == "tool_started":
@@ -168,6 +191,13 @@ def items(events):
                 if key in payload:
                     item[key] = payload[key]
             out.append(item)
+            if payload["name"] == "skill.save" and payload["status"] == "ok":
+                try:
+                    said, wrote = json.loads(payload["content"]), calls.get(operation, {})
+                    out.append(base | {"type": "skill", "draft": said["draft"], "name": said["name"],
+                                       "when": str(wrote.get("when", "")), "steps": str(wrote.get("steps", ""))})
+                except (KeyError, TypeError, ValueError):
+                    pass
         elif kind == "tool_denied":
             operation = open_calls.pop(0) if open_calls else None
             out.append(base | {"type": "refused", "operation": operation, "reason": payload.get("reason", "")})
@@ -313,12 +343,15 @@ class Chats:
                   "items": shown, "last": shown[-1]["seq"] if shown else after,
                   "usage": model_usage.totals(events), "problem": self.problems.get(key),
                   "waiting": len(conversation.undelivered(events))}
-        if working:
+        if working and conversation.aside(events) is not None:
+            result["busy"] = "Done. Checking whether it learned something worth keeping"
+        elif working:
             try:
                 result["busy"] = getattr(self.engine.providers.resolve(row["profile"]), "busy", None)
             except ValueError:
                 pass  # its API was just taken away; the turn itself says so
-        if writing is not None and writing.turn > row["turns"] and writing.text.strip():
+        if (writing is not None and writing.turn > row["turns"] and writing.text.strip()
+                and conversation.aside(events) is None):
             result["writing"] = writing.text
         if row["state"] == "WAITING_APPROVAL":
             call = conversation.open_calls(events)
@@ -619,6 +652,52 @@ def attach(app, chats, facts):
             raise HTTPException(409, "it changed just now; try again") from None
         await asyncio.gather(*(release(key) for release in chats.engine.releases), return_exceptions=True)
         return {"closed": True}
+
+    def own_skills():
+        if chats.engine.own_skills is None:
+            raise HTTPException(409, "this window keeps no skills")
+        return chats.engine.own_skills
+
+    @app.get("/chat/skills")
+    def skills():
+        written = chats.engine.own_skills
+        if written is None:
+            return {"offered": False, "kept": [], "waiting": []}
+        return {"offered": True, "kept": written.kept_ones(), "waiting": written.waiting()}
+
+    @app.post("/chat/skills/decide")
+    async def decide_skill(request: Request):
+        said, written = await _body(request, DecideSkill), own_skills()
+        try:
+            with admission():
+                one = written.decide(said.draft, said.keep, said.when, said.steps)
+        except KeyError:
+            raise HTTPException(404, "that skill was already kept or tossed") from None
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        try:
+            chats.ledger.note(one["chat"], conversation.SKILL_DECIDED, {
+                "draft": said.draft, "kept": said.keep, "name": one["name"], "changed": bool(said.when or said.steps)})
+        except (Conflict, KeyError, TypeError):
+            pass  # its conversation is closed; the word stands
+        return {"kept": said.keep, "name": one["name"]}
+
+    @app.post("/chat/skills/save")
+    async def save_skill(request: Request):
+        said, written = await _body(request, SaveSkill), own_skills()
+        try:
+            with admission():
+                return {"name": written.save(said.name, said.when, said.steps)}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @app.post("/chat/skills/{name}/remove")
+    def remove_skill(name: str):
+        try:
+            own_skills().remove(name)
+        except KeyError:
+            raise HTTPException(404, "there is no skill by that name") from None
+        return {"removed": name}
 
     @app.post("/chat/attach", status_code=201)
     async def attach_file(request: Request, name: str):

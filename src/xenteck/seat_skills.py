@@ -16,11 +16,13 @@ SCOPE = "seat:skills"
 
 
 class SeatSkills:
-    def __init__(self, workspace, global_root=None):
-        self.index = LocalSkills(str(workspace.root), global_root)
+    def __init__(self, workspace, global_root=None, *, only=None):
+        """only={"global"} (the chat window): the skills the operator kept, and not the workspace's own
+        skills/ folder, which any model can write to without his word."""
+        self.index, self.only = LocalSkills(str(workspace.root), global_root), only
 
     async def list(self):
-        return self.render(self.index.list())
+        return self.render(self.index.list(self.only))
 
     @staticmethod
     def render(found):
@@ -34,7 +36,11 @@ class SeatSkills:
     async def load(self, skill):
         if not isinstance(skill, str):
             raise ValueError("give a skill id from skill.list, such as global:NAME")
+        if self.only is not None and ":" not in skill:
+            skill = "global:" + skill
         scope, separator, name = skill.partition(":")
+        if self.only is not None and scope not in self.only:
+            raise ValueError("there is no skill by that name; skill.list shows them")
         if not separator or scope not in {"project", "global"} or not _name(name):
             raise ValueError("give a skill id from skill.list, such as global:NAME")
         metadata, body = self.index._observe(scope, name)
@@ -42,6 +48,12 @@ class SeatSkills:
                 "content_sha256": metadata["content_sha256"], "untrusted": True}
 
     def specs(self):
+        if self.only is not None:
+            return [
+                ToolSpec(LIST, "List the skills kept from earlier jobs, each with a line on when to use it.", {}, SCOPE,
+                         "allow", self.list),
+                ToolSpec(LOAD, "Read one kept skill by its name: how an earlier model did a job of this kind, and what did "
+                               "not work.", {"skill": 60}, SCOPE, "allow", self.load)]
         return [
             ToolSpec(LIST, "List the skills you can read: the project's skills/ folder and any the operator "
                            "installed. Each has an id and a one-line description.", {}, SCOPE, "allow", self.list),

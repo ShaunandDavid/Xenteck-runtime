@@ -16,11 +16,14 @@ the chat window". A conversation is an ordinary open-seat task that also carries
   a TURN_ENDED event that says why, and the conversation goes on. Only the operator ends it (cancel).
 - Every EVERY_STEPS answers in one turn the runtime adds a STEP_BACK reminder of what was asked, marked as
   the runtime's own, so a model lost in one part comes back to the job.
+- After a job that taught something, the runtime asks the model once whether to write it down as a skill
+  (SKILL_ASK). The answer is with the operator by then; what is said in this aside is not shown as one.
 - Nothing is verified or marked complete: a conversation is never recorded as checked work.
 
 Every other rule is the engine's own and holds per call: scopes, approvals, caps, the hold, the record.
 """
 from datetime import date, datetime, timezone
+import json
 import re
 
 SCOPE = "seat:chat"
@@ -31,6 +34,11 @@ TURN_ENDED = "turn_ended"   # a turn that ended without an answer, and why
 PICTURE = "picture"         # a picture the model is shown (pictures.py), after a complete exchange
 STEP_BACK = "step_back"     # the runtime's reminder in a long turn: what was asked, and to move on
 EVERY_STEPS = 15
+SKILL_ASK = "skill_ask"     # after a job that taught something: would a later model want it as a skill?
+SKILL_DECIDED = "skill_decided"  # the operator's word on a skill the model wrote (own_skills.py)
+LONG_JOB = 8                # calls that make a job worth asking about; three, when something went wrong first
+ASIDE_STEPS = 3             # model answers the question may take
+ASIDE_TOOLS = frozenset({"skill.save", "skill.load", "skill.list"})
 TITLE = "chat_title"
 MAX_MESSAGE = 32_768
 MAX_TITLE = 80
@@ -104,7 +112,7 @@ def step_back(events, prompt):
             steps += 1
         elif event["kind"] == STEP_BACK:
             told = steps
-    if steps - told < EVERY_STEPS:
+    if steps - told < EVERY_STEPS or aside(events) is not None:
         return None
     asked = job if len(job) <= MAX_JOB else job[:MAX_JOB] + " [...]"
     return (STEP_BACK, {"steps": steps, "text": (
@@ -114,6 +122,65 @@ def step_back(events, prompt):
             "You were reminded before. If a part is still not started, your very next step must start it, for example "
             "by writing its file; do not search or look any further first.]" if told else
             "If the work is moving, carry on.]"))})
+
+
+def _this_turn(events):
+    """The events since the operator's last message."""
+    start = max((index for index, event in enumerate(events) if event["kind"] == MESSAGE), default=-1)
+    return events[start + 1:]
+
+
+def _went_wrong(event):
+    if event["kind"] == "tool_denied":
+        return True
+    if event["kind"] != "tool_result":
+        return False
+    payload = event["payload"]
+    if payload.get("status") != "ok":
+        return True
+    try:
+        return json.loads(payload.get("content") or "null").get("exit_code", 0) != 0
+    except (ValueError, AttributeError):
+        return False
+
+
+def skill_ask(events, kept=()):
+    """The question due now that a job is answered, as a record, or None. A template: it is asked once per
+    message, after LONG_JOB calls, or after three when something failed and then something worked."""
+    turn = _this_turn(events)
+    if any(event["kind"] == SKILL_ASK or event["kind"] == "tool_result" and event["payload"].get("name") == "skill.save"
+           and event["payload"].get("status") == "ok" for event in turn):
+        return None
+    calls = sum(event["kind"] == "tool_pending" for event in turn)
+    wrong = next((index for index, event in enumerate(turn) if _went_wrong(event)), None)
+    learned = wrong is not None and any(event["kind"] == "tool_result" and not _went_wrong(event) for event in turn[wrong:])
+    if calls < (3 if learned else LONG_JOB):
+        return None
+    known = f" Already kept: {', '.join(kept)}; use the same name to improve one." if kept else ""
+    return (SKILL_ASK, {"calls": calls, "text": (
+        "[Runtime, not the operator: your answer is with the operator and this job is done. One last thing, for the "
+        "models that come after you. Did you learn something here that would save one of them time on a job like it: "
+        "what worked after something else did not, or steps worth repeating? If so, call skill_save once: a short name, "
+        "one line on when to use it, and the steps in a few plain lines, with what did not work. Write it for any job of "
+        "the kind, not this one, and only what you saw work." + known + " If there is nothing worth keeping, which is "
+        "often so, answer with the one word: nothing.]")})
+
+
+def aside(events):
+    """How many answers the model has given since it was asked for a skill; None when it was not asked, or a
+    new message came since. What it says in the aside is not part of its answer to the operator."""
+    turn = _this_turn(events)
+    asked = next((index for index, event in enumerate(turn) if event["kind"] == SKILL_ASK), None)
+    if asked is None:
+        return None
+    return sum(event["kind"] == "assistant" for event in turn[asked:])
+
+
+def aside_over(events):
+    turn = _this_turn(events)
+    return aside(events) is not None and (aside(events) >= ASIDE_STEPS or any(
+        event["kind"] == "tool_result" and event["payload"].get("name") == "skill.save"
+        and event["payload"].get("status") == "ok" for event in turn))
 
 
 def open_calls(events):

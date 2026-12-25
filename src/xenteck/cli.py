@@ -53,6 +53,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
                   seat_browser=None, shell_runtime=None, seat_room=None, hosted_profile=None, hosted_keys=None,
                   hosted=False, hosted_network=None, shell_gateway=None, tryout=False, shell_home=None, shell_tmp=None,
+                  own_skills=None,
                   hosted_seat=None, seat_github=None, github_network=None, github_account=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
@@ -279,7 +280,15 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.append(plan_spec())
         specs.append(find_spec(workspace))
         specs.extend(SeatMemory(ledger, workspace.identity()).specs())
-        skills = SeatSkills(workspace, seat_skills)
+        written = None
+        if own_skills is not None:
+            from .own_skills import OwnSkills
+            if seat_skills is not None or not tryout:
+                raise ValueError("skills the models write are the chat window's, in place of --seat-skills")
+            written = OwnSkills(own_skills)
+            specs.append(written.spec())
+        skills = (SeatSkills(workspace, seat_skills) if written is None else
+                  SeatSkills(workspace, str(written.kept), only=frozenset({"global"})))
         specs.extend(skills.specs())
     elif seat_skills is not None:
         raise ValueError("--seat-skills needs a workspace")
@@ -367,6 +376,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             engine.broker.specs[spec.name] = spec
         engine.releases.append(agents.release)  # background subagents stop when their parent's run ends
         engine.review = bool(seat_review)
+        if written is not None:
+            written.engine, engine.own_skills = engine, written
         if tryout and postgres_dsn is None:
             from .pictures import Pictures
             engine.pictures = Pictures(Path(db).absolute().parent / "pictures", workspace, browser, engine)

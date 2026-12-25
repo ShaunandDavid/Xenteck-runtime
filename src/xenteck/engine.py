@@ -97,6 +97,7 @@ class Engine:
         # Set by the runtime when the operator turns on second-opinion review (seat_review.py).
         self.review = False
         self.pictures = None  # pictures.Pictures: what a model may be shown (the chat window)
+        self.own_skills = None  # own_skills.OwnSkills: what models wrote down for each other (the chat window)
         self.sees = None      # async: whether the model of a task profile takes pictures
         self.mcp_scopes = ()
         # The room line of the open seat's brief (seat_brief.py), set by the runtime from its own
@@ -347,6 +348,9 @@ class Engine:
         recorded, and the task waits for the operator's next message."""
         events = self.ledger.events(row["id"])
         writing = self.writing.pop(row["id"], None)
+        if conversation.aside(events) is not None and not conversation.open_calls(events):
+            # The job was answered before; the question after it is not worth a word about trouble.
+            return self._change(row, target=conversation.WAITING, records=records)
         return self._change(row, target=conversation.WAITING,
                             records=[*records, *conversation.closing(events, reason, writing.text if writing else "")])
 
@@ -376,7 +380,9 @@ class Engine:
             line = None
         text = seat_brief.brief([tool["name"] for tool in self.broker.catalog(scopes)], self.room,
                                 line() if callable(line) else None)
-        return conversation.brief(began=row["created"]) + " " + text if conversation.is_chat(scopes) else text
+        if not conversation.is_chat(scopes):
+            return text
+        return conversation.brief(began=row["created"]) + " " + (self.own_skills.shelf() if self.own_skills else "") + text
 
     def context(self, row, events, budget, *, preview_chars=512, until=None):
         system = {"role": "system", "content": self._brief(row)}
@@ -787,6 +793,9 @@ class Engine:
                     # Sent while the seat was working: read at this step, in order.
                     self._change(row, records=arrived)
                     continue
+                if conversation.aside_over(events):
+                    self._change(row, target=conversation.WAITING)
+                    continue
                 reminder = conversation.step_back(events, row["prompt"])
                 if reminder is not None:
                     self._change(row, records=[reminder])
@@ -894,6 +903,10 @@ class Engine:
             binding = {"governance_generation": lease.generation} if lease is not None else {}
             if chat:
                 tidied = [self.broker.tidied(call, scopes) for call in calls]
+                if conversation.aside(events) is not None:
+                    # The job is done and answered: only the skill tools count now. The list the model is sent
+                    # stays the same, so what its provider has already read is not paid for twice.
+                    tidied = [(call, said) for call, said in tidied if call.name in conversation.ASIDE_TOOLS]
                 calls, notes = [call for call, _ in tidied], [{"note": "; ".join(said)} if said else {} for _, said in tidied]
             else:
                 notes = [{} for _ in calls]
@@ -902,7 +915,12 @@ class Engine:
                 self._change(row, turn=True, records=[*records, (seat_review.DUE, {})])
             elif not calls and chat:
                 # The answer ends the turn. A message that came in meanwhile starts the next one.
-                if not answer.strip():
+                ask = (conversation.skill_ask(events, [one["name"] for one in self.own_skills.kept_ones()])
+                       if self.own_skills is not None and answer.strip() else None)
+                if ask is not None:
+                    self._change(row, turn=True, records=[*records, ask])
+                    continue
+                if not answer.strip() and conversation.aside(events) is None:
                     records.append((conversation.TURN_ENDED, {"reason": "the model sent an empty answer"}))
                 self._change(row, target=conversation.WAITING, turn=True, records=records)
             elif (not calls and tools and row["turns"] == 0 and seat_brief.working_seat(scopes)

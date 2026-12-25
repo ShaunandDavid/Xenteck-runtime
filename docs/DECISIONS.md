@@ -2816,6 +2816,14 @@ Same direction as the open seat. Three changes, each with the default path uncha
   the runtime from a checked address, nothing else is reached. Whether a model
   takes pictures is what its maker's list says; a model that does not is told so
   in words, and nothing is sent to it that it would refuse.
+- **Skills the models write** (2026-12-25; his idea: the models should be able to create their own skills,
+  "because I'm not going to do it", and the "runtime can prompt it"). The prompt is a template, sent once per
+  message after a job of eight calls, or of three where one failed and a later one worked. He said the sign-off
+  "I don't even feel is necessary, but if you do, then we can do that as well": built as one press, because a
+  wrong skill misleads every later model and a web page's words could end up in one and stay. A draft is told to
+  nobody, and the workspace's own `skills/` folder is not read in the window, so nothing gets in without his press.
+  The model's tool list and everything before the question stay the same, so what its provider already read is
+  not paid for twice; any other tool it calls then is dropped. The shelf is now 21 with `skill.save`.
 - **In tryout mode** the workspace is the model's own: `.env`, `.git` and the
   like are no longer held back from its tools or made read-only in its terminal.
   A Git folder a model wrote can hold hooks, so do not run your own Git inside

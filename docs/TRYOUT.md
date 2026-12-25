@@ -52,6 +52,23 @@ this runtime does not carry back.
 A call filled in slightly wrong is put right and run, and the step says what was changed. A free model is
 never stopped on tokens; a paid one pauses at 3 million tokens a conversation with a **Keep going** button.
 
+## Skills the models write
+
+After a job that took eight or more steps, or where something failed and then worked, the runtime asks the
+model one question: did you learn something a later model would want? Its answer is already on your screen by
+then. If it did, it writes a short skill: a name, when to use it, the steps, what did not work.
+
+- **Keep** puts it to use: every model, in every later conversation, is told its name and its one line, and
+  reads the rest when it fits. **Toss** throws it away. **Change it** first if you want it said differently.
+  Until you say so, nobody uses it.
+- **Skills** in the side bar lists what waits for you and what you kept, to read, change or delete.
+- You can also just ask: "write that down as a skill". A model improves a kept one by using its name.
+- Read one before you keep it. It is advice to every later model, so a wrong one misleads them all, and a web
+  page the model read can have put words in it. The card names the sites that job read from.
+- A skill is text. It runs nothing and grants nothing. One that looks like it holds a key is refused.
+- The question costs one more answer from the model after such a job.
+- They are files on this machine, in `~/xenteck-tryout/skills/kept`, outside what a model's commands can write.
+
 ## What holds on the outside
 
 - The window answers on this machine only, and needs the code the starter made for that run.

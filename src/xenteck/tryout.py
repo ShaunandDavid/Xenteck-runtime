@@ -156,6 +156,7 @@ def prepare(config, home, *, search=SEARCH):
         can.append("web search")
     else:
         gaps.append(f"Web search: no search service answers at {search}")
+    options["own_skills"] = str(folder(home / "skills"))
     options["web_fetch"] = True
     can.append("reads pages")
     chrome = next((found for found in map(shutil.which, BROWSERS) if found), None)
