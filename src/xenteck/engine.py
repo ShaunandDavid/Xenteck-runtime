@@ -837,7 +837,10 @@ class Engine:
                 spent = ([model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "failed")]
                          if began is not None and type(exc) is not ProviderLimit and getattr(exc, "sent", True)
                          else [])
-                return self._fail(row, f"provider failed: {type(exc).__name__}{reason}", records=spent)
+                # A conversation shows this sentence to the operator as it is, without the runtime's own names.
+                plain = chat and isinstance(exc, (ProviderLimit, ProviderRefused))
+                return self._fail(row, reason[2:] if plain else f"provider failed: {type(exc).__name__}{reason}",
+                                  records=spent)
             spent = model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "answered")
             if ledger.get(task_id)["state"] == "CANCELLED":
                 return ledger.get(task_id)

@@ -3201,7 +3201,7 @@ at all; a hold closed the tunnel."
 
 ## The tryout version (2026-12-24, attended chat, Opus 5.6; plan v11 items 36 to 41 and 43)
 
-`tests/test_chat_window.py` (14), over real HTTP to the operator's own server with a stand-in HTTPS
+`tests/test_chat_window.py` (15), over real HTTP to the operator's own server with a stand-in HTTPS
 provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 
 | Check | Status |
@@ -3214,4 +3214,5 @@ provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 | The window in Chrome: a conversation, the model picker, steps, files, stop, a phone's width and dark mode, looked at by hand; markup a model wrote was shown as text | Looked at once (local); no browser test pins it yet |
 | On Grandpa's laptop (WSL 2, Ubuntu 24.04, Docker 29.1.3), with a stand-in model: curl, pip, a virtual environment, npm, git and gcc through the gateway, a package still there for the next command, search, a page read, a page opened in Chrome; no direct way out, this machine's ports closed, private addresses refused, no key in reach; no approval asked | Integration-tested (that machine, 8cf2c0d and again fd25348, 16 of 16 each) |
 | The starter after a cold start of WSL: ready in 12 seconds, firewall rule in place | Integration-tested (that machine) |
-| Any real provider or model; prompt caching at OpenRouter | Unverified until Grandpa's first call |
+| Grandpa's first real call (2026-12-24, late evening Eastern, OpenRouter, a free model): the key was accepted and the request reached the model's host, which was full (HTTP 429 five times in 5.5 seconds); the conversation stayed open and said so. The pauses now never go below the runtime's own, and the host's own reason is shown | Read from the record on his laptop |
+| An answer from any real model; prompt caching at OpenRouter | Unverified |

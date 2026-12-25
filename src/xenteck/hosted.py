@@ -122,16 +122,28 @@ def plain_name(name):
     return plain
 
 
-def _detail(raw, secret):
-    """The provider's own error sentence, made safe to show the operator, or None."""
+def _detail(raw, secret, model=None):
+    """The provider's own error sentence, made safe to show the operator, or None. A provider that passes
+    on another's refusal says only "Provider returned error" and puts the reason in metadata.raw."""
+    def sentence(raw):
+        try:
+            body = json.loads(raw) if type(raw) in {str, bytes} else raw
+        except (ValueError, RecursionError):
+            return raw if type(raw) is str else None
+        error = body.get("error", body) if type(body) is dict else body
+        if type(error) is not dict:
+            return error
+        more = error.get("metadata")
+        inner = sentence(more["raw"]) if type(more) is dict and type(more.get("raw")) is str else None
+        return inner if type(inner) is str and inner.strip() else error.get("message")
     try:
-        body = json.loads(raw)
-        error = body.get("error", body) if type(body) is dict else None
-        text = error.get("message") if type(error) is dict else error
-    except (ValueError, RecursionError, AttributeError):
+        text = sentence(raw)
+    except RecursionError:
         return None
     if type(text) is not str or secret in text:
         return None
+    if model:
+        text = text.replace(model, "this model")
     text = " ".join("".join(c if c.isprintable() else " " for c in text).split())
     return _TOKENISH.sub(lambda m: m.group() if m.group().isalpha() and len(m.group()) < 24 else "[...]", text)[:300] or None
 
@@ -343,15 +355,19 @@ class HostedProvider(OllamaProvider):
 
     async def _local_chat(self, body):
         """Send one request. A provider that is only busy is asked again, a few times, after the pause it
-        names; anything that may already have been billed is never sent twice."""
+        names or the runtime's own growing one, whichever is longer (Grandpa's first call, 2026-12-24: a
+        full free model named a short pause and five tries went by in six seconds); anything that may
+        already have been billed is never sent twice."""
         for pause in (*self.pauses, None):
             try:
                 return await self._send(body)
             except HostedBusy as exc:
                 if pause is None:
-                    exc.args = (f"{exc}, and stayed busy after {len(self.pauses) + 1} tries",)
+                    exc.args = (f"{exc}, and stayed busy after {len(self.pauses) + 1} tries" + (
+                        "; free models are often full, so pick another model or try again in a minute"
+                        if self.model.endswith(":free") else ""),)
                     raise
-                await asyncio.sleep(min(pause if exc.wait is None else exc.wait, MAX_PAUSE))
+                await asyncio.sleep(min(max(pause, exc.wait or 0), MAX_PAUSE))
 
     async def models(self):
         """The provider's own list of its models (GET .../models beside the endpoint, same host, same
@@ -444,7 +460,7 @@ class HostedProvider(OllamaProvider):
         """The refusal for an HTTP status other than 200, with the provider's sentence as its detail."""
         host, status = self.profile.host, response.status
         try:
-            detail = _detail(response.read(65_536), self._secret)
+            detail = _detail(response.read(65_536), self._secret, self.model)
         except (OSError, http.client.HTTPException, ValueError):
             detail = None
         busy = status in BUSY and not (detail and _SPENT.search(detail))
@@ -533,7 +549,7 @@ class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
             raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read") from None
         if error or stop == "error":
             exc = HostedFailed(f"the provider at {host} broke off while answering", usage=usage)
-            exc.detail = _detail(json.dumps({"error": error}), self._secret)
+            exc.detail = _detail(json.dumps({"error": error}), self._secret, self.model)
             raise exc
         if stop == "length" and calls:
             raise HostedFailed("the model hit its length limit in the middle of a step, so the step was not run; "
