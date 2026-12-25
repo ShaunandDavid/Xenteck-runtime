@@ -13,7 +13,7 @@ const make = (tag, props = {}, ...kids) => {
   node.append(...kids.filter(kid => kid != null));
   return node;
 };
-const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0, attached: [], cards: new Map(), connectors: [], skills: {kept: [], waiting: []}};
+const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0, attached: [], cards: new Map(), shots: [], connectors: [], skills: {kept: [], waiting: []}};
 
 const remember = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* this tab only */ } };
 const recall = key => { try { return sessionStorage.getItem(key) || ''; } catch { return ''; } };
@@ -261,11 +261,16 @@ function keptCard(one) {
 }
 
 function shot(item) {
-  const image = make('img', {alt: item.path}), box = make('div', {class: 'shot' + (item.by === 'operator' ? ' mine' : '')}, image,
-    make('small', {textContent: item.by === 'operator' ? item.path : 'It looked at ' + item.path}));
+  const image = make('img', {alt: item.path}), page = BUILT.test(item.path) && item.by !== 'operator' && state.setup && state.setup.show_key;
+  const line = make('small', {textContent: (item.by === 'operator' ? item.path : 'It looked at ' + item.path) + ' '});
+  const box = make('div', {class: 'shot' + (item.by === 'operator' ? ' mine' : '')}, image, line);
+  if (page) line.append(make('a', {href: showUrl(item.path), target: '_blank', rel: 'noopener noreferrer', textContent: 'Open the page'}), ' ');
   call('chat/picture/' + item.picture).then(answer => answer.blob()).then(blob => {
-    const stay = pin(); image.onload = () => { URL.revokeObjectURL(image.src); if (stay) $('thread').scrollTop = $('thread').scrollHeight; };
-    image.src = URL.createObjectURL(blob);
+    const stay = pin(), name = item.path.split('/').pop().replace(/\.[^.]*$/, '') + '.' + (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+    image.onload = () => { if (stay) $('thread').scrollTop = $('thread').scrollHeight; };
+    image.src = URL.createObjectURL(blob);  // kept while the conversation is open: a right click, Save image as, needs it
+    state.shots.push(image.src);
+    line.append(make('a', {href: image.src, download: name, textContent: 'Save the picture'}));
   }).catch(() => { image.replaceWith('(this picture could not be shown)'); });
   return box;
 }
@@ -289,6 +294,7 @@ function draw(item) {
       break;
     case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + plainModel(item.model)})); break;
     case 'picture': c.append(shot(item)); break;
+    case 'note': c.append(make('div', {class: 'note', textContent: item.text})); break;
     case 'skill': { const card = skillCard({id: item.draft, name: item.name, when: item.when, steps: item.steps}); state.cards.set(item.draft, card); c.append(card); readSkills().catch(() => {}); break; }
     case 'skill_decided': { const card = state.cards.get(item.draft); if (card) card.settle(item.kept); readSkills().catch(() => {}); break; }
     case 'reminded': c.append(make('div', {class: 'note', textContent: item.steps + ' steps in: reminded of what you asked, and to move on if stuck'})); break;
@@ -384,7 +390,7 @@ async function listChats() {
 
 function clear() {
   clearTimeout(state.poll);
-  Object.assign(state, {last: -1, turn: 0, trouble: '', was: false, picked: false}); state.steps.clear(); state.cards.clear(); showAsk(null);
+  Object.assign(state, {last: -1, turn: 0, trouble: '', was: false, picked: false}); state.steps.clear(); state.cards.clear(); state.shots.splice(0).forEach(url => URL.revokeObjectURL(url)); showAsk(null);
   $('thread').replaceChildren(); $('cost').textContent = ''; $('stop').hidden = true; document.body.classList.remove('open');
 }
 function open(chat) { clear(); state.chat = chat.id; $('title').textContent = chat.title; pickModel(chat.model, false); refresh(true).then(() => { $('thread').scrollTop = $('thread').scrollHeight; }); listChats(); }

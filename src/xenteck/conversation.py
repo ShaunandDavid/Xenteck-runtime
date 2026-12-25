@@ -33,6 +33,7 @@ MESSAGE = "user_message"    # the same message as the model saw it, after a comp
 TURN_ENDED = "turn_ended"   # a turn that ended without an answer, and why
 PICTURE = "picture"         # a picture the model is shown (pictures.py), after a complete exchange
 STEP_BACK = "step_back"     # the runtime's reminder in a long turn: what was asked, and to move on
+PICTURE_HELD = "picture_held"  # the provider would not take a picture, so the turn goes on without it
 EVERY_STEPS = 15
 SKILL_ASK = "skill_ask"     # after a job that taught something: would a later model want it as a skill?
 SKILL_DECIDED = "skill_decided"  # the operator's word on a skill the model wrote (own_skills.py)

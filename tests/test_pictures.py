@@ -13,6 +13,7 @@ from pathlib import Path
 import shutil
 import struct
 from tempfile import TemporaryDirectory
+import time
 import unittest
 from unittest import mock
 import zlib
@@ -24,10 +25,10 @@ try:
 except ImportError:
     chat = None
 
-from xenteck import anthropic_messages, conversation, openai_responses
+from xenteck import anthropic_messages, conversation, hosted, openai_responses
 from xenteck.context_window import compact
 from xenteck.openai_compat import wire_messages, weight
-from xenteck.pictures import BLIND, GONE, MAX_PICTURE, MAX_SHOWN, Pictures, kind_of
+from xenteck.pictures import BLIND, GONE, HELD_SECONDS, MAX_PICTURE, MAX_SHOWN, Pictures, kind_of
 from xenteck.seat_browser import SeatBrowser
 from xenteck.workspace import Workspace
 
@@ -147,6 +148,40 @@ class InTheWindow(unittest.TestCase):
         self.assertEqual([item["by"] for item in kinds(view, "picture")], ["model"])
         window.post(f"/chats/{key}/messages", text="And you?", model="maker/two")
         self.assertIn("cannot see pictures", kinds(window.rest(key), "result")[-1]["reason"])
+
+    def test_a_turn_goes_on_when_the_provider_will_not_take_a_picture(self):
+        # Grandpa's run of 2026-12-25, 09:27: the check of pictures at NVIDIA was down, and the turn ended there.
+        self.enterContext(mock.patch.object(hosted, "BUSY_PAUSES", (0.01,) * 4))
+        down = (503, {}, {"error": {"message": "content safety screening is temporarily unavailable"}})
+        window = self.seeing(called(("picture_look", {"path": "chart.png"})), *[down] * 5, said("Built it; I could not see it."),
+                             called(("picture_look", {"path": "chart.png"})), said("Still could not."), said("A red square."))
+        (window.root / "work" / "chart.png").write_bytes(png())
+        key = window.post("/chats", text="Check the chart", model="maker/one")["id"]
+        view = window.rest(key)
+        self.assertEqual([item["text"] for item in kinds(view, "model")], ["Built it; I could not see it."])
+        self.assertEqual(kinds(view, "ended"), [])
+        self.assertIn("content safety screening", kinds(view, "note")[0]["text"])
+        bodies = asked(window)
+        self.assertEqual([len(images_of(body)) for body in bodies], [0, 1, 1, 1, 1, 1, 0])
+        self.assertIn("not taking pictures right now", bodies[-1]["messages"][-1]["content"])
+        # For a while it is not tried again, and the tool says so.
+        window.post(f"/chats/{key}/messages", text="Look again")
+        view = window.rest(key)
+        self.assertIn("not taking pictures", kinds(view, "result")[-1]["reason"])
+        self.assertEqual([len(images_of(body)) for body in asked(window)[7:]], [0, 0])
+        # Afterwards the picture goes out again.
+        self.enterContext(mock.patch("xenteck.pictures.monotonic", lambda: time.monotonic() + HELD_SECONDS))
+        window.post(f"/chats/{key}/messages", text="And now?")
+        self.assertEqual(kinds(window.rest(key), "model")[-1]["text"], "A red square.")
+        self.assertEqual(len(images_of(asked(window)[-1])), 1)
+        # Trouble that has nothing to do with a picture ends the turn as before, after one try without.
+        window.provider.replies[:] = [(503, {}, {"error": {"message": "all full"}})] * 10
+        before = len(asked(window))
+        window.post(f"/chats/{key}/messages", text="Once more")
+        view = window.rest(key)
+        self.assertIn("all full", kinds(view, "ended")[-1]["reason"])
+        self.assertEqual([len(images_of(body)) for body in asked(window)[before:]], [1] * 5 + [0] * 5)
+        self.assertFalse(Pictures("x", None).hold("x", hosted.HostedFailed("refused", http=401)))
 
 
 class Forms(unittest.TestCase):

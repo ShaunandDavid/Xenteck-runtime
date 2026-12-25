@@ -218,6 +218,9 @@ def items(events):
         elif kind == conversation.TURN_ENDED:
             out.append(base | {"type": "ended", "reason": payload["reason"]}
                        | ({"partial": payload["partial"]} if payload.get("partial") else {}))
+        elif kind == conversation.PICTURE_HELD:
+            out.append(base | {"type": "note", "text": "This model's provider would not take the picture (it said: "
+                               f"{payload['reason']}). It goes on without pictures and tries them again in ten minutes."})
         elif kind == conversation.PICTURE:
             out.append(base | {"type": "picture", "path": payload["path"], "by": payload["by"], "picture": payload["sha256"]})
         elif kind == conversation.STEP_BACK:

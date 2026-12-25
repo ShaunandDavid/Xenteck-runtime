@@ -124,6 +124,9 @@ then. If it did, it writes a short skill: a name, when to use it, the steps, wha
   big one goes out as a smaller copy. Any model can open the files themselves with its terminal.
 - A model that takes pictures can also look at a picture it made, or at a web page it built, as a person would
   see it, script errors included. The last six pictures of a conversation go out with each step, and cost tokens.
+- Under each picture: **Save the picture**, and **Open the page** when it is a page a model built.
+- When a model's provider will not take a picture, the job goes on without it, the model is told, and pictures are
+  tried again after ten minutes. A line in the conversation says so.
 - A web page a model builds opens in its own tab: click its name in the answer, or **Open** in the files
   list. It is served under `localhost`, not the window's `127.0.0.1`. To a browser those are two sites, so
   the page cannot read the window's code or act in it. It can read the workspace's other files.

@@ -8,6 +8,10 @@ them, so a later change to the file changes nothing the model was shown.
 A picture reaches a model as part of a user message (context_window), in the provider's own form. Only the
 newest MAX_SHOWN go out with a request; an older one is named in words. A model that cannot take pictures is
 told so in words, and gets them if another model is put in the seat.
+
+A provider can refuse a request only because a picture is in it (Grandpa's run of 2026-12-25, 09:27: NVIDIA's
+own check of pictures was down, HTTP 503). A picture stays in the conversation, so every later request would
+fail the same way. The turn then goes on without pictures, the model is told, and they are tried again later.
 """
 import base64
 import hashlib
@@ -16,6 +20,7 @@ import os
 from pathlib import Path
 import re
 import stat
+from time import monotonic
 
 from .conversation import PICTURE
 from .policy import ToolSpec
@@ -28,6 +33,8 @@ _SHA = re.compile(r"[0-9a-f]{64}")
 _PAGES = (".html", ".htm")
 GONE = " (an earlier picture; look at it again if you need it)"
 BLIND = " (the model now in the seat cannot see pictures)"
+HELD = " (this model's provider is not taking pictures right now, so you did not see it: go by the words you have, and say so)"
+HELD_SECONDS = 600
 
 
 def kind_of(data):
@@ -46,6 +53,18 @@ def kind_of(data):
 class Pictures:
     def __init__(self, folder, workspace, browser=None, engine=None):
         self.folder, self.workspace, self.browser, self.engine = Path(folder), workspace, browser, engine
+        self._held = {}  # task profile: when its provider may be sent a picture again
+
+    def held(self, profile):
+        return self._held.get(profile, 0) > monotonic()
+
+    def hold(self, profile, exc):
+        """Whether this failed request, which had a picture in it, is worth sending again without one: the
+        provider answered and turned it away before doing any work, and not over the key, money or a limit."""
+        if getattr(exc, "http", None) not in {400, 404, 413, 415, 422, 503, 529}:
+            return False
+        self._held[profile] = monotonic() + HELD_SECONDS
+        return True
 
     def keep(self, data):
         """Store the bytes under their own hash and return {"sha256", "kind", "bytes"}."""
@@ -103,11 +122,18 @@ class Pictures:
         caller = CALLER.get()
         if caller is not None and not await self.seen_by(self.engine.ledger.get(caller[0])["profile"]):
             raise ValueError("the model in the seat cannot see pictures; tell the operator, who can pick one that does")
+        held = caller is not None and self.held(self.engine.ledger.get(caller[0])["profile"])
         if path.lower().endswith(_PAGES):
             if self.browser is None:
                 raise ValueError("there is no browser here to open that page with")
             shown = await self.browser.built(path, self.read)
+            if held:  # its words and its script errors are still worth having
+                shown.pop("picture")
+                return {"path": path} | shown | {"note": "The page was opened and this is what it says. No picture of it: this "
+                                                         "model's provider is not taking pictures right now."}
             return {"path": path} | shown | {"picture": self.keep(base64.b64decode(shown.pop("picture")))}
+        if held:
+            raise ValueError("this model's provider is not taking pictures right now; go on without, and tell the operator")
         return {"path": path, "picture": self.keep(self.read(path, 25_000_000))}
 
     async def seen_by(self, profile):
@@ -130,9 +156,9 @@ class Pictures:
             raise ValueError("not a kept picture")
         return {"sha256": kept["sha256"], "kind": kept["kind"]}
 
-    def shown(self, messages, sees):
+    def shown(self, messages, sees, held=False):
         """The messages with the newest pictures' bytes in place, and words where a picture is not sent."""
-        left, out = MAX_SHOWN if sees else 0, []
+        left, out = MAX_SHOWN if sees and not held else 0, []
         for message in reversed(messages):
             images = message.get("images")
             if images:
@@ -142,7 +168,7 @@ class Pictures:
                     left -= 1
                     message["images"] = [{"kind": images[0]["kind"], "data": base64.b64encode(data).decode("ascii")}]
                 else:
-                    message["content"] += GONE if sees else BLIND
+                    message["content"] += HELD if sees and held else GONE if sees else BLIND
             out.append(message)
         return out[::-1]
 

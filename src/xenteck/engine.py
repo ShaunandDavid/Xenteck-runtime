@@ -811,7 +811,7 @@ class Engine:
                 return self._change(row, target=hosted.CAPPED, records=[(hosted.CAP_EVENT, stop)])
             if await self._summarize(task_id, row, events, scopes, lease):
                 continue
-            began, usage = None, None
+            began, usage, pictured = None, None, False
             try:
                 provider = self.providers.resolve(row["profile"])
                 settings = self.providers.settings_for(row["profile"], prior_turns=row["turns"])
@@ -831,7 +831,9 @@ class Engine:
                             "ids": memory_ids, "turn": row["turns"] + 1,
                         })])
                 if self.pictures is not None and any(message.get("images") for message in messages):
-                    messages = self.pictures.shown(messages, await self.pictures.seen_by(row["profile"]))
+                    messages = self.pictures.shown(messages, await self.pictures.seen_by(row["profile"]),
+                                                   self.pictures.held(row["profile"]))
+                    pictured = any(message.get("images") for message in messages)
                 answer, calls, ended = "", [], False
                 # Several calls per turn are part of the operator-selected open
                 # seat; every other task keeps the original one-call contract.
@@ -887,6 +889,10 @@ class Engine:
                 spent = ([model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "failed")]
                          if began is not None and type(exc) is not ProviderLimit and getattr(exc, "sent", True)
                          else [])
+                if chat and pictured and self.pictures.hold(row["profile"], exc):
+                    row = self._change(row, records=[*spent, (conversation.PICTURE_HELD, {
+                        "reason": getattr(exc, "detail", None) or f"HTTP {exc.http}"})])
+                    continue
                 profile = None if chat else self._hosted_profile(row)
                 stop = None if profile is None else hosted.trouble(profile, exc)
                 if stop is not None:
