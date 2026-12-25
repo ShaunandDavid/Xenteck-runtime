@@ -2720,3 +2720,13 @@ Same direction as the open seat. Three changes, each with the default path uncha
   set up by the starter; Stop and Stop everything always work. (5) The seat image gained everyday tools and a C compiler.
 - **Not changed.** Every other way to start the runtime; the light room's
   default of no network; the gateway's rules; the hold; the solid room.
+
+## The solid MCP test waits to be seen (2026-12-25 UTC, run plan v11 item 35)
+
+- **Ruling built on.** Grandpa's yes to run plan v11 (decision
+  `runtime_plan_v11_yes_20261224`: "As far as what you said ... I'm probably
+  going to go 100% with what you said. Yes."). That entry says this fix was in
+  the two questions before the last one and was counted in, and that he was told.
+- **Built.** The room-side test program stays up until the test has seen it.
+- **Not changed.** What the test demands: the peer ran under the room's account
+  and no other. No runtime code.

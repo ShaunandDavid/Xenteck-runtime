@@ -2466,9 +2466,8 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   not a different test.
 - `test_solid_mcp.RealSolidMcp.test_solid_mcp_pass_line` has failed twice on
   commits that do not touch it (f74b7ec's live run, 76163f0's pull_request
-  run): its watch scans /proc and can miss a short-lived peer. Fixing it is
-  not a plan item; if it fails again, name it in the room and do not relax
-  "only the room's account".
+  run): its watch scans /proc and could miss a short-lived peer. Fixed as plan
+  v11 item 35 (see the end of this file); "only the room's account" stands.
 
 ## Light room gateway (built 2026-12-17, plan v8 item 18; landed as plan v11 item 34)
 
@@ -2485,3 +2484,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 ## The tryout version (2026-12-24)
 
 `xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model; no real provider has been called. Next, in order: fix whatever his first real call shows; a hosted task outside a conversation should stop resumable, not failed, when its provider does (rest of plan v11 item 37); real GitHub under its own account (item 42); a pinned browser test of the window; replies word by word.
+
+## The solid MCP test's watch (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 35)
+
+- A test that watches for a program must make the program wait for the watch,
+  not the other way round: `Watch` in `tests/test_solid_mcp.py` makes the file
+  `seen`, the peer waits for it. A `watched=True` peer without a running `Watch`
+  waits its full 20 s and then goes on.
+- `tools(watched=True)` gives the peer a 30 s time limit instead of 8 s, so the
+  wait fits inside it. The gate file lives in the bench's own folder: the room's
+  account can look for it and cannot make it.
+- `tests/test_solid_browser.py` has a watch of its own; its Chromium lives for
+  seconds and has not been missed, so it is unchanged.
