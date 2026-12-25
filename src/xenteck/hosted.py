@@ -66,8 +66,8 @@ import ssl
 import stat
 from urllib.parse import urlsplit
 
-from . import anthropic_messages, openai_responses
-from .models import ADMIT, BYTES_PER_TOKEN, ProviderLimit, ProviderRefused, reported_usage
+from . import anthropic_messages, hosted_stream, openai_responses
+from .models import ADMIT, BYTES_PER_TOKEN, LIVE, ProviderLimit, ProviderRefused, reported_usage
 from .ollama import MAX_RESPONSE, OllamaProvider, _LocalResponse, _wire_name, wire_options
 from .openai_compat import OpenAICompatProvider, _strict, parse
 
@@ -528,7 +528,11 @@ class HostedProvider(OllamaProvider):
                                            http=response.status, code=_code(_peek(response), self._secret))
                     if response.status != 200:
                         raise self._failure(response)
-                    raw = _body(response, MAX_RESPONSE if encoded is not None else MAX_CATALOG)
+                    show = LIVE.get() if encoded is not None else None
+                    if show is not None and response.headers.get_content_type() == "text/event-stream":
+                        raw = self._written(response, show)
+                    else:
+                        raw = _body(response, MAX_RESPONSE if encoded is not None else MAX_CATALOG)
             except ProviderRefused:
                 raise
             except ValueError:
@@ -542,6 +546,25 @@ class HostedProvider(OllamaProvider):
         finally:
             conn.close()
 
+
+    def _written(self, response, show):
+        """A reply read as it is written (hosted_stream.py), put back together as the whole reply."""
+        host = self.profile.host
+        if (response.headers.get_all("Content-Encoding") or ["identity"]) != ["identity"]:
+            raise ValueError("unsupported framing")
+        try:
+            raw = hosted_stream.read(self.PROTOCOL, response.readline, show, self._secret)
+        except hosted_stream.Broken:
+            raise HostedFailed(f"the provider at {host} broke off while answering", code="connection") from None
+        if raw is None:
+            raise HostedRefused(f"the reply from {host} contained the key; it was not recorded")
+        if len(raw) > MAX_RESPONSE:
+            raise ValueError("oversized reply")
+        return raw
+
+    def _live(self):
+        """The request fields that ask for the reply as it is written: only for a conversation."""
+        return {"stream": True} if LIVE.get() is not None and self.transport is None else {}
 
     def _failure(self, response):
         """The refusal for an HTTP status other than 200, with the provider's sentence as its detail."""
@@ -605,9 +628,12 @@ class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
         # OpenRouter's prompt caching guide, read 2026-12-24: Claude models reuse the part of a
         # conversation they already read (at a fraction of the price) only when asked with this field;
         # the other makers' models do it by themselves.
+        extras = self._live()
+        if extras:
+            extras["stream_options"] = {"include_usage": True}  # else no counts come, and the caps need them
         if self.profile.host == "openrouter.ai" and self.model.startswith("anthropic/"):
-            return {"cache_control": {"type": "ephemeral"}}
-        return {}
+            extras["cache_control"] = {"type": "ephemeral"}
+        return extras
 
     def wire_history(self, messages):
         # Some makers refuse a message with blank text: a turn that is only tool calls sends null, and an
@@ -678,7 +704,7 @@ class HostedResponsesProvider(HostedProvider):
         predict, cap = wire_options(settings)["num_predict"], self.context_tokens
         if cap is not None:
             predict = min(predict, cap // 4)
-        body = openai_responses.request(self.model, messages, tools, predict, self.wire_name, self.memory)
+        body = openai_responses.request(self.model, messages, tools, predict, self.wire_name, self.memory) | self._live()
         if cap is not None:
             need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + predict
             if need > cap:
@@ -717,7 +743,7 @@ class HostedAnthropicProvider(HostedProvider):
         cap = self.context_tokens
         if cap is not None:
             predict = min(predict, cap // 4)
-        body = anthropic_messages.request(self.model, messages, tools, predict, self.wire_name)
+        body = anthropic_messages.request(self.model, messages, tools, predict, self.wire_name) | self._live()
         if self.profile.host == "api.anthropic.com":
             body["cache_control"] = {"type": "ephemeral"}  # reuse what this conversation already read, far cheaper
         if cap is not None:
@@ -728,6 +754,12 @@ class HostedAnthropicProvider(HostedProvider):
             raw = await asyncio.to_thread(self.transport, body)
         else:
             raw = await self._local_chat(body)
+        broke = _error_inside(raw)
+        if broke is not None:
+            exc = HostedFailed(f"the provider at {self.profile.host} broke off while answering",
+                               code=_code(broke, self._secret))
+            exc.detail = _detail(broke, self._secret, self.model)
+            raise exc
         try:
             events = list(anthropic_messages.parse(raw, names))
         except ProviderRefused:
@@ -737,6 +769,15 @@ class HostedAnthropicProvider(HostedProvider):
                                code="unreadable") from None
         for event in events:
             yield event
+
+
+def _error_inside(raw):
+    """Anthropic's error reply when it came after a 200 (an error event in a stream), as JSON, or None."""
+    try:
+        body = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    return json.dumps(body) if type(body) is dict and body.get("type") == "error" else None
 
 
 def _peek(response):

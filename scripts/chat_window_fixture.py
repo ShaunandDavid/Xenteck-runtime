@@ -15,7 +15,8 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
 
-from test_chat_window import Window, called, said  # noqa: E402
+from test_chat_window import USAGE, Pieces, Window, called, said  # noqa: E402
+from test_hosted_stream import END, chunk, counted  # noqa: E402
 from test_seat_mcp import PEER, SCHEMA, input_contract  # noqa: E402
 from xenteck.hosted import plain_name  # noqa: E402
 
@@ -42,6 +43,10 @@ def model(body):
     if asked.startswith("Think for a long time"):
         closing.wait(60)
         return said("This answer came too late.")
+    if asked.startswith("Tell me a story"):
+        words = "Once there was a **window** that showed each word as it came, and nobody had to wait.".split(" ")
+        pieces = [item for word in words for item in (chunk(word + " "), 0.12)]
+        return Pieces(*pieces, *([60.0] if "endless" in asked else []), chunk(stop="stop"), counted(USAGE), END)
     if asked.startswith("Which model"):
         return said("I am " + body["model"] + ".")
     return said("You said: " + asked)

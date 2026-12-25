@@ -34,6 +34,8 @@ h1{font-size:1rem;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:elli
 .empty h2{color:var(--ink);font-size:1.6rem;margin:0 0 .4rem;font-weight:650}
 .you{margin:1.2rem 0 1.2rem auto;max-width:85%;width:fit-content;background:var(--you);border-radius:14px 14px 4px 14px;padding:.6rem .95rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .model{margin:1rem 0;overflow-wrap:anywhere}
+.writing>:last-child::after{content:"";display:inline-block;width:.5em;height:1em;margin-left:.15em;vertical-align:text-bottom;background:var(--accent);border-radius:2px}
+.cut{opacity:.75}
 .model>:first-child{margin-top:0}.model>:last-child{margin-bottom:0}
 .model h2,.model h3,.model h4{font-size:1.05rem;margin:1.2em 0 .4em}
 .model p,.model ul,.model ol{margin:.6em 0}.model ul,.model ol{padding-left:1.4rem}

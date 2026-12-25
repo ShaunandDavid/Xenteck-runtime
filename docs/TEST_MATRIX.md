@@ -3259,4 +3259,22 @@ opened a file it made."
 | Markup a model wrote was text, not HTML; the page asked for nothing outside its own server and logged no error; its code left the address bar | Integration-tested (same) |
 | After a reload the list and the old conversation were there; the downloaded file held the exact bytes | Integration-tested (same) |
 | A phone's width, touch and dark: the list, both asks and a file in reach, no sideways scroll | Integration-tested (same) |
-| Any browser but Chromium; the APIs screen; replies word by word (not built) | Unverified |
+| Any browser but Chromium; the APIs screen | Unverified |
+
+## Replies word by word (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39)
+
+`tests/test_hosted_stream.py` (11) over HTTPS against a stand-in that sends its answer in pieces, and one more test in
+`web/tests/chat-window.spec.js`. The CI test job pins: "Word by word: a reply was on the page before it was finished
+and was recorded once, whole, with its counts; a stop in the middle closed the provider's connection and kept what was
+seen; a reply that broke off was named and not asked for again; every other task still asked for its replies whole."
+
+| Check | Status |
+| --- | --- |
+| The text so far was in the window's own route while the provider still held the reply; a tool call that came in pieces ran only when the reply was whole; the answer was recorded once with its counts and cost | Integration-tested (local; hosted CI: not yet run when this was written, the room entry names the runs) |
+| Stop: the stand-in saw its connection close in under 5 seconds, what was seen stayed, the next message worked | Integration-tested (same) |
+| A lost connection, an error inside a piece, an end with no last piece, a piece that is not JSON: named, once each, never sent twice | Integration-tested (same) |
+| The key split over two pieces: refused, and not one letter of it shown or recorded | Integration-tested (same) |
+| The Anthropic and Responses protocols, each with its own events, an error in the middle, tool input in pieces | Integration-tested (same), and the reader alone as fixtures |
+| A task outside a conversation sends `"stream": false` as before | Integration-tested (same) |
+| In Chromium: the reply seen before it was finished, replaced once by the finished one; a stopped one still there after a reload | Integration-tested (same) |
+| Any real provider's stream, xAI's most of all (its page could not be opened); what a stopped reply really costs | Unverified |

@@ -201,13 +201,24 @@ function draw(item) {
       else c.append(make('div', {class: 'note', textContent: 'It asked for a step the runtime could not read, so nothing ran.'}));
       break;
     case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + plainModel(item.model)})); break;
-    case 'ended': c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
+    case 'ended': if (item.partial) { const cut = markdown(item.partial); cut.classList.add('cut'); c.append(cut); }
+      c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
       textContent: item.reason === 'stopped by you' ? 'You stopped it here.' : 'It stopped: ' + item.reason})); break;
     case 'capped': c.append(make('div', {class: 'note bad'}, item.cap === 'task'
       ? 'This conversation reached its limit of ' + Number(item.limit).toLocaleString() + ' tokens.' : 'A spending limit in the profile was reached.',
       item.cap === 'task' ? make('button', {type: 'button', textContent: 'Keep going', onclick: guarded(async event => { event.target.disabled = true; await post('chats/' + state.chat + '/more'); refresh(true); })}) : null)); break;
     default: break;
   }
+}
+
+// The reply as it is being written. It is drawn again on each look and gives way to the finished one.
+function showWriting(text) {
+  const c = column(), old = c.querySelector('.writing');
+  if (!text) { if (old) old.remove(); return; }
+  if (old && old.source === text) return;
+  const node = markdown(text);
+  node.classList.add('writing'); node.source = text; node.setAttribute('aria-live', 'off');
+  if (old) old.replaceWith(node); else c.append(node);
 }
 
 const money = cost => cost == null ? '' : '$' + (cost < 0.01 && cost > 0 ? cost.toFixed(4) : cost.toFixed(2));
@@ -248,7 +259,8 @@ async function refresh(now) {
     const view = await get('chats/' + key + '?after=' + state.last);
     if (key === state.chat) {
       const stay = pin();
-      if (view.items.length) { const w = column().querySelector('.working'); if (w) w.remove(); view.items.forEach(draw); state.last = view.last; }
+      if (view.items.length) { column().querySelectorAll('.working, .writing').forEach(node => node.remove()); view.items.forEach(draw); state.last = view.last; }
+      showWriting(view.writing);
       if (!view.working) state.turn = 0; else if (!state.turn) state.turn = Date.now();
       if (state.last < 0) state.last = 0;
       showWorking(view); showAsk(view.ask || null);
@@ -258,7 +270,7 @@ async function refresh(now) {
       if (trouble && trouble !== state.trouble) toast('It stopped: ' + trouble);
       state.trouble = trouble;
       if (stay) $('thread').scrollTop = $('thread').scrollHeight;
-      next = view.working ? 600 : 2500;
+      next = view.writing ? 200 : view.working ? 500 : 2500;
       if (state.was && !view.working) { listChats(); if (!$('files').hidden) showFiles(); }
       state.was = view.working;
     }
