@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1.7
-# The open seat's shell image: Python, Node, Bash and PowerShell in one container.
+# The open seat's shell image: Python, Node, Bash and PowerShell in one container, with the everyday
+# command-line tools and a C compiler (some Python and Node packages build one part of themselves).
 #
 # Build it on a trusted host that has network access. The seat never builds or pulls images,
 # and shell.run starts this image with no network at all.
@@ -21,6 +22,7 @@ ADD --checksum=sha256:e261cabc91c78a9afe8d1e5f24731ab0d38204735ab2ec94b0af551026
 
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends bash ca-certificates git less libicu72 libssl3 libstdc++6 \
+      curl file g++ gcc jq make patch procps ripgrep sqlite3 tree unzip xz-utils zip \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /opt/powershell \
  && tar -xzf /tmp/powershell.tar.gz -C /opt/powershell \

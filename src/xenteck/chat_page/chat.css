@@ -37,7 +37,7 @@ h1{font-size:1rem;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:elli
 .model>:first-child{margin-top:0}.model>:last-child{margin-bottom:0}
 .model h2,.model h3,.model h4{font-size:1.05rem;margin:1.2em 0 .4em}
 .model p,.model ul,.model ol{margin:.6em 0}.model ul,.model ol{padding-left:1.4rem}
-.model a{color:var(--accent)}
+a{color:var(--accent)}
 .model table{border-collapse:collapse;display:block;overflow:auto;margin:.8em 0}
 .model th,.model td{border:1px solid var(--line);padding:.3rem .6rem;text-align:left}
 code,pre,.mono{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:.88em}

@@ -59,6 +59,7 @@ _MOUNTABLE = re.compile(r"[A-Za-z0-9_./@+-]+")
 _ENV_WALK_ENTRIES = 500_000
 _ENV_MASKS = 256
 NETWORK = "--network=none"
+HOME = "/home/seat"  # inside the container, when the operator gives the terminal a home that lasts
 _PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 
@@ -103,7 +104,7 @@ def _canonical(name):
 
 class ShellTool:
     def __init__(self, workspace, image, *, docker, socket="/var/run/docker.sock", seconds=DEFAULT_SECONDS,
-                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None, runtime=None, gateway=None):
+                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None, runtime=None, gateway=None, home=None):
         if not _IMAGE.fullmatch(image or ""):
             raise ValueError("configure a preloaded, pinned shell image (name@sha256:... or an image id sha256:...)")
         if not docker or not Path(docker).is_absolute() or not Path(socket).is_absolute():
@@ -133,16 +134,28 @@ class ShellTool:
             if not isinstance(gateway, LightGateway):
                 raise ValueError("configure the light room's gateway with LightGateway")
         self.gateway = gateway
-        self.packages = None
-        if packages is not None:
-            packages = Path(packages).absolute()
-            if packages.resolve() != packages or packages.is_relative_to(workspace.root.resolve()):
-                raise ValueError("the package folder must be a real folder outside the workspace")
-            meta = packages.stat()
-            if (not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.geteuid() or meta.st_mode & 0o022
-                    or not _ROOT.fullmatch(str(packages))):
-                raise ValueError("the package folder must be the operator's own and not writable by others")
-            self.packages = packages
+        self.packages = None if packages is None else self._own_folder(packages, "package folder")
+        # Tryout mode: a home folder that lasts, so what a command installs is there for the next one.
+        # None (the default) keeps the home in the container's own /tmp, gone after each command.
+        self.home = None if home is None else self._own_folder(home, "terminal's home folder")
+
+    def _own_folder(self, path, what):
+        path = Path(path).absolute()
+        if path.resolve() != path or path.is_relative_to(self.workspace.root.resolve()):
+            raise ValueError(f"the {what} must be a real folder outside the workspace")
+        meta = path.stat()
+        if (not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.geteuid() or meta.st_mode & 0o022
+                or not _ROOT.fullmatch(str(path))):
+            raise ValueError(f"the {what} must be the operator's own and not writable by others")
+        return path
+
+    def _home(self):
+        if self.home is None:
+            return ["--env=HOME=/tmp", "--env=PATH=" + _PATH]
+        return ["--env=HOME=" + HOME, f"--env=PATH={HOME}/.local/bin:{_PATH}", "--env=NPM_CONFIG_PREFIX=" + HOME + "/.local",
+                # pip sees the read-only image and installs into this home by itself; PIP_USER would break venvs.
+                "--env=PIP_DISABLE_PIP_VERSION_CHECK=1",
+                "--mount", f"type=bind,src={self.home},dst={HOME},bind-propagation=rprivate"]
 
     @property
     def scope(self):
@@ -165,6 +178,10 @@ class ShellTool:
                 ", every request recorded" if hosts else
                 "the only network is the operator's gateway, which lists no host, so nothing goes out")
 
+    def _home_words(self):
+        return "" if self.home is None else (", but /workspace and your home folder last, so what you install with pip "
+                                             "or npm install -g stays installed")
+
     @property
     def brief_room(self):
         """The working brief's room line when the gateway is on (seat_brief.room_line); without it the
@@ -176,7 +193,7 @@ class ShellTool:
     def spec(self):
         return ToolSpec(NAME, "Run one Bash command in a disposable Linux container. The workspace is the working "
                               "directory /workspace and changes to it persist; .git is read-only; "
-                              f"{self._network_words()}; each call is a fresh container. timeout is optional, in "
+                              f"{self._network_words()}; each call is a fresh container{self._home_words()}. timeout is optional, in "
                               f"seconds, up to {self.seconds} (the default). Returns exit_code, timed_out, "
                               "truncated and the combined output.",
                         {"command": MAX_COMMAND, "timeout": self.seconds}, self.scope, "ask", self.run,
@@ -266,8 +283,8 @@ class ShellTool:
                 *(["--runtime=" + self.runtime] if self.runtime else []),
                 "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", "--memory=4g",
                 "--memory-swap=4g", "--cpus=2", f"--user={self.uid}:{self.gid}", "--read-only",
-                "--tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777", "--env=HOME=/tmp", "--env=TMPDIR=/tmp",
-                "--env=PATH=" + _PATH, "--env=LANG=C.UTF-8",
+                "--tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777", "--env=TMPDIR=/tmp",
+                "--env=LANG=C.UTF-8", *self._home(),
                 # Python's bytecode cache goes to this container's own /tmp, never the workspace:
                 # a same-size edit inside the same second would otherwise run the old cached code.
                 "--env=PYTHONPYCACHEPREFIX=/tmp/pycache",

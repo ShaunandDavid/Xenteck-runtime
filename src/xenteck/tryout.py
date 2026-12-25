@@ -142,6 +142,8 @@ async def _searches(origin):
 def prepare(config, home, *, model=None, search=SEARCH):
     """Everything the chat window can use on this machine: (seat options, what it can do, what is missing)."""
     options, missing = terminal(config)
+    if "shell_image" in options:
+        options["shell_home"] = str(folder(home / "home"))
     can, gaps = ["files"], []
     if "shell_image" in options:
         can.insert(0, "terminal with internet" if "shell_gateway" in options else "terminal")
@@ -163,7 +165,7 @@ def prepare(config, home, *, model=None, search=SEARCH):
     return options | {
         "hosted": True, "hosted_profile": str(profile_file(config, model)),
         "hosted_keys": str(Path(hosted.DEFAULT_KEYS).expanduser()), "seat_budget": "open", "wall_seconds": 14_400,
-        "model_seconds": MODEL_SECONDS, "tryout": True, "checkpoint_dir": str(folder(home / "checkpoints")),
+        "model_seconds": MODEL_SECONDS, "tryout": True,
     }, can, gaps
 
 
