@@ -181,6 +181,8 @@ class ChatWindow(unittest.TestCase):
         view = window.rest(key)
         self.assertEqual(kinds(view, "model")[-1]["text"], "It says first.")
         self.assertEqual([item["text"] for item in kinds(view, "you")], ["Make one.txt that says first", "What does it say?"])
+        # A poll while the first answer is still coming asks from 0: the first message is not sent again.
+        self.assertEqual(kinds(window.http.get(f"/chats/{key}", params={"after": 0}).json(), "you")[0]["text"], "What does it say?")
         self.assertAlmostEqual(view["usage"]["cost"], 0.05)
         last = window.provider.requests[-1][2]["messages"]
         self.assertEqual([m["role"] for m in last],
