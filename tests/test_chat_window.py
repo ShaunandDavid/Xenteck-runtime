@@ -388,7 +388,7 @@ class FreeInside(unittest.TestCase):
         async def nothing(**_):
             return None
         specs = [ToolSpec("t." + scope.replace(":", "_").replace("-", "_"), "d", {}, scope, "ask", nothing)
-                 for scope in [*sorted(tryout.FREE), "mcp:peer", "forge:publish"]]
+                 for scope in [*sorted(tryout.FREE), "mcp:peer", "forge:publish", "github:gate"]]
         scopes = {OPEN_SEAT, *(spec.scope for spec in specs)}
 
         def outcomes(broker, scopes):

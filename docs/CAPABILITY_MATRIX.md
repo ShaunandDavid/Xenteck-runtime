@@ -949,3 +949,9 @@ request (Integration-tested with real Chromium against a stand-in origin:
 the page's script ran; loopback, WebSocket, worker and popup traffic reached
 nothing). Missing: clicking, typing and multi-page sessions; a run against
 the public internet and a real SearXNG.
+
+**The seat's own GitHub (2026-12-25).** `--seat-github FILE` gives an open seat
+one separate GitHub account: clone, push its own branch, open a pull request,
+read issues and GitHub Actions results; merge, make public and create always
+ask (Integration-tested against a stand-in on loopback with a made-up token;
+the real GitHub is Unverified). Missing: the solid room.
