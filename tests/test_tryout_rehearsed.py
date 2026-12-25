@@ -416,7 +416,9 @@ class Rehearsed(Case):
         self.assertIn("GitHub: an account is saved.", command.said)
         [listed] = window.http.get("/chats").json()
         self.assertEqual((listed["id"], listed["state"]), (key, conversation.WAITING))
-        self.maker.replies = [lambda body: chat.said(f"Yes, all {len([m for m in body['messages'] if m['role'] == 'user'])}."),
+        # What the runtime itself asked in between (its question after a long job) is not one of his messages.
+        self.maker.replies = [lambda body: chat.said("Yes, all %d." % len([m for m in body["messages"] if m["role"] == "user"
+                                                                           and not m["content"].startswith("[Runtime")])),
                               chat.called(("shell_run", {"command": "sleep 600"}))]
         window.post(f"/chats/{key}/messages", text="Do you still have what I said?")
         self.assertEqual(chat.kinds(window.rest(key), "model")[-1]["text"], "Yes, all 4.")
