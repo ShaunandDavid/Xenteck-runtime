@@ -1,6 +1,6 @@
 """The chat window's own routes (run plan v11 item 39): conversations on the operator's loopback server.
 
-The page in chat_page/ is plain HTML, CSS and JavaScript served by the runtime itself, so there is
+The page (chat_page.html, .js, .css) is plain HTML, CSS and JavaScript served by the runtime itself, so there is
 nothing to build. Every data route needs the operator's token, like the rest of api.py. A conversation
 is a task (conversation.py); its turns run in this process, several at a time, and the page reads the
 task's own record, so what the operator sees is what is recorded.
@@ -21,9 +21,9 @@ from . import conversation, hosted, model_usage
 from .governance import GovernanceHeld
 from .ledger import MAX_TURNS, TERMINAL, Conflict
 
-PAGE = Path(__file__).with_name("chat_page")
-ASSETS = {"": ("index.html", "text/html; charset=utf-8"), "chat.js": ("chat.js", "text/javascript; charset=utf-8"),
-          "chat.css": ("chat.css", "text/css; charset=utf-8")}
+PAGE = Path(__file__).parent
+ASSETS = {"": ("chat_page.html", "text/html; charset=utf-8"), "chat.js": ("chat_page.js", "text/javascript; charset=utf-8"),
+          "chat.css": ("chat_page.css", "text/css; charset=utf-8")}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob: data:; "
        "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 MAX_REQUEST = 160_000

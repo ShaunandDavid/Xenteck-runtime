@@ -2716,7 +2716,7 @@ Same direction as the open seat. Three changes, each with the default path uncha
   mode: a workspace with installed packages passes their size limit and every
   new conversation would fail. (2) The terminal gets a home folder that lasts,
   outside the workspace. (3) A model's web page is downloaded, never opened in
-  the window. (4) The signed hold is not enrolled in this mode; Stop and Stop
-  everything are. (5) The seat image gained everyday tools and a C compiler.
+  the window. (4) The signed hold is used when the operator enrolled one and is not
+  set up by the starter; Stop and Stop everything always work. (5) The seat image gained everyday tools and a C compiler.
 - **Not changed.** Every other way to start the runtime; the light room's
   default of no network; the gateway's rules; the hold; the solid room.

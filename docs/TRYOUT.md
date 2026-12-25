@@ -44,8 +44,9 @@ Anything outside that list still stops and asks you in the window.
 
 - A model with open internet can send out anything it can read: your messages and its workspace. Put
   nothing private there that you would not send to that model's maker.
-- The signed stop cord (docs/GOVERNANCE_HOLD.md) is not enrolled in this mode. **Stop** ends one
-  turn, **Stop everything** ends all of them, closing the black window ends the program.
+- The signed stop cord (docs/GOVERNANCE_HOLD.md) is not enrolled unless you set
+  `XENTECK_GOVERNANCE_CONFIG`. Without it, **Stop** ends one turn, **Stop everything** ends all of them,
+  and closing the black window ends the program.
 - All conversations share one workspace and one home folder.
 - Replies come whole, not word by word. Pictures cannot be sent to a model yet.
 - A web page a model builds is downloaded, not opened inside the window: opened there it could act as

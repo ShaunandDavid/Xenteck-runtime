@@ -320,7 +320,7 @@ person to review each lease; it no longer needs one signature per lease.
 A command-line entry is a module with a `__main__` guard (run as
 `python -m xenteck.<module>`) or a module whose `main` the `xenteck` command
 hands its arguments to before any hold handling (`xenteck <subcommand>`).
-There are 67. Twelve mention the hold in their own source; the other 55 never
+There are 68. Thirteen mention the hold in their own source; the other 55 never
 do, and every one of those 55 is named below.
 `tests/test_standalone_entries.py` fails when a new entry that never mentions
 the hold is not named here, or when this section names a module that is no
@@ -407,15 +407,15 @@ Several of these entries, among them `workflow_cli`, `workflow_intake`,
 engine still refuses a ledger that was enrolled with one before. That refusal
 is a sticky enrollment, not a hold check.
 
-**Mention the hold in their own source (12).** `api`, `bash_job`, `cli`,
+**Mention the hold in their own source (13).** `api`, `bash_job`, `cli`,
 `connectors`, `governance_control`, `mcp_local`, `mcp_reference`,
-`powershell_job`, `project_tests`, `pty_rehearsal`, `seat_mcp`, `tui`. A
+`powershell_job`, `project_tests`, `pty_rehearsal`, `seat_mcp`, `tryout`, `tui`. A
 mention is not a check: each is read path by path in the next section.
 
 ## Entry points that mention the hold, read path by path
 
-The twelve entries whose own source mentions the hold, read on 2026-12-16 at
-d3f331e: each entry's `main` and the helpers it calls. For every path the list
+The entries whose own source mentions the hold, twelve read on 2026-12-16 at
+d3f331e and `tryout` on 2026-12-24: each entry's `main` and the helpers it calls. For every path the list
 says whether, under enrollment, it takes a lease or passes the hold's
 admission **before** it starts a process or opens a connection. Without
 enrollment none of them checks anything; that is the legacy mode described
@@ -532,6 +532,13 @@ Per entry:
   only). Starts the operator's peer process. Checked under the variable: one
   connector lease, refused before the process exists. The seat's own MCP
   calls run inside the engine's tool leases.
+- `tryout` (`xenteck tryout`; the launcher variable only, no option).
+  Checked: every turn of a conversation goes through the engine, which takes
+  worker, model and tool leases; sending a message, approving and going on
+  pass admission. No check: at start, `docker image inspect` and `docker
+  network inspect` (reads), one search on the operator's own loopback search
+  service, and opening the browser; the loopback listener, reads and stops,
+  as for `api`. With no enrollment nothing is checked.
 - `tui` (`python -m xenteck.tui`; `--governance-config` or the launcher
   variable). Checked: start and queue (task creation and scheduling under
   admission), run (the engine's leases) and approval decisions (admission).

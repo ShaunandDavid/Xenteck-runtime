@@ -39,6 +39,10 @@ def _require(value, phase):
         raise ValueError(phase)
 
 
+# The package's files that are not Python: the coding cases and the chat window (chat_api.py).
+DATA = ["coding_cases.json", "chat_page.html", "chat_page.js", "chat_page.css"]
+
+
 def _source_file(path, maximum):
     initial = path.lstat()
     _require(stat.S_ISREG(initial.st_mode) and initial.st_nlink == 1 and initial.st_size <= maximum,
@@ -65,16 +69,16 @@ def _source(checkout):
                  "requires": ["setuptools==84.2.1", "wheel==0.48.0"], "build-backend": "setuptools.build_meta"
              }, "fixed package and build backend")
     _require(config.get("tool") == {"setuptools": {
-        "packages": {"find": {"where": ["src"]}}, "package-data": {"xenteck": ["coding_cases.json"]}
+        "packages": {"find": {"where": ["src"]}}, "package-data": {"xenteck": DATA}
     }}, "fixed package selection")
     files = {}
     for i, entry in enumerate(package.iterdir(), 1):
         _require(i <= 256, "package entry limit")
         if entry.name == "__pycache__":
             continue
-        _require(_MODULE.fullmatch(entry.name) or entry.name == "coding_cases.json", "unexpected package entry")
+        _require(_MODULE.fullmatch(entry.name) or entry.name in DATA, "unexpected package entry")
         files["xenteck/" + entry.name] = _source_file(entry, 512 * 1024)
-    _require({"xenteck/__init__.py", "xenteck/cli.py", "xenteck/coding_cases.json"} <= files.keys()
+    _require({"xenteck/__init__.py", "xenteck/cli.py", *("xenteck/" + name for name in DATA)} <= files.keys()
              and sum(map(len, files.values())) <= 4 * 1024 * 1024, "package content limit")
     return project, meta, files
 

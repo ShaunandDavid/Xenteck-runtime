@@ -197,10 +197,16 @@ def main(argv=None):
     cli.add_argument("--no-open", action="store_true", help="Print the address instead of opening it")
     args = cli.parse_args(argv)
     config, home = folder(CONFIG), folder(HOME)
+    work = folder(home / "work")
+    from .governance import GovernanceHeld
+    from .governed_surface import recover_on_start, selected_gate
     try:
+        # An operator who enrolled the signed stop cord (XENTECK_GOVERNANCE_CONFIG, docs/GOVERNANCE_HOLD.md)
+        # has it here too; without it this mode has the window's Stop and Stop everything.
+        gate = selected_gate(None, outside=work)
         seat, can, gaps = prepare(config, home, model=args.model, search=args.search)
         profile = hosted.load_profile(seat["hosted_profile"])
-    except ValueError as exc:
+    except (GovernanceHeld, OSError, ValueError) as exc:
         print(f"It cannot start: {exc}", file=sys.stderr)
         return 2
     print("Ready: " + ", ".join(can) + ".")
@@ -223,8 +229,8 @@ def main(argv=None):
     import uvicorn
     from .api import create_app
     token = secrets.token_urlsafe(48)
-    work = folder(home / "work")
-    app = create_app(str(folder(home / "state") / "record.sqlite"), str(work), token, seat=seat,
+    recover_on_start(gate)
+    app = create_app(str(folder(home / "state") / "record.sqlite"), str(work), token, seat=seat, governance=gate,
                      chat={"can": can, "note": "\n".join(gaps), "provider": profile.label})
     url = f"http://127.0.0.1:{args.port}/window/#{token}"
     print(f"\nChat window: {url}\nIts files: {work}\nLeave this open while you use it. Ctrl+C stops everything.\n", flush=True)
