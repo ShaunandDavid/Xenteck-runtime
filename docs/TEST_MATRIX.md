@@ -3211,7 +3211,7 @@ provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 | 429 and 503 asked again; 500 not sent twice; 404, 402 and a spent quota said plainly, with a key echoed by the provider kept out of the page; the conversation stayed usable after each | Integration-tested (local) |
 | The page has a strict content policy; every data route needs the token; another Host is refused; `.env`, a link out of the workspace and a path outside it cannot be downloaded | Integration-tested (local) |
 | Tryout mode frees its four scopes for an open seat only; `mcp:peer` and `forge:publish` still ask; off, all ask | Fixture-tested |
-| The window in Chrome: a conversation, the model picker, steps, files, stop, a phone's width and dark mode, looked at by hand; markup a model wrote was shown as text | Looked at once (local); no browser test pins it yet |
+| The window in Chrome: a conversation, the model picker, steps, files, stop, a phone's width and dark mode, looked at by hand; markup a model wrote was shown as text | Integration-tested (Chromium, `web/tests/chat-window.spec.js`; the section "The chat window in a browser" below) |
 | On Grandpa's laptop (WSL 2, Ubuntu 24.04, Docker 29.1.3), with a stand-in model: curl, pip, a virtual environment, npm, git and gcc through the gateway, a package still there for the next command, search, a page read, a page opened in Chrome; no direct way out, this machine's ports closed, private addresses refused, no key in reach; no approval asked | Integration-tested (that machine, 8cf2c0d and again fd25348, 16 of 16 each) |
 | The starter after a cold start of WSL: ready in 12 seconds, firewall rule in place | Integration-tested (that machine) |
 | Grandpa's first real call (2026-12-24, late evening Eastern, OpenRouter, a free model): the key was accepted and the request reached the model's host, which was full (HTTP 429 five times in 5.5 seconds); the conversation stayed open and said so. The pauses now never go below the runtime's own, and the host's own reason is shown | Read from the record on his laptop |
@@ -3242,3 +3242,20 @@ sent twice."
 | The provider's text and the key appear nowhere in the record; a code that is a sentence, too long or a piece of the key is dropped | Fixture-tested, and in every case above |
 | The console shows the reason, the code, the cost and that a resume may be billed again | Integration-tested (Chromium, the API's answer fixed by the test) |
 | Any real provider's error replies | Unverified |
+
+## The chat window in a browser (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39's pass line)
+
+`web/tests/chat-window.spec.js` (2) drives the real page in Chromium against the operator's own server
+(`scripts/chat_window_fixture.py`: a stand-in HTTPS provider with a made-up key and one real MCP peer that asks every
+time). The CI console job pins the pass line: "Chat window: in a real browser a person started a conversation, watched
+steps appear, allowed one ask, refused another, switched models, stopped a turn, reopened an old conversation and
+opened a file it made."
+
+| Check | Status |
+| --- | --- |
+| The pass line's walk, in one sitting; each step on the page before the answer; the first message shown once while the model thought for two seconds (the page showed it five times before the fix) | Integration-tested (local; hosted CI: not yet run when this was written, the room entry names the runs) |
+| Nothing ran before the yes; the refused call never ran, by the peer's own log | Integration-tested (same) |
+| Markup a model wrote was text, not HTML; the page asked for nothing outside its own server and logged no error; its code left the address bar | Integration-tested (same) |
+| After a reload the list and the old conversation were there; the downloaded file held the exact bytes | Integration-tested (same) |
+| A phone's width, touch and dark: the list, both asks and a file in reach, no sideways scroll | Integration-tested (same) |
+| Any browser but Chromium; the APIs screen; replies word by word (not built) | Unverified |

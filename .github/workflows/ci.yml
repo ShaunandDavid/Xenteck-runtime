@@ -1614,6 +1614,15 @@ jobs:
           grep -Eq '^Ran 4 tests' "$scratch/caps.log"
           grep -Fqx 'OK' "$scratch/caps.log"
           echo 'Hosted caps: a task stopped at its token cap in a named state and went on only after the operator raised it; the daily cap stopped a second task; a hosted task with no cap was refused; the record, console and API showed provider label, model and usage.'
+      - name: Verify the chat window in a real browser
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          (cd web && npx playwright test tests/chat-window.spec.js --reporter=list --output "$scratch/results") 2>&1 \
+            | tee "$scratch/window.log"
+          grep -Fqx 'Chat window: in a real browser a person started a conversation, watched steps appear, allowed one ask, refused another, switched models, stopped a turn, reopened an old conversation and opened a file it made.' "$scratch/window.log"
+          grep -Fqx 'Chat window on a phone: the list, an ask and a file it made stayed in reach' "$scratch/window.log"
       - working-directory: web
         run: node --test scripts/inspect-preview.test.mjs
       - name: Verify one trusted preview button with real Chromium
