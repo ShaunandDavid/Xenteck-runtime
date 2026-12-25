@@ -2954,9 +2954,9 @@ browser's), the room helper's `files` operation serving `skill.list` and
 `LocalSkills.list(scopes)`, `SeatSkills.render`, and `build_runtime` (with
 `--seat-room`, the peers and the skill tools are served from the room and kept).
 `tests/room_mcp_peer.py` is a standard-library MCP peer for the room (a room's
-`python3` has no MCP SDK). `tests/test_solid_mcp.py`, 10 tests; the CI test
+`python3` has no MCP SDK). `tests/test_solid_mcp.py`, 11 tests; the CI test
 job's room step runs the file against the runner's test room and pins both pass
-lines, "Ran 10 tests" and OK; the two room cases are skipped in the full suite.
+lines, "Ran 11 tests" and OK; the three room cases are skipped in the full suite.
 The solid scoreboard's row 11.
 
 | Check | Status |
@@ -2971,6 +2971,7 @@ The solid scoreboard's row 11.
 | Scratch mutations, each reverted, each failing the file: the room helper's `changeable` always false; the room's failures turned into `SeatMcpError`; a session without the room's confirmed stop; the helper not killing the peer's processes at the end; the MCP tools not kept in the solid room; the project's skills read from the bench's checkout | Fixture-tested and Integration-tested |
 | The room helper's `peer` operation on this account through `/bin/sh`: the peer's input and output relayed; when the bench closes its side, and when its time runs out (end frame `timed_out`), the peer and a child that left its session are gone and no job folder is left; a peer whose command, an argument path, a `--config=` path or its working folder this account could change, or whose command is a link this account could change, is refused with the room's sentence and never runs; a missing command and a working folder that is not a folder are refused | Fixture-tested |
 | Solid scoreboard row 11: PASS only when the MCP peer answered as the room's account; the light board's row 11 text is unchanged; the solid board is 15 of 16 | Integration-tested (one machine) through the scoreboard |
+| The pass line's watch cannot miss a peer that answers at once (plan v11 item 35): the watch makes a file after its first whole reading of /proc that found the peer, under whatever account, and the peer waits for that file (20 s at most) before it works. A watch that reads only every 2 seconds saw it; with the wait taken out, the same slow watch missed it 4 times of 4. "Only the room's account" is judged as before | Integration-tested (one machine; the pass line 50 runs in a row with 8 busy processes on 2 cores, none missed; hosted CI: not yet run when this was written; the room entry names the runs) |
 | Two real machines; a peer on the room reaching the network through the task's gateway | Unverified / Missing |
 
 ## Room lifecycle (2026-12-17, Opus 5.5 hourly run, 04:06Z; plan v7 item 12, A10)
@@ -3194,6 +3195,6 @@ at all; a hold closed the tunnel."
 | Settings file private and outside the workspace; network name not none, host or bridge; only an internal bridge network with one IPv4 address; this machine's reachable TCP listeners read from /proc/net/tcp and tcp6 | Fixture-tested |
 | No setting: the container's command line keeps `--network=none` and no env file; shell and job descriptions and argv identical to aaefe26's (checked once by script against the old module); the light board still 16 of 16 | Fixture-tested, and the light scoreboard locally (as an ordinary user) |
 | With the gateway: the container joins the named network and reads the proxy URL from an env file; scope `shell:gateway`, not workspace-internal; the brief names the hosts; `deps.install` stays off the network; the CLI refuses the option without `--shell-image`, with `--seat-room`, or with the file inside the workspace | Fixture-tested |
-| Real Docker, internal network, firewall rule: listed host through the gateway and in the ledger; unlisted, IP literal and private address refused (403) and recorded; a direct connection and a DNS lookup from the container fail; a hold closed the tunnel a background job held open, every key the task's runs were given stopped working (one per run), no container left; with no setting the container saw only `lo` | Integration-tested (hosted CI sandbox job: not yet run when this was written; the room entry names the runs) |
+| Real Docker, internal network, firewall rule: listed host through the gateway and in the ledger; unlisted, IP literal and private address refused (403) and recorded; a direct connection and a DNS lookup from the container fail; a hold closed the tunnel a background job held open, every key the task's runs were given stopped working (one per run), no container left; with no setting the container saw only `lo` | Integration-tested (hosted CI sandbox job: push 51709035736 and pull_request 51709154277 on a12b6ba, both all five jobs green) |
 | A fresh internal network without the firewall rule and a service listening on every address: the probe names its port and the shell refuses | Integration-tested (same, hosted CI sandbox job) |
 | Docker Desktop, rootless Docker, a real laptop | Unverified |

@@ -3948,9 +3948,22 @@ no Docker inside the distro so Docker cases skip):
 - Status: held back by Grandpa's word of 2026-12-17; approved to land by his
   word of 2026-12-24 (decision `runtime_plan_v11_yes_20261224`). Off by default.
 - Fixture-tested locally; the real-Docker pass line is judged by hosted CI's
-  sandbox job (not yet run when this was written; the room entry names the runs).
+  sandbox job (push 51709035736 and pull_request 51709154277 on a12b6ba, both
+  all five jobs green).
 - What: `--shell-gateway FILE` puts the light room's containers on an internal
   Docker network whose only reachable service is the existing allow-list
   gateway; proxy URL through an env file; scope `shell:gateway` (asks); a probe
   refuses a network that reaches any other TCP port of this machine. No setting:
   `--network=none` as before.
+
+## The test that went red by chance (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 35)
+
+- Status: Integration-tested against a local test room (the pass line 50 runs in
+  a row with 8 busy processes on 2 cores, none missed; hosted CI: not yet run
+  when this was written; the room entry names the runs).
+- What: `test_solid_mcp`'s watch reads /proc again and again and could miss a
+  peer that lived only an instant. The peer (`tests/room_mcp_peer.py`) takes an
+  optional last argument, a file the watch makes after its first whole reading
+  that found the peer, and does nothing until that file exists (20 s at most).
+- Tests only: nothing under `src/` changed. The accounts the watch may see are
+  judged exactly as before. CI pins "Ran 11 tests" for the file.
