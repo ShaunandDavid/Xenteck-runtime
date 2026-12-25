@@ -2578,3 +2578,15 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   `web.fetch` and the browser are not pointed anywhere: the script must not use them.
 - `scripts/tryout_rehearsal.py` is the other half: the real internet, on the machine
   itself, by hand. It pushes nothing.
+
+## The check proves a tool call (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11 item 36)
+
+- The check's lines are pinned word for word in `tests/test_hosted_check.py`, and its
+  tool, prompt and code word sit beside `hosted.check` (`CHECK_*`).
+- A stand-in must read the code word from the request that carries it (`given`): it is
+  new on every run.
+- `tests/test_hosted_check.py` types a made-up key into `xenteck hosted key` at a real
+  pseudo-terminal; use `type_the_key` as the pattern for any other hidden prompt.
+- Apps connected in the chat window can in theory clash (`app.a_b.c` and `app.a.b_c`):
+  that is refused before each request, not at the start. Never seen; a fix belongs in
+  how `connected_apps.py` labels an app.

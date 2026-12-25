@@ -18,8 +18,8 @@ will. The first real call to each is yours, by your own hand, with `xenteck host
 
 1. Make the key file yourself (next section). Never paste a key into a chat with any Opie.
 2. Write a profile for the provider (see "The profile" and the samples at the end).
-3. Run `xenteck hosted check PROFILE.json`. It sends one small request and prints whether the model
-   answered and the usage the provider reported. It never prints the key.
+3. Run `xenteck hosted check PROFILE.json`. It sends two small requests and prints whether the model
+   answered, whether it can use a tool, and the usage the provider reported. It never prints the key.
 4. Run a task with `--hosted-profile PROFILE.json --hosted`.
 
 ## What leaves the lab
@@ -188,18 +188,46 @@ shows the hosted seat, its caps, the usage and cost, and a TOKEN CAP REACHED or 
 xenteck hosted check ~/.config/xenteck/openai-main.json [--hosted-keys FILE] [--seconds 60]
 ```
 
-It reads the profile and the key file, sends ONE small request (a fixed sentence, no tools, nothing
-from any workspace, at most 1,024 output tokens) to the profile's host under the same rules as a
-hosted seat, and prints:
+It reads the profile and the key file and sends TWO small requests to the profile's host under the
+same rules as a hosted seat. The first asks the model to call one harmless tool of the check's own,
+`check_lookup`; the second gives back what that tool said, a code word made up for this run. Nothing
+from any workspace is sent, and each reply may be at most 4,096 tokens, which leaves room for a model
+that thinks before it writes. It prints:
 
-- `The model answered: ...` with the first words of the answer, and
-- `Usage the provider reported: N prompt tokens, M output tokens`, or that it reported none (a
-  hosted task on that provider would then stop at once, since its caps need the counts).
+- `The model answered: ...` with the first words of the answer,
+- one line about the tool, and
+- `Usage the provider reported: N prompt tokens, M output tokens`, both requests together, or that it
+  reported none (a hosted task on that provider would then stop at once, since its caps need the
+  counts).
+
+The line about the tool is one of these:
+
+- `A tool call works: ...`: the model called the tool and its answer holds the code word.
+- `No tool call: ...`: it answered in words instead, called something else, or the provider refused a
+  request with a tool in it. A model like that can talk but cannot do a job in the seat.
+- `Half a tool call: ...`: it called the tool, and then did not use what the tool gave back.
+
+One run is one try: a model that can use tools may still miss once, so the check says when to run it
+again. A provider that refuses the first request outright (HTTP 400, 404 or 422) is asked for a plain
+answer instead of the second request, to tell a model without tools from one that is not there.
 
 With a key the provider refuses it says `The provider refused the key named NAME ... (HTTP 401)`
 and prints neither the key nor the provider's error text. A profile or key file the runtime cannot
-use stops it before anything is sent. Exit status: 0 answered, 1 the call failed, 2 not started.
-The check's few tokens are billed by the provider and are not counted against any cap here.
+use stops it before anything is sent. Exit status: 0 the model answered and used the tool, 1 it did
+not or a request failed, 2 not started. A request that may already have been billed is never sent
+again. The check's few tokens are billed by the provider and are not counted against any cap here.
+
+**Tool names.** A hosted model sees each tool under a plain name of at most 64 characters: `shell.run`
+arrives as `shell_run`. Two tools that would arrive under one name are refused when the runtime starts,
+naming both, and again before any request.
+
+Read on 2026-12-25 for the check: OpenRouter's "Tool calling"
+(openrouter.ai/docs/guides/features/tool-calling), which wants `tools` in every request, the one with
+the tool's answer included; Anthropic's "Define tools" and "Handling stop reasons"
+(platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools and
+platform.claude.com/docs/en/api/handling-stop-reasons, the second not to its end), which advises
+against any text of ours after a tool's answer. Neither page says what a provider answers for a model
+without tools.
 
 ## Where the bench calls, and what is refused
 
@@ -276,6 +304,30 @@ gives `POST https://api.openai.com/v1/chat/completions` with `Authorization: Bea
 of `max_completion_tokens` and says it does not work with OpenAI's reasoning (o-series) models. This
 runtime sends `max_tokens`. If your check is refused with HTTP 400 on such a model, that is the
 likely cause; tell an Opie and it can be changed with your word.
+
+### OpenRouter (protocol `openai`, every maker's models on one key)
+
+Read on 2026-12-25, as copies about seven weeks old: OpenRouter's "API Reference" overview
+(openrouter.ai/docs/api_reference/overview) and part of "Create a chat completion"
+(openrouter.ai/docs/api/api-reference/chat/send-chat-completion-request). They give `POST
+https://openrouter.ai/api/v1/chat/completions` with `Authorization: Bearer`, and token counts and
+`cost` in the reply. The second page calls `max_tokens` deprecated in favor of
+`max_completion_tokens`; this runtime sends `max_tokens`.
+
+```json
+{"label": "openrouter",
+ "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+ "protocol": "openai",
+ "model": "MAKER/MODEL-NAME",
+ "key_name": "openrouter",
+ "caps": {"tokens_per_task": 200000, "tokens_per_day": 1000000}}
+```
+
+A model's name starts with its maker's. The page says a field a model does not support is ignored, so a
+model without tools may simply answer in words, which is what the check looks for. In the chat window
+another model of the same provider is one pick away; for a task by command, give it a profile of its own
+with the same `key_name`. **Unverified** with `hosted check`; in Grandpa's chat window a free model there
+has answered (docs/TEST_MATRIX.md, "The tryout version").
 
 ### Anthropic (protocol `anthropic`, plan v9 item 21)
 

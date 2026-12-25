@@ -3167,7 +3167,8 @@ and 20."
 
 ## Hosted check and the guide (2026-12-17, Opus 5.5 hourly run, 17:06Z; plan v9 item 22)
 
-`tests/test_hosted_check.py` (4 tests). The CI test job pins its pass line:
+`tests/test_hosted_check.py` (4 tests then; the section "The check proves a tool call" at the end has
+what it does now). The CI test job pins its pass line:
 "Hosted check: against a stand-in it reported the answer and the usage and
 printed no key; with a wrong key it said so plainly."
 
@@ -3338,3 +3339,20 @@ searched, built a program, ran it and pushed it." The test job pins the other on
 | Scratch mutations, each reverted, each failing the file: either fix taken out; the terminal asking again; listening on every address; the merge freed | Fixture-tested |
 | `infra/tryout/setup.sh` (Docker, Chrome, the firewall service, SearXNG) and the desktop icon in hosted CI | Not run there; the attended chat ran them on Grandpa's laptop |
 | Real SearXNG results, a real maker, the real GitHub in this rehearsal | Not used, on purpose |
+
+## The check proves a tool call (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11 item 36)
+
+`tests/test_hosted_check.py` (10). The CI test job pins item 22's pass line and this one: "Any model, one
+key: two different models named in one profile each finished the same tool job; the key was saved unseen
+and appeared nowhere; the check proved a tool call and said so plainly when a model could not make one;
+every tool arrived under its plain name."
+
+| Check | Status |
+| --- | --- |
+| The check's tool called, its made-up code word given back and found in the answer; the tool offered under its plain name in both requests, nothing said after its answer, both requests' tokens added up; the OpenAI-compatible, Anthropic and Responses forms | Integration-tested (stand-in over HTTPS, made-up key; local, hosted CI: not yet run when this was written, the room entry names the runs) |
+| Said plainly, with exit 1: a model that answers in words; a provider that refuses a request with a tool; another tool called; the argument left out; the tool's answer not used; the tool called again instead | Integration-tested (same) |
+| A 500 on either request, a model that is not there, and no answer in time are named; nothing that may have been billed is sent twice; control characters in a model's answer never reach the terminal | Integration-tested (same); no answer in time ended in a Python error before |
+| `xenteck hosted key` typed at a real terminal of its own: the key never on the screen, in any process's arguments or readable environment, or in any file but the key file (mode 600) | Integration-tested (same) |
+| Two models of one provider, one key, the same tool job through the engine; every tool of the seat under its plain name | Integration-tested (same) |
+| Two MCP tools that would share a plain name: refused at the start with both names; two tools handed to the adapter: refused with no connection made | Fixture-tested |
+| The check against any real provider | Unverified (Grandpa's own hand, H8) |

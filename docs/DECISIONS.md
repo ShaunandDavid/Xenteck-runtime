@@ -2955,3 +2955,31 @@ Same direction as the open seat. Three changes, each with the default path uncha
   window, unlike Ctrl+C, ended the starter on the spot and left a model's programs
   running in their containers. It now stops the same way as Ctrl+C.
 - **Not changed.** Every default, what tryout mode frees and what it asks for.
+
+## The check proves a tool call (2026-12-25 UTC, run plan v11 item 36)
+
+- **Ruling built on.** Grandpa's yes of 2026-12-24, 9:22 PM Eastern: "I want it
+  to be fully 100% functional, just the way you said" (decision
+  `runtime_plan_v11_yes_20261224`). Item 36 says "`hosted check` also proves one
+  harmless tool call"; the item landed without that half, and the check still
+  asked for one sentence with no tool in the request.
+- **Why it matters.** A model that answers but cannot call a tool passes a check
+  without tools and then cannot do a job. The plan said so on 2026-12-24.
+- **Built.** Two small requests: call the check's own tool, then use the code
+  word it gives back. The word is made up for each run, so an answer cannot hold
+  it by luck or from an older run. What went wrong is said in one line. Replies
+  may be 4,096 tokens (they were 1,024, which a model that thinks first can use
+  up). A provider that does not answer in time is said so; it ended the command
+  with a Python error before.
+- **Two tools under one plain name** are refused when the runtime starts, with
+  both names. Before, the first model call of a task found it.
+- **Choices of mine, for Grandpa to strike.** (1) Exit status 1 when the model
+  answers but does not use the tool: the check is about doing a job. (2) After an
+  outright refusal (400, 404, 422) the second request is a plain one without the
+  tool, so a missing model and a model without tools read differently; it is
+  still two requests. (3) The clash check at the start covers the tools the
+  runtime starts with, not apps connected in the chat window: refusing to open
+  his window over two app names would be worse. A clash there is still refused
+  before anything is sent.
+- **Not changed.** Who runs it (his hand only), the key's rules, where it may
+  call, and what a local seat sees.

@@ -4048,3 +4048,17 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   and `github.push` takes it.
 - CI: the sandbox job pins the pass line ("Ran 2 tests", none skipped), the test
   job "Ran 2 tests" with the Docker one skipped.
+
+## The check proves a tool call (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11 item 36)
+
+- Status: Integration-tested against stand-ins (local; hosted CI: not yet run when
+  this was written; the room entry names the runs). Every real provider with
+  `hosted check`: Unverified until Grandpa's own hand.
+- Why now: item 36 landed on 2026-12-25 without this half and without its pass line;
+  read against the plan at 11:06Z.
+- What changed: `hosted.check` (two requests, a tool of its own, a code word per run,
+  4,096 tokens a reply, a timeout said in words); `hosted.one_name_each`, asked by
+  `cli.build_runtime` at the start and by `names_of` before each request; an
+  OpenRouter sample in `docs/HOSTED_SEATS.md`.
+- CI: the test job pins `tests/test_hosted_check.py` (`Ran 10 tests`) and both pass
+  lines.
