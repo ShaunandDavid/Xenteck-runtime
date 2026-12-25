@@ -110,6 +110,8 @@ class Engine:
         # The reply a conversation's model is writing right now, by task id (conversation.Writing). For the
         # operator's window only; the record gets the reply when it is whole and checked.
         self.writing = {}
+        # The seat's GitHub account when the chat window may connect one (seat_github.Account.join).
+        self.github = None
         bind_ledger(ledger, governance)
 
     def stop_turn(self, task_id):

@@ -8,14 +8,15 @@ runtime_plan_v11_yes_20261224 and runtime_tryout_no_restriction_word_20261224).
     xenteck tryout check      # say what is ready and what is missing; starts nothing
 
 What the mode changes, and only here: an open seat uses the scopes in FREE without asking (the networked
-terminal, web search, page reading, the headless browser). What it does not change: the server listens
+terminal, web search, page reading, the headless browser, and everyday work in the seat's own GitHub account;
+merging, making public and creating a repository there still ask). What it does not change: the server listens
 on this machine only; look-ups and the terminal reach public addresses only, never this machine or its
 network; the key stays in its private file and never reaches the seat; every step is in the record; and
 anything outside FREE and the workspace still asks.
 
 The key file, the APIs' profiles and the gateway's settings live in one private folder (CONFIG), the
-workspace and the record in another (HOME). APIs are added, changed and taken away in the window
-(connections.py).
+workspace and the record in another (HOME). APIs and the seat's own GitHub account are added, changed and
+taken away in the window (connections.py, seat_github.Account).
 """
 import argparse
 import asyncio
@@ -28,10 +29,10 @@ import socket
 import subprocess
 import sys
 
-from . import hosted
+from . import hosted, seat_github
 from .connections import CAPS, FIRST, PRESETS, Connections
 
-FREE = frozenset({"shell:gateway", "web:search", "web:fetch", "web:browse"})
+FREE = frozenset({"shell:gateway", "web:search", "web:fetch", "web:browse", seat_github.SCOPE})
 CONFIG = Path("~/.config/xenteck")
 HOME = Path("~/xenteck-tryout")
 PORT = 8765
@@ -149,10 +150,14 @@ def prepare(config, home, *, search=SEARCH):
         can.append("browser")
     else:
         gaps.append("Browser: Chrome or Chromium is not installed here")
+    keys = Path(hosted.DEFAULT_KEYS).expanduser()
+    if shutil.which("git"):
+        options["github_account"] = seat_github.Account(config, keys, write=private_write, inside=(home / "work",))
+    else:
+        gaps.append("GitHub: Git is not installed here")
     return options | {
         "hosted": True, "hosted_seat": Connections(
-            config, Path(hosted.DEFAULT_KEYS).expanduser(), write=private_write, inside=(home / "work",),
-            timeout=MODEL_SECONDS),
+            config, keys, write=private_write, inside=(home / "work",), timeout=MODEL_SECONDS),
         "seat_budget": "open", "wall_seconds": 14_400,
         "model_seconds": MODEL_SECONDS, "tryout": True,
     }, can, gaps
@@ -201,6 +206,9 @@ def main(argv=None):
         print("Missing. " + gap + ".")
     connected = [entry["name"] for entry in seat["hosted_seat"].listing()]
     print("APIs: " + (", ".join(connected) + "." if connected else "none yet. The window asks for your first one."))
+    account = seat.get("github_account")
+    if account is not None and account.path.exists():
+        print("GitHub: an account is saved.")
     if args.action == "check":
         return 0 if connected and not gaps else 1
     if not _free_port(args.port):
