@@ -730,13 +730,22 @@ def task_cap(events):
     return None
 
 
+def _free(mark):
+    """True for a seat mark that names one of OpenRouter's free models: its calls cost nothing."""
+    return mark.get("host") == "openrouter.ai" and str(mark.get("model")).endswith(":free")
+
+
 def task_usage(events):
     """(tokens the provider reported for this task's calls, whether its last answered call reported
-    none since the operator's last raise)."""
-    used, unreported = 0, False
+    none since the operator's last raise). Calls to a free model spend nothing and are left out."""
+    used, unreported, seat_mark = 0, False, {}
     for event in events:
         payload = event["payload"] if type(event["payload"]) is dict else {}
-        if event["kind"] == RAISE_EVENT:
+        if event["kind"] == SEAT_EVENT:
+            seat_mark = payload
+        elif _free(seat_mark):
+            continue
+        elif event["kind"] == RAISE_EVENT:
             unreported = False  # the operator looked and let it go on
         elif event["kind"] == USAGE_KIND:
             tokens = _tokens(payload)
@@ -752,22 +761,26 @@ def day_start(now):
 
 
 def day_tokens(ledger, label, now):
-    """Tokens the provider reported today (UTC) for every task seated on this provider label."""
-    since, total = day_start(now), 0
+    """Tokens the provider reported today (UTC) for every task seated on this provider label; calls to
+    its free models are left out, as they spend nothing."""
+    since, total, seats = day_start(now), 0, {}
     with ledger.transaction() as db:
-        marked = {row["task_id"] for row in db.execute("SELECT task_id, payload FROM event WHERE kind=?",
-                                                        (SEAT_EVENT,))
-                  if json.loads(row["payload"]).get("provider") == label}
-        if marked:
-            for row in db.execute("SELECT task_id, payload FROM event WHERE kind=? AND created>=?",
-                                  (USAGE_KIND, since)):
-                if row["task_id"] in marked:
-                    total += _tokens(json.loads(row["payload"])) or 0
+        for row in db.execute("SELECT task_id, kind, payload, created FROM event WHERE kind IN (?,?) ORDER BY task_id, seq",
+                              (SEAT_EVENT, USAGE_KIND)):
+            payload = json.loads(row["payload"])
+            if row["kind"] == SEAT_EVENT:
+                seats[row["task_id"]] = payload
+            elif row["created"] >= since:
+                seat_mark = seats.get(row["task_id"]) or {}
+                if seat_mark.get("provider") == label and not _free(seat_mark):
+                    total += _tokens(payload) or 0
     return total
 
 
 def cap_reached(profile, events, ledger, now):
     """Why this hosted task may not make another model call now (a CAP_EVENT payload), or None."""
+    if _free(profile.mark()):
+        return None  # nothing is spent, so nothing is capped (Grandpa, 2026-12-24)
     used, unreported = task_usage(events)
     base = {"provider": profile.label, "model": profile.model}
     if unreported:

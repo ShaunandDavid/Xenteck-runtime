@@ -210,7 +210,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         shell = ShellTool(workspace, shell_image, docker=shutil.which("docker"),
                           seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
                           output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, packages=seat_packages,
-                          runtime=shell_runtime, gateway=light_gateway, home=shell_home)
+                          runtime=shell_runtime, gateway=light_gateway, home=shell_home, whole=tryout)
     elif shell_gateway is not None:
         raise ValueError("--shell-gateway needs --shell-image")
     elif shell_runtime is not None:

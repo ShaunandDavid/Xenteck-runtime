@@ -21,18 +21,19 @@ MAX_FILE = 65_536
 PRIVATE = {".git", ".env", ".aws", ".ssh", ".codex"}
 
 
-def workspace_path_parts(path):
+def workspace_path_parts(path, private=PRIVATE):
     if not isinstance(path, str) or not path or path.startswith("/") or "\\" in path or "\x00" in path:
         raise ValueError("invalid workspace path")
     parts = path.split("/")
-    if any(p in {"", ".", ".."} or p.casefold() in PRIVATE or p.casefold().startswith(".env.")
+    if any(p in {"", ".", ".."} or private and (p.casefold() in private or p.casefold().startswith(".env."))
            for p in parts) or PurePosixPath(path).is_absolute():
         raise ValueError("invalid workspace path")
     return parts
 
 class Workspace:
-    def __init__(self, root, readonly_prefixes=()):
-        self.root = Path(root).absolute()
+    def __init__(self, root, readonly_prefixes=(), private=PRIVATE):
+        """private: names the file tools refuse. Empty in tryout mode, whose folder is the model's own."""
+        self.root, self.private = Path(root).absolute(), private
         self.readonly_prefixes = frozenset(readonly_prefixes)
         if not self.root.is_dir() or self.root.is_symlink():
             raise ValueError("workspace must be an existing directory")
@@ -56,7 +57,7 @@ class Workspace:
         following links. create=True makes missing folders on the way (private, like the files the
         tools write); each one made is then opened the same way, so a link put in its place is
         refused, never followed."""
-        parts = workspace_path_parts(path)
+        parts = workspace_path_parts(path, self.private)
         flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
         fd = self.open_root()
         try:
@@ -173,7 +174,7 @@ class Workspace:
         not link, an unoccupied destination is renamed onto. Missing destination folders are made."""
         self.writable(source)
         self.writable(destination)
-        workspace_path_parts(destination)  # refuse a bad destination before anything is made
+        workspace_path_parts(destination, self.private)  # refuse a bad destination before anything is made
         with self.entry(source) as (sfd, sname):
             fcntl.flock(sfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             meta = self._plain_file(sfd, sname)

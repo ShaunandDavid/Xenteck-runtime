@@ -104,7 +104,8 @@ def _canonical(name):
 
 class ShellTool:
     def __init__(self, workspace, image, *, docker, socket="/var/run/docker.sock", seconds=DEFAULT_SECONDS,
-                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None, runtime=None, gateway=None, home=None):
+                 output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None, runtime=None, gateway=None, home=None,
+                 whole=False):
         if not _IMAGE.fullmatch(image or ""):
             raise ValueError("configure a preloaded, pinned shell image (name@sha256:... or an image id sha256:...)")
         if not docker or not Path(docker).is_absolute() or not Path(socket).is_absolute():
@@ -137,6 +138,8 @@ class ShellTool:
         self.packages = None if packages is None else self._own_folder(packages, "package folder")
         # Tryout mode: a home folder that lasts, so what a command installs is there for the next one.
         # None (the default) keeps the home in the container's own /tmp, gone after each command.
+        # Tryout mode: the workspace is the model's own, so .git and .env files in it are not held back.
+        self.whole = whole
         self.home = None if home is None else self._own_folder(home, "terminal's home folder")
 
     def _own_folder(self, path, what):
@@ -180,19 +183,21 @@ class ShellTool:
 
     def _home_words(self):
         return "" if self.home is None else (", but /workspace and your home folder last, so what you install with pip "
-                                             "or npm install -g stays installed")
+                                             "or npm install -g stays installed; /tmp does not last")
 
     @property
     def brief_room(self):
         """The working brief's room line when the gateway is on (seat_brief.room_line); without it the
         brief keeps its own light-room line."""
         return ("Room: light. Your shell runs Bash in a throwaway container, the workspace mounted at /workspace; "
-                f"{self._network_words()}. File tools reach only the workspace and refuse private files (.env, "
-                ".git, .ssh and the like) and links out of it.")
+                f"{self._network_words()}. File tools reach only the workspace" + (
+                    " and do not follow links out of it." if self.whole else
+                    " and refuse private files (.env, .git, .ssh and the like) and links out of it."))
 
     def spec(self):
         return ToolSpec(NAME, "Run one Bash command in a disposable Linux container. The workspace is the working "
-                              "directory /workspace and changes to it persist; .git is read-only; "
+                              "directory /workspace and changes to it persist; "
+                              f"{'' if self.whole else '.git is read-only; '}"
                               f"{self._network_words()}; each call is a fresh container{self._home_words()}. timeout is optional, in "
                               f"seconds, up to {self.seconds} (the default). Returns exit_code, timed_out, "
                               "truncated and the combined output.",
@@ -202,6 +207,8 @@ class ShellTool:
     def _mounts(self):
         root = Path(self.root)
         mounts = ["--mount", f"type=bind,src={root},dst=/workspace,bind-propagation=rprivate"]
+        if self.whole:
+            return mounts
         git = root / ".git"
         if os.path.lexists(git):
             if git.is_symlink():

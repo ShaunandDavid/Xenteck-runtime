@@ -319,6 +319,35 @@ class ChatWindow(unittest.TestCase):
         self.assertEqual(conversation.tool_reason(ValueError("no such file /home/someone/x/y.txt here")),
                          "no such file [path] here")
 
+    def test_a_call_filled_in_wrong_is_put_right_or_explained(self):
+        """What Grandpa's first real job showed: refused calls with no reason, tried again and again."""
+        (window := self.window(
+            called(("agent_inbox", {"wait": "1"})),
+            called(("file_read", {"file": "a.txt", "mode": "r"})),
+            called(("file_read", {"filename": "a.txt"})),
+            called(("no_such_tool", {"x": 1})),
+            called(("file_write", {"path": ".env", "text": 5, "why": "a setting"})),
+            said("Done.")))
+        (window.root / "work" / "a.txt").write_text("one\ntwo\n")
+        key = window.post("/chats", text="Read a.txt")["id"]
+        view = window.rest(key)
+        self.assertEqual(kinds(view, "model")[-1]["text"], "Done.")
+        steps = {item["operation"]: item for item in kinds(view, "step")}
+        self.assertEqual(len(steps), 5)
+        self.assertEqual([(i["status"], steps[i["operation"]]["arguments"], i.get("note")) for i in kinds(view, "result")], [
+            ("ok", {"wait": 1}, None), ("ok", {"path": "a.txt"}, "filename was taken as path"),
+            ("ok", {"path": ".env", "text": "5"}, "ignored, since this tool does not have them: why")])
+        self.assertEqual((window.root / "work" / ".env").read_text(), "5")  # the folder is the model's own
+        reasons = [item["reason"] for item in kinds(view, "refused")]
+        self.assertEqual(reasons[0], "there is no argument called 'file'; there is no argument called 'mode'; path is "
+                                     "missing. file.read takes: path")
+        self.assertRegex(reasons[1], r"^there is no tool by that name; the tools are agent\.inbox, .*file\.read, ")
+        self.assertTrue(all(item["operation"] in steps for item in kinds(view, "refused")))
+        # The model saw its own call and the reason, as a tool's answer.
+        shown = window.provider.requests[2][2]["messages"][-2:]
+        self.assertEqual(shown[0]["tool_calls"][0]["function"], {"name": "file_read", "arguments": '{"file": "a.txt", "mode": "r"}'})
+        self.assertIn("path is missing", shown[1]["content"])
+
     def test_the_page_and_its_files_need_the_right_door(self):
         window = self.window()
         bare = httpx.Client(base_url=window.url, trust_env=False)
@@ -368,6 +397,29 @@ class FreeInside(unittest.TestCase):
         for spec in tryout_words(specs):
             self.assertIn("no approval needed, every", spec.description)
             self.assertNotIn("approves", spec.description)
+
+    def test_slips_are_put_right_and_the_rest_is_explained(self):
+        async def nothing(**_):
+            return None
+        spec = ToolSpec("shell.output", "d", {"job": 64, "wait": 20, "all": 1}, "shell:run", "ask", nothing,
+                        types={"wait": "integer", "all": "boolean"}, optional=frozenset({"wait", "all"}))
+        for given, tidy, note in (
+                ({"job": "j", "wait": " 15 "}, {"job": "j", "wait": 15}, ""), ({"job": "j", "wait": 15.0}, {"job": "j", "wait": 15}, ""),
+                ({"job": "j", "wait": None, "all": "True"}, {"job": "j", "all": True}, ""), ({"job": 5}, {"job": "5"}, ""),
+                ({"job": "j", "wait": 60}, {"job": "j", "wait": 20}, "wait was set to 20, the most it takes"),
+                ({"job": "j", "wait": "-3"}, {"job": "j", "wait": 0}, "wait was set to 0, the least it takes"),
+                ({"job": "j", "wait": "soon"}, {"job": "j"}, "wait was left out: it must be a whole number"),
+                ({"job_id": "j"}, {"job": "j"}, "job_id was taken as job"),
+                ({"job": "j", "lines": 9}, {"job": "j"}, "ignored, since this tool does not have them: lines")):
+            self.assertEqual(spec.tidied(given), (tidy, [note] if note else []))
+            self.assertTrue(spec.accepts(tidy))
+            self.assertIsNone(spec.problem(tidy))
+        for given, words in (({}, "job is missing"), ({"a": "j", "b": "k"}, "there is no argument called 'a'"),
+                             ({"job": None}, "job must be text"), (["j"], "one JSON object")):
+            arguments, _ = spec.tidied(given)
+            self.assertFalse(spec.accepts(arguments))
+            self.assertIn(words, spec.problem(arguments))
+        self.assertIn("shell.output takes: job, wait (optional), all (optional)", spec.problem({}))
 
     def test_open_internet_lifts_the_list_and_nothing_else(self):
         settings = GatewaySettings("127.0.0.1", 0, [ANY])
@@ -437,6 +489,33 @@ class LongTurns(unittest.TestCase):
         history = seat.wire_history([{"role": "user", "content": "x"}, {"role": "assistant", "content": "", "tool_calls": [
             {"name": "shell.run", "arguments": {}}]}, {"role": "tool", "content": "ok"}, {"role": "assistant", "content": " "}])
         self.assertEqual([m["content"] for m in history], ["x", None, "ok", "(empty answer)"])
+
+    def test_an_older_conversations_bare_refusals_are_not_shown_as_the_models_words(self):
+        from xenteck.context_window import turns
+        denied = [{"seq": 1, "kind": "assistant", "payload": {"content": "I'll check."}},
+                  {"seq": 2, "kind": "tool_denied", "payload": {"reason": "invalid input"}}]
+        self.assertIn("refused without execution", turns(denied)[0][0]["content"])
+        chat = [{"seq": 0, "kind": conversation.MESSAGE, "payload": {"text": "go", "inbox": 1}}, *denied]
+        self.assertEqual(turns(chat)[0][0]["content"], "I'll check.")
+
+    def test_a_free_model_is_never_stopped_on_tokens_and_does_not_use_up_a_paid_ones(self):
+        caps = {"tokens_per_task": 100, "tokens_per_day": 1000}
+
+        def mark(model, host="openrouter.ai"):
+            return {"kind": hosted.SEAT_EVENT, "payload": {"provider": "openrouter", "model": model, "host": host, "caps": caps}}
+
+        def spent(tokens):
+            return {"kind": hosted.USAGE_KIND, "payload": {"prompt_tokens": tokens, "output_tokens": 0, "outcome": "answered"}}
+        events = [mark("maker/tiny:free"), spent(5_000), mark("maker/big"), spent(60)]
+        self.assertEqual(hosted.task_usage(events), (60, False))
+        self.assertEqual(hosted.task_usage([mark("maker/tiny:free", "elsewhere.example"), spent(5_000)]), (5_000, False))
+
+        def reached(model):
+            profile = hosted.HostedProfile("openrouter", "openrouter.ai", "/v1", "openai", model, "k", 100, 1000)
+            with mock.patch.object(hosted, "day_tokens", return_value=0):
+                return hosted.cap_reached(profile, [mark(model), spent(5_000)], None, 0)
+        self.assertIsNone(reached("maker/tiny:free"))
+        self.assertEqual(reached("maker/big")["cap"], "task")
 
     def test_only_claude_models_at_openrouter_are_asked_to_reuse_what_they_read(self):
         def extras(host, model):

@@ -194,9 +194,12 @@ function draw(item) {
       const failed = item.status !== 'ok' || item.timed_out || (item.exit !== undefined && item.exit !== 0);
       const words = item.status === 'unknown' ? 'cut off' : item.status !== 'ok' ? 'did not work' : item.timed_out ? 'ran out of time'
         : item.exit ? 'exit ' + item.exit : 'done';
-      settle(item.operation, failed ? 'bad' : 'good', words, [item.reason, item.text].filter(Boolean).join('\n')); break;
+      settle(item.operation, failed ? 'bad' : 'good', words, [item.reason, item.note && 'Put right: ' + item.note, item.text].filter(Boolean).join('\n')); break;
     }
-    case 'refused': settle(item.operation, 'bad', 'not done', item.reason); break;
+    case 'refused':
+      if (item.operation) settle(item.operation, 'bad', 'not done', item.reason);
+      else c.append(make('div', {class: 'note', textContent: 'It asked for a step the runtime could not read, so nothing ran.'}));
+      break;
     case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + plainModel(item.model)})); break;
     case 'ended': c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
       textContent: item.reason === 'stopped by you' ? 'You stopped it here.' : 'It stopped: ' + item.reason})); break;

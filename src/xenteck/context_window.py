@@ -54,7 +54,10 @@ def _history(events, preview_chars):
             if pending is None:
                 if kind != "tool_denied" or not turns or len(turns[-1]) != 1:
                     raise ValueError("saved tool result has no matching call")
-                turns[-1][0]["content"] += "\n" + _DENIED
+                # A conversation's older record may hold such a denial. Shown as the model's own words it is
+                # copied and believed (Grandpa's first real job, 2026-12-24), so there it is left out.
+                if not any(e["kind"] == MESSAGE for e in events):
+                    turns[-1][0]["content"] += "\n" + _DENIED
                 continue
             # Results carry an exact operation anchor in the durable log;
             # historical denials only carry the pending tool's name.
@@ -62,7 +65,7 @@ def _history(events, preview_chars):
                 kind == "tool_result" and payload.get("operation") != pending.get("operation")
             ):
                 raise ValueError("saved tool result does not match the pending exchange")
-            record = {key: payload[key] for key in ("name", "status", "code", "reason") if key in payload}
+            record = {key: payload[key] for key in ("name", "status", "code", "reason", "note") if key in payload}
             if "content" in payload:
                 content, clipped = _preview(payload["content"], preview_chars)
                 record["content"] = content

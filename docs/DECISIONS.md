@@ -2757,3 +2757,28 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not here.** Google directly: its models need a thought signature returned
   with each tool result (ai.google.dev, same day).
 - **Unverified.** Every maker but OpenRouter's front door, until Grandpa uses it.
+
+## Tryout mode: inside the room nothing is refused (2026-12-24, 11:48 PM Eastern)
+
+- **Ruling built on.** Grandpa: "nothing should be refused. I don't need
+  anything jamming it up ... I'll go back and nitpick it when I get to that
+  point ... right now, the runtime itself doesn't need to be doing the decision
+  making."
+- **What had happened.** His first real job (a free model, over 50 turns): nine
+  calls filled in slightly wrong were turned down as "invalid input" with no
+  reason given, and the note about it was shown to the model as its own words.
+  The model copied the note and came to believe its browser was blocked.
+- **Now, in a conversation.** A slip is put right and the call runs
+  (`policy.ToolSpec.tidied`), and the result says what was changed. A call that
+  cannot run at all, because something needed is missing or there is no such
+  tool, comes back with what was missing, and the window shows it.
+- **In tryout mode** the workspace is the model's own: `.env`, `.git` and the
+  like are no longer held back from its tools or made read-only in its terminal.
+  A Git folder a model wrote can hold hooks, so do not run your own Git inside
+  the workspace on the host.
+- **OpenRouter's free models** are never stopped on tokens, and their tokens do
+  not count against a paid model's cap. A paid model still pauses at its cap
+  with a **Keep going** button, because that is his money.
+- **Not changed.** The outer wall: public HTTPS only, this machine and its
+  network closed, the key out of reach, every step in the record. Every other
+  way to start the runtime.

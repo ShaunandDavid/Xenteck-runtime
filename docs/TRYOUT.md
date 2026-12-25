@@ -41,11 +41,13 @@ this runtime does not carry back.
   environment stays.
 - Reach any public site over HTTPS from the terminal, search the web, read pages, open them in a
   headless browser.
-- Read, write and delete anything in its workspace. There is no undo in this mode; ask it to use Git
+- Read, write and delete anything in its workspace, `.env` files and Git folders included. (A Git folder can
+  hold hooks: do not run your own Git in there on this machine.) There is no undo in this mode; ask it to use Git
   inside a project folder.
 - Start helpers and keep notes.
 
-Anything outside that list still stops and asks you in the window.
+A call filled in slightly wrong is put right and run, and the step says what was changed. A free model is
+never stopped on tokens; a paid one pauses at 3 million tokens a conversation with a **Keep going** button.
 
 ## What holds on the outside
 

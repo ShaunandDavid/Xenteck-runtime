@@ -77,7 +77,9 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
                seat=None, chat=None):
     if not token or len(token) < 32:
         raise ValueError("configure a randomly generated operator token of 32 or more characters")
-    ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn, governance=governance,
+    # In tryout mode the folder is the model's own: its file tools hold back no names in it.
+    tryout = bool((seat or {}).get("tryout"))
+    ledger, engine = build_runtime(db, Workspace(workspace, **({"private": frozenset()} if tryout else {})), model, postgres_dsn=postgres_dsn, governance=governance,
                                    **(seat or {}))
     State(ledger)  # History includes redacted queue metadata.
     if (workflow_root is None) != (workflow_profiles is None):

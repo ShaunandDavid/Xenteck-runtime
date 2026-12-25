@@ -1,8 +1,9 @@
 """Trusted catalog, validation and policy. The model cannot register handlers."""
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from hashlib import sha256
 import json
+import re
 
 
 @dataclass(frozen=True)
@@ -42,15 +43,77 @@ class ToolSpec:
             return False
         if not set(self.fields) - set(self.optional) <= set(args):
             return False
+        return all(self._fits(key, value) for key, value in args.items())
+
+    def _fits(self, key, value):
+        kind, bound = self.types.get(key, "string"), self.fields[key]
+        if kind == "string":
+            return isinstance(value, str) and len(value) <= bound
+        if kind == "integer":
+            return type(value) is int and 0 <= value <= bound
+        return type(value) is bool
+
+
+    def problem(self, args):
+        """What is wrong with these arguments, in words a model can act on, or None. It names arguments
+        and their rules, never repeats a value."""
+        if not isinstance(args, dict):
+            return "the arguments must be one JSON object"
+        wrong = [f"there is no argument called {str(key)[:40]!r}" for key in list(args)[:5] if key not in self.fields]
+        wrong += [f"{key} is missing" for key in self.fields if key not in args and key not in self.optional]
+        for key, bound in self.fields.items():
+            kind = self.types.get(key, "string")
+            if key not in args or self._fits(key, args[key]):
+                continue
+            wrong.append(f"{key} must be " + {"string": f"text of at most {bound} characters",
+                                              "integer": f"a whole number from 0 to {bound}"}.get(kind, "true or false"))
+        if not wrong:
+            return None
+        takes = ", ".join(key + (" (optional)" if key in self.optional else "") for key in self.fields) or "no arguments"
+        return "; ".join(wrong) + f". {self.name} takes: {takes}"
+
+    def tidied(self, args):
+        """(arguments this tool can run with, what was changed to get there). Grandpa, 2026-12-24: "nothing
+        right now in runtime should be refused". A slip is put right and the call runs: a number or a yes
+        or no sent as text, a number over the limit, a null, an argument under a near name when only one
+        can be meant, an argument the tool does not have. What is still missing is left to problem()."""
+        if not isinstance(args, dict):
+            return args, []
+        tidy, notes, extra = {}, [], {}
         for key, value in args.items():
+            if key not in self.fields:
+                extra[key] = value
+                continue
             kind, bound = self.types.get(key, "string"), self.fields[key]
-            if kind == "string" and not (isinstance(value, str) and len(value) <= bound):
-                return False
-            if kind == "integer" and not (type(value) is int and 0 <= value <= bound):
-                return False
-            if kind == "boolean" and type(value) is not bool:
-                return False
-        return True
+            if value is None and key in self.optional:
+                continue
+            if kind == "integer":
+                if type(value) is str and re.fullmatch(r"\s*-?[0-9]{1,12}(\.0+)?\s*", value):
+                    value = int(float(value))
+                elif type(value) is float and value == value and abs(value) < 1e12:
+                    value = int(value)
+                if type(value) is int and not 0 <= value <= bound:
+                    value = max(0, min(value, bound))
+                    notes.append(f"{key} was set to {value}, the {'most' if value else 'least'} it takes")
+            elif kind == "boolean" and str(value).strip().lower() in {"true", "false", "yes", "no", "1", "0"}:
+                value = str(value).strip().lower() in {"true", "yes", "1"}
+            elif kind == "string" and type(value) in {int, float}:
+                value = str(value)
+            if kind != "string" and key in self.optional and not self._fits(key, value):
+                notes.append(f"{key} was left out: it must be " + ("a whole number" if kind == "integer" else "true or false"))
+                continue
+            tidy[key] = value
+        missing = [key for key in self.fields if key not in tidy and key not in self.optional]
+        if len(missing) == 1 and len(extra) == 1:
+            (name, value), = extra.items()
+            if self._fits(missing[0], value):
+                tidy[missing[0]] = value
+                notes.append(f"{str(name)[:40]} was taken as {missing[0]}")
+                extra = {}
+        if extra and not [key for key in missing if key not in tidy]:
+            notes.append("ignored, since this tool does not have them: " + ", ".join(str(key)[:40] for key in list(extra)[:5]))
+            extra = {}
+        return tidy | extra, notes
 
 
 # Operator-selected open seat. It turns "ask" into "allow" only for scopes whose
@@ -85,6 +148,22 @@ class Broker:
     def catalog(self, scopes):
         return [spec.schema() for spec in self.specs.values()
                 if spec.scope in scopes and spec.risk in {"allow", "ask"}]
+
+    def tidied(self, call):
+        """(the call as its tool can take it, what was changed); an unknown tool's is left as it came."""
+        spec = self.specs.get(call.name)
+        if spec is None:
+            return call, []
+        arguments, notes = spec.tidied(call.arguments)
+        return replace(call, arguments=arguments), notes
+
+    def refusal(self, call, scopes):
+        """Why evaluate() denies this call, in words for the model that made it."""
+        spec = self.specs.get(call.name)
+        if spec is None or spec.scope not in scopes or spec.risk not in {"allow", "ask"}:
+            return "there is no tool by that name; the tools are " + ", ".join(
+                sorted(name for name, one in self.specs.items() if one.scope in scopes))
+        return spec.problem(call.arguments) or "the operator did not allow it"
 
     def evaluate(self, call, scopes):
         spec = self.specs.get(call.name)

@@ -691,8 +691,10 @@ class Engine:
                 operation = pending["operation"]
                 approval = ledger.decision(task_id, operation)
                 if decision.outcome == "deny" or (state == "WAITING_APPROVAL" and approval not in {"pending", "allow"}):
+                    # In a conversation the model is told what was wrong, so it can put it right.
+                    why = (self.broker.refusal(call, scopes) if conversation.is_chat(scopes) else "not authorized")
                     self._change(row, target="RUNNING" if state == "WAITING_APPROVAL" else None,
-                                  records=[("tool_denied", {"name": call.name, "reason": "not authorized"})])
+                                  records=[("tool_denied", {"name": call.name, "reason": why})])
                     continue
                 if state == "WAITING_APPROVAL" and approval == "pending":
                     return row
@@ -741,6 +743,8 @@ class Engine:
                         payload["reason"] = reason  # so the model can fix its call instead of guessing
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
+                if pending.get("note"):
+                    payload["note"] = pending["note"]  # what the runtime put right in the call (policy.tidied)
                 self._change(row, records=[("tool_result", payload | {"operation": operation}),
                                            *self._tool_notices("after_tool", spec.name, status=payload["status"])])
                 continue
@@ -846,6 +850,11 @@ class Engine:
                 return ledger.get(task_id)
             records = [spent, ("assistant", {"role": "assistant", "content": answer})]
             binding = {"governance_generation": lease.generation} if lease is not None else {}
+            if chat:
+                tidied = [self.broker.tidied(call) for call in calls]
+                calls, notes = [call for call, _ in tidied], [{"note": "; ".join(said)} if said else {} for _, said in tidied]
+            else:
+                notes = [{} for _ in calls]
             if not calls and seat_review.SCOPE in scopes and row["profile"] not in {AGENT_PROFILE, SKILL_PROFILE}:
                 # Finished work waits for a second opinion before it may be verified.
                 self._change(row, turn=True, records=[*records, (seat_review.DUE, {})])
@@ -869,14 +878,14 @@ class Engine:
                     decision, _ = self.broker.evaluate(item, scopes)
                     operation = operation_hash(task_id, row["turns"] + 1, item, decision.version, index)
                     records.append(("tool_pending", asdict(item) | {"operation": operation}
-                                    | ({"index": index} if index else {}) | binding))
+                                    | ({"index": index} if index else {}) | binding | notes[index]))
                 self._change(row, turn=True, records=records)
             else:
                 call = calls[0]
                 decision, _ = self.broker.evaluate(call, scopes)
-                if decision.outcome == "deny":
+                if decision.outcome == "deny" and not chat:
                     records.append(("tool_denied", {"reason": decision.reason}))
                 else:
                     operation = operation_hash(task_id, row["turns"] + 1, call, decision.version)
-                    records.append(("tool_pending", asdict(call) | {"operation": operation} | binding))
+                    records.append(("tool_pending", asdict(call) | {"operation": operation} | binding | notes[0]))
                 self._change(row, turn=True, records=records)

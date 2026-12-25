@@ -123,7 +123,7 @@ def items(events):
             item = base | {"type": "result", "operation": operation, "status": payload["status"]}
             if "content" in payload:
                 item |= _shown(payload["content"])
-            for key in ("code", "reason"):
+            for key in ("code", "reason", "note"):
                 if key in payload:
                     item[key] = payload[key]
             out.append(item)
