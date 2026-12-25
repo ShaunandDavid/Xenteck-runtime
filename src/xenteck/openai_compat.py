@@ -90,7 +90,7 @@ class OpenAICompatProvider(OllamaProvider):
         cap = self.context_tokens
         if cap is not None:
             predict = min(predict, cap // 4)
-        body = {"model": self.model, "messages": wire_messages(messages, self.wire_name), "stream": False, "max_tokens": predict,
+        body = {"model": self.model, "messages": self.wire_history(messages), "stream": False, "max_tokens": predict,
                 "tools": [{"type": "function", "function": tool | {"name": self.wire_name(tool["name"])}}
                           for tool in tools]}
         if not tools:
@@ -101,8 +101,14 @@ class OpenAICompatProvider(OllamaProvider):
             if need > cap:
                 raise ProviderLimit(f"request needs about {need} tokens, over the {cap}-token model window")
         raw = await (self._transported(body) if self.transport is not None else self._local_chat(body))
-        for event in parse(raw, names):
+        for event in self.read(raw, names):
             yield event
+
+    def read(self, raw, names):
+        return parse(raw, names)
+
+    def wire_history(self, messages):
+        return wire_messages(messages, self.wire_name)
 
     def wire_extras(self):
         """Fields only one provider understands (hosted.py); a local server gets none."""

@@ -370,6 +370,39 @@ class LongTurns(unittest.TestCase):
         self.assertLessEqual(len(long), 64)
         self.assertNotEqual(long, hosted.plain_name("mcp." + "a" * 57 + "b"))
 
+    def test_the_replies_real_providers_send_are_read_or_named(self):
+        seat = hosted.HostedOpenAIProvider.__new__(hosted.HostedOpenAIProvider)
+        seat.profile, seat._secret = mock.Mock(host=HOST), "made-up-secret-000000"
+        names = {"shell_run": "shell.run"}
+
+        def read(stop, pad=b"", more=None, **message):
+            body = reply({"role": "assistant", "content": None, "refusal": None, "reasoning": "hm",
+                          "reasoning_details": [{"type": "reasoning.encrypted", "data": "x", "index": 0}]} | message, USAGE)
+            body["choices"][0] |= {"finish_reason": stop, "native_finish_reason": "x"}
+            return list(seat.read(pad + json.dumps(body | (more or {})).encode(), names))
+
+        def call(arguments, name="shell_run"):
+            return [{"type": "function", "index": 0, "id": "t", "function": {"name": name, "arguments": arguments}}]
+        self.assertEqual(read("stop", pad=b"\n      \n", content="hi")[0].text, "hi")
+        self.assertEqual(read("tool_calls", tool_calls=call('{"command": "ls"}'))[0].call, ToolCall("shell.run", {"command": "ls"}))
+        self.assertEqual(read("tool_calls", tool_calls=call('{"command": "ls"}', "shell.run"))[0].call.name, "shell.run")
+        self.assertEqual(read("tool_calls", tool_calls=call('{"command": "ls'))[0].call, ToolCall("shell.run", {}))
+        self.assertIn("Cut off here", read("length", content="half")[0].text)
+        for words, arguments in (("in the middle of a step", {"stop": "length", "tool_calls": call('{"comm')}),
+                                 ("content filter", {"stop": "content_filter"}),
+                                 ("broke off", {"stop": "error", "content": ""}),
+                                 ("broke off", {"stop": None, "more": {"error": {"message": "Upstream broke"}}})):
+            with self.assertRaisesRegex(hosted.HostedFailed, words) as caught:
+                read(**arguments)
+            self.assertEqual(caught.exception.usage.output_tokens, 30)
+        self.assertEqual(caught.exception.detail, "Upstream broke")
+        for raw in (b"<html>", b"[]", b'{"choices": 3}', b'{"choices": []}'):
+            with self.assertRaisesRegex(hosted.HostedFailed, "cannot read"):
+                list(seat.read(raw, names))
+        history = seat.wire_history([{"role": "user", "content": "x"}, {"role": "assistant", "content": "", "tool_calls": [
+            {"name": "shell.run", "arguments": {}}]}, {"role": "tool", "content": "ok"}, {"role": "assistant", "content": " "}])
+        self.assertEqual([m["content"] for m in history], ["x", None, "ok", "(empty answer)"])
+
     def test_only_claude_models_at_openrouter_are_asked_to_reuse_what_they_read(self):
         def extras(host, model):
             seat = hosted.HostedOpenAIProvider.__new__(hosted.HostedOpenAIProvider)

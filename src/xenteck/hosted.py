@@ -61,9 +61,9 @@ import stat
 from urllib.parse import urlsplit
 
 from . import anthropic_messages
-from .models import ADMIT, BYTES_PER_TOKEN, ProviderLimit, ProviderRefused
+from .models import ADMIT, BYTES_PER_TOKEN, ProviderLimit, ProviderRefused, reported_usage
 from .ollama import MAX_RESPONSE, OllamaProvider, _LocalResponse, _wire_name, wire_options
-from .openai_compat import OpenAICompatProvider
+from .openai_compat import OpenAICompatProvider, _strict, parse
 
 PROFILE = "hosted"  # the task profile a hosted seat's tasks carry
 SEAT_EVENT = "hosted_seat"
@@ -506,6 +506,56 @@ class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
         if self.profile.host == "openrouter.ai" and self.model.startswith("anthropic/"):
             return {"cache_control": {"type": "ephemeral"}}
         return {}
+
+    def wire_history(self, messages):
+        # Some makers refuse a message with blank text: a turn that is only tool calls sends null, and an
+        # answer that came back empty is said so.
+        history = super().wire_history(messages)
+        for message in history:
+            if message["role"] == "assistant" and not message["content"].strip():
+                message["content"] = None if message.get("tool_calls") else "(empty answer)"
+        return history
+
+    def read(self, raw, names):
+        """The reply's events. A provider that serves every maker's models also sends an error inside a 200,
+        a reply cut at its length limit, and tool calls whose arguments are not JSON: each is named here."""
+        host = self.profile.host
+        try:
+            reply = _strict(raw.decode("utf-8") if type(raw) is bytes else raw)
+            choices = reply.get("choices")
+            choice = choices[0] if choices else {}
+            message = choice.get("message") or {}
+            calls = message.get("tool_calls") or []
+            counts = reply.get("usage") or {}
+            usage = reported_usage(counts.get("prompt_tokens"), counts.get("completion_tokens"), counts.get("cost"))
+            stop, error = choice.get("finish_reason"), reply.get("error") or choice.get("error")
+        except (ValueError, RecursionError, AttributeError, TypeError, KeyError, IndexError):
+            raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read") from None
+        if error or stop == "error":
+            exc = HostedFailed(f"the provider at {host} broke off while answering", usage=usage)
+            exc.detail = _detail(json.dumps({"error": error}), self._secret)
+            raise exc
+        if stop == "length" and calls:
+            raise HostedFailed("the model hit its length limit in the middle of a step, so the step was not run; "
+                               "ask it to go on in smaller steps", usage=usage)
+        if stop == "content_filter" and not calls and not (message.get("content") or "").strip():
+            raise HostedFailed(f"the content filter at {host} stopped the reply", usage=usage)
+        for call in calls if type(calls) is list else []:
+            item = call.get("function") if type(call) is dict else None
+            if type(item) is dict and type(item.get("arguments")) is str:
+                try:
+                    fine = not item["arguments"].strip() or type(_strict(item["arguments"])) is dict
+                except (ValueError, RecursionError):
+                    fine = False
+                if not fine:
+                    item["arguments"] = "{}"  # the tool then says which argument is missing, and the model tries again
+        if stop == "length" and type(message.get("content")) is str and message["content"].strip():
+            message["content"] += "\n\n*(Cut off here at the length limit. Say \"go on\" for the rest.)*"
+        try:
+            events = list(parse(json.dumps(reply), names | {name: name for name in names.values()}))
+        except ValueError:
+            raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read", usage=usage) from None
+        yield from events
 
 
 class HostedAnthropicProvider(HostedProvider):
