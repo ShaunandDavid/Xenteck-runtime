@@ -359,6 +359,7 @@ address, with the DSN taken from the operator environment.
 | `evidence` | `xenteck evidence` | PostgreSQL, read-only, with `--postgres` only; otherwise a read-only SQLite file, a new private export file (added 2026-12-17, run plan v7 B5) |
 | `git_bundle_receive` | `xenteck git-bundle-receive` | local git, only with a matching `--approve` |
 | `git_rehearsal` | `xenteck git-rehearsal` | git against a local bare repository |
+| `hearing` | `python -I src/xenteck/hearing.py MODEL` | none outside itself: reads sound on its standard input, runs the voice model on this machine and writes the words to its standard output; started and ended by the chat window, with no key and no part of the record in reach (added 2026-12-25) |
 | `hosted` | `xenteck hosted check` | one HTTPS POST to the hosted profile's provider: its named host only, port 443, TLS verified, public addresses only; the operator's own check of a provider (added 2026-12-17, run plan v9 item 22) |
 | `host_preflight` | `xenteck host-preflight` | `node --version` and a Playwright dry run; binds (never listens on) 127.0.0.1:8876 and 8878 |
 | `media` | `xenteck media` | FFmpeg, `speak` and `speak-file` only |
