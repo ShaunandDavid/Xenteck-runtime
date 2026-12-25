@@ -56,6 +56,19 @@ def parse(raw, names):
                                                   counts.get("cost")))
 
 
+PICTURE_BYTES = 5_000  # what one picture is counted as in the window check: about 2,000 tokens
+
+
+def data_url(image):
+    return f"data:{image['kind']};base64,{image['data']}"
+
+
+def weight(body, messages):
+    """The request's size in bytes for the window check, a picture counted as a picture and not as text."""
+    images = [image for message in messages for image in message.get("images") or ()]
+    return len(json.dumps(body).encode("utf-8")) - sum(len(image["data"]) for image in images) + PICTURE_BYTES * len(images)
+
+
 def wire_messages(messages, wire_name=_wire_name):
     """Runtime history in chat-completions form; each tool result answers the oldest open call."""
     history, waiting = [], []
@@ -67,6 +80,9 @@ def wire_messages(messages, wire_name=_wire_name):
             history.append({"role": "tool", "tool_call_id": waiting.pop(0), "content": message["content"]})
             continue
         wire = {"role": message["role"], "content": message["content"]}
+        if message.get("images"):
+            wire["content"] = [{"type": "text", "text": message["content"]}] + [
+                {"type": "image_url", "image_url": {"url": data_url(image)}} for image in message["images"]]
         if calls:
             ids = [f"call_{index}_{number}" for number in range(len(calls))]
             wire["tool_calls"] = [{"id": ident, "type": "function", "function": {
@@ -97,7 +113,7 @@ class OpenAICompatProvider(OllamaProvider):
             del body["tools"]
         body |= self.wire_extras()
         if cap is not None:
-            need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + predict
+            need = math.ceil(weight(body, messages) / BYTES_PER_TOKEN) + predict
             if need > cap:
                 raise ProviderLimit(f"request needs about {need} tokens, over the {cap}-token model window")
         raw = await (self._transported(body) if self.transport is not None else self._local_chat(body))

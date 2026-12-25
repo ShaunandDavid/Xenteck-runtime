@@ -22,7 +22,7 @@ TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
 # messages sent to it and how far it has read them. Never a tool, state or approval record.
 NOTES = frozenset({"agent_parent", "agent_message", "agent_inbox_read"})
 # A conversation's records from its operator (conversation.py): a message sent, a name for the list.
-CHAT_NOTES = frozenset({"chat_inbox", "chat_title"})
+CHAT_NOTES = frozenset({"chat_inbox", "chat_title", "picture"})
 LIVE_REVIEW_SCOPE = "review:live"
 AUDIT_PAGE_SIZE = 64
 TERMINAL_AUDIT_ROWS = 40

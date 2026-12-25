@@ -82,7 +82,8 @@ def wire(messages, wire_name=_wire_name):
         if waiting:
             raise ValueError("a tool call has no result before the next turn")
         if role == "user":
-            add("user", [_text(message.get("content"))])
+            add("user", [{"type": "image", "source": {"type": "base64", "media_type": image["kind"], "data": image["data"]}}
+                         for image in message.get("images") or ()] + [_text(message.get("content"))])
         elif role == "assistant":
             calls = message.get("tool_calls") or ([message["tool_call"]] if message.get("tool_call") else [])
             content = message.get("content")

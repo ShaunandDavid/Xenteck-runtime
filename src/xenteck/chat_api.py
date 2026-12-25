@@ -13,6 +13,8 @@ from pathlib import Path
 import secrets
 import stat
 from time import monotonic
+from typing import Annotated
+import unicodedata
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
@@ -21,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from . import conversation, hosted, model_usage
 from .governance import GovernanceHeld
 from .ledger import MAX_TURNS, TERMINAL, Conflict
+from .pictures import MAX_PICTURE, kind_of
 
 PAGE = Path(__file__).parent
 ASSETS = {"": ("chat_page.html", "text/html; charset=utf-8"), "chat.js": ("chat_page.js", "text/javascript; charset=utf-8"),
@@ -35,6 +38,7 @@ PREVIEW = 12_000         # characters of one step's output the page is given
 MODELS_SECONDS = 3_600
 MAX_FILES = 400
 MAX_SHOWN_FILE = 25 * 1024 * 1024
+ATTACHED = "attached"    # the workspace folder what the operator attaches goes into
 _SKIP = {"node_modules", "__pycache__", ".venv", "venv", ".git", ".cache"}
 # A page a model built is shown under another name of this machine. To a browser that is another site, so
 # what runs in it cannot read the window's storage (the operator's code) or act in it, and its own storage
@@ -54,8 +58,9 @@ class _Model(BaseModel):
 
 
 class Say(_Model):
-    text: str = Field(min_length=1, max_length=conversation.MAX_MESSAGE)
+    text: str = Field(min_length=1, max_length=conversation.MAX_MESSAGE - 6_000)
     model: str | None = Field(default=None, max_length=150)
+    files: list[Annotated[str, Field(min_length=1, max_length=400)]] = Field(default=[], max_length=10)  # from /chat/attach
 
 
 class ConnectGitHub(_Model):
@@ -94,6 +99,24 @@ async def _body(request, schema):
         return schema.model_validate_json(raw)
     except ValidationError:
         raise HTTPException(422, "that request could not be read") from None
+
+
+async def _bytes(request, most):
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw) > most:
+            raise HTTPException(413, f"that file is over {most // (1024 * 1024)} MB; put it in the workspace folder yourself")
+    return bytes(raw)
+
+
+def attached_name(name):
+    """A file name safe on any machine and to say in a sentence: its own last part, plain characters, no
+    leading dot. The rest of a name is kept as the operator knows it."""
+    name = unicodedata.normalize("NFC", name).replace("\\", "/").rpartition("/")[2]
+    name = "".join(char if char.isalnum() or char in "._-()" else "_" for char in name).strip("._ ") or "file"
+    stem, dot, suffix = name.rpartition(".")
+    return f"{stem[:80]}.{suffix[:12]}" if dot and stem else name[:80]
 
 
 def _clip(text):
@@ -151,6 +174,8 @@ def items(events):
         elif kind == conversation.TURN_ENDED:
             out.append(base | {"type": "ended", "reason": payload["reason"]}
                        | ({"partial": payload["partial"]} if payload.get("partial") else {}))
+        elif kind == conversation.PICTURE:
+            out.append(base | {"type": "picture", "path": payload["path"], "by": payload["by"], "picture": payload["sha256"]})
         elif kind == conversation.STEP_BACK:
             out.append(base | {"type": "reminded", "steps": payload["steps"]})
         elif kind == "seat_changed":
@@ -171,6 +196,8 @@ class Chats:
         self.scopes = tuple(sorted({"files:read", *scopes, conversation.SCOPE}))
         self.running, self.problems = {}, {}
         self._models = (None, 0.0)
+        engine.sees = self.sees
+        self.views = {}  # an attached picture's path -> the smaller copy the window made of it for a model
         self.show_key = secrets.token_urlsafe(24)  # new with each start; in the address of every shown page
         self._default = next((name for name in ("hosted", "local") if name in engine.providers.profiles), "fixture")
         # The operator's connected APIs (connections.py) when the starter handed them over, else None.
@@ -319,6 +346,50 @@ class Chats:
             self._models = (known, monotonic())
         return known
 
+    async def sees(self, profile):
+        """Whether the model of a task's profile takes pictures: what its maker's list says; where a list does
+        not say, yes for Anthropic's and OpenAI's own, no for any other."""
+        model = self.model_of({"profile": profile})
+        known = next((row for row in await self.models() if row["id"] == model), {}).get("sees")
+        if known is not None:
+            return known
+        try:
+            return getattr(self.engine.providers.resolve(profile), "PROTOCOL", None) in {"anthropic", "responses"}
+        except ValueError:
+            return False
+
+    def attach(self, name, data):
+        """Save one attached file in the workspace under a free name, never over another file."""
+        name = attached_name(name)
+        stem, dot, suffix = name.rpartition(".")
+        for number in range(1, 1_000):
+            free = name if number == 1 else f"{stem}-{number}.{suffix}" if dot else f"{name}-{number}"
+            try:
+                with self.workspace.entry(f"{ATTACHED}/{free}", create=True) as (folder, last):
+                    fd = os.open(last, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
+            except FileExistsError:
+                continue
+            except (OSError, ValueError):
+                raise HTTPException(409, "the workspace's folder for attached files could not be used") from None
+            with os.fdopen(fd, "wb") as file:
+                file.write(data)
+            return f"{ATTACHED}/{free}"
+        raise HTTPException(409, "too many attached files have that name")
+
+    def with_files(self, text, files):
+        """(the message naming its files, the pictures among them as records for the model to see)."""
+        pictures = []
+        for path in files:
+            _, data = self.file(path)  # refused when it is not a plain file in the workspace
+            if self.engine.pictures is None or kind_of(data) is None:
+                continue
+            kept = self.views.get(path)
+            if kept is None and len(data) <= MAX_PICTURE:
+                kept = self.engine.pictures.keep(data)
+            if kept is not None:
+                pictures.append({"path": path, "by": "operator", "sha256": kept["sha256"], "kind": kept["kind"]})
+        return text + ("\n\nAttached: " + ", ".join(f"`{path}`" for path in files) if files else ""), pictures
+
     def files(self):
         """The newest files in the workspace, private folders and the usual machine-made ones left out."""
         found, root = [], self.workspace.root
@@ -445,12 +516,15 @@ def attach(app, chats, facts):
     async def start(request: Request):
         said = await _body(request, Say)
         profile = seat(said.model)
+        text, pictures = chats.with_files(said.text, said.files)
         try:
             with admission():
-                key = chats.ledger.create(conversation.checked(said.text), profile=profile, max_turns=MAX_TURNS,
+                key = chats.ledger.create(conversation.checked(text), profile=profile, max_turns=MAX_TURNS,
                                           scopes=chats.scopes, workspace=chats.engine.workspace)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
+        for picture in pictures:
+            chats.ledger.note(key, conversation.PICTURE, picture)
         chats.kick(key)
         return chats.view(key, -1)
 
@@ -472,8 +546,11 @@ def attach(app, chats, facts):
                 chats.engine.reseat(key, profile)
             except (Conflict, ValueError):
                 raise HTTPException(409, "the model could not be switched just now; try again") from None
+        text, pictures = chats.with_files(said.text, said.files)
         with admission():
-            chats.ledger.note(key, conversation.INBOX, {"text": conversation.checked(said.text)})
+            chats.ledger.note(key, conversation.INBOX, {"text": conversation.checked(text)})
+            for picture in pictures:
+                chats.ledger.note(key, conversation.PICTURE, picture)
         chats.kick(key)
         return {"sent": True}
 
@@ -539,6 +616,31 @@ def attach(app, chats, facts):
             raise HTTPException(409, "it changed just now; try again") from None
         await asyncio.gather(*(release(key) for release in chats.engine.releases), return_exceptions=True)
         return {"closed": True}
+
+    @app.post("/chat/attach", status_code=201)
+    async def attach_file(request: Request, name: str):
+        data = await _bytes(request, MAX_SHOWN_FILE)
+        path = chats.attach(name, data)
+        return {"path": path, "size": len(data), "picture": kind_of(data) is not None, "shown": len(data) <= MAX_PICTURE}
+
+    @app.post("/chat/attach/view", status_code=201)
+    async def attach_view(request: Request, path: str):
+        """The smaller copy the window made of an attached picture, for a model to see in its place."""
+        if chats.engine.pictures is None or not path.startswith(ATTACHED + "/") or len(chats.views) >= 1_000:
+            raise HTTPException(409, "that picture cannot be shown to a model")
+        chats.file(path)
+        try:
+            chats.views[path] = chats.engine.pictures.keep(await _bytes(request, MAX_PICTURE))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return {"shown": True}
+
+    @app.get("/chat/picture/{sha}")
+    def picture(sha: str):
+        data = chats.engine.pictures.load(sha) if chats.engine.pictures is not None else None
+        if data is None:
+            raise HTTPException(404, "that picture is gone")
+        return Response(data, media_type=kind_of(data))
 
     @app.get("/chat/files")
     def files():

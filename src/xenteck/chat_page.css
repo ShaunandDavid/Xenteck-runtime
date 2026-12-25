@@ -68,6 +68,18 @@ pre{background:var(--code);border:1px solid var(--line);border-radius:8px;paddin
 textarea{width:100%;border:0;background:transparent;resize:none;padding:.3rem .35rem;max-height:40vh;outline:none!important;display:block}
 .row{display:flex;gap:.5rem;align-items:center;margin-top:.3rem;min-width:0}
 .grow{flex:1}
+#attach{padding:.3rem .65rem;font-size:.92rem}
+#attached{display:flex;flex-wrap:wrap;gap:.4rem;padding:.2rem .2rem .4rem}
+#attached[hidden]{display:none}
+.chip{display:flex;align-items:center;gap:.4rem;max-width:100%;border:1px solid var(--line);border-radius:8px;padding:.2rem .3rem .2rem .55rem;font-size:.88rem}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:16rem}
+.chip img{width:28px;height:28px;object-fit:cover;border-radius:4px}
+.chip button{padding:0 .35rem;background:transparent;color:var(--soft);border:0}
+.chip.busy{opacity:.6}
+.dropping .box{border:2px dashed var(--accent)}
+.shot{margin:.6rem 0}.shot img{max-width:100%;max-height:360px;border:1px solid var(--line);border-radius:8px;display:block}
+.shot small{color:var(--soft)}
+.shot.mine{display:flex;flex-direction:column;align-items:flex-end}
 #model{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.3rem .65rem;font-size:.92rem}
 #tools{color:var(--soft);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stop{background:var(--bad);color:var(--bg)}

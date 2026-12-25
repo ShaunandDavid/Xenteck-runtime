@@ -134,6 +134,7 @@ RUN = "shell.run"  # the tool that runs one terminal command
 # Tryout mode's short shelf. With 35 tools a small free model took the wrong one in 5 of its first 10 calls and
 # reached for the terminal when it had said it would use the browser (Grandpa's Santa run, 2026-12-25).
 FIRST = ("shell.run", "file.write", "file.read", "file.patch", "file.list", "web.search", "web.fetch", "browser.open",
+         "picture.look",
          "plan.update", "memory.save", "memory.search", "agent.run", "agent.start", "agent.wait", "skill.list", "skill.load",
          "shell.start", "shell.output", "shell.stop", "tools.more")
 # Kept off the shelf, in plain words. A model asks for one with MORE (Grandpa, 2026-12-25: "hey, we've got more

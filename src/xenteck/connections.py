@@ -160,7 +160,7 @@ class Connections:
             own = self.joined(label, self._bases[label].model)
             rows += part if type(part) is list and part else [
                 {"id": own, "name": self._bases[label].model, "api": self._name(label), "tools": None, "prompt": None,
-                 "completion": None, "context": None}]
+                 "completion": None, "context": None, "sees": None}]
         return rows
 
     # What the window's APIs screen does

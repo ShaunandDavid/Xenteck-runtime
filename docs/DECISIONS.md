@@ -2807,6 +2807,15 @@ Same direction as the open seat. Three changes, each with the default path uncha
   to a browser two sites, so the page cannot read the operator's code from the
   window's storage or act in it, and its own storage works. `localhost` answers
   only those files, under a key made new at each start.
+- **Files and eyes** (2026-12-25; he had asked several times what runtime lacks next to
+  the big chat apps, and these two came first). What the operator attaches is
+  saved in the workspace; what a model is shown is kept once more, under its own
+  hash beside the record, so a later change to a file changes nothing the model
+  saw. `picture.look` opens a workspace page in the headless browser under a
+  made-up host: its own files come from the workspace, public https is fetched by
+  the runtime from a checked address, nothing else is reached. Whether a model
+  takes pictures is what its maker's list says; a model that does not is told so
+  in words, and nothing is sent to it that it would refuse.
 - **In tryout mode** the workspace is the model's own: `.env`, `.git` and the
   like are no longer held back from its tools or made read-only in its terminal.
   A Git folder a model wrote can hold hooks, so do not run your own Git inside

@@ -71,7 +71,11 @@ never stopped on tokens; a paid one pauses at 3 million tokens a conversation wi
 - All conversations share one workspace, one home folder and one `/tmp`.
 - Every 15 steps on one message the runtime reminds the model of what you asked and tells it to move on
   if one part will not give way. The conversation shows a line when it does.
-- Pictures cannot be sent to a model yet.
+- **Attach**, a drop or a paste puts files in the workspace's `attached` folder, up to 25 MB each, never over
+  another file. A model that takes pictures sees the attached ones ("sees pictures" in the list of models); a
+  big one goes out as a smaller copy. Any model can open the files themselves with its terminal.
+- A model that takes pictures can also look at a picture it made, or at a web page it built, as a person would
+  see it, script errors included. The last six pictures of a conversation go out with each step, and cost tokens.
 - A web page a model builds opens in its own tab: click its name in the answer, or **Open** in the files
   list. It is served under `localhost`, not the window's `127.0.0.1`. To a browser those are two sites, so
   the page cannot read the window's code or act in it. It can read the workspace's other files.

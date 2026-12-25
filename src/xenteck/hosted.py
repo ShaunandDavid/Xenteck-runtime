@@ -69,7 +69,7 @@ from urllib.parse import urlsplit
 from . import anthropic_messages, hosted_stream, openai_responses
 from .models import ADMIT, BYTES_PER_TOKEN, LIVE, ProviderLimit, ProviderRefused, reported_usage
 from .ollama import MAX_RESPONSE, OllamaProvider, _LocalResponse, _wire_name, wire_options
-from .openai_compat import OpenAICompatProvider, _strict, parse
+from .openai_compat import OpenAICompatProvider, _strict, parse, weight
 
 PROFILE = "hosted"  # the task profile a hosted seat's tasks carry
 SEAT_EVENT = "hosted_seat"
@@ -609,10 +609,13 @@ def model_list(raw):
         name = next((row[key] for key in ("name", "display_name") if type(row.get(key)) is str and row[key].strip()
                      and row[key].isprintable()), row["id"])
         supported = row.get("supported_parameters")
+        shape = row["architecture"] if type(row.get("architecture")) is dict else {}
+        modes = shape.get("input_modalities")
         found.append({"id": row["id"], "name": name[:120],
                       "context": row["context_length"] if type(row.get("context_length")) is int else None,
                       "prompt": price(prices.get("prompt")), "completion": price(prices.get("completion")),
-                      "tools": "tools" in supported if type(supported) is list else None})
+                      "tools": "tools" in supported if type(supported) is list else None,
+                      "sees": "image" in modes if type(modes) is list else None})
         if len(found) == 5_000:
             break
     return found
@@ -708,7 +711,7 @@ class HostedResponsesProvider(HostedProvider):
             predict = min(predict, cap // 4)
         body = openai_responses.request(self.model, messages, tools, predict, self.wire_name, self.memory) | self._live()
         if cap is not None:
-            need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + predict
+            need = math.ceil(weight(body, messages) / BYTES_PER_TOKEN) + predict
             if need > cap:
                 raise ProviderLimit(f"request needs about {need} tokens, over the {cap}-token model window")
         raw = await (asyncio.to_thread(self.transport, body) if self.transport is not None else self._local_chat(body))
@@ -749,7 +752,7 @@ class HostedAnthropicProvider(HostedProvider):
         if self.profile.host == "api.anthropic.com":
             body["cache_control"] = {"type": "ephemeral"}  # reuse what this conversation already read, far cheaper
         if cap is not None:
-            need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + predict
+            need = math.ceil(weight(body, messages) / BYTES_PER_TOKEN) + predict
             if need > cap:
                 raise ProviderLimit(f"request needs about {need} tokens, over the {cap}-token model window")
         if self.transport is not None:

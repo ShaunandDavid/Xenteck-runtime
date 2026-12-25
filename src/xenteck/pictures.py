@@ -1,0 +1,154 @@
+"""Pictures a model can look at in the chat window (Grandpa, 2026-12-25: attach files and eyes come first).
+
+Two ways in: the operator attaches one, or the model asks for one with picture.look, a file in its workspace
+or a web page it built, opened in the headless browser and photographed. Either way the bytes are kept once,
+under their SHA-256, in a private folder beside the task record, and the record holds a PICTURE event naming
+them, so a later change to the file changes nothing the model was shown.
+
+A picture reaches a model as part of a user message (context_window), in the provider's own form. Only the
+newest MAX_SHOWN go out with a request; an older one is named in words. A model that cannot take pictures is
+told so in words, and gets them if another model is put in the seat.
+"""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+
+from .conversation import PICTURE
+from .policy import ToolSpec
+
+NAME = "picture.look"
+SCOPE = "files:read"
+MAX_PICTURE = 3_500_000   # bytes; the smallest limit among the providers is 5 MB after base64
+MAX_SHOWN = 6
+_SHA = re.compile(r"[0-9a-f]{64}")
+_PAGES = (".html", ".htm")
+GONE = " (an earlier picture; look at it again if you need it)"
+BLIND = " (the model now in the seat cannot see pictures)"
+
+
+def kind_of(data):
+    """The picture's type by its own first bytes, never by its name; None for anything else."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+class Pictures:
+    def __init__(self, folder, workspace, browser=None, engine=None):
+        self.folder, self.workspace, self.browser, self.engine = Path(folder), workspace, browser, engine
+
+    def keep(self, data):
+        """Store the bytes under their own hash and return {"sha256", "kind", "bytes"}."""
+        kind = kind_of(data)
+        if kind is None:
+            raise ValueError("that is not a picture a model can take: use PNG, JPEG, GIF or WebP")
+        if len(data) > MAX_PICTURE:
+            raise ValueError(f"that picture is {len(data) / 1e6:.1f} MB; a model takes at most {MAX_PICTURE / 1e6:.1f} MB. "
+                             "Make a smaller copy (about 1500 pixels on its long side) and look at that")
+        sha = hashlib.sha256(data).hexdigest()
+        self.folder.mkdir(mode=0o700, exist_ok=True)
+        place = self.folder / sha
+        if not place.exists():
+            fresh = self.folder / f".{sha}.{os.getpid()}.{os.urandom(4).hex()}"
+            fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "wb") as file:
+                file.write(data)
+            fresh.replace(place)
+        return {"sha256": sha, "kind": kind, "bytes": len(data)}
+
+    def load(self, sha):
+        """The kept bytes, checked against their hash; None when they are gone."""
+        if type(sha) is not str or not _SHA.fullmatch(sha):
+            return None
+        try:
+            data = (self.folder / sha).read_bytes()
+        except OSError:
+            return None
+        return data if hashlib.sha256(data).hexdigest() == sha else None
+
+    def read(self, path, most):
+        """One workspace file's bytes, opened without following any link."""
+        try:
+            with self.workspace.entry(path) as (folder, name):
+                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+                with os.fdopen(fd, "rb") as file:
+                    meta = os.fstat(file.fileno())
+                    if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+                        raise ValueError("not a plain file")
+                    if meta.st_size > most:
+                        raise ValueError(f"that file is {meta.st_size / 1e6:.1f} MB; the most here is {most / 1e6:.1f} MB")
+                    return file.read(most + 1)
+        except OSError:
+            raise ValueError("there is no such file in the workspace") from None
+
+    def spec(self):
+        page = (" or at a web page you built (.html): it is opened in a browser and you see what a person would see, "
+                "with any script errors" if self.browser is not None else "")
+        return ToolSpec(NAME, f"Look at a picture in your workspace (PNG, JPEG, GIF, WebP){page}. The picture comes right "
+                              "after the result. Use it to check what you made before you say it works.",
+                        {"path": 1024}, SCOPE, "allow", self.look, timeout=120)
+
+    async def look(self, path):
+        from .seat_agents import CALLER
+        caller = CALLER.get()
+        if caller is not None and not await self.seen_by(self.engine.ledger.get(caller[0])["profile"]):
+            raise ValueError("the model in the seat cannot see pictures; tell the operator, who can pick one that does")
+        if path.lower().endswith(_PAGES):
+            if self.browser is None:
+                raise ValueError("there is no browser here to open that page with")
+            shown = await self.browser.built(path, self.read)
+            return {"path": path} | shown | {"picture": self.keep(base64.b64decode(shown.pop("picture")))}
+        return {"path": path, "picture": self.keep(self.read(path, 25_000_000))}
+
+    async def seen_by(self, profile):
+        sees = getattr(self.engine, "sees", None)
+        return bool(sees is not None and await sees(profile))
+
+    def record(self, name, payload):
+        """The PICTURE record a finished picture.look leaves, as a list of none or one."""
+        if name != NAME or payload.get("status") != "ok":
+            return []
+        try:
+            result = json.loads(payload["content"])
+            return [(PICTURE, {"path": str(result["path"])[:1024], "by": "model"} | self.checked(result["picture"]))]
+        except (KeyError, TypeError, ValueError):
+            return []
+
+    @staticmethod
+    def checked(kept):
+        if not _SHA.fullmatch(kept["sha256"]) or type(kept["kind"]) is not str:
+            raise ValueError("not a kept picture")
+        return {"sha256": kept["sha256"], "kind": kept["kind"]}
+
+    def shown(self, messages, sees):
+        """The messages with the newest pictures' bytes in place, and words where a picture is not sent."""
+        left, out = MAX_SHOWN if sees else 0, []
+        for message in reversed(messages):
+            images = message.get("images")
+            if images:
+                message = {key: value for key, value in message.items() if key != "images"}
+                data = self.load(images[0]["sha256"]) if left else None
+                if data is not None:
+                    left -= 1
+                    message["images"] = [{"kind": images[0]["kind"], "data": base64.b64encode(data).decode("ascii")}]
+                else:
+                    message["content"] += GONE if sees else BLIND
+            out.append(message)
+        return out[::-1]
+
+
+def message(payload):
+    """A PICTURE event as the model's history has it, before the bytes are put in."""
+    who = "from the operator" if payload.get("by") == "operator" else "that you asked to look at"
+    return {"role": "user", "content": f"[Picture {who}: {payload['path']}]",
+            "images": [{"sha256": payload["sha256"], "kind": payload["kind"]}]}

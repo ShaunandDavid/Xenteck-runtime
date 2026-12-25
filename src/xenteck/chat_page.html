@@ -29,8 +29,11 @@
     <form id="composer">
       <div id="ask" hidden></div>
       <div class="box">
+        <div id="attached" hidden></div>
         <textarea id="text" rows="1" placeholder="What do you want done?" aria-label="Your message"></textarea>
         <div class="row">
+          <button type="button" id="attach" class="quiet" title="Attach files. You can also drop them here or paste a picture.">Attach</button>
+          <input type="file" id="attach-pick" multiple hidden>
           <button type="button" id="model" class="quiet" aria-haspopup="dialog">model</button>
           <span id="tools"></span>
           <span class="grow"></span>

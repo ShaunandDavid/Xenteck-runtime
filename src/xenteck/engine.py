@@ -96,6 +96,8 @@ class Engine:
         self._fixture_claim, self.governance = fixture_claim, governance
         # Set by the runtime when the operator turns on second-opinion review (seat_review.py).
         self.review = False
+        self.pictures = None  # pictures.Pictures: what a model may be shown (the chat window)
+        self.sees = None      # async: whether the model of a task profile takes pictures
         self.mcp_scopes = ()
         # The room line of the open seat's brief (seat_brief.py), set by the runtime from its own
         # configuration; None says nothing about a room.
@@ -768,6 +770,7 @@ class Engine:
                 if pending.get("note"):
                     payload["note"] = pending["note"]  # what the runtime put right in the call (policy.tidied)
                 self._change(row, records=[("tool_result", payload | {"operation": operation}),
+                                           *(self.pictures.record(call.name, payload) if self.pictures else ()),
                                            *self._tool_notices("after_tool", spec.name, status=payload["status"])])
                 continue
             if state == "WAITING_APPROVAL":
@@ -816,6 +819,8 @@ class Engine:
                         row = self._change(row, records=[("memory_context", {
                             "ids": memory_ids, "turn": row["turns"] + 1,
                         })])
+                if self.pictures is not None and any(message.get("images") for message in messages):
+                    messages = self.pictures.shown(messages, await self.pictures.seen_by(row["profile"]))
                 answer, calls, ended = "", [], False
                 # Several calls per turn are part of the operator-selected open
                 # seat; every other task keeps the original one-call contract.

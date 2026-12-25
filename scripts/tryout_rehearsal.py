@@ -42,6 +42,8 @@ WORK = [  # (what it proves, the call, words the result must hold, words it must
     ("the file tools take the terminal's folder name", ("file_list", {"directory": "/workspace"}), "entries", None),
     ("a tool kept off the short list is handed out on request", ("tools_more", {"need": "find files by name"}), "file.find", None),
     ("and works from the next step on", ("file_find", {"pattern": "a.c"}), "a.c", None),
+    ("a page is built", ("file_write", {"path": "calc.html", "text": "<title>Bore</title><h1 id=h></h1><script>h.textContent='RPM '+(3.82*600/2).toFixed(0)</script>"}), "bytes", None),
+    ("the model looks at the page it built", ("picture_look", {"path": "calc.html"}), "RPM 1146", None),
     ("no key is in reach", shell("env | grep -ciE 'made-up|openrouter' ; ls -A ~ /workspace | head -40; ls /run/docker.sock /var/run/docker.sock 2>&1 | tail -1"), "No such file", "hosted-keys"),
     ("the look-ups refuse this machine", ("web_fetch", {"url": "https://localhost/"}), None, "Example"),
 ]
@@ -65,6 +67,8 @@ def main():
         place = root / "run"
         place.mkdir()
         window = Window(place, [reply for _, call, _, _ in WORK for reply in [called(call)]] + [said("Rehearsed.")], **seat)
+        window.provider.catalog = {"data": [dict(row, architecture={"input_modalities": ["text", "image"]})
+                                            for row in window.provider.catalog["data"] if isinstance(row, dict)]}
         try:
             key = window.post("/chats", text="Rehearse")["id"]
             view = window.until(key, lambda view: not view["working"], seconds=900)

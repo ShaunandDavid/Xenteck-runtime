@@ -229,6 +229,12 @@ jobs:
             -s tests -p test_connections.py -v 2>&1 | tee "$scratch/connections.log"
           grep -Eq '^Ran 7 tests' "$scratch/connections.log"
           grep -Fqx 'OK' "$scratch/connections.log"
+          # The runner's own Chrome photographs a page; every test must run.
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_pictures.py -v 2>&1 | tee "$scratch/pictures.log"
+          grep -Fqx 'A real browser photographed a page from the workspace: its own files loaded, a private address was not reached, and its script error came back in words' "$scratch/pictures.log"
+          grep -Eq '^Ran 7 tests' "$scratch/pictures.log"
+          grep -Fqx 'OK' "$scratch/pictures.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_skills.py -v 2>&1 | tee "$scratch/seat-skills.log"
           grep -Fqx "The seat listed the operator's installed skills and read one as reference text" "$scratch/seat-skills.log"

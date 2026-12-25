@@ -24,11 +24,12 @@ it is marked untrusted. Chromium keeps its own sandbox: the tool refuses to run 
 """
 import asyncio
 import base64
+import mimetypes
 import os
 import shutil
 import signal
 import tempfile
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from .policy import ToolSpec
 from .seat_web import (
@@ -54,6 +55,9 @@ STARTS = (30, 30)  # seconds each start may take to give its first answer on the
 VISIT_SECONDS = 40  # everything after that answer: the page, its requests and settling
 SECONDS = sum(STARTS) + VISIT_SECONDS + 5
 _PASS_HEADERS = ("content-type", "location", "content-language")
+BUILT_HOST = "workspace.invalid"  # the made-up site a page from the workspace is opened on
+BUILT_REQUESTS = 200
+MAX_TROUBLES = 20
 _FLAGS = (
     "--headless", "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check",
     "--disable-background-networking", "--disable-component-update", "--disable-default-apps",
@@ -165,10 +169,17 @@ class _Page:
         self.count, self.total, self.busy = 0, 0, 0
         self.last = asyncio.get_running_loop().time()
         self.loaded, self.failure, self.tasks, self.armed = asyncio.Event(), None, set(), False
+        self.troubles = []  # script errors, only asked for on a page from the workspace
+
+    most, pass_headers, one_origin = MAX_REQUESTS, _PASS_HEADERS, True
+
+    async def where(self, url):
+        """(host, address) to fetch a request from; the approved page's own, checked before the browser started."""
+        return self.host, self.address
 
     def refusal(self, method, url):
-        if self.count >= MAX_REQUESTS:
-            return f"more than {MAX_REQUESTS} requests"
+        if self.count >= self.most:
+            return f"more than {self.most} requests"
         if method != "GET":
             return "only GET requests are fetched"
         try:
@@ -180,7 +191,7 @@ class _Page:
             return "only https is fetched"
         if parts.username is not None or parts.password is not None:
             return "URLs with a user name or password are not fetched"
-        if (parts.hostname or "").rstrip(".") != self.host or port not in (None, 443):
+        if port not in (None, 443) or self.one_origin and (parts.hostname or "").rstrip(".") != self.host:
             return "another origin than the approved page"
         if self.total >= MAX_TOTAL:
             return "the page already used its 8 MB"
@@ -196,12 +207,13 @@ class _Page:
         import httpx
         from .seat_agents import admit_caller
 
-        pinned, netloc = pinned_url(url, self.address)
+        host, address = await self.where(url)
+        pinned, netloc = pinned_url(url, address)
         headers = {"host": netloc, "user-agent": AGENT, "accept": accept}
         admit_caller(self.governance)
         try:
             async with self.client.stream("GET", pinned, headers=headers,
-                                          extensions={"sni_hostname": self.host}) as response:
+                                          extensions={"sni_hostname": host}) as response:
                 body = bytearray()
                 async for chunk in response.aiter_bytes():
                     body += chunk
@@ -209,7 +221,7 @@ class _Page:
                         raise WebFetchError("the response is over the size limit")
                 self.total += len(body)
                 kept = [{"name": name, "value": value[:MAX_URL]} for name, value in response.headers.items()
-                        if name.lower() in _PASS_HEADERS]
+                        if name.lower() in self.pass_headers]
                 return response.status_code, kept, bytes(body)
         except httpx.HTTPError:
             raise WebFetchError("the fetch failed (connection, TLS or timeout)") from None
@@ -276,6 +288,24 @@ class _Page:
                              "decision": "refused", "reason": "the browser has no network of its own"})
             elif method == "Page.loadEventFired" and self.armed:
                 self.loaded.set()
+            elif method in {"Runtime.exceptionThrown", "Runtime.consoleAPICalled", "Log.entryAdded"}:
+                self.trouble(method, params)
+
+    def trouble(self, method, params):
+        if method == "Runtime.exceptionThrown":
+            details = params.get("exceptionDetails") or {}
+            said = (details.get("exception") or {}).get("description") or details.get("text")
+        elif method == "Runtime.consoleAPICalled":
+            if params.get("type") != "error":
+                return
+            said = " ".join(str(arg.get("value", arg.get("description", ""))) for arg in params.get("args") or [])
+        else:
+            entry = params.get("entry") or {}
+            if entry.get("level") != "error":
+                return
+            said = f"{entry.get('text')} {entry.get('url') or ''}"
+        if said and len(self.troubles) < MAX_TROUBLES:
+            self.troubles.append(str(said).replace(f"https://{BUILT_HOST}/", "")[:400])
 
     async def settle(self):
         loop = asyncio.get_running_loop()
@@ -284,6 +314,36 @@ class _Page:
             if not self.busy and loop.time() - self.last >= SETTLE_SECONDS:
                 return
             await asyncio.sleep(0.05)
+
+
+class _Built(_Page):
+    """A page from the workspace: its own files are read there; what it takes from public https sites is
+    fetched by the runtime from an address checked for that host, as web.fetch does. Nothing else is reached."""
+    most, one_origin = BUILT_REQUESTS, False
+    pass_headers = (*_PASS_HEADERS, "access-control-allow-origin")
+
+    def __init__(self, read, resolver, *base):
+        super().__init__(*base)
+        self.read, self.resolver, self.known = read, resolver, {}
+
+    async def where(self, url):
+        host, _ = checked_url(url)
+        if host not in self.known:
+            self.known[host] = await checked_address(host, self.resolver)
+        return host, self.known[host]
+
+    async def get(self, url, accept):
+        parts = urlsplit(url)
+        if parts.hostname != BUILT_HOST:
+            return await super().get(url, accept)
+        path = unquote(parts.path).lstrip("/")
+        try:
+            data = self.read(path, MAX_TOTAL)
+        except ValueError:
+            return 404, [{"name": "content-type", "value": "text/plain"}], b"not in the workspace"
+        kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
+        kind += "; charset=utf-8" if kind.startswith("text/") or kind.endswith(("javascript", "json")) else ""
+        return 200, [{"name": "content-type", "value": kind}], data
 
 
 class SeatBrowser:
@@ -311,6 +371,28 @@ class SeatBrowser:
         except TimeoutError:
             raise BrowserError("the browser did not finish in time") from None
 
+    async def built(self, path, read):
+        """Open a page from the workspace and return what a person would see: {"title", "text", "errors",
+        "refused", "picture" (a JPEG in base64)}. read(path, most) gives a workspace file's bytes."""
+        self._preflight()
+        read(path, MAX_TOTAL)  # refused in plain words before a browser starts
+        governance = getattr(self.engine, "governance", None)
+        url = f"https://{BUILT_HOST}/" + quote(path)
+        try:
+            async with asyncio.timeout(sum(STARTS) + VISIT_SECONDS):
+                seen = await self._visit(url, BUILT_HOST, None, governance,
+                                         page_of=lambda *base: _Built(read, self.resolver, *base), picture=True)
+        except TimeoutError:
+            raise BrowserError("the browser did not finish in time") from None
+        if "picture" not in seen:
+            raise BrowserError(f"that page did not open: {seen.get('error', 'the browser said nothing')}")
+        text = seen.get("content", "")
+        refused = [f"{entry['url']}: {entry['reason']}" for entry in seen["requests"] if entry.get("decision") == "refused"]
+        missing = [entry["url"].replace(f"https://{BUILT_HOST}/", "") for entry in seen["requests"]
+                   if entry.get("status") == 404 and not entry["url"].endswith("/favicon.ico")]
+        return {"title": seen.get("title", ""), "text": text[:4_000], "errors": seen["errors"], "picture": seen["picture"]} | (
+            {"not reached": refused[:10]} if refused else {}) | ({"not found": missing[:10]} if missing else {})
+
     def _preflight(self):
         """Refuse before anything starts: Chromium keeps its sandbox, so not as root on this machine."""
         if hasattr(os, "geteuid") and os.geteuid() == 0:
@@ -322,7 +404,7 @@ class SeatBrowser:
     def _drop_profile(self, profile):
         shutil.rmtree(profile, ignore_errors=True)
 
-    async def _visit(self, url, host, address, governance):
+    async def _visit(self, url, host, address, governance, *, page_of=_Page, picture=False):
         import httpx
 
         profile = self._new_profile()
@@ -342,7 +424,7 @@ class SeatBrowser:
                              f"the browser started once more")
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False, transport=self.transport,
                                          timeout=TIMEOUT, cookies=None) as client:
-                page = _Page(host, address, client, governance)
+                page = page_of(host, address, client, governance)
                 await pipe.call("Browser.setDownloadBehavior", {"behavior": "deny"})
                 target = (await pipe.call("Target.createTarget", {"url": "about:blank"}))["targetId"]
                 session = (await pipe.call("Target.attachToTarget", {"targetId": target, "flatten": True}))["sessionId"]
@@ -350,6 +432,9 @@ class SeatBrowser:
                 await pipe.call("Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]}, session)
                 await pipe.call("Network.enable", {}, session)
                 await pipe.call("Page.enable", {}, session)
+                if picture:
+                    await pipe.call("Runtime.enable", {}, session)
+                    await pipe.call("Log.enable", {}, session)
                 page.armed = True
                 navigation = await pipe.call("Page.navigate", {"url": url}, session)
                 error = navigation.get("errorText")
@@ -380,6 +465,11 @@ class SeatBrowser:
                         result["content"] = text
                         links = value.get("links") if isinstance(value.get("links"), list) else []
                         result["links"] = [link[:MAX_URL] for link in links[:MAX_LINKS] if isinstance(link, str)]
+                    if picture:
+                        shot = await pipe.call("Page.captureScreenshot", {"format": "jpeg", "quality": 85}, session)
+                        result["picture"] = shot["data"]
+                if picture:
+                    result["errors"] = list(page.troubles)
                 result["requests"] = list(page.requests)
                 if page.unlisted:
                     result["requests_not_listed"] = page.unlisted

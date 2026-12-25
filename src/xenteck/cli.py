@@ -367,6 +367,11 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             engine.broker.specs[spec.name] = spec
         engine.releases.append(agents.release)  # background subagents stop when their parent's run ends
         engine.review = bool(seat_review)
+        if tryout and postgres_dsn is None:
+            from .pictures import Pictures
+            engine.pictures = Pictures(Path(db).absolute().parent / "pictures", workspace, browser, engine)
+            look = engine.pictures.spec()
+            engine.broker.specs[look.name] = look
         if free and RUN in engine.broker.specs:
             engine.broker.specs[MORE] = more_spec(engine.broker)  # what the short shelf leaves out, on request
     if shell is not None:

@@ -595,7 +595,7 @@ class FreeInside(unittest.TestCase):
         broker = Broker(specs, free=tryout.FREE)
         shelf = broker.catalog(scopes)
         self.assertEqual([tool["name"] for tool in shelf], [*FIRST, "notes.search"])  # a connected tool is always shown
-        self.assertEqual((len(shelf), len(SPARE)), (21, 16))
+        self.assertEqual((len(shelf), len(SPARE)), (22, 16))
         self.assertEqual(set(shelf.also), set(SPARE))
         self.assertEqual([tool["name"] for tool in broker.catalog(scopes, {"file.grep"})], [*FIRST, "file.grep", "notes.search"])
         call = hosted.HostedOpenAIProvider.names_of(mock.Mock(wire_name=hosted.plain_name), shelf)

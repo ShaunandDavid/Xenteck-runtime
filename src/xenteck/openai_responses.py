@@ -21,7 +21,7 @@ from hashlib import sha256
 import json
 
 from .models import ModelEvent, ToolCall, reported_usage
-from .openai_compat import MAX_CALLS, _strict
+from .openai_compat import MAX_CALLS, _strict, data_url
 
 MAX_ITEMS = 512
 KEPT = 400
@@ -76,7 +76,9 @@ def request(model, messages, tools, max_tokens, wire_name, memory):
                               "arguments": json.dumps(call["arguments"], ensure_ascii=False)})
                 waiting.append(ident)
         else:
-            items.append({"role": "user", "content": content})
+            items.append({"role": "user", "content": content if not message.get("images") else [
+                {"type": "input_text", "text": content}, *({"type": "input_image", "image_url": data_url(image)}
+                                                           for image in message["images"])]})
     body = {"model": model, "input": items, "max_output_tokens": max_tokens, "store": False,
             "include": ["reasoning.encrypted_content"]}
     if instructions.strip():

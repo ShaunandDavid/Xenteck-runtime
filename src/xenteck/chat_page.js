@@ -13,7 +13,7 @@ const make = (tag, props = {}, ...kids) => {
   node.append(...kids.filter(kid => kid != null));
   return node;
 };
-const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0};
+const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0, attached: []};
 
 const remember = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* this tab only */ } };
 const recall = key => { try { return sessionStorage.getItem(key) || ''; } catch { return ''; } };
@@ -158,6 +158,7 @@ function plain(tool, args) {
     case 'web.search': return ['Searched the web for', a.query, ''];
     case 'web.fetch': return ['Read a page', a.url, ''];
     case 'browser.open': return ['Opened in the browser', a.url, ''];
+    case 'picture.look': return ['Looked at', a.path || '', ''];
     case 'tools.more': return [a.need ? 'Asked for another tool to' : 'Looked at its other tools', a.need || '', ''];
     case 'plan.update': return ['Updated its plan', '', a.text];
     case 'memory.save': return ['Saved a note', '', a.text || a.content];
@@ -208,6 +209,16 @@ function settle(operation, tone, words, text) {
   if (text) known.inside.append(make('pre', {textContent: text}));
 }
 
+function shot(item) {
+  const image = make('img', {alt: item.path}), box = make('div', {class: 'shot' + (item.by === 'operator' ? ' mine' : '')}, image,
+    make('small', {textContent: item.by === 'operator' ? item.path : 'It looked at ' + item.path}));
+  call('chat/picture/' + item.picture).then(answer => answer.blob()).then(blob => {
+    const stay = pin(); image.onload = () => { URL.revokeObjectURL(image.src); if (stay) $('thread').scrollTop = $('thread').scrollHeight; };
+    image.src = URL.createObjectURL(blob);
+  }).catch(() => { image.replaceWith('(this picture could not be shown)'); });
+  return box;
+}
+
 function draw(item) {
   const c = column();
   switch (item.type) {
@@ -226,6 +237,7 @@ function draw(item) {
       else c.append(make('div', {class: 'note', textContent: 'It asked for a step the runtime could not read, so nothing ran.'}));
       break;
     case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + plainModel(item.model)})); break;
+    case 'picture': c.append(shot(item)); break;
     case 'reminded': c.append(make('div', {class: 'note', textContent: item.steps + ' steps in: reminded of what you asked, and to move on if stuck'})); break;
     case 'ended': if (item.partial) { const cut = markdown(item.partial); cut.classList.add('cut'); c.append(cut); }
       c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
@@ -345,7 +357,7 @@ function drawModels() {
   const hits = state.models.filter(model => words.every(word => (model.id + ' ' + model.name + ' ' + (model.api || '')).toLowerCase().includes(word))).slice(0, 150);
   $('models-list').replaceChildren(...hits.map(model => make('button', {type: 'button', class: 'pick', 'aria-current': String(model.id === state.model),
     onclick: () => { pickModel(model.id, true); $('models').close(); $('text').focus(); }},
-    make('span', {textContent: model.name}), make('span', {class: 'price', textContent: model.prompt === 0 && model.completion === 0 ? 'free' : model.prompt == null ? '' : per(model.prompt) + ' in · ' + per(model.completion) + ' out'}),
+    make('span', {textContent: model.name + (model.sees ? ' · sees pictures' : '')}), make('span', {class: 'price', textContent: model.prompt === 0 && model.completion === 0 ? 'free' : model.prompt == null ? '' : per(model.prompt) + ' in · ' + per(model.completion) + ' out'}),
     make('small', {class: 'mono', textContent: (model.api ? model.api + ' · ' : '') + model.id.replace(/^@[^/]+\//, '')}), make('small', {class: 'price', textContent: model.prompt ? 'per million tokens' : ''}))));
   if (!hits.length) {
     const typed = $('models-find').value.trim();
@@ -460,20 +472,62 @@ async function showFile(file) {
 }
 
 const grow = () => { const t = $('text'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+// Files the operator attaches: saved in the workspace at once, named in the message when it is sent. A big
+// picture is also sent as a smaller copy, which is what a model gets to see; the file itself stays as it is.
+const LONG_SIDE = 1568;
+async function upload(path, blob) {
+  const response = await fetch('/' + path, {method: 'POST', headers: {authorization: 'Bearer ' + state.token, 'content-type': 'application/octet-stream'}, body: blob});
+  if (!response.ok) { let why = ''; try { why = (await response.json()).detail; } catch { /* no reason given */ } throw new Error(typeof why === 'string' && why ? why : 'That file could not be attached.'); }
+  return response.json();
+}
+async function smaller(file) {
+  const picture = await createImageBitmap(file), scale = Math.min(1, LONG_SIDE / Math.max(picture.width, picture.height));
+  if (scale === 1 && file.size <= 1500000) { picture.close(); return null; }
+  const sheet = make('canvas'); sheet.width = Math.max(1, Math.round(picture.width * scale)); sheet.height = Math.max(1, Math.round(picture.height * scale));
+  const pen = sheet.getContext('2d'); pen.fillStyle = '#fff'; pen.fillRect(0, 0, sheet.width, sheet.height);
+  pen.drawImage(picture, 0, 0, sheet.width, sheet.height); picture.close();
+  return new Promise(done => sheet.toBlob(done, 'image/jpeg', 0.88));
+}
+function drawAttached() {
+  $('attached').hidden = !state.attached.length;
+  $('attached').replaceChildren(...state.attached.map(one => make('div', {class: 'chip' + (one.path ? '' : ' busy')},
+    one.look ? make('img', {src: one.look, alt: ''}) : null, make('span', {textContent: one.path ? one.name : one.name + ' (saving)', title: one.path || one.name}),
+    make('button', {type: 'button', 'aria-label': 'Leave out ' + one.name, textContent: '✕', onclick: () => { state.attached = state.attached.filter(other => other !== one); drawAttached(); }}))));
+}
+async function attach(files) {
+  for (const file of files) {
+    if (state.attached.length >= 10) { toast('Ten files at a time.'); break; }
+    const one = {name: file.name || 'pasted.png', path: '', look: ''};
+    state.attached.push(one); drawAttached();
+    try {
+      const saved = await upload('chat/attach?name=' + encodeURIComponent(one.name), file);
+      if (saved.picture) {
+        try { const copy = await smaller(file); if (copy) await upload('chat/attach/view?path=' + encodeURIComponent(saved.path), copy); } catch (error) { if (!saved.shown) toast(one.name + ' is saved, but it is too big for a model to look at.'); }
+        one.look = URL.createObjectURL(file);
+      }
+      one.path = saved.path;
+    } catch (error) { state.attached = state.attached.filter(other => other !== one); toast(one.name + ': ' + error.message); }
+    drawAttached();
+  }
+  $('text').focus();
+}
+
 const send = guarded(async () => {
   if (!state.model && !$('apis-open').hidden) return openApis();
-  const text = $('text').value.trim();
+  if (state.attached.some(one => !one.path)) return toast('One moment, a file is still being saved.');
+  const files = state.attached.map(one => one.path);
+  const text = $('text').value.trim() || (files.length ? 'Have a look at what I attached.' : '');
   if (!text || $('send').disabled) return;
   $('send').disabled = true;
   try {
     if (!state.chat) {
-      const view = await post('chats', {text, model: state.model || null});
+      const view = await post('chats', {text, files, model: state.model || null});
       clear(); state.chat = view.id; state.turn = Date.now(); $('thread').replaceChildren();
     } else {
-      await post('chats/' + state.chat + '/messages', {text, ...(state.picked ? {model: state.model} : {})});
+      await post('chats/' + state.chat + '/messages', {text, files, ...(state.picked ? {model: state.model} : {})});
       state.picked = false; if (!state.turn) state.turn = Date.now();
     }
-    $('text').value = ''; grow();
+    $('text').value = ''; grow(); state.attached = []; drawAttached();
     $('thread').scrollTop = $('thread').scrollHeight;
     await refresh(true); listChats();
   } finally { $('send').disabled = false; }
@@ -493,6 +547,12 @@ async function begin() {
 }
 
 $('composer').addEventListener('submit', send);
+$('attach').addEventListener('click', () => $('attach-pick').click());
+$('attach-pick').addEventListener('change', guarded(async () => { const files = [...$('attach-pick').files]; $('attach-pick').value = ''; await attach(files); }));
+$('text').addEventListener('paste', event => { const files = [...(event.clipboardData ? event.clipboardData.files : [])]; if (files.length) { event.preventDefault(); guarded(() => attach(files))(); } });
+for (const name of ['dragenter', 'dragover']) document.addEventListener(name, event => { if (event.dataTransfer && [...event.dataTransfer.types].includes('Files')) { event.preventDefault(); document.body.classList.add('dropping'); } });
+document.addEventListener('dragleave', event => { if (!event.relatedTarget) document.body.classList.remove('dropping'); });
+document.addEventListener('drop', event => { document.body.classList.remove('dropping'); if (event.dataTransfer && event.dataTransfer.files.length) { event.preventDefault(); guarded(() => attach([...event.dataTransfer.files]))(); } });
 $('text').addEventListener('input', grow);
 $('text').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(); } });
 $('stop').addEventListener('click', guarded(async () => { await post('chats/' + state.chat + '/stop'); refresh(true); }));

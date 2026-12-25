@@ -28,6 +28,7 @@ WAITING = "WAITING_USER"
 INBOX = "chat_inbox"        # a message the operator sent; delivered later, in order
 MESSAGE = "user_message"    # the same message as the model saw it, after a complete exchange
 TURN_ENDED = "turn_ended"   # a turn that ended without an answer, and why
+PICTURE = "picture"         # a picture the model is shown (pictures.py), after a complete exchange
 STEP_BACK = "step_back"     # the runtime's reminder in a long turn: what was asked, and to move on
 EVERY_STEPS = 15
 TITLE = "chat_title"
