@@ -1,0 +1,170 @@
+import {test,expect} from '@playwright/test';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {existsSync,readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+// Plan v11 item 39: the real chat window, driven the way a person drives it, with a stand-in model behind it
+// (scripts/chat_window_fixture.py). Nothing here answers for the runtime: every reply, step, ask and file
+// comes from the operator's own server.
+const PASS='Chat window: in a real browser a person started a conversation, watched steps appear, allowed one ask, refused another, switched models, stopped a turn, reopened an old conversation and opened a file it made.';
+const ROOT=fileURLToPath(new URL('../..',import.meta.url));
+let fixture, window_;
+
+test.beforeEach(async()=>{
+  fixture=spawn('uv',['run','--locked','--all-extras','python','scripts/chat_window_fixture.py'],
+                {cwd:ROOT,stdio:['pipe','pipe','inherit']});
+  const lines=createInterface({input:fixture.stdout});
+  window_=JSON.parse(await new Promise((resolve,reject)=>{
+    lines.once('line',resolve);
+    fixture.once('exit',code=>reject(new Error('the chat window fixture ended with '+code)));
+  }));
+});
+test.afterEach(async()=>{
+  const ended=new Promise(resolve=>fixture.once('exit',resolve));
+  fixture.stdin.end();
+  await ended;
+});
+
+// Everything the page asks for must stay on this server, and nothing may go wrong quietly.
+function watch(page){
+  const strange=[], errors=[];
+  page.on('request',request=>{if(!/^(blob|data):/.test(request.url())&&!request.url().startsWith(window_.url+'/'))strange.push(request.url());});
+  page.on('pageerror',error=>errors.push(String(error)));
+  page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
+  return ()=>{expect(strange).toEqual([]);expect(errors).toEqual([]);};
+}
+const enter=async page=>{
+  await page.goto(window_.url+'/window/#'+window_.code);
+  await expect(page.getByRole('heading',{name:'Ready when you are.'})).toBeVisible();
+};
+const say=async(page,text)=>{
+  await page.getByLabel('Your message').fill(text);
+  await page.getByRole('button',{name:'Send'}).click();
+  await expect(page.locator('.you',{hasText:text})).toBeVisible();
+};
+const step=(page,words)=>page.locator('details.step',{hasText:new RegExp(words.replace(/[.]/g,'\\.').replace(' ','\\s*'))});
+const looked=()=>existsSync(window_.peer_log)
+  ?readFileSync(window_.peer_log,'utf8').trim().split('\n').map(line=>JSON.parse(line)).filter(row=>row[0]==='call').map(row=>row[2].term):[];
+
+test('chat window: a person works in it from the first message to a file it made',async({page})=>{
+  test.setTimeout(120000);
+  const clean=watch(page);
+  await enter(page);
+  expect(new URL(page.url()).hash).toBe('');  // the code does not stay in the address bar
+
+  // A conversation starts, and its steps appear one by one while it works.
+  await say(page,'Write a small program that greets me');
+  await expect(page.getByText(/^Working · \d+s$/)).toBeVisible();
+  await expect(page.getByText('I will write it, then check it.')).toBeVisible();
+  await expect(page.locator('.you')).toHaveCount(1);  // one message sent, one shown, however long the model thought
+  await expect(step(page,'Wrote hello.py')).toHaveClass(/good/);
+  await expect(page.getByText('Done.')).toHaveCount(0);  // the first step was on the page before the answer
+  await expect(step(page,'Read hello.py')).toHaveClass(/good/);
+  const answer=page.locator('.model').last();
+  await expect(answer.locator('strong')).toHaveText('hello.py');
+  await expect(answer.locator('pre')).toHaveText('print("hello from the window")');
+  await expect(answer.locator('li')).toHaveCount(2);
+  await expect(answer).toContainText('<img src=x onerror=');  // shown as text, never run
+  await expect(answer.locator('img')).toHaveCount(0);
+  await expect(page).toHaveTitle('XenTeck');
+  await expect(page.getByText(/^Working/)).toHaveCount(0);
+  await expect(page.locator('#cost')).toHaveText('$0.04');  // three calls the provider said cost 0.0125 each
+  await step(page,'Wrote hello.py').locator('summary').click();
+  await expect(step(page,'Wrote hello.py').locator('pre').first()).toHaveText('print("hello from the window")');
+
+  // It stops for what needs a yes: one allowed, one refused.
+  await say(page,'Look up two words in the team notes');
+  const ask=page.locator('#ask');
+  await expect(ask).toContainText('It needs your OK');
+  await expect(ask).toContainText('alpha');
+  expect(looked()).toEqual([]);  // nothing ran before the yes
+  await ask.getByRole('button',{name:'Allow once'}).click();
+  await expect(ask).toContainText('beta');
+  expect(looked()).toEqual(['alpha']);
+  await ask.getByRole('button',{name:'No'}).click();
+  await expect(page.getByText('Alpha is in the notes. You said no to beta, so I left it.')).toBeVisible();
+  await expect(ask).toBeHidden();
+  await expect(step(page,'mcp.notes.lookup').nth(0)).toHaveClass(/good/);
+  await expect(step(page,'mcp.notes.lookup').nth(1)).toContainText('not done');
+  expect(looked()).toEqual(['alpha']);
+
+  // Another model in the same conversation.
+  await expect(page.locator('#model')).toHaveText('maker/one');
+  await page.locator('#model').click();
+  const models=page.getByRole('dialog',{name:'Pick a model'});
+  await expect(models.getByRole('button')).toHaveCount(3);  // two models that can use tools, and Close
+  await models.getByPlaceholder('Search by name').fill('two');
+  await models.getByRole('button',{name:/Maker: Two/}).click();
+  await expect(models).toBeHidden();
+  await say(page,'Which model are you?');
+  await expect(page.getByText('Now using maker/two')).toBeVisible();
+  await expect(page.getByText('I am maker/two.')).toBeVisible();
+
+  // Stop ends the turn, not the conversation.
+  await say(page,'Think for a long time');
+  await expect(page.getByText(/^Working · \d+s$/)).toBeVisible();
+  await page.getByRole('button',{name:'Stop',exact:true}).click();
+  await expect(page.getByText('You stopped it here.')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Stop',exact:true})).toBeHidden();
+  await say(page,'Are you still there?');
+  await expect(page.getByText('You said: Are you still there?')).toBeVisible();
+
+  // A second conversation, then back to the first, also after the page is loaded again.
+  await page.getByRole('button',{name:'New conversation'}).click();
+  await say(page,'Something else entirely');
+  await expect(page.getByText('You said: Something else entirely')).toBeVisible();
+  await expect(page.getByText('You stopped it here.')).toHaveCount(0);
+  await page.reload();
+  const list=page.locator('#list');
+  await expect(list.getByRole('button')).toHaveCount(2);
+  await list.getByRole('button',{name:/Write a small program that greets me/}).click();
+  await expect(page.getByText('You said: Are you still there?')).toBeVisible();
+  await expect(page.locator('.you')).toHaveCount(5);
+  await expect(page.getByRole('heading',{level:1})).toHaveText('Write a small program that greets me');
+  await expect(page.locator('#model')).toHaveText('maker/two');
+
+  // A file it made.
+  await page.getByRole('button',{name:'Files',exact:true}).click();
+  const files=page.getByRole('complementary',{name:'Files'});
+  await files.getByRole('button',{name:/hello\.py/}).click();
+  await expect(files.locator('#file-view pre')).toHaveText('print("hello from the window")');
+  const saved=page.waitForEvent('download');
+  await files.getByRole('link',{name:'Download'}).click();
+  expect(readFileSync(await (await saved).path(),'utf8')).toBe('print("hello from the window")\n');
+  clean();
+  console.log(PASS);
+});
+
+test('chat window: on a phone, in the dark, the list, an ask and a file stay in reach',async({browser})=>{
+  test.setTimeout(90000);
+  const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',hasTouch:true,isMobile:true});
+  const page=await context.newPage();
+  const clean=watch(page);
+  await enter(page);
+  const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await fits();
+  await say(page,'Look up two words in the team notes');
+  const ask=page.locator('#ask');
+  for(const word of ['alpha','beta']){
+    await expect(ask).toContainText(word);
+    await expect(ask.getByRole('button',{name:'No'})).toBeInViewport();
+    await ask.getByRole('button',{name:'Allow once'}).tap();
+  }
+  await expect(ask).toBeHidden();
+  await fits();
+  await page.getByRole('button',{name:'Show conversations'}).tap();
+  await expect(page.locator('#list').getByRole('button')).toBeInViewport();
+  await page.getByRole('button',{name:'New conversation'}).tap();
+  await expect(page.locator('#side')).not.toBeInViewport();
+  await say(page,'Write a small program that greets me');
+  await expect(page.locator('.model pre')).toBeVisible();
+  await page.getByRole('button',{name:'Files',exact:true}).tap();
+  await page.getByRole('button',{name:/hello\.py/}).tap();
+  await expect(page.locator('#file-view pre')).toBeInViewport();
+  await fits();
+  await page.getByRole('button',{name:'Close files'}).tap();
+  await expect(page.locator('#files')).toBeHidden();
+  clean();
+  await context.close();
+  console.log('Chat window on a phone: the list, an ask and a file it made stayed in reach');
+});
