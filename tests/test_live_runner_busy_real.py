@@ -143,8 +143,10 @@ def holds_lock(pid, path):
     return False
 
 
-def pause_outside(process, store, *, seconds=10):
-    """Stop `process` with SIGSTOP at a moment it holds no lock on the SQLite file `store`.
+def pause_outside(process, *stores, seconds=10):
+    """Stop `process` with SIGSTOP at a moment it holds no lock on any of the SQLite files `stores`:
+    the hold store, and the task ledger, which it also reads all the time (hosted CI, 2026-12-25: a stop
+    inside a ledger read made the next process's open fail as "local SQLite state is unavailable").
 
     A live runner checks the hold store every 50 ms in a short read transaction. Stopped inside one,
     it would keep a shared lock on the store for as long as it stays stopped, and no other process
@@ -162,11 +164,12 @@ def pause_outside(process, store, *, seconds=10):
             if monotonic() > deadline:
                 raise AssertionError("the runner never stopped")
             sleep(0.001)
-        if not holds_lock(process.pid, store):
+        if not any(holds_lock(process.pid, path) for store in stores
+                   for path in (Path(store), Path(f"{store}-shm")) if path.exists()):
             return
         process.send_signal(signal.SIGCONT)
         if monotonic() > deadline:
-            raise AssertionError("the runner never stopped outside a hold-store transaction")
+            raise AssertionError("the runner never stopped outside a transaction")
         sleep(0.001)
 
 
@@ -257,7 +260,7 @@ class LiveRunnerBusyReal(unittest.TestCase):
         # but its own hold checks cannot meet those writes on a slow disk (the store waits only
         # 0.25 s for a lock; see "A control command can fence a live runner on a slow disk" in
         # state/TASKS.md), and it is never stopped inside one of them (see pause_outside).
-        pause_outside(runner, self.gate.path)
+        pause_outside(runner, self.gate.path, self.state)
         self.assertFalse(holds_lock(runner.pid, self.gate.path))
 
         for _ in range(2):
