@@ -119,8 +119,14 @@ test('chat window: a person works in it from the first message to a file it made
   await expect(page.getByText('You stopped it here.')).toHaveCount(0);
   await page.reload();
   const list=page.locator('#list');
-  await expect(list.getByRole('button')).toHaveCount(2);
-  await list.getByRole('button',{name:/Write a small program that greets me/}).click();
+  await expect(list.locator('.chat')).toHaveCount(2);
+  // Its name can be changed here; this window is not the tryout's, so it keeps its conversations.
+  await list.getByRole('button',{name:'Rename: Something else entirely'}).click();
+  await expect(page.locator('#edit-delete')).toBeHidden();
+  await page.getByLabel('Its name').fill('An errand');
+  await page.getByRole('button',{name:'Save the name'}).click();
+  await expect(list.locator('.chat',{hasText:'An errand'})).toBeVisible();
+  await list.locator('.chat',{hasText:'Write a small program that greets me'}).click();
   await expect(page.getByText('You said: Are you still there?')).toBeVisible();
   await expect(page.locator('.you')).toHaveCount(5);
   await expect(page.getByRole('heading',{level:1})).toHaveText('Write a small program that greets me');
@@ -163,7 +169,7 @@ test('chat window: a reply appears as it is written, and a stop keeps what was t
   await say(page,'Are you still there?');
   await expect(page.getByText('You said: Are you still there?')).toBeVisible();
   await page.reload();
-  await page.locator('#list').getByRole('button').click();
+  await page.locator('#list .chat').click();
   await expect(page.locator('.model.cut')).toContainText('nobody had to wait');  // it is in the record
   clean();
   console.log('Chat window: a reply was on the page before it was finished, and a stop kept what was there');
@@ -187,7 +193,8 @@ test('chat window: on a phone, in the dark, the list, an ask and a file stay in 
   await expect(ask).toBeHidden();
   await fits();
   await page.getByRole('button',{name:'Show conversations'}).tap();
-  await expect(page.locator('#list').getByRole('button')).toBeInViewport();
+  await expect(page.locator('#list .chat')).toBeInViewport();
+  await expect(page.locator('#list .icon')).toBeInViewport();
   await page.getByRole('button',{name:'New conversation'}).tap();
   await expect(page.locator('#side')).not.toBeInViewport();
   await say(page,'Write a small program that greets me');

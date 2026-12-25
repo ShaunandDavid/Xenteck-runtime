@@ -311,13 +311,17 @@ class Chats:
                 if json.loads(row["payload"]).get("task") == key]
         return [key, *dict.fromkeys(helpers)]
 
+    def forgets(self):
+        """Whether this window may delete: the tryout's own, with no governance hold on its record."""
+        return self.engine.preferences is not None and getattr(self.engine, "governance", None) is None
+
     async def forget(self, key):
         """Delete one conversation for good: what was said, its steps, its helpers and the pictures only it had.
 
         What it made in the workspace is the operator's and stays. Only in the tryout's own window; an install
         whose record is evidence (a governance hold) keeps every conversation."""
         self.row(key)
-        if self.engine.preferences is None or getattr(self.engine, "governance", None) is not None:
+        if not self.forgets():
             raise HTTPException(409, "this window keeps its conversations")
         if self.working(key):
             raise HTTPException(409, "it is still working: press Stop first, then delete it")
@@ -544,7 +548,7 @@ def attach(app, chats, facts):
 
     @app.get("/chat/setup")
     def setup():
-        return facts | {"model": chats.default_model(), "show": f"//{SHOW_HOST}", "show_key": chats.show_key, "held": bool(
+        return facts | {"model": chats.default_model(), "show": f"//{SHOW_HOST}", "show_key": chats.show_key, "deletes": chats.forgets(), "held": bool(
             chats.governance is not None and chats.governance.open_generation().get("held"))}
 
     @app.get("/chat/apis")

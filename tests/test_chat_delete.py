@@ -100,6 +100,7 @@ class InTheWindow(unittest.TestCase):
         plain.rest(other)
         refused = plain.http.post(f"/chats/{other}/delete")
         self.assertEqual((refused.status_code, refused.json()["detail"]), (409, "this window keeps its conversations"))
+        self.assertEqual([one.http.get("/chat/setup").json()["deletes"] for one in (window, plain)], [True, False])
         self.assertIn(other, self.listed(plain))
 
 

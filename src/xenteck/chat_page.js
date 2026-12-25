@@ -385,17 +385,17 @@ async function listChats() {
     const words = chat.state === 'WAITING_APPROVAL' ? 'needs your OK' : chat.working ? 'working' : plainModel(chat.model);
     return make('div', {class: 'line'}, make('button', {type: 'button', class: 'chat', 'aria-current': String(chat.id === state.chat), onclick: () => open(chat)},
       make('span', {textContent: chat.title}), make('small', {}, chat.working || chat.state === 'WAITING_APPROVAL' ? make('span', {class: 'dot', textContent: '●'}) : null, words)),
-      make('button', {type: 'button', class: 'icon', title: 'Rename or delete', 'aria-label': 'Rename or delete: ' + chat.title, textContent: '⋯', onclick: () => editChat(chat)}));
+      make('button', {type: 'button', class: 'icon', title: deletes() ? 'Rename or delete' : 'Rename', 'aria-label': (deletes() ? 'Rename or delete: ' : 'Rename: ') + chat.title, textContent: '⋯', onclick: () => editChat(chat)}));
   }));
   const mine = chats.find(chat => chat.id === state.chat);
   if (mine) $('title').textContent = mine.title;
 }
 
 // Rename a conversation, or delete it for good; deleting asks once more on the button itself.
-const editing = {chat: null, sure: false, timer: 0};
+const editing = {chat: null, sure: false, timer: 0}, deletes = () => Boolean(state.setup && state.setup.deletes);
 function unsure() { clearTimeout(editing.timer); editing.sure = false; $('edit-delete').textContent = 'Delete'; $('edit-delete').className = 'quiet'; }
 function editChat(chat) {
-  editing.chat = chat; unsure(); $('edit-said').hidden = true; $('edit-name').value = chat.title;
+  editing.chat = chat; unsure(); $('edit-delete').hidden = $('edit-hint').hidden = !deletes(); $('edit-said').hidden = true; $('edit-name').value = chat.title;
   $('edit').showModal(); $('edit-name').select();
 }
 async function changeChat(action) {
