@@ -2721,6 +2721,16 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not changed.** Every other way to start the runtime; the light room's
   default of no network; the gateway's rules; the hold; the solid room.
 
+## The solid MCP test waits to be seen (2026-12-25 UTC, run plan v11 item 35)
+
+- **Ruling built on.** Grandpa's yes to run plan v11 (decision
+  `runtime_plan_v11_yes_20261224`: "As far as what you said ... I'm probably
+  going to go 100% with what you said. Yes."). That entry says this fix was in
+  the two questions before the last one and was counted in, and that he was told.
+- **Built.** The room-side test program stays up until the test has seen it.
+- **Not changed.** What the test demands: the peer ran under the room's account
+  and no other. No runtime code.
+
 ## Adding APIs in the chat window (2026-12-24, after Grandpa's first real call)
 
 - **Ruling built on.** Grandpa, 2026-12-24, 11:16 PM Eastern: "where can i go to
