@@ -150,7 +150,7 @@ SPARE = {
     "memory.forget": "delete or forget a saved note", "agent.message": "send a message to a helper that is still working",
     "agent.inbox": "read the messages helpers sent you"}
 MORE = "tools.more"
-APP = "app."          # a connected app's tool (connectors.py)
+APP = "app."          # a connected app's tool (connected_apps.py)
 _ADD_AT_ONCE = 4
 _APP_AT_ONCE = 12     # an app asked for by its name brings its tools together
 _APPS_SHOWN = 8       # this many connected tools or fewer are simply on the list
@@ -236,7 +236,7 @@ class Broker:
         self.specs = {spec.name: spec for spec in specs}
         # Scopes the operator's tryout switch lets an open seat use without asking (tryout.FREE).
         self.free = frozenset(free)
-        self.connected = dict  # {tool: about} of the connected apps' tools, when there are any (connectors.py)
+        self.connected = dict  # {tool: about} of the connected apps' tools, when there are any (connected_apps.py)
 
     def catalog(self, scopes, asked=()):
         """The tools a model is offered. In tryout mode with a terminal, a short shelf (FIRST, then the rest):

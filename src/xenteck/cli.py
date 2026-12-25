@@ -547,8 +547,8 @@ def open_seat_scopes(engine):
     branch, the local forge, its own GitHub account, second-opinion review and MCP peers (whose calls still need
     approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import (connectors, seat_agents, seat_browser, seat_checkpoints, seat_git, seat_github, seat_memory, seat_plan,
-                   seat_review, seat_search, seat_skills, seat_summary, seat_web, shell_tool)
+    from . import (connected_apps, seat_agents, seat_browser, seat_checkpoints, seat_git, seat_github, seat_memory,
+                   seat_plan, seat_review, seat_search, seat_skills, seat_summary, seat_web, shell_tool)
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
         module.SCOPE for module in (seat_plan, seat_agents, seat_checkpoints, seat_web, seat_memory,
                                     seat_git, seat_skills, seat_search, seat_browser)
@@ -566,7 +566,7 @@ def open_seat_scopes(engine):
         (shell_tool.DEPS_SCOPE,) if shell_tool.DEPS in engine.broker.specs else ()) + (
         (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + (
         # The operator's connected apps, connected now or later in the chat window.
-        (connectors.SCOPE,) if engine.connectors is not None else ()) + tuple(getattr(engine, "mcp_scopes", ()))
+        (connected_apps.SCOPE,) if engine.connectors is not None else ()) + tuple(getattr(engine, "mcp_scopes", ()))
 
 
 def require_task_workspace(ledger, task_id, workspace):

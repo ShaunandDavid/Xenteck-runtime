@@ -32,7 +32,7 @@ import sys
 
 from . import hosted, seat_github
 from .connections import CAPS, FIRST, PRESETS, Connections
-from .connectors import Connectors
+from .connected_apps import Connectors
 
 FREE = frozenset({"shell:gateway", "web:search", "web:fetch", "web:browse", seat_github.SCOPE})
 CONFIG = Path("~/.config/xenteck")

@@ -97,7 +97,7 @@ class Engine:
         # Set by the runtime when the operator turns on second-opinion review (seat_review.py).
         self.review = False
         self.pictures = None  # pictures.Pictures: what a model may be shown (the chat window)
-        self.connectors = None  # connectors.Connectors: the apps the operator connected (the chat window)
+        self.connectors = None  # connected_apps.Connectors: the apps the operator connected (the chat window)
         self.own_skills = None  # own_skills.OwnSkills: what models wrote down for each other (the chat window)
         self.sees = None      # async: whether the model of a task profile takes pictures
         self.mcp_scopes = ()

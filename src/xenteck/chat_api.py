@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import conversation, hosted, model_usage
-from .connectors import AppError, AppUnconfirmed
+from .connected_apps import AppError, AppUnconfirmed
 from .governance import GovernanceHeld
 from .hearing import MAX_SOUND
 from .ledger import MAX_TURNS, TERMINAL, Conflict
@@ -83,7 +83,7 @@ class AddApi(_Model):
 
 
 class AddApp(_Model):
-    """An app to connect: its address and token go to connectors.py and are never returned."""
+    """An app to connect: its address and token go to connected_apps.py and are never returned."""
     name: str = Field(min_length=1, max_length=60)
     address: str = Field(min_length=4, max_length=2_100)
     token: str = Field(default="", max_length=4_200)
