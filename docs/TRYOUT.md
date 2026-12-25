@@ -11,12 +11,28 @@ stand-in model (16 of 16, 2026-12-24). No Opie has called a real provider; the f
 
 1. At OpenRouter, buy some credit and make a key **with a credit limit**. That limit is the real
    spending cap: the runtime's own caps count tokens, not dollars.
-2. Double-click **XenTeck** on the desktop (or run `xenteck tryout`). The first time it asks for the
-   key with nothing shown, and keeps it in your private key file. Never paste a key into a chat.
-3. The window opens in your browser. Leave the black window open; closing it stops everything.
+2. Double-click **XenTeck** on the desktop (or run `xenteck tryout`). The window opens in your browser.
+   Leave the black window open; closing it stops everything.
+3. The first time, the **APIs** screen opens by itself: pick the company, paste the key, press **Test and
+   save**. Never paste a key into a chat, this window's own message box included.
 
 `xenteck tryout check` says what is ready and what is missing, and starts nothing.
-`xenteck hosted key NAME` replaces a saved key.
+
+## Your APIs
+
+The **APIs** button, bottom left, any time, with no restart:
+
+- **Add one.** OpenRouter, OpenAI (GPT), Anthropic (Claude), xAI (Grok), or another company by its
+  address if it speaks one of the same three forms. Its key is tested first, by asking for its list of
+  models (at OpenRouter also for the key's own limit), which runs no model. A refused key is not saved.
+- **New key** replaces a key. **Remove** forgets the API and its key; its conversations stay and go on
+  with another model.
+- Every connected API's models are in one list, each with its company's name. One conversation can move
+  between them.
+
+Only OpenRouter reports what a call cost, so the dollar figure in the window covers OpenRouter alone.
+Google's Gemini is used through OpenRouter: directly, it refuses a tool's result without a signature
+this runtime does not carry back.
 
 ## What a model can do without asking
 
@@ -72,8 +88,5 @@ it up.
 Files: settings and the key in `~/.config/xenteck`, the workspace, home folder and record in
 `~/xenteck-tryout`.
 
-## Another provider
-
-Edit `~/.config/xenteck/openrouter.json` (docs/HOSTED_SEATS.md, "The profile"): any HTTPS endpoint
-that speaks the OpenAI chat completions or the Anthropic Messages form. The model picker lists what
-the provider's own `models` address returns.
+Each API is a profile there (`openrouter.json`, `apis/*.json`; docs/HOSTED_SEATS.md, "The profile")
+and a named key in the one private key file. Edit them only with the window closed.

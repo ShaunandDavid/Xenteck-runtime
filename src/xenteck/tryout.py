@@ -13,8 +13,9 @@ on this machine only; look-ups and the terminal reach public addresses only, nev
 network; the key stays in its private file and never reaches the seat; every step is in the record; and
 anything outside FREE and the workspace still asks.
 
-The key file, the provider profile and the gateway's settings live in one private folder (CONFIG), the
-workspace and the record in another (HOME). A missing key is asked for once, unseen, in the terminal.
+The key file, the APIs' profiles and the gateway's settings live in one private folder (CONFIG), the
+workspace and the record in another (HOME). APIs are added, changed and taken away in the window
+(connections.py).
 """
 import argparse
 import asyncio
@@ -28,6 +29,7 @@ import subprocess
 import sys
 
 from . import hosted
+from .connections import CAPS, FIRST, PRESETS, Connections
 
 FREE = frozenset({"shell:gateway", "web:search", "web:fetch", "web:browse"})
 CONFIG = Path("~/.config/xenteck")
@@ -39,11 +41,8 @@ GATEWAY_PORT = 3128
 IMAGE = "xenteck-seat:local"
 DOCKER_SOCKET = Path("/var/run/docker.sock")
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
-# OpenRouter's documentation, read 2026-12-24: one https chat completions address and one key for every
-# model, tool calls in one form, usage with its cost in each reply. Unverified until Grandpa's first call.
-OPENROUTER = {"label": "openrouter", "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-              "protocol": "openai", "model": "anthropic/claude-opus-5.6", "key_name": "openrouter",
-              "caps": {"tokens_per_task": 3_000_000, "tokens_per_day": 50_000_000}}
+OPENROUTER = {key: PRESETS[FIRST][key] for key in ("endpoint", "protocol", "model")} | {
+    "label": FIRST, "key_name": FIRST, "caps": CAPS}
 MODEL_SECONDS = 900
 
 
@@ -91,18 +90,6 @@ def save_key(name, *, path=None, ask=None, out=print):
     return True
 
 
-def profile_file(config, model=None):
-    """The provider profile to use, made from OPENROUTER the first time; the operator may edit it."""
-    path = config / "openrouter.json"
-    if not path.exists():
-        private_write(path, json.dumps(OPENROUTER, indent=1) + "\n")
-    if model is not None:
-        body = json.loads(path.read_text())
-        if body.get("model") != model:
-            private_write(path, json.dumps(body | {"model": model}, indent=1) + "\n")
-    return path
-
-
 def _run(*argv, seconds=15):
     try:
         done = subprocess.run(argv, capture_output=True, text=True, timeout=seconds)
@@ -139,7 +126,7 @@ async def _searches(origin):
         return False
 
 
-def prepare(config, home, *, model=None, search=SEARCH):
+def prepare(config, home, *, search=SEARCH):
     """Everything the chat window can use on this machine: (seat options, what it can do, what is missing)."""
     options, missing = terminal(config)
     if "shell_image" in options:
@@ -163,8 +150,10 @@ def prepare(config, home, *, model=None, search=SEARCH):
     else:
         gaps.append("Browser: Chrome or Chromium is not installed here")
     return options | {
-        "hosted": True, "hosted_profile": str(profile_file(config, model)),
-        "hosted_keys": str(Path(hosted.DEFAULT_KEYS).expanduser()), "seat_budget": "open", "wall_seconds": 14_400,
+        "hosted": True, "hosted_seat": Connections(
+            config, Path(hosted.DEFAULT_KEYS).expanduser(), write=private_write, inside=(home / "work",),
+            timeout=MODEL_SECONDS),
+        "seat_budget": "open", "wall_seconds": 14_400,
         "model_seconds": MODEL_SECONDS, "tryout": True,
     }, can, gaps
 
@@ -192,7 +181,6 @@ def main(argv=None):
     cli = argparse.ArgumentParser(prog="xenteck tryout", description="Open the chat window on this machine")
     cli.add_argument("action", nargs="?", choices=("start", "check"), default="start")
     cli.add_argument("--port", type=int, default=PORT)
-    cli.add_argument("--model", help="The model new conversations start with, by the provider's name for it")
     cli.add_argument("--search", default=SEARCH, metavar="ORIGIN", help="Your own search service (SearXNG) on this machine")
     cli.add_argument("--no-open", action="store_true", help="Print the address instead of opening it")
     args = cli.parse_args(argv)
@@ -204,24 +192,17 @@ def main(argv=None):
         # An operator who enrolled the signed stop cord (XENTECK_GOVERNANCE_CONFIG, docs/GOVERNANCE_HOLD.md)
         # has it here too; without it this mode has the window's Stop and Stop everything.
         gate = selected_gate(None, outside=work)
-        seat, can, gaps = prepare(config, home, model=args.model, search=args.search)
-        profile = hosted.load_profile(seat["hosted_profile"])
+        seat, can, gaps = prepare(config, home, search=args.search)
     except (GovernanceHeld, OSError, ValueError) as exc:
         print(f"It cannot start: {exc}", file=sys.stderr)
         return 2
     print("Ready: " + ", ".join(can) + ".")
     for gap in gaps:
         print("Missing. " + gap + ".")
-    try:
-        hosted.read_key(seat["hosted_keys"], profile.key_name)
-        keyed = True
-    except ValueError:
-        keyed = False
+    connected = [entry["name"] for entry in seat["hosted_seat"].listing()]
+    print("APIs: " + (", ".join(connected) + "." if connected else "none yet. The window asks for your first one."))
     if args.action == "check":
-        print(f"Key for {profile.key_name}: " + ("saved." if keyed else "not saved yet."))
-        return 0 if keyed and not gaps else 1
-    if not keyed and not save_key(profile.key_name, path=seat["hosted_keys"]):
-        return 2
+        return 0 if connected and not gaps else 1
     if not _free_port(args.port):
         print(f"Something is already using port {args.port}. If the chat window is already running, use that one.",
               file=sys.stderr)
@@ -231,7 +212,7 @@ def main(argv=None):
     token = secrets.token_urlsafe(48)
     recover_on_start(gate)
     app = create_app(str(folder(home / "state") / "record.sqlite"), str(work), token, seat=seat, governance=gate,
-                     chat={"can": can, "note": "\n".join(gaps), "provider": profile.label})
+                     chat={"can": can, "note": "\n".join(gaps)})
     url = f"http://127.0.0.1:{args.port}/window/#{token}"
     print(f"\nChat window: {url}\nIts files: {work}\nLeave this open while you use it. Ctrl+C stops everything.\n", flush=True)
     if not args.no_open:

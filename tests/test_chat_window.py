@@ -54,8 +54,11 @@ class Provider(StandIn):
             body = json.loads(raw) if raw else None
             self.requests.append((head[0], headers, body))
             status, extra, answer = 200, {}, None
-            if head[0].startswith("GET "):
-                answer = self.catalog
+            sent = headers.get("authorization", "").removeprefix("Bearer ") or headers.get("x-api-key", "")
+            if self.keys is not None and sent not in self.keys:
+                status, answer = 401, {"error": {"message": f"Incorrect API key provided: {sent}"}}
+            elif head[0].startswith("GET "):
+                answer = self.catalog if "/models" in head[0] else {"data": {"limit": 10, "limit_remaining": 9.5, "usage": 0.5}}
             else:
                 answer = self.replies.pop(0) if self.replies else said("Nothing more to say.")
                 if callable(answer):
@@ -72,6 +75,7 @@ class Provider(StandIn):
         finally:
             writer.close()
 
+    keys = None  # the keys it takes; None: any
     catalog = {"data": [
         {"id": "maker/one", "name": "Maker: One", "context_length": 200000, "supported_parameters": ["tools"],
          "pricing": {"prompt": "0.000004", "completion": "0.00002"}},

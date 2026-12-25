@@ -216,6 +216,10 @@ jobs:
           grep -Eq '^Ran 15 tests' "$scratch/chat-window.log"
           grep -Fqx 'OK' "$scratch/chat-window.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_connections.py -v 2>&1 | tee "$scratch/connections.log"
+          grep -Eq '^Ran 7 tests' "$scratch/connections.log"
+          grep -Fqx 'OK' "$scratch/connections.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_skills.py -v 2>&1 | tee "$scratch/seat-skills.log"
           grep -Fqx "The seat listed the operator's installed skills and read one as reference text" "$scratch/seat-skills.log"
           grep -Eq '^Ran 3 tests' "$scratch/seat-skills.log"

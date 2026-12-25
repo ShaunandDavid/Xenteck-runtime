@@ -2720,3 +2720,30 @@ Same direction as the open seat. Three changes, each with the default path uncha
   set up by the starter; Stop and Stop everything always work. (5) The seat image gained everyday tools and a C compiler.
 - **Not changed.** Every other way to start the runtime; the light room's
   default of no network; the gateway's rules; the hold; the solid room.
+
+## Adding APIs in the chat window (2026-12-24, after Grandpa's first real call)
+
+- **Ruling built on.** Grandpa, 2026-12-24, 11:16 PM Eastern: "where can i go to
+  put a different api in, making that easy may be better lol".
+- **What changed.** In tryout mode the hosted seat is a set of connected APIs
+  (`connections.Connections`), added, changed and removed in the window. Each is
+  still H2's profile file and H3's named key. A model is named `@LABEL/MODEL`;
+  a name without a label is OpenRouter's, so older conversations go on. The
+  starter no longer asks for a key in the terminal.
+- **The key's way in.** From a password box in the page, over the loopback
+  listener under the window's own code, into the private key file (mode 600).
+  Every refusal is written by the runtime; a request it cannot read is refused
+  without repeating any of it; no route returns a key. The page clears the box
+  after each try and keeps nothing.
+- **What adding one sends.** A list-of-models request with the key, and for
+  OpenRouter `GET /api/v1/key`, because its list answers anyone. No model runs.
+- **A third protocol, `responses`.** OpenAI's guide says its newest models need
+  the Responses API for tool calls, and xAI's calls its chat completions address
+  deprecated (developers.openai.com function calling and migration guides,
+  docs.x.ai chat completions page, openrouter.ai key and limits pages,
+  platform.claude.com list-models page; read 2026-12-24). A model's encrypted
+  reasoning goes back with its tool results from memory only, never into the
+  record; after a restart it is left out, which the guide does not promise works.
+- **Not here.** Google directly: its models need a thought signature returned
+  with each tool result (ai.google.dev, same day).
+- **Unverified.** Every maker but OpenRouter's front door, until Grandpa uses it.

@@ -52,7 +52,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
                   seat_browser=None, shell_runtime=None, seat_room=None, hosted_profile=None, hosted_keys=None,
-                  hosted=False, hosted_network=None, shell_gateway=None, tryout=False, shell_home=None):
+                  hosted=False, hosted_network=None, shell_gateway=None, tryout=False, shell_home=None, hosted_seat=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -89,7 +89,11 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     # flag, every time; never beside a local model. Nothing is read or contacted before these pass.
     if hosted not in {True, False}:
         raise ValueError("--hosted is a yes or no")
-    if hosted and hosted_profile is None:
+    # hosted_seat: the tryout starter's own connected APIs (connections.py), handed over in process; there is
+    # no command-line option for it.
+    if hosted_seat is not None and (not hosted or hosted_profile is not None):
+        raise ValueError("connected APIs need the hosted seat, without a profile of its own")
+    if hosted and hosted_profile is None and hosted_seat is None:
         raise ValueError("--hosted needs --hosted-profile")
     if hosted_profile is not None and not hosted:
         raise ValueError("a hosted profile sends the task's instructions, the files it reads and its tool results "
@@ -218,12 +222,14 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if model or hosted:
         timing = ({"timeout": model_seconds} if model_seconds is not None else
                   {"timeout": 300} if seat_budget == "open" else {})
-        if hosted:
-            from . import hosted as hosted_seat
+        if hosted_seat is not None:
+            configured[seat] = hosted_seat
+        elif hosted:
+            from . import hosted as hosted_module
             # The profile and the key file sit outside the workspace and the state (H2, H3).
             outside = (workspace.root if workspace is not None else None,)
-            configured[seat] = hosted_seat.provider(
-                hosted_profile, hosted_seat.DEFAULT_KEYS if hosted_keys is None else hosted_keys, inside=outside,
+            configured[seat] = hosted_module.provider(
+                hosted_profile, hosted_module.DEFAULT_KEYS if hosted_keys is None else hosted_keys, inside=outside,
                 network=hosted_network, context_tokens=model_context, **timing)
         else:
             if model_protocol == "openai":
