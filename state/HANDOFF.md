@@ -2496,3 +2496,22 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   account can look for it and cannot make it.
 - `tests/test_solid_browser.py` has a watch of its own; its Chromium lives for
   seconds and has not been missed, so it is unchanged.
+
+`xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model; no real provider has been called. Next, in order: fix whatever his first real call shows; real GitHub under its own account (item 42); a pinned browser test of the window; replies word by word.
+
+## A provider in trouble (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 37)
+
+- `hosted.trouble(profile, exc)` is the one place that decides whether a failed
+  call stops a task resumable: every `HostedFailed` does, except `HostedCut` (a
+  reply cut short). `HostedRefused` (the runtime's own rules) still ends it. Give
+  a new failure its `code=` where it is raised.
+- `PROVIDER_STOPPED` is a real task state. The places that list states by hand
+  are the same as for `CAP_REACHED` (see "Hosted caps" above).
+- A run that finds a task in that state takes it as the operator's resume. So
+  anything that starts runs by itself must leave such a task alone: the queue's
+  claim SQL does, and `SeatAgents._stopped` does for `agent.wait`.
+- The stand-in in `tests/test_chat_window.py` (`Provider`) answers with a reply, a
+  `(status, headers, body)` or a function; a function that raises
+  `ConnectionError` closes the connection with no answer.
+- To run one console spec here: a local config that sets
+  `launchOptions.executablePath`, never committed.
