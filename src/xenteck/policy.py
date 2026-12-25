@@ -135,10 +135,9 @@ RUN = "shell.run"  # the tool that runs one terminal command
 # reached for the terminal when it had said it would use the browser (Grandpa's Santa run, 2026-12-25).
 FIRST = ("shell.run", "file.write", "file.read", "file.patch", "file.list", "web.search", "web.fetch", "browser.open",
          "plan.update", "memory.save", "memory.search", "agent.run", "agent.start", "agent.wait", "skill.list", "skill.load",
-         "shell.start", "shell.output", "shell.stop")
+         "shell.start", "shell.output", "shell.stop", "shell.input", "memory.forget", "agent.message", "agent.inbox")
 SPARE = frozenset({"file.search", "file.diff", "file.move", "file.delete", "file.grep", "file.rank", "file.rank_language",
-                   "file.line", "file.page", "file.find", "python.symbols", "python.imports", "shell.input",
-                   "memory.forget", "agent.message", "agent.inbox"})
+                   "file.line", "file.page", "file.find", "python.symbols", "python.imports"})
 
 
 class Offered(list):
