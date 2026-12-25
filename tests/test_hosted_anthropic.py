@@ -333,7 +333,9 @@ class AnthropicSeat(unittest.TestCase):
                     row = await engine.run(task)
                     events = ledger.events(task)
                     usage = [e["payload"] for e in events if e["kind"] == "model_usage"]
-                    refusals[name] = (row["state"], failure(ledger, task), usage, lab.secret in json.dumps(events))
+                    why = failure(ledger, task) or next((e["payload"]["reason"] for e in events
+                                                         if e["kind"] == hosted.STOP_EVENT), "")
+                    refusals[name] = (row["state"], why, usage, lab.secret in json.dumps(events))
                 return dialed, servers
             finally:
                 for server in servers:
@@ -358,9 +360,10 @@ class AnthropicSeat(unittest.TestCase):
                       "which is never followed; nothing was sent anywhere else"))
         self.assertEqual(len(redirecting.requests), 1)
         self.assertEqual(elsewhere.connections, 0)
-        # A key the provider refuses is named as that, and the provider's own words are not recorded.
+        # A key the provider refuses is named as that, and the provider's own words are not recorded; the task
+        # waits in the named state for the operator's fix (plan v11 item 37; until then it ended FAILED).
         self.assertEqual(refusals["key refused"][:2], (
-            "FAILED", "provider failed: HostedFailed: the provider at provider.test refused the key (HTTP 401)"))
+            hosted.STOPPED, "the provider at provider.test refused the key (HTTP 401)"))
         self.assertEqual(unkeyed.requests[0][1]["x-api-key"], lab.secret)
         # A reply cut at the output limit runs none of its tool calls, says why, and its counts are kept.
         state, code, usage, _ = refusals["cut short"]
