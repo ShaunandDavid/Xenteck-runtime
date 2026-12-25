@@ -445,6 +445,12 @@ class Engine:
         ended = ledger.get(child)["state"]
         if ended not in TERMINAL:
             ledger.cancel(child)  # a reviewer left waiting (for approval, say) gives no verdict
+        if ended == hosted.STOPPED:
+            # The provider's trouble is not the reviewer's verdict: the task stops for it like for its
+            # own call, and after the operator's resume a fresh review starts.
+            stop = next(e["payload"] for e in reversed(ledger.events(child)) if e["kind"] == hosted.STOP_EVENT)
+            return self._change(row, target=hosted.STOPPED, records=[
+                (seat_review.INTERRUPTED, {"task": child}), (hosted.STOP_EVENT, stop)])
         answers = [e["payload"].get("content", "") for e in ledger.events(child) if e["kind"] == "assistant"]
         text = next((answer for answer in reversed(answers) if answer.strip()), "")
         result = {"task": child, "verdict": seat_review.verdict(text) if ended == "COMPLETE" else "unfinished",
@@ -565,15 +571,18 @@ class Engine:
             return row
         return self._change(row, records=[(hosted.SEAT_EVENT, dict(mark))])
 
-    def _cap_reached(self, row, events):
-        """For a hosted seat's task: why it may not call its model now (hosted.cap_reached), or None."""
+    def _hosted_profile(self, row):
+        """The hosted profile a task is seated on, or None for any other seat."""
         try:
             profile = getattr(self.providers.resolve(row["profile"]), "profile", None)
         except ValueError:
             return None
-        if type(profile) is not hosted.HostedProfile:
-            return None
-        return hosted.cap_reached(profile, events, self.ledger, time())
+        return profile if type(profile) is hosted.HostedProfile else None
+
+    def _cap_reached(self, row, events):
+        """For a hosted seat's task: why it may not call its model now (hosted.cap_reached), or None."""
+        profile = self._hosted_profile(row)
+        return None if profile is None else hosted.cap_reached(profile, events, self.ledger, time())
 
     async def _turns(self, task_id, lease=None):
         ledger = self.ledger
@@ -615,6 +624,11 @@ class Engine:
                     return row
                 self._change(row, target="RUNNING", records=[(hosted.RESUME_EVENT, {
                     "used": hosted.task_usage(events)[0], "tokens_per_task": hosted.task_cap(events)})])
+                continue
+            if state == hosted.STOPPED:
+                # A run that finds the task here is the operator's resume: the model is asked again.
+                last = next((e["payload"] for e in reversed(events) if e["kind"] == hosted.STOP_EVENT), {})
+                self._change(row, target="RUNNING", records=[(hosted.GO_EVENT, {"after": last.get("code")})])
                 continue
             if state == "VERIFYING":
                 try:
@@ -748,7 +762,7 @@ class Engine:
                 return self._fail(row, "pending approval has no operation")
             if seat_review.due(events):
                 row = await self._review(task_id, row, events, scopes, lease)
-                if row["state"] in TERMINAL:
+                if row["state"] in TERMINAL or row["state"] == hosted.STOPPED:
                     return row
                 continue
             chat = conversation.is_chat(scopes)
@@ -837,6 +851,12 @@ class Engine:
                 spent = ([model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "failed")]
                          if began is not None and type(exc) is not ProviderLimit and getattr(exc, "sent", True)
                          else [])
+                profile = None if chat else self._hosted_profile(row)
+                stop = None if profile is None else hosted.trouble(profile, exc)
+                if stop is not None:
+                    # Plan v11 item 37: a provider in trouble stops the task where the operator can resume
+                    # it. (In a conversation _fail ends the turn, and the next message goes on.)
+                    return self._change(row, target=hosted.STOPPED, records=[*spent, (hosted.STOP_EVENT, stop)])
                 return self._fail(row, f"provider failed: {type(exc).__name__}{reason}", records=spent)
             spent = model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "answered")
             if ledger.get(task_id)["state"] == "CANCELLED":

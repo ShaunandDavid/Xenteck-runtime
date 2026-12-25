@@ -540,6 +540,10 @@ def status(ledger, task_id):
     if row["state"] == hosted.CAPPED:
         result["cap_reached"] = next((dict(event["payload"]) for event in reversed(events)
                                       if event["kind"] == hosted.CAP_EVENT), {})
+    if row["state"] == hosted.STOPPED:
+        # The provider was in trouble; resume asks the model again (hosted.trouble says what happened).
+        result["provider_stopped"] = next((dict(event["payload"]) for event in reversed(events)
+                                           if event["kind"] == hosted.STOP_EVENT), {})
     return result
 
 
