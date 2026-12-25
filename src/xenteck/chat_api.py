@@ -95,6 +95,10 @@ class ChooseTool(_Model):
     mode: str = Field(pattern="^(off|ask|on)$")
 
 
+class Remember(_Model):
+    on: bool
+
+
 class DecideSkill(_Model):
     """The operator's word on a skill a model wrote; when and steps are his own wording, if he changed it."""
     draft: str = Field(pattern=r"^[a-f0-9]{24}$")
@@ -227,6 +231,9 @@ def items(events):
         elif kind == conversation.PICTURE_HELD:
             out.append(base | {"type": "note", "text": "This model's provider would not take the picture (it said: "
                                f"{payload['reason']}). It goes on without pictures and tries them again in ten minutes."})
+        elif kind == conversation.APP_NOTES:
+            out.append(base | {"type": "note", "text": f"Read {payload['app']} first." if "trouble" not in payload else
+                               f"{payload['app']} could not be read, so it starts without it: {payload['trouble']}"})
         elif kind == conversation.PICTURE:
             out.append(base | {"type": "picture", "path": payload["path"], "by": payload["by"], "picture": payload["sha256"]})
         elif kind == conversation.STEP_BACK:
@@ -751,6 +758,12 @@ def attach(app, chats, facts):
         said, apps = await _body(request, ChooseTool), connectors()
         with admission():
             return await at_the_app(apps.choose(label, said.tool, said.mode))
+
+    @app.post("/chat/connectors/{label}/start")
+    async def read_at_start(label: str, request: Request):
+        said, apps = await _body(request, Remember), connectors()
+        with admission():
+            return await at_the_app(apps.remember(label, said.on))
 
     @app.post("/chat/connectors/{label}/again")
     async def look_again(label: str):

@@ -237,6 +237,7 @@ class Broker:
         # Scopes the operator's tryout switch lets an open seat use without asking (tryout.FREE).
         self.free = frozenset(free)
         self.connected = dict  # {tool: about} of the connected apps' tools, when there are any (connected_apps.py)
+        self.near = frozenset()  # the few of them that stay on the list however many there are
 
     def catalog(self, scopes, asked=()):
         """The tools a model is offered. In tryout mode with a terminal, a short shelf (FIRST, then the rest):
@@ -247,7 +248,7 @@ class Broker:
             return [spec.schema() for spec in granted]
         place = {name: index for index, name in enumerate(FIRST)}
         apps = [spec.name for spec in granted if spec.name.startswith(APP)]
-        spare = set(SPARE) | (set(apps) if len(apps) > _APPS_SHOWN else set())
+        spare = set(SPARE) | (set(apps) - self.near if len(apps) > _APPS_SHOWN else set())
         away = {spec.name for spec in granted if spec.name in spare and spec.name not in asked}
         shelf = sorted((spec for spec in granted if spec.name not in away), key=lambda spec: place.get(spec.name, len(place)))
         return Offered((spec.schema() for spec in shelf), also=sorted(away))

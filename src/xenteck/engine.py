@@ -19,7 +19,7 @@ from .models import ADMIT, LIVE, ProviderLimit, ProviderRefused, ScriptedProvide
 from .policy import OPEN_SEAT, ToolSpec, asked_for, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
-from . import acceptance, conversation, hosted, model_usage, preferences, seat_brief, seat_review, seat_summary
+from . import acceptance, connected_apps, conversation, hosted, model_usage, preferences, seat_brief, seat_review, seat_summary
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
 from .skill_context import (
@@ -411,6 +411,7 @@ class Engine:
         if identity is not None:
             system["content"] += AGENT_POLICY
             user["content"] += AGENT_MARKER + identity
+        user["content"] += connected_apps.pinned(events, budget, size([system, user]))
         user["content"] += pinned_plan(events, budget, size([system, user]))
         user["content"] += seat_summary.pinned(events, budget, size([system, user]))
         user["content"] += seat_review.pinned(events, budget, size([system, user]))

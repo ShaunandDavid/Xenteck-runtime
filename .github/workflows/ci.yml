@@ -253,7 +253,7 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_connected_apps.py -v 2>&1 | tee "$scratch/connected-apps.log"
           grep -Fq 'A model in the window used a connected app over https: what only reads was on, what changes things asked, and the token was in no record' "$scratch/connected-apps.log"
-          grep -Eq '^Ran 9 tests' "$scratch/connected-apps.log"
+          grep -Eq '^Ran 12 tests' "$scratch/connected-apps.log"
           grep -Fqx 'OK' "$scratch/connected-apps.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_skills.py -v 2>&1 | tee "$scratch/seat-skills.log"

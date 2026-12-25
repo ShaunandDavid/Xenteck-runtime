@@ -42,6 +42,7 @@ ASIDE_STEPS = 3             # model answers the question may take
 ASIDE_TOOLS = frozenset({"skill.save", "skill.load", "skill.list"})
 TITLE = "chat_title"
 CHAT_NOTE = "chat_note"       # what the operator wants known in this conversation only (preferences.py)
+APP_NOTES = "app_notes"       # the index of a connected app that remembers, read as the conversation began (connected_apps.py)
 MAX_MESSAGE = 32_768
 MAX_TITLE = 80
 MAX_JOB = 1200

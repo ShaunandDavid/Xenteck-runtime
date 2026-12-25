@@ -521,7 +521,11 @@ function drawConnectors(open = '') {
         if (!sure) { sure = true; gone.textContent = 'Remove for good?'; setTimeout(() => { sure = false; gone.textContent = 'Remove'; }, 4000); return; }
         await post('chat/connectors/' + app.label + '/remove'); await readConnectors(); drawConnectors();
       })});
+      const memory = make('input', {type: 'checkbox', checked: app.start});
+      memory.addEventListener('change', async () => { try { changed(await post('chat/connectors/' + app.label + '/start', {on: memory.checked})); } catch (error) { memory.checked = app.start; toast(error.message); } });
       card.append(make('summary', {}, make('b', {textContent: app.name}), make('small', {textContent: app.host + ' · ' + on + ' of ' + app.tools.length + ' tools on'})),
+        ...(app.remembers ? [make('label', {class: 'memory'}, memory, make('span', {}, make('b', {textContent: 'Read it at the start of every new conversation'}),
+          make('small', {textContent: 'Its index then goes to whichever model you picked, as notes.'})))] : []),
         ...app.tools.map(tool => {
           const row = make('div', {class: 'tool' + (tool.mode === 'off' ? '' : ' lit')}, make('code', {textContent: tool.name}));
           if (tool.kind === 'never') row.append(make('span', {class: 'hint', textContent: 'never'}));

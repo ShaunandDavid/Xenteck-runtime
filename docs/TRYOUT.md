@@ -78,6 +78,11 @@ the app what it can do, and calls none of it. You then see every tool in the app
 - What an app sends back is information to a model, not orders. A model can still be fooled by it, so think twice
   before switching something that changes things to On.
 - **Look again** asks the app for its tools once more. One whose words changed is switched off until you have seen it.
+- An app that remembers (a brain: it has a `get_brain` tool) gets a tick box, **Read it at the start of every new
+  conversation**. Its index then goes to whichever model you picked, as notes and not as orders, and the chat says
+  "Read ... first." What goes out to the app is that one question, with nothing of your message in it. If it does
+  not answer in 10 seconds, the chat says so and goes on. With its storing tool on, a model is told to write down
+  what a later conversation will need.
 - With more than eight tools on, they wait behind the short list and a model asks for them by the app's name.
 - A conversation started before this version does not see apps; start a new one.
 - Not yet: apps that want you to sign in through the browser (Gmail, Notion and the like), and MCP programs that run

@@ -2834,6 +2834,15 @@ Same direction as the open seat. Three changes, each with the default path uncha
   Written on the runtime's own checked https and not on the MCP SDK, which would follow redirects and resolve names
   by itself; it is tested against the SDK's own server. Tools go behind `tools.more` past eight. A seat's helpers do
   not get them. An app that repeats its token in an answer is not listened to.
+- **A brain of its own** (2026-12-25; "just have a simple, fast MCP ... I would create a brain specifically only
+  for that, the same way as Opie Brain is specifically designated for you"). The brain is a server of its own in a
+  private repository, made from Opie Brain's code, and reaches the window as a connected app like any other: no
+  second way out was built. What was missing is that a model does not look at a memory it was not shown, so the
+  index of an app he ticks is read once as a conversation begins and stands with his first message, never among
+  the instructions, since what one model stored another would otherwise obey. Off until he ticks it, for each app,
+  because the index goes to whichever provider he picked: right for the runtime's own brain, not for a private one.
+  A conversation that has begun keeps its beginning. An app that does not answer is named, so an empty memory and
+  a silent one are told apart. Its three working tools stay on the model's list; the rest wait behind `tools.more`.
 - **Talking to it** (2026-12-25; "voice right away", he likes Whisper). Four open models were tried here on eight
   sentences of shop and computer talk, read by two made-up voices, clean and with machine noise mixed in at 10
   and 3 dB: cohere-transcribe-2.0-nano (450 million parameters, Apache 2.0, 2026-12-04) and Parakeet TDT 0.6b v3
