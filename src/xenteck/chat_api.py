@@ -254,7 +254,7 @@ class Chats:
         row = self.row(key)
         events = self.ledger.events(key)
         shown = [item for item in items(events) if item["seq"] > after][:PAGE_EVENTS]
-        if after <= 0:
+        if after < 0:  # the first message is item 0: a page that has it does not get it again
             shown.insert(0, {"seq": 0, "at": row["created"], "type": "you", "text": row["prompt"]})
         result = {"id": key, "state": row["state"], "working": self.working(key), "model": self.model_of(row),
                   "items": shown, "last": shown[-1]["seq"] if shown else after,
