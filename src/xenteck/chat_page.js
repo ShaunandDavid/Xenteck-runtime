@@ -158,6 +158,7 @@ function plain(tool, args) {
     case 'web.search': return ['Searched the web for', a.query, ''];
     case 'web.fetch': return ['Read a page', a.url, ''];
     case 'browser.open': return ['Opened in the browser', a.url, ''];
+    case 'tools.more': return [a.need ? 'Asked for another tool to' : 'Looked at its other tools', a.need || '', ''];
     case 'plan.update': return ['Updated its plan', '', a.text];
     case 'memory.save': return ['Saved a note', '', a.text || a.content];
     case 'memory.search': return ['Looked through its notes', a.query || a.term, ''];

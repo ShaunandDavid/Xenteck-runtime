@@ -20,7 +20,7 @@ from .models import (
 )
 from .hosted import DEFAULT_KEYS as DEFAULT_HOSTED_KEYS
 from .ollama import OllamaProvider
-from .policy import Broker
+from .policy import MORE, RUN, Broker, more_spec
 from .workspace import Workspace
 from .state import State
 from .skill_context import PROFILE as SKILL_PROFILE
@@ -367,6 +367,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
             engine.broker.specs[spec.name] = spec
         engine.releases.append(agents.release)  # background subagents stop when their parent's run ends
         engine.review = bool(seat_review)
+        if free and RUN in engine.broker.specs:
+            engine.broker.specs[MORE] = more_spec(engine.broker)  # what the short shelf leaves out, on request
     if shell is not None:
         engine.releases.append(shell.release)
     if workspace is not None:

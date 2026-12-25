@@ -40,6 +40,8 @@ WORK = [  # (what it proves, the call, words the result must hold, words it must
     ("a file is saved in /tmp", shell("echo kept-in-tmp > /tmp/kept.txt; python3 -c 'import json; print(1)'"), "1", None),
     ("the next command finds it there", shell("cat /tmp/kept.txt; ls -A /tmp"), "kept-in-tmp", "pycache"),
     ("the file tools take the terminal's folder name", ("file_list", {"directory": "/workspace"}), "entries", None),
+    ("a tool kept off the short list is handed out on request", ("tools_more", {"need": "find files by name"}), "file.find", None),
+    ("and works from the next step on", ("file_find", {"pattern": "a.c"}), "a.c", None),
     ("no key is in reach", shell("env | grep -ciE 'made-up|openrouter' ; ls -A ~ /workspace | head -40; ls /run/docker.sock /var/run/docker.sock 2>&1 | tail -1"), "No such file", "hosted-keys"),
     ("the look-ups refuse this machine", ("web_fetch", {"url": "https://localhost/"}), None, "Example"),
 ]

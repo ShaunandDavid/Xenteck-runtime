@@ -2794,11 +2794,11 @@ Same direction as the open seat. Three changes, each with the default path uncha
   was started.
 - **A short shelf** (2026-12-25, his question why it trips five or six times before
   it starts: 5 of that run's first 10 calls were slips). A tryout model with a
-  terminal was offered 35 tools; it is now offered 23, the everyday ones first.
-  The other 12 look at or change files, which the terminal does as well. They are
-  not shown and still run when called by name. (19 for its first hour: deleting a
-  note, typing into a running program and the helpers' messages were hidden too, and
-  the terminal does not replace those. Grandpa asked, and they came back.) A connected tool is always shown.
+  terminal was offered 35 tools; it is now offered 20, the everyday ones first.
+  The last of them is `tools.more`, his idea ("hey, we've got more tools, but we're
+  just keeping it slimmed down. If you need something, just ask"): the model says
+  what it needs in a few words, and the fitting ones of the other 16 are on its list
+  from its next step on. It grants nothing new. The 16 also run when called by name. A connected tool is always shown.
 - **Time, guesses, and seeing the page** (2026-12-25). The first job finished (a free
   Nemotron model, 149 s, 19 calls, none refused) put a UTC time down as MST and a
   guess down as NORAD's word. A conversation's brief now gives the clock time and

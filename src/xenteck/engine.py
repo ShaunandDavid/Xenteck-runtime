@@ -16,7 +16,7 @@ from .governed_surface import Fence, connector_scope
 from .governance import GovernanceHeld, WorkLease, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
 from .models import ADMIT, LIVE, ProviderLimit, ProviderRefused, ScriptedProvider, ToolCall, checked_event
-from .policy import OPEN_SEAT, ToolSpec, operation_hash
+from .policy import OPEN_SEAT, ToolSpec, asked_for, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
 from . import acceptance, conversation, hosted, model_usage, seat_brief, seat_review, seat_summary
@@ -820,7 +820,7 @@ class Engine:
                 # Several calls per turn are part of the operator-selected open
                 # seat; every other task keeps the original one-call contract.
                 call_limit = MAX_CALLS_PER_TURN if OPEN_SEAT in scopes else 1
-                tools = [] if agent_fixture else self.broker.catalog(scopes)
+                tools = [] if agent_fixture else self.broker.catalog(scopes, asked_for(events))
                 began = monotonic()
                 if chat:
                     self.writing[task_id] = conversation.Writing(row["turns"] + 1)

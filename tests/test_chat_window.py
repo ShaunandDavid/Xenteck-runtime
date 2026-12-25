@@ -26,7 +26,7 @@ from test_hosted_seats import PUBLIC, StandIn, certificate, files_with, reply
 from xenteck import conversation, hosted, tryout
 from xenteck.gateway import ANY, GatewaySettings, list_entry
 from xenteck.models import ToolCall
-from xenteck.policy import FIRST, OPEN_SEAT, SPARE, Broker, ToolSpec
+from xenteck.policy import FIRST, OPEN_SEAT, SPARE, Broker, ToolSpec, asked_for, more_spec
 from xenteck.seat_agents import CALLER
 from xenteck.shell_tool import ShellTool
 from xenteck.workspace import Workspace
@@ -458,6 +458,27 @@ class ChatWindow(unittest.TestCase):
         bare.close()
 
 
+    def test_a_model_asks_for_another_tool_and_has_it_from_its_next_step(self):
+        async def run(command):
+            return {"exit_code": 0, "output": command}
+        real = Broker.__init__
+
+        def with_terminal(broker, specs, free=()):
+            real(broker, [*specs, ToolSpec("shell.run", "Run", {"command": 99}, "files:read", "allow", run)], free=free)
+        with mock.patch.object(Broker, "__init__", with_terminal):
+            window = self.window(called(("tools_more", {"need": "find files by name"})),
+                                 called(("file_find", {"pattern": "*.txt"})), said("Found it."), said("Still here."))
+        (window.root / "work" / "a.txt").write_text("hi")
+        key = window.post("/chats", text="Which text files are there?")["id"]
+        view = window.rest(key)
+        window.post(f"/chats/{key}/messages", text="Thanks")
+        window.rest(key)
+        lists = [[tool["function"]["name"] for tool in body["tools"]] for _, _, body in window.provider.requests]
+        self.assertEqual([("file_find" in names, "tools_more" in names, "file_grep" in names) for names in lists],
+                         [(False, True, False)] + [(True, True, False)] * 3)
+        self.assertEqual([item["status"] for item in kinds(view, "result")], ["ok", "ok"])
+        self.assertIn("a.txt", kinds(view, "result")[1]["text"])
+
     def test_a_built_page_opens_under_an_address_that_is_not_the_windows(self):
         window = self.window()
         work = window.root / "work"
@@ -574,8 +595,9 @@ class FreeInside(unittest.TestCase):
         broker = Broker(specs, free=tryout.FREE)
         shelf = broker.catalog(scopes)
         self.assertEqual([tool["name"] for tool in shelf], [*FIRST, "notes.search"])  # a connected tool is always shown
-        self.assertEqual(len(shelf), 24)
-        self.assertEqual(set(shelf.also), SPARE)
+        self.assertEqual((len(shelf), len(SPARE)), (21, 16))
+        self.assertEqual(set(shelf.also), set(SPARE))
+        self.assertEqual([tool["name"] for tool in broker.catalog(scopes, {"file.grep"})], [*FIRST, "file.grep", "notes.search"])
         call = hosted.HostedOpenAIProvider.names_of(mock.Mock(wire_name=hosted.plain_name), shelf)
         self.assertEqual((call["file_grep"], call["shell_run"]), ("file.grep", "shell.run"))
         for name in SPARE:
@@ -584,6 +606,23 @@ class FreeInside(unittest.TestCase):
         for plain, room in ((broker, scopes - {"shell:gateway"}), (Broker(specs), scopes), (broker, scopes - {OPEN_SEAT})):
             self.assertEqual([tool["name"] for tool in plain.catalog(room)],
                              [name for name in names if "shell:gateway" in room or not name.startswith("shell.")])
+
+    def test_what_a_model_asks_for_fits_what_it_gets(self):
+        async def nothing(**_):
+            return None
+        broker = Broker([ToolSpec(name, "about " + name, {"path": 9}, "files:read", "allow", nothing) for name in [*FIRST, *SPARE]])
+        more = more_spec(broker).handler
+        for need, names in (("rename a file", ["file.move"]), ("I need to delete a note", ["memory.forget"]),
+                            ("type into a running program", ["shell.input"]), ("file_grep", ["file.grep"]),
+                            ("find files by name", ["file.find"]), ("python.symbols please", ["python.symbols"]),
+                            ("remove", []), ("", []), (None, [])):
+            got = asyncio.run(more(need))
+            self.assertEqual([item["name"] for item in got["added"]], names, need)
+            self.assertEqual(set(got.get("there are", SPARE)), set(SPARE))
+        self.assertEqual(asyncio.run(more("file.find"))["added"], [{"name": "file.find", "does": "about file.find",
+                                                                    "takes": {"path": {"type": "string"}}}])
+        for content in ("not json", "[]", '{"added": 3}', '{"added": [{"name": "shell.rm"}]}', None):
+            self.assertEqual(asked_for([{"kind": "tool_result", "payload": {"name": "tools.more", "status": "ok", "content": content}}]), set())
 
     def test_file_tools_take_the_folder_name_the_terminal_shows(self):
         async def nothing(**_):

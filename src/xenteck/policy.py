@@ -135,9 +135,21 @@ RUN = "shell.run"  # the tool that runs one terminal command
 # reached for the terminal when it had said it would use the browser (Grandpa's Santa run, 2026-12-25).
 FIRST = ("shell.run", "file.write", "file.read", "file.patch", "file.list", "web.search", "web.fetch", "browser.open",
          "plan.update", "memory.save", "memory.search", "agent.run", "agent.start", "agent.wait", "skill.list", "skill.load",
-         "shell.start", "shell.output", "shell.stop", "shell.input", "memory.forget", "agent.message", "agent.inbox")
-SPARE = frozenset({"file.search", "file.diff", "file.move", "file.delete", "file.grep", "file.rank", "file.rank_language",
-                   "file.line", "file.page", "file.find", "python.symbols", "python.imports"})
+         "shell.start", "shell.output", "shell.stop", "tools.more")
+# Kept off the shelf, in plain words. A model asks for one with MORE (Grandpa, 2026-12-25: "hey, we've got more
+# tools ... if you need something, just ask") and has it from its next step on.
+SPARE = {
+    "file.find": "find files by a name pattern", "file.grep": "search for text inside many files",
+    "file.search": "search for text in one file", "file.move": "move or rename a file", "file.delete": "delete a file",
+    "file.diff": "preview and compare a change before writing it", "file.page": "read a long file page by page",
+    "file.line": "read one exact line of a file", "file.rank": "find the places in source code that fit some words best",
+    "file.rank_language": "find the places in source code of one programming language",
+    "python.symbols": "find python functions and classes", "python.imports": "list the imports of a python file",
+    "shell.input": "type into a running background program and answer its questions",
+    "memory.forget": "delete or forget a saved note", "agent.message": "send a message to a helper that is still working",
+    "agent.inbox": "read the messages helpers sent you"}
+MORE = "tools.more"
+_ADD_AT_ONCE = 4
 
 
 class Offered(list):
@@ -145,6 +157,44 @@ class Offered(list):
     def __init__(self, items, also=()):
         super().__init__(items)
         self.also = tuple(also)
+
+
+def more_spec(broker):
+    """The tool that hands out the tools kept off the short shelf. It grants nothing: each is the seat's already."""
+    def words(text):
+        return {word[:5] for word in re.findall(r"[a-z]{3,}", text.lower())} - {"the", "and", "file", "files", "tool", "tools",
+                                                                               "need", "want", "with", "for", "some", "one"}
+
+    async def more(need=None):
+        spare = {name: about for name, about in SPARE.items() if name in broker.specs}
+        asked = (need or "").lower().replace("_", ".")
+        fits = [name for name in spare if name in asked.split()]
+        if not fits:
+            score = {name: len(words(asked) & words(name + " " + about)) for name, about in spare.items()}
+            best = max(score.values(), default=0)
+            fits = [name for name in spare if best and score[name] == best]
+        if not fits or len(fits) > _ADD_AT_ONCE:
+            return {"added": [], "there are": spare, "note": "ask again with one of these names to have it on your list"}
+        return {"added": [{"name": name, "does": broker.specs[name].description,
+                           "takes": broker.specs[name].schema()["parameters"]["properties"]} for name in fits],
+                "note": "on your list from your next step on"}
+    return ToolSpec(MORE, "Your list of tools is kept short; there are more. Ask here when none on the list fits: say what "
+                          "you need in a few words, such as 'rename a file' or 'type into a running program', and the tools "
+                          "that fit are on your list from your next step on. Leave need out to see all their names.",
+                    {"need": 200}, "files:read", "allow", more, optional=frozenset({"need"}))
+
+
+def asked_for(events):
+    """The SPARE tools a task's record shows it asked for."""
+    names = set()
+    for event in events:
+        payload = event["payload"]
+        if event["kind"] == "tool_result" and payload.get("name") == MORE and payload.get("status") == "ok":
+            try:
+                names |= {item["name"] for item in json.loads(payload["content"])["added"]}
+            except (KeyError, TypeError, ValueError):
+                continue  # an odd or shortened record adds nothing
+    return names & set(SPARE)
 
 
 _PLACES = frozenset({"path", "directory", "source", "destination"})
@@ -176,16 +226,17 @@ class Broker:
         # Scopes the operator's tryout switch lets an open seat use without asking (tryout.FREE).
         self.free = frozenset(free)
 
-    def catalog(self, scopes):
+    def catalog(self, scopes, asked=()):
         """The tools a model is offered. In tryout mode with a terminal, a short shelf (FIRST, then the rest):
-        what the terminal does as well (SPARE) is not shown, but a call to it still runs."""
+        SPARE tools are shown once the model asked for them (asked_for), and a call to one runs either way."""
         granted = [spec for spec in self.specs.values() if spec.scope in scopes and spec.risk in {"allow", "ask"}]
         run = self.specs.get(RUN)
         if not self.free or OPEN_SEAT not in scopes or run not in granted:
             return [spec.schema() for spec in granted]
         place = {name: index for index, name in enumerate(FIRST)}
-        shelf = sorted((spec for spec in granted if spec.name not in SPARE), key=lambda spec: place.get(spec.name, len(place)))
-        return Offered((spec.schema() for spec in shelf), also=[spec.name for spec in granted if spec.name in SPARE])
+        away = {spec.name for spec in granted if spec.name in SPARE and spec.name not in asked}
+        shelf = sorted((spec for spec in granted if spec.name not in away), key=lambda spec: place.get(spec.name, len(place)))
+        return Offered((spec.schema() for spec in shelf), also=sorted(away))
 
     def tidied(self, call, scopes):
         """(the call as its tool can take it, what was changed). A terminal command handed to another shell
