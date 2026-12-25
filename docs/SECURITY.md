@@ -1708,6 +1708,20 @@ listed, though they reach nothing (no network); the approved origin sees
 whatever the page's scripts put in same-origin GET URLs; there is no per-site
 allow list, cookie jar, form filling, clicking or downloads.
 
+### The seat's own GitHub (2026-12-25)
+
+`--seat-github FILE` (`seat_github.py`, docs/SEAT_GITHUB.md) gives an open seat
+tools for one separate GitHub account. The everyday ones (scope `github:work`)
+ask; merging, making public and creating a repository (scope `github:gate`)
+always ask. Only the named account's repositories are written, only on branches
+`seat/NAME`, never forced, and only when the token belongs to that account. The
+token stays in the runtime's process and in a memory file handed to one Git
+process that runs outside the workspace; no clone the seat can change ever meets
+it. Subagents and the reviewer never get these scopes. Known gaps: the bench's
+Git parses packs from public repositories (object checks on, three harmless old
+flaws tolerated); a seat may push whatever its workspace holds to the account's
+own repository; the real GitHub is Unverified.
+
 ### gVisor as an optional seat runtime (2026-12-16)
 
 `--shell-runtime runsc` runs every seat container under gVisor, whose own

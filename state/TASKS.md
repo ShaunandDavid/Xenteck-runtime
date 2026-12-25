@@ -3956,3 +3956,18 @@ no Docker inside the distro so Docker cases skip):
   `--network=none` as before.
 
 X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. Open: the first real provider call (operator's own), resumable hosted failures outside conversations, real GitHub, and a pinned browser test of the window.
+
+## The seat's own GitHub (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 42)
+
+- Status: Integration-tested against a stand-in on loopback with a made-up
+  token (local; hosted CI: not yet run when this was written; the room entry
+  names the runs). The real GitHub: Unverified until Grandpa's own token. The
+  solid room: Missing (the option is refused there).
+- What changed: `src/xenteck/seat_github.py` and `--seat-github FILE`: list,
+  clone, push `seat/NAME`, pull request, issues, test results (scope
+  `github:work`); merge, make public, create (scope `github:gate`, always asks).
+- In tryout mode `github:work` needs no ask; the account is connected, changed
+  and removed on the chat window's GitHub screen with no restart
+  (`seat_github.Account`); the window words the steps and asks plainly.
+- Default unchanged: without the option nothing differs.
+- CI: the test job pins `tests/test_seat_github.py` (`Ran 13 tests`).

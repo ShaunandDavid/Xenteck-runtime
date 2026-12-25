@@ -47,6 +47,13 @@ class Say(_Model):
     model: str | None = Field(default=None, max_length=150)
 
 
+class ConnectGitHub(_Model):
+    """The seat's own GitHub account from the window's GitHub screen. The token is used and saved by
+    seat_github.Account and never returned; a request that cannot be read is refused without repeating it."""
+    account: str = Field(min_length=1, max_length=60)
+    token: str = Field(min_length=8, max_length=4_200)
+
+
 class AddApi(_Model):
     """One API from the window's APIs screen. The key is used and saved by connections.py and never
     returned; a request that cannot be read is refused without repeating any of it (_body)."""
@@ -365,6 +372,37 @@ def attach(app, chats, facts):
             raise HTTPException(404, str(exc)) from None
         chats._models = (None, 0.0)
         return {"removed": label}
+
+    @app.get("/chat/github")
+    def github():
+        account = chats.engine.github
+        if account is None:
+            return {"offered": False, "account": None, "trouble": None}
+        return {"offered": True, "account": account.name, "trouble": account.trouble}
+
+    @app.post("/chat/github", status_code=201)
+    async def connect_github(request: Request):
+        if chats.engine.github is None:
+            raise HTTPException(409, "this window has no GitHub")
+        said = await _body(request, ConnectGitHub)
+        try:
+            with admission():
+                pass  # nothing new goes out while the stop cord is on
+            return await chats.engine.github.connect(said.account, said.token)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, TimeoutError):
+            raise HTTPException(504, "GitHub did not answer in time. Nothing was saved.") from None
+
+    @app.post("/chat/github/remove")
+    async def disconnect_github():
+        if chats.engine.github is None:
+            raise HTTPException(409, "this window has no GitHub")
+        try:
+            await chats.engine.github.disconnect()
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+        return {"account": None}
 
     @app.get("/chat/models")
     async def models():

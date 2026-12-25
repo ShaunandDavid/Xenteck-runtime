@@ -3219,3 +3219,30 @@ provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 | The APIs screen in Chrome, desktop and phone width: a refusal, two APIs added, a model picked, one removed; no key left in the page | Looked at once (local) |
 | OpenAI, Anthropic and xAI directly | Unverified |
 | An answer from any real model; prompt caching at OpenRouter | Unverified |
+
+## The seat's own GitHub (2026-12-25 UTC, Opus 5.6 hourly run, plan v11 item 42)
+
+`src/xenteck/seat_github.py`, `src/xenteck/seat_git.py` (`_place`, `_run(https=)`),
+`src/xenteck/cli.py` (`--seat-github`), `src/xenteck/seat_agents.py`,
+`src/xenteck/seat_brief.py`, `src/xenteck/tryout.py`,
+`src/xenteck/chat_api.py`, the page; `tests/test_seat_github.py` (13) against
+`tests/github_standin.py`. The CI test job pins its pass line: "GitHub: a seat
+cloned, changed, pushed its own branch and opened a pull request on the stand-in;
+merging to main, going public and another account's repository each stopped; the
+token appeared nowhere."
+
+| Check | Status |
+| --- | --- |
+| Through the runtime and the engine: a seat cloned, wrote a file, committed, pushed `seat/fix` and opened one pull request; merge and make-public waited for the operator, who refused, and nothing was sent for either; a push to another owner's public repository was refused by the runtime although the ask was allowed | Integration-tested (stand-in on loopback; local; hosted CI: not yet run when this was written; the room entry names the runs) |
+| The token: in no process's arguments or readable environment while the stand-in held each request, in no file but the operator's key file, in no event and no output; not handed over when another owner's repository is cloned, even when the server asks | Integration-tested (same) |
+| Allowed by the operator, merge, make-public and create each happened once; a created repository is private and can be cloned at once | Integration-tested (same) |
+| A token of another account: nothing done, not even a read; another account's private repository never read; a moved repository, a private or loopback address, an untrusted certificate and a wrong token each refused | Integration-tested (same) |
+| A diverged branch is not forced; a clone whose Git configuration gained a proxy, a credential helper or a rewritten address is refused before anything is sent; its recorded origin is never used as an address; a push of 3 MB went through in chunks | Integration-tested (same) |
+| Issues, comments and logs come back marked untrusted and clipped; a job's log is fetched from the other host without the token and its address is not shown | Integration-tested (same) |
+| A create whose answer never came is `GitHubUnconfirmed` (outcome unknown); a hold during a push stopped it, no Git process of it was left, and one lease waited for signed review | Integration-tested (same) |
+| Scratch mutations, each reverted, each failing the file: the token offered for another owner's clone; the account never checked; merge not asking; private addresses allowed. One did not fail it: killing only Git's first process on a hold (its helper ended by itself) | Fixture-tested |
+| In tryout mode, behind the real chat window: no GitHub tool offered before an account is connected; a wrong name, a token of another account and a wrong token each said in words with nothing saved; once connected, the same conversation cloned, wrote, committed and opened a pull request with no ask and no restart; the merge showed as an ask, was refused, and nothing was merged; removed, the tools and the token were gone and the model's key stayed | Integration-tested (same) |
+| A saved account is used at the next start with nobody asked; one that cannot be read is said and offers nothing | Integration-tested (same) |
+| The window in Chromium, desktop and phone width: the GitHub screen, a refused token, a connected account, the steps in plain words, an ask allowed and one refused | Looked at once (local, screenshots); no browser test pins it yet |
+| Without the option no `github.*` tool or scope exists; subagents never get these scopes; with `--seat-room` the option is refused | Fixture-tested |
+| The real GitHub, a real token, its rate limits and rules; the solid room | Unverified / Missing |

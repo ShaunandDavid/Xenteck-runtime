@@ -44,6 +44,8 @@ this runtime does not carry back.
 - Read, write and delete anything in its workspace. There is no undo in this mode; ask it to use Git
   inside a project folder.
 - Start helpers and keep notes.
+- Work in a GitHub account made for it, once you connected one (below): clone, push its own branches, open
+  pull requests, read issues and test results. Merging, making a repository public and creating one ask.
 
 Anything outside that list still stops and asks you in the window.
 
@@ -68,6 +70,12 @@ Anything outside that list still stops and asks you in the window.
 - A web page a model builds is downloaded, not opened inside the window: opened there it could act as
   the window.
 - No claim of absolute security.
+
+## Give it a GitHub account
+
+Make a new GitHub account just for it and a token there (the window's GitHub screen says which boxes to
+tick; docs/SEAT_GITHUB.md has the whole story). Press **GitHub**, type the account's name, paste the token,
+**Test and save**. It never works in your other accounts: a token that is not the named account's is refused.
 
 ## Set up a machine (once)
 

@@ -648,6 +648,15 @@ jobs:
           grep -Fqx "Tool gaps: file.write created missing folders inside the workspace; file.move and file.delete moved and deleted workspace files with file.write's scope and risk and the same path rules; a move onto an existing file, a folder, a link, a hard link, a private name, a parent or absolute path and a linked folder were refused with nothing changed inside or outside the workspace; the light shell masked every nested .env file and folder as it masks the top one." "$scratch/tool-gaps.log"
           grep -Eq '^Ran 11 tests' "$scratch/tool-gaps.log"
           grep -Fqx 'OK (skipped=2)' "$scratch/tool-gaps.log"  # the real container runs in the sandbox job, the solid room in the room step
+      - name: Verify the seat's own GitHub against a stand-in
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_seat_github.py -v 2>&1 | tee "$scratch/seat-github.log"
+          grep -Fqx "GitHub: a seat cloned, changed, pushed its own branch and opened a pull request on the stand-in; merging to main, going public and another account's repository each stopped; the token appeared nowhere." "$scratch/seat-github.log"
+          grep -Eq '^Ran 13 tests' "$scratch/seat-github.log"
+          grep -Fqx 'OK' "$scratch/seat-github.log"
       - name: Verify CI apt installs survive a failing apt source the step does not use
         run: |
           set -euo pipefail
