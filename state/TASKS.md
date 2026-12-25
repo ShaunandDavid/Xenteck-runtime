@@ -3956,7 +3956,7 @@ no Docker inside the distro so Docker cases skip):
   refuses a network that reaches any other TCP port of this machine. No setting:
   `--network=none` as before.
 
-X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. Open: the first real provider call (operator's own), resumable hosted failures outside conversations, real GitHub, and a pinned browser test of the window.
+X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. A first real model, a free one at OpenRouter, answered in the window on 2026-12-24 at 11:33 PM Eastern (read by the attended chat from the record on Grandpa's laptop). Open: a tool call by a real model, real GitHub, replies word by word.
 
 ## The test that went red by chance (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 35)
 
@@ -3969,8 +3969,6 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   that found the peer, and does nothing until that file exists (20 s at most).
 - Tests only: nothing under `src/` changed. The accounts the watch may see are
   judged exactly as before. CI pins "Ran 11 tests" for the file.
-
-X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. Open: the first real provider call (operator's own), real GitHub, and a pinned browser test of the window. Resumable hosted failures outside conversations: the section below.
 
 ## A provider in trouble does not kill a task (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 37)
 
@@ -3987,3 +3985,13 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
 - Default unchanged: local seats and conversations behave as before.
 - CI: test job pins `tests/test_hosted_trouble.py` (`Ran 13 tests`) and its pass
   line; console job pins the second line of `web/tests/hosted-seat.spec.js`.
+
+## The chat window in a browser (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39's pass line)
+
+- Status: Integration-tested in Chromium against a stand-in provider (local;
+  hosted CI: not yet run when this was written, the room entry names the runs).
+- What changed: `web/tests/chat-window.spec.js` with
+  `scripts/chat_window_fixture.py`; the console job pins its two lines. It found
+  one bug, fixed in `chat_api.Chats.view`: the first message of a conversation
+  was drawn again at every look of the page until the first step came.
+- Not here: replies word by word; the APIs screen has no browser test yet.
