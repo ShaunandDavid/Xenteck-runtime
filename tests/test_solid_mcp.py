@@ -414,10 +414,15 @@ class RoomHelperPeer(unittest.TestCase):
 
 
 class Watch:
-    """Every account that ran a process whose command line carries marker, while the watch was on."""
+    """Every account that ran a process whose command line carries marker, while the watch was on.
 
-    def __init__(self, marker):
+    The watch reads /proc again and again, so on a busy machine a peer that answers at once can come
+    and go between two readings. It therefore makes the file seen after the first whole reading that
+    found such a process, whatever its account, and the peer waits for that file (room_mcp_peer.py)."""
+
+    def __init__(self, marker, seen, pause=0.02):
         self.marker, self.uids, self.stop = marker.encode(), set(), threading.Event()
+        self.seen, self.pause = seen, pause
         self.thread = threading.Thread(target=self.run, daemon=True)
 
     def run(self):
@@ -430,9 +435,12 @@ class Watch:
                         self.uids.add(os.stat(f"/proc/{name}").st_uid)
                 except OSError:
                     continue
-            self.stop.wait(0.02)
+            if self.uids:
+                self.seen.touch()
+            self.stop.wait(self.pause)
 
     def __enter__(self):
+        self.seen.unlink(missing_ok=True)
         self.thread.start()
         return self
 
@@ -471,6 +479,7 @@ class RealSolidMcp(unittest.TestCase):
         shutil.copy(PEER, self.peers / "peer.py")
         (self.peers / "peer.py").chmod(0o644)
         self.marker = "xt-room-mcp-" + uuid4().hex[:8]
+        self.seen = self.peers / "seen"  # the watch makes it; the room's account can only look for it
         self.gate, self.system, self.keys = self.enroll()
 
     def enroll(self):
@@ -489,9 +498,11 @@ class RealSolidMcp(unittest.TestCase):
                                  "threshold_reached", uuid4().hex, int(time.time()) + 45)
         self.gate.submit(command, self.keys[0].sign(command.signable()))
 
-    def tools(self, variant, script=None, risk="ask"):
+    def tools(self, variant, script=None, risk="ask", watched=False):
+        """watched: the peer stays up until a Watch has seen it, within a time limit that leaves room for that."""
         path = operator_file(self.operator, "/usr/bin/python3",
-                             ["-I", str(script or self.peers / "peer.py"), variant, self.marker], risk=risk)
+                             ["-I", str(script or self.peers / "peer.py"), variant, self.marker,
+                              *([str(self.seen)] if watched else [])], risk=risk, timeout=30 if watched else 8)
         return path, SolidMcp(room.RoomChannel(self.settings), load(path, self.work, room=True))
 
     def engine(self, tools, script, name):
@@ -515,9 +526,9 @@ class RealSolidMcp(unittest.TestCase):
         self.assertEqual(_room_processes(self.uid), [])
 
         # 1. The seat asks, the operator approves, the peer answers from the room as the room's account.
-        path, tools = self.tools("valid")
+        path, tools = self.tools("valid", watched=True)
         engine, task = self.engine(tools, {0: call("mcp.notes.lookup", term="probe"), 1: say("found it")}, "valid")
-        with Watch(self.marker) as watch:
+        with Watch(self.marker, self.seen) as watch:
             row = self.run_task(engine, task)
             self.assertEqual(row["state"], "WAITING_APPROVAL")
             self.assertEqual(tools.started, [], "the peer started before the operator approved the call")
@@ -555,9 +566,9 @@ class RealSolidMcp(unittest.TestCase):
         asyncio.run(self.room_text(channel, f"cp {self.peers / 'peer.py'} {own}"))
         self.addCleanup(lambda: asyncio.run(self.room_text(room.RoomChannel(self.settings),
                                                            f'rm -f {own}; rm -rf -- "$PWD"')))
-        _, tools = self.tools("valid", script=own, risk="allow")
+        _, tools = self.tools("valid", script=own, risk="allow", watched=True)  # had it started, it would be seen
         engine, task = self.engine(tools, {0: call("mcp.notes.lookup", term="probe"), 1: say("done")}, "own")
-        with Watch(self.marker) as watch:
+        with Watch(self.marker, self.seen) as watch:
             self.assertEqual(self.run_task(engine, task)["state"], "COMPLETE")
         [result] = self.results(engine, task)
         self.assertEqual((result["status"], result["code"]), ("error", "RoomError"))  # the room refused it
@@ -584,6 +595,16 @@ class RealSolidMcp(unittest.TestCase):
         self.assertEqual(alive(self.marker), [], "a process of the peer is alive after the hold")
         self.assertEqual(_room_processes(self.uid), [], "a process of the seat is alive on the room after the hold")
         print(PASS)
+
+    def test_a_peer_that_answers_at_once_is_seen_by_a_slow_watch(self):
+        """The watch reads /proc only every 2 seconds here, as if the machine were very busy."""
+        _, tools = self.tools("valid", risk="allow", watched=True)
+        engine, task = self.engine(tools, {0: call("mcp.notes.lookup", term="probe"), 1: say("done")}, "slow")
+        with Watch(self.marker, self.seen, pause=2) as watch:
+            self.assertEqual(self.run_task(engine, task)["state"], "COMPLETE")
+        [result] = self.results(engine, task)
+        self.assertEqual(result["status"], "ok", result)
+        self.assertEqual(watch.uids, {self.uid})
 
     @staticmethod
     async def room_text(channel, command):
