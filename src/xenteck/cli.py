@@ -4,6 +4,7 @@ import asyncio
 from contextlib import nullcontext
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -316,7 +317,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         reserved = len(json.dumps([spec.schema() for spec in specs]).encode("utf-8")) + 4_096
         profile_limits = dict(profile_limits or {})
         profile_limits[seat] = fitted_limits(profile_limits.get(seat, ProfileLimits()), model_context, reserved)
-    engine = Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs, free=tryout_scopes(tryout)),
+    free = tryout_scopes(tryout)
+    if tryout:
+        specs = tryout_words(specs)
+    engine = Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs, free=free),
                     verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance,
                     wall_seconds=wall_seconds)
     if workspace is not None:
@@ -350,6 +354,14 @@ def tryout_scopes(tryout):
         raise ValueError("tryout mode is a yes or no")
     from .tryout import FREE
     return FREE if tryout else frozenset()
+
+
+def tryout_words(specs):
+    """The look-ups' descriptions without "the operator approves each", which tryout mode makes untrue."""
+    from dataclasses import replace
+    return [replace(spec, description=re.sub(r"the operator approves each (\w+) and sees (?:its|the) exact \w+",
+                                             r"no approval needed, every \1 is recorded", spec.description))
+            for spec in specs]
 
 
 def new_task_profile(engine, model):

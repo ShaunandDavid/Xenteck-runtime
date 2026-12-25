@@ -322,6 +322,18 @@ class FreeInside(unittest.TestCase):
         self.assertEqual(set(outcomes(off, scopes).values()), {"ask"})
         self.assertEqual(set(outcomes(on, scopes - {OPEN_SEAT}).values()), {"ask"})  # an open seat only
 
+    def test_a_model_is_not_told_to_wait_for_an_approval_it_does_not_need(self):
+        from xenteck.cli import tryout_words
+        from xenteck.seat_browser import SeatBrowser
+        from xenteck.seat_search import SeatSearch
+        from xenteck.seat_web import WebFetch
+        specs = [SeatSearch("http://127.0.0.1:8888").spec(), WebFetch().spec(),
+                 SeatBrowser(__file__).spec()]
+        self.assertTrue(all("the operator approves each" in spec.description for spec in specs))
+        for spec in tryout_words(specs):
+            self.assertIn("no approval needed, every", spec.description)
+            self.assertNotIn("approves", spec.description)
+
     def test_open_internet_lifts_the_list_and_nothing_else(self):
         settings = GatewaySettings("127.0.0.1", 0, [ANY])
         self.assertTrue(settings.allows("anything.example"))
