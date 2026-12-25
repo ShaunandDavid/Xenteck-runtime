@@ -18,6 +18,7 @@ from unittest import mock
 try:
     import httpx
     import uvicorn
+    from xenteck import chat_api
     from xenteck.api import create_app
 except ImportError:
     httpx = None
@@ -478,6 +479,19 @@ class ChatWindow(unittest.TestCase):
                          [(False, True, False)] + [(True, True, False)] * 3)
         self.assertEqual([item["status"] for item in kinds(view, "result")], ["ok", "ok"])
         self.assertIn("a.txt", kinds(view, "result")[1]["text"])
+
+    def test_a_turn_that_ends_during_a_look_never_shows_half_of_it_as_finished(self):
+        ended = []
+        row = {"state": "RUNNING", "profile": "hosted:m", "created": 1.0, "prompt": "Hi", "turns": 0}
+        chats = chat_api.Chats.__new__(chat_api.Chats)
+        chats.engine = mock.Mock(writing={"k": mock.Mock(turn=1, text="Half a")})
+        chats.ledger = mock.Mock(events=lambda key: [])
+        chats.problems = {}
+        chats.model_of = lambda row: "m"
+        chats.working = lambda key: not ended
+        chats.row = lambda key: ended.append(key) or row  # the turn ends just after the record was read
+        view = chats.view("k", -1)
+        self.assertEqual((view["state"], view["writing"], view["working"]), ("RUNNING", "Half a", True))
 
     def test_a_built_page_opens_under_an_address_that_is_not_the_windows(self):
         window = self.window()

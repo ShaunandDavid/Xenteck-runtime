@@ -300,17 +300,20 @@ class Chats:
         return sorted(found, key=lambda chat: chat["touched"], reverse=True)
 
     def view(self, key, after):
+        # Asked before the record is read: when it says the turn is over, what is read after it is the whole
+        # turn. Asked last, a turn that ended meanwhile was shown as finished with only half of its reply.
+        working = self.working(key)
         writing = self.engine.writing.get(key)  # looked at before the record, so a reply is never in both
         row = self.row(key)
         events = self.ledger.events(key)
         shown = [item for item in items(events) if item["seq"] > after][:PAGE_EVENTS]
         if after < 0:  # the first message is item 0: a page that has it does not get it again
             shown.insert(0, {"seq": 0, "at": row["created"], "type": "you", "text": row["prompt"]})
-        result = {"id": key, "state": row["state"], "working": self.working(key), "model": self.model_of(row),
+        result = {"id": key, "state": row["state"], "working": working, "model": self.model_of(row),
                   "items": shown, "last": shown[-1]["seq"] if shown else after,
                   "usage": model_usage.totals(events), "problem": self.problems.get(key),
                   "waiting": len(conversation.undelivered(events))}
-        if result["working"]:
+        if working:
             try:
                 result["busy"] = getattr(self.engine.providers.resolve(row["profile"]), "busy", None)
             except ValueError:

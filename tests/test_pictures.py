@@ -191,7 +191,7 @@ class Forms(unittest.TestCase):
         self.assertLess(weight({"messages": wire_messages(heavy)}, heavy), 10_000)
 
 
-@unittest.skipUnless(CHROME and os.geteuid() != 0, "needs Chrome or Chromium and an ordinary user")
+@unittest.skipUnless(chat and CHROME and os.geteuid() != 0, "needs the api extra, Chrome or Chromium and an ordinary user")
 class BuiltPage(unittest.TestCase):
     def test_a_page_from_the_workspace_is_photographed(self):
         with TemporaryDirectory() as folder:
