@@ -31,6 +31,8 @@ def workspace_path_parts(path, private=PRIVATE):
     return parts
 
 class Workspace:
+    private = PRIVATE  # for every kind of workspace, also one that makes itself (cli's PinnedWorkspace)
+
     def __init__(self, root, readonly_prefixes=(), private=PRIVATE):
         """private: names the file tools refuse. Empty in tryout mode, whose folder is the model's own."""
         self.root, self.private = Path(root).absolute(), private
