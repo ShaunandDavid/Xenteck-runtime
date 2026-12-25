@@ -4,6 +4,7 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -17,6 +18,7 @@ try:
 except ImportError:
     Ed25519PrivateKey = None
 
+from test_live_runner_busy_real import pause_outside
 from xenteck import bash_job, docker_batch, governed_surface
 from xenteck.governance import ControlCommand, GovernanceHeld, HoldCoordinator
 from xenteck.workspace import Workspace
@@ -587,7 +589,14 @@ class GovernedSurfaces(unittest.IsolatedAsyncioTestCase):
         second = self.root / "second"
         process, pin = await owner(second, 0)
         [waiting] = fixtures("running") - before
-        trigger = await asyncio.to_thread(self.control, "submit", self.envelope("trigger", "threshold_reached", 0))
+        # Paused while the control CLI commits, as in tests/test_batch_review_resume_real.py: left running, the
+        # owner's own hold check can meet that commit and, on a slow disk, be fenced ("governance store is
+        # unavailable; execution fenced") instead of reading the hold (hosted CI run 51807813273, 2026-12-25).
+        await asyncio.to_thread(pause_outside, process, self.gate.path)
+        try:
+            trigger = await asyncio.to_thread(self.control, "submit", self.envelope("trigger", "threshold_reached", 0))
+        finally:
+            process.send_signal(signal.SIGCONT)
         self.assertEqual(trigger.returncode, 0, trigger.stderr)
         out, err = await asyncio.wait_for(process.communicate(), 30)
         self.assertEqual(process.returncode, 2, err.decode())
