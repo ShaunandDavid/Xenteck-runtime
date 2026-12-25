@@ -194,7 +194,8 @@ class LostWorkerFailClosedReal(unittest.TestCase):
         self.runners.append(runner)
         deadline = monotonic() + 30
         while not any(row[0] == "tools/call" for row in self.log(log)):
-            self.assertIsNone(runner.poll(), "the runner ended before its call reached the peer")
+            if runner.poll() is not None:
+                self.fail("the runner ended before its call reached the peer: " + runner.communicate()[1].decode()[-600:])
             self.assertLess(monotonic(), deadline, "the call never reached the peer")
             sleep(0.05)
         return state, task, log, runner
@@ -220,8 +221,13 @@ class LostWorkerFailClosedReal(unittest.TestCase):
         self.assertEqual([json.loads(content)["status"] for content in told], ["unknown"])
 
     def test_only_the_reviewed_call_of_a_killed_runner_is_released(self):
-        first, second = self.start("first"), self.start("second")
-        for _, _, log, runner in (first, second):
+        # One after the other: a live runner's own hold checks can meet the next one's first writes, and
+        # on a slow disk that one is then fenced at its start (the store waits only 0.25 s for a lock;
+        # it happened in hosted CI, push run 51729595553).
+        started = []
+        for name in ("first", "second"):
+            started.append(self.start(name))
+            _, _, log, runner = started[-1]
             runner.send_signal(signal.SIGKILL)
             runner.communicate()
             peer_pid = self.log(log)[0][-1]
@@ -229,6 +235,7 @@ class LostWorkerFailClosedReal(unittest.TestCase):
             while alive(peer_pid):  # its input closed with the runner, so the peer exits
                 self.assertLess(monotonic(), deadline, "the peer outlived its killed runner")
                 sleep(0.05)
+        first, second = started
         # Both runners died mid-call with no hold: every lease they held is still recorded as running.
         named = {}
         for name, (state, task, _, _) in zip(("first", "second"), (first, second)):

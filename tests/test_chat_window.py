@@ -434,6 +434,27 @@ class FreeInside(unittest.TestCase):
             self.assertIn(words, spec.problem(arguments))
         self.assertIn("shell.output takes: job, wait (optional), all (optional)", spec.problem({}))
 
+    def test_a_command_given_to_the_wrong_shell_tool_runs_as_a_command(self):
+        async def nothing(**_):
+            return None
+        broker = Broker([
+            ToolSpec("shell.run", "d", {"command": 99, "timeout": 60}, "shell:gateway", "ask", nothing,
+                     types={"timeout": "integer"}, optional=frozenset({"timeout"})),
+            ToolSpec("shell.output", "d", {"job": 64, "wait": 20}, "shell:run", "ask", nothing,
+                     types={"wait": "integer"}, optional=frozenset({"wait"})),
+            ToolSpec("file.delete", "d", {"path": 99}, "files:write", "ask", nothing)], free=tryout.FREE)
+        scopes = {OPEN_SEAT, "shell:gateway", "shell:run", "files:write"}
+        for name in ("shell.output", "unknown"):
+            call, notes = broker.tidied(ToolCall(name, {"command": "ls", "wait": 15, "timeout": "90"}), scopes)
+            self.assertEqual((call.name, call.arguments), ("shell.run", {"command": "ls", "timeout": 60}))
+            self.assertEqual(notes[0], f"{name} does not take a command, so it was run with shell.run")
+        # Never another tool than that one, never without its scope, and other calls keep their own.
+        for given in (ToolCall("unknown", {"path": "a"}), ToolCall("file.delete", {"path": "a", "command": "ls"}),
+                      ToolCall("shell.output", {"job": "j"})):
+            self.assertEqual(broker.tidied(given, scopes)[0].name, given.name)
+        self.assertEqual(broker.tidied(ToolCall("shell.output", {"command": "ls"}), scopes - {"shell:gateway"})[0].name,
+                         "shell.output")
+
     def test_open_internet_lifts_the_list_and_nothing_else(self):
         settings = GatewaySettings("127.0.0.1", 0, [ANY])
         self.assertTrue(settings.allows("anything.example"))

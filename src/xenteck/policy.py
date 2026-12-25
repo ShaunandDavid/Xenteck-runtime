@@ -130,6 +130,7 @@ OPEN_SEAT = "seat:open"
 WORKSPACE_INTERNAL = frozenset({"files:read", "files:write", "shell:run", "shell:room-closed"})
 OPEN_SEAT_VERSION = "1+open-seat"
 TRYOUT_VERSION = "1+tryout"
+RUN = "shell.run"  # the tool that runs one terminal command
 
 
 @dataclass(frozen=True)
@@ -149,9 +150,17 @@ class Broker:
         return [spec.schema() for spec in self.specs.values()
                 if spec.scope in scopes and spec.risk in {"allow", "ask"}]
 
-    def tidied(self, call):
-        """(the call as its tool can take it, what was changed); an unknown tool's is left as it came."""
-        spec = self.specs.get(call.name)
+    def tidied(self, call, scopes):
+        """(the call as its tool can take it, what was changed). A terminal command handed to another shell
+        tool, or to a tool that does not exist, is run as the command it plainly is; nothing else changes
+        tools, and policy judges the call that will run. An unknown tool's other calls are left as they came."""
+        spec, run = self.specs.get(call.name), self.specs.get(RUN)
+        if (run is not None and run.scope in scopes and isinstance(call.arguments, dict)
+                and type(call.arguments.get("command")) is str
+                and (spec is None or call.name.startswith("shell.") and "command" not in spec.fields)):
+            arguments, notes = run.tidied(call.arguments)
+            return replace(call, name=RUN, arguments=arguments), [
+                f"{call.name} does not take a command, so it was run with {RUN}", *notes]
         if spec is None:
             return call, []
         arguments, notes = spec.tidied(call.arguments)

@@ -27,6 +27,7 @@ NAME = "web.fetch"
 MAX_URL = 2048
 MAX_BYTES = 2 * 1024 * 1024
 MAX_TEXT = 48 * 1024
+THIN = 200  # characters of a page of scripts below which it says next to nothing without them
 MAX_LINKS = 30
 TIMEOUT = 20
 AGENT = "XenTeck-seat/0 (fetch approved by its operator)"
@@ -181,10 +182,11 @@ class WebFetch:
                     text = bytes(body).decode(response.encoding or "utf-8", "replace")
             except httpx.HTTPError:
                 raise WebFetchError("the fetch failed (connection, TLS or timeout)") from None
-        links = []
+        links, scripted = [], False
         if kind in ("text/html", "application/xhtml+xml"):
             parser = _Text(url)
             parser.feed(text)
+            scripted = "<script" in text.lower() and len(parser.text()) < THIN
             text, links = parser.text(), parser.links
         if len(text.encode("utf-8")) > MAX_TEXT:
             text, clipped = text.encode("utf-8")[:MAX_TEXT].decode("utf-8", "ignore"), True
@@ -194,4 +196,7 @@ class WebFetch:
             result["links"] = links
         if clipped:
             result["clipped"] = True
+        if scripted:
+            result["note"] = ("this page builds itself with scripts, so little of it shows here; "
+                              "browser.open, if you have it, runs them")
         return result

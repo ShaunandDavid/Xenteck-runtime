@@ -139,6 +139,14 @@ class SeatWeb(unittest.TestCase):
         self.assertEqual(result["redirect"], "https://example.com/elsewhere")
         self.assertNotIn("content", result)
 
+    def test_a_page_that_builds_itself_with_scripts_says_so(self):
+        shell = b"<html><head><title>Santa</title><script src='/main.js'></script></head><body><div id=root></div></body></html>"
+        result = self.fetch("https://example.com/", Site(body=shell))
+        self.assertIn("browser.open", result["note"])
+        words = b"<html><body><script>x()</script><p>" + b"Plenty to read here. " * 20 + b"</p></body></html>"
+        self.assertNotIn("note", self.fetch("https://example.com/", Site(body=words)))
+        self.assertNotIn("note", self.fetch("https://example.com/", Site(body=b"<html><body>Short.</body></html>")))
+
     def test_non_text_is_not_shown_and_text_is_bounded(self):
         binary = self.fetch("https://example.com/f.bin", Site(body=b"\x00" * 10,
                                                               headers={"content-type": "application/octet-stream"}))

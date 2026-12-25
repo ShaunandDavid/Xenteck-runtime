@@ -213,7 +213,7 @@ jobs:
           grep -Fqx 'OK' "$scratch/hosted-check.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_chat_window.py -v 2>&1 | tee "$scratch/chat-window.log"
-          grep -Eq '^Ran 20 tests' "$scratch/chat-window.log"
+          grep -Eq '^Ran 21 tests' "$scratch/chat-window.log"
           grep -Fqx 'OK' "$scratch/chat-window.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_connections.py -v 2>&1 | tee "$scratch/connections.log"
@@ -284,7 +284,7 @@ jobs:
           grep -Fqx 'A web fetch never contacted a host that resolves to a private or loopback address' "$scratch/web.log"
           grep -Fqx 'An open seat waited for the operator before a web fetch, then fetched the approved URL once' "$scratch/web.log"
           grep -Fqx 'A hold committed before a web fetch was sent stopped it' "$scratch/web.log"
-          grep -Eq '^Ran 10 tests' "$scratch/web.log"
+          grep -Eq '^Ran 11 tests' "$scratch/web.log"
           grep -Fqx 'OK (skipped=1)' "$scratch/web.log"  # the real-internet test is opt-in
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_search.py -v 2>&1 | tee "$scratch/search.log"

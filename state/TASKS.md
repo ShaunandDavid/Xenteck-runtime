@@ -3075,6 +3075,12 @@ no Docker inside the distro so Docker cases skip):
   today). Nothing here touches the hold; not changed. This commit gets new
   runs.
 
+- Fifth test hit, 2026-12-25 (Opus 5.6): push run 51729595553 on 5465cfd,
+  `tests/test_lost_worker_fail_closed_real.py`; a second runner started beside
+  a live one was fenced at its start. Same cause, reproduced with fsync
+  delayed 150 ms (old test 0 of 5, now 5 of 5). The test ends the first
+  runner before it starts the second. The store is not changed.
+
 ## A resume while the runner still works the call, with real processes (2026-12-16, Opus 5.5 hourly run, 17:06Z)
 
 - Fallback item (plan v6 items 1-5 done or claimed, item 6 waiting on

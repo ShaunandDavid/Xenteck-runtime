@@ -2772,6 +2772,13 @@ Same direction as the open seat. Three changes, each with the default path uncha
   (`policy.ToolSpec.tidied`), and the result says what was changed. A call that
   cannot run at all, because something needed is missing or there is no such
   tool, comes back with what was missing, and the window shows it.
+- **His second run of the same job** (75 steps, stopped by him): terminal
+  commands were handed to `shell.output` and sent back. A command given to
+  another shell tool now runs with `shell.run`, and only that; policy judges the
+  call that runs. It also spent eight minutes on one hidden address and never
+  began the page, so the brief now says to stop after about five tries, say
+  what was not found and finish the job; and the page reader says when a page
+  builds itself with scripts.
 - **In tryout mode** the workspace is the model's own: `.env`, `.git` and the
   like are no longer held back from its tools or made read-only in its terminal.
   A Git folder a model wrote can hold hooks, so do not run your own Git inside

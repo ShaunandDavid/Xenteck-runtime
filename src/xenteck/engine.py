@@ -851,7 +851,7 @@ class Engine:
             records = [spent, ("assistant", {"role": "assistant", "content": answer})]
             binding = {"governance_generation": lease.generation} if lease is not None else {}
             if chat:
-                tidied = [self.broker.tidied(call) for call in calls]
+                tidied = [self.broker.tidied(call, scopes) for call in calls]
                 calls, notes = [call for call, _ in tidied], [{"note": "; ".join(said)} if said else {} for _, said in tidied]
             else:
                 notes = [{} for _ in calls]

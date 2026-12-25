@@ -2208,7 +2208,7 @@ tools to open seats only, and a subagent child gets no checkpoint scope.
 
 ## Seat web fetch (2026-12-11)
 
-`tests/test_seat_web.py` (10 tests, one needing `XENTECK_WEB_TEST=1`): URL
+`tests/test_seat_web.py` (11 tests, one needing `XENTECK_WEB_TEST=1`): URL
 rules (scheme, port, credentials, spaces, length); private, loopback,
 link-local, metadata, shared, multicast, reserved and mapped addresses are
 refused; a fetch connects to the checked address with the name in Host and
@@ -3201,7 +3201,7 @@ at all; a hold closed the tunnel."
 
 ## The tryout version (2026-12-24, attended chat, Opus 5.6; plan v11 items 36 to 41 and 43)
 
-`tests/test_chat_window.py` (20), over real HTTP to the operator's own server with a stand-in HTTPS
+`tests/test_chat_window.py` (21), over real HTTP to the operator's own server with a stand-in HTTPS
 provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 
 | Check | Status |
