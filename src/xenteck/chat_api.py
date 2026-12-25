@@ -131,7 +131,8 @@ def items(events):
             operation = open_calls.pop(0) if open_calls else None
             out.append(base | {"type": "refused", "operation": operation, "reason": payload.get("reason", "")})
         elif kind == conversation.TURN_ENDED:
-            out.append(base | {"type": "ended", "reason": payload["reason"]})
+            out.append(base | {"type": "ended", "reason": payload["reason"]}
+                       | ({"partial": payload["partial"]} if payload.get("partial") else {}))
         elif kind == "seat_changed":
             out.append(base | {"type": "switched", "model": payload["to"].partition(":")[2] or payload["to"]})
         elif kind == hosted.CAP_EVENT:
@@ -251,6 +252,7 @@ class Chats:
         return sorted(found, key=lambda chat: chat["touched"], reverse=True)
 
     def view(self, key, after):
+        writing = self.engine.writing.get(key)  # looked at before the record, so a reply is never in both
         row = self.row(key)
         events = self.ledger.events(key)
         shown = [item for item in items(events) if item["seq"] > after][:PAGE_EVENTS]
@@ -265,6 +267,8 @@ class Chats:
                 result["busy"] = getattr(self.engine.providers.resolve(row["profile"]), "busy", None)
             except ValueError:
                 pass  # its API was just taken away; the turn itself says so
+        if writing is not None and writing.turn > row["turns"] and writing.text.strip():
+            result["writing"] = writing.text
         if row["state"] == "WAITING_APPROVAL":
             call = conversation.open_calls(events)
             if call and self.ledger.decision(key, call[0]["operation"]) == "pending":

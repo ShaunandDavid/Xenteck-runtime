@@ -153,6 +153,27 @@ Read on 2026-12-25: OpenRouter's "API Error Handling and Debugging"
 (developers.openai.com/api/docs/guides/error-codes; a summary of the page, not its own text). None of
 the three says whether a failed call is billed, so "may be billed" is this runtime's cautious reading.
 
+## Replies as they are written
+
+In a conversation the runtime asks for each reply as it is written (`"stream": true`), and the window shows the
+text while it comes. Every other hosted task still asks for its replies whole. The pieces only feed the
+window: nothing is done or recorded from one. When the reply is finished it is put back together into the
+form the provider would have sent whole, and from there every check, count, cap and record is the same.
+
+- **Stop costs less.** OpenRouter's page says that closing a streamed call stops the model's work and the
+  billing at the providers it lists as supported, and that a call that was not streamed goes on and is
+  billed in full. The runtime closes the connection at **Stop** either way.
+- What you had seen of a reply that was stopped or broke off stays in the conversation, marked as cut.
+  The model is not shown that part again.
+- A stopped reply's tokens are not counted in the caps, as before: the counts come with a reply's last piece.
+- A reply that ends without its last piece is a reply that broke off: named, and not asked for again.
+- A provider that answers whole although it was asked to stream is read as before.
+
+Read on 2026-12-25: OpenRouter's "API Streaming" (openrouter.ai/docs/api_reference/streaming), Anthropic's
+"Streaming messages" (platform.claude.com/docs/en/build-with-claude/streaming) and OpenAI's "Chat
+Completions streaming events", "Streaming API responses" and "Responses streaming events"
+(developers.openai.com; the last three partly as summaries). xAI's streaming page could not be opened.
+
 ## What you see
 
 `xenteck status` and the web API's task view show the seat (`"seat"`: provider label, model, host
@@ -224,7 +245,7 @@ request and reply differ:
   `model_context_window_exceeded`, `refusal` (the model declined) and `pause_turn` each end the task
   with a sentence naming the reason; its tool calls do not run, and its token counts are still
   recorded.
-- Not sent: `temperature`, `top_p`, `top_k`, `thinking`, `tool_choice`, streaming.
+- Not sent: `temperature`, `top_p`, `top_k`, `thinking`, `tool_choice`; `stream` only in a conversation.
 - Unverified: any real Anthropic model or key; whether the pinned `anthropic-version` is the one
   your account should use; the provider's error replies (the runtime records only the HTTP status and
   the short error code, never the provider's text).

@@ -2806,3 +2806,20 @@ Same direction as the open seat. Three changes, each with the default path uncha
   of OpenRouter, Anthropic and OpenAI, named in docs/HOSTED_SEATS.md. OpenAI's came as a summary.
 - **Not changed.** Conversations; local seats; the caps; what the hold promises; how often and how long
   a busy provider is asked again.
+
+## Replies word by word in the chat window (2026-12-25, run plan v11 item 39)
+
+- **Ruling built on.** Grandpa's words of 2026-12-24, 9:22 PM Eastern: "100% on the chat window ... it's
+  almost ridiculous not for it to have had one already" (decision `runtime_plan_v11_yes_20261224`), and
+  the plan's item 39: "the reply appearing as it is written".
+- **Built.** A conversation's model call asks for a stream; `hosted_stream.py` shows the text so far and
+  puts the finished reply back together into the form each protocol sends whole, so the parsers, the
+  counts, the caps and the record did not change.
+- **A second reason, about money.** OpenRouter's page, read 2026-12-25, says closing a call that was not
+  streamed does not stop the model and the whole reply is billed; closing a streamed one stops both at
+  the providers it supports. Unverified against a real bill.
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) What he saw of a stopped or broken
+  reply is kept in the record beside the reason and shown faded; the model is not shown it again. (2) An
+  ending that could be the start of the key is held back until the next piece shows it is not. (3) A
+  stopped reply's tokens stay uncounted, as before. (4) The model's own reasoning is not shown.
+- **Not changed.** Every task outside a conversation, local seats, the hold, the caps.
