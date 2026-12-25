@@ -53,7 +53,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
                   seat_browser=None, shell_runtime=None, seat_room=None, hosted_profile=None, hosted_keys=None,
                   hosted=False, hosted_network=None, shell_gateway=None, tryout=False, shell_home=None, shell_tmp=None,
-                  own_skills=None,
+                  own_skills=None, connectors=None,
                   hosted_seat=None, seat_github=None, github_network=None, github_account=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
@@ -399,6 +399,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if github_account is not None:
         from .seat_git import SeatGit
         github_account.join(engine, seat_git or SeatGit(workspace, git_for_github), checkout=seat_git is not None)
+    if connectors is not None:
+        if not tryout:
+            raise ValueError("connected apps are the chat window's")
+        connectors.join(engine)
     if checkpoints is not None:
         checkpoints.ledger = ledger
         engine.starts.append(checkpoints.start)
@@ -543,7 +547,7 @@ def open_seat_scopes(engine):
     branch, the local forge, its own GitHub account, second-opinion review and MCP peers (whose calls still need
     approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import (seat_agents, seat_browser, seat_checkpoints, seat_git, seat_github, seat_memory, seat_plan,
+    from . import (connectors, seat_agents, seat_browser, seat_checkpoints, seat_git, seat_github, seat_memory, seat_plan,
                    seat_review, seat_search, seat_skills, seat_summary, seat_web, shell_tool)
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
         module.SCOPE for module in (seat_plan, seat_agents, seat_checkpoints, seat_web, seat_memory,
@@ -560,7 +564,9 @@ def open_seat_scopes(engine):
         (seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
         (seat_git.FORGE_SCOPE,) if seat_git.PULL in engine.broker.specs else ()) + (
         (shell_tool.DEPS_SCOPE,) if shell_tool.DEPS in engine.broker.specs else ()) + (
-        (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + tuple(getattr(engine, "mcp_scopes", ()))
+        (seat_review.SCOPE,) if getattr(engine, "review", False) else ()) + (
+        # The operator's connected apps, connected now or later in the chat window.
+        (connectors.SCOPE,) if engine.connectors is not None else ()) + tuple(getattr(engine, "mcp_scopes", ()))
 
 
 def require_task_workspace(ledger, task_id, workspace):

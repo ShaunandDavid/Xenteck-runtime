@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import conversation, hosted, model_usage
+from .connectors import AppError, AppUnconfirmed
 from .governance import GovernanceHeld
 from .hearing import MAX_SOUND
 from .ledger import MAX_TURNS, TERMINAL, Conflict
@@ -79,6 +80,18 @@ class AddApi(_Model):
     name: str | None = Field(default=None, max_length=40)
     address: str | None = Field(default=None, max_length=512)
     model: str | None = Field(default=None, max_length=128)
+
+
+class AddApp(_Model):
+    """An app to connect: its address and token go to connectors.py and are never returned."""
+    name: str = Field(min_length=1, max_length=60)
+    address: str = Field(min_length=4, max_length=2_100)
+    token: str = Field(default="", max_length=4_200)
+
+
+class ChooseTool(_Model):
+    tool: str = Field(min_length=1, max_length=100)
+    mode: str = Field(pattern="^(off|ask|on)$")
 
 
 class DecideSkill(_Model):
@@ -656,6 +669,55 @@ def attach(app, chats, facts):
             raise HTTPException(409, "it changed just now; try again") from None
         await asyncio.gather(*(release(key) for release in chats.engine.releases), return_exceptions=True)
         return {"closed": True}
+
+    def connectors():
+        if chats.engine.connectors is None:
+            raise HTTPException(409, "this window connects no apps")
+        return chats.engine.connectors
+
+    async def at_the_app(action, status=422):
+        """Run one of the operator's steps with an app; a refusal comes back in the runtime's own words."""
+        try:
+            return await action
+        except (ValueError, RuntimeError) as exc:
+            if isinstance(exc, GovernanceHeld):
+                raise
+            raise HTTPException(status, str(exc) if isinstance(exc, (AppError, AppUnconfirmed)) else
+                                "that did not work; nothing was changed") from None
+
+    @app.get("/chat/connectors")
+    def list_connectors():
+        apps = chats.engine.connectors
+        return {"offered": apps is not None} | (apps.listing() if apps is not None else {"apps": [], "trouble": {}})
+
+    @app.post("/chat/connectors", status_code=201)
+    async def add_connector(request: Request):
+        apps = connectors()
+        try:
+            said = await _body(request, AddApp)
+        except HTTPException:
+            raise HTTPException(422, "give the app a name and its web address") from None  # never repeats the token
+        with admission():
+            pass  # nothing new goes out while the stop cord is on
+        return await at_the_app(apps.add(said.name, said.address, said.token))
+
+    @app.post("/chat/connectors/{label}/tool")
+    async def choose_tool(label: str, request: Request):
+        said, apps = await _body(request, ChooseTool), connectors()
+        with admission():
+            return await at_the_app(apps.choose(label, said.tool, said.mode))
+
+    @app.post("/chat/connectors/{label}/again")
+    async def look_again(label: str):
+        apps = connectors()
+        with admission():
+            pass
+        return await at_the_app(apps.again(label))
+
+    @app.post("/chat/connectors/{label}/remove")
+    async def remove_connector(label: str):
+        await at_the_app(connectors().remove(label), 404)
+        return {"removed": label}
 
     def own_skills():
         if chats.engine.own_skills is None:

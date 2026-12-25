@@ -150,7 +150,10 @@ SPARE = {
     "memory.forget": "delete or forget a saved note", "agent.message": "send a message to a helper that is still working",
     "agent.inbox": "read the messages helpers sent you"}
 MORE = "tools.more"
+APP = "app."          # a connected app's tool (connectors.py)
 _ADD_AT_ONCE = 4
+_APP_AT_ONCE = 12     # an app asked for by its name brings its tools together
+_APPS_SHOWN = 8       # this many connected tools or fewer are simply on the list
 
 
 class Offered(list):
@@ -167,15 +170,22 @@ def more_spec(broker):
                                                                                "need", "want", "with", "for", "some", "one"}
 
     async def more(need=None):
-        spare = {name: about for name, about in SPARE.items() if name in broker.specs}
+        spare = {name: about for name, about in (SPARE | broker.connected()).items() if name in broker.specs}
         asked = (need or "").lower().replace("_", ".")
-        fits = [name for name in spare if name in asked.split()]
-        if not fits:
+        fits, most = [name for name in spare if name.replace("_", ".") in asked.split()], _ADD_AT_ONCE
+        for app in {name.split(".")[1] for name in spare if name.startswith(APP)} if not fits else ():
+            if set(app.split("_")) <= set(re.findall(r"[a-z0-9]+", asked)):
+                spare = {name: about for name, about in spare.items() if name.startswith(f"{APP}{app}.")}
+                fits, most = list(spare), _APP_AT_ONCE
+                asked = " ".join(set(re.findall(r"[a-z0-9]+", asked)) - set(app.split("_")))
+                break
+        if not fits or len(fits) > most:
             score = {name: len(words(asked) & words(name + " " + about)) for name, about in spare.items()}
             best = max(score.values(), default=0)
             fits = [name for name in spare if best and score[name] == best]
-        if not fits or len(fits) > _ADD_AT_ONCE:
-            return {"added": [], "there are": spare, "note": "ask again with one of these names to have it on your list"}
+        if not fits or len(fits) > most:
+            return {"added": [], "there are": {name: about[:120] for name, about in spare.items()},
+                    "note": "ask again with one of these names to have it on your list"}
         return {"added": [{"name": name, "does": broker.specs[name].description,
                            "takes": broker.specs[name].schema()["parameters"]["properties"]} for name in fits],
                 "note": "on your list from your next step on"}
@@ -195,7 +205,7 @@ def asked_for(events):
                 names |= {item["name"] for item in json.loads(payload["content"])["added"]}
             except (KeyError, TypeError, ValueError):
                 continue  # an odd or shortened record adds nothing
-    return names & set(SPARE)
+    return {name for name in names if name in SPARE or str(name).startswith(APP)}
 
 
 _PLACES = frozenset({"path", "directory", "source", "destination"})
@@ -226,6 +236,7 @@ class Broker:
         self.specs = {spec.name: spec for spec in specs}
         # Scopes the operator's tryout switch lets an open seat use without asking (tryout.FREE).
         self.free = frozenset(free)
+        self.connected = dict  # {tool: about} of the connected apps' tools, when there are any (connectors.py)
 
     def catalog(self, scopes, asked=()):
         """The tools a model is offered. In tryout mode with a terminal, a short shelf (FIRST, then the rest):
@@ -235,7 +246,9 @@ class Broker:
         if not self.free or OPEN_SEAT not in scopes or run not in granted:
             return [spec.schema() for spec in granted]
         place = {name: index for index, name in enumerate(FIRST)}
-        away = {spec.name for spec in granted if spec.name in SPARE and spec.name not in asked}
+        apps = [spec.name for spec in granted if spec.name.startswith(APP)]
+        spare = set(SPARE) | (set(apps) if len(apps) > _APPS_SHOWN else set())
+        away = {spec.name for spec in granted if spec.name in spare and spec.name not in asked}
         shelf = sorted((spec for spec in granted if spec.name not in away), key=lambda spec: place.get(spec.name, len(place)))
         return Offered((spec.schema() for spec in shelf), also=sorted(away))
 

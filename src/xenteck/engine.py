@@ -97,6 +97,7 @@ class Engine:
         # Set by the runtime when the operator turns on second-opinion review (seat_review.py).
         self.review = False
         self.pictures = None  # pictures.Pictures: what a model may be shown (the chat window)
+        self.connectors = None  # connectors.Connectors: the apps the operator connected (the chat window)
         self.own_skills = None  # own_skills.OwnSkills: what models wrote down for each other (the chat window)
         self.sees = None      # async: whether the model of a task profile takes pictures
         self.mcp_scopes = ()
@@ -382,7 +383,8 @@ class Engine:
                                 line() if callable(line) else None)
         if not conversation.is_chat(scopes):
             return text
-        return conversation.brief(began=row["created"]) + " " + (self.own_skills.shelf() if self.own_skills else "") + text
+        return conversation.brief(began=row["created"]) + " " + (self.own_skills.shelf() if self.own_skills else "") + (
+            self.connectors.shelf() if self.connectors else "") + text
 
     def context(self, row, events, budget, *, preview_chars=512, until=None):
         system = {"role": "system", "content": self._brief(row)}

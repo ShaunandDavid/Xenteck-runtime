@@ -244,6 +244,12 @@ jobs:
             -s tests -p test_hearing.py -v 2>&1 | tee "$scratch/hearing.log"
           grep -Eq '^Ran 10 tests' "$scratch/hearing.log"
           grep -Fqx 'OK (skipped=1)' "$scratch/hearing.log"
+          # The app is the official SDK's own MCP server, over https on loopback.
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_connectors.py -v 2>&1 | tee "$scratch/connectors.log"
+          grep -Fq 'A model in the window used a connected app over https: what only reads was on, what changes things asked, and the token was in no record' "$scratch/connectors.log"
+          grep -Eq '^Ran 9 tests' "$scratch/connectors.log"
+          grep -Fqx 'OK' "$scratch/connectors.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_skills.py -v 2>&1 | tee "$scratch/seat-skills.log"
           grep -Fqx "The seat listed the operator's installed skills and read one as reference text" "$scratch/seat-skills.log"

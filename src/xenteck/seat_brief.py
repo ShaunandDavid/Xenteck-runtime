@@ -47,6 +47,7 @@ FAMILIES = {
     "browser": "a controlled browser",
     "agent": "helpers and messages",
     "mcp": "the operator's MCP peers",
+    "app": "the operator's connected apps",
 }
 
 

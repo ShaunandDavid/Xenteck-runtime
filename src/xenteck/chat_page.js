@@ -13,7 +13,7 @@ const make = (tag, props = {}, ...kids) => {
   node.append(...kids.filter(kid => kid != null));
   return node;
 };
-const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0, attached: [], cards: new Map(), skills: {kept: [], waiting: []}};
+const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0, attached: [], cards: new Map(), connectors: [], skills: {kept: [], waiting: []}};
 
 const remember = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* this tab only */ } };
 const recall = key => { try { return sessionStorage.getItem(key) || ''; } catch { return ''; } };
@@ -179,7 +179,8 @@ function plain(tool, args) {
     case 'github.merge': return ['Merge a pull request', a.repository + ' #' + a.number, ''];
     case 'github.publish': return ['Make a repository public', a.repository, ''];
     case 'github.create': return ['Create a private repository', a.name, a.description];
-    default: return ['Used ' + tool, one(a.path || a.query || a.name || ''), Object.keys(a).length ? JSON.stringify(a, null, 1) : ''];
+    default: if (tool.startsWith('app.')) { const [, app, name] = tool.split('.'); return ['Used ' + appName(app), name.replaceAll('_', ' '), Object.keys(a).length ? JSON.stringify(a, null, 1) : '']; }
+      return ['Used ' + tool, one(a.path || a.query || a.name || ''), Object.keys(a).length ? JSON.stringify(a, null, 1) : ''];
   }
 }
 
@@ -330,7 +331,7 @@ function showAsk(ask) {
   state.ask = key; $('ask').hidden = !ask;
   if (!ask) { $('ask').replaceChildren(); return; }
   const [verb, what, body] = plain(ask.tool, ask.arguments);
-  const about = ASKS[ask.tool] ? ASKS[ask.tool](ask.arguments || {}) : verb.toLowerCase() + ' ' + (what || '');
+  const about = ask.tool.startsWith('app.') ? 'use ' + verb.slice(5) + ' to ' + what : ASKS[ask.tool] ? ASKS[ask.tool](ask.arguments || {}) : verb.toLowerCase() + ' ' + (what || '');
   const decide = decision => guarded(async () => { await post('chats/' + state.chat + '/approval', {operation: ask.operation, decision}); showAsk(null); refresh(true); });
   $('ask').replaceChildren(make('b', {textContent: 'It needs your OK: ' + about}),
     make('pre', {textContent: body || JSON.stringify(ask.arguments, null, 1)}),
@@ -474,6 +475,57 @@ const addApi = async event => {
 };
 
 // Its GitHub account. The token goes from this box to the program on this machine and is then cleared.
+// Connected apps: what each can do, in its own words, and which of it a model may use.
+const appName = label => (state.connectors.find(app => app.label === label) || {name: label.replaceAll('_', ' ')}).name;
+async function readConnectors() {
+  const found = await get('chat/connectors');
+  state.connectors = found.apps; state.connectorTrouble = found.trouble; $('connectors-open').hidden = !found.offered;
+}
+function drawConnectors(open = '') {
+  const shown = new Set([open, ...[...document.querySelectorAll('.app[open]')].map(card => card.dataset.label)]);
+  $('connectors-list').replaceChildren(...Object.entries(state.connectorTrouble || {}).map(([label, why]) => make('p', {class: 'note bad', textContent: label + ': ' + why})),
+    ...state.connectors.map(app => {
+      const card = make('details', {class: 'app', 'data-label': app.label}), on = app.tools.filter(tool => tool.mode !== 'off').length;
+      card.open = shown.has(app.label);
+      const changed = fresh => { state.connectors = state.connectors.map(other => other.label === app.label ? fresh : other); drawConnectors(app.label); };
+      let sure = false;
+      const gone = make('button', {type: 'button', class: 'quiet', textContent: 'Remove', onclick: guarded(async () => {
+        if (!sure) { sure = true; gone.textContent = 'Remove for good?'; setTimeout(() => { sure = false; gone.textContent = 'Remove'; }, 4000); return; }
+        await post('chat/connectors/' + app.label + '/remove'); await readConnectors(); drawConnectors();
+      })});
+      card.append(make('summary', {}, make('b', {textContent: app.name}), make('small', {textContent: app.host + ' · ' + on + ' of ' + app.tools.length + ' tools on'})),
+        ...app.tools.map(tool => {
+          const row = make('div', {class: 'tool' + (tool.mode === 'off' ? '' : ' lit')}, make('code', {textContent: tool.name}));
+          if (tool.kind === 'never') row.append(make('span', {class: 'hint', textContent: 'never'}));
+          else {
+            const pick = make('select', {'aria-label': tool.name}, ...[['off', 'Off'], ['ask', 'Asks me'], ['on', 'On']].map(([value, textContent]) => make('option', {value, textContent})));
+            pick.value = tool.mode;
+            pick.addEventListener('change', async () => { try { changed(await post('chat/connectors/' + app.label + '/tool', {tool: tool.name, mode: pick.value})); } catch (error) { pick.value = tool.mode; toast(error.message); } });
+            row.append(pick);
+          }
+          row.append(make('small', {textContent: (tool.kind === 'reads' ? '' : tool.kind === 'changes' ? 'Changes things. ' : 'Deletes or imports. ') + tool.about, title: tool.about}));
+          return row;
+        }),
+        make('div', {class: 'row'}, make('button', {type: 'button', class: 'quiet', textContent: 'Look again', onclick: guarded(async () => {
+          const fresh = await post('chat/connectors/' + app.label + '/again'); changed(fresh);
+          toast(fresh.changed.length ? 'New or changed, so switched off: ' + fresh.changed.join(', ') : 'Nothing changed.');
+        })}), make('span', {class: 'grow'}), gone));
+      return card;
+    }));
+}
+async function addConnector(event) {
+  event.preventDefault();
+  const said = $('connector-said'), button = $('connector-add'), name = $('connector-name').value.trim(), address = $('connector-address').value.trim();
+  if (!name || !address) { said.hidden = false; said.className = 'note bad'; said.textContent = 'Give it a name and its address.'; return; }
+  button.disabled = true; said.hidden = false; said.className = 'note'; said.textContent = 'Asking it what it can do';
+  try {
+    const app = await post('chat/connectors', {name, address, token: $('connector-token').value.trim()});
+    await readConnectors(); drawConnectors(app.label); $('connector-form').reset(); $('connectors-list').parentNode.scrollTop = 0;
+    const on = app.tools.filter(tool => tool.mode === 'on').length;
+    said.className = 'note good'; said.textContent = app.name + ' is connected: ' + on + ' of its ' + app.tools.length + ' tools are on, the ones that only read. New conversations can use them.';
+  } catch (error) { said.className = 'note bad'; said.textContent = error.message; }
+  finally { button.disabled = false; $('connector-token').value = ''; }
+}
 async function readGithub() {
   const found = await get('chat/github');
   $('github-open').hidden = !found.offered;
@@ -654,7 +706,7 @@ async function begin() {
   $('gate').hidden = true; $('app').hidden = false;
   $('tools').textContent = (state.setup.can || []).join(' · ');
   $('tools').title = state.setup.note || '';
-  await readApis(); await readGithub(); await readSkills(); await readVoice();
+  await readApis(); await readGithub(); await readSkills(); await readConnectors(); await readVoice();
   const last = recall('model'), own = /^@([^/]+)\//.exec(last), known = !last || $('apis-open').hidden || state.apis.some(api => api.label === (own ? own[1] : 'openrouter'));
   pickModel(known && last ? last : state.setup.model, false);
   fresh();
@@ -688,6 +740,9 @@ $('apis-close').addEventListener('click', () => { $('api-key').value = ''; $('ap
 $('api-form').addEventListener('submit', addApi);
 $('github-open').addEventListener('click', guarded(openGithub));
 $('skills-open').addEventListener('click', guarded(async () => { await readSkills(); drawSkills(); if (!$('skills').open) $('skills').showModal(); }));
+$('connectors-open').addEventListener('click', guarded(async () => { await readConnectors(); drawConnectors(); $('connector-said').hidden = true; if (!$('connectors').open) $('connectors').showModal(); }));
+$('connectors-close').addEventListener('click', () => { $('connector-token').value = ''; $('connectors').close(); });
+$('connector-form').addEventListener('submit', addConnector);
 $('skills-close').addEventListener('click', () => $('skills').close());
 $('github-close').addEventListener('click', () => { $('github-token').value = ''; $('github').close(); });
 $('github-form').addEventListener('submit', connectGithub);

@@ -52,6 +52,25 @@ this runtime does not carry back.
 A call filled in slightly wrong is put right and run, and the step says what was changed. A free model is
 never stopped on tokens; a paid one pauses at 3 million tokens a conversation with a **Keep going** button.
 
+## Connect an app
+
+**Connectors** in the side bar: a name, the app's MCP address, and its token if it has one. Pressing Connect asks
+the app what it can do, and calls none of it. You then see every tool in the app's own words.
+
+- **On**: a model uses it by itself. **Asks me**: it stops each time and shows you exactly what it would send.
+  **Off**: a model does not know of it. Tools that only read start On, everything else starts Off.
+- A tool that deletes or imports is never given to a model.
+- What goes out: whatever a model writes into a tool, to that address, with that token. The address and the token
+  sit in your private key file and nowhere else. Only public https addresses are reached, never this machine or
+  your network.
+- What an app sends back is information to a model, not orders. A model can still be fooled by it, so think twice
+  before switching something that changes things to On.
+- **Look again** asks the app for its tools once more. One whose words changed is switched off until you have seen it.
+- With more than eight tools on, they wait behind the short list and a model asks for them by the app's name.
+- A conversation started before this version does not see apps; start a new one.
+- Not yet: apps that want you to sign in through the browser (Gmail, Notion and the like), and MCP programs that run
+  on this machine.
+
 ## Talk to it
 
 Press **Talk**, say it, press **Done** (or Enter). What you said is in the message box to read before you send

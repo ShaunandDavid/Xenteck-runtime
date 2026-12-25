@@ -15,6 +15,7 @@
     <nav id="list"></nav>
     <button id="apis-open" class="quiet wide">APIs</button>
     <button id="github-open" class="quiet wide" hidden>GitHub</button>
+    <button id="connectors-open" class="quiet wide" hidden>Connectors</button>
     <button id="skills-open" class="quiet wide" hidden>Skills</button>
     <button id="stop-all" class="quiet wide">Stop everything</button>
   </aside>
@@ -72,6 +73,22 @@
       <p id="api-hint" class="hint"></p>
       <p id="api-said" class="note" role="status" hidden></p>
       <div class="row"><span class="grow"></span><button id="api-add">Test and save</button></div>
+    </form>
+  </div>
+</dialog>
+<dialog id="connectors" aria-label="Connectors">
+  <div class="head"><b>Connectors</b><button id="connectors-close" class="icon" aria-label="Close">✕</button></div>
+  <div class="body">
+    <p id="connector-said" class="note" role="status" hidden></p>
+    <div id="connectors-list"></div>
+    <form id="connector-form" autocomplete="off">
+      <h2>Connect an app</h2>
+      <p class="hint">Any app with an MCP address. When you press Connect, runtime asks the app what it can do and shows you every tool. The ones that only read are switched on. Everything else stays off until you switch it on. Deleting and importing are never given to a model.</p>
+      <label>Name <input id="connector-name" maxlength="30" spellcheck="false" placeholder="what you call it"></label>
+      <label>Address <input id="connector-address" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="https://..."></label>
+      <label>Token, if it needs one <input id="connector-token" type="password" maxlength="4200" autocomplete="new-password" spellcheck="false" placeholder="Paste it here"></label>
+      <p class="hint">What goes out: whatever a model writes into one of these tools, to that address, with that token. The address and the token stay in your private key file on this computer.</p>
+      <div class="row"><span class="grow"></span><button id="connector-add">Connect</button></div>
     </form>
   </div>
 </dialog>

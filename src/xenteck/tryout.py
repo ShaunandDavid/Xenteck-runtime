@@ -32,6 +32,7 @@ import sys
 
 from . import hosted, seat_github
 from .connections import CAPS, FIRST, PRESETS, Connections
+from .connectors import Connectors
 
 FREE = frozenset({"shell:gateway", "web:search", "web:fetch", "web:browse", seat_github.SCOPE})
 CONFIG = Path("~/.config/xenteck")
@@ -166,6 +167,7 @@ def prepare(config, home, *, search=SEARCH):
     else:
         gaps.append("Browser: Chrome or Chromium is not installed here")
     keys = Path(hosted.DEFAULT_KEYS).expanduser()
+    options["connectors"] = Connectors(config / "connectors", keys, write=private_write, inside=(home / "work",))
     if shutil.which("git"):
         options["github_account"] = seat_github.Account(config, keys, write=private_write, inside=(home / "work",))
     else:
@@ -224,6 +226,8 @@ def main(argv=None):
         print("Missing. " + gap + ".")
     connected = [entry["name"] for entry in seat["hosted_seat"].listing()]
     print("APIs: " + (", ".join(connected) + "." if connected else "none yet. The window asks for your first one."))
+    if seat["connectors"].folder.is_dir() and (apps := sorted(path.stem for path in seat["connectors"].folder.glob("*.json"))):
+        print("Connected apps: " + ", ".join(apps) + ".")
     account = seat.get("github_account")
     if account is not None and account.path.exists():
         print("GitHub: an account is saved.")

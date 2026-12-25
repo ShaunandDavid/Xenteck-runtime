@@ -2824,6 +2824,16 @@ Same direction as the open seat. Three changes, each with the default path uncha
   nobody, and the workspace's own `skills/` folder is not read in the window, so nothing gets in without his press.
   The model's tool list and everything before the question stay the same, so what its provider already read is
   not paid for twice; any other tool it calls then is dropped. The shelf is now 21 with `skill.save`.
+- **Connected apps** (2026-12-25; "connectors or plugins like, you know, the way you got ... that's kind of big").
+  An MCP address and a token, added in the window. His rules of 2026-12-18 for the two brains hold for every app:
+  reading first, nothing that deletes or imports for a model, and he is shown what goes out before anything does.
+  Whether a tool reads is the app's own word (`readOnlyHint`) unless its name says it changes something; with no
+  word and no telling name it counts as changing. What he saw is saved and is what a model is told, so an app that
+  rewords a tool later changes nothing until he looks again. Address and token are both kept as secrets, since an
+  address can be as good as a key. A change whose answer never came is recorded as unknown and is not sent again.
+  Written on the runtime's own checked https and not on the MCP SDK, which would follow redirects and resolve names
+  by itself; it is tested against the SDK's own server. Tools go behind `tools.more` past eight. A seat's helpers do
+  not get them. An app that repeats its token in an answer is not listened to.
 - **Talking to it** (2026-12-25; "voice right away", he likes Whisper). Four open models were tried here on eight
   sentences of shop and computer talk, read by two made-up voices, clean and with machine noise mixed in at 10
   and 3 dB: cohere-transcribe-2.0-nano (450 million parameters, Apache 2.0, 2026-12-04) and Parakeet TDT 0.6b v3
