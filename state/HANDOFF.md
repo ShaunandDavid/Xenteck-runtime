@@ -2483,7 +2483,7 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 
 ## The tryout version (2026-12-24)
 
-`xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model; no real provider has been called. Next, in order: fix whatever his first real call shows; a hosted task outside a conversation should stop resumable, not failed, when its provider does (rest of plan v11 item 37); real GitHub under its own account (item 42); a pinned browser test of the window; replies word by word.
+`xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model, and a real free model has answered him in it. Next, in order: fix whatever his own use shows; real GitHub under its own account (item 42).
 
 ## The solid MCP test's watch (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 35)
 
@@ -2496,3 +2496,85 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   account can look for it and cannot make it.
 - `tests/test_solid_browser.py` has a watch of its own; its Chromium lives for
   seconds and has not been missed, so it is unchanged.
+
+## A provider in trouble (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 37)
+
+- `hosted.trouble(profile, exc)` is the one place that decides whether a failed
+  call stops a task resumable: every `HostedFailed` does, except `HostedCut` (a
+  reply cut short). `HostedRefused` (the runtime's own rules) still ends it. Give
+  a new failure its `code=` where it is raised.
+- `PROVIDER_STOPPED` is a real task state. The places that list states by hand
+  are the same as for `CAP_REACHED` (see "Hosted caps" above).
+- A run that finds a task in that state takes it as the operator's resume. So
+  anything that starts runs by itself must leave such a task alone: the queue's
+  claim SQL does, and `SeatAgents._stopped` does for `agent.wait`.
+- The stand-in in `tests/test_chat_window.py` (`Provider`) answers with a reply, a
+  `(status, headers, body)` or a function; a function that raises
+  `ConnectionError` closes the connection with no answer.
+- To run one console spec here: a local config that sets
+  `launchOptions.executablePath`, never committed.
+
+## The chat window's browser test (2026-12-25, Opus 5.6 hourly run, 04:06Z)
+
+- The spec starts `scripts/chat_window_fixture.py` itself and reads one JSON line
+  from it (address, code, the peer's log). `model()` there decides every answer
+  from the operator's newest message, so a new case is a new sentence.
+- A step's words and its target are two elements with no space between them:
+  match them with the spec's `step()` helper.
+- The message count (`.you`) is worth keeping in any new case: it is what caught
+  the repeated first message.
+
+## Replies word by word (2026-12-25, Opus 5.6 hourly run, 04:06Z)
+
+- A stream is turned back into the reply the same protocol sends whole, so a new
+  check belongs in the protocol's parser and never in `hosted_stream.py`. A new
+  protocol needs a reader there with `feed`, `text`, `over` and `whole`.
+- `models.LIVE` is the only switch. Unset (every task that is not a
+  conversation) the request body is byte for byte what it was.
+- `Provider` in `tests/test_chat_window.py` sends `Pieces(...)`: events, raw bytes,
+  pauses, or an exception that drops the connection; `hung_up` counts the calls
+  the bench closed.
+- A late piece writes into its own `Writing`, which the engine has already let go
+  of, so it can never show up in the next turn.
+
+## The seat's own GitHub (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 42)
+
+- The rule everything else rests on: this machine's Git never runs in a clone
+  the seat can write, with or without the token. Read a clone with `_copy_out`,
+  write one with `_lay`, run Git in `_private()`. A check of the clone's
+  configuration first is not enough: a program in the terminal can win the race.
+- `seat_git`'s own worktrees and `git.commit` still check first and then run Git
+  in the clone (built before tryout mode). Tryout mode does not offer them beside
+  a terminal; a seat started with `--git-read` and `--shell-image` has both.
+- `SeatGit._run(https=...)` returns (exit status, output) and does not raise on
+  a failed Git; without `https` it is as before.
+- `hosted.Network` is the test seam here too: `dial` sends the checked address to
+  the stand-in, `cafile` trusts it. No flag sets either.
+- `tests/github_standin.py` is reusable: `GitHub(folder, login, token)`, `add()`,
+  `tip()`, `requests`, and `hits` (processes that showed the token).
+- `GitHubError` is a ValueError, so a conversation can show the model its
+  sentence; keep every sentence free of the token and of GitHub's text for 401.
+- Never run this against the real GitHub: the first real use is Grandpa's.
+- `seat_github.Account` adds the tools to `engine.broker.specs` when an account is
+  connected and takes them away when it is removed. Conversations hold the scopes
+  from the start (`engine.github`), so an open one gets the tools at once.
+- The token's name in the key file is `github.account`: the dot keeps it apart
+  from every API label connections.py can make.
+- A new step that waits for the operator needs words in `chat_page.js` that are
+  true before it happens: "Merge a pull request", not "Merged".
+
+## The tryout version rehearsed whole (2026-12-25 UTC, Opus 5.6 hourly run, 05:06Z; plan v11 item 43, repository part)
+
+- Run it with real Docker: the image `xenteck-seat:local`, the internal network
+  `xenteck-gateway` with its firewall rule (`infra/tryout/setup.sh` makes them),
+  port 8888 free (stop `xenteck-search` first on a tryout machine), then
+  `XENTECK_TEST_TRYOUT=1` with `tests/test_tryout_rehearsed.py`.
+- `LAUNCHER` in that file is the installed command with its outside addresses
+  pointed at stand-ins. After changing `Connections.network` it calls `reload()`,
+  so that an API saved by an earlier start never keeps the real network. Keep that
+  order, or a second start would call the real maker with a made-up key.
+- A new way for the runtime to reach the outside needs its stand-in in `LAUNCHER`
+  too (today: the maker, GitHub, the gateway; search is told by its address).
+  `web.fetch` and the browser are not pointed anywhere: the script must not use them.
+- `scripts/tryout_rehearsal.py` is the other half: the real internet, on the machine
+  itself, by hand. It pushes nothing.

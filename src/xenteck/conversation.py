@@ -8,6 +8,8 @@ the chat window". A conversation is an ordinary open-seat task that also carries
 - The operator's messages arrive through the task's inbox (`say`), at any time, also while the seat
   works. The engine delivers them between complete tool exchanges, at the seat's next step, as MESSAGE
   events, so the order in the record is the order the model saw.
+- A reply shows in the window as it is written (Writing), and is recorded once it is whole and checked. When a
+  turn ends in the middle of one, what the operator had seen is kept beside the reason.
 - The operator can stop a turn (Engine.stop_turn). What was waiting is refused, what had started is
   recorded as unknown, and the conversation goes on with the next message.
 - Anything that would fail an ordinary task (a provider error, the run's time limit) ends the turn with
@@ -36,6 +38,7 @@ STOPPED = "stopped by you"
 UNKNOWN = "the turn ended before this finished; whether it took effect is unknown"
 NOT_STARTED = "the turn ended before this started"
 MAX_REASON = 400
+MAX_PARTIAL = 32_768
 
 BRIEF = (
     "You are in a conversation with the operator, in a chat window on their own machine. They pick the model "
@@ -115,8 +118,20 @@ def open_calls(events):
     return queue
 
 
-def closing(events, reason):
-    """The records that end a turn early: every open call gets its last word, then why it ended."""
+class Writing:
+    """The reply being written in one model call: the text so far, for the operator's window. The provider's
+    thread writes it and the page's look reads it; one that is no longer the engine's changes nothing."""
+
+    def __init__(self, turn):
+        self.turn, self.text = turn, ""
+
+    def show(self, text):
+        self.text = text
+
+
+def closing(events, reason, partial=""):
+    """The records that end a turn early: every open call gets its last word, then why it ended, with what
+    the operator had already seen of an unfinished reply. The model is not shown that part again."""
     records = []
     for call in open_calls(events):
         if call.get("started"):
@@ -124,7 +139,8 @@ def closing(events, reason):
                                             "status": "unknown", "reason": UNKNOWN}))
         else:
             records.append(("tool_denied", {"name": call["name"], "reason": NOT_STARTED}))
-    return [*records, (TURN_ENDED, {"reason": str(reason)[:MAX_REASON]})]
+    return [*records, (TURN_ENDED, {"reason": str(reason)[:MAX_REASON]}
+                       | ({"partial": partial[:MAX_PARTIAL]} if partial.strip() else {}))]
 
 
 def title_of(prompt):

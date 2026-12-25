@@ -53,7 +53,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
                   seat_browser=None, shell_runtime=None, seat_room=None, hosted_profile=None, hosted_keys=None,
                   hosted=False, hosted_network=None, shell_gateway=None, tryout=False, shell_home=None, shell_tmp=None,
-                  hosted_seat=None):
+                  hosted_seat=None, seat_github=None, github_network=None, github_account=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -99,8 +99,23 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if hosted_profile is not None and not hosted:
         raise ValueError("a hosted profile sends the task's instructions, the files it reads and its tool results "
                          "to that provider: pass --hosted to turn it on for this command")
-    if hosted_keys is not None and hosted_profile is None:
-        raise ValueError("--hosted-keys needs --hosted-profile and --hosted")
+    if hosted_keys is not None and hosted_profile is None and seat_github is None:
+        raise ValueError("--hosted-keys needs --hosted-profile and --hosted, or --seat-github")
+    # github_account: the tryout starter's own GitHub account (seat_github.Account), handed over in process and
+    # connected in the chat window; there is no command-line option for it.
+    if seat_github is not None and github_account is not None:
+        raise ValueError("--seat-github and the chat window's GitHub account are one or the other")
+    if seat_github is not None or github_account is not None:
+        from importlib.util import find_spec
+        if workspace is None:
+            raise ValueError("--seat-github needs a workspace")
+        if seat_room is not None:
+            raise ValueError("--seat-github has no solid-room version yet")
+        if find_spec("httpx") is None:
+            raise ValueError("--seat-github needs httpx (install the 'search' extra)")
+        git_for_github = git_executable or shutil.which("git")
+        if git_for_github is None:
+            raise ValueError("--seat-github needs Git on this machine")
     if hosted and model:
         raise ValueError("choose a local model (--local-model) or a hosted seat (--hosted), not both")
     seat = "hosted" if hosted else "local"
@@ -296,6 +311,21 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         specs.extend(seat_git.specs())
     elif seat_forge is not None:
         raise ValueError("a seat forge needs trusted Git and a workspace")
+    github = None
+    if seat_github is not None:
+        # The seat's own GitHub account (plan v11 item 42): the settings and the key file sit outside the
+        # workspace, and the token stays in this process.
+        from . import hosted as key_file, seat_github as github_seat
+        from .seat_git import COMMIT, SeatGit
+        settings = github_seat.load(seat_github, inside=(workspace.root,))
+        token = key_file.read_key(key_file.DEFAULT_KEYS if hosted_keys is None else hosted_keys,
+                                  settings.key_name, inside=(workspace.root,))
+        if seat_git is None and shell is None:  # no terminal to commit in
+            specs.extend(spec for spec in SeatGit(workspace, git_for_github).specs() if spec.name == COMMIT)
+        github = github_seat.SeatGitHub(seat_git or SeatGit(workspace, git_for_github), settings, token,
+                                        terminal=shell is not None, checkout=seat_git is not None, **(
+                                            {} if github_network is None else {"network": github_network}))
+        specs.extend(github.specs())
     if seat_room is not None:
         from .solid_files import TOOLS as ROOM_FILE_TOOLS, SolidFiles
         from .solid_shell import refuse_outside_room
@@ -345,9 +375,12 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     if mcp is not None:
         mcp.engine = engine
         engine.mcp_scopes = mcp.scopes()
-    for outside in (web, finder, browser):
+    for outside in (web, finder, browser, github):
         if outside is not None:
             outside.engine = engine
+    if github_account is not None:
+        from .seat_git import SeatGit
+        github_account.join(engine, seat_git or SeatGit(workspace, git_for_github), checkout=seat_git is not None)
     if checkpoints is not None:
         checkpoints.ledger = ledger
         engine.starts.append(checkpoints.start)
@@ -464,6 +497,11 @@ def add_seat_options(parser):
                         help="Yes, use the hosted profile for this command: the task's instructions, the files the "
                              "seat reads and its tool results are sent to that provider. Without it a hosted profile "
                              "is refused")
+    parser.add_argument("--seat-github", metavar="FILE",
+                        help="A separate GitHub account for the seat: your settings file outside the workspace (account, "
+                             "key_name), its token in your private key file. The seat clones, pushes its own "
+                             "branches and opens pull requests there; merging, making public and creating always ask. "
+                             "See docs/SEAT_GITHUB.md")
     parser.add_argument("--seat-forge", metavar="DIR",
                         help="A private folder outside the workspace that stands in for GitHub: the seat's "
                              "forge.pull_request pushes its seat branch into a bare repository there and records "
@@ -478,22 +516,27 @@ def seat_options(args):
             "seat_packages": args.seat_packages, "model_protocol": args.model_protocol,
             "seat_skills": args.seat_skills, "seat_search": args.seat_search, "seat_browser": args.seat_browser,
             "seat_room": args.seat_room, "hosted_profile": args.hosted_profile, "hosted_keys": args.hosted_keys,
-            "hosted": args.hosted, "shell_gateway": args.shell_gateway}
+            "hosted": args.hosted, "shell_gateway": args.shell_gateway, "seat_github": args.seat_github}
 
 
 def open_seat_scopes(engine):
     """Scopes an open seat adds: workspace writes, the seat marker, self-summaries and, when
     configured, the plan, the shell, subagents and messages between seats, memory, its own Git
-    branch, the local forge, second-opinion review and MCP peers (whose calls still need
+    branch, the local forge, its own GitHub account, second-opinion review and MCP peers (whose calls still need
     approval unless the operator file marks a tool 'allow')."""
     from .policy import OPEN_SEAT
-    from . import (seat_agents, seat_browser, seat_checkpoints, seat_git, seat_memory, seat_plan, seat_review,
-                   seat_search, seat_skills, seat_summary, seat_web, shell_tool)
+    from . import (seat_agents, seat_browser, seat_checkpoints, seat_git, seat_github, seat_memory, seat_plan,
+                   seat_review, seat_search, seat_skills, seat_summary, seat_web, shell_tool)
     return ("files:write", OPEN_SEAT, seat_summary.SCOPE) + tuple(
         module.SCOPE for module in (seat_plan, seat_agents, seat_checkpoints, seat_web, seat_memory,
                                     seat_git, seat_skills, seat_search, seat_browser)
         if module.NAME in engine.broker.specs
     ) + (
+        # The seat's GitHub, connected now or later in the chat window: its everyday work, what always stops for
+        # the operator there, and committing in its clones.
+        ((seat_github.SCOPE, seat_github.GATE_SCOPE) + (
+            () if seat_git.NAME in engine.broker.specs else (seat_git.SCOPE,)))
+        if seat_github.NAME in engine.broker.specs or engine.github is not None else ()) + (
         # The light shell's scope (shell:run) or the solid room's (shell:room, which always asks).
         (engine.broker.specs[shell_tool.NAME].scope,) if shell_tool.NAME in engine.broker.specs else ()) + (
         (seat_agents.MESSAGE_SCOPE,) if seat_agents.MESSAGE in engine.broker.specs else ()) + (
@@ -547,6 +590,10 @@ def status(ledger, task_id):
     if row["state"] == hosted.CAPPED:
         result["cap_reached"] = next((dict(event["payload"]) for event in reversed(events)
                                       if event["kind"] == hosted.CAP_EVENT), {})
+    if row["state"] == hosted.STOPPED:
+        # The provider was in trouble; resume asks the model again (hosted.trouble says what happened).
+        result["provider_stopped"] = next((dict(event["payload"]) for event in reversed(events)
+                                           if event["kind"] == hosted.STOP_EVENT), {})
     return result
 
 

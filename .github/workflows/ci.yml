@@ -212,9 +212,19 @@ jobs:
           grep -Eq '^Ran 4 tests' "$scratch/hosted-check.log"
           grep -Fqx 'OK' "$scratch/hosted-check.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hosted_trouble.py -v 2>&1 | tee "$scratch/hosted-trouble.log"
+          grep -Fqx 'Provider trouble: a task turned away twice went on and finished; one that stayed busy, one that lost its connection and one refused outright each stopped resumable with the code recorded, went on after resume, and no request that may have been billed was sent twice.' "$scratch/hosted-trouble.log"
+          grep -Eq '^Ran 13 tests' "$scratch/hosted-trouble.log"
+          grep -Fqx 'OK' "$scratch/hosted-trouble.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_chat_window.py -v 2>&1 | tee "$scratch/chat-window.log"
           grep -Eq '^Ran 25 tests' "$scratch/chat-window.log"
           grep -Fqx 'OK' "$scratch/chat-window.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hosted_stream.py -v 2>&1 | tee "$scratch/hosted-stream.log"
+          grep -Fqx "Word by word: a reply was on the page before it was finished and was recorded once, whole, with its counts; a stop in the middle closed the provider's connection and kept what was seen; a reply that broke off was named and not asked for again; every other task still asked for its replies whole." "$scratch/hosted-stream.log"
+          grep -Eq '^Ran 11 tests' "$scratch/hosted-stream.log"
+          grep -Fqx 'OK' "$scratch/hosted-stream.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_connections.py -v 2>&1 | tee "$scratch/connections.log"
           grep -Eq '^Ran 7 tests' "$scratch/connections.log"
@@ -648,6 +658,23 @@ jobs:
           grep -Fqx "Tool gaps: file.write created missing folders inside the workspace; file.move and file.delete moved and deleted workspace files with file.write's scope and risk and the same path rules; a move onto an existing file, a folder, a link, a hard link, a private name, a parent or absolute path and a linked folder were refused with nothing changed inside or outside the workspace; the light shell masked every nested .env file and folder as it masks the top one." "$scratch/tool-gaps.log"
           grep -Eq '^Ran 11 tests' "$scratch/tool-gaps.log"
           grep -Fqx 'OK (skipped=2)' "$scratch/tool-gaps.log"  # the real container runs in the sandbox job, the solid room in the room step
+      - name: Verify the seat's own GitHub against a stand-in
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_seat_github.py -v 2>&1 | tee "$scratch/seat-github.log"
+          grep -Fqx "GitHub: a seat cloned, changed, pushed its own branch and opened a pull request on the stand-in; merging to main, going public and another account's repository each stopped; the token appeared nowhere." "$scratch/seat-github.log"
+          grep -Eq '^Ran 15 tests' "$scratch/seat-github.log"
+          grep -Fqx 'OK' "$scratch/seat-github.log"
+      - name: Verify the tryout command opens, closes and opens again on stand-ins
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tryout_rehearsed.py -v 2>&1 | tee "$scratch/tryout.log"
+          grep -Eq '^Ran 2 tests' "$scratch/tryout.log"
+          grep -Fqx 'OK (skipped=1)' "$scratch/tryout.log"  # the whole rehearsal needs real Docker: the sandbox job
       - name: Verify CI apt installs survive a failing apt source the step does not use
         run: |
           set -euo pipefail
@@ -1563,6 +1590,25 @@ jobs:
           name: coding-rehearsal
           path: rehearsal-evidence
           if-no-files-found: error
+      - name: Rehearse the tryout version from its one command, with the real terminal and stand-ins for everything outside
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          # Run plan v11 item 43. The app goes in by its own installer (with uv pinned here). The image's name, the
+          # internal network and its firewall rule are what infra/tryout/setup.sh makes; the rest of that script
+          # (Docker itself, Chrome, a real search service) is not run here.
+          docker tag xenteck-seat:ci xenteck-seat:local
+          docker network create --internal -o com.docker.network.bridge.name=xtgw0 xenteck-gateway >/dev/null
+          sudo iptables -I INPUT -i xtgw0 -j REJECT
+          sudo iptables -I INPUT -i xtgw0 -p tcp --dport 3128 -j ACCEPT
+          python3.12 -m venv "$HOME/.local/share/xenteck-uv"
+          "$HOME/.local/share/xenteck-uv/bin/pip" install --quiet 'uv==0.13.9'
+          infra/tryout/app.sh
+          XENTECK_TEST_TRYOUT=1 PYTHONPATH="$PWD/src:$PWD/tests" .venv/bin/python -m unittest discover -s tests -p test_tryout_rehearsed.py -v 2>&1 | tee tryout.log
+          grep -Fqx 'Tryout rehearsed: one command to a working chat window; a stand-in model talked, searched, built a program, ran it and pushed it.' tryout.log
+          grep -Eq '^Ran 2 tests' tryout.log
+          grep -Fqx 'OK' tryout.log
+          rm tryout.log
   console:
     runs-on: ubuntu-24.04
     steps:
@@ -1602,12 +1648,23 @@ jobs:
           (cd web && npx playwright test tests/hosted-seat.spec.js --reporter=list --output "$scratch/results") 2>&1 \
             | tee "$scratch/console.log"
           grep -Fqx 'Hosted seat in the console: provider label, model, caps, usage and the cap reached were shown' "$scratch/console.log"
+          grep -Fqx 'Provider trouble in the console: the reason, the code, the cost and the way on were shown' "$scratch/console.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hosted_caps.py -v 2>&1 | tee "$scratch/caps.log"
           grep -Fqx 'Hosted caps: a task stopped at its token cap in a named state and went on only after the operator raised it; the daily cap stopped a second task; a hosted task with no cap was refused; the record and API showed provider label, model and usage.' "$scratch/caps.log"
           grep -Eq '^Ran 4 tests' "$scratch/caps.log"
           grep -Fqx 'OK' "$scratch/caps.log"
           echo 'Hosted caps: a task stopped at its token cap in a named state and went on only after the operator raised it; the daily cap stopped a second task; a hosted task with no cap was refused; the record, console and API showed provider label, model and usage.'
+      - name: Verify the chat window in a real browser
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          (cd web && npx playwright test tests/chat-window.spec.js --reporter=list --output "$scratch/results") 2>&1 \
+            | tee "$scratch/window.log"
+          grep -Fqx 'Chat window: in a real browser a person started a conversation, watched steps appear, allowed one ask, refused another, switched models, stopped a turn, reopened an old conversation and opened a file it made.' "$scratch/window.log"
+          grep -Fqx 'Chat window: a reply was on the page before it was finished, and a stop kept what was there' "$scratch/window.log"
+          grep -Fqx 'Chat window on a phone: the list, an ask and a file it made stayed in reach' "$scratch/window.log"
       - working-directory: web
         run: node --test scripts/inspect-preview.test.mjs
       - name: Verify one trusted preview button with real Chromium

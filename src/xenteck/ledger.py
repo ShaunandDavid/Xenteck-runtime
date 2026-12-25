@@ -32,13 +32,15 @@ HISTORY_INDEX = """CREATE INDEX IF NOT EXISTS task_workspace_history
 TRANSITIONS = {
     "NEW": {"PLANNING", "CANCELLED"},
     "PLANNING": {"RUNNING", "WAITING_USER", "FAILED", "CANCELLED"},
-    "RUNNING": {"WAITING_APPROVAL", "WAITING_CHILD", "RETRY_WAIT", "CAP_REACHED", "WAITING_USER", "VERIFYING",
-                "FAILED", "CANCELLED"},
+    "RUNNING": {"WAITING_APPROVAL", "WAITING_CHILD", "RETRY_WAIT", "CAP_REACHED", "PROVIDER_STOPPED",
+                "WAITING_USER", "VERIFYING", "FAILED", "CANCELLED"},
     "WAITING_APPROVAL": {"RUNNING", "WAITING_USER", "FAILED", "CANCELLED"},
     "WAITING_CHILD": {"RUNNING", "FAILED", "CANCELLED"},
     "RETRY_WAIT": {"RUNNING", "FAILED", "CANCELLED"},
     # A hosted task stopped at a token cap (hosted.py, H6); it goes on only when the cap allows.
     "CAP_REACHED": {"RUNNING", "WAITING_USER", "FAILED", "CANCELLED"},
+    # A hosted task whose provider stayed busy, broke off or refused (hosted.trouble); resume goes on.
+    "PROVIDER_STOPPED": {"RUNNING", "FAILED", "CANCELLED"},
     # A conversation whose turn ended (conversation.py): it goes on with the operator's next message.
     "WAITING_USER": {"RUNNING", "FAILED", "CANCELLED"},
     "VERIFYING": {"COMPLETE", "FAILED", "CANCELLED"},

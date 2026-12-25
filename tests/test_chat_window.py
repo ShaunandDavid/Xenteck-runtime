@@ -45,8 +45,43 @@ def called(*calls, text=None):
         for n, (name, arguments) in enumerate(calls)]}, USAGE)
 
 
+class Pieces:
+    """An answer sent as it is written (server-sent events): each item is an event's JSON, raw bytes, a pause
+    (seconds, or an Event to wait for), or an exception, which closes the connection there."""
+
+    def __init__(self, *items):
+        self.items = items
+
+
 class Provider(StandIn):
-    """StandIn whose reply list may hold a (status, headers, body) or a function of the request body."""
+    """StandIn whose reply list may hold a (status, headers, body), Pieces, or a function of the request body
+    that returns any of them. `hung_up` counts the calls the bench closed in the middle of an answer."""
+    hung_up = 0
+
+    async def write_pieces(self, answer, reader, writer):
+        gone = asyncio.create_task(reader.read())  # returns when the bench closes its side
+        try:
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\n"
+                         b"Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+            for item in answer.items:
+                if isinstance(item, Exception):
+                    writer.transport.abort()
+                    return
+                if isinstance(item, (threading.Event, float)):
+                    end = time.monotonic() + (item if type(item) is float else 60)
+                    while not gone.done() and time.monotonic() < end and not (type(item) is not float and item.is_set()):
+                        await asyncio.sleep(0.01)
+                    if gone.done():
+                        self.hung_up += 1
+                        return
+                    continue
+                data = item if type(item) is bytes else b"data: " + json.dumps(item).encode() + b"\n\n"
+                writer.write(b"%x\r\n" % len(data) + data + b"\r\n")
+                await writer.drain()
+            writer.write(b"0\r\n\r\n")
+            await writer.drain()
+        finally:
+            gone.cancel()
 
     async def serve(self, reader, writer):
         self.connections += 1
@@ -66,6 +101,8 @@ class Provider(StandIn):
                 answer = self.replies.pop(0) if self.replies else said("Nothing more to say.")
                 if callable(answer):
                     answer = await asyncio.to_thread(answer, body)
+                if type(answer) is Pieces:
+                    return await self.write_pieces(answer, reader, writer)
                 if type(answer) is tuple:
                     status, extra, answer = answer
             data = json.dumps(answer).encode()
@@ -176,6 +213,8 @@ class ChatWindow(unittest.TestCase):
         view = window.rest(key)
         self.assertEqual(view["state"], conversation.WAITING)
         self.assertEqual([item["text"] for item in kinds(view, "model")], ["On it.", "Made it."])
+        # The first message is item 0: a page that already has it does not get it again on its next look.
+        self.assertEqual([len(kinds(window.http.get(f"/chats/{key}?after={n}").json(), "you")) for n in (-1, 0)], [1, 0])
         self.assertEqual((window.root / "work" / "one.txt").read_text(), "first")
         window.post(f"/chats/{key}/messages", text="What does it say?")
         view = window.rest(key)
@@ -419,7 +458,7 @@ class FreeInside(unittest.TestCase):
         async def nothing(**_):
             return None
         specs = [ToolSpec("t." + scope.replace(":", "_").replace("-", "_"), "d", {}, scope, "ask", nothing)
-                 for scope in [*sorted(tryout.FREE), "mcp:peer", "forge:publish"]]
+                 for scope in [*sorted(tryout.FREE), "mcp:peer", "forge:publish", "github:gate"]]
         scopes = {OPEN_SEAT, *(spec.scope for spec in specs)}
 
         def outcomes(broker, scopes):

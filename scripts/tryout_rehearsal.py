@@ -48,7 +48,7 @@ WORK = [  # (what it proves, the call, words the result must hold, words it must
 def main():
     seat, can, gaps = tryout.prepare(tryout.folder(tryout.CONFIG), tryout.folder(tryout.HOME))
     print("Ready:", ", ".join(can), "| missing:", "; ".join(gaps) or "nothing")
-    for name in ("hosted", "hosted_seat", "seat_budget", "tryout"):
+    for name in ("hosted", "hosted_seat", "seat_budget", "tryout", "github_account"):
         seat.pop(name, None)
     bad = 0
     with TemporaryDirectory(prefix="xenteck-rehearsal-") as folder:
