@@ -2,7 +2,7 @@
 machine. The sound goes to no company, is not saved, and is in no record; the text is his to read and change
 before he sends it.
 
-The model is CohereLabs' cohere-transcribe-2.0-nano (Apache 2.0, December 2026) in the form transcribe.cpp
+The model is CohereLabs' cohere-transcribe-2.0 (Apache 2.0, December 2026) in the form transcribe.cpp
 (MIT) runs on an ordinary processor. It was picked over Whisper and Parakeet on shop talk in noise
 (docs/DECISIONS.md). One file, fetched once, on the operator's own press, and used only when its size and
 SHA-256 are the ones written here.
@@ -23,16 +23,16 @@ import sys
 RATE = 16_000
 MAX_SECONDS = 600
 MAX_SOUND = MAX_SECONDS * RATE * 2
-IDLE = 900  # seconds without a word before its memory (about 700 MB) is given back
+IDLE = 900  # seconds without a word before its memory (about 1.8 GB) is given back
 PATIENCE = 180
 QUIET = 0.0004  # louder than a muted microphone, quieter than any room: at true silence the model makes things up
 _UM = re.compile(r"(?i),?\s*\b(?:uh+|um+|uhm+|erm+)\b(?:,|(?=[.?!])|(?=\s|$))")
 MODEL = {
-    "name": "cohere-transcribe-2.0-nano-Q8_0.gguf",
-    "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/"
-           "e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf",
-    "size": 527_797_280,
-    "sha256": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+    "name": "cohere-transcribe-2.0-Q4_K_M.gguf",
+    "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/"
+           "c5ee570b152bafdede71a08da15a10526d889209/cohere-transcribe-2.0-Q4_K_M.gguf",
+    "size": 1_404_711_296,
+    "sha256": "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890",
 }
 
 

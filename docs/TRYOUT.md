@@ -76,7 +76,7 @@ the app what it can do, and calls none of it. You then see every tool in the app
 Press **Talk**, say it, press **Done** (or Enter). What you said is in the message box to read before you send
 it; Esc throws it away. Up to ten minutes at a time. "Uh" and "um" are left out.
 
-- The first time, it asks to get a voice model: 528 MB from Hugging Face, once, checked before it is used and
+- The first time, it asks to get a voice model: 1.4 GB from Hugging Face, once, checked before it is used and
   kept in `~/xenteck-tryout/voice`.
 - Your voice is made into text on this machine. It costs nothing, the sound goes to no company, it is not saved
   and it is in no record. The text you send is a message like any other.

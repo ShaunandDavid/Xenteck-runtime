@@ -2846,6 +2846,13 @@ Same direction as the open seat. Three changes, each with the default path uncha
   place that names the model. The engine (transcribe.cpp, MIT) is compiled code from outside, so it runs as a
   program of its own without a key in reach, and one that falls over takes no job with it. At true silence, a
   muted microphone, the model made up sentences, so such a clip is answered "nothing was heard" without asking it.
+- **The bigger voice model** (2026-12-25, later the same morning). He asked about Whisper large-v3 (November 2023;
+  the turbo tried above is its younger, faster form). Eight of the same sentences, one voice, machine noise at 10 dB,
+  two processor cores. Of "bore", CNMG 432, 4140, 32 Rockwell, "eight thou per rev" and "Sanhedrin": the small Cohere
+  got one right, Whisper large-v3 two and most of a third, the bigger Cohere three. A six-second sentence took
+  1.3, 36 and 2 seconds. On a processor like his the engine's makers measured 19, 1 and 5 seconds of speech per second of
+  work. So the bigger Cohere is what is used: 1.4 GB to fetch, about 1.8 GB of memory while it listens. Nobody
+  got "32 Rockwell". Eight sentences by a made-up voice are few; his own voice decides.
 - **In tryout mode** the workspace is the model's own: `.env`, `.git` and the
   like are no longer held back from its tools or made read-only in its terminal.
   A Git folder a model wrote can hold hooks, so do not run your own Git inside
