@@ -133,8 +133,8 @@ class SkillEngineScenarios:
         })
 
         class ObservedBroker(Broker):
-            def catalog(inner, scopes):
-                tools = super(ObservedBroker, inner).catalog(scopes)
+            def catalog(inner, scopes, asked=()):
+                tools = super(ObservedBroker, inner).catalog(scopes, asked)
                 offered.append(tools)
                 return tools
 
