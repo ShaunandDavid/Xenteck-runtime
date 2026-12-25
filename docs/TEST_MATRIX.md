@@ -3214,3 +3214,25 @@ provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 | On Grandpa's laptop (WSL 2, Ubuntu 24.04, Docker 29.1.3), with a stand-in model: curl, pip, a virtual environment, npm, git and gcc through the gateway, a package still there for the next command, search, a page read, a page opened in Chrome; no direct way out, this machine's ports closed, private addresses refused, no key in reach; no approval asked | Integration-tested (that machine, 8cf2c0d and again fd25348, 16 of 16 each) |
 | The starter after a cold start of WSL: ready in 12 seconds, firewall rule in place | Integration-tested (that machine) |
 | Any real provider or model; prompt caching at OpenRouter | Unverified until Grandpa's first call |
+
+## A provider in trouble (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 37)
+
+`tests/test_hosted_trouble.py` (12) against a stand-in HTTPS provider with a made-up key, and
+`web/tests/hosted-seat.spec.js` (2). The CI test job pins the pass line: "Provider trouble: a task turned away
+twice went on and finished; one that stayed busy, one that lost its connection and one refused outright each
+stopped resumable with the code recorded, went on after resume, and no request that may have been billed was
+sent twice."
+
+| Check | Status |
+| --- | --- |
+| Turned away with 429 and 529, then 503: the task finished without stopping; the reported costs were recorded per call and summed | Integration-tested (local; hosted CI: not yet run when this was written, the room entry names the runs) |
+| Busy five times: stopped with `overloadederror` recorded, stopped again the same way while still busy, finished after a later resume | Integration-tested (same) |
+| A lost connection, HTTP 500 and 408, an error inside a 200, an unreadable reply and no answer in time: each sent once, recorded as a failed call with no counts made up, resumable | Integration-tested (same) |
+| A refused key and a spent quota: asked once; a new key and another model in the profile, and the same task went on | Integration-tested (same) |
+| A host that does not resolve: nothing sent, no call recorded, resumable | Integration-tested (same) |
+| A private address and a reply cut at its length limit still end the task | Integration-tested (same) |
+| The queue leaves the task to the operator; a subagent's broken call is not sent again when its parent waits for it; trouble during a review is no rejection; the operator can cancel | Integration-tested (same) |
+| The Anthropic protocol: `overloaded_error` and an unreadable reply stop and go on the same way | Integration-tested (same) |
+| The provider's text and the key appear nowhere in the record; a code that is a sentence, too long or a piece of the key is dropped | Fixture-tested, and in every case above |
+| The console shows the reason, the code, the cost and that a resume may be billed again | Integration-tested (Chromium, the API's answer fixed by the test) |
+| Any real provider's error replies | Unverified |
