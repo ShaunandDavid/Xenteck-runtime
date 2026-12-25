@@ -2858,3 +2858,26 @@ Same direction as the open seat. Three changes, each with the default path uncha
   that, and no setting of the model's refuses a push any more.
 - **Not changed.** Every default: without the option no tool, scope or
   description differs. The solid room refuses the option (no version there yet).
+
+## The tryout version rehearsed whole, from its one command (2026-12-25 UTC, run plan v11 item 43)
+
+- **Ruling built on.** Grandpa's yes of 2026-12-24, 9:22 PM Eastern: "I want it
+  to be fully 100% functional, just the way you said" (decision
+  `runtime_plan_v11_yes_20261224`), and of 9:40 PM: "I just wanted this thing
+  ready to rip when I was ready" (decision
+  `runtime_tryout_no_restriction_word_20261224`). This is the repository part of
+  the item; the laptop part is the attended chat's.
+- **Built.** `tests/test_tryout_rehearsed.py` runs what the desktop icon runs
+  (`infra/tryout/start.sh`, then `xenteck tryout`) in a home folder of its own and
+  works the window by its routes: a stand-in model talks, searches, clones,
+  downloads through the gateway, writes a program with a mistake in it, runs it in
+  a real container, fixes it, commits with the terminal's own Git, pushes and opens
+  a pull request, with no ask; a merge stops and asks. The maker, GitHub, the search
+  service and the site are stand-ins on loopback with made-up keys, set in the
+  test's own launcher; no option of the command can point it at one.
+- **Two faults it found in the starter, fixed.** (1) After closing the window the
+  icon refused to open it again for about a minute ("already using port"): the
+  check counted connections the system keeps after a close. (2) Closing the black
+  window, unlike Ctrl+C, ended the starter on the spot and left a model's programs
+  running in their containers. It now stops the same way as Ctrl+C.
+- **Not changed.** Every default, what tryout mode frees and what it asks for.
