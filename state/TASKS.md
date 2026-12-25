@@ -3991,5 +3991,5 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   way is not asked again in the same run; trouble during a review stops the
   task instead of counting as a rejection.
 - Default unchanged: local seats and conversations behave as before.
-- CI: test job pins `tests/test_hosted_trouble.py` (`Ran 12 tests`) and its pass
+- CI: test job pins `tests/test_hosted_trouble.py` (`Ran 13 tests`) and its pass
   line; console job pins the second line of `web/tests/hosted-seat.spec.js`.

@@ -214,7 +214,7 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hosted_trouble.py -v 2>&1 | tee "$scratch/hosted-trouble.log"
           grep -Fqx 'Provider trouble: a task turned away twice went on and finished; one that stayed busy, one that lost its connection and one refused outright each stopped resumable with the code recorded, went on after resume, and no request that may have been billed was sent twice.' "$scratch/hosted-trouble.log"
-          grep -Eq '^Ran 12 tests' "$scratch/hosted-trouble.log"
+          grep -Eq '^Ran 13 tests' "$scratch/hosted-trouble.log"
           grep -Fqx 'OK' "$scratch/hosted-trouble.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_chat_window.py -v 2>&1 | tee "$scratch/chat-window.log"

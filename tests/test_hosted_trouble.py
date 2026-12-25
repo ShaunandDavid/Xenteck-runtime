@@ -264,7 +264,7 @@ class Trouble(unittest.TestCase):
         self.assertEqual(len(self.provider.requests), 4)
 
 
-class AnthropicTrouble(unittest.TestCase):
+class OtherProtocols(unittest.TestCase):
     def test_the_anthropic_protocol_stops_and_goes_on_the_same_way(self):
         with TemporaryDirectory() as folder:
             lab = Lab(Path(folder))
@@ -288,6 +288,31 @@ class AnthropicTrouble(unittest.TestCase):
                              [("busy", "overloadederror", 529), ("broke", "unreadable", None)])
             self.assertNotIn(TEXT, json.dumps(ledger.events(task)))
             self.assertEqual(len(provider.requests), 7)
+
+    def test_the_responses_protocol_stops_and_goes_on_the_same_way(self):
+        def answer(status, *output, **more):
+            return {"status": status, "output": [{"type": "message", "content": [{"type": "output_text", "text": text}]}
+                                                 for text in output], "usage": {"input_tokens": 5, "output_tokens": 2}} | more
+        with TemporaryDirectory() as folder:
+            lab = Lab(Path(folder))
+            key, cert = certificate(lab.cert_dir, "provider.test")
+            lab.profile = lab.write_profile("own.json", "https://provider.test/v1/responses", protocol="responses")
+            provider = Provider(key, cert, replies=[
+                answer("failed", error={"code": "server_error", "message": TEXT}), [TEXT], answer("completed", "ok"),
+                answer("incomplete", incomplete_details={"reason": "max_output_tokens"})])
+            stop = provider.thread()
+            try:
+                ledger, engine = lab.runtime(lab.network(provider.port, cert))
+                task, cut = (ledger.create("say ok", profile=hosted.PROFILE, scopes=("files:read",),
+                                           workspace=engine.workspace) for _ in range(2))
+                states = [asyncio.run(engine.run(task))["state"] for _ in range(3)]
+                states.append(asyncio.run(engine.run(cut))["state"])
+            finally:
+                stop()
+            self.assertEqual(states, [hosted.STOPPED, hosted.STOPPED, "COMPLETE", "FAILED"], failure(ledger, task))
+            self.assertEqual([(p["kind"], p["code"]) for p in of_kind(ledger, task, hosted.STOP_EVENT)],
+                             [("broke", "servererror"), ("broke", "unreadable")])
+            self.assertNotIn(TEXT, json.dumps(ledger.events(task)))
 
 
 if __name__ == "__main__":
