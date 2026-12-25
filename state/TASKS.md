@@ -3969,3 +3969,23 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   that found the peer, and does nothing until that file exists (20 s at most).
 - Tests only: nothing under `src/` changed. The accounts the watch may see are
   judged exactly as before. CI pins "Ran 11 tests" for the file.
+
+## The seat's own GitHub (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 42)
+
+- Status: Integration-tested against a stand-in on loopback with a made-up
+  token (local; hosted CI: not yet run when this was written; the room entry
+  names the runs). The real GitHub: Unverified until Grandpa's own token. The
+  solid room: Missing (the option is refused there).
+- What changed: `src/xenteck/seat_github.py` and `--seat-github FILE`: list,
+  clone, push `seat/NAME`, pull request, issues, test results (scope
+  `github:work`); merge, make public, create (scope `github:gate`, always asks).
+- In tryout mode `github:work` needs no ask; the account is connected, changed
+  and removed on the chat window's GitHub screen with no restart
+  (`seat_github.Account`); the window words the steps and asks plainly.
+- This machine's Git never runs in a clone the seat can write; files cross as
+  plain data (`_lay`, `_copy_out`). Run once by hand with a real container as the
+  terminal (tryout mode, umask 077, 2026-12-25): it cloned, ran, committed,
+  repacked, and the pull request opened on the stand-in. The pinned test uses the
+  same account's own Git; plan item 43's rehearsal is to pin the container.
+- Default unchanged: without the option nothing differs.
+- CI: the test job pins `tests/test_seat_github.py` (`Ran 15 tests`).

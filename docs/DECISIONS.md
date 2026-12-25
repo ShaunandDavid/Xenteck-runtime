@@ -2782,3 +2782,38 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not changed.** The outer wall: public HTTPS only, this machine and its
   network closed, the key out of reach, every step in the record. Every other
   way to start the runtime.
+
+## The seat's own GitHub (2026-12-25 UTC, run plan v11 item 42)
+
+- **Ruling built on.** Grandpa's word, 2026-12-24, 9:13 PM Eastern: "I want to
+  give it access to GitHub. Maybe we'll start a new GitHub just for this
+  specifically" (decision `runtime_tryout_version_word_20261224`), and his yes at
+  9:22 PM Eastern: "As far as what you said ... I'm probably going to go 100%
+  with what you said. Yes." (decision `runtime_plan_v11_yes_20261224`; the
+  question named "a new GitHub just for this" and "stopping for him only to
+  publish, delete outside its folder, spend money, message anyone or write to
+  the brains").
+- **Built.** `src/xenteck/seat_github.py` behind `--seat-github FILE`, off by
+  default; docs/SEAT_GITHUB.md says what was read and on what date.
+- **In tryout mode.** `github:work` joins what an open seat does without asking
+  (plan T3: "commits and pushes to its own branches in the tryout GitHub");
+  `github:gate` does not. He connects, changes and removes the account in the
+  chat window, beside the APIs screen and saved the same way (the attended chat's
+  ask, room entry opie_room_20261225_0428z; his words that night on APIs: "where
+  can i go to put a different api in, making that easy may be better lol").
+- **Choices of mine, for Grandpa or the attended chat to strike.** (1) Two
+  scopes: `github:work` asks outside tryout mode; `github:gate` (merge, make
+  public, create) always asks. (2) Creating a
+  repository asks, although it is always private: the plan says T4 covers what it
+  does not list. (3) The settings file names the account, and a token that
+  belongs to another account does nothing: a mistake with his main account's
+  token cannot reach his real repositories. (4) No tool deletes, releases,
+  comments or changes settings. (5) Clones go to `.worktrees/NAME` on
+  `seat/NAME`, as the seat's own worktrees do. (6) This machine's Git never runs
+  in a clone. Since tryout mode gives the model its Git folders (the entry of
+  11:48 PM above), a program left running in its terminal could change a clone's
+  configuration between a check and a Git command, and Git would run what it
+  names here, beside his keys. Copying files instead of checking them closes
+  that, and no setting of the model's refuses a push any more.
+- **Not changed.** Every default: without the option no tool, scope or
+  description differs. The solid room refuses the option (no version there yet).

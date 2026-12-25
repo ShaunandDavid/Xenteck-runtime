@@ -274,12 +274,13 @@ class SeatMcpTests(Base):
         engine = self.engine(seat, tools)
         agents = SeatAgents(engine).spec()
         engine.broker.specs[agents.name] = agents
-        task = self.start(engine, ("files:read", "files:write", OPEN_SEAT, "seat:agents", "mcp:notes"))
+        task = self.start(engine, ("files:read", "files:write", OPEN_SEAT, "seat:agents", "mcp:notes", "github:work",
+                                     "github:gate"))
         self.assertEqual(asyncio.run(engine.run(task))["state"], "COMPLETE")
         with sqlite3.connect(self.root / "ledger.sqlite") as db:
             scopes = {row[0]: json.loads(row[1]) for row in db.execute("SELECT prompt, scopes FROM task")}
         self.assertIn("mcp:notes", scopes["look it up"])
-        self.assertFalse([s for s in scopes["CHILD"] if s.startswith("mcp:")])
+        self.assertFalse([s for s in scopes["CHILD"] if s.startswith(("mcp:", "github:"))])
         self.assertFalse([s for s in READ_SCOPES if s.startswith("mcp:")])
 
     def test_runtime_flag_offers_the_tools_and_open_seat_scopes(self):

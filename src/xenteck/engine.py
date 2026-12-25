@@ -107,6 +107,8 @@ class Engine:
         self.starts = []
         # Conversations whose running turn the operator asked to stop (stop_turn).
         self._stopping = set()
+        # The seat's GitHub account when the chat window may connect one (seat_github.Account.join).
+        self.github = None
         bind_ledger(ledger, governance)
 
     def stop_turn(self, task_id):
