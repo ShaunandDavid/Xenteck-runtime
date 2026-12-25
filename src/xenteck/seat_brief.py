@@ -39,6 +39,7 @@ FAMILIES = {
     "deps": "install allowed packages",
     "git": "history, your own worktree and commits",
     "forge": "pull requests",
+    "github": "your own GitHub account",
     "checkpoint": "save and restore the workspace",
     "memory": "notes kept between tasks",
     "skill": "the operator's skills",

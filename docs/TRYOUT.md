@@ -45,6 +45,8 @@ this runtime does not carry back.
   hold hooks: do not run your own Git in there on this machine.) There is no undo in this mode; ask it to use Git
   inside a project folder.
 - Start helpers and keep notes.
+- Work in a GitHub account made for it, once you connected one (below): clone, push its own branches, open
+  pull requests, read issues and test results. Merging, making a repository public and creating one ask.
 
 A call filled in slightly wrong is put right and run, and the step says what was changed. A free model is
 never stopped on tokens; a paid one pauses at 3 million tokens a conversation with a **Keep going** button.
@@ -70,6 +72,12 @@ never stopped on tokens; a paid one pauses at 3 million tokens a conversation wi
 - A web page a model builds is downloaded, not opened inside the window: opened there it could act as
   the window.
 - No claim of absolute security.
+
+## Give it a GitHub account
+
+Make a new GitHub account just for it and a token there (the window's GitHub screen says which boxes to
+tick; docs/SEAT_GITHUB.md has the whole story). Press **GitHub**, type the account's name, paste the token,
+**Test and save**. It never works in your other accounts: a token that is not the named account's is refused.
 
 ## Set up a machine (once)
 

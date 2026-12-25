@@ -42,6 +42,15 @@ _GIT_ENV = {
 }
 
 
+def _setting(key):
+    """Which Git setting it is, by its section and name only: the part between may be an address that
+    holds a password."""
+    section, _, name = key.partition(b".")
+    name = name.rpartition(b".")[2]
+    plain = re.compile(rb"[a-zA-Z0-9-]{1,40}")
+    return f" (setting {section.decode()}.{name.decode()})" if plain.fullmatch(section) and plain.fullmatch(name) else ""
+
+
 def _valid_path(path):
     return (0 < len(path) <= 512 and not any(ord(c) < 32 or ord(c) == 127 for c in path)
             and "\\" not in path
@@ -131,7 +140,7 @@ class Repository:
                 continue
             key, _, value = pair.partition(b"\n")
             if key not in _SAFE_CONFIG and not _REMOTE.fullmatch(key):
-                raise RepositoryError("Git configuration is outside the read-only allowlist")
+                raise RepositoryError("Git configuration is outside the read-only allowlist" + _setting(key))
             if ((key == b"core.bare" and value != b"false")
                     or (key == b"extensions.objectformat" and value not in {b"sha1", b"sha256"})
                     or (key == b"core.repositoryformatversion" and value not in {b"0", b"1"})):

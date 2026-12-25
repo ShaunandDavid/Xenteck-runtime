@@ -23,6 +23,10 @@ pull_request_bundle() runs on the bench, where the forge stays. Code and data cr
 two only as data: the operator's branch goes to the room as a Git bundle, and the seat branch
 comes back as one, which the bench's trusted Git checks object by object and fetches into the
 forge without forcing. Nothing in a bundle runs.
+
+The seat's own GitHub (seat_github.py, run plan v11 item 42) makes clones in the same folder.
+_run(https=...) is the one way Git may use the network, which only seat_github does, never inside the
+workspace.
 """
 import asyncio
 import base64
@@ -32,6 +36,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import stat
 
 import tempfile
@@ -93,10 +98,17 @@ class SeatGit:
                 raise ValueError("the seat forge folder must be private and owned by the operator")
             self.forge = forge
 
-    async def _run(self, args, *, cwd="/", files=False, seconds=60, limit=65_536):
-        """Trusted Git with a fixed environment; returns stdout. Raises with a fixed message."""
+    async def _run(self, args, *, cwd="/", files=False, seconds=60, limit=65_536, https=None):
+        """Trusted Git with a fixed environment; returns stdout. Raises with a fixed message.
+
+        https: let Git use HTTPS and nothing else, handing it these open files (seat_github's
+        token); then the exit status is returned beside stdout and judged by the caller, and
+        Git's own helper processes end with it."""
         env = dict(_GIT_ENV)
         transport = ["-c", "protocol.allow=never"]
+        if https is not None:
+            env["GIT_ALLOW_PROTOCOL"] = "https"
+            transport += ["-c", "protocol.https.allow=always"]
         if files:
             env["GIT_ALLOW_PROTOCOL"] = "file"
             transport += ["-c", "protocol.file.allow=always"]
@@ -104,7 +116,8 @@ class SeatGit:
             self.executable, "--no-pager", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
             "-c", "credential.helper=", "-c", "commit.gpgsign=false", "-c", "submodule.recurse=false", *_QUIET,
             *transport, *args, cwd=cwd, env=env, stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            pass_fds=https or (), start_new_session=https is not None)
         try:
             async with asyncio.timeout(seconds):
                 out, _ = await proc.communicate()
@@ -113,13 +126,30 @@ class SeatGit:
         finally:
             if proc.returncode is None:
                 try:
-                    proc.kill()
+                    if https is None:
+                        proc.kill()
+                    else:
+                        os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
                 await proc.communicate()
+                if https is not None:
+                    await self._group_gone(proc.pid)
+        if https is not None:
+            return proc.returncode, out[:limit]
         if proc.returncode:
             raise RepositoryError("Git refused or failed")
         return out[:limit]
+
+    @staticmethod
+    async def _group_gone(group, seconds=5):
+        """Wait until no process of a killed group is left, so nothing of it outlives the call."""
+        for _ in range(seconds * 50):
+            try:
+                os.killpg(group, 0)
+            except ProcessLookupError:
+                return
+            await asyncio.sleep(0.02)
 
     def _clone_path(self, name):
         folder = self.root / FOLDER
@@ -132,7 +162,14 @@ class SeatGit:
         if not _real_dir(path):
             raise ValueError(f"there is no worktree named {name}; make it with {WORKTREE}")
         clone = Repository(Workspace(path), self.executable)
-        await clone._verify_checkout()
+        try:
+            await clone._verify_checkout()
+        except RepositoryError as exc:
+            if "allowlist" not in str(exc):
+                raise
+            # The seat can put this right itself, so it is told how.
+            raise RepositoryError(f"{exc}; take that setting out of the worktree's own Git configuration "
+                                  "(git config --local --unset-all) and call this again") from None
         head = (await self._git(path, "symbolic-ref", "-q", "HEAD")).strip()
         if head != f"refs/heads/seat/{name}".encode():
             raise ValueError(f"the worktree is no longer on its branch seat/{name}")

@@ -2536,3 +2536,29 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   the bench closed.
 - A late piece writes into its own `Writing`, which the engine has already let go
   of, so it can never show up in the next turn.
+
+## The seat's own GitHub (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 42)
+
+- The rule everything else rests on: this machine's Git never runs in a clone
+  the seat can write, with or without the token. Read a clone with `_copy_out`,
+  write one with `_lay`, run Git in `_private()`. A check of the clone's
+  configuration first is not enough: a program in the terminal can win the race.
+- `seat_git`'s own worktrees and `git.commit` still check first and then run Git
+  in the clone (built before tryout mode). Tryout mode does not offer them beside
+  a terminal; a seat started with `--git-read` and `--shell-image` has both.
+- `SeatGit._run(https=...)` returns (exit status, output) and does not raise on
+  a failed Git; without `https` it is as before.
+- `hosted.Network` is the test seam here too: `dial` sends the checked address to
+  the stand-in, `cafile` trusts it. No flag sets either.
+- `tests/github_standin.py` is reusable: `GitHub(folder, login, token)`, `add()`,
+  `tip()`, `requests`, and `hits` (processes that showed the token).
+- `GitHubError` is a ValueError, so a conversation can show the model its
+  sentence; keep every sentence free of the token and of GitHub's text for 401.
+- Never run this against the real GitHub: the first real use is Grandpa's.
+- `seat_github.Account` adds the tools to `engine.broker.specs` when an account is
+  connected and takes them away when it is removed. Conversations hold the scopes
+  from the start (`engine.github`), so an open one gets the tools at once.
+- The token's name in the key file is `github.account`: the dot keeps it apart
+  from every API label connections.py can make.
+- A new step that waits for the operator needs words in `chat_page.js` that are
+  true before it happens: "Merge a pull request", not "Merged".
