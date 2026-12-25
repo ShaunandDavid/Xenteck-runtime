@@ -13,9 +13,10 @@ SEARXNG="${SEARXNG_IMAGE:-docker.io/searxng/searxng:latest}"
 docker() { /usr/bin/docker --host=unix:///var/run/docker.sock "$@"; }
 export DEBIAN_FRONTEND=noninteractive
 
-if [ ! -x /usr/bin/dockerd ]; then
+dpkg --configure -a  # finish an install that was cut short, if there was one
+if [ ! -x /usr/bin/dockerd ] || ! python3.12 -c 'import ensurepip' 2>/dev/null; then
   apt-get update -qq
-  apt-get install -y -qq --no-install-recommends docker.io docker-buildx iptables
+  apt-get install -y -qq --no-install-recommends docker.io docker-buildx iptables python3.12-venv
 fi
 systemctl enable --now docker
 echo "1/5 Docker's engine $(docker version --format '{{.Server.Version}}')"
