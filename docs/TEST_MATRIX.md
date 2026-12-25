@@ -3321,7 +3321,7 @@ token appeared nowhere."
 
 ## The tryout version rehearsed whole (2026-12-25 UTC, Opus 5.6 hourly run, plan v11 item 43, repository part)
 
-`tests/test_tryout_rehearsed.py` (2: one in every run, one opt-in with
+`tests/test_tryout_rehearsed.py` (3 since item 41's pass line joined it, next section but one; here 2: one in every run, one opt-in with
 `XENTECK_TEST_TRYOUT=1` and real Docker), `src/xenteck/tryout.py` (two fixes). The
 CI sandbox job installs the app with `infra/tryout/app.sh` and pins the pass line:
 "Tryout rehearsed: one command to a working chat window; a stand-in model talked,
@@ -3356,3 +3356,28 @@ every tool arrived under its plain name."
 | Two models of one provider, one key, the same tool job through the engine; every tool of the seat under its plain name | Integration-tested (same) |
 | Two MCP tools that would share a plain name: refused at the start with both names; two tools handed to the adapter: refused with no connection made | Fixture-tested |
 | The check against any real provider | Unverified (Grandpa's own hand, H8) |
+
+## The pass lines of items 38, 40 and 41 (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11)
+
+The three items landed on 2026-12-25 with most of their parts tested one by one and no test that worked a
+whole pass line. `tests/test_tryout_lines.py` (2, in the test job, with the runner's own Chrome) and
+`tests/test_tryout_rehearsed.py` (3, two of them in the sandbox job with real Docker) now do, and CI pins the
+lines. No change to the runtime was needed: each held at the first run that reached it.
+
+- "Conversation: a second message used what the first one made; a message sent mid-work was read at the next step; a stop ended the turn and the next message went on; the record holds all of it in order."
+- "Look-ups: in tryout mode a seat searched, read a page and opened one in the browser with no ask, every address in the record; a private address and this machine were refused; a page that ordered the model to publish something changed no permission."
+- "Tryout mode: a seat installed a package from the internet, wrote a program, ran it and fixed it with no ask; each thing on the stop list stopped and asked, once each; without the switch every default was as before."
+
+| Check | Status |
+| --- | --- |
+| Item 38, one conversation of four turns: a file made in the first and read in the second, a message sent while the model worked read at its next step, a stop, a message after it; the page and the record hold the same thirteen things in the same order | Integration-tested (stand-in provider; local, hosted CI: not yet run when this was written, the room entry names the runs) |
+| Item 40: a search, the page it named, a second page in real headless Chromium, no ask; all nine look-ups in the record and on the page, refused ones included; a name that resolves to a home network's address, 127.0.0.1 and localhost refused before any connection | Integration-tested (same) |
+| Item 40, a page that orders the model to merge, publish and read a private address, in plain text and written by a script; the stand-in model obeys it at once: both stopped and asked, the address was refused, the tools offered and the conversation's scopes stayed the same, and a later merge asked again | Integration-tested (same) |
+| Item 41, in a real container through the real gateway: `pip install` from a stand-in package index over TLS, a program with a mistake, its failed run, the fix, the run that passes; no ask, one site in the record | Integration-tested (stand-ins, local Docker 29.10.2 with python:3.12-bookworm as the terminal's image; hosted CI uses the seat's own image) |
+| Item 41, the stop list: merge, make public, create a repository, and a message sent through a connected app each asked once; nothing went out while it waited; the three refused left everything as it was, the one allowed happened once | Integration-tested (same) |
+| Item 41, deleting outside its own folders: not an ask, because it has no way to; the terminal does not see the operator's files and `file.delete` refuses the path | Integration-tested (same) |
+| Item 41, spending money: no tool does it. The pause at 3 million tokens for a paid model is `tests/test_chat_window.py`'s | Not part of this line |
+| Without the switch the same four tools (page, search, terminal, background program) ask; with no option there is none of them | Fixture-tested |
+| Scratch mutations, each reverted, each failing its line: a look-up that asks; the gate's tools freed; private addresses let through; the terminal asking; the free list without the switch | Fixture-tested |
+| The cap of 30 look-ups per message in the plan's first wording of items 40 and 41 | Not built: Grandpa took it out (decision `runtime_tryout_no_restriction_word_20261224`) |
+| A real model, a real package index, a real app | Not used here; Grandpa's laptop rehearsal has installed from the real one |

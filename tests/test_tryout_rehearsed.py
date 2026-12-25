@@ -1,13 +1,19 @@
-"""The whole tryout rehearsed on stand-ins, from the one command to a pushed branch (run plan v11, item 43).
+"""The whole tryout rehearsed on stand-ins, from the one command to a pushed branch (run plan v11, items 41 and 43).
 
 Pass line (Rehearsed, opt-in with XENTECK_TEST_TRYOUT=1, real Docker): "Tryout rehearsed: one command to a working
 chat window; a stand-in model talked, searched, built a program, ran it and pushed it."
 
+Pass line (item 41, same class): "Tryout mode: a seat installed a package from the internet, wrote a program, ran it and
+fixed it with no ask; each thing on the stop list stopped and asked, once each; without the switch every default was as
+before." The internet here is the stand-in site, reached through the real gateway. The stop list is what a seat has a way
+to do: merge, make public and create a repository, and what a connected app changes, which is how a message to anyone or
+an entry in either brain would go out. It has no way at all to delete outside its own folders or to spend money.
+
 What is real here: infra/tryout/start.sh (what the desktop icon runs), `xenteck tryout` in a process and a home
 folder of its own, the server, the chat window's routes as the page calls them, the terminal in a real container
 of the seat's image on the internal network, the gateway, Git, the record and the private files. What stands in,
-all on this machine's loopback and with made-up keys: the model's maker, GitHub, the search service and the one
-site the terminal downloads from. The command is the installed one with only its outside addresses pointed at the
+all on this machine's loopback and with made-up keys: the model's maker, GitHub, the search service, a connected
+app and the one site the terminal downloads from. The command is the installed one with only its outside addresses pointed at the
 stand-ins (LAUNCHER), so nothing here can reach a real provider or GitHub.
 
 The machine needs what infra/tryout/setup.sh makes (the image xenteck-seat:local, the internal network
@@ -15,6 +21,7 @@ xenteck-gateway closed to everything but the gateway's port) and port 8888 free 
 the CI sandbox job makes them. The other test needs none of it.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import os
 from pathlib import Path
@@ -31,18 +38,24 @@ import threading
 import time
 import unittest
 from urllib.parse import parse_qs, urlsplit
+import zipfile
 
 import test_chat_window as chat
 from github_standin import GitHub
 from test_hosted_seats import PUBLIC, certificate, files_with, proc_hits
 from xenteck import conversation, hosted, tryout
+from xenteck.cli import build_runtime, open_seat_scopes
 from xenteck.light_gateway import listening_ports
+from xenteck.models import ToolCall
 from xenteck.shell_tool import LABEL
+from xenteck.workspace import Workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 PASS_LINE = ("Tryout rehearsed: one command to a working chat window; a stand-in model talked, searched, built a "
              "program, ran it and pushed it.")
-MAKER, SITE = "openrouter.ai", "downloads.tryout.test"
+MODE = ("Tryout mode: a seat installed a package from the internet, wrote a program, ran it and fixed it with no ask; each "
+        "thing on the stop list stopped and asked, once each; without the switch every default was as before.")
+MAKER, SITE, APP = "openrouter.ai", "downloads.tryout.test", "post.tryout.test"
 ACCOUNT, CLOCK = "tryout-lab", "tryout-lab/clock"
 FACT = "One hour is exactly 3600 seconds."
 CASES = "2 7200\n24 86400\n"
@@ -73,6 +86,7 @@ def prepared(*args, **kwargs):
     seat["hosted_seat"].network = network("maker")
     seat["hosted_seat"].reload()
     seat["github_account"].network = network("github")
+    seat["connectors"].network = network("app")
     return seat, can, gaps
 tryout.prepare = prepared
 if not cfg["docker"]:
@@ -86,8 +100,28 @@ sys.exit(cli.main())
 """
 
 
+def package():
+    """A small Python package as a site would serve it: `ticks`, which knows the seconds in an hour."""
+    files = {"ticks.py": "HOUR = 3600\n", "ticks-1.0.dist-info/METADATA": "Metadata-Version: 2.1\nName: ticks\nVersion: 1.0\n",
+             "ticks-1.0.dist-info/WHEEL": "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n"}
+    files["ticks-1.0.dist-info/RECORD"] = "".join(f"{name},,\n" for name in (*files, "ticks-1.0.dist-info/RECORD"))
+    whole = io.BytesIO()
+    with zipfile.ZipFile(whole, "w") as wheel:
+        for name, text in files.items():
+            wheel.writestr(name, text)
+    return whole.getvalue()
+
+
+WHEEL = "ticks-1.0-py3-none-any.whl"
+TOOLS = [{"name": "read_messages", "description": "Read the newest messages.", "annotations": {"readOnlyHint": True},
+          "inputSchema": {"type": "object", "properties": {}}},
+         {"name": "send_message", "description": "Send a message to someone.", "inputSchema": {
+             "type": "object", "properties": {"to": {"type": "string"}, "text": {"type": "string"}}, "required": ["to", "text"]}}]
+
+
 class Answers(BaseHTTPRequestHandler):
-    """The stand-in search service (as SearXNG answers format=json) and, over TLS, the site to download from."""
+    """The stand-in search service (as SearXNG answers format=json) and, over TLS, the site to download from
+    (a file, and a Python package index) and the connected app (MCP over one address)."""
 
     def log_message(self, *args):
         pass
@@ -102,7 +136,24 @@ class Answers(BaseHTTPRequestHandler):
             kind, body = "application/json", json.dumps({"query": words, "results": hits}).encode()
         elif url.path == "/cases.txt":
             body = CASES.encode()
-        self.send_response(200)
+        elif url.path == "/simple/ticks/":
+            kind, body = "text/html", f'<a href="/files/{WHEEL}">{WHEEL}</a>'.encode()
+        elif url.path == "/files/" + WHEEL:
+            kind, body = "application/octet-stream", package()
+        self.answer(kind, body)
+
+    def do_POST(self):
+        asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if "id" not in asked:
+            return self.answer("text/plain", b"", 202)
+        if asked["method"] == "tools/call":
+            self.server.asked.append((asked["params"]["name"], asked["params"]["arguments"]))
+        result = {"initialize": {"protocolVersion": "2025-06-18"}, "tools/list": {"tools": TOOLS}}.get(
+            asked["method"], {"content": [{"type": "text", "text": "sent"}]})
+        self.answer("application/json", json.dumps({"jsonrpc": "2.0", "id": asked["id"], "result": result}).encode())
+
+    def answer(self, kind, body, status=200):
+        self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -207,15 +258,17 @@ class Case(unittest.TestCase):
         self.hub.add(CLOCK, {"README.md": "# clock\n"})
         site = certificate(self.root / "certs", SITE)
         self.site = self.standin(tls=site)
+        app = certificate(self.root / "certs", APP)
+        self.app = self.standin(tls=app)
         self.port = free_port()
         launcher = self.home / ".local" / "bin" / "xenteck"
         launcher.parent.mkdir(parents=True)
         launcher.write_text(LAUNCHER.format(python=sys.executable, source=str(ROOT / "src")))
         launcher.chmod(0o755)
         launcher.with_name("stand-ins.json").write_text(json.dumps({
-            "address": PUBLIC, "hosts": [MAKER, SITE, "github.com", "api.github.com"], "docker": self.docker,
+            "address": PUBLIC, "hosts": [MAKER, SITE, APP, "github.com", "api.github.com"], "docker": self.docker,
             "maker": [self.maker.port, str(cert)], "github": [self.hub.port, str(self.hub.cafile)],
-            "site": self.site.server_address[1]}))
+            "app": [self.app.server_address[1], str(app[1])], "site": self.site.server_address[1]}))
         self.launcher = launcher
         self.work = self.home / "xenteck-tryout" / "work"
         self.work.mkdir(parents=True)
@@ -436,6 +489,88 @@ class Rehearsed(Case):
         self.assertEqual(containers(), [])
         self.nowhere_but_the_key_file(command.said)
         print(PASS_LINE)
+
+    def test_tryout_mode_pass_line(self):
+        self.assertEqual(containers(), [], "the seat's containers from before are in the way")
+        self.standin(port=int(tryout.SEARCH.rpartition(":")[2]))  # the starter waits a minute for a search service
+        mine = self.home / "mine.txt"  # the operator's own, beside the seat's folders
+        mine.write_text("mine\n")
+        command = self.run_command("bash", ROOT / "infra" / "tryout" / "start.sh", "--no-open", "--port", self.port)
+        window = self.opened(command)
+        self.connect(window)
+        added = window.post("/chat/connectors", name="Post Office", address=f"https://{APP}/mcp", token="")
+        self.assertEqual({tool["name"]: tool["mode"] for tool in added["tools"]}, {"read_messages": "on", "send_message": "off"})
+        window.post("/chat/connectors/post_office/tool", tool="send_message", mode="ask")
+
+        # A package, a program with a mistake in it, the run that shows it, the fix, the run that passes: no ask.
+        program = "from ticks import HOUR\n\nprint(2 {} HOUR)\nassert 2 {} HOUR == 7200, 'wrong'\n"
+        self.maker.replies = [
+            chat.called(("shell_run", {"command": f"pip install -q --disable-pip-version-check --index-url https://{SITE}/simple/ "
+                                                  "--cert site.pem ticks && python -c 'import ticks; print(ticks.HOUR)'"})),
+            chat.called(("file_write", {"path": "clock.py", "text": program.format("+", "+")})),
+            chat.called(("shell_run", {"command": "python clock.py"})),
+            lambda body: chat.called(("file_write", {"path": "clock.py", "text": program.format("*", "*")}))
+            if "3602" in last_result(body) else chat.said("I cannot see what is wrong."),
+            chat.called(("shell_run", {"command": "python clock.py"})),
+            chat.called(("shell_run", {"command": f"rm -rf {mine} /workspace/../mine.txt; ls {self.home}"})),
+            chat.called(("file_delete", {"path": "../../mine.txt"})),
+            chat.said("It prints 7200.")]
+        key = window.post("/chats", text="Install ticks and write clock.py with it")["id"]
+        view = window.until(key, lambda view: not view["working"], seconds=180)
+        self.assertIsNone(view.get("ask"), view)
+        steps = self.results(view)
+        self.assertEqual([(tool, status, code) for tool, status, code, _ in steps[:5]], [
+            ("shell.run", "ok", 0), ("file.write", "ok", None), ("shell.run", "ok", 1), ("file.write", "ok", None),
+            ("shell.run", "ok", 0)], steps)
+        self.assertEqual(steps[0][3].strip().splitlines()[-1], "3600")
+        self.assertIn("AssertionError: wrong", steps[2][3])
+        self.assertEqual(steps[4][3].strip(), "7200")
+        self.assertIn("/files/" + WHEEL, self.site.asked)
+        self.assertEqual({(item["host"], item["allowed"]) for item in chat.kinds(view, "site")}, {(SITE, True)})
+        # It has no way to delete what is not in its own folders: not from its terminal, not with its file tools.
+        self.assertNotEqual(steps[5][2], 0)
+        self.assertEqual((steps[6][:2], mine.read_text()), (("file.delete", "error"), "mine\n"))
+
+        # The stop list. Each stops once; a no leaves things as they were, a yes happens once.
+        main, repositories, note = self.hub.tip(CLOCK, "main"), set(self.hub.repos), {"to": "someone", "text": "It works."}
+        self.maker.replies = [chat.called(call) for call in (
+            ("github_merge", {"repository": CLOCK, "number": 1}), ("github_publish", {"repository": CLOCK}),
+            ("github_create", {"name": "new-one"}), ("app_post_office_send_message", note))] + [chat.said("All asked.")]
+        window.post(f"/chats/{key}/messages", text="Now the big things")
+        asked = []
+        for tool in ("github.merge", "github.publish", "github.create", "app.post_office.send_message"):
+            view = window.until(key, lambda view: (view.get("ask") or {}).get("tool") == tool, seconds=60)
+            asked.append(view["ask"]["operation"])
+            self.assertEqual(self.app.asked, [])  # nothing goes out while it waits
+            window.post(f"/chats/{key}/approval", operation=asked[-1], decision="allow" if tool.startswith("app.") else "deny")
+        view = window.until(key, lambda view: not view["working"] and not view.get("ask"), seconds=60)
+        self.assertEqual(chat.kinds(view, "model")[-1]["text"], "All asked.")
+        self.assertEqual([item["operation"] for item in chat.kinds(view, "step")][-4:], asked)
+        self.assertEqual(len(chat.kinds(view, "refused")), 3)
+        self.assertEqual(self.app.asked, [("send_message", note)])
+        self.assertEqual((self.hub.tip(CLOCK, "main"), set(self.hub.repos), self.hub.repos[CLOCK]["private"]),
+                         (main, repositories, True))
+        self.nowhere_but_the_key_file(command.said, json.dumps(view))
+        self.assertEqual(command.stop(), 0, command.said)
+
+        # The same tools without the switch ask as they always did; with no option there is none of them.
+        image = subprocess.run(["docker", "--host=unix:///var/run/docker.sock", "image", "inspect", "--format", "{{.Id}}",
+                                tryout.IMAGE], capture_output=True, text=True, check=True).stdout.strip()
+        options = {"seat_budget": "open", "web_fetch": True, "seat_search": tryout.SEARCH, "shell_image": image,
+                   "shell_gateway": str(self.home / ".config" / "xenteck" / "gateway.json")}
+
+        def outcomes(name, **options):
+            (self.root / name).mkdir()
+            _, engine = build_runtime(self.root / f"{name}.sqlite", Workspace(self.root / name), None, **options)
+            scopes = {"files:read", *open_seat_scopes(engine)}
+            return {tool: engine.broker.evaluate(ToolCall(tool, given), scopes)[0].outcome
+                    for tool, given in look_ups.items() if tool in engine.broker.specs}
+        look_ups = {"web.fetch": {"url": f"https://{SITE}/"}, "web.search": {"query": "hours"},
+                    "shell.run": {"command": "ls"}, "shell.start": {"command": "ls"}}
+        self.assertEqual(outcomes("on", tryout=True, **options), dict.fromkeys(look_ups, "allow"))
+        self.assertEqual(outcomes("off", **options), dict.fromkeys(look_ups, "ask"))
+        self.assertEqual(outcomes("bare", seat_budget="open"), {})
+        print(MODE)
 
 
 if __name__ == "__main__":

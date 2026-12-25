@@ -4062,3 +4062,16 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   OpenRouter sample in `docs/HOSTED_SEATS.md`.
 - CI: the test job pins `tests/test_hosted_check.py` (`Ran 10 tests`) and both pass
   lines.
+
+## The pass lines of items 38, 40 and 41 (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11)
+
+- Status: Integration-tested on stand-ins (local, real Chromium and real Docker;
+  hosted CI: not yet run when this was written; the room entry names the runs). A
+  real model, package index and app: not used.
+- What: `tests/test_tryout_lines.py` (2) and a third test in
+  `tests/test_tryout_rehearsed.py`. Tests only; the runtime did not change.
+- CI: the test job pins two lines ("Ran 2 tests", OK) and "Ran 3 tests",
+  "OK (skipped=2)" for the rehearsal; the sandbox job pins both of its lines and
+  "Ran 3 tests", none skipped.
+- With this and `hosted check`, every pass line of items 34 to 42 and of 43's
+  repository part is printed by a test in hosted CI.

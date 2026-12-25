@@ -2590,3 +2590,16 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 - Apps connected in the chat window can in theory clash (`app.a_b.c` and `app.a.b_c`):
   that is refused before each request, not at the start. Never seen; a fix belongs in
   how `connected_apps.py` labels an app.
+
+## The pass lines of items 38, 40 and 41 (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11)
+
+- `tests/test_tryout_lines.py` gives `web.fetch` and the browser a stand-in site by
+  building the window while `seat_web.WebFetch` and `seat_browser.SeatBrowser` are
+  patched with a resolver and a transport. The browser itself is real; name it with
+  `XENTECK_SEAT_BROWSER` where there is no Chrome on PATH.
+- The rehearsal needs a stand-in search service on port 8888: `infra/tryout/start.sh`
+  waits up to 60 seconds for one.
+- The rehearsal's `LAUNCHER` now points connected apps at a stand-in too
+  (`post.tryout.test`), and its site serves a small Python package index.
+- To run it here: Docker, an image tagged `xenteck-seat:local` with Python and Git,
+  the internal network and the two firewall lines from the CI step.

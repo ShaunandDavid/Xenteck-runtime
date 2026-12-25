@@ -2983,3 +2983,24 @@ Same direction as the open seat. Three changes, each with the default path uncha
   before anything is sent.
 - **Not changed.** Who runs it (his hand only), the key's rules, where it may
   call, and what a local seat sees.
+
+## Three pass lines worked whole (2026-12-25 UTC, run plan v11 items 38, 40 and 41)
+
+- **Ruling built on.** Grandpa's yes of 2026-12-24, 9:22 PM Eastern: "I want it
+  to be fully 100% functional, just the way you said" (decision
+  `runtime_plan_v11_yes_20261224`), and of 9:40 PM: "you dont have to restrict
+  it" (decision `runtime_tryout_no_restriction_word_20261224`), which took the cap
+  on look-ups and the terminal's list of sites out of items 40 and 41.
+- **Built.** Tests only: `tests/test_tryout_lines.py`, one more in
+  `tests/test_tryout_rehearsed.py`, and their pins in CI. Nothing in the runtime
+  changed.
+- **How I read the stop list.** The plan's T4 names six things. A seat has a way
+  to do three of them: publish (merge, make public, create a repository),
+  message anyone, and write to a brain, the last two only through an app Grandpa
+  connects. Those are tried and each asks. It has no way to delete outside its
+  own folders or to spend money, so there is nothing to ask about; the test
+  shows the first.
+- **Not covered by any wall.** A page can still talk a model into using what is
+  free: the terminal has the internet, so a model that believes a page could send
+  out what is in its own workspace. That is the freedom the tryout version was
+  given; keys, this machine and the home network stay out of its reach.

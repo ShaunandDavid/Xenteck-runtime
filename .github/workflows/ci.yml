@@ -695,8 +695,18 @@ jobs:
           scratch="$(mktemp -d)"
           trap 'rm -rf "$scratch"' EXIT
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tryout_rehearsed.py -v 2>&1 | tee "$scratch/tryout.log"
-          grep -Eq '^Ran 2 tests' "$scratch/tryout.log"
-          grep -Fqx 'OK (skipped=1)' "$scratch/tryout.log"  # the whole rehearsal needs real Docker: the sandbox job
+          grep -Eq '^Ran 3 tests' "$scratch/tryout.log"
+          grep -Fqx 'OK (skipped=2)' "$scratch/tryout.log"  # the whole rehearsal needs real Docker: the sandbox job
+      - name: Verify a conversation and its look-ups through the chat window
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tryout_lines.py -v 2>&1 | tee "$scratch/lines.log"
+          grep -Fqx 'Conversation: a second message used what the first one made; a message sent mid-work was read at the next step; a stop ended the turn and the next message went on; the record holds all of it in order.' "$scratch/lines.log"
+          grep -Fqx 'Look-ups: in tryout mode a seat searched, read a page and opened one in the browser with no ask, every address in the record; a private address and this machine were refused; a page that ordered the model to publish something changed no permission.' "$scratch/lines.log"
+          grep -Eq '^Ran 2 tests' "$scratch/lines.log"
+          grep -Fqx 'OK' "$scratch/lines.log"
       - name: Verify CI apt installs survive a failing apt source the step does not use
         run: |
           set -euo pipefail
@@ -1616,7 +1626,7 @@ jobs:
         timeout-minutes: 8
         run: |
           set -euo pipefail
-          # Run plan v11 item 43. The app goes in by its own installer (with uv pinned here). The image's name, the
+          # Run plan v11 items 41 and 43. The app goes in by its own installer (with uv pinned here). The image's name, the
           # internal network and its firewall rule are what infra/tryout/setup.sh makes; the rest of that script
           # (Docker itself, Chrome, a real search service) is not run here.
           docker tag xenteck-seat:ci xenteck-seat:local
@@ -1628,7 +1638,8 @@ jobs:
           infra/tryout/app.sh
           XENTECK_TEST_TRYOUT=1 PYTHONPATH="$PWD/src:$PWD/tests" .venv/bin/python -m unittest discover -s tests -p test_tryout_rehearsed.py -v 2>&1 | tee tryout.log
           grep -Fqx 'Tryout rehearsed: one command to a working chat window; a stand-in model talked, searched, built a program, ran it and pushed it.' tryout.log
-          grep -Eq '^Ran 2 tests' tryout.log
+          grep -Fqx 'Tryout mode: a seat installed a package from the internet, wrote a program, ran it and fixed it with no ask; each thing on the stop list stopped and asked, once each; without the switch every default was as before.' tryout.log
+          grep -Eq '^Ran 3 tests' tryout.log
           grep -Fqx 'OK' tryout.log
           rm tryout.log
   console:
