@@ -121,6 +121,11 @@ class _LocalResponse(http.client.HTTPResponse):
 class OllamaProvider:
     PATH = "/api/chat"
     SERVER = "Ollama"
+    wire_name = staticmethod(_wire_name)
+
+    def names_of(self, tools):
+        """The name each offered tool goes out under, back to the runtime's own name."""
+        return {self.wire_name(tool["name"]): tool["name"] for tool in tools}
 
     def __init__(self, model, port=11434, timeout=10, transport=None, context_tokens=None):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,127}", model):

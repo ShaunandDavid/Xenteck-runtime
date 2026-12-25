@@ -1,0 +1,108 @@
+"""A conversation: one task the operator keeps talking to (run plan v11 item 38).
+
+Grandpa's word of 2026-12-24 (decision runtime_plan_v11_yes_20261224): "everything you said and 100% on
+the chat window". A conversation is an ordinary open-seat task that also carries SCOPE. What changes:
+
+- An answer with no tool call ends the TURN, not the task: the task waits in the named state WAITING
+  for the operator's next message, with its history, files and notes.
+- The operator's messages arrive through the task's inbox (`say`), at any time, also while the seat
+  works. The engine delivers them between complete tool exchanges, at the seat's next step, as MESSAGE
+  events, so the order in the record is the order the model saw.
+- The operator can stop a turn (Engine.stop_turn). What was waiting is refused, what had started is
+  recorded as unknown, and the conversation goes on with the next message.
+- Anything that would fail an ordinary task (a provider error, the run's time limit) ends the turn with
+  a TURN_ENDED event that says why, and the conversation goes on. Only the operator ends it (cancel).
+- Nothing is verified or marked complete: a conversation is never recorded as checked work.
+
+Every other rule is the engine's own and holds per call: scopes, approvals, caps, the hold, the record.
+"""
+import re
+
+SCOPE = "seat:chat"
+WAITING = "WAITING_USER"
+INBOX = "chat_inbox"        # a message the operator sent; delivered later, in order
+MESSAGE = "user_message"    # the same message as the model saw it, after a complete exchange
+TURN_ENDED = "turn_ended"   # a turn that ended without an answer, and why
+TITLE = "chat_title"
+MAX_MESSAGE = 32_768
+MAX_TITLE = 80
+STOPPED = "stopped by you"
+UNKNOWN = "the turn ended before this finished; whether it took effect is unknown"
+NOT_STARTED = "the turn ended before this started"
+MAX_REASON = 400
+
+BRIEF = (
+    "You are in a conversation with the operator, in a chat window on their own machine. They pick the model "
+    "and may switch it between turns. Do the work yourself with the tools offered, in the workspace bound to "
+    "you: write programs, run them, look things up, fix what fails. Do not ask permission for ordinary work; "
+    "the runtime itself stops and asks the operator for the few things that need them. When a question is "
+    "just a question, answer it without tools. Look before you change anything and check the result. "
+    "Say in a few plain words what you did and what is left. Markdown is shown formatted. Your answer ends your "
+    "turn and the operator can reply.")
+
+
+def is_chat(scopes):
+    return SCOPE in scopes
+
+
+def checked(text):
+    if type(text) is not str or not text.strip() or len(text) > MAX_MESSAGE or "\0" in text:
+        raise ValueError(f"a message is 1 to {MAX_MESSAGE} characters")
+    return text
+
+
+def undelivered(events):
+    """The operator's messages the model has not been given yet, oldest first: (seq, text)."""
+    delivered = {event["payload"].get("inbox") for event in events if event["kind"] == MESSAGE}
+    return [(event["seq"], event["payload"]["text"]) for event in events
+            if event["kind"] == INBOX and event["seq"] not in delivered]
+
+
+def deliveries(events):
+    return [(MESSAGE, {"text": text, "inbox": seq}) for seq, text in undelivered(events)]
+
+
+def open_calls(events):
+    """The calls of the newest turn that have no result yet, oldest first; each says if it started."""
+    queue = []
+    for event in events:
+        kind = event["kind"]
+        if kind == "tool_pending":
+            queue.append(dict(event["payload"]))
+        elif kind in {"tool_result", "tool_denied"} and queue:
+            queue.pop(0)
+        elif kind == "tool_started" and queue:
+            queue[0]["started"] = True
+    return queue
+
+
+def closing(events, reason):
+    """The records that end a turn early: every open call gets its last word, then why it ended."""
+    records = []
+    for call in open_calls(events):
+        if call.get("started"):
+            records.append(("tool_result", {"name": call["name"], "operation": call["operation"],
+                                            "status": "unknown", "reason": UNKNOWN}))
+        else:
+            records.append(("tool_denied", {"name": call["name"], "reason": NOT_STARTED}))
+    return [*records, (TURN_ENDED, {"reason": str(reason)[:MAX_REASON]})]
+
+
+def title_of(prompt):
+    """A short name for the list: the first line of the first message."""
+    line = " ".join(next((part for part in prompt.splitlines() if part.strip()), "").split())
+    return line if len(line) <= MAX_TITLE else line[:MAX_TITLE - 1].rsplit(" ", 1)[0] + "…"
+
+
+_SECRET_PATH = re.compile(r"(?:/[^\s'\":,;()]+){2,}")
+
+
+def tool_reason(exc):
+    """What the model is told about a tool that refused or failed: the runtime's own sentence for a
+    ValueError or RuntimeError, with this machine's paths taken out; nothing for any other error."""
+    if not isinstance(exc, (ValueError, RuntimeError)) or isinstance(exc, UnicodeError):
+        return None
+    text = " ".join(str(exc).split())
+    if not text:
+        return None
+    return _SECRET_PATH.sub("[path]", text)[:MAX_REASON]

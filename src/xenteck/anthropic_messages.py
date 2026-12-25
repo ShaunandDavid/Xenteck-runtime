@@ -54,7 +54,7 @@ def _text(content):
     return {"type": "text", "text": content if content.strip() else EMPTY}
 
 
-def wire(messages):
+def wire(messages, wire_name=_wire_name):
     """(system prompt, turns) in the Messages API's form.
 
     The runtime's history is its instructions, then user, assistant and tool messages. Each tool result
@@ -91,7 +91,7 @@ def wire(messages):
             for ident, call in zip(ids, calls):
                 if type(call.get("arguments")) is not dict:
                     raise ValueError("invalid saved tool call")
-                blocks.append({"type": "tool_use", "id": ident, "name": _wire_name(call["name"]),
+                blocks.append({"type": "tool_use", "id": ident, "name": wire_name(call["name"]),
                                "input": call["arguments"]})
             add("assistant", blocks)
             waiting.extend(ids)
@@ -106,16 +106,16 @@ def wire(messages):
     return messages[0]["content"], turns
 
 
-def request(model, messages, tools, max_tokens):
+def request(model, messages, tools, max_tokens, wire_name=_wire_name):
     """The request body for POST /v1/messages; asked for whole, never streamed."""
-    system, turns = wire(messages)
+    system, turns = wire(messages, wire_name)
     body = {"model": model, "max_tokens": max_tokens, "messages": turns}
     if system.strip():
         body["system"] = system
     if tools:
         body["tools"] = []
         for tool in tools:
-            name = _wire_name(tool["name"])
+            name = wire_name(tool["name"])
             if not _TOOL_NAME.fullmatch(name):
                 raise ValueError("a tool name is too long for the Anthropic protocol")
             entry = {"name": name}

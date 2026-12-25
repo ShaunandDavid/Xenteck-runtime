@@ -46,6 +46,7 @@ from .governance import GovernanceHeld
 from .seat_web import public, resolve as _resolve
 
 EVENT = "network"
+ANY = "any-public-site"  # a word of its own, so a stray "*" in a list is still refused
 PORT = 443
 HEAD_BYTES = 8_192
 HEAD_SECONDS = 10
@@ -94,7 +95,11 @@ def host_name(text):
 
 
 def list_entry(text):
-    """One entry of the operator's list: a host name, or "*." and a host name for the names under it."""
+    """One entry of the operator's list: a host name, "*." and a host name for the names under it, or
+    ANY: every public host. ANY lifts only the list: port 443, host names only, public addresses
+    only (never this machine or its network), the task key, the hold and the record all stay."""
+    if text == ANY:
+        return ANY
     if isinstance(text, str) and text.startswith("*."):
         return "*." + host_name(text[2:])
     return host_name(text)
@@ -135,7 +140,7 @@ class GatewaySettings:
 
     def allows(self, host):
         for entry in self.allow:
-            if entry == host or (entry.startswith("*.") and host.endswith(entry[1:])):
+            if entry == ANY or entry == host or (entry.startswith("*.") and host.endswith(entry[1:])):
                 return True
         return False
 

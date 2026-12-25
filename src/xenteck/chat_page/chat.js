@@ -1,0 +1,379 @@
+'use strict';
+// The chat window. It reads a conversation's own record from the runtime and shows it; everything a
+// model or a web page wrote is put on the page as text, never as HTML.
+const $ = id => document.getElementById(id);
+const make = (tag, props = {}, ...kids) => {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key in node && key !== 'list') node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...kids.filter(kid => kid != null));
+  return node;
+};
+const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0};
+
+const remember = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* this tab only */ } };
+const recall = key => { try { return sessionStorage.getItem(key) || ''; } catch { return ''; } };
+
+async function call(path, body, method) {
+  const response = await fetch('/' + path, {
+    method: method || (body === undefined ? 'GET' : 'POST'),
+    headers: {authorization: 'Bearer ' + state.token, ...(body === undefined ? {} : {'content-type': 'application/json'})},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  if (response.status === 401) { gate(); throw new Error('This window needs its code again.'); }
+  if (!response.ok) {
+    let detail = '';
+    try { detail = (await response.json()).detail; } catch { /* no reason given */ }
+    throw new Error(typeof detail === 'string' && detail ? detail : 'That did not work (' + response.status + ').');
+  }
+  return response;
+}
+const get = async path => (await call(path)).json();
+const post = async (path, body = {}) => (await call(path, body)).json();
+
+let toastTimer = 0;
+function toast(text) {
+  $('toast').textContent = text; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+}
+const guarded = action => async event => {
+  if (event) event.preventDefault();
+  try { await action(event); } catch (error) { toast(error.message); }
+};
+
+// Markdown, the parts models use. Text only ever goes in through textContent.
+function inline(text, into) {
+  const rule = /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\*\*([^*]+(?:\*[^*]+)*)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|(?<![\w*])\*([^*\s](?:[^*]*[^*\s])?)\*(?![\w*])/g;
+  let at = 0;
+  for (const hit of text.matchAll(rule)) {
+    into.append(text.slice(at, hit.index));
+    at = hit.index + hit[0].length;
+    if (hit[2] !== undefined) into.append(make('code', {textContent: hit[2]}));
+    else if (hit[3] !== undefined) { const strong = make('strong'); inline(hit[3], strong); into.append(strong); }
+    else if (hit[4] !== undefined) into.append(link(hit[5], hit[4]));
+    else if (hit[6] !== undefined) into.append(link(hit[6], hit[6]));
+    else { const em = make('em'); inline(hit[7], em); into.append(em); }
+  }
+  into.append(text.slice(at));
+}
+const link = (href, text) => make('a', {href, textContent: text, target: '_blank', rel: 'noopener noreferrer'});
+
+function codeBlock(text) {
+  const button = make('button', {type: 'button', class: 'copy', textContent: 'Copy', onclick: async () => {
+    try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = 'Select it to copy'; }
+    setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+  }});
+  return make('div', {class: 'code'}, make('pre', {}, make('code', {textContent: text})), button);
+}
+
+function markdown(source) {
+  const root = make('div', {class: 'model'});
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  let i = 0;
+  const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+  const starts = line => /^\s*(```|~~~|#{1,6}\s|[-*+]\s|\d{1,3}[.)]\s|>)/.test(line);
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    const fence = line.match(/^\s*(```+|~~~+)/);
+    if (fence) {
+      const body = []; i++;
+      while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++]);
+      i++; root.append(codeBlock(body.join('\n'))); continue;
+    }
+    const head = line.match(/^\s*(#{1,6})\s+(.*)$/);
+    if (head) { const h = make('h' + Math.min(4, head[1].length + 1)); inline(head[2].replace(/\s+#+$/, ''), h); root.append(h); i++; continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { root.append(make('hr')); i++; continue; }
+    if (line.includes('|') && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1] || '') && (lines[i + 1] || '').includes('-')) {
+      const table = make('table'), row = (values, tag) => {
+        const tr = make('tr');
+        for (const value of values) { const cell = make(tag); inline(value, cell); tr.append(cell); }
+        table.append(tr);
+      };
+      row(cells(line), 'th'); i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) row(cells(lines[i++]), 'td');
+      root.append(table); continue;
+    }
+    const bullet = /^(\s*)(?:([-*+])|(\d{1,3})[.)])\s+(.*)$/;
+    if (bullet.test(line)) {
+      const stack = [];
+      while (i < lines.length) {
+        const hit = lines[i].match(bullet);
+        if (hit) {
+          const depth = hit[1].length;
+          while (stack.length > 1 && depth < stack[stack.length - 1].depth) stack.pop();
+          if (!stack.length || depth > stack[stack.length - 1].depth + 1) {
+            const list = make(hit[2] ? 'ul' : 'ol', hit[3] ? {start: Number(hit[3])} : {});
+            (stack.length ? stack[stack.length - 1].item : root).append(list); stack.push({depth, list, item: null});
+          }
+          const top = stack[stack.length - 1];
+          top.item = make('li'); inline(hit[4], top.item); top.list.append(top.item); i++;
+        } else if (lines[i].trim() && /^\s{2,}/.test(lines[i]) && !starts(lines[i])) {
+          const item = stack[stack.length - 1].item; item.append(' '); inline(lines[i].trim(), item); i++;
+        } else if (!lines[i].trim() && bullet.test(lines[i + 1] || '')) i++;
+        else break;
+      }
+      continue;
+    }
+    if (/^\s*>/.test(line)) {
+      const quote = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) quote.push(lines[i++].replace(/^\s*>\s?/, ''));
+      const block = make('blockquote'); inline(quote.join(' '), block); root.append(block); continue;
+    }
+    const words = [line]; i++;
+    while (i < lines.length && lines[i].trim() && !starts(lines[i])) words.push(lines[i++]);
+    const p = make('p');
+    words.forEach((part, n) => { if (n) p.append(make('br')); inline(part, p); });
+    root.append(p);
+  }
+  return root;
+}
+
+// A step in plain words: [what it did, on what, the longer text to show first]
+function plain(tool, args) {
+  const a = args || {}, one = text => String(text == null ? '' : text).split('\n')[0];
+  switch (tool) {
+    case 'shell.run': return ['Ran', one(a.command), a.command];
+    case 'shell.start': return ['Started in the background', one(a.command), a.command];
+    case 'shell.output': return ['Checked a background job', '', ''];
+    case 'shell.input': return ['Typed into a background job', one(a.text), a.text];
+    case 'shell.stop': return ['Stopped a background job', '', ''];
+    case 'file.write': return ['Wrote', a.path, a.text];
+    case 'file.patch': return ['Changed', a.path, a.new === undefined ? '' : '- ' + a.old + '\n+ ' + a.new];
+    case 'file.read': case 'file.page': case 'file.line': return ['Read', a.path, ''];
+    case 'file.delete': return ['Deleted', a.path, ''];
+    case 'file.move': return ['Moved', (a.source || a.path || '') + ' to ' + (a.destination || ''), ''];
+    case 'file.list': return ['Looked in', a.directory || 'the workspace', ''];
+    case 'file.grep': case 'file.find': case 'file.search': case 'file.rank': return ['Searched the files for', a.term || a.name || a.query || a.pattern || '', ''];
+    case 'web.search': return ['Searched the web for', a.query, ''];
+    case 'web.fetch': return ['Read a page', a.url, ''];
+    case 'browser.open': return ['Opened in the browser', a.url, ''];
+    case 'plan.update': return ['Updated its plan', '', a.text];
+    case 'memory.save': return ['Saved a note', '', a.text || a.content];
+    case 'memory.search': return ['Looked through its notes', a.query || a.term, ''];
+    case 'agent.run': case 'agent.start': return ['Gave a helper a job', one(a.prompt), a.prompt];
+    case 'agent.wait': return ['Waited for a helper', '', ''];
+    case 'git.commit': return ['Committed', a.message, ''];
+    default: return ['Used ' + tool, one(a.path || a.query || a.name || ''), Object.keys(a).length ? JSON.stringify(a, null, 1) : ''];
+  }
+}
+
+const pin = () => { const t = $('thread'); return t.scrollHeight - t.scrollTop - t.clientHeight < 90; };
+const column = () => { let c = $('thread').firstElementChild; if (!c || !c.classList.contains('in')) { c = make('div', {class: 'in'}); $('thread').replaceChildren(c); } return c; };
+
+function step(item) {
+  const [verb, what, body] = plain(item.tool, item.arguments);
+  const mark = make('span', {class: 'state'});
+  const inside = make('div');
+  if (body) inside.append(make('pre', {textContent: body}));
+  const node = make('details', {class: 'step'}, make('summary', {}, make('b', {textContent: verb}), make('span', {class: 'what mono', textContent: what || ''}), mark), inside);
+  state.steps.set(item.operation, {node, mark, inside});
+  return node;
+}
+
+function settle(operation, tone, words, text) {
+  const known = state.steps.get(operation);
+  if (!known) return;
+  known.node.classList.remove('busy', 'good', 'bad');
+  if (tone) known.node.classList.add(tone);
+  known.mark.textContent = words;
+  if (text) known.inside.append(make('pre', {textContent: text}));
+}
+
+function draw(item) {
+  const c = column();
+  switch (item.type) {
+    case 'you': c.append(make('div', {class: 'you', textContent: item.text})); break;
+    case 'model': c.append(markdown(item.text)); break;
+    case 'step': c.append(step(item)); break;
+    case 'started': settle(item.operation, 'busy', 'working'); break;
+    case 'result': {
+      const failed = item.status !== 'ok' || item.timed_out || (item.exit !== undefined && item.exit !== 0);
+      const words = item.status === 'unknown' ? 'cut off' : item.status !== 'ok' ? 'did not work' : item.timed_out ? 'ran out of time'
+        : item.exit ? 'exit ' + item.exit : 'done';
+      settle(item.operation, failed ? 'bad' : 'good', words, [item.reason, item.text].filter(Boolean).join('\n')); break;
+    }
+    case 'refused': settle(item.operation, 'bad', 'not done', item.reason); break;
+    case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + item.model})); break;
+    case 'ended': c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
+      textContent: item.reason === 'stopped by you' ? 'You stopped it here.' : 'It stopped: ' + item.reason})); break;
+    case 'capped': c.append(make('div', {class: 'note bad'}, item.cap === 'task'
+      ? 'This conversation reached its limit of ' + Number(item.limit).toLocaleString() + ' tokens.' : 'A spending limit in the profile was reached.',
+      item.cap === 'task' ? make('button', {type: 'button', textContent: 'Keep going', onclick: guarded(async event => { event.target.disabled = true; await post('chats/' + state.chat + '/more'); refresh(true); })}) : null)); break;
+    default: break;
+  }
+}
+
+const money = cost => cost == null ? '' : '$' + (cost < 0.01 && cost > 0 ? cost.toFixed(4) : cost.toFixed(2));
+
+function showWorking(view) {
+  const c = column(), old = c.querySelector('.working');
+  if (old) old.remove();
+  if (view.working && !view.ask) {
+    const began = state.turn || Date.now();
+    c.append(make('div', {class: 'working'}, make('span', {class: 'pulse'}),
+      make('span', {textContent: (view.waiting ? 'Working. It will read your message at its next step' : 'Working') + ' · ' + Math.max(0, Math.round((Date.now() - began) / 1000)) + 's'})));
+  }
+  $('stop').hidden = !(view.working || view.ask);
+}
+
+function showAsk(ask) {
+  const key = ask ? ask.operation : '';
+  if (key === state.ask) return;
+  state.ask = key; $('ask').hidden = !ask;
+  if (!ask) { $('ask').replaceChildren(); return; }
+  const [verb, what, body] = plain(ask.tool, ask.arguments);
+  const decide = decision => guarded(async () => { await post('chats/' + state.chat + '/approval', {operation: ask.operation, decision}); showAsk(null); refresh(true); });
+  $('ask').replaceChildren(make('b', {textContent: 'It needs your OK: ' + verb.toLowerCase() + ' ' + (what || '')}),
+    make('pre', {textContent: body || JSON.stringify(ask.arguments, null, 1)}),
+    make('div', {class: 'row'}, make('span', {class: 'grow'}), make('button', {type: 'button', class: 'quiet', textContent: 'No', onclick: decide('deny')}),
+      make('button', {type: 'button', textContent: 'Allow once', onclick: decide('allow')})));
+}
+
+let reading = false, again = false;
+async function refresh(now) {
+  if (reading) { again = again || now; return; }
+  clearTimeout(state.poll);
+  const key = state.chat;
+  if (!key) return;
+  reading = true;
+  let next = 2500;
+  try {
+    const view = await get('chats/' + key + '?after=' + state.last);
+    if (key === state.chat) {
+      const stay = pin();
+      if (view.items.length) { const w = column().querySelector('.working'); if (w) w.remove(); view.items.forEach(draw); state.last = view.last; }
+      if (!view.working) state.turn = 0; else if (!state.turn) state.turn = Date.now();
+      if (state.last < 0) state.last = 0;
+      showWorking(view); showAsk(view.ask || null);
+      $('cost').textContent = money(view.usage && view.usage.cost);
+      if (view.model !== state.model && !state.picked) pickModel(view.model, false);
+      const trouble = view.problem || '';
+      if (trouble && trouble !== state.trouble) toast('It stopped: ' + trouble);
+      state.trouble = trouble;
+      if (stay) $('thread').scrollTop = $('thread').scrollHeight;
+      next = view.working ? 600 : 2500;
+      if (state.was && !view.working) { listChats(); if (!$('files').hidden) showFiles(); }
+      state.was = view.working;
+    }
+  } catch (error) { if (!$('app').hidden) toast(error.message); next = 4000; }
+  reading = false;
+  if (again) { again = false; refresh(true); } else state.poll = setTimeout(refresh, next);
+}
+
+async function listChats() {
+  const chats = await get('chats');
+  $('list').replaceChildren(...chats.map(chat => {
+    const words = chat.state === 'WAITING_APPROVAL' ? 'needs your OK' : chat.working ? 'working' : chat.model;
+    return make('button', {type: 'button', class: 'chat', 'aria-current': String(chat.id === state.chat), onclick: () => open(chat)},
+      make('span', {textContent: chat.title}), make('small', {}, chat.working || chat.state === 'WAITING_APPROVAL' ? make('span', {class: 'dot', textContent: '●'}) : null, words));
+  }));
+  const mine = chats.find(chat => chat.id === state.chat);
+  if (mine) $('title').textContent = mine.title;
+}
+
+function clear() {
+  clearTimeout(state.poll);
+  Object.assign(state, {last: -1, turn: 0, trouble: '', was: false, picked: false}); state.steps.clear(); showAsk(null);
+  $('thread').replaceChildren(); $('cost').textContent = ''; $('stop').hidden = true; document.body.classList.remove('open');
+}
+function open(chat) { clear(); state.chat = chat.id; $('title').textContent = chat.title; pickModel(chat.model, false); refresh(true).then(() => { $('thread').scrollTop = $('thread').scrollHeight; }); listChats(); }
+function fresh() {
+  clear(); state.chat = null; $('title').textContent = 'New conversation';
+  $('thread').replaceChildren(make('div', {class: 'empty'}, make('h2', {textContent: 'Ready when you are.'}), 'Pick any model below. It can write and run programs, look things up and keep its files here.'));
+  listChats().catch(error => toast(error.message)); $('text').focus();
+}
+
+function pickModel(id, chosen) { state.model = id; if (chosen) state.picked = true; $('model').textContent = id; $('model').title = 'Change the model'; if (chosen) remember('model', id); }
+
+async function openModels() {
+  $('models').showModal(); $('models-find').value = ''; $('models-find').focus();
+  if (!state.models) { $('models-list').textContent = 'Getting the list…'; state.models = await get('chat/models'); }
+  drawModels();
+}
+function drawModels() {
+  const words = $('models-find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const per = price => price == null ? '?' : '$' + (price * 1e6).toFixed(price * 1e6 < 1 ? 2 : price * 1e6 % 1 ? 2 : 0);
+  const hits = state.models.filter(model => words.every(word => (model.id + ' ' + model.name).toLowerCase().includes(word))).slice(0, 150);
+  $('models-list').replaceChildren(...hits.map(model => make('button', {type: 'button', class: 'pick', 'aria-current': String(model.id === state.model),
+    onclick: () => { pickModel(model.id, true); $('models').close(); $('text').focus(); }},
+    make('span', {textContent: model.name}), make('span', {class: 'price', textContent: model.prompt === 0 && model.completion === 0 ? 'free' : model.prompt == null ? '' : per(model.prompt) + ' in · ' + per(model.completion) + ' out'}),
+    make('small', {class: 'mono', textContent: model.id}), make('small', {class: 'price', textContent: model.prompt ? 'per million tokens' : ''}))));
+  if (!hits.length) {
+    const typed = $('models-find').value.trim();
+    $('models-list').replaceChildren(make('p', {textContent: 'Nothing by that name in the list. '}), typed ? make('button', {type: 'button', textContent: 'Use "' + typed + '" anyway', onclick: () => { pickModel(typed, true); $('models').close(); }}) : '');
+  }
+}
+
+const size = bytes => bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? (bytes / 1024).toFixed(0) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB';
+async function showFiles() {
+  $('files').hidden = false;
+  const files = await get('chat/files');
+  $('file-list').replaceChildren(...(files.length ? files.map(file => make('button', {type: 'button', class: 'file', onclick: guarded(() => showFile(file))},
+    make('span', {class: 'mono', textContent: file.path, title: file.path}), make('small', {textContent: size(file.size)}))) : [make('p', {class: 'note', textContent: 'Nothing here yet. Files it makes show up here.'})]));
+}
+let shownUrl = '';
+async function showFile(file) {
+  const blob = await (await call('chat/file?path=' + encodeURIComponent(file.path))).blob();
+  if (shownUrl) URL.revokeObjectURL(shownUrl);
+  shownUrl = URL.createObjectURL(blob);
+  const save = make('a', {href: shownUrl, download: file.path.split('/').pop(), textContent: 'Download'});
+  const view = [make('div', {class: 'row'}, make('b', {class: 'mono', textContent: file.path}), make('span', {class: 'grow'}), save)];
+  if (blob.type.startsWith('image/')) view.push(make('img', {src: shownUrl, alt: file.path}));
+  else {
+    const text = blob.size <= 400000 ? await blob.text() : null;
+    view.push(text === null || text.includes('\u0000') ? make('p', {class: 'note', textContent: 'This one does not show as text. Download it to open it.'}) : make('pre', {textContent: text}));
+  }
+  $('file-view').hidden = false; $('file-view').replaceChildren(...view);
+}
+
+const grow = () => { const t = $('text'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+const send = guarded(async () => {
+  const text = $('text').value.trim();
+  if (!text || $('send').disabled) return;
+  $('send').disabled = true;
+  try {
+    if (!state.chat) {
+      const view = await post('chats', {text, model: state.model || null});
+      clear(); state.chat = view.id; state.turn = Date.now(); $('thread').replaceChildren();
+    } else {
+      await post('chats/' + state.chat + '/messages', {text, ...(state.picked ? {model: state.model} : {})});
+      state.picked = false; if (!state.turn) state.turn = Date.now();
+    }
+    $('text').value = ''; grow();
+    $('thread').scrollTop = $('thread').scrollHeight;
+    await refresh(true); listChats();
+  } finally { $('send').disabled = false; }
+});
+
+function gate() { clearTimeout(state.poll); $('app').hidden = true; $('gate').hidden = false; }
+async function begin() {
+  state.setup = await get('chat/setup');
+  $('gate').hidden = true; $('app').hidden = false;
+  $('tools').textContent = (state.setup.can || []).join(' · ');
+  $('tools').title = state.setup.note || '';
+  pickModel(recall('model') || state.setup.model, false);
+  fresh();
+}
+
+$('composer').addEventListener('submit', send);
+$('text').addEventListener('input', grow);
+$('text').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(); } });
+$('stop').addEventListener('click', guarded(async () => { await post('chats/' + state.chat + '/stop'); refresh(true); }));
+$('stop-all').addEventListener('click', guarded(async () => { const done = await post('chats/stop-all'); toast(done.stopping ? 'Stopping ' + done.stopping : 'Nothing is running'); refresh(true); listChats(); }));
+$('new').addEventListener('click', fresh);
+$('model').addEventListener('click', guarded(openModels));
+$('models-find').addEventListener('input', drawModels);
+$('models-close').addEventListener('click', () => $('models').close());
+$('files-open').addEventListener('click', guarded(() => $('files').hidden ? showFiles() : ($('files').hidden = true)));
+$('files-close').addEventListener('click', () => { $('files').hidden = true; });
+$('menu').addEventListener('click', () => document.body.classList.toggle('open'));
+$('shade').addEventListener('click', () => document.body.classList.remove('open'));
+$('gate-form').addEventListener('submit', guarded(async () => { state.token = $('gate-code').value.trim(); remember('code', state.token); $('gate-code').value = ''; await begin(); }));
+
+state.token = location.hash.slice(1) || recall('code');
+if (location.hash) { remember('code', state.token); history.replaceState(null, '', location.pathname); }
+if (state.token) begin().catch(error => { gate(); toast(error.message); }); else gate();

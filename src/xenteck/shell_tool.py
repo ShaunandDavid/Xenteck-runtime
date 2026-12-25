@@ -27,6 +27,7 @@ import stat
 import tempfile
 from uuid import uuid4
 
+from .gateway import ANY
 from .policy import ToolSpec
 from .seat_agents import CALLER
 
@@ -155,6 +156,10 @@ class ShellTool:
         if self.gateway is None:
             return "there is no network"
         hosts = self.gateway.allow
+        if ANY in hosts:
+            return ("you have internet over HTTPS, to any public site, through the operator's gateway (already set as "
+                    "https_proxy, so pip, npm, git over https and curl work); every request is recorded; plain http, "
+                    "other ports and private addresses do not work")
         return ("the only network is HTTPS through the operator's gateway (already set as https_proxy) to " +
                 ", ".join(hosts[:6]) + (f" and {len(hosts) - 6} more" if len(hosts) > 6 else "") +
                 ", every request recorded" if hosts else

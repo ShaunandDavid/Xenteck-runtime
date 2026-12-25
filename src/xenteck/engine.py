@@ -19,7 +19,7 @@ from .models import ADMIT, ProviderLimit, ProviderRefused, ScriptedProvider, Too
 from .policy import OPEN_SEAT, ToolSpec, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
-from . import acceptance, hosted, model_usage, seat_brief, seat_review, seat_summary
+from . import acceptance, conversation, hosted, model_usage, seat_brief, seat_review, seat_summary
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
 from .skill_context import (
@@ -55,6 +55,8 @@ UNKNOWN_OUTCOME = ("this call was interrupted before its result was recorded; a 
 # resumable, and neither the model nor the call runs (Grandpa's ruling of 2026-12-16, "Wait,
 # don't fail").
 AWAITING_REVIEW = "tool_awaiting_review"
+# States in which a conversation is still open between runs, so its background work may live on.
+_CHAT_OPEN = frozenset({conversation.WAITING, "WAITING_APPROVAL", hosted.CAPPED})
 # Lease statuses that may still change to human_reconciled: still running, or stopped with its
 # effects unknown. Every other status, or none, means no review can release the call.
 _REVIEWABLE = frozenset({"active", "stop_requested", "unverified"})
@@ -81,6 +83,10 @@ class TaskCancelled(Exception):
     pass
 
 
+class TurnStopped(Exception):
+    """The operator stopped this turn of a conversation; the conversation itself goes on."""
+
+
 class Engine:
     def __init__(self, ledger, providers, broker, verifier=None, wall_seconds=30, workspace="", extensions=None,
                  fixture_claim=None, governance=None):
@@ -99,7 +105,13 @@ class Engine:
         # Called with the task id once the worker's lease is held, before the first turn
         # (seat_checkpoints saves a task's "start" checkpoint here).
         self.starts = []
+        # Conversations whose running turn the operator asked to stop (stop_turn).
+        self._stopping = set()
         bind_ledger(ledger, governance)
+
+    def stop_turn(self, task_id):
+        """Ask the running turn of a conversation to end; it stops at once, as a cancel would."""
+        self._stopping.add(task_id)
 
     async def run(self, task_id, *, generation=None):
         bind_ledger(self.ledger, self.governance)
@@ -132,13 +144,23 @@ class Engine:
                         # Background work (shell jobs) stops before the worker's lease ends, so a
                         # finished lease never leaves an effect of this task still running. A
                         # release that returns False, or does not return, could not confirm that.
-                        results = [await release(task_id) for release in self.releases]
-                        confirmed = all(result is not False for result in results)
+                        # A conversation's jobs live on between its turns (a server it started, say)
+                        # unless a hold is enrolled, whose leases must see them end.
+                        if lease is None and self.ledger.get(task_id)["state"] in _CHAT_OPEN and self._is_chat(task_id):
+                            confirmed = True
+                        else:
+                            results = [await release(task_id) for release in self.releases]
+                            confirmed = all(result is not False for result in results)
                     finally:
                         if lease is not None:
                             self.governance.finish(lease, effect=not confirmed, outcome_known=confirmed)
             except TaskCancelled:
                 return self.ledger.get(task_id)
+            except TurnStopped:
+                row = self.ledger.get(task_id)
+                if row["state"] in TERMINAL or row["state"] == conversation.WAITING:
+                    return row
+                return self._end_turn(row, conversation.STOPPED)
             except GovernanceHeld:
                 raise
             except Conflict:
@@ -149,13 +171,14 @@ class Engine:
             except TimeoutError:
                 row = self.ledger.get(task_id)
                 return row if row["state"] in TERMINAL else self._fail(row, "run timed out")
+            finally:
+                self._stopping.discard(task_id)
 
     def reseat(self, task_id, profile):
         """Change the task's model between runs; refused while a worker holds it."""
         if self.ledger.get(task_id)["workspace"] != self.workspace:
             raise Conflict("task is bound to a different workspace")
-        if profile not in self.providers.profiles:
-            raise ValueError("unknown model profile")
+        self.providers.resolve(profile)  # ValueError for a model this runtime cannot seat
         guard = getattr(self.ledger, "worker_lock", None)
         with (guard(task_id) if guard else exclusively(self.ledger.path, task_id)):
             return self.ledger.reseat(task_id, profile)
@@ -172,6 +195,8 @@ class Engine:
                 self._admit(lease)
                 if self.ledger.get(task_id)["state"] == "CANCELLED":
                     raise TaskCancelled()
+                if task_id in self._stopping:
+                    raise TurnStopped()
                 if finished:
                     return task.result()
         finally:
@@ -212,7 +237,7 @@ class Engine:
                 result = await self._cancellable(task_id, invoke, worker)
             known = True
             return result
-        except (GovernanceHeld, TaskCancelled, TimeoutError, asyncio.CancelledError):
+        except (GovernanceHeld, TaskCancelled, TurnStopped, TimeoutError, asyncio.CancelledError):
             # Interrupted from outside: what the tool had already started is not established.
             raise
         except Exception as exc:
@@ -302,7 +327,23 @@ class Engine:
             return []
         return self.extensions.tool_records(phase, tool, status=status)
 
+    @staticmethod
+    def _chat_row(row):
+        return conversation.is_chat(json.loads(row.get("scopes") or "[]"))
+
+    def _is_chat(self, task_id):
+        return self._chat_row(self.ledger.get(task_id))
+
+    def _end_turn(self, row, reason, records=()):
+        """End a conversation's turn without an answer: open calls get their last word, the reason is
+        recorded, and the task waits for the operator's next message."""
+        events = self.ledger.events(row["id"])
+        return self._change(row, target=conversation.WAITING,
+                            records=[*records, *conversation.closing(events, reason)])
+
     def _fail(self, row, code, records=()):
+        if row["state"] != conversation.WAITING and self._chat_row(row):
+            return self._end_turn(row, code, records)
         return self._change(row, target="FAILED", records=[*records, ("failure", {"code": code})])
 
     @staticmethod
@@ -324,8 +365,9 @@ class Engine:
             line = getattr(self.providers.resolve(row["profile"]), "brief_line", None)
         except ValueError:
             line = None
-        return seat_brief.brief([tool["name"] for tool in self.broker.catalog(scopes)], self.room,
+        text = seat_brief.brief([tool["name"] for tool in self.broker.catalog(scopes)], self.room,
                                 line() if callable(line) else None)
+        return conversation.BRIEF + " " + text if conversation.is_chat(scopes) else text
 
     def context(self, row, events, budget, *, preview_chars=512, until=None):
         system = {"role": "system", "content": self._brief(row)}
@@ -484,7 +526,7 @@ class Engine:
                         raise ValueError("summary requests take no tools")
             if not ended or not text.strip():
                 raise ValueError("empty or incomplete summary")
-        except (GovernanceHeld, TaskCancelled):
+        except (GovernanceHeld, TaskCancelled, TurnStopped):
             raise
         except Exception as exc:
             if self.ledger.get(task_id)["state"] != "CANCELLED":
@@ -546,6 +588,14 @@ class Engine:
                 continue
             if state in {"WAITING_CHILD", "RETRY_WAIT"}:
                 return row
+            if task_id in self._stopping:
+                raise TurnStopped()
+            if state == conversation.WAITING:
+                arrived = conversation.deliveries(ledger.events(task_id))
+                if not arrived:
+                    return row
+                self._change(row, target="RUNNING", records=arrived)
+                continue
             if row["profile"] == AGENT_PROFILE:
                 try:
                     events = ledger.events(task_id, include_private_skill=True, include_private_agent=True)
@@ -682,10 +732,13 @@ class Engine:
                     # json.dumps uses ASCII escapes; the slice is a byte bound.
                     if len(serialized) > limits.tool_result_bytes:
                         payload["content_truncated"] = True
-                except (GovernanceHeld, TaskCancelled):
+                except (GovernanceHeld, TaskCancelled, TurnStopped):
                     raise
                 except Exception as exc:
                     payload = {"name": call.name, "status": "error", "code": type(exc).__name__}
+                    reason = conversation.tool_reason(exc) if conversation.is_chat(scopes) else None
+                    if reason is not None:
+                        payload["reason"] = reason  # so the model can fix its call instead of guessing
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
                 self._change(row, records=[("tool_result", payload | {"operation": operation}),
@@ -698,6 +751,13 @@ class Engine:
                 if row["state"] in TERMINAL:
                     return row
                 continue
+            chat = conversation.is_chat(scopes)
+            if chat:
+                arrived = conversation.deliveries(events)
+                if arrived:
+                    # Sent while the seat was working: read at this step, in order.
+                    self._change(row, records=arrived)
+                    continue
             if row["turns"] >= row["max_turns"]:
                 return self._fail(row, "turn budget exhausted")
             row = self._mark_seat(row, events)
@@ -761,12 +821,14 @@ class Engine:
                             raise ValueError("invalid model event")
                 if not ended:
                     raise ValueError("incomplete stream")
-            except (GovernanceHeld, TaskCancelled):
+            except (GovernanceHeld, TaskCancelled, TurnStopped):
                 raise
             except Exception as exc:
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
                 reason = f": {exc}" if isinstance(exc, (ProviderLimit, ProviderRefused)) else ""
+                if chat and getattr(exc, "detail", None):
+                    reason += f" (it said: {exc.detail})"  # for the operator only; the model never sees it
                 if isinstance(exc, ProviderRefused) and exc.usage is not None:
                     usage = exc.usage  # a reply the provider stopped short still spent its counts
                 # A call that reached the model is counted even when it failed; a failure before
@@ -784,6 +846,11 @@ class Engine:
             if not calls and seat_review.SCOPE in scopes and row["profile"] not in {AGENT_PROFILE, SKILL_PROFILE}:
                 # Finished work waits for a second opinion before it may be verified.
                 self._change(row, turn=True, records=[*records, (seat_review.DUE, {})])
+            elif not calls and chat:
+                # The answer ends the turn. A message that came in meanwhile starts the next one.
+                if not answer.strip():
+                    records.append((conversation.TURN_ENDED, {"reason": "the model sent an empty answer"}))
+                self._change(row, target=conversation.WAITING, turn=True, records=records)
             elif (not calls and tools and row["turns"] == 0 and seat_brief.working_seat(scopes)
                     and not any(e["kind"] == seat_brief.NUDGE_EVENT for e in events)):
                 # A text-only first answer from a seat that was offered tools is asked, once, to do

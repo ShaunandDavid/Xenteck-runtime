@@ -1,6 +1,6 @@
 """Loopback operator API. No public listener, cookies, or model-issued credentials."""
 import asyncio
-from contextlib import nullcontext
+from contextlib import asynccontextmanager, nullcontext
 import hmac
 import ipaddress
 import json
@@ -74,7 +74,7 @@ async def body(request, schema):
 
 def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "127.0.0.1"), postgres_dsn=None, *,
                workflow_root=None, workflow_profiles=None, console=None, webhook_secret=None, governance=None,
-               seat=None):
+               seat=None, chat=None):
     if not token or len(token) < 32:
         raise ValueError("configure a randomly generated operator token of 32 or more characters")
     ledger, engine = build_runtime(db, Workspace(workspace), model, postgres_dsn=postgres_dsn, governance=governance,
@@ -104,11 +104,31 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
             raise HTTPException(404, "task not found")
         return row
 
-    app = FastAPI(dependencies=[Depends(authorize)], openapi_url=None, docs_url=None, redoc_url=None)
+    chats = None
+    if chat is not None:
+        from . import chat_api
+        chats = chat_api.Chats(engine, ledger, Workspace(workspace), open_seat_scopes(engine), governance)
+
+    @asynccontextmanager
+    async def lifespan(_):
+        yield
+        if chats is not None:
+            await chats.close()
+
+    app = FastAPI(dependencies=[Depends(authorize)], openapi_url=None, docs_url=None, redoc_url=None,
+                  lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
     worker = asyncio.Lock()
     if static is not None:
         app.mount("/console", StaticFiles(directory=static,html=True,follow_symlink=False),name="console")
+
+    if chats is not None:
+        # The page itself (three files, no secret in them) needs no token, like the console's files.
+        window = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+        window.add_api_route("/", lambda: chat_api.page(""), methods=["GET"])
+        window.add_api_route("/{name}", chat_api.page, methods=["GET"])
+        chat_api.attach(app, chats, chat)
+        app.mount("/window", window, name="chat window")
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -121,6 +141,8 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
             response.headers["content-security-policy"] = (
                 "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
                 "img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        if request.url.path.startswith("/window"):
+            response.headers["content-security-policy"] = chat_api.CSP
         return response
 
     @app.exception_handler(GovernanceHeld)

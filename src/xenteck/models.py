@@ -21,6 +21,8 @@ class Usage:
     """Token counts a model server reported for one call. None is "not reported", never zero."""
     prompt_tokens: int | None = None
     output_tokens: int | None = None
+    # What the provider said the call cost, in its own credits (dollars at OpenRouter); None if unsaid.
+    cost: float | None = None
 
 
 def reported_count(value):
@@ -31,9 +33,15 @@ def reported_count(value):
     return value if type(value) is int and 0 <= value <= MAX_TOKEN_COUNT else None
 
 
-def reported_usage(prompt, output):
-    """Usage from two raw reported values, or None when the server reported neither."""
-    usage = Usage(reported_count(prompt), reported_count(output))
+def reported_cost(value):
+    """A provider-reported cost, or None when it is absent, negative or not a finite number."""
+    return (float(value) if type(value) in {int, float} and math.isfinite(value) and 0 <= value <= 1_000_000
+            else None)
+
+
+def reported_usage(prompt, output, cost=None):
+    """Usage from the raw reported values, or None when the server reported none."""
+    usage = Usage(reported_count(prompt), reported_count(output), reported_cost(cost))
     return None if usage == Usage() else usage
 
 
@@ -62,7 +70,9 @@ def _checked_usage(usage):
             value is not None and (type(value) is not int or not 0 <= value <= MAX_TOKEN_COUNT)
             for value in (usage.prompt_tokens, usage.output_tokens)):
         raise ValueError("invalid model token counts")
-    return Usage(usage.prompt_tokens, usage.output_tokens)
+    if usage.cost != reported_cost(usage.cost):
+        raise ValueError("invalid model cost")
+    return Usage(usage.prompt_tokens, usage.output_tokens, usage.cost)
 
 
 def checked_event(event):
@@ -238,15 +248,25 @@ class ProviderRegistry:
     def profiles(self):
         return tuple(self._providers)
 
-    def resolve(self, profile: str) -> ModelProvider:
-        if profile not in self._providers:
+    def _seated(self, profile):
+        """The registered profile behind a name. "hosted:MODEL" is the hosted seat with another model of
+        the same provider, key and caps (hosted.HostedProvider.sibling), made when first asked for."""
+        if profile in self._providers:
+            return profile
+        base, _, model = profile.partition(":") if type(profile) is str else ("", "", "")
+        sibling = getattr(self._providers.get(base), "sibling", None)
+        if not model or sibling is None:
             raise ValueError("unknown model profile")
-        return self._providers[profile]
+        self._providers[profile] = sibling(model)
+        if base in self._limits:
+            self._limits[profile] = self._limits[base]
+        return profile
+
+    def resolve(self, profile: str) -> ModelProvider:
+        return self._providers[self._seated(profile)]
 
     def limits_for(self, profile: str) -> ProfileLimits:
-        if profile not in self._providers:
-            raise ValueError("unknown model profile")
-        return self._limits.get(profile, ProfileLimits())
+        return self._limits.get(self._seated(profile), ProfileLimits())
 
     def settings_for(self, profile: str, *, prior_turns: int) -> Settings:
         """Build trusted runtime settings, not provider- or task-supplied limits."""

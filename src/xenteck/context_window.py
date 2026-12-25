@@ -1,6 +1,7 @@
 """Deterministic model view of durable history; never a source of authority."""
 import json
 
+from .conversation import MESSAGE
 from .reference_context import size
 from .seat_brief import NUDGE, NUDGE_EVENT
 
@@ -29,6 +30,13 @@ def _history(events, preview_chars):
             if queue or not turns:
                 raise ValueError("saved runtime nudge has no matching answer")
             turns[-1].append({"role": "user", "content": NUDGE})
+        elif kind == MESSAGE:
+            # The operator's next message in a conversation, delivered after a complete exchange. One
+            # that came before any answer is shown by compact() right after the first message.
+            if queue:
+                raise ValueError("saved message arrived inside a tool exchange")
+            if turns:
+                turns[-1].append({"role": "user", "content": payload["text"]})
         elif kind == "tool_pending":
             if not turns or len(turns[-1]) != 1:
                 raise ValueError("saved tool call has no matching assistant turn")
@@ -81,12 +89,24 @@ def compact(system, user, events, budget, *, preview_chars=_TEXT_LIMIT):
     the marker. Each invocation rebuilds from the same persisted inputs.
     """
     turns = _history(events, preview_chars)
+    lead = []
+    for event in events:
+        if event["kind"] == "assistant":
+            break
+        if event["kind"] == MESSAGE:
+            lead.append({"role": "user", "content": event["payload"]["text"]})
+    newest = next((e["payload"]["text"] for e in reversed(events) if e["kind"] == MESSAGE), None)
     for omitted in range(len(turns) + 1):
         instructions = system
         if omitted:
             marker = f" Older saved turns omitted: {omitted}."
             instructions = system | {"content": system["content"] + marker}
-        visible = [instructions, user, *(item for turn in turns[omitted:] for item in turn)]
+        shown = [item for turn in turns[omitted:] for item in turn]
+        head = lead if not omitted else []
+        if newest is not None and not any(m["role"] == "user" and m["content"] == newest for m in head + shown):
+            # The operator's newest message never drops out of view, however long the turn runs.
+            head = [{"role": "user", "content": newest}]
+        visible = [instructions, user, *head, *shown]
         if size(visible) <= budget:
             return visible
     raise ValueError("task prompt exceeds available context")

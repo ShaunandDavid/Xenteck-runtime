@@ -10,7 +10,7 @@ const STARTER=JSON.stringify([
   {label:'summary',prompt:'Read both child artifacts.',profile:'summarizer',depends_on:['part-a','part-b']},
 ],null,2);
 const FINAL=new Set(['COMPLETE','FAILED','CANCELLED','BLOCKED']);
-const HISTORY_STATES=['NEW','PLANNING','RUNNING','WAITING_APPROVAL','WAITING_CHILD','RETRY_WAIT','CAP_REACHED','VERIFYING','COMPLETE','FAILED','CANCELLED'];
+const HISTORY_STATES=['NEW','PLANNING','RUNNING','WAITING_APPROVAL','WAITING_CHILD','RETRY_WAIT','CAP_REACHED','WAITING_USER','VERIFYING','COMPLETE','FAILED','CANCELLED'];
 const emptyFilters={task_prefix:'',profile:'',state:''};
 const short=id=>id?.slice(0,8);
 const tokens=n=>typeof n==='number'?n.toLocaleString('en-US'):'not reported';

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>XenTeck</title>
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<div id="app" hidden>
+  <aside id="side" aria-label="Conversations">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><b>XenTeck</b></div>
+    <button id="new" class="wide">New conversation</button>
+    <nav id="list"></nav>
+    <button id="stop-all" class="quiet wide">Stop everything</button>
+  </aside>
+  <div id="shade"></div>
+  <main>
+    <header>
+      <button id="menu" class="icon" aria-label="Show conversations">☰</button>
+      <h1 id="title">New conversation</h1>
+      <span id="cost" title="What this conversation has cost so far"></span>
+      <button id="files-open" class="quiet">Files</button>
+    </header>
+    <section id="thread" aria-live="polite"></section>
+    <form id="composer">
+      <div id="ask" hidden></div>
+      <div class="box">
+        <textarea id="text" rows="1" placeholder="What do you want done?" aria-label="Your message"></textarea>
+        <div class="row">
+          <button type="button" id="model" class="quiet" aria-haspopup="dialog">model</button>
+          <span id="tools"></span>
+          <span class="grow"></span>
+          <button type="button" id="stop" class="stop" hidden>Stop</button>
+          <button type="submit" id="send">Send</button>
+        </div>
+      </div>
+    </form>
+  </main>
+  <aside id="files" hidden aria-label="Files">
+    <div class="head"><b>Files</b><button id="files-close" class="icon" aria-label="Close files">✕</button></div>
+    <div id="file-list"></div>
+    <div id="file-view" hidden></div>
+  </aside>
+</div>
+<dialog id="models" aria-label="Pick a model">
+  <div class="head"><b>Pick a model</b><button id="models-close" class="icon" aria-label="Close">✕</button></div>
+  <input id="models-find" type="search" placeholder="Search by name" autocomplete="off">
+  <div id="models-list"></div>
+</dialog>
+<div id="gate" hidden>
+  <p>This window opens from the XenTeck starter. Start it again, or paste the code it printed.</p>
+  <form id="gate-form"><input id="gate-code" type="password" autocomplete="off" aria-label="Code"><button>Open</button></form>
+</div>
+<div id="toast" role="status" hidden></div>
+<script src="chat.js"></script>
+</body>
+</html>

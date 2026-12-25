@@ -66,6 +66,7 @@ OPEN_SEAT = "seat:open"
 # shell:room, which is not listed here, so every call there asks.
 WORKSPACE_INTERNAL = frozenset({"files:read", "files:write", "shell:run", "shell:room-closed"})
 OPEN_SEAT_VERSION = "1+open-seat"
+TRYOUT_VERSION = "1+tryout"
 
 
 @dataclass(frozen=True)
@@ -76,8 +77,10 @@ class Decision:
 
 
 class Broker:
-    def __init__(self, specs):
+    def __init__(self, specs, free=()):
         self.specs = {spec.name: spec for spec in specs}
+        # Scopes the operator's tryout switch lets an open seat use without asking (tryout.FREE).
+        self.free = frozenset(free)
 
     def catalog(self, scopes):
         return [spec.schema() for spec in self.specs.values()
@@ -91,6 +94,9 @@ class Broker:
             return Decision("deny", "invalid input"), None
         if spec.risk == "ask" and OPEN_SEAT in scopes and spec.scope in WORKSPACE_INTERNAL:
             return Decision("allow", "open seat: effect stays inside the bound workspace", OPEN_SEAT_VERSION), spec
+        if spec.risk == "ask" and OPEN_SEAT in scopes and spec.scope in self.free:
+            return Decision("allow", "tryout mode: the operator lets the seat do this without asking",
+                            TRYOUT_VERSION), spec
         return Decision(spec.risk, "trusted catalog rule"), spec
 
 

@@ -1,0 +1,363 @@
+"""The tryout version's core (run plan v11, items 36 to 41): conversations, any model, free inside.
+
+Everything runs against a stand-in HTTPS provider on loopback with a made-up key; no real provider is
+called. The chat window's routes are driven over HTTP exactly as the page drives them.
+"""
+import asyncio
+import json
+import os
+from pathlib import Path
+import secrets
+from tempfile import TemporaryDirectory
+import threading
+import time
+import unittest
+from unittest import mock
+
+try:
+    import httpx
+    import uvicorn
+    from xenteck.api import create_app
+except ImportError:
+    httpx = None
+
+from test_hosted_seats import PUBLIC, StandIn, certificate, files_with, reply
+from xenteck import conversation, hosted, tryout
+from xenteck.cli import build_runtime, open_seat_scopes
+from xenteck.gateway import ANY, GatewaySettings, list_entry
+from xenteck.models import ModelEvent, ScriptedProvider, ToolCall
+from xenteck.policy import OPEN_SEAT, Broker, ToolSpec
+from xenteck.workspace import Workspace
+
+HOST = "provider.test"
+USAGE = {"prompt_tokens": 120, "completion_tokens": 30, "cost": 0.0125}
+
+
+def said(text):
+    return reply({"role": "assistant", "content": text}, USAGE)
+
+
+def called(*calls, text=None):
+    return reply({"role": "assistant", "content": text, "tool_calls": [
+        {"id": f"c{n}", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+        for n, (name, arguments) in enumerate(calls)]}, USAGE)
+
+
+class Provider(StandIn):
+    """StandIn whose reply list may hold a (status, headers, body) or a function of the request body."""
+
+    async def serve(self, reader, writer):
+        self.connections += 1
+        try:
+            head = (await reader.readuntil(b"\r\n\r\n")).decode("latin-1").split("\r\n")
+            headers = dict((n.strip().lower(), v.strip()) for n, _, v in (line.partition(":") for line in head[1:] if line))
+            raw = await reader.readexactly(int(headers.get("content-length", "0")))
+            body = json.loads(raw) if raw else None
+            self.requests.append((head[0], headers, body))
+            status, extra, answer = 200, {}, None
+            if head[0].startswith("GET "):
+                answer = self.catalog
+            else:
+                answer = self.replies.pop(0) if self.replies else said("Nothing more to say.")
+                if callable(answer):
+                    answer = await asyncio.to_thread(answer, body)
+                if type(answer) is tuple:
+                    status, extra, answer = answer
+            data = json.dumps(answer).encode()
+            lines = [f"HTTP/1.1 {status} X", "Content-Type: application/json", f"Content-Length: {len(data)}",
+                     "Connection: close", *(f"{k}: {v}" for k, v in extra.items())]
+            writer.write("\r\n".join(lines).encode() + b"\r\n\r\n" + data)
+            await writer.drain()
+        except (ConnectionError, asyncio.IncompleteReadError):
+            pass
+        finally:
+            writer.close()
+
+    catalog = {"data": [
+        {"id": "maker/one", "name": "Maker: One", "context_length": 200000, "supported_parameters": ["tools"],
+         "pricing": {"prompt": "0.000004", "completion": "0.00002"}},
+        {"id": "maker/two", "name": "Maker: Two", "context_length": 100000, "supported_parameters": ["tools"],
+         "pricing": {"prompt": "0", "completion": "0"}},
+        {"id": "maker/mute", "name": "No tools", "supported_parameters": ["temperature"]}, {"id": "bad id"}, 7]}
+
+
+class Window:
+    """The operator's server with the chat window on, a stand-in provider behind it, and a client."""
+
+    def __init__(self, root, replies=(), **seat):
+        self.root = Path(root)
+        self.secret = "made-up-" + secrets.token_hex(16)
+        key, cert = certificate(self.root / "cert", HOST)
+        self.provider = Provider(key, cert, replies=replies)
+        self.stop_provider = self.provider.thread()
+        (self.root / "work").mkdir()
+        config = self.root / "config"
+        config.mkdir(mode=0o700)
+        self.keys, profile = config / "keys.json", config / "profile.json"
+        profile.write_text(json.dumps(tryout.OPENROUTER | {
+            "endpoint": f"https://{HOST}/api/v1/chat/completions", "model": "maker/one"} | seat.pop("profile", {})))
+        profile.chmod(0o600)
+        tryout.save_key("openrouter", path=self.keys, ask=lambda prompt: self.secret, out=lambda text: None)
+
+        async def resolver(host):
+            return [PUBLIC]
+        network = hosted.Network(resolver=resolver, dial=lambda a, p: ("127.0.0.1", self.provider.port), cafile=str(cert))
+        self.token = secrets.token_urlsafe(48)
+        app = create_app(str(self.root / "state.sqlite"), str(self.root / "work"), self.token, chat={"can": ["files"]},
+                         seat={"seat_budget": "open", "tryout": True, "hosted": True, "hosted_profile": str(profile),
+                               "hosted_keys": str(self.keys), "hosted_network": network} | seat)
+        self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error", access_log=False))
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread.start()
+        while not self.server.started:
+            time.sleep(0.01)
+        port = self.server.servers[0].sockets[0].getsockname()[1]
+        self.url = f"http://127.0.0.1:{port}"
+        self.http = httpx.Client(base_url=self.url, headers={"authorization": "Bearer " + self.token}, trust_env=False,
+                                 timeout=20)
+
+    def close(self):
+        self.http.close()
+        self.server.should_exit = True
+        self.thread.join(15)
+        self.stop_provider()
+
+    def post(self, path, **body):
+        answer = self.http.post(path, json=body)
+        if answer.status_code >= 400:
+            raise AssertionError((answer.status_code, answer.text))
+        return answer.json()
+
+    def until(self, key, ready, seconds=15):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            view = self.http.get(f"/chats/{key}").json()
+            if ready(view):
+                return view
+            time.sleep(0.03)
+        raise AssertionError(view)
+
+    def rest(self, key):
+        return self.until(key, lambda view: not view["working"])
+
+
+def kinds(view, kind):
+    return [item for item in view["items"] if item["type"] == kind]
+
+
+@unittest.skipIf(httpx is None, "the api and test-api extras are not installed")
+class ChatWindow(unittest.TestCase):
+    def setUp(self):
+        self.folder = TemporaryDirectory()
+        self.windows = []
+
+    def tearDown(self):
+        for window in self.windows:
+            window.close()
+        self.folder.cleanup()
+
+    def window(self, *replies, **seat):
+        root = Path(self.folder.name) / str(len(self.windows))
+        root.mkdir()
+        self.windows.append(Window(root, replies, **seat))
+        return self.windows[-1]
+
+    def test_a_conversation_goes_on_with_its_history_files_and_costs(self):
+        window = self.window(called(("file_write", {"path": "one.txt", "text": "first"}), text="On it."), said("Made it."),
+                             called(("file_read", {"path": "one.txt"})), said("It says first."))
+        view = window.post("/chats", text="Make one.txt that says first")
+        key = view["id"]
+        view = window.rest(key)
+        self.assertEqual(view["state"], conversation.WAITING)
+        self.assertEqual([item["text"] for item in kinds(view, "model")], ["On it.", "Made it."])
+        self.assertEqual((window.root / "work" / "one.txt").read_text(), "first")
+        window.post(f"/chats/{key}/messages", text="What does it say?")
+        view = window.rest(key)
+        self.assertEqual(kinds(view, "model")[-1]["text"], "It says first.")
+        self.assertEqual([item["text"] for item in kinds(view, "you")], ["Make one.txt that says first", "What does it say?"])
+        self.assertAlmostEqual(view["usage"]["cost"], 0.05)
+        last = window.provider.requests[-1][2]["messages"]
+        self.assertEqual([m["role"] for m in last],
+                         ["system", "user", "assistant", "tool", "assistant", "user", "assistant", "tool"])
+        self.assertIn("conversation with the operator", last[0]["content"])
+        self.assertEqual(window.http.get("/chats").json()[0]["title"], "Make one.txt that says first")
+
+    def test_a_message_sent_while_it_works_is_read_at_the_next_step(self):
+        gate, seen = threading.Event(), []
+
+        def slow(body):
+            gate.wait(10)
+            return called(("file_write", {"path": "a.txt", "text": "a"}))
+
+        def after(body):
+            seen.append([m["content"] for m in body["messages"] if m["role"] == "user"])
+            return said("Both done.")
+        window = self.window(slow, after)
+        key = window.post("/chats", text="First thing")["id"]
+        window.until(key, lambda view: view["working"])
+        window.post(f"/chats/{key}/messages", text="Also this")
+        self.assertEqual(window.http.get(f"/chats/{key}").json()["waiting"], 1)
+        gate.set()
+        view = window.rest(key)
+        self.assertEqual(seen, [["First thing", "Also this"]])
+        self.assertEqual(view["waiting"], 0)
+        # One that lands during the final answer starts the next turn by itself.
+        gate.clear()
+        window.provider.replies = [lambda body: (gate.wait(10), said("Answer one."))[1], said("Answer two.")]
+        window.post(f"/chats/{key}/messages", text="Third")
+        window.until(key, lambda view: view["working"])
+        time.sleep(0.2)
+        window.post(f"/chats/{key}/messages", text="Fourth")
+        gate.set()
+        view = window.until(key, lambda view: not view["working"] and kinds(view, "model")[-1]["text"] == "Answer two.")
+        self.assertEqual(window.provider.requests[-1][2]["messages"][-1], {"role": "user", "content": "Fourth"})
+
+    def test_stopping_a_turn_keeps_the_conversation(self):
+        gate = threading.Event()
+        window = self.window(lambda body: (gate.wait(10), said("Too late."))[1], said("Fresh start."))
+        key = window.post("/chats", text="Think long")["id"]
+        window.until(key, lambda view: view["working"])
+        time.sleep(0.2)
+        began = time.monotonic()
+        window.post(f"/chats/{key}/stop")
+        view = window.rest(key)
+        self.assertLess(time.monotonic() - began, 3)
+        gate.set()
+        self.assertEqual(kinds(view, "ended")[-1]["reason"], conversation.STOPPED)
+        window.post(f"/chats/{key}/messages", text="Go on")
+        self.assertEqual(kinds(window.rest(key), "model")[-1]["text"], "Fresh start.")
+
+    def test_any_model_one_key(self):
+        window = self.window(called(("file_write", {"path": "one.txt", "text": "1"})), said("One done."),
+                             called(("file_write", {"path": "two.txt", "text": "2"})), said("Two done."))
+        self.assertEqual([m["id"] for m in window.http.get("/chat/models").json()], ["maker/one", "maker/two"])
+        self.assertEqual(window.provider.requests[-1][0].split()[:2], ["GET", "/api/v1/models"])
+        key = window.post("/chats", text="Write one.txt")["id"]
+        window.rest(key)
+        window.post(f"/chats/{key}/messages", text="Now two.txt", model="maker/two")
+        view = window.rest(key)
+        self.assertEqual([kinds(view, "switched")[0]["model"], view["model"]], ["maker/two"] * 2)
+        chats = [body for line, _, body in window.provider.requests if line.startswith("POST")]
+        self.assertEqual([body["model"] for body in chats], ["maker/one"] * 2 + ["maker/two"] * 2)
+        names = [tool["function"]["name"] for tool in chats[0]["tools"]]
+        self.assertIn("file_write", names)
+        self.assertTrue(all(len(name) <= hosted.MAX_WIRE_NAME and not name.startswith("xt_") for name in names))
+        for name in ("one.txt", "two.txt"):
+            self.assertTrue((window.root / "work" / name).exists())
+        # The key is in the private file and the provider's header, nowhere else.
+        self.assertTrue(all(headers["authorization"] == "Bearer " + window.secret
+                            for _, headers, _ in window.provider.requests))
+        self.assertEqual(files_with(window.root, window.secret), [str(window.keys)])
+        self.assertEqual(window.keys.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn(window.secret, json.dumps(view) + window.http.get("/chat/setup").text)
+        refused = window.http.post("/chats", json={"text": "x", "model": "not a model"})
+        self.assertEqual(refused.status_code, 422)
+
+    def test_a_busy_provider_is_asked_again_and_trouble_never_ends_the_conversation(self):
+        window = self.window((429, {"Retry-After": "0"}, {"error": {"code": 429, "message": "slow down"}}),
+                             (503, {"Retry-After": "0"}, {}), said("Got through."))
+        key = window.post("/chats", text="Hello")["id"]
+        self.assertEqual(kinds(window.rest(key), "model")[-1]["text"], "Got through.")
+        self.assertEqual(len(window.provider.requests), 3)
+        window.provider.replies = [(500, {}, {"error": {"message": "broke"}}), said("Back.")]
+        window.post(f"/chats/{key}/messages", text="Again")
+        view = window.rest(key)
+        self.assertIn("HTTP 500", kinds(view, "ended")[-1]["reason"])
+        self.assertEqual(len(window.provider.requests), 4)  # it may have been billed: not sent twice
+        leak = f"no such model for {window.secret}"
+        window.provider.replies = [(404, {}, {"error": {"message": leak}}), (402, {}, {"error": {"message": "add credits"}}),
+                                   (429, {"Retry-After": "0"}, {"error": {"message": "You exceeded your current quota"}})]
+        for words in ("does not have that model", "no credit left", "used up"):
+            window.post(f"/chats/{key}/messages", text="Try")
+            view = window.rest(key)
+            self.assertIn(words, kinds(view, "ended")[-1]["reason"])
+            self.assertNotIn(window.secret, json.dumps(view))
+        self.assertEqual(len(window.provider.requests), 7)
+        self.assertEqual(view["state"], conversation.WAITING)
+
+    def test_a_tool_that_refuses_says_why_without_this_machines_paths(self):
+        window = self.window(called(("file_read", {"path": "../outside"})), said("Right."))
+        key = window.post("/chats", text="Read it")["id"]
+        view = window.rest(key)
+        self.assertEqual(kinds(view, "result")[0]["reason"], "invalid workspace path")
+        self.assertIn("invalid workspace path", window.provider.requests[-1][2]["messages"][-1]["content"])
+        self.assertEqual(conversation.tool_reason(ValueError("no such file /home/someone/x/y.txt here")),
+                         "no such file [path] here")
+
+    def test_the_page_and_its_files_need_the_right_door(self):
+        window = self.window()
+        bare = httpx.Client(base_url=window.url, trust_env=False)
+        page = bare.get("/window/")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("script-src 'self'", page.headers["content-security-policy"])
+        self.assertEqual(bare.get("/window/chat.js").status_code, 200)
+        self.assertEqual(bare.get("/window/..%2Fcli.py").status_code, 404)
+        for path in ("/chats", "/chat/setup", "/chat/models", "/chat/files"):
+            self.assertEqual(bare.get(path).status_code, 401)
+        self.assertEqual(bare.get("/window/", headers={"host": "evil.example"}).status_code, 400)
+        (window.root / "work" / "made.txt").write_text("hello")
+        (window.root / "work" / ".env").write_text("X=1")
+        os.symlink("/etc/hostname", window.root / "work" / "sneaky")
+        self.assertEqual([f["path"] for f in window.http.get("/chat/files").json()], ["made.txt"])
+        got = window.http.get("/chat/file", params={"path": "made.txt"})
+        self.assertEqual((got.content, got.headers["content-disposition"]), (b"hello", "attachment"))
+        for path in ("sneaky", ".env", "../state.sqlite", "nothing"):
+            self.assertEqual(window.http.get("/chat/file", params={"path": path}).status_code, 404)
+        bare.close()
+
+
+class FreeInside(unittest.TestCase):
+    def test_tryout_mode_frees_only_its_own_scopes_and_only_when_on(self):
+        async def nothing(**_):
+            return None
+        specs = [ToolSpec("t." + scope.replace(":", "_").replace("-", "_"), "d", {}, scope, "ask", nothing)
+                 for scope in [*sorted(tryout.FREE), "mcp:peer", "forge:publish"]]
+        scopes = {OPEN_SEAT, *(spec.scope for spec in specs)}
+
+        def outcomes(broker, scopes):
+            return {spec.scope: broker.evaluate(ToolCall(spec.name, {}), scopes)[0].outcome for spec in specs}
+        on, off = Broker(specs, free=tryout.FREE), Broker(specs)
+        self.assertEqual(outcomes(on, scopes), {scope: "allow" if scope in tryout.FREE else "ask"
+                                                for scope in scopes - {OPEN_SEAT}})
+        self.assertEqual(set(outcomes(off, scopes).values()), {"ask"})
+        self.assertEqual(set(outcomes(on, scopes - {OPEN_SEAT}).values()), {"ask"})  # an open seat only
+
+    def test_open_internet_lifts_the_list_and_nothing_else(self):
+        settings = GatewaySettings("127.0.0.1", 0, [ANY])
+        self.assertTrue(settings.allows("anything.example"))
+        self.assertEqual(GatewaySettings("127.0.0.1").allow, ())
+        with self.assertRaises(ValueError):
+            list_entry("*")
+        # Port, name and address rules run before and after the list in Gateway._serve; test_gateway.py
+        # and test_light_gateway.py prove them, and none of them reads the list.
+
+    def test_the_key_prompt(self):
+        with TemporaryDirectory() as folder:
+            path, out = Path(folder) / "private" / "keys.json", []
+            secret = "made-up-" + secrets.token_hex(8)
+            self.assertTrue(tryout.save_key("openrouter", path=path, ask=lambda _: f" {secret}\n", out=out.append))
+            self.assertTrue(tryout.save_key("github", path=path, ask=lambda _: "another-made-up", out=out.append))
+            self.assertFalse(tryout.save_key("openrouter", path=path, ask=lambda _: "short", out=out.append))
+            self.assertEqual(json.loads(path.read_text()), {"openrouter": secret, "github": "another-made-up"})
+            self.assertEqual((path.stat().st_mode & 0o777, path.parent.stat().st_mode & 0o777), (0o600, 0o700))
+            self.assertNotIn(secret, " ".join(out))
+            self.assertEqual(hosted.read_key(path, "openrouter"), secret)
+
+
+class LongTurns(unittest.TestCase):
+    def test_the_newest_message_stays_in_view_and_wire_names_are_short_and_clear(self):
+        from xenteck.context_window import compact
+        events = [{"seq": 1, "kind": "assistant", "payload": {"content": "hi"}},
+                  {"seq": 2, "kind": conversation.MESSAGE, "payload": {"text": "the real job", "inbox": 1}}]
+        for n in range(30):
+            events.append({"seq": 3 + n, "kind": "assistant", "payload": {"content": "x" * 400}})
+        shown = compact({"role": "system", "content": "s"}, {"role": "user", "content": "first"}, events, 3_000)
+        self.assertEqual([m["content"] for m in shown if m["role"] == "user"], ["first", "the real job"])
+        self.assertEqual(hosted.plain_name("shell.run"), "shell_run")
+        long = hosted.plain_name("mcp." + "a" * 58)
+        self.assertLessEqual(len(long), 64)
+        self.assertNotEqual(long, hosted.plain_name("mcp." + "a" * 57 + "b"))
+
+
+if __name__ == "__main__":
+    unittest.main()

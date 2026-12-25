@@ -1,0 +1,237 @@
+"""Tryout mode: one command that opens the chat window on this machine (run plan v11, items 36, 39, 41).
+
+Grandpa's words of 2026-12-24: "I want a place where we can plug in any model", "you dont have to
+restrict it ... I just wanted this thing ready to rip when I was ready" (decisions
+runtime_plan_v11_yes_20261224 and runtime_tryout_no_restriction_word_20261224).
+
+    xenteck tryout            # start it and open the chat window
+    xenteck tryout check      # say what is ready and what is missing; starts nothing
+
+What the mode changes, and only here: an open seat uses the scopes in FREE without asking (the networked
+terminal, web search, page reading, the headless browser). What it does not change: the server listens
+on this machine only; look-ups and the terminal reach public addresses only, never this machine or its
+network; the key stays in its private file and never reaches the seat; every step is in the record; and
+anything outside FREE and the workspace still asks.
+
+The key file, the provider profile and the gateway's settings live in one private folder (CONFIG), the
+workspace and the record in another (HOME). A missing key is asked for once, unseen, in the terminal.
+"""
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+
+from . import hosted
+
+FREE = frozenset({"shell:gateway", "web:search", "web:fetch", "web:browse"})
+CONFIG = Path("~/.config/xenteck")
+HOME = Path("~/xenteck-tryout")
+PORT = 8765
+SEARCH = "http://127.0.0.1:8888"
+NETWORK = "xenteck-gateway"
+GATEWAY_PORT = 3128
+IMAGE = "xenteck-seat:local"
+DOCKER_SOCKET = Path("/var/run/docker.sock")
+BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
+# OpenRouter's documentation, read 2026-12-24: one https chat completions address and one key for every
+# model, tool calls in one form, usage with its cost in each reply. Unverified until Grandpa's first call.
+OPENROUTER = {"label": "openrouter", "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+              "protocol": "openai", "model": "anthropic/claude-opus-5.6", "key_name": "openrouter",
+              "caps": {"tokens_per_task": 3_000_000, "tokens_per_day": 50_000_000}}
+MODEL_SECONDS = 900
+
+
+def folder(path):
+    path = path.expanduser()
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.chmod(0o700)
+    return path
+
+
+def private_write(path, body):
+    """Replace one private file whole (mode 600), so a crash never leaves half of it."""
+    path = Path(path).expanduser()
+    folder(path.parent)
+    fresh = path.with_name(path.name + "." + secrets.token_hex(6))
+    fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            file.write(body)
+        os.replace(fresh, path)
+    except BaseException:
+        fresh.unlink(missing_ok=True)
+        raise
+
+
+def save_key(name, *, path=None, ask=None, out=print):
+    """Ask the operator for one key with nothing shown, and put it in the private key file. The key is
+    never printed, never an argument and never in an environment. True when it was saved."""
+    path = Path(path or hosted.DEFAULT_KEYS).expanduser()
+    if not hosted._LABEL.fullmatch(name):
+        out("A key's name is 1 to 48 lowercase letters, digits, dots, dashes or underscores.")
+        return False
+    keys = {}
+    if path.exists():
+        checked, meta = hosted._plain_file(path, "key file", private=True)
+        keys = hosted._read(checked, meta, "key file")
+    if ask is None:
+        from getpass import getpass as ask
+    key = ask(f"Paste the key for {name} and press Enter (nothing will show): ").strip()
+    if not hosted._KEY.fullmatch(key):
+        out("That does not look like a key, so nothing was saved.")
+        return False
+    private_write(path, json.dumps(keys | {name: key}))
+    out(f"Saved the key for {name}. It stays in your private key file on this machine.")
+    return True
+
+
+def profile_file(config, model=None):
+    """The provider profile to use, made from OPENROUTER the first time; the operator may edit it."""
+    path = config / "openrouter.json"
+    if not path.exists():
+        private_write(path, json.dumps(OPENROUTER, indent=1) + "\n")
+    if model is not None:
+        body = json.loads(path.read_text())
+        if body.get("model") != model:
+            private_write(path, json.dumps(body | {"model": model}, indent=1) + "\n")
+    return path
+
+
+def _run(*argv, seconds=15):
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=seconds)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def terminal(config):
+    """({options for the seat's terminal}, what is missing, in words)."""
+    docker = shutil.which("docker")
+    if docker is None or not DOCKER_SOCKET.exists():
+        return {}, "Docker's own engine is not running here"
+    ask = (docker, f"--host=unix://{DOCKER_SOCKET}")
+    image = _run(*ask, "image", "inspect", "--format", "{{.Id}}", IMAGE)
+    if not image:
+        return {}, f"the seat's image {IMAGE} is not built"
+    options = {"shell_image": image, "shell_seconds": 1_800}
+    if _run(*ask, "network", "inspect", "--format", "{{.Internal}}", NETWORK) != "true":
+        return options, "its internet is off: the gateway's network is not set up"
+    path = config / "gateway.json"
+    if not path.exists():
+        from .gateway import ANY
+        private_write(path, json.dumps({"network": NETWORK, "port": GATEWAY_PORT, "allow": [ANY]}) + "\n")
+    return options | {"shell_gateway": str(path)}, None
+
+
+async def _searches(origin):
+    from .search import SearchUnavailable, SearxngSearch
+    try:
+        await SearxngSearch(origin).lookup("xenteck")
+        return True
+    except (SearchUnavailable, OSError, ValueError, TimeoutError):
+        return False
+
+
+def prepare(config, home, *, model=None, search=SEARCH):
+    """Everything the chat window can use on this machine: (seat options, what it can do, what is missing)."""
+    options, missing = terminal(config)
+    can, gaps = ["files"], []
+    if "shell_image" in options:
+        can.insert(0, "terminal with internet" if "shell_gateway" in options else "terminal")
+    if missing:
+        gaps.append("Terminal: " + missing)
+    if asyncio.run(_searches(search)):
+        options["seat_search"] = search
+        can.append("web search")
+    else:
+        gaps.append(f"Web search: no search service answers at {search}")
+    options["web_fetch"] = True
+    can.append("reads pages")
+    chrome = next((found for found in map(shutil.which, BROWSERS) if found), None)
+    if chrome and os.geteuid() != 0:
+        options["seat_browser"] = chrome
+        can.append("browser")
+    else:
+        gaps.append("Browser: Chrome or Chromium is not installed here")
+    return options | {
+        "hosted": True, "hosted_profile": str(profile_file(config, model)),
+        "hosted_keys": str(Path(hosted.DEFAULT_KEYS).expanduser()), "seat_budget": "open", "wall_seconds": 14_400,
+        "model_seconds": MODEL_SECONDS, "tryout": True, "checkpoint_dir": str(folder(home / "checkpoints")),
+    }, can, gaps
+
+
+def _free_port(port):
+    with socket.socket() as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def _open(url):
+    for command in (("wslview", url), ("powershell.exe", "-NoProfile", "-Command", "Start-Process", f"'{url}'"),
+                    ("xdg-open", url)):
+        if shutil.which(command[0]):
+            subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+    return False
+
+
+def main(argv=None):
+    os.umask(0o077)
+    cli = argparse.ArgumentParser(prog="xenteck tryout", description="Open the chat window on this machine")
+    cli.add_argument("action", nargs="?", choices=("start", "check"), default="start")
+    cli.add_argument("--port", type=int, default=PORT)
+    cli.add_argument("--model", help="The model new conversations start with, by the provider's name for it")
+    cli.add_argument("--search", default=SEARCH, metavar="ORIGIN", help="Your own search service (SearXNG) on this machine")
+    cli.add_argument("--no-open", action="store_true", help="Print the address instead of opening it")
+    args = cli.parse_args(argv)
+    config, home = folder(CONFIG), folder(HOME)
+    try:
+        seat, can, gaps = prepare(config, home, model=args.model, search=args.search)
+        profile = hosted.load_profile(seat["hosted_profile"])
+    except ValueError as exc:
+        print(f"It cannot start: {exc}", file=sys.stderr)
+        return 2
+    print("Ready: " + ", ".join(can) + ".")
+    for gap in gaps:
+        print("Missing. " + gap + ".")
+    try:
+        hosted.read_key(seat["hosted_keys"], profile.key_name)
+        keyed = True
+    except ValueError:
+        keyed = False
+    if args.action == "check":
+        print(f"Key for {profile.key_name}: " + ("saved." if keyed else "not saved yet."))
+        return 0 if keyed and not gaps else 1
+    if not keyed and not save_key(profile.key_name, path=seat["hosted_keys"]):
+        return 2
+    if not _free_port(args.port):
+        print(f"Something is already using port {args.port}. If the chat window is already running, use that one.",
+              file=sys.stderr)
+        return 2
+    import uvicorn
+    from .api import create_app
+    token = secrets.token_urlsafe(48)
+    work = folder(home / "work")
+    app = create_app(str(folder(home / "state") / "record.sqlite"), str(work), token, seat=seat,
+                     chat={"can": can, "note": "\n".join(gaps), "provider": profile.label})
+    url = f"http://127.0.0.1:{args.port}/window/#{token}"
+    print(f"\nChat window: {url}\nIts files: {work}\nLeave this open while you use it. Ctrl+C stops everything.\n", flush=True)
+    if not args.no_open:
+        import threading
+        threading.Timer(1.5, _open, (url,)).start()
+    uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False, log_level="warning")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

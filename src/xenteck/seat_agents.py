@@ -129,7 +129,7 @@ class SeatAgents:
         parent = ledger.get(parent_id)
         # A child starts no children of its own and is not reviewed on its own (the parent is).
         scopes = [scope for scope in json.loads(parent["scopes"])
-                  if scope not in {SCOPE, "seat:review", "seat:checkpoints"}
+                  if scope not in {SCOPE, "seat:review", "seat:checkpoints", "seat:chat"}
                   and not scope.startswith(("mcp:", "web:"))]
         child = ledger.create(prompt, profile=parent["profile"], max_turns=turns, scopes=scopes,
                               workspace=parent["workspace"])

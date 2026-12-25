@@ -21,6 +21,8 @@ TERMINAL = {"COMPLETE", "FAILED", "CANCELLED"}
 # Records another seat may add to a working task (seat_agents.py): who started it, the
 # messages sent to it and how far it has read them. Never a tool, state or approval record.
 NOTES = frozenset({"agent_parent", "agent_message", "agent_inbox_read"})
+# A conversation's records from its operator (conversation.py): a message sent, a name for the list.
+CHAT_NOTES = frozenset({"chat_inbox", "chat_title"})
 LIVE_REVIEW_SCOPE = "review:live"
 AUDIT_PAGE_SIZE = 64
 TERMINAL_AUDIT_ROWS = 40
@@ -29,14 +31,16 @@ HISTORY_INDEX = """CREATE INDEX IF NOT EXISTS task_workspace_history
                    ON task(workspace, created DESC, id DESC)"""
 TRANSITIONS = {
     "NEW": {"PLANNING", "CANCELLED"},
-    "PLANNING": {"RUNNING", "FAILED", "CANCELLED"},
-    "RUNNING": {"WAITING_APPROVAL", "WAITING_CHILD", "RETRY_WAIT", "CAP_REACHED", "VERIFYING", "FAILED",
-                "CANCELLED"},
-    "WAITING_APPROVAL": {"RUNNING", "FAILED", "CANCELLED"},
+    "PLANNING": {"RUNNING", "WAITING_USER", "FAILED", "CANCELLED"},
+    "RUNNING": {"WAITING_APPROVAL", "WAITING_CHILD", "RETRY_WAIT", "CAP_REACHED", "WAITING_USER", "VERIFYING",
+                "FAILED", "CANCELLED"},
+    "WAITING_APPROVAL": {"RUNNING", "WAITING_USER", "FAILED", "CANCELLED"},
     "WAITING_CHILD": {"RUNNING", "FAILED", "CANCELLED"},
     "RETRY_WAIT": {"RUNNING", "FAILED", "CANCELLED"},
     # A hosted task stopped at a token cap (hosted.py, H6); it goes on only when the cap allows.
-    "CAP_REACHED": {"RUNNING", "FAILED", "CANCELLED"},
+    "CAP_REACHED": {"RUNNING", "WAITING_USER", "FAILED", "CANCELLED"},
+    # A conversation whose turn ended (conversation.py): it goes on with the operator's next message.
+    "WAITING_USER": {"RUNNING", "FAILED", "CANCELLED"},
     "VERIFYING": {"COMPLETE", "FAILED", "CANCELLED"},
 }
 
@@ -296,7 +300,7 @@ class Ledger:
         """Append a seat-to-seat record to a task that is still working, without touching its
         state or revision, so the task's own worker is never disturbed by it. Only the kinds in
         NOTES are accepted; the model view (context_window) ignores them. Returns the seq."""
-        if kind not in NOTES:
+        if kind not in NOTES | CHAT_NOTES:
             raise ValueError("not a note kind")
         with self.transaction() as db:
             row = db.execute("SELECT state FROM task WHERE id=?", (task_id,)).fetchone()
@@ -374,7 +378,7 @@ class Ledger:
         never change seat. Callers hold the task's worker lock.
         """
         row = self.get(task_id)
-        if type(profile) is not str or not 0 < len(profile) <= 64:
+        if type(profile) is not str or not 0 < len(profile) <= 160:
             raise ValueError("invalid model profile")
         if row["state"] in TERMINAL:
             raise Conflict("finished tasks cannot change seat")

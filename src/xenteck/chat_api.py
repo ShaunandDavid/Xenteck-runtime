@@ -1,0 +1,442 @@
+"""The chat window's own routes (run plan v11 item 39): conversations on the operator's loopback server.
+
+The page in chat_page/ is plain HTML, CSS and JavaScript served by the runtime itself, so there is
+nothing to build. Every data route needs the operator's token, like the rest of api.py. A conversation
+is a task (conversation.py); its turns run in this process, several at a time, and the page reads the
+task's own record, so what the operator sees is what is recorded.
+"""
+import asyncio
+from contextlib import closing, nullcontext
+import json
+import os
+from pathlib import Path
+import re
+import stat
+from time import monotonic
+
+from fastapi import HTTPException, Request
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from . import conversation, hosted, model_usage
+from .governance import GovernanceHeld
+from .ledger import MAX_TURNS, TERMINAL, Conflict
+
+PAGE = Path(__file__).with_name("chat_page")
+ASSETS = {"": ("index.html", "text/html; charset=utf-8"), "chat.js": ("chat.js", "text/javascript; charset=utf-8"),
+          "chat.css": ("chat.css", "text/css; charset=utf-8")}
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob: data:; "
+       "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+MAX_REQUEST = 160_000
+MAX_WORKING = 4          # conversations working at the same time
+MAX_CHATS = 200
+PAGE_EVENTS = 400
+PREVIEW = 12_000         # characters of one step's output the page is given
+MODELS_SECONDS = 3_600
+MAX_FILES = 400
+MAX_SHOWN_FILE = 25 * 1024 * 1024
+_SKIP = {"node_modules", "__pycache__", ".venv", "venv", ".git", ".cache"}
+_IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Say(_Model):
+    text: str = Field(min_length=1, max_length=conversation.MAX_MESSAGE)
+    model: str | None = Field(default=None, max_length=128)
+
+
+class Decide(_Model):
+    operation: str = Field(pattern=r"^[a-f0-9]{64}$")
+    decision: str = Field(pattern=r"^(allow|deny)$")
+
+
+class Rename(_Model):
+    title: str = Field(min_length=1, max_length=conversation.MAX_TITLE)
+
+
+async def _body(request, schema):
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw) > MAX_REQUEST:
+            raise HTTPException(413, "that message is too long")
+    try:
+        return schema.model_validate_json(raw)
+    except ValidationError:
+        raise HTTPException(422, "that request could not be read") from None
+
+
+def _clip(text):
+    return text if len(text) <= PREVIEW else text[:PREVIEW] + "\n[cut here; the record holds the rest]"
+
+
+def _shown(content):
+    """A tool result's stored JSON as the page shows it: a shell's own output, or the value itself."""
+    try:
+        value = json.loads(content)
+    except ValueError:
+        return {"text": _clip(content)}
+    if isinstance(value, dict) and isinstance(value.get("output"), str):
+        shown = {"text": _clip(value["output"])}
+        if type(value.get("exit_code")) is int:
+            shown["exit"] = value["exit_code"]
+        if value.get("timed_out"):
+            shown["timed_out"] = True
+        return shown
+    if isinstance(value, str):
+        return {"text": _clip(value)}
+    return {"text": _clip(json.dumps(value, indent=1, ensure_ascii=False))}
+
+
+def items(events):
+    """The record of a conversation as the page's items, in order; each names the event it came from."""
+    out, open_calls = [], []
+    for event in events:
+        kind, payload, seq = event["kind"], event["payload"], event["seq"]
+        base = {"seq": seq, "at": event["created"]}
+        if kind == conversation.INBOX:
+            out.append(base | {"type": "you", "text": payload["text"]})
+        elif kind == "assistant" and payload.get("content", "").strip():
+            out.append(base | {"type": "model", "text": payload["content"]})
+        elif kind == "tool_pending":
+            open_calls.append(payload["operation"])
+            out.append(base | {"type": "step", "operation": payload["operation"], "tool": payload["name"],
+                               "arguments": payload["arguments"]})
+        elif kind == "tool_started":
+            out.append(base | {"type": "started", "operation": payload["operation"]})
+        elif kind == "tool_result":
+            operation = payload.get("operation")
+            if operation in open_calls:
+                open_calls.remove(operation)
+            item = base | {"type": "result", "operation": operation, "status": payload["status"]}
+            if "content" in payload:
+                item |= _shown(payload["content"])
+            for key in ("code", "reason"):
+                if key in payload:
+                    item[key] = payload[key]
+            out.append(item)
+        elif kind == "tool_denied":
+            operation = open_calls.pop(0) if open_calls else None
+            out.append(base | {"type": "refused", "operation": operation, "reason": payload.get("reason", "")})
+        elif kind == conversation.TURN_ENDED:
+            out.append(base | {"type": "ended", "reason": payload["reason"]})
+        elif kind == "seat_changed":
+            out.append(base | {"type": "switched", "model": payload["to"].partition(":")[2] or payload["to"]})
+        elif kind == hosted.CAP_EVENT:
+            out.append(base | {"type": "capped", "cap": payload.get("cap"), "used": payload.get("used"),
+                               "limit": payload.get("limit")})
+        elif kind == "network" and payload.get("phase") == "request":
+            out.append(base | {"type": "site", "host": payload.get("host"), "allowed": payload["decision"] == "allowed"})
+    return out
+
+
+class Chats:
+    """The conversations of one workspace and the turns running in this process."""
+
+    def __init__(self, engine, ledger, workspace, scopes, governance=None):
+        self.engine, self.ledger, self.workspace, self.governance = engine, ledger, workspace, governance
+        self.scopes = tuple(sorted({"files:read", *scopes, conversation.SCOPE}))
+        self.running, self.problems = {}, {}
+        self._models = (None, 0.0)
+        self._default = next((name for name in ("hosted", "local") if name in engine.providers.profiles), "fixture")
+
+    def provider(self):
+        return self.engine.providers.resolve(self._default)
+
+    def default_model(self):
+        return getattr(self.provider(), "model", self._default)
+
+    def profile_for(self, model):
+        """The profile that seats a model by name; ValueError when this runtime cannot."""
+        if not model or model == self.default_model():
+            return self._default
+        profile = f"{self._default}:{model}"
+        self.engine.providers.resolve(profile)
+        return profile
+
+    def model_of(self, row):
+        return row["profile"].partition(":")[2] or self.default_model()
+
+    def row(self, key):
+        try:
+            row = self.ledger.get(key)
+        except KeyError:
+            raise HTTPException(404, "that conversation is not here") from None
+        if row["workspace"] != self.engine.workspace or not conversation.is_chat(json.loads(row["scopes"])):
+            raise HTTPException(404, "that conversation is not here")
+        return row
+
+    # Running turns
+
+    def working(self, key):
+        task = self.running.get(key)
+        return task is not None and not task.done()
+
+    def kick(self, key):
+        """Let the conversation work: start its turn here unless one is already running."""
+        if self.working(key):
+            return
+        if sum(not task.done() for task in self.running.values()) >= MAX_WORKING:
+            raise HTTPException(409, f"{MAX_WORKING} conversations are already working; stop one or wait for it")
+        self.problems.pop(key, None)
+        self.running[key] = asyncio.create_task(self._run(key))
+
+    async def _run(self, key):
+        try:
+            while True:
+                row = await self.engine.run(key)
+                if row["state"] != conversation.WAITING or not conversation.undelivered(self.ledger.events(key)):
+                    return  # else a message landed just as the turn ended: go on with it
+        except GovernanceHeld:
+            self.problems[key] = "the stop cord is on: nothing runs until it is cleared"
+        except Conflict:
+            self.problems[key] = "this conversation is busy somewhere else; try again in a moment"
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self.problems[key] = f"something in the runtime failed ({type(exc).__name__})"
+
+    async def close(self):
+        """The server is stopping: end every running turn and every job a conversation left running."""
+        tasks = [task for task in self.running.values() if not task.done()]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        for key in list(self.running):
+            await asyncio.gather(*(release(key) for release in self.engine.releases), return_exceptions=True)
+
+    # What the page asks for
+
+    def listing(self):
+        with closing(self.ledger.connect()) as db:
+            rows = [dict(row) for row in db.execute(
+                """SELECT id,state,profile,prompt,created,turns FROM task
+                   WHERE workspace=? AND scopes LIKE ? AND state<>'CANCELLED' ORDER BY created DESC LIMIT ?""",
+                (self.engine.workspace, f'%"{conversation.SCOPE}"%', MAX_CHATS))]
+            keys = [row["id"] for row in rows]
+            if not keys:
+                return []
+            marks = ",".join("?" * len(keys))
+            touched = {row["task_id"]: row["at"] for row in db.execute(
+                f"SELECT task_id, MAX(created) AS at FROM event WHERE task_id IN ({marks}) GROUP BY task_id", keys)}
+            titles = {row["task_id"]: json.loads(row["payload"])["title"] for row in db.execute(
+                f"SELECT task_id, payload FROM event WHERE kind=? AND task_id IN ({marks}) ORDER BY seq",
+                (conversation.TITLE, *keys))}
+            usage = model_usage.totals_by_task(db, keys)
+        found = [{"id": row["id"], "title": titles.get(row["id"]) or conversation.title_of(row["prompt"]),
+                  "state": row["state"], "working": self.working(row["id"]), "model": self.model_of(row),
+                  "touched": touched.get(row["id"], row["created"]),
+                  "cost": (usage.get(row["id"]) or {}).get("cost")} for row in rows]
+        return sorted(found, key=lambda chat: chat["touched"], reverse=True)
+
+    def view(self, key, after):
+        row = self.row(key)
+        events = self.ledger.events(key)
+        shown = [item for item in items(events) if item["seq"] > after][:PAGE_EVENTS]
+        if after <= 0:
+            shown.insert(0, {"seq": 0, "at": row["created"], "type": "you", "text": row["prompt"]})
+        result = {"id": key, "state": row["state"], "working": self.working(key), "model": self.model_of(row),
+                  "items": shown, "last": shown[-1]["seq"] if shown else after,
+                  "usage": model_usage.totals(events), "problem": self.problems.get(key),
+                  "waiting": len(conversation.undelivered(events))}
+        if row["state"] == "WAITING_APPROVAL":
+            call = conversation.open_calls(events)
+            if call and self.ledger.decision(key, call[0]["operation"]) == "pending":
+                result["ask"] = {"operation": call[0]["operation"], "tool": call[0]["name"],
+                                 "arguments": call[0]["arguments"]}
+        if row["state"] == hosted.CAPPED:
+            result["cap"] = hosted.task_cap(events)
+        return result
+
+    async def models(self):
+        known, at = self._models
+        if known is None or monotonic() - at > MODELS_SECONDS:
+            provider = self.provider()
+            ask = getattr(provider, "models", None)
+            only = [{"id": self.default_model(), "name": self.default_model()}]
+            if ask is None:
+                known = only
+            else:
+                try:
+                    known = [m for m in await ask() if m["tools"] is not False] or only
+                except (ValueError, OSError, TimeoutError):
+                    return only  # not remembered: asked again next time
+            self._models = (known, monotonic())
+        return known
+
+    def files(self):
+        """The newest files in the workspace, private folders and the usual machine-made ones left out."""
+        found, root = [], self.workspace.root
+        for folder, names, leaves in os.walk(root, followlinks=False):
+            names[:] = [name for name in names if name not in _SKIP and not name.startswith(".")]
+            for leaf in leaves:
+                path = Path(folder) / leaf
+                try:
+                    meta = path.lstat()
+                except OSError:
+                    continue
+                if stat.S_ISREG(meta.st_mode) and not leaf.startswith("."):
+                    found.append((meta.st_mtime, meta.st_size, path.relative_to(root).as_posix()))
+            if len(found) > 20_000:
+                break
+        found.sort(reverse=True)
+        return [{"path": path, "size": size, "changed": at} for at, size, path in found[:MAX_FILES]]
+
+    def file(self, path):
+        """One workspace file's bytes, opened without following any link."""
+        try:
+            with self.workspace.entry(path) as (folder, name):
+                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+                with os.fdopen(fd, "rb") as file:
+                    meta = os.fstat(file.fileno())
+                    if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+                        raise ValueError("not a plain file")
+                    if meta.st_size > MAX_SHOWN_FILE:
+                        raise HTTPException(413, "that file is too big to open here; it is in the workspace folder")
+                    return name, file.read(MAX_SHOWN_FILE + 1)
+        except (OSError, ValueError):
+            raise HTTPException(404, "that file is not in the workspace") from None
+
+
+def attach(app, chats, facts):
+    """Add the page and its routes to the operator's server. facts: what the page's header says."""
+    admission = (lambda: chats.governance.admission()) if chats.governance is not None else nullcontext
+
+    @app.get("/chat/setup")
+    def setup():
+        return facts | {"model": chats.default_model(), "held": bool(
+            chats.governance is not None and chats.governance.open_generation().get("held"))}
+
+    @app.get("/chat/models")
+    async def models():
+        return await chats.models()
+
+    @app.get("/chats")
+    def listing():
+        return chats.listing()
+
+    def seat(model):
+        try:
+            return chats.profile_for(model)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @app.post("/chats", status_code=201)
+    async def start(request: Request):
+        said = await _body(request, Say)
+        profile = seat(said.model)
+        try:
+            with admission():
+                key = chats.ledger.create(conversation.checked(said.text), profile=profile, max_turns=MAX_TURNS,
+                                          scopes=chats.scopes, workspace=chats.engine.workspace)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        chats.kick(key)
+        return chats.view(key, -1)
+
+    @app.get("/chats/{key}")
+    def view(key: str, after: int = -1):
+        return chats.view(key, after)
+
+    @app.post("/chats/{key}/messages")
+    async def say(key: str, request: Request):
+        row = chats.row(key)
+        said = await _body(request, Say)
+        if row["state"] in TERMINAL:
+            raise HTTPException(409, "that conversation is closed")
+        if said.model is not None and said.model != chats.model_of(row):
+            profile = seat(said.model)
+            if chats.working(key):
+                raise HTTPException(409, "it is still working: stop it or let it finish before you switch models")
+            try:
+                chats.engine.reseat(key, profile)
+            except (Conflict, ValueError):
+                raise HTTPException(409, "the model could not be switched just now; try again") from None
+        with admission():
+            chats.ledger.note(key, conversation.INBOX, {"text": conversation.checked(said.text)})
+        chats.kick(key)
+        return {"sent": True}
+
+    @app.post("/chats/{key}/stop")
+    async def stop(key: str):
+        row = chats.row(key)
+        if chats.working(key):
+            chats.engine.stop_turn(key)
+        elif row["state"] not in TERMINAL | {conversation.WAITING}:
+            chats.engine.stop_turn(key)
+            chats.kick(key)  # nothing is running: one pass of the engine closes the turn
+        return {"stopping": True}
+
+    @app.post("/chats/stop-all")
+    async def stop_all():
+        keys = [key for key in chats.running if chats.working(key)]
+        for key in keys:
+            chats.engine.stop_turn(key)
+        return {"stopping": len(keys)}
+
+    @app.post("/chats/{key}/approval")
+    async def decide(key: str, request: Request):
+        chats.row(key)
+        said = await _body(request, Decide)
+        try:
+            with admission():
+                chats.ledger.approve(key, said.operation, said.decision, "chat-window-operator")
+        except Conflict:
+            raise HTTPException(409, "that ask is no longer open") from None
+        chats.kick(key)
+        return {"decided": said.decision}
+
+    @app.post("/chats/{key}/more")
+    async def more(key: str):
+        row = chats.row(key)
+        events = chats.ledger.events(key)
+        if row["state"] != hosted.CAPPED:
+            raise HTTPException(409, "this conversation is not at its limit")
+        used, _ = hosted.task_usage(events)
+        try:
+            hosted.raise_cap(chats.ledger, key, max(hosted.task_cap(events) or 0, used) * 2, "chat-window-operator")
+        except (ValueError, Conflict):
+            raise HTTPException(409, "the limit could not be raised") from None
+        chats.kick(key)
+        return {"raised": True}
+
+    @app.post("/chats/{key}/title")
+    async def rename(key: str, request: Request):
+        chats.row(key)
+        said = await _body(request, Rename)
+        try:
+            chats.ledger.note(key, conversation.TITLE, {"title": " ".join(said.title.split())})
+        except Conflict:
+            raise HTTPException(409, "that conversation is closed") from None
+        return {"title": said.title}
+
+    @app.post("/chats/{key}/close")
+    async def close(key: str):
+        chats.row(key)
+        try:
+            chats.ledger.cancel(key)
+        except Conflict:
+            raise HTTPException(409, "it changed just now; try again") from None
+        await asyncio.gather(*(release(key) for release in chats.engine.releases), return_exceptions=True)
+        return {"closed": True}
+
+    @app.get("/chat/files")
+    def files():
+        return chats.files()
+
+    @app.get("/chat/file")
+    def file(path: str):
+        name, data = chats.file(path)
+        kind = _IMAGES.get(Path(name).suffix.lower(), "application/octet-stream")
+        return Response(data, media_type=kind, headers={"content-disposition": "attachment"})
+
+
+def page(name):
+    """One of the page's three files, by its own name only; they hold no secret and no state."""
+    if name not in ASSETS:
+        raise HTTPException(404, "no such page")
+    file, kind = ASSETS[name]
+    return FileResponse(PAGE / file, media_type=kind)

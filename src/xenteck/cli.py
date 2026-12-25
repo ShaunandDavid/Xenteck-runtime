@@ -51,7 +51,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
                   seat_browser=None, shell_runtime=None, seat_room=None, hosted_profile=None, hosted_keys=None,
-                  hosted=False, hosted_network=None, shell_gateway=None):
+                  hosted=False, hosted_network=None, shell_gateway=None, tryout=False):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -316,7 +316,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         reserved = len(json.dumps([spec.schema() for spec in specs]).encode("utf-8")) + 4_096
         profile_limits = dict(profile_limits or {})
         profile_limits[seat] = fitted_limits(profile_limits.get(seat, ProfileLimits()), model_context, reserved)
-    engine = Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs),
+    engine = Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs, free=tryout_scopes(tryout)),
                     verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance,
                     wall_seconds=wall_seconds)
     if workspace is not None:
@@ -342,6 +342,14 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         engine.starts.append(checkpoints.start)
         engine.checkpoints = checkpoints
     return ledger, engine
+
+
+def tryout_scopes(tryout):
+    """The scopes an open seat uses without asking in tryout mode (tryout.py), none otherwise."""
+    if tryout is not True and tryout is not False:
+        raise ValueError("tryout mode is a yes or no")
+    from .tryout import FREE
+    return FREE if tryout else frozenset()
 
 
 def new_task_profile(engine, model):
@@ -579,6 +587,9 @@ def main(argv=None):
     if argv and argv[0] == "workspace-profile":
         from .workspace_profile import main as profile_main
         return profile_main(argv[1:])
+    if argv and argv[0] == "tryout":
+        from .tryout import main as tryout_main
+        return tryout_main(argv[1:])
     if argv and argv[0] == "hosted":
         from .hosted import main as hosted_main
         return hosted_main(argv[1:])

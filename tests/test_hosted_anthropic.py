@@ -252,7 +252,7 @@ class AnthropicSeat(unittest.TestCase):
             self.assertNotIn("system", [turn["role"] for turn in body["messages"]])
             self.assertTrue(body["tools"] and all(set(tool) <= {"name", "description", "input_schema"}
                                                   for tool in body["tools"]))
-            self.assertIn(WRITE, [tool["name"] for tool in body["tools"]])
+            self.assertIn("file_write", [tool["name"] for tool in body["tools"]])  # the plain name (plan v11 item 36)
         # The second request carries the calls and their results as Messages API blocks, results answering the
         # calls by id, in order, right after them.
         turns = standin.requests[1][2]["messages"]

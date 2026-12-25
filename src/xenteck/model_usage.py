@@ -25,7 +25,8 @@ def record(purpose, turn, seconds, usage, outcome):
     return (KIND, {"purpose": purpose, "turn": turn, "seconds": round(max(0.0, seconds), 3),
                    "prompt_tokens": usage.prompt_tokens if usage is not None else None,
                    "output_tokens": usage.output_tokens if usage is not None else None,
-                   "outcome": outcome})
+                   "outcome": outcome}
+            | ({"cost": usage.cost} if usage is not None and usage.cost is not None else {}))
 
 
 def _seconds(value):
@@ -50,11 +51,13 @@ def totals(events):
         known = [_count(call.get(field)) for call in calls if _count(call.get(field)) is not None]
         return sum(known) if known else None
 
+    costs = [call["cost"] for call in calls if type(call.get("cost")) in {int, float}]
     return {"model_calls": len(calls),
             "seconds": round(sum(_seconds(call.get("seconds")) for call in calls), 3),
             "prompt_tokens": total("prompt_tokens"), "output_tokens": total("output_tokens"),
             "tokens_complete": all(_count(call.get("prompt_tokens")) is not None
-                                   and _count(call.get("output_tokens")) is not None for call in calls)}
+                                   and _count(call.get("output_tokens")) is not None for call in calls)} | (
+               {"cost": round(sum(costs), 6)} if costs else {})
 
 
 def totals_by_task(db, task_ids):

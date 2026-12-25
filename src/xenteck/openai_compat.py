@@ -52,10 +52,11 @@ def parse(raw, names):
     counts = reply.get("usage")
     if type(counts) is not dict:
         counts = {}
-    yield ModelEvent("done", usage=reported_usage(counts.get("prompt_tokens"), counts.get("completion_tokens")))
+    yield ModelEvent("done", usage=reported_usage(counts.get("prompt_tokens"), counts.get("completion_tokens"),
+                                                  counts.get("cost")))
 
 
-def wire_messages(messages):
+def wire_messages(messages, wire_name=_wire_name):
     """Runtime history in chat-completions form; each tool result answers the oldest open call."""
     history, waiting = [], []
     for index, message in enumerate(messages):
@@ -69,7 +70,7 @@ def wire_messages(messages):
         if calls:
             ids = [f"call_{index}_{number}" for number in range(len(calls))]
             wire["tool_calls"] = [{"id": ident, "type": "function", "function": {
-                "name": _wire_name(call["name"]), "arguments": json.dumps(call["arguments"], ensure_ascii=False)}}
+                "name": wire_name(call["name"]), "arguments": json.dumps(call["arguments"], ensure_ascii=False)}}
                 for ident, call in zip(ids, calls)]
             waiting.extend(ids)
         history.append(wire)
@@ -84,13 +85,13 @@ class OpenAICompatProvider(OllamaProvider):
         super().__init__(model, port=port, **options)
 
     async def generate(self, messages, tools, settings):
-        names = {_wire_name(tool["name"]): tool["name"] for tool in tools}
+        names = self.names_of(tools)
         predict = wire_options(settings)["num_predict"]
         cap = self.context_tokens
         if cap is not None:
             predict = min(predict, cap // 4)
-        body = {"model": self.model, "messages": wire_messages(messages), "stream": False, "max_tokens": predict,
-                "tools": [{"type": "function", "function": tool | {"name": _wire_name(tool["name"])}}
+        body = {"model": self.model, "messages": wire_messages(messages, self.wire_name), "stream": False, "max_tokens": predict,
+                "tools": [{"type": "function", "function": tool | {"name": self.wire_name(tool["name"])}}
                           for tool in tools]}
         if not tools:
             del body["tools"]

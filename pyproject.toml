@@ -27,4 +27,4 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-xenteck = ["coding_cases.json"]
+xenteck = ["coding_cases.json", "chat_page/*"]

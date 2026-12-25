@@ -47,7 +47,8 @@ and "anthropic", Anthropic's Messages API (anthropic_messages.py) with the key i
 HostedProvider: one transport, so every rule above holds for each in the same code.
 """
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from hashlib import sha256
 import http.client
 import json
 import math
@@ -90,7 +91,49 @@ class HostedRefused(ProviderRefused):
 
 
 class HostedFailed(ProviderRefused):
-    """A hosted call that failed; the message is runtime-written and never holds provider text."""
+    """A hosted call that failed; the message is runtime-written and never holds provider text. `detail`
+    is the provider's own short sentence with anything that could be a key taken out: a conversation
+    shows it to the operator, and it never reaches the model."""
+    detail = None
+
+
+class HostedBusy(HostedFailed):
+    """The provider turned the request away before doing any work (HTTP 429, 503, 529): nothing was
+    billed, so it may be sent again after `wait` seconds (None: the runtime's own pause)."""
+    wait = None
+
+
+BUSY = {429, 503, 529}
+BUSY_PAUSES = (2, 5, 10, 20)  # between tries inside one call, when the provider names no time
+MAX_PAUSE = 60
+MAX_CATALOG = 16 * 1024 * 1024
+MAX_WIRE_NAME = 64  # the strictest provider limit on a tool name
+# A 429 that means "out of money", not "busy": waiting does not help.
+_SPENT = re.compile(r"quota|credit|spend|billing", re.I)
+_TOKENISH = re.compile(r"[A-Za-z0-9_+/=*.-]{16,}")
+
+
+def plain_name(name):
+    """A tool's name as a hosted model sees it: shell.run goes out as shell_run, at most 64 characters."""
+    _wire_name(name)  # the same rule on what a tool name may be
+    plain = name.replace(".", "_")
+    if len(plain) > MAX_WIRE_NAME:
+        plain = plain[:MAX_WIRE_NAME - 9] + "_" + sha256(name.encode()).hexdigest()[:8]
+    return plain
+
+
+def _detail(raw, secret):
+    """The provider's own error sentence, made safe to show the operator, or None."""
+    try:
+        body = json.loads(raw)
+        error = body.get("error", body) if type(body) is dict else None
+        text = error.get("message") if type(error) is dict else error
+    except (ValueError, RecursionError, AttributeError):
+        return None
+    if type(text) is not str or secret in text:
+        return None
+    text = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+    return _TOKENISH.sub(lambda m: m.group() if m.group().isalpha() and len(m.group()) < 24 else "[...]", text)[:300] or None
 
 
 @dataclass(frozen=True)
@@ -246,6 +289,7 @@ class HostedProvider(OllamaProvider):
     SERVER = "hosted provider"
     PROTOCOL = None
     NAME = None
+    wire_name = staticmethod(plain_name)
 
     def __init__(self, profile, key, *, network=Network(), **options):
         super().__init__(profile.model, port=443, **options)
@@ -258,6 +302,23 @@ class HostedProvider(OllamaProvider):
         self.PATH = profile.path
         self._secret = key
         self.seat_mark = profile.mark()
+        self.pauses = BUSY_PAUSES
+
+    def names_of(self, tools):
+        plain = {self.wire_name(tool["name"]): tool["name"] for tool in tools}
+        if len(plain) != len(tools):
+            raise HostedRefused("two tools would reach the model under one name; nothing was sent", sent=False)
+        # An older record's coded names still lead back to their tools.
+        return {_wire_name(tool["name"]): tool["name"] for tool in tools} | plain
+
+    def sibling(self, model):
+        """The same provider, key, caps and rules with another of its models in the seat."""
+        if type(model) is not str or not _MODEL.fullmatch(model):
+            raise ValueError("the hosted model must be the provider's model name (letters, digits and _ . / : -)")
+        other = type(self)(replace(self.profile, model=model), self._secret, network=self.network, timeout=self.timeout,
+                           context_tokens=self.context_tokens)
+        other.pauses = self.pauses
+        return other
 
     def __repr__(self):
         return f"{type(self).__name__}({self.profile.label!r}, {self.profile.model!r})"
@@ -281,10 +342,30 @@ class HostedProvider(OllamaProvider):
         return addresses[0]
 
     async def _local_chat(self, body):
+        """Send one request. A provider that is only busy is asked again, a few times, after the pause it
+        names; anything that may already have been billed is never sent twice."""
+        for pause in (*self.pauses, None):
+            try:
+                return await self._send(body)
+            except HostedBusy as exc:
+                if pause is None:
+                    exc.args = (f"{exc}, and stayed busy after {len(self.pauses) + 1} tries",)
+                    raise
+                await asyncio.sleep(min(pause if exc.wait is None else exc.wait, MAX_PAUSE))
+
+    async def models(self):
+        """The provider's own list of its models (GET .../models beside the endpoint, same host, same
+        rules): [{"id", "name", "context", "prompt", "completion", "tools"}], prices per token."""
+        if not self.PATH.endswith("/chat/completions"):
+            raise ValueError("this provider's model list is not read by the runtime")
+        raw = await self._send(None, path=self.PATH[:-len("chat/completions")] + "models")
+        return model_list(raw)
+
+    async def _send(self, body, path=None):
         # Same shape as the loopback adapter: one connect awaited here, the blocking exchange in a
         # thread, and a duplicate descriptor that shuts the socket if the call is cancelled (a hold,
         # a cancel or a timeout), so the provider sees the connection close.
-        encoded = json.dumps(body).encode("utf-8")
+        encoded = None if body is None else json.dumps(body).encode("utf-8")
         async with asyncio.timeout(self.timeout):
             address = await self._address()
             target = (address, 443) if self.network.dial is None else self.network.dial(address, 443)
@@ -297,7 +378,7 @@ class HostedProvider(OllamaProvider):
                     raise HostedFailed(f"could not connect to the provider's host {self.profile.host}", sent=False) from None
                 connected.settimeout(self.timeout)
                 with connected.dup() as interrupter:
-                    reader = asyncio.create_task(asyncio.to_thread(self._exchange, encoded, connected))
+                    reader = asyncio.create_task(asyncio.to_thread(self._exchange, encoded, connected, path))
                     try:
                         return await asyncio.shield(reader)
                     finally:
@@ -314,7 +395,7 @@ class HostedProvider(OllamaProvider):
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         return context  # verifies the certificate chain and the host name
 
-    def _exchange(self, encoded, connected):
+    def _exchange(self, encoded, connected, path=None):
         host = self.profile.host
         try:
             tls = self._context().wrap_socket(connected, server_hostname=host)
@@ -334,8 +415,8 @@ class HostedProvider(OllamaProvider):
             if check is not None:
                 check()  # H7: a hold that committed since the engine's last look stops the call here
             try:
-                conn.request("POST", self.PATH, body=encoded, headers={
-                    **self._headers(), "Content-Type": "application/json", "Accept": "application/json",
+                conn.request("GET" if encoded is None else "POST", path or self.PATH, body=encoded, headers={
+                    **self._headers(), **({"Content-Type": "application/json"} if encoded is not None else {}), "Accept": "application/json",
                     "Connection": "close", "Accept-Encoding": "identity", "User-Agent": "xenteck-runtime"})
                 with conn.getresponse() as response:
                     if response.status in _REDIRECTS:
@@ -344,8 +425,8 @@ class HostedProvider(OllamaProvider):
                     if response.status in {401, 403}:
                         raise HostedFailed(f"the provider at {host} refused the key (HTTP {response.status})")
                     if response.status != 200:
-                        raise HostedFailed(f"the provider at {host} answered HTTP {response.status}")
-                    raw = _body(response)
+                        raise self._failure(response)
+                    raw = _body(response, MAX_RESPONSE if encoded is not None else MAX_CATALOG)
             except ProviderRefused:
                 raise
             except ValueError:
@@ -357,6 +438,57 @@ class HostedProvider(OllamaProvider):
             return raw
         finally:
             conn.close()
+
+
+    def _failure(self, response):
+        """The refusal for an HTTP status other than 200, with the provider's sentence as its detail."""
+        host, status = self.profile.host, response.status
+        try:
+            detail = _detail(response.read(65_536), self._secret)
+        except (OSError, http.client.HTTPException, ValueError):
+            detail = None
+        busy = status in BUSY and not (detail and _SPENT.search(detail))
+        words = {402: "has no credit left for this key", 404: "does not have that model or address",
+                 429: "is busy" if busy else "says this key's limit or credit is used up",
+                 503: "is busy", 529: "is busy"}.get(status)
+        exc = (HostedBusy if busy else HostedFailed)(
+            f"the provider at {host} {words} (HTTP {status})" if words else
+            f"the provider at {host} answered HTTP {status}")
+        exc.detail = detail
+        if busy:
+            wait = response.headers.get("Retry-After", "")
+            exc.wait = int(wait) if re.fullmatch(r"[0-9]{1,5}", wait) else None
+        return exc
+
+
+def model_list(raw):
+    """The models a provider lists, bounded and checked field by field; what is odd is left out."""
+    try:
+        rows = json.loads(raw)["data"]
+    except (ValueError, RecursionError, KeyError, TypeError):
+        raise ValueError("the provider's model list could not be read") from None
+
+    def price(value):
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        return number if math.isfinite(number) and number >= 0 else None
+
+    found = []
+    for row in rows if type(rows) is list else []:
+        if type(row) is not dict or type(row.get("id")) is not str or not _MODEL.fullmatch(row["id"]):
+            continue
+        prices = row["pricing"] if type(row.get("pricing")) is dict else {}
+        name = row["name"] if type(row.get("name")) is str and row["name"].isprintable() else row["id"]
+        supported = row.get("supported_parameters")
+        found.append({"id": row["id"], "name": name[:120],
+                      "context": row["context_length"] if type(row.get("context_length")) is int else None,
+                      "prompt": price(prices.get("prompt")), "completion": price(prices.get("completion")),
+                      "tools": "tools" in supported if type(supported) is list else None})
+        if len(found) == 5_000:
+            break
+    return found
 
 
 class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
@@ -377,12 +509,12 @@ class HostedAnthropicProvider(HostedProvider):
         return {"x-api-key": self._secret, "anthropic-version": anthropic_messages.VERSION}
 
     async def generate(self, messages, tools, settings):
-        names = {_wire_name(tool["name"]): tool["name"] for tool in tools}
+        names = self.names_of(tools)
         predict = wire_options(settings)["num_predict"]
         cap = self.context_tokens
         if cap is not None:
             predict = min(predict, cap // 4)
-        body = anthropic_messages.request(self.model, messages, tools, predict)
+        body = anthropic_messages.request(self.model, messages, tools, predict, self.wire_name)
         if cap is not None:
             need = math.ceil(len(json.dumps(body).encode("utf-8")) / BYTES_PER_TOKEN) + predict
             if need > cap:
@@ -395,7 +527,7 @@ class HostedAnthropicProvider(HostedProvider):
             yield event
 
 
-def _body(response):
+def _body(response, limit=MAX_RESPONSE):
     transfer = response.headers.get_all("Transfer-Encoding") or []
     lengths = response.headers.get_all("Content-Length") or []
     encodings = response.headers.get_all("Content-Encoding") or []
@@ -404,11 +536,11 @@ def _body(response):
         raise ValueError("unsupported framing")
     declared = None
     if lengths:
-        if not re.fullmatch(r"[0-9]{1,7}", lengths[0]) or int(lengths[0]) > MAX_RESPONSE:
+        if not re.fullmatch(r"[0-9]{1,8}", lengths[0]) or int(lengths[0]) > limit:
             raise ValueError("invalid content length")
         declared = int(lengths[0])
-    raw = response.read(MAX_RESPONSE + 1)
-    if len(raw) > MAX_RESPONSE or (declared is not None and len(raw) != declared):
+    raw = response.read(limit + 1)
+    if len(raw) > limit or (declared is not None and len(raw) != declared):
         raise ValueError("incomplete or oversized reply")
     return raw
 
@@ -529,7 +661,7 @@ def raise_cap(ledger, task_id, tokens, by):
     row = ledger.get(task_id)
     events = ledger.events(task_id)
     current = task_cap(events)
-    if row["profile"] != PROFILE or current is None:
+    if row["profile"].partition(":")[0] != PROFILE or current is None:
         raise ValueError("raise-cap is for a hosted task that has run on its hosted seat")
     used, _ = task_usage(events)
     if tokens <= max(current, used):
@@ -607,7 +739,19 @@ def main(argv=None, *, network=None):
     one.add_argument("--hosted-keys", metavar="FILE", default=DEFAULT_KEYS,
                      help=f"Your private key file (default {DEFAULT_KEYS})")
     one.add_argument("--seconds", type=int, default=60, help="Time allowed for the call (default 60)")
+    keep = sub.add_parser("key", help="Save one key in your private key file: it is asked for with nothing shown, "
+                                      "and never printed (run it yourself, in your own terminal)")
+    keep.add_argument("name", help="The key_name your profile uses, such as openrouter")
+    keep.add_argument("--hosted-keys", metavar="FILE", default=DEFAULT_KEYS,
+                      help=f"Your private key file (default {DEFAULT_KEYS})")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if args.command == "key":
+        from .tryout import save_key
+        try:
+            return 0 if save_key(args.name, path=args.hosted_keys) else 2
+        except ValueError as exc:
+            print(f"Nothing was saved: {exc}", file=sys.stderr)
+            return 2
     if not 1 <= args.seconds <= 600:
         parser.error("--seconds must be 1 to 600")
     return check(args.profile, args.hosted_keys, network=network, seconds=args.seconds)
