@@ -212,6 +212,11 @@ jobs:
           grep -Eq '^Ran 4 tests' "$scratch/hosted-check.log"
           grep -Fqx 'OK' "$scratch/hosted-check.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hosted_trouble.py -v 2>&1 | tee "$scratch/hosted-trouble.log"
+          grep -Fqx 'Provider trouble: a task turned away twice went on and finished; one that stayed busy, one that lost its connection and one refused outright each stopped resumable with the code recorded, went on after resume, and no request that may have been billed was sent twice.' "$scratch/hosted-trouble.log"
+          grep -Eq '^Ran 12 tests' "$scratch/hosted-trouble.log"
+          grep -Fqx 'OK' "$scratch/hosted-trouble.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_chat_window.py -v 2>&1 | tee "$scratch/chat-window.log"
           grep -Eq '^Ran 21 tests' "$scratch/chat-window.log"
           grep -Fqx 'OK' "$scratch/chat-window.log"
@@ -1602,6 +1607,7 @@ jobs:
           (cd web && npx playwright test tests/hosted-seat.spec.js --reporter=list --output "$scratch/results") 2>&1 \
             | tee "$scratch/console.log"
           grep -Fqx 'Hosted seat in the console: provider label, model, caps, usage and the cap reached were shown' "$scratch/console.log"
+          grep -Fqx 'Provider trouble in the console: the reason, the code, the cost and the way on were shown' "$scratch/console.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hosted_caps.py -v 2>&1 | tee "$scratch/caps.log"
           grep -Fqx 'Hosted caps: a task stopped at its token cap in a named state and went on only after the operator raised it; the daily cap stopped a second task; a hosted task with no cap was refused; the record and API showed provider label, model and usage.' "$scratch/caps.log"
