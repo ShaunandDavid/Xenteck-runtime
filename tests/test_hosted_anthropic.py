@@ -104,7 +104,7 @@ class AnthropicWire(unittest.TestCase):
                    {"role": "user", "content": "use the tools"}]
         tools = [{"name": "file.write", "description": "Write a file.", "parameters": {
             "type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}]
-        body = anthropic_messages.request(MODEL, history, tools, 2000)
+        body = anthropic_messages.request(MODEL, history, tools, 2000, hosted.plain_name)
         self.assertEqual(set(body), {"model", "max_tokens", "system", "messages", "tools"})
         self.assertEqual((body["model"], body["max_tokens"], body["system"]), (MODEL, 2000, "the brief"))
         self.assertEqual(body["tools"], [{"name": WRITE, "description": "Write a file.",
