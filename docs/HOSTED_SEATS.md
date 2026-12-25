@@ -112,12 +112,54 @@ xenteck --workspace DIR --hosted-profile PROFILE.json --hosted resume TASK_ID
 For the day's cap, raise `tokens_per_day` in the profile, or wait for the next UTC day, then resume.
 `raise-cap` sends nothing; like `approve`, it goes through the hold's admission check, and it takes the task's worker lock.
 
+## When the provider is in trouble
+
+A provider that turns a request away before working on it (HTTP 429, 503, 529) is asked again up to
+four times inside the same call, after the pause it names or the runtime's own. A 429 that means "out
+of credit" is a refusal, not a busy provider, and is not asked again.
+
+When that does not help, or the call broke in any other way, a task outside a conversation stops in
+the state `PROVIDER_STOPPED`. It is not failed and nothing is lost: its files and history stay, and
+
+```
+xenteck --workspace DIR --hosted-profile PROFILE.json --hosted resume TASK_ID
+```
+
+asks the model again. (In a conversation the turn ends with the reason and your next message goes on.)
+
+| `kind` | What happened | `may_be_billed` |
+| --- | --- | --- |
+| `busy` | it stayed busy after five tries | false |
+| `refused` | it refused the request: the key (401, 403), no credit (402), no such model (404), a request it does not accept (400); fix the key file or the profile, or `reseat`, then resume | false |
+| `unreached` | nothing was sent: no such host, no connection, no TLS | false |
+| `broke` | an error after it took the request (408, 5xx, an error inside a 200), a lost connection, no answer in time, a reply that cannot be read | true |
+
+The runtime never sends a `broke` call again by itself, because it may already have been billed. Your
+`resume` does ask again, and the provider may bill that as a second call. The queue leaves a stopped
+task to you, and a subagent stopped this way is not asked again in the same run.
+
+The record (a `hosted_provider_stopped` event, `"provider_stopped"` in the status) holds the kind, the
+HTTP status, the runtime's own sentence and a short `code`: the provider's error code with only its
+letters and digits kept (`overloadederror`), or the runtime's word for what broke (`connection`,
+`timeout`, `unreadable`). It never holds the provider's text.
+
+What still ends a task as `FAILED`: the runtime's own refusals (an address that is not public, a wrong
+certificate, a redirect, a reply that contains the key), a reply cut short at the model's output limit
+or by a content filter, and a request too big for the model's window.
+
+Read on 2026-12-25: OpenRouter's "API Error Handling and Debugging"
+(openrouter.ai/docs/api_reference/errors-and-debugging), Anthropic's "Claude API errors"
+(platform.claude.com/docs/en/api/errors) and OpenAI's "Error codes"
+(developers.openai.com/api/docs/guides/error-codes; a summary of the page, not its own text). None of
+the three says whether a failed call is billed, so "may be billed" is this runtime's cautious reading.
+
 ## What you see
 
 `xenteck status` and the web API's task view show the seat (`"seat"`: provider label, model, host
-and the caps in force), the usage the provider reported (`"usage"`) and, for a stopped task, the cap
-it reached (`"cap_reached"`). The task history shows the usage per task. The console's task view shows
-the hosted seat, its caps, the usage and a TOKEN CAP REACHED notice.
+and the caps in force), the usage the provider reported (`"usage"`, with the running cost when the
+provider reports one) and, for a stopped task, the cap it reached (`"cap_reached"`) or the provider's
+trouble (`"provider_stopped"`). The task history shows the usage per task. The console's task view
+shows the hosted seat, its caps, the usage and cost, and a TOKEN CAP REACHED or PROVIDER STOPPED notice.
 
 ## Checking a provider: `xenteck hosted check`
 
@@ -184,8 +226,8 @@ request and reply differ:
   recorded.
 - Not sent: `temperature`, `top_p`, `top_k`, `thinking`, `tool_choice`, streaming.
 - Unverified: any real Anthropic model or key; whether the pinned `anthropic-version` is the one
-  your account should use; the provider's error replies (the runtime records only the HTTP status,
-  never the provider's text).
+  your account should use; the provider's error replies (the runtime records only the HTTP status and
+  the short error code, never the provider's text).
 
 ## Sample profiles
 

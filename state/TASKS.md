@@ -3969,3 +3969,21 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   that found the peer, and does nothing until that file exists (20 s at most).
 - Tests only: nothing under `src/` changed. The accounts the watch may see are
   judged exactly as before. CI pins "Ran 11 tests" for the file.
+
+X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. Open: the first real provider call (operator's own), real GitHub, and a pinned browser test of the window. Resumable hosted failures outside conversations: the section below.
+
+## A provider in trouble does not kill a task (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 37)
+
+- Status: Integration-tested against a stand-in HTTPS provider (local; hosted
+  CI: not yet run when this was written, the room entry names the runs). Every
+  real provider's error replies: Unverified.
+- What changed: task state `PROVIDER_STOPPED` (from RUNNING; to RUNNING, FAILED,
+  CANCELLED) with a `hosted_provider_stopped` record (`hosted.trouble`); the
+  operator's resume records `hosted_provider_resumed` and asks the model again;
+  status and API show `provider_stopped`; the console shows it and the running
+  cost; the queue leaves such a task to the operator; a subagent stopped this
+  way is not asked again in the same run; trouble during a review stops the
+  task instead of counting as a rejection.
+- Default unchanged: local seats and conversations behave as before.
+- CI: test job pins `tests/test_hosted_trouble.py` (`Ran 12 tests`) and its pass
+  line; console job pins the second line of `web/tests/hosted-seat.spec.js`.
