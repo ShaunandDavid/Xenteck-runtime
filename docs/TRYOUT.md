@@ -66,7 +66,7 @@ never stopped on tokens; a paid one pauses at 3 million tokens a conversation wi
   `XENTECK_GOVERNANCE_CONFIG`. Without it, **Stop** ends one turn, **Stop everything** ends all of them,
   and closing the black window ends the program.
 - All conversations share one workspace and one home folder.
-- Replies come whole, not word by word. Pictures cannot be sent to a model yet.
+- Pictures cannot be sent to a model yet.
 - A web page a model builds is downloaded, not opened inside the window: opened there it could act as
   the window.
 - No claim of absolute security.

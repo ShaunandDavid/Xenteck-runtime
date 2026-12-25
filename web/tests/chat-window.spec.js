@@ -135,6 +135,37 @@ test('chat window: a person works in it from the first message to a file it made
   console.log(PASS);
 });
 
+test('chat window: a reply appears as it is written, and a stop keeps what was there',async({page})=>{
+  test.setTimeout(90000);
+  const clean=watch(page);
+  await enter(page);
+  await say(page,'Tell me a story');
+  const writing=page.locator('.writing');
+  await expect(writing).toContainText('Once there');
+  const early=await writing.innerText();
+  expect(early).not.toContain('nobody had to wait');  // seen before it was finished
+  await expect(page.locator('.model')).toContainText('nobody had to wait.');
+  await expect(writing).toHaveCount(0);  // the finished reply took its place, once
+  await expect(page.locator('.model')).toHaveCount(1);
+  expect((await page.locator('.model').innerText()).startsWith(early.trim())).toBe(true);
+  await expect(page.locator('.model strong')).toHaveText('window');
+  await expect(page.locator('#cost')).toHaveText('$0.01');
+
+  await say(page,'Tell me a story, an endless one');
+  await expect(writing).toContainText('nobody had to wait');
+  await page.getByRole('button',{name:'Stop',exact:true}).click();
+  await expect(page.getByText('You stopped it here.')).toBeVisible();
+  await expect(writing).toHaveCount(0);
+  await expect(page.locator('.model.cut')).toContainText('nobody had to wait');
+  await say(page,'Are you still there?');
+  await expect(page.getByText('You said: Are you still there?')).toBeVisible();
+  await page.reload();
+  await page.locator('#list').getByRole('button').click();
+  await expect(page.locator('.model.cut')).toContainText('nobody had to wait');  // it is in the record
+  clean();
+  console.log('Chat window: a reply was on the page before it was finished, and a stop kept what was there');
+});
+
 test('chat window: on a phone, in the dark, the list, an ask and a file stay in reach',async({browser})=>{
   test.setTimeout(90000);
   const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',hasTouch:true,isMobile:true});

@@ -15,7 +15,7 @@ from .context_window import compact, turns as saved_turns
 from .governed_surface import Fence, connector_scope
 from .governance import GovernanceHeld, WorkLease, bind_ledger
 from .ledger import Conflict, TERMINAL, WorkerBusy
-from .models import ADMIT, ProviderLimit, ProviderRefused, ScriptedProvider, ToolCall, checked_event
+from .models import ADMIT, LIVE, ProviderLimit, ProviderRefused, ScriptedProvider, ToolCall, checked_event
 from .policy import OPEN_SEAT, ToolSpec, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
@@ -107,6 +107,9 @@ class Engine:
         self.starts = []
         # Conversations whose running turn the operator asked to stop (stop_turn).
         self._stopping = set()
+        # The reply a conversation's model is writing right now, by task id (conversation.Writing). For the
+        # operator's window only; the record gets the reply when it is whole and checked.
+        self.writing = {}
         bind_ledger(ledger, governance)
 
     def stop_turn(self, task_id):
@@ -173,6 +176,7 @@ class Engine:
                 return row if row["state"] in TERMINAL else self._fail(row, "run timed out")
             finally:
                 self._stopping.discard(task_id)
+                self.writing.pop(task_id, None)
 
     def reseat(self, task_id, profile):
         """Change the task's model between runs; refused while a worker holds it."""
@@ -338,8 +342,9 @@ class Engine:
         """End a conversation's turn without an answer: open calls get their last word, the reason is
         recorded, and the task waits for the operator's next message."""
         events = self.ledger.events(row["id"])
+        writing = self.writing.pop(row["id"], None)
         return self._change(row, target=conversation.WAITING,
-                            records=[*records, *conversation.closing(events, reason)])
+                            records=[*records, *conversation.closing(events, reason, writing.text if writing else "")])
 
     def _fail(self, row, code, records=()):
         if row["state"] != conversation.WAITING and self._chat_row(row):
@@ -588,6 +593,7 @@ class Engine:
         ledger = self.ledger
         while True:
             self._admit(lease)
+            self.writing.pop(task_id, None)  # the last reply is in the record now
             row = ledger.get(task_id)
             state = row["state"]
             if state in TERMINAL:
@@ -810,6 +816,9 @@ class Engine:
                 call_limit = MAX_CALLS_PER_TURN if OPEN_SEAT in scopes else 1
                 tools = [] if agent_fixture else self.broker.catalog(scopes)
                 began = monotonic()
+                if chat:
+                    self.writing[task_id] = conversation.Writing(row["turns"] + 1)
+                    LIVE.set(self.writing[task_id].show)
                 async with asyncio.timeout(limits.provider_seconds), aclosing(provider.generate(messages, tools, settings)) as stream:
                     event_count = 0
                     while True:
@@ -842,6 +851,7 @@ class Engine:
             except (GovernanceHeld, TaskCancelled, TurnStopped):
                 raise
             except Exception as exc:
+                LIVE.set(None)
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
                 reason = f": {exc}" if isinstance(exc, (ProviderLimit, ProviderRefused)) else ""
@@ -865,6 +875,7 @@ class Engine:
                 plain = chat and isinstance(exc, (ProviderLimit, ProviderRefused))
                 return self._fail(row, reason[2:] if plain else f"provider failed: {type(exc).__name__}{reason}",
                                   records=spent)
+            LIVE.set(None)
             spent = model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "answered")
             if ledger.get(task_id)["state"] == "CANCELLED":
                 return ledger.get(task_id)

@@ -3962,7 +3962,7 @@ no Docker inside the distro so Docker cases skip):
   refuses a network that reaches any other TCP port of this machine. No setting:
   `--network=none` as before.
 
-X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. A first real model, a free one at OpenRouter, answered in the window on 2026-12-24 at 11:33 PM Eastern (read by the attended chat from the record on Grandpa's laptop). Open: a tool call by a real model, real GitHub, replies word by word.
+X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. A first real model, a free one at OpenRouter, answered in the window on 2026-12-24 at 11:33 PM Eastern (read by the attended chat from the record on Grandpa's laptop). Open: a tool call by a real model, real GitHub.
 
 ## The test that went red by chance (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 35)
 
@@ -4000,4 +4000,16 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   `scripts/chat_window_fixture.py`; the console job pins its two lines. It found
   one bug, fixed in `chat_api.Chats.view`: the first message of a conversation
   was drawn again at every look of the page until the first step came.
-- Not here: replies word by word; the APIs screen has no browser test yet.
+- Not here: the APIs screen has no browser test yet.
+
+## Replies word by word (2026-12-25, Opus 5.6 hourly run, 04:06Z; plan v11 item 39)
+
+- Status: Integration-tested against a stand-in provider that sends its answer
+  in pieces (local; hosted CI: not yet run when this was written, the room entry
+  names the runs). Every real provider's stream: Unverified.
+- What changed: `src/xenteck/hosted_stream.py`; `models.LIVE`, set by the engine
+  only while a conversation's model call runs; `Engine.writing` holds the text
+  so far (`conversation.Writing`); the window's route gives it as `writing`; a
+  turn that ends early keeps it as `partial`.
+- CI: test job pins `tests/test_hosted_stream.py` (`Ran 11 tests`) and its pass
+  line; the console job's window step pins a third line.

@@ -2483,7 +2483,7 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
 
 ## The tryout version (2026-12-24)
 
-`xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model, and a real free model has answered him in it. Next, in order: fix whatever his own use shows; real GitHub under its own account (item 42); replies word by word.
+`xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model, and a real free model has answered him in it. Next, in order: fix whatever his own use shows; real GitHub under its own account (item 42).
 
 ## The solid MCP test's watch (2026-12-25 UTC, Opus 5.6 hourly run, 03:06Z; plan v11 item 35)
 
@@ -2523,3 +2523,16 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   match them with the spec's `step()` helper.
 - The message count (`.you`) is worth keeping in any new case: it is what caught
   the repeated first message.
+
+## Replies word by word (2026-12-25, Opus 5.6 hourly run, 04:06Z)
+
+- A stream is turned back into the reply the same protocol sends whole, so a new
+  check belongs in the protocol's parser and never in `hosted_stream.py`. A new
+  protocol needs a reader there with `feed`, `text`, `over` and `whole`.
+- `models.LIVE` is the only switch. Unset (every task that is not a
+  conversation) the request body is byte for byte what it was.
+- `Provider` in `tests/test_chat_window.py` sends `Pieces(...)`: events, raw bytes,
+  pauses, or an exception that drops the connection; `hung_up` counts the calls
+  the bench closed.
+- A late piece writes into its own `Writing`, which the engine has already let go
+  of, so it can never show up in the next turn.

@@ -221,6 +221,11 @@ jobs:
           grep -Eq '^Ran 21 tests' "$scratch/chat-window.log"
           grep -Fqx 'OK' "$scratch/chat-window.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_hosted_stream.py -v 2>&1 | tee "$scratch/hosted-stream.log"
+          grep -Fqx "Word by word: a reply was on the page before it was finished and was recorded once, whole, with its counts; a stop in the middle closed the provider's connection and kept what was seen; a reply that broke off was named and not asked for again; every other task still asked for its replies whole." "$scratch/hosted-stream.log"
+          grep -Eq '^Ran 11 tests' "$scratch/hosted-stream.log"
+          grep -Fqx 'OK' "$scratch/hosted-stream.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_connections.py -v 2>&1 | tee "$scratch/connections.log"
           grep -Eq '^Ran 7 tests' "$scratch/connections.log"
           grep -Fqx 'OK' "$scratch/connections.log"
@@ -1622,6 +1627,7 @@ jobs:
           (cd web && npx playwright test tests/chat-window.spec.js --reporter=list --output "$scratch/results") 2>&1 \
             | tee "$scratch/window.log"
           grep -Fqx 'Chat window: in a real browser a person started a conversation, watched steps appear, allowed one ask, refused another, switched models, stopped a turn, reopened an old conversation and opened a file it made.' "$scratch/window.log"
+          grep -Fqx 'Chat window: a reply was on the page before it was finished, and a stop kept what was there' "$scratch/window.log"
           grep -Fqx 'Chat window on a phone: the list, an ask and a file it made stayed in reach' "$scratch/window.log"
       - working-directory: web
         run: node --test scripts/inspect-preview.test.mjs
