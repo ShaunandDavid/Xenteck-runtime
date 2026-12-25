@@ -20,7 +20,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import conversation, hosted, model_usage
+from . import conversation, hosted, model_usage, preferences
 from .connected_apps import AppError, AppUnconfirmed
 from .governance import GovernanceHeld
 from .hearing import MAX_SOUND
@@ -63,6 +63,7 @@ class Say(_Model):
     text: str = Field(min_length=1, max_length=conversation.MAX_MESSAGE - 6_000)
     model: str | None = Field(default=None, max_length=150)
     files: list[Annotated[str, Field(min_length=1, max_length=400)]] = Field(default=[], max_length=10)  # from /chat/attach
+    note: str | None = Field(default=None, max_length=20_000)  # for a new conversation: what is wanted in it only
 
 
 class ConnectGitHub(_Model):
@@ -111,6 +112,11 @@ class SaveSkill(_Model):
 class Decide(_Model):
     operation: str = Field(pattern=r"^[a-f0-9]{64}$")
     decision: str = Field(pattern=r"^(allow|deny)$")
+
+
+class Words(_Model):
+    """The operator's preferences, or his note for one conversation; empty takes them away."""
+    text: str = Field(max_length=20_000)
 
 
 class Rename(_Model):
@@ -362,7 +368,9 @@ class Chats:
         result = {"id": key, "state": row["state"], "working": working, "model": self.model_of(row),
                   "items": shown, "last": shown[-1]["seq"] if shown else after,
                   "usage": model_usage.totals(events), "problem": self.problems.get(key),
-                  "waiting": len(conversation.undelivered(events))}
+                  "waiting": len(conversation.undelivered(events)),
+                  "note": next((event["payload"]["text"] for event in reversed(events)
+                                if event["kind"] == conversation.CHAT_NOTE), "")}
         if working and conversation.aside(events) is not None:
             result["busy"] = "Done. Checking whether it learned something worth keeping"
         elif working:
@@ -568,17 +576,51 @@ def attach(app, chats, facts):
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
 
+    def his_words(text, most):
+        try:
+            return preferences.checked(text, most)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @app.get("/chat/preferences")
+    def read_preferences():
+        kept = chats.engine.preferences
+        return {"offered": kept is not None, "text": kept.read() if kept is not None else "", "most": preferences.MAX_PREFERENCES}
+
+    @app.post("/chat/preferences")
+    async def save_preferences(request: Request):
+        said = await _body(request, Words)
+        if chats.engine.preferences is None:
+            raise HTTPException(409, "this window keeps no preferences")
+        text = his_words(said.text, preferences.MAX_PREFERENCES)
+        with admission():
+            return {"text": chats.engine.preferences.save(text)}
+
+    @app.post("/chats/{key}/note")
+    async def note(key: str, request: Request):
+        chats.row(key)
+        text = his_words((await _body(request, Words)).text, preferences.MAX_NOTE)
+        try:
+            with admission():
+                chats.ledger.note(key, conversation.CHAT_NOTE, {"text": text})
+        except Conflict:
+            raise HTTPException(409, "that conversation is closed") from None
+        return {"text": text}
+
     @app.post("/chats", status_code=201)
     async def start(request: Request):
         said = await _body(request, Say)
         profile = seat(said.model)
         text, pictures = chats.with_files(said.text, said.files)
+        note = his_words(said.note or "", preferences.MAX_NOTE)
         try:
             with admission():
                 key = chats.ledger.create(conversation.checked(text), profile=profile, max_turns=MAX_TURNS,
                                           scopes=chats.scopes, workspace=chats.engine.workspace)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
+        if note:
+            chats.ledger.note(key, conversation.CHAT_NOTE, {"text": note})
         for picture in pictures:
             chats.ledger.note(key, conversation.PICTURE, picture)
         chats.kick(key)

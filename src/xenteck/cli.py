@@ -53,7 +53,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
                   seat_browser=None, shell_runtime=None, seat_room=None, hosted_profile=None, hosted_keys=None,
                   hosted=False, hosted_network=None, shell_gateway=None, tryout=False, shell_home=None, shell_tmp=None,
-                  own_skills=None, connectors=None,
+                  own_skills=None, connectors=None, preferences=None,
                   hosted_seat=None, seat_github=None, github_network=None, github_account=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
@@ -378,6 +378,10 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         engine.review = bool(seat_review)
         if written is not None:
             written.engine, engine.own_skills = engine, written
+        if preferences is not None:
+            if not tryout:
+                raise ValueError("the operator's preferences are the chat window's")
+            engine.preferences = preferences
         if tryout and postgres_dsn is None:
             from .pictures import Pictures
             engine.pictures = Pictures(Path(db).absolute().parent / "pictures", workspace, browser, engine)

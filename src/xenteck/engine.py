@@ -19,7 +19,7 @@ from .models import ADMIT, LIVE, ProviderLimit, ProviderRefused, ScriptedProvide
 from .policy import OPEN_SEAT, ToolSpec, asked_for, operation_hash
 from .seat_agents import CALLER
 from .seat_plan import pinned as pinned_plan
-from . import acceptance, conversation, hosted, model_usage, seat_brief, seat_review, seat_summary
+from . import acceptance, conversation, hosted, model_usage, preferences, seat_brief, seat_review, seat_summary
 from .project_guidance import CONTEXT_POLICY as PROJECT_POLICY, payload_for as project_payload
 from .reference_context import inject, recall, scope_from, size
 from .skill_context import (
@@ -98,6 +98,7 @@ class Engine:
         self.review = False
         self.pictures = None  # pictures.Pictures: what a model may be shown (the chat window)
         self.connectors = None  # connected_apps.Connectors: the apps the operator connected (the chat window)
+        self.preferences = None  # preferences.Preferences: what the operator wants every model to know (the window)
         self.own_skills = None  # own_skills.OwnSkills: what models wrote down for each other (the chat window)
         self.sees = None      # async: whether the model of a task profile takes pictures
         self.mcp_scopes = ()
@@ -370,7 +371,7 @@ class Engine:
             raise ValueError("invalid reviewed agent task identity")
         return agent_payload(row["workspace"], selected[0])
 
-    def _brief(self, row):
+    def _brief(self, row, events=()):
         """An open-seat task's standing brief (seat_brief.py); every other task keeps one sentence."""
         scopes = json.loads(row.get("scopes") or "[]")
         if not seat_brief.working_seat(scopes) or row.get("profile") in {AGENT_PROFILE, SKILL_PROFILE}:
@@ -383,11 +384,13 @@ class Engine:
                                 line() if callable(line) else None)
         if not conversation.is_chat(scopes):
             return text
-        return conversation.brief(began=row["created"]) + " " + (self.own_skills.shelf() if self.own_skills else "") + (
+        here = next((event["payload"]["text"] for event in reversed(events) if event["kind"] == conversation.CHAT_NOTE), "")
+        his = preferences.words(self.preferences.read() if self.preferences else "", here)
+        return conversation.brief(began=row["created"]) + " " + his + (self.own_skills.shelf() if self.own_skills else "") + (
             self.connectors.shelf() if self.connectors else "") + text
 
     def context(self, row, events, budget, *, preview_chars=512, until=None):
-        system = {"role": "system", "content": self._brief(row)}
+        system = {"role": "system", "content": self._brief(row, events)}
         user = {"role": "user", "content": row["prompt"]}
         selected = [e["payload"] for e in events if e["kind"] == "project_guidance"]
         if selected:

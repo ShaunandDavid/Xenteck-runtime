@@ -33,6 +33,7 @@ import sys
 from . import hosted, seat_github
 from .connections import CAPS, FIRST, PRESETS, Connections
 from .connected_apps import Connectors
+from .preferences import Preferences
 
 FREE = frozenset({"shell:gateway", "web:search", "web:fetch", "web:browse", seat_github.SCOPE})
 CONFIG = Path("~/.config/xenteck")
@@ -158,6 +159,7 @@ def prepare(config, home, *, search=SEARCH):
     else:
         gaps.append(f"Web search: no search service answers at {search}")
     options["own_skills"] = str(folder(home / "skills"))
+    options["preferences"] = Preferences(home / "preferences.txt", private_write)
     options["web_fetch"] = True
     can.append("reads pages")
     chrome = next((found for found in map(shutil.which, BROWSERS) if found), None)

@@ -2846,6 +2846,13 @@ Same direction as the open seat. Three changes, each with the default path uncha
   place that names the model. The engine (transcribe.cpp, MIT) is compiled code from outside, so it runs as a
   program of its own without a key in reach, and one that falls over takes no job with it. At true silence, a
   muted microphone, the model made up sentences, so such a clip is answered "nothing was heard" without asking it.
+- **Preferences** (2026-12-25, 10:04 AM: "make sure it's editable ... I could see why one task would be different
+  than another ... like a preference, like the way you have yours"). One text for every conversation and one for a
+  single conversation, his to change at any time, in the model's instructions as his own words. Read fresh for
+  each step, so a change counts at once; a provider then reads the instructions again once. The per-chat text is
+  in that chat's record; the common one is a private file no command can write to. Remembering what happened from
+  one chat to the next is a different thing and gets a brain of its own, an MCP server like Opie Brain (his
+  words: "do it the way we did it ... a brain specifically only for that").
 - **The bigger voice model** (2026-12-25, later the same morning). He asked about Whisper large-v3 (November 2023;
   the turbo tried above is its younger, faster form). Eight of the same sentences, one voice, machine noise at 10 dB,
   two processor cores. Of "bore", CNMG 432, 4140, 32 Rockwell, "eight thou per rev" and "Sanhedrin": the small Cohere

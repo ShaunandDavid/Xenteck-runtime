@@ -240,6 +240,10 @@ jobs:
             -s tests -p test_own_skills.py -v 2>&1 | tee "$scratch/own-skills.log"
           grep -Eq '^Ran 9 tests' "$scratch/own-skills.log"
           grep -Fqx 'OK' "$scratch/own-skills.log"
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_preferences.py -v 2>&1 | tee "$scratch/preferences.log"
+          grep -Eq '^Ran 4 tests' "$scratch/preferences.log"
+          grep -Fqx 'OK' "$scratch/preferences.log"
           # The voice model itself (1.4 GB) is not fetched here: its own test is the one that is skipped.
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hearing.py -v 2>&1 | tee "$scratch/hearing.log"

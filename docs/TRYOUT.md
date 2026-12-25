@@ -52,6 +52,18 @@ this runtime does not carry back.
 A call filled in slightly wrong is put right and run, and the step says what was changed. A free model is
 never stopped on tokens; a paid one pauses at 3 million tokens a conversation with a **Keep going** button.
 
+## Preferences
+
+**Preferences** in the side bar is one text every model reads at the start of every chat: what to call you, how
+you like things done, what never to do without asking. **This chat**, at the top right, is the same for one
+conversation only, and wins where the two differ; a check mark shows a chat has one.
+
+- Change either at any time. It counts from the next message, in chats already open too.
+- Empty means nothing is sent. Your message in the chat wins over both.
+- Every model you use reads them, so leave out keys and anything private. A text that looks like it holds a key
+  is refused. A model cannot change them.
+- The file is `~/xenteck-tryout/preferences.txt`.
+
 ## Connect an app
 
 **Connectors** in the side bar: a name, the app's MCP address, and its token if it has one. Pressing Connect asks

@@ -70,6 +70,9 @@ textarea{width:100%;border:0;background:transparent;resize:none;padding:.3rem .3
 .grow{flex:1}
 #attach,#talk{padding:.3rem .65rem;font-size:.92rem}
 #talk.on{background:var(--accent);border-color:var(--accent);color:#fff;font-variant-numeric:tabular-nums}
+#prefs textarea{border:1px solid var(--line);border-radius:10px;padding:.7rem;min-height:17rem;max-height:55vh;overflow:auto;resize:vertical;margin:.3rem 0}
+#prefs small{color:var(--soft)}
+#note-open.lit{border-color:var(--accent);color:var(--accent)}
 #voice progress{width:100%;height:.6rem;accent-color:var(--accent)}
 #attached{display:flex;flex-wrap:wrap;gap:.4rem;padding:.2rem .2rem .4rem}
 #attached[hidden]{display:none}
@@ -113,7 +116,7 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 .pick[aria-current=true]{border-color:var(--accent)}
 .pick small{color:var(--soft);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pick .price{text-align:right;font-variant-numeric:tabular-nums}
-#apis .body,#github .body,#skills .body,#voice .body,#connectors .body{overflow:auto;padding:.9rem 1rem 1rem}
+#apis .body,#github .body,#skills .body,#voice .body,#connectors .body,#prefs .body{overflow:auto;padding:.9rem 1rem 1rem}
 #apis h2,#github h2,#skills h2,#connectors h2{font-size:1rem;margin:1.1rem 0 .6rem}
 .api{display:flex;gap:.7rem;align-items:center;padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;margin-bottom:.45rem}
 .api span{flex:1;min-width:0}.api small{display:block;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

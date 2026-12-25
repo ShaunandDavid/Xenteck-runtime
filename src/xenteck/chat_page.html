@@ -15,6 +15,7 @@
     <nav id="list"></nav>
     <button id="apis-open" class="quiet wide">APIs</button>
     <button id="github-open" class="quiet wide" hidden>GitHub</button>
+    <button id="prefs-open" class="quiet wide" hidden>Preferences</button>
     <button id="connectors-open" class="quiet wide" hidden>Connectors</button>
     <button id="skills-open" class="quiet wide" hidden>Skills</button>
     <button id="stop-all" class="quiet wide">Stop everything</button>
@@ -25,6 +26,7 @@
       <button id="menu" class="icon" aria-label="Show conversations">☰</button>
       <h1 id="title">New conversation</h1>
       <span id="cost" title="What this conversation has cost so far"></span>
+      <button id="note-open" class="quiet" title="What the model should know in this conversation only">This chat</button>
       <button id="files-open" class="quiet">Files</button>
     </header>
     <section id="thread" aria-live="polite"></section>
@@ -74,6 +76,16 @@
       <p id="api-said" class="note" role="status" hidden></p>
       <div class="row"><span class="grow"></span><button id="api-add">Test and save</button></div>
     </form>
+  </div>
+</dialog>
+<dialog id="prefs" aria-label="Preferences">
+  <div class="head"><b id="prefs-title">Preferences</b><button id="prefs-close" class="icon" aria-label="Close">✕</button></div>
+  <div class="body">
+    <p class="hint" id="prefs-hint"></p>
+    <textarea id="prefs-text" spellcheck="true" aria-label="Preferences"></textarea>
+    <p class="hint">Whatever model you pick reads this, so leave out keys, passwords and anything private.</p>
+    <p id="prefs-said" class="note bad" role="status" hidden></p>
+    <div class="row"><small id="prefs-count"></small><span class="grow"></span><button id="prefs-save" type="button">Save</button></div>
   </div>
 </dialog>
 <dialog id="connectors" aria-label="Connectors">

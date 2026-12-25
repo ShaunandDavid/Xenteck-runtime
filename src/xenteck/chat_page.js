@@ -13,7 +13,7 @@ const make = (tag, props = {}, ...kids) => {
   node.append(...kids.filter(kid => kid != null));
   return node;
 };
-const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0, attached: [], cards: new Map(), shots: [], connectors: [], skills: {kept: [], waiting: []}};
+const state = {token: '', setup: {}, chat: null, last: -1, model: '', models: null, steps: new Map(), ask: '', poll: 0, turn: 0, attached: [], cards: new Map(), note: '', shots: [], connectors: [], skills: {kept: [], waiting: []}};
 
 const remember = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* this tab only */ } };
 const recall = key => { try { return sessionStorage.getItem(key) || ''; } catch { return ''; } };
@@ -362,6 +362,7 @@ async function refresh(now) {
       if (!view.working) state.turn = 0; else if (!state.turn) state.turn = Date.now();
       if (state.last < 0) state.last = 0;
       showWorking(view); showAsk(view.ask || null);
+      if (view.note !== state.note) { state.note = view.note; lightNote(); }
       $('cost').textContent = money(view.usage && view.usage.cost);
       if (view.model !== state.model && !state.picked) pickModel(view.model, false);
       const trouble = view.problem || '';
@@ -390,7 +391,7 @@ async function listChats() {
 
 function clear() {
   clearTimeout(state.poll);
-  Object.assign(state, {last: -1, turn: 0, trouble: '', was: false, picked: false}); state.steps.clear(); state.cards.clear(); state.shots.splice(0).forEach(url => URL.revokeObjectURL(url)); showAsk(null);
+  Object.assign(state, {last: -1, turn: 0, trouble: '', was: false, picked: false}); state.steps.clear(); state.cards.clear(); state.shots.splice(0).forEach(url => URL.revokeObjectURL(url)); showAsk(null); state.note = ''; lightNote();
   $('thread').replaceChildren(); $('cost').textContent = ''; $('stop').hidden = true; document.body.classList.remove('open');
 }
 function open(chat) { clear(); state.chat = chat.id; $('title').textContent = chat.title; pickModel(chat.model, false); refresh(true).then(() => { $('thread').scrollTop = $('thread').scrollHeight; }); listChats(); }
@@ -481,6 +482,27 @@ const addApi = async event => {
 };
 
 // Its GitHub account. The token goes from this box to the program on this machine and is then cleared.
+// What the operator wants every model to know, and what he wants known in one conversation only.
+const prefs = {here: false, most: 6000};
+function lightNote() { $('note-open').classList.toggle('lit', Boolean(state.note)); $('note-open').textContent = state.note ? 'This chat ✓' : 'This chat'; }
+async function openPrefs(here) {
+  prefs.here = here; let text = state.note;
+  if (!here) { const found = await get('chat/preferences'); text = found.text; prefs.most = found.most; } else prefs.most = 3000;
+  $('prefs-title').textContent = here ? 'For this chat only' : 'Preferences';
+  $('prefs-hint').textContent = here ? 'Only this conversation sees this. Where it differs from your Preferences, this wins.'
+    : 'Every model reads this at the start of every chat: what to call you, how you like things done, what never to do without asking. Change it any time; it counts from the next message.';
+  $('prefs-text').value = text; $('prefs-said').hidden = true; countPrefs();
+  if (!$('prefs').open) $('prefs').showModal(); $('prefs-text').focus();
+}
+function countPrefs() { const size = $('prefs-text').value.trim().length; $('prefs-count').textContent = size + ' of ' + prefs.most; $('prefs-save').disabled = size > prefs.most; }
+async function savePrefs() {
+  const text = $('prefs-text').value;
+  try {
+    if (!prefs.here) await post('chat/preferences', {text});
+    else { state.note = state.chat ? (await post('chats/' + state.chat + '/note', {text})).text : text.trim(); lightNote(); }
+    $('prefs').close(); toast('Saved. It counts from the next message.');
+  } catch (error) { $('prefs-said').hidden = false; $('prefs-said').textContent = error.message; }
+}
 // Connected apps: what each can do, in its own words, and which of it a model may use.
 const appName = label => (state.connectors.find(app => app.label === label) || {name: label.replaceAll('_', ' ')}).name;
 async function readConnectors() {
@@ -694,7 +716,7 @@ const send = guarded(async () => {
   $('send').disabled = true;
   try {
     if (!state.chat) {
-      const view = await post('chats', {text, files, model: state.model || null});
+      const view = await post('chats', {text, files, model: state.model || null, note: state.note || null});
       clear(); state.chat = view.id; state.turn = Date.now(); $('thread').replaceChildren();
     } else {
       await post('chats/' + state.chat + '/messages', {text, files, ...(state.picked ? {model: state.model} : {})});
@@ -712,7 +734,7 @@ async function begin() {
   $('gate').hidden = true; $('app').hidden = false;
   $('tools').textContent = (state.setup.can || []).join(' · ');
   $('tools').title = state.setup.note || '';
-  await readApis(); await readGithub(); await readSkills(); await readConnectors(); await readVoice();
+  await readApis(); await readGithub(); await readSkills(); await readConnectors(); await readVoice(); $('prefs-open').hidden = !(await get('chat/preferences')).offered;
   const last = recall('model'), own = /^@([^/]+)\//.exec(last), known = !last || $('apis-open').hidden || state.apis.some(api => api.label === (own ? own[1] : 'openrouter'));
   pickModel(known && last ? last : state.setup.model, false);
   fresh();
@@ -749,6 +771,11 @@ $('skills-open').addEventListener('click', guarded(async () => { await readSkill
 $('connectors-open').addEventListener('click', guarded(async () => { await readConnectors(); drawConnectors(); $('connector-said').hidden = true; if (!$('connectors').open) $('connectors').showModal(); }));
 $('connectors-close').addEventListener('click', () => { $('connector-token').value = ''; $('connectors').close(); });
 $('connector-form').addEventListener('submit', addConnector);
+$('prefs-open').addEventListener('click', guarded(() => openPrefs(false)));
+$('note-open').addEventListener('click', guarded(() => openPrefs(true)));
+$('prefs-close').addEventListener('click', () => $('prefs').close());
+$('prefs-text').addEventListener('input', countPrefs);
+$('prefs-save').addEventListener('click', guarded(savePrefs));
 $('skills-close').addEventListener('click', () => $('skills').close());
 $('github-close').addEventListener('click', () => { $('github-token').value = ''; $('github').close(); });
 $('github-form').addEventListener('submit', connectGithub);
