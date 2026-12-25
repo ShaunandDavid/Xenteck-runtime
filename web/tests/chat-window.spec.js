@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect as within} from '@playwright/test';
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {existsSync,readFileSync} from 'node:fs';
@@ -8,6 +8,9 @@ import {fileURLToPath} from 'node:url';
 // comes from the operator's own server.
 const PASS='Chat window: in a real browser a person started a conversation, watched steps appear, allowed one ask, refused another, switched models, stopped a turn, reopened an old conversation and opened a file it made.';
 const ROOT=fileURLToPath(new URL('../..',import.meta.url));
+// The stand-in model thinks for 3.6 seconds in all before one of its replies, which shows 4.5 seconds after Send on
+// a quiet machine: too near Playwright's 5 (hosted CI went red on it once, 2026-12-25). It waits only as long as needed.
+const expect=within.configure({timeout:20000});
 let fixture, window_;
 
 test.beforeEach(async()=>{

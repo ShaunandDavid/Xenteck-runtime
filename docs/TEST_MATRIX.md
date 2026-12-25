@@ -3381,3 +3381,16 @@ lines. No change to the runtime was needed: each held at the first run that reac
 | Scratch mutations, each reverted, each failing its line: a look-up that asks; the gate's tools freed; private addresses let through; the terminal asking; the free list without the switch | Fixture-tested |
 | The cap of 30 look-ups per message in the plan's first wording of items 40 and 41 | Not built: Grandpa took it out (decision `runtime_tryout_no_restriction_word_20261224`) |
 | A real model, a real package index, a real app | Not used here; Grandpa's laptop rehearsal has installed from the real one |
+
+## The window's browser test waits long enough (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11 item 39)
+
+Pull_request run 51780619262 on 3579a45 went red in the console job: the phone test did not see a reply
+within 5 seconds. The push run on the same commit passed. The cause is the test: its stand-in model thinks
+for 3.6 seconds on purpose before that reply. `web/tests/chat-window.spec.js` now lets each check wait up to
+20 seconds; what is checked is the same.
+
+| Check | Status |
+| --- | --- |
+| From Send to the reply on the page: 4.48 to 4.55 seconds on a quiet machine (6 runs), 4.79 to 4.97 with 6 busy processes on 2 cores (6 runs), against a limit of 5 | Measured (local) |
+| Each later step 0.4 seconds slower: the old test failed 4 of 4 with the hosted run's own message, the new one passed 4 of 4 | Integration-tested (Chromium, local) |
+| 24 busy processes on 2 cores: 2 of 4 still fail, before the test begins, at the 30 seconds its server has to start | Known limit, not changed |

@@ -4083,3 +4083,10 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
   "Ran 3 tests", none skipped.
 - With this and `hosted check`, every pass line of items 34 to 42 and of 43's
   repository part is printed by a test in hosted CI.
+
+## The window's browser test waits long enough (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11 item 39)
+
+- Status: Integration-tested (Chromium, local; the room entry names the hosted runs).
+- What: `web/tests/chat-window.spec.js` gives each check up to 20 seconds instead of
+  5. A reply that takes 4.5 seconds by design had turned one hosted run red. The
+  window itself is unchanged.
