@@ -2687,3 +2687,36 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not changed.** The default: no setting, `--network=none`. With the setting
   the seat still asks before every command; loosening that for tryouts is run
   plan v11 item 41, with its own test, not part of this landing.
+
+## The tryout version: free inside, hard wall outside (2026-12-24, run plan v11 items 36 to 41 and 43)
+
+- **Ruling built on.** Grandpa's words, 2026-12-24: at 9:13 PM Eastern "On the
+  inside, you know, anything major, you know, I would like a verification", and
+  "My outside protection's way more important than the inside"; at 9:40 PM "no
+  you know what, you dont have to restrict it" (decisions
+  `runtime_plan_v11_yes_20261224` and
+  `runtime_tryout_no_restriction_word_20261224`).
+- **Tryout mode is a mode, off everywhere else.** `xenteck tryout` alone turns
+  it on. An open seat then uses `shell:gateway`, `web:search`, `web:fetch` and
+  `web:browse` without asking (`policy.Broker(free=...)`), and the gateway's
+  list may hold `any-public-site`, which lifts the list of names and nothing
+  else: port 443, public addresses, a key per run and the record all stay.
+- **A task can be a conversation.** The scope `seat:chat` makes the final answer
+  end a turn (`WAITING_USER`) instead of the task. The operator's messages are
+  delivered at the next step, in order. A failure or a stop ends the turn, not
+  the conversation. Jobs live between turns.
+- **One provider profile seats any of its models.** `hosted:MODEL` is the same
+  profile, key, host, rules and caps with another model name.
+- **A provider that turns a request away before working on it** (429, 503, 529)
+  is asked again up to four times; a 500 is not, because it may have been
+  billed.
+- **Hosted models see plain tool names** (`shell_run`, not hex). Local seats are
+  unchanged.
+- **Choices of mine, for Grandpa to strike.** (1) No undo snapshots in tryout
+  mode: a workspace with installed packages passes their size limit and every
+  new conversation would fail. (2) The terminal gets a home folder that lasts,
+  outside the workspace. (3) A model's web page is downloaded, never opened in
+  the window. (4) The signed hold is not enrolled in this mode; Stop and Stop
+  everything are. (5) The seat image gained everyday tools and a C compiler.
+- **Not changed.** Every other way to start the runtime; the light room's
+  default of no network; the gateway's rules; the hold; the solid room.

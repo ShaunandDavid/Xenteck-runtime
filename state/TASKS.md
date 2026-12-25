@@ -3954,3 +3954,5 @@ no Docker inside the distro so Docker cases skip):
   gateway; proxy URL through an env file; scope `shell:gateway` (asks); a probe
   refuses a network that reaches any other TCP port of this machine. No setting:
   `--network=none` as before.
+
+X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator a chat window, any hosted model on one key, and a terminal with internet on their own machine. Open: the first real provider call (operator's own), resumable hosted failures outside conversations, real GitHub, and a pinned browser test of the window.

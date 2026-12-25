@@ -3197,3 +3197,20 @@ at all; a hold closed the tunnel."
 | Real Docker, internal network, firewall rule: listed host through the gateway and in the ledger; unlisted, IP literal and private address refused (403) and recorded; a direct connection and a DNS lookup from the container fail; a hold closed the tunnel a background job held open, every key the task's runs were given stopped working (one per run), no container left; with no setting the container saw only `lo` | Integration-tested (hosted CI sandbox job: not yet run when this was written; the room entry names the runs) |
 | A fresh internal network without the firewall rule and a service listening on every address: the probe names its port and the shell refuses | Integration-tested (same, hosted CI sandbox job) |
 | Docker Desktop, rootless Docker, a real laptop | Unverified |
+
+## The tryout version (2026-12-24, attended chat, Opus 5.6; plan v11 items 36 to 41 and 43)
+
+`tests/test_chat_window.py` (13), over real HTTP to the operator's own server with a stand-in HTTPS
+provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
+
+| Check | Status |
+| --- | --- |
+| A conversation went on over several turns with its history, files and reported cost; a message sent mid-work was read at the next step; one sent during the final answer started the next turn; a stop ended the turn within 3 seconds and the next message worked | Integration-tested (local) |
+| One key, two models in one conversation: each request carried the chosen model and plain tool names; the key was found only in the key file and the request header | Integration-tested (local) |
+| 429 and 503 asked again; 500 not sent twice; 404, 402 and a spent quota said plainly, with a key echoed by the provider kept out of the page; the conversation stayed usable after each | Integration-tested (local) |
+| The page has a strict content policy; every data route needs the token; another Host is refused; `.env`, a link out of the workspace and a path outside it cannot be downloaded | Integration-tested (local) |
+| Tryout mode frees its four scopes for an open seat only; `mcp:peer` and `forge:publish` still ask; off, all ask | Fixture-tested |
+| The window in Chrome: a conversation, the model picker, steps, files, stop, a phone's width and dark mode, looked at by hand; markup a model wrote was shown as text | Looked at once (local); no browser test pins it yet |
+| On Grandpa's laptop (WSL 2, Ubuntu 24.04, Docker 29.1.3), with a stand-in model: curl, pip, a virtual environment, npm, git and gcc through the gateway, a package still there for the next command, search, a page read, a page opened in Chrome; no direct way out, this machine's ports closed, private addresses refused, no key in reach; no approval asked | Integration-tested (that machine, 8cf2c0d, 16 of 16) |
+| The starter after a cold start of WSL: ready in 12 seconds, firewall rule in place | Integration-tested (that machine) |
+| Any real provider or model; prompt caching at OpenRouter | Unverified until Grandpa's first call |

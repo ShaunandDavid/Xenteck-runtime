@@ -2481,3 +2481,7 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   and rebuilds argv with `--network=NAME` and `--env-file`. Keep that order.
 - `release()` revokes the task's key after its jobs stop; the gateway closes the
   task's tunnels then.
+
+## The tryout version (2026-12-24)
+
+`xenteck tryout` opens a chat window on the operator's own machine with any model of one provider ([TRYOUT](../docs/TRYOUT.md)). It is installed and rehearsed on Grandpa's laptop against a stand-in model; no real provider has been called. Next, in order: fix whatever his first real call shows; a hosted task outside a conversation should stop resumable, not failed, when its provider does (rest of plan v11 item 37); real GitHub under its own account (item 42); a pinned browser test of the window; replies word by word.

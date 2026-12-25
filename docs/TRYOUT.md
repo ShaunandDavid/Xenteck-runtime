@@ -1,0 +1,78 @@
+# The tryout version
+
+One icon on your own machine opens a chat window. Pick any model your provider offers, by its API, and
+give it work: it has a terminal with internet, web search, page reading, a headless browser, and a
+folder to build in. Hard wall on the outside, free on the inside.
+
+**Status.** Integration-tested against a stand-in provider, and rehearsed on Grandpa's laptop with a
+stand-in model (16 of 16, 2026-12-24). No Opie has called a real provider; the first call is his.
+
+## Start it
+
+1. At OpenRouter, buy some credit and make a key **with a credit limit**. That limit is the real
+   spending cap: the runtime's own caps count tokens, not dollars.
+2. Double-click **XenTeck** on the desktop (or run `xenteck tryout`). The first time it asks for the
+   key with nothing shown, and keeps it in your private key file. Never paste a key into a chat.
+3. The window opens in your browser. Leave the black window open; closing it stops everything.
+
+`xenteck tryout check` says what is ready and what is missing, and starts nothing.
+`xenteck hosted key NAME` replaces a saved key.
+
+## What a model can do without asking
+
+- Run any command in its terminal: a throwaway container, up to 30 minutes a command, plus background
+  programs. Its workspace and its home folder last, so what it installs with pip, npm or in a virtual
+  environment stays.
+- Reach any public site over HTTPS from the terminal, search the web, read pages, open them in a
+  headless browser.
+- Read, write and delete anything in its workspace. There is no undo in this mode; ask it to use Git
+  inside a project folder.
+- Start helpers and keep notes.
+
+Anything outside that list still stops and asks you in the window.
+
+## What holds on the outside
+
+- The window answers on this machine only, and needs the code the starter made for that run.
+- The terminal has no way out but the gateway: public addresses, port 443, a key per run, every
+  request in the record. This machine's own services and private networks are closed to it.
+- Your key goes to the provider's address and nowhere else. The model, its terminal and the record
+  never hold it.
+- The container has no Docker socket, no capabilities, a read-only root and an ordinary user.
+
+## What it does not promise
+
+- A model with open internet can send out anything it can read: your messages and its workspace. Put
+  nothing private there that you would not send to that model's maker.
+- The signed stop cord (docs/GOVERNANCE_HOLD.md) is not enrolled in this mode. **Stop** ends one
+  turn, **Stop everything** ends all of them, closing the black window ends the program.
+- All conversations share one workspace and one home folder.
+- Replies come whole, not word by word. Pictures cannot be sent to a model yet.
+- A web page a model builds is downloaded, not opened inside the window: opened there it could act as
+  the window.
+- No claim of absolute security.
+
+## Set up a machine (once)
+
+Ubuntu 24.04, also inside WSL 2 (not Docker Desktop's engine: the gateway cannot listen there):
+
+```
+git clone https://github.com/ShaunandDavid/Xenteck-runtime.git xenteck-runtime
+cd xenteck-runtime
+sudo infra/tryout/setup.sh      # Docker's engine, Chrome, the seat image, the network and its firewall rule, search
+infra/tryout/app.sh             # the app itself, every package pinned by hash; run it again to update
+.venv/bin/python scripts/tryout_rehearsal.py   # a stand-in model tries everything, and tries to get out
+```
+
+On Windows a shortcut runs `wsl.exe -d Ubuntu-24.04 --cd ~ -- bash -lc "~/xenteck-runtime/infra/tryout/start.sh"`.
+WSL shuts itself down seconds after its last window closes, services included; the black window keeps
+it up.
+
+Files: settings and the key in `~/.config/xenteck`, the workspace, home folder and record in
+`~/xenteck-tryout`.
+
+## Another provider
+
+Edit `~/.config/xenteck/openrouter.json` (docs/HOSTED_SEATS.md, "The profile"): any HTTPS endpoint
+that speaks the OpenAI chat completions or the Anthropic Messages form. The model picker lists what
+the provider's own `models` address returns.

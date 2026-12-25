@@ -10,6 +10,7 @@ The seat is one agent working one task with real tools: a shell with background 
 
 Sixteen capabilities are measured by the seat itself, through the real engine with a scripted model and the hold enrolled on every row. These scoreboards measure the harness, not any model:
 
+- [The tryout version](docs/TRYOUT.md): a chat window on your own machine for any model you have a key for.
 - [Light room scoreboard](docs/SEAT_SCOREBOARD.md): 16 of 16 in hosted CI.
 - [Solid room scoreboard](docs/SEAT_SCOREBOARD_SOLID.md): 16 of 16 in hosted CI, over real SSH to a second ordinary account on the same machine. Two real machines are Unverified until a room machine is rented.
 

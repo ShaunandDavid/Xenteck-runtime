@@ -12,6 +12,8 @@ can add more api?" The pinned rules are H1 to H8 of the run plan (version 9).
 hosted check` and this guide). Every real provider is **Unverified**: no Opie has called one, and none
 will. The first real call to each is yours, by your own hand, with `xenteck hosted check` (below).
 
+**The easy way in is docs/TRYOUT.md:** one command, a chat window, and it asks for the key itself.
+
 ## Your first hosted seat, step by step
 
 1. Make the key file yourself (next section). Never paste a key into a chat with any Opie.
@@ -50,6 +52,9 @@ Several keys go in the same object, one name each (`{"openai-main": "...", "anth
   goes into the request's Authorization header to the profile's host and nowhere else: not on a
   command line, not in an environment, not in the ledger, a log, an error, the brief, the room or
   the repository. A reply that contains the key is refused, so it cannot reach the record.
+
+`xenteck hosted key NAME` does the same without an editor: it asks for the key with nothing shown and saves it
+with the right permissions.
 
 ## The profile
 
