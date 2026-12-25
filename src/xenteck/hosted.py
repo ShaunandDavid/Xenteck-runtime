@@ -24,6 +24,12 @@ limit. It goes on only when the cap allows it again: the operator raised the tas
 (`xenteck raise-cap TASK TOKENS`, a RAISE_EVENT) or the profile's caps (recorded as a new seat
 mark), or a new UTC day began. One call may pass a cap by its own size; the next does not start.
 
+A provider in trouble (plan v11 item 37). A provider that turned a request away before working on it is
+asked again a few times inside the call (HostedBusy). When it stays busy, breaks off, cannot be reached or
+refuses, a task outside a conversation stops in the named state STOPPED with a STOP_EVENT (`trouble`), and
+the operator's resume continues it (GO_EVENT). A call that may already have been billed is never sent again
+by the runtime itself: only that resume asks the model again.
+
 H3, keys. The key file is ONE JSON object of key names to keys, made by the operator on their own
 machine: a plain file of the operator's own, readable by nobody else, outside every workspace. The
 runtime reads the one key the profile names, at start, and keeps it in this process only: it goes
@@ -71,6 +77,9 @@ CAPPED = "CAP_REACHED"  # the named task state of a hosted task stopped at a cap
 CAP_EVENT = "hosted_cap_reached"
 RAISE_EVENT = "hosted_cap_raised"
 RESUME_EVENT = "hosted_cap_cleared"
+STOPPED = "PROVIDER_STOPPED"  # the named task state of a hosted task whose provider was in trouble
+STOP_EVENT = "hosted_provider_stopped"
+GO_EVENT = "hosted_provider_resumed"
 USAGE_KIND = "model_usage"  # model_usage.KIND, the provider's own counts per call
 PROTOCOLS = ("openai", "anthropic", "responses")
 # Where each protocol's address keeps its list of models, beside the endpoint.
@@ -96,8 +105,18 @@ class HostedRefused(ProviderRefused):
 class HostedFailed(ProviderRefused):
     """A hosted call that failed; the message is runtime-written and never holds provider text. `detail`
     is the provider's own short sentence with anything that could be a key taken out: a conversation
-    shows it to the operator, and it never reaches the model."""
+    shows it to the operator, and it never reaches the model. `http` is the status the provider answered
+    with and `code` its own short error code (_code), or the runtime's word for what broke."""
     detail = None
+
+    def __init__(self, message, *, http=None, code=None, **options):
+        super().__init__(message, **options)
+        self.http, self.code = http, code
+
+
+class HostedCut(HostedFailed):
+    """A reply the provider stopped short (its length limit in the middle of a step, a content filter). It
+    is what this request got, not trouble at the provider: asking the same again may well get the same."""
 
 
 class HostedBusy(HostedFailed):
@@ -152,6 +171,45 @@ def _detail(raw, secret, model=None):
         text = text.replace(model, "this model")
     text = " ".join("".join(c if c.isprintable() else " " for c in text).split())
     return _TOKENISH.sub(lambda m: m.group() if m.group().isalpha() and len(m.group()) < 24 else "[...]", text)[:300] or None
+
+
+def _code(raw, secret):
+    """The provider's own short error code with only its letters and digits kept, or None: never a sentence
+    of its, and never a piece of the key. A word says more than a number: OpenAI puts it in error.code,
+    Anthropic in error.type, OpenRouter in error.metadata.error_type beside a numeric code (their error
+    pages, read 2026-12-25; docs/HOSTED_SEATS.md)."""
+    try:
+        body = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    error = body.get("error", body) if type(body) is dict else None
+    if type(error) is not dict:
+        return None
+    more = error.get("metadata")
+    given = [error.get("code"), error.get("type"), more.get("error_type") if type(more) is dict else None]
+    value = next((v for v in given if type(v) is str), None) or next((str(v) for v in given if type(v) is int), "")
+    code = re.sub(r"[^A-Za-z0-9]", "", value)
+    key = re.sub(r"[^A-Za-z0-9]", "", secret)
+    if (not code or len(value) > 48 or not re.fullmatch(r"[A-Za-z0-9._-]+", value)
+            or any(code[i:i + 6] in key for i in range(len(code) - 5))):
+        return None
+    return code
+
+
+def trouble(profile, exc):
+    """Why a hosted task stops in STOPPED after this failed call (a STOP_EVENT payload), or None when the
+    failure is not the provider's: the runtime's own refusals (H3, H4), a reply stopped short, a request
+    over the model's window. `may_be_billed` is False only when nothing was sent or the provider turned
+    the request away; a 408 or a 5xx may come after work was done."""
+    if isinstance(exc, TimeoutError):
+        exc = HostedFailed(f"the provider at {profile.host} did not answer in time", code="timeout")
+    if not isinstance(exc, HostedFailed) or isinstance(exc, HostedCut):
+        return None
+    kind = ("unreached" if not exc.sent else "busy" if isinstance(exc, HostedBusy) else
+            "refused" if exc.http is not None and 400 <= exc.http < 500 and exc.http != 408 else "broke")
+    return {"provider": profile.label, "model": profile.model, "kind": kind, "http": exc.http,
+            "code": exc.code or (str(exc.http) if exc.http is not None else kind), "reason": str(exc),
+            "may_be_billed": kind == "broke"}
 
 
 @dataclass(frozen=True)
@@ -352,7 +410,8 @@ class HostedProvider(OllamaProvider):
         try:
             addresses = await self.network.resolver(self.profile.host)
         except Exception:
-            raise HostedFailed(f"the provider's host {self.profile.host} did not resolve", sent=False) from None
+            raise HostedFailed(f"the provider's host {self.profile.host} did not resolve", sent=False,
+                               code="unresolved") from None
         if (type(addresses) not in {list, tuple} or not addresses
                 or not all(type(a) is str and public(a) for a in addresses)):
             raise HostedRefused(f"the provider's host {self.profile.host} resolves to an address that is not public; "
@@ -410,7 +469,8 @@ class HostedProvider(OllamaProvider):
                 try:
                     await asyncio.get_running_loop().sock_connect(connected, target)
                 except OSError:
-                    raise HostedFailed(f"could not connect to the provider's host {self.profile.host}", sent=False) from None
+                    raise HostedFailed(f"could not connect to the provider's host {self.profile.host}", sent=False,
+                                       code="unreachable") from None
                 connected.settimeout(self.timeout)
                 with connected.dup() as interrupter:
                     reader = asyncio.create_task(asyncio.to_thread(self._exchange, encoded, connected, path))
@@ -438,7 +498,7 @@ class HostedProvider(OllamaProvider):
             raise HostedRefused(f"the server is not {host}: its certificate is not valid for that name; "
                                 "nothing was sent", sent=False) from None
         except (ssl.SSLError, OSError):
-            raise HostedFailed(f"the TLS connection to {host} failed; nothing was sent", sent=False) from None
+            raise HostedFailed(f"the TLS connection to {host} failed; nothing was sent", sent=False, code="tls") from None
         # HTTPSConnection only for its default port, so the Host header is the bare name; the socket
         # is the one connected and verified above, and the connection never opens another.
         conn = http.client.HTTPSConnection(host, 443, timeout=self.timeout)
@@ -458,16 +518,18 @@ class HostedProvider(OllamaProvider):
                         raise HostedRefused(f"the provider at {host} answered with a redirect, which is never "
                                             "followed; nothing was sent anywhere else")
                     if response.status in {401, 403}:
-                        raise HostedFailed(f"the provider at {host} refused the key (HTTP {response.status})")
+                        raise HostedFailed(f"the provider at {host} refused the key (HTTP {response.status})",
+                                           http=response.status, code=_code(_peek(response), self._secret))
                     if response.status != 200:
                         raise self._failure(response)
                     raw = _body(response, MAX_RESPONSE if encoded is not None else MAX_CATALOG)
             except ProviderRefused:
                 raise
             except ValueError:
-                raise HostedFailed(f"the reply from {host} was malformed") from None
-            except (http.client.HTTPException, ssl.SSLError, OSError):
-                raise HostedFailed(f"the exchange with {host} failed (connection, TLS or timeout)") from None
+                raise HostedFailed(f"the reply from {host} was malformed", code="malformed") from None
+            except (http.client.HTTPException, ssl.SSLError, OSError) as exc:
+                raise HostedFailed(f"the exchange with {host} failed (connection, TLS or timeout)", code="timeout"
+                                   if isinstance(exc, TimeoutError) else "connection") from None
             if self._secret.encode("ascii") in raw:
                 raise HostedRefused(f"the reply from {host} contained the key; it was not recorded")
             return raw
@@ -478,17 +540,15 @@ class HostedProvider(OllamaProvider):
     def _failure(self, response):
         """The refusal for an HTTP status other than 200, with the provider's sentence as its detail."""
         host, status = self.profile.host, response.status
-        try:
-            detail = _detail(response.read(65_536), self._secret, self.model)
-        except (OSError, http.client.HTTPException, ValueError):
-            detail = None
+        raw = _peek(response)
+        detail = _detail(raw, self._secret, self.model)
         busy = status in BUSY and not (detail and _SPENT.search(detail))
         words = {402: "has no credit left for this key", 404: "does not have that model or address",
                  429: "is busy" if busy else "says this key's limit or credit is used up",
                  503: "is busy", 529: "is busy"}.get(status)
         exc = (HostedBusy if busy else HostedFailed)(
             f"the provider at {host} {words} (HTTP {status})" if words else
-            f"the provider at {host} answered HTTP {status}")
+            f"the provider at {host} answered HTTP {status}", http=status, code=_code(raw, self._secret))
         exc.detail = detail
         if busy:
             wait = response.headers.get("Retry-After", "")
@@ -566,15 +626,16 @@ class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
             usage = reported_usage(counts.get("prompt_tokens"), counts.get("completion_tokens"), counts.get("cost"))
             stop, error = choice.get("finish_reason"), reply.get("error") or choice.get("error")
         except (ValueError, RecursionError, AttributeError, TypeError, KeyError, IndexError):
-            raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read") from None
+            raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read", code="unreadable") from None
         if error or stop == "error":
-            exc = HostedFailed(f"the provider at {host} broke off while answering", usage=usage)
+            exc = HostedFailed(f"the provider at {host} broke off while answering", usage=usage,
+                               code=_code(json.dumps({"error": error}), self._secret))
             exc.detail = _detail(json.dumps({"error": error}), self._secret, self.model)
             raise exc
         if stop == "length" and calls:
-            raise HostedFailed(LONG_STEP, usage=usage)
+            raise HostedCut(LONG_STEP, usage=usage)
         if stop == "content_filter" and not calls and not (message.get("content") or "").strip():
-            raise HostedFailed(f"the content filter at {host} stopped the reply", usage=usage)
+            raise HostedCut(f"the content filter at {host} stopped the reply", usage=usage)
         for call in calls if type(calls) is list else []:
             item = call.get("function") if type(call) is dict else None
             if type(item) is dict and type(item.get("arguments")) is str:
@@ -589,7 +650,8 @@ class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
         try:
             events = list(parse(json.dumps(reply), names | {name: name for name in names.values()}))
         except ValueError:
-            raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read", usage=usage) from None
+            raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read", usage=usage,
+                               code="unreadable") from None
         yield from events
 
 
@@ -619,15 +681,16 @@ class HostedResponsesProvider(HostedProvider):
         try:
             text, calls, short, usage, error = openai_responses.parse(raw, names, self.memory)
         except (ValueError, RecursionError):
-            raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read") from None
+            raise HostedFailed(f"the provider at {host} sent a reply this runtime cannot read", code="unreadable") from None
         if short == "max_output_tokens" and text.strip() and not calls:
             text += CUT
         elif short == "max_output_tokens":
-            raise HostedFailed(LONG_STEP, usage=usage)
+            raise HostedCut(LONG_STEP, usage=usage)
         elif short == "content_filter":
-            raise HostedFailed(f"the content filter at {host} stopped the reply", usage=usage)
+            raise HostedCut(f"the content filter at {host} stopped the reply", usage=usage)
         elif short is not None:
-            exc = HostedFailed(f"the provider at {host} broke off while answering", usage=usage)
+            exc = HostedFailed(f"the provider at {host} broke off while answering", usage=usage,
+                               code=_code(json.dumps({"error": error}), self._secret))
             exc.detail = _detail(json.dumps({"error": error}), self._secret, self.model)
             raise exc
         for event in openai_responses.events(text, calls, usage):
@@ -659,8 +722,23 @@ class HostedAnthropicProvider(HostedProvider):
             raw = await asyncio.to_thread(self.transport, body)
         else:
             raw = await self._local_chat(body)
-        for event in anthropic_messages.parse(raw, names):
+        try:
+            events = list(anthropic_messages.parse(raw, names))
+        except ProviderRefused:
+            raise
+        except ValueError:
+            raise HostedFailed(f"the provider at {self.profile.host} sent a reply this runtime cannot read",
+                               code="unreadable") from None
+        for event in events:
             yield event
+
+
+def _peek(response):
+    """The start of an error reply, for its code and its sentence; nothing when it cannot be read."""
+    try:
+        return response.read(65_536)
+    except (OSError, http.client.HTTPException, ValueError):
+        return b""
 
 
 def _body(response, limit=MAX_RESPONSE):
