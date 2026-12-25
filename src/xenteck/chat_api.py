@@ -132,6 +132,8 @@ def items(events):
             out.append(base | {"type": "refused", "operation": operation, "reason": payload.get("reason", "")})
         elif kind == conversation.TURN_ENDED:
             out.append(base | {"type": "ended", "reason": payload["reason"]})
+        elif kind == conversation.STEP_BACK:
+            out.append(base | {"type": "reminded", "steps": payload["steps"]})
         elif kind == "seat_changed":
             out.append(base | {"type": "switched", "model": payload["to"].partition(":")[2] or payload["to"]})
         elif kind == hosted.CAP_EVENT:

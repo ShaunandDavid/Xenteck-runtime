@@ -52,7 +52,8 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
                   web_fetch=False, model_context=None, model_seconds=None, seat_forge=None,
                   seat_packages=None, model_protocol="ollama", seat_skills=None, seat_search=None,
                   seat_browser=None, shell_runtime=None, seat_room=None, hosted_profile=None, hosted_keys=None,
-                  hosted=False, hosted_network=None, shell_gateway=None, tryout=False, shell_home=None, hosted_seat=None):
+                  hosted=False, hosted_network=None, shell_gateway=None, tryout=False, shell_home=None, shell_tmp=None,
+                  hosted_seat=None):
     # Validate explicit local tool enrollment before opening or creating state.
     if governance is not None and workspace is not None and governance.path.is_relative_to(workspace.root.resolve()):
         raise ValueError("governance state must be outside the tool workspace")
@@ -210,7 +211,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         shell = ShellTool(workspace, shell_image, docker=shutil.which("docker"),
                           seconds=DEFAULT_SECONDS if shell_seconds is None else shell_seconds,
                           output_bytes=OUTPUT_BYTES if seat_budget == "open" else 1_024, packages=seat_packages,
-                          runtime=shell_runtime, gateway=light_gateway, home=shell_home, whole=tryout)
+                          runtime=shell_runtime, gateway=light_gateway, home=shell_home, whole=tryout, tmp=shell_tmp)
     elif shell_gateway is not None:
         raise ValueError("--shell-gateway needs --shell-image")
     elif shell_runtime is not None:

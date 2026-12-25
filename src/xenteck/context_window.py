@@ -1,7 +1,7 @@
 """Deterministic model view of durable history; never a source of authority."""
 import json
 
-from .conversation import MESSAGE
+from .conversation import MESSAGE, STEP_BACK
 from .reference_context import size
 from .seat_brief import NUDGE, NUDGE_EVENT
 
@@ -37,6 +37,10 @@ def _history(events, preview_chars):
                 raise ValueError("saved message arrived inside a tool exchange")
             if turns:
                 turns[-1].append({"role": "user", "content": payload["text"]})
+        elif kind == STEP_BACK:
+            if queue or not turns:
+                raise ValueError("saved runtime reminder has no complete exchange before it")
+            turns[-1].append({"role": "user", "content": payload["text"]})
         elif kind == "tool_pending":
             if not turns or len(turns[-1]) != 1:
                 raise ValueError("saved tool call has no matching assistant turn")

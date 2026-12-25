@@ -38,7 +38,7 @@ this runtime does not carry back.
 
 - Run any command in its terminal: a throwaway container, up to 30 minutes a command, plus background
   programs. Its workspace and its home folder last, so what it installs with pip, npm or in a virtual
-  environment stays.
+  environment stays. Its `/tmp` lasts from command to command and is emptied when the window starts.
 - Reach any public site over HTTPS from the terminal, search the web, read pages, open them in a
   headless browser.
 - Read, write and delete anything in its workspace, `.env` files and Git folders included. (A Git folder can
@@ -65,7 +65,9 @@ never stopped on tokens; a paid one pauses at 3 million tokens a conversation wi
 - The signed stop cord (docs/GOVERNANCE_HOLD.md) is not enrolled unless you set
   `XENTECK_GOVERNANCE_CONFIG`. Without it, **Stop** ends one turn, **Stop everything** ends all of them,
   and closing the black window ends the program.
-- All conversations share one workspace and one home folder.
+- All conversations share one workspace, one home folder and one `/tmp`.
+- Every 15 steps on one message the runtime reminds the model of what you asked and tells it to move on
+  if one part will not give way. The conversation shows a line when it does.
 - Replies come whole, not word by word. Pictures cannot be sent to a model yet.
 - A web page a model builds is downloaded, not opened inside the window: opened there it could act as
   the window.
@@ -87,7 +89,7 @@ On Windows a shortcut runs `wsl.exe -d Ubuntu-24.04 --cd ~ -- bash -lc "~/xentec
 WSL shuts itself down seconds after its last window closes, services included; the black window keeps
 it up.
 
-Files: settings and the key in `~/.config/xenteck`, the workspace, home folder and record in
+Files: settings and the key in `~/.config/xenteck`, the workspace, home folder, `/tmp` and record in
 `~/xenteck-tryout`.
 
 Each API is a profile there (`openrouter.json`, `apis/*.json`; docs/HOSTED_SEATS.md, "The profile")

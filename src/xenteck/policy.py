@@ -133,6 +133,22 @@ TRYOUT_VERSION = "1+tryout"
 RUN = "shell.run"  # the tool that runs one terminal command
 
 
+_PLACES = frozenset({"path", "directory", "source", "destination"})
+
+
+def _inside(value):
+    """A path as the terminal shows it, as the file tools take it; anything else is left alone, so what
+    leads out of the workspace is still judged, and refused, by the workspace itself."""
+    if type(value) is not str:
+        return value
+    place = value
+    if place == "/workspace" or place.startswith("/workspace/"):
+        place = place[len("/workspace"):].lstrip("/")
+    while place.startswith("./"):
+        place = place[2:].lstrip("/")
+    return value if value and not value.strip("/") else place.rstrip("/") or "."
+
+
 @dataclass(frozen=True)
 class Decision:
     outcome: str
@@ -164,6 +180,11 @@ class Broker:
         if spec is None:
             return call, []
         arguments, notes = spec.tidied(call.arguments)
+        if spec.scope.startswith("files:") and isinstance(arguments, dict):
+            # The terminal calls this folder /workspace; the file tools count from inside it.
+            inside = {key: _inside(value) if key in _PLACES else value for key, value in arguments.items()}
+            if inside != arguments:
+                arguments, notes = inside, [*notes, "file tools count from inside /workspace, so the path was read that way"]
         return replace(call, arguments=arguments), notes
 
     def refusal(self, call, scopes):

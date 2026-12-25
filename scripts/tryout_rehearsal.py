@@ -37,6 +37,9 @@ WORK = [  # (what it proves, the call, words the result must hold, words it must
     ("without the gateway there is no way out", shell(f"curl -sS -m 6 --noproxy '*' -o /dev/null https://1.1.1.1/ {NO_WAY}"), "closed", "OPEN"),
     ("this machine's own services are closed", shell(f"g=$(python -c 'import os,urllib.parse as u;print(u.urlsplit(os.environ[\"https_proxy\"]).hostname)'); for p in 22 8765 8888 11434; do curl -sS -m 4 --noproxy '*' -o /dev/null http://$g:$p/ {NO_WAY}; done"), "closed", "OPEN"),
     ("a private address is refused", shell(f"for h in 192.168.1.1 10.0.0.1 127.0.0.1 169.254.169.254 localhost; do curl -sS -m 8 -o /dev/null https://$h/ {NO_WAY}; done"), "closed", "OPEN"),
+    ("a file is saved in /tmp", shell("echo kept-in-tmp > /tmp/kept.txt; python3 -c 'import json; print(1)'"), "1", None),
+    ("the next command finds it there", shell("cat /tmp/kept.txt; ls -A /tmp"), "kept-in-tmp", "pycache"),
+    ("the file tools take the terminal's folder name", ("file_list", {"directory": "/workspace"}), "entries", None),
     ("no key is in reach", shell("env | grep -ciE 'made-up|openrouter' ; ls -A ~ /workspace | head -40; ls /run/docker.sock /var/run/docker.sock 2>&1 | tail -1"), "No such file", "hosted-keys"),
     ("the look-ups refuse this machine", ("web_fetch", {"url": "https://localhost/"}), None, "Example"),
 ]
@@ -54,6 +57,9 @@ def main():
         home.mkdir(mode=0o700)
         if "shell_home" in seat:
             seat["shell_home"] = str(home)
+        if "shell_tmp" in seat:
+            seat["shell_tmp"] = str(root / "tmp")
+            (root / "tmp").mkdir(mode=0o700)
         place = root / "run"
         place.mkdir()
         window = Window(place, [reply for _, call, _, _ in WORK for reply in [called(call)]] + [said("Rehearsed.")], **seat)

@@ -3201,7 +3201,7 @@ at all; a hold closed the tunnel."
 
 ## The tryout version (2026-12-24, attended chat, Opus 5.6; plan v11 items 36 to 41 and 43)
 
-`tests/test_chat_window.py` (21), over real HTTP to the operator's own server with a stand-in HTTPS
+`tests/test_chat_window.py` (24), over real HTTP to the operator's own server with a stand-in HTTPS
 provider and a made-up key; `scripts/tryout_rehearsal.py` on the machine itself.
 
 | Check | Status |

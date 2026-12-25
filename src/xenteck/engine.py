@@ -762,6 +762,10 @@ class Engine:
                     # Sent while the seat was working: read at this step, in order.
                     self._change(row, records=arrived)
                     continue
+                reminder = conversation.step_back(events, row["prompt"])
+                if reminder is not None:
+                    self._change(row, records=[reminder])
+                    continue
             if row["turns"] >= row["max_turns"]:
                 return self._fail(row, "turn budget exhausted")
             row = self._mark_seat(row, events)

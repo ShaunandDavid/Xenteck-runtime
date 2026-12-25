@@ -27,6 +27,9 @@ from xenteck import conversation, hosted, tryout
 from xenteck.gateway import ANY, GatewaySettings, list_entry
 from xenteck.models import ToolCall
 from xenteck.policy import OPEN_SEAT, Broker, ToolSpec
+from xenteck.seat_agents import CALLER
+from xenteck.shell_tool import ShellTool
+from xenteck.workspace import Workspace
 
 HOST = "provider.test"
 USAGE = {"prompt_tokens": 120, "completion_tokens": 30, "cost": 0.0125}
@@ -215,6 +218,32 @@ class ChatWindow(unittest.TestCase):
         gate.set()
         view = window.until(key, lambda view: not view["working"] and kinds(view, "model")[-1]["text"] == "Answer two.")
         self.assertEqual(window.provider.requests[-1][2]["messages"][-1], {"role": "user", "content": "Fourth"})
+
+    def test_a_long_turn_is_reminded_of_the_job_and_a_new_message_starts_the_count_again(self):
+        seen = []
+
+        def last(body):
+            seen.append([m["content"] for m in body["messages"] if m["role"] == "user"])
+            return said("Done.")
+        step = called(("file_list", {"directory": "/workspace"}))
+        window = self.window(*[step] * (2 * conversation.EVERY_STEPS), last)
+        key = window.post("/chats", text="Find it, then build the page")["id"]
+        view = window.rest(key)
+        asked, first, second = seen[0]
+        self.assertEqual(asked, "Find it, then build the page")
+        for text, steps in ((first, 15), (second, 30)):
+            self.assertTrue(text.startswith(f'[Runtime reminder, not the operator: {steps} steps so far on this '
+                                            'request: "Find it, then build the page"'))
+        self.assertEqual([item["steps"] for item in kinds(view, "reminded")], [15, 30])
+        self.assertEqual({item["status"] for item in kinds(view, "result")}, {"ok"})  # /workspace is the folder itself
+        self.assertEqual(kinds(view, "refused"), [])
+        window.provider.replies = [step] * 14 + [last]
+        window.post(f"/chats/{key}/messages", text="Now something else")
+        view = window.rest(key)
+        self.assertEqual(len(kinds(view, "reminded")), 2)
+        self.assertIsNone(conversation.step_back([], "x"))
+        long = [{"kind": "assistant", "payload": {}}] * 15
+        self.assertLess(len(conversation.step_back(long, "y" * 30_000)[1]["text"]), 1800)
 
     def test_stopping_a_turn_keeps_the_conversation(self):
         gate = threading.Event()
@@ -410,6 +439,71 @@ class FreeInside(unittest.TestCase):
         for spec in tryout_words(specs):
             self.assertIn("no approval needed, every", spec.description)
             self.assertNotIn("approves", spec.description)
+
+    def test_the_terminals_tmp_lasts_only_where_no_command_can_replace_it(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            for name in ("work", "home", "home/tmp", "work/tmp", "tmp"):
+                (root / name).mkdir(mode=0o700)
+            workspace = Workspace(root / "work")
+
+            def shell(**more):
+                return ShellTool(workspace, "sha256:" + "b" * 64, docker="/usr/bin/docker", uid=1234, gid=2345,
+                                 home=root / "home", whole=True, **more)
+            argv = shell(tmp=root / "tmp").argv("x", root, "true")
+            self.assertIn(f"type=bind,src={root}/tmp,dst=/tmp,bind-propagation=rprivate", argv)
+            self.assertIn("--env=PYTHONPYCACHEPREFIX=/pycache", argv)  # the cache still goes with the container
+            self.assertFalse(any(item.startswith("--tmpfs=/tmp") for item in argv))
+            self.assertIn("/workspace, /tmp and your home folder last", shell(tmp=root / "tmp").spec().description)
+            self.assertTrue(any(item.startswith("--tmpfs=/tmp") for item in shell().argv("x", root, "true")))
+            self.assertIn("/tmp does not last", shell().spec().description)
+            for place in ("home/tmp", "home", "work/tmp", "work"):
+                with self.assertRaises(ValueError):
+                    shell(tmp=root / place)
+            (root / "link").symlink_to(root / "home")
+            with self.assertRaises(ValueError):
+                shell(tmp=root / "link")
+            # Reading a job without naming one: the newest, and plain words when there is none.
+            room, whose = shell(tmp=root / "tmp"), CALLER.set(("task-a", "operation"))
+            try:
+                with self.assertRaisesRegex(ValueError, "no background job was started. shell.run runs a command"):
+                    asyncio.run(room.output())
+                for name, owner in (("job-1", "task-a"), ("job-2", "task-a"), ("job-3", "task-b")):
+                    room.jobs[name] = mock.Mock(owner=owner, report=lambda name=name: {"output": name})
+                self.assertEqual(asyncio.run(room.output()), {"job": "job-2", "output": "job-2"})
+                with self.assertRaisesRegex(ValueError, "its jobs: job-1, job-2$"):
+                    asyncio.run(room.output("job-3"))  # another task's stays another task's
+            finally:
+                CALLER.reset(whose)
+            # A start empties it; what a link in it points at stays.
+            (root / "tmp" / "deep" / "er").mkdir(parents=True)
+            (root / "tmp" / "a").write_text("a")
+            (root / "home" / "keep").write_text("k")
+            (root / "tmp" / "out").symlink_to(root / "home")
+            tryout.empty(root / "tmp")
+            self.assertEqual(list((root / "tmp").iterdir()), [])
+            tryout.empty(root / "link")
+            self.assertEqual((root / "home" / "keep").read_text(), "k")
+
+    def test_file_tools_take_the_folder_name_the_terminal_shows(self):
+        async def nothing(**_):
+            return None
+        broker = Broker([ToolSpec("file.move", "d", {"source": 99, "destination": 99}, "files:write", "ask", nothing),
+                         ToolSpec("file.write", "d", {"path": 99, "text": 99}, "files:write", "ask", nothing),
+                         ToolSpec("shell.start", "d", {"path": 99}, "shell:run", "ask", nothing)], free=tryout.FREE)
+        scopes = {OPEN_SEAT, "files:write", "shell:run"}
+
+        def path(value, tool="file.write"):
+            return broker.tidied(ToolCall(tool, {"path": value} | ({"text": "/workspace/x"} if tool == "file.write" else {})),
+                                 scopes)[0].arguments["path"]
+        for given, taken in (("/workspace", "."), ("/workspace/", "."), ("/workspace/a/b.txt", "a/b.txt"), ("./a.txt", "a.txt"),
+                             ("a/", "a"), ("a.txt", "a.txt"), (".", "."), ("/workspaces/a", "/workspaces/a"),
+                             ("/etc/passwd", "/etc/passwd"), ("../a", "../a"), ("/workspace/../a", "../a"),
+                             (".hidden", ".hidden"), ("/workspace//etc", "etc")):
+            self.assertEqual(path(given), taken, given)
+        self.assertEqual(path("/workspace/a", "shell.start"), "/workspace/a")  # only the file tools
+        call, notes = broker.tidied(ToolCall("file.write", {"path": "a.txt", "text": "/workspace/x"}), scopes)
+        self.assertEqual((call.arguments["text"], notes), ("/workspace/x", []))  # what is written is never touched
 
     def test_slips_are_put_right_and_the_rest_is_explained(self):
         async def nothing(**_):

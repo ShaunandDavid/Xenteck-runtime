@@ -105,7 +105,7 @@ def _canonical(name):
 class ShellTool:
     def __init__(self, workspace, image, *, docker, socket="/var/run/docker.sock", seconds=DEFAULT_SECONDS,
                  output_bytes=OUTPUT_BYTES, uid=None, gid=None, packages=None, runtime=None, gateway=None, home=None,
-                 whole=False):
+                 whole=False, tmp=None):
         if not _IMAGE.fullmatch(image or ""):
             raise ValueError("configure a preloaded, pinned shell image (name@sha256:... or an image id sha256:...)")
         if not docker or not Path(docker).is_absolute() or not Path(socket).is_absolute():
@@ -141,6 +141,13 @@ class ShellTool:
         # Tryout mode: the workspace is the model's own, so .git and .env files in it are not held back.
         self.whole = whole
         self.home = None if home is None else self._own_folder(home, "terminal's home folder")
+        # Tryout mode: a /tmp that lasts too, as on any computer; a model that saved a file there looked for
+        # it in its next command (Grandpa's Santa runs, 2026-12-25). Never inside the home or the workspace:
+        # a command could put a link in its place, and the next container would mount what it points at.
+        self.tmp = None if tmp is None else self._own_folder(tmp, "terminal's temporary folder")
+        if self.tmp is not None and self.home is not None and (self.tmp == self.home or self.tmp.is_relative_to(self.home)
+                                                               or self.home.is_relative_to(self.tmp)):
+            raise ValueError("the terminal's temporary folder must be outside its home folder")
 
     def _own_folder(self, path, what):
         path = Path(path).absolute()
@@ -159,6 +166,14 @@ class ShellTool:
                 # pip sees the read-only image and installs into this home by itself; PIP_USER would break venvs.
                 "--env=PIP_DISABLE_PIP_VERSION_CHECK=1",
                 "--mount", f"type=bind,src={self.home},dst={HOME},bind-propagation=rprivate"]
+
+    def _tmp(self):
+        # Python's bytecode cache is gone with the container, never in the workspace or a /tmp that lasts:
+        # a same-size edit inside the same second would otherwise run the old cached code.
+        if self.tmp is None:
+            return ["--tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777", "--env=PYTHONPYCACHEPREFIX=/tmp/pycache"]
+        return ["--mount", f"type=bind,src={self.tmp},dst=/tmp,bind-propagation=rprivate",
+                "--tmpfs=/pycache:rw,nosuid,nodev,size=268435456,mode=1777", "--env=PYTHONPYCACHEPREFIX=/pycache"]
 
     @property
     def scope(self):
@@ -182,8 +197,11 @@ class ShellTool:
                 "the only network is the operator's gateway, which lists no host, so nothing goes out")
 
     def _home_words(self):
-        return "" if self.home is None else (", but /workspace and your home folder last, so what you install with pip "
-                                             "or npm install -g stays installed; /tmp does not last")
+        if self.home is None:
+            return ""
+        lasting = "/workspace and your home folder" if self.tmp is None else "/workspace, /tmp and your home folder"
+        return (f", but {lasting} last, so what you install with pip or npm install -g stays installed" +
+                ("; /tmp does not last" if self.tmp is None else ""))
 
     @property
     def brief_room(self):
@@ -290,11 +308,8 @@ class ShellTool:
                 *(["--runtime=" + self.runtime] if self.runtime else []),
                 "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", "--memory=4g",
                 "--memory-swap=4g", "--cpus=2", f"--user={self.uid}:{self.gid}", "--read-only",
-                "--tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777", "--env=TMPDIR=/tmp",
+                *self._tmp(), "--env=TMPDIR=/tmp",
                 "--env=LANG=C.UTF-8", *self._home(),
-                # Python's bytecode cache goes to this container's own /tmp, never the workspace:
-                # a same-size edit inside the same second would otherwise run the old cached code.
-                "--env=PYTHONPYCACHEPREFIX=/tmp/pycache",
                 # Packages deps.install put in the workspace are found without any setup.
                 *(["--env=PYTHONPATH=/workspace/" + PACKAGES] if self.packages is not None else []),
                 "--workdir=/workspace", "--log-driver=none",
@@ -494,9 +509,12 @@ class ShellTool:
                      timeout=60, types={"timeout": "integer"}, optional=frozenset({"timeout"})),
             ToolSpec(OUTPUT, "Read a background job: whether it is still running, its exit code once finished, and "
                              "the output it printed since your last read of that job. wait is optional: up to "
-                             f"{MAX_WAIT} seconds to wait for the job to finish first.",
+                             f"{MAX_WAIT} seconds to wait for the job to finish first." + (
+                                 f" Only for jobs started with {START}: {NAME} already returned its own output. "
+                                 "Without job, it reads your newest one." if self.whole else ""),
                      {"job": 64, "wait": MAX_WAIT}, self.scope, "allow", self.output,
-                     timeout=MAX_WAIT + 30, types={"wait": "integer"}, optional=frozenset({"wait"})),
+                     timeout=MAX_WAIT + 30, types={"wait": "integer"},
+                     optional=frozenset({"wait", "job"} if self.whole else {"wait"})),
             ToolSpec(STOP, "Stop a background job and remove its container; returns its last unread output.",
                      {"job": 64}, self.scope, "allow", self.stop, timeout=60),
             ToolSpec(INPUT, "Type text into a running background job's standard input, as a person would at a "
@@ -516,8 +534,16 @@ class ShellTool:
     def _job(self, job):
         found = self.jobs.get(job) if isinstance(job, str) else None
         if found is None or found.owner != self._owner():
-            raise ValueError("no such job for this task")
+            mine = self._mine() if self.whole else None
+            raise ValueError("no such job for this task" + (
+                "" if mine is None else "; its jobs: " + ", ".join(mine) if mine else
+                f"; no background job was started. {NAME} runs a command and returns its output at once"))
         return found
+
+    def _mine(self):
+        """This task's own background jobs, oldest first."""
+        owner = self._owner()
+        return [name for name, job in self.jobs.items() if job.owner == owner]
 
     async def start(self, command, timeout=None):
         owner = self._owner()
@@ -542,7 +568,9 @@ class ShellTool:
             job.task.result()  # raises why it could not launch
         return {"job": identity, "running": not job.task.done()}
 
-    async def output(self, job, wait=None):
+    async def output(self, job=None, wait=None):
+        if job is None and self.whole:
+            job = (self._mine() or [None])[-1]
         found = self._job(job)
         if wait is not None:
             if type(wait) is not int or not 1 <= wait <= MAX_WAIT:

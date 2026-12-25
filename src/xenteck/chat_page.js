@@ -201,6 +201,7 @@ function draw(item) {
       else c.append(make('div', {class: 'note', textContent: 'It asked for a step the runtime could not read, so nothing ran.'}));
       break;
     case 'switched': c.append(make('div', {class: 'note', textContent: 'Now using ' + plainModel(item.model)})); break;
+    case 'reminded': c.append(make('div', {class: 'note', textContent: item.steps + ' steps in: reminded of what you asked, and to move on if stuck'})); break;
     case 'ended': c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
       textContent: item.reason === 'stopped by you' ? 'You stopped it here.' : 'It stopped: ' + item.reason})); break;
     case 'capped': c.append(make('div', {class: 'note bad'}, item.cap === 'task'

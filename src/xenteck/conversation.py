@@ -12,6 +12,8 @@ the chat window". A conversation is an ordinary open-seat task that also carries
   recorded as unknown, and the conversation goes on with the next message.
 - Anything that would fail an ordinary task (a provider error, the run's time limit) ends the turn with
   a TURN_ENDED event that says why, and the conversation goes on. Only the operator ends it (cancel).
+- Every EVERY_STEPS answers in one turn the runtime adds a STEP_BACK reminder of what was asked, marked as
+  the runtime's own, so a model lost in one part comes back to the job.
 - Nothing is verified or marked complete: a conversation is never recorded as checked work.
 
 Every other rule is the engine's own and holds per call: scopes, approvals, caps, the hold, the record.
@@ -24,9 +26,12 @@ WAITING = "WAITING_USER"
 INBOX = "chat_inbox"        # a message the operator sent; delivered later, in order
 MESSAGE = "user_message"    # the same message as the model saw it, after a complete exchange
 TURN_ENDED = "turn_ended"   # a turn that ended without an answer, and why
+STEP_BACK = "step_back"     # the runtime's reminder in a long turn: what was asked, and to move on
+EVERY_STEPS = 15
 TITLE = "chat_title"
 MAX_MESSAGE = 32_768
 MAX_TITLE = 80
+MAX_JOB = 1200
 STOPPED = "stopped by you"
 UNKNOWN = "the turn ended before this finished; whether it took effect is unknown"
 NOT_STARTED = "the turn ended before this started"
@@ -68,6 +73,30 @@ def undelivered(events):
 
 def deliveries(events):
     return [(MESSAGE, {"text": text, "inbox": seq}) for seq, text in undelivered(events)]
+
+
+def step_back(events, prompt):
+    """The reminder due now, as a record, or None: one for every EVERY_STEPS answers since the operator's
+    last message. A small model loses the job in a long turn (Grandpa's Santa page, 2026-12-25: three runs,
+    each lost on one hidden address, the page never begun). It refuses nothing and stops nothing."""
+    steps, told, job = 0, 0, prompt
+    for event in events:
+        if event["kind"] == MESSAGE:
+            steps, told, job = 0, 0, event["payload"]["text"]
+        elif event["kind"] == TURN_ENDED:
+            steps, told = 0, 0
+        elif event["kind"] == "assistant":
+            steps += 1
+        elif event["kind"] == STEP_BACK:
+            told = steps
+    if steps - told < EVERY_STEPS:
+        return None
+    asked = job if len(job) <= MAX_JOB else job[:MAX_JOB] + " [...]"
+    return (STEP_BACK, {"steps": steps, "text": (
+        f"[Runtime reminder, not the operator: {steps} steps so far on this request: \"{asked}\" Take stock now. "
+        "Which parts of the request are not started yet? If one part will not give way, stop working on it, use the "
+        "best answer you have, say plainly what you could not find, and do the parts that are not started. "
+        "If the work is moving, carry on.]")})
 
 
 def open_calls(events):

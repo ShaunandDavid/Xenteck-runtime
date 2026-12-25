@@ -2779,6 +2779,17 @@ Same direction as the open seat. Three changes, each with the default path uncha
   began the page, so the brief now says to stop after about five tries, say
   what was not found and finish the job; and the page reader says when a page
   builds itself with scripts.
+- **His third run** (2026-12-25 00:51 Eastern, watched live): misplaced commands
+  ran (11 in the first 45 answers), but the brief's sentence did not hold a small
+  model, and it was lost on the same address again. So: every 15 answers in one
+  turn the runtime adds a reminder with the request's own words, marked as the
+  runtime's and recorded (`step_back`); it refuses and stops nothing. The file
+  tools take `/workspace/...`, the name the terminal shows. The terminal's
+  `/tmp` lasts between commands, as on any computer. It is a folder of its own,
+  never inside the home or the workspace, because a command could put a link
+  there and the next container would mount what it points at.
+  Reading a background job without naming one reads the newest, or says that none
+  was started.
 - **In tryout mode** the workspace is the model's own: `.env`, `.git` and the
   like are no longer held back from its tools or made read-only in its terminal.
   A Git folder a model wrote can hold hooks, so do not run your own Git inside

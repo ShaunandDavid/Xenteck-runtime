@@ -126,11 +126,24 @@ async def _searches(origin):
         return False
 
 
+def empty(path):
+    """The terminal's /tmp starts empty with each start of the window, as on a computer that was restarted.
+    A link in it is removed, never followed."""
+    if path.is_symlink() or not path.is_dir():
+        return
+    for entry in path.iterdir():
+        if entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry, ignore_errors=True)
+        else:
+            entry.unlink(missing_ok=True)
+
+
 def prepare(config, home, *, search=SEARCH):
     """Everything the chat window can use on this machine: (seat options, what it can do, what is missing)."""
     options, missing = terminal(config)
     if "shell_image" in options:
         options["shell_home"] = str(folder(home / "home"))
+        options["shell_tmp"] = str(folder(home / "tmp"))
     can, gaps = ["files"], []
     if "shell_image" in options:
         can.insert(0, "terminal with internet" if "shell_gateway" in options else "terminal")
@@ -207,6 +220,7 @@ def main(argv=None):
         print(f"Something is already using port {args.port}. If the chat window is already running, use that one.",
               file=sys.stderr)
         return 2
+    empty(home / "tmp")
     import uvicorn
     from .api import create_app
     token = secrets.token_urlsafe(48)
