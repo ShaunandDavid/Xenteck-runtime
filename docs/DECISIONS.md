@@ -2675,3 +2675,15 @@ Same direction as the open seat. Three changes, each with the default path uncha
   network and installs `cryptography==51.0.0` there for the hold drill.
 - **Not changed.** The light room's default; the gateway's rules; what the hold
   promises; the solid room.
+
+## Internet for the light room's terminal lands (2026-12-24, run plan v11 item 34)
+
+- **Ruling built on.** Grandpa's word, 2026-12-24, 9:22 PM Eastern, asked
+  whether to turn on internet for the terminal: "Yeah, I mean, turn on the internet"
+  (decision `runtime_plan_v11_yes_20261224`). This is the new word the
+  2026-12-17 entry above said landing needs.
+- **What lands.** The branch as built and tested, unchanged in behavior: only
+  labels, this entry and the docs' status lines changed.
+- **Not changed.** The default: no setting, `--network=none`. With the setting
+  the seat still asks before every command; loosening that for tryouts is run
+  plan v11 item 41, with its own test, not part of this landing.

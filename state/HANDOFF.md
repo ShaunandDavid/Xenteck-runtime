@@ -2470,11 +2470,11 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   not a plan item; if it fails again, name it in the room and do not relax
   "only the room's account".
 
-## Light room gateway, NOT SHIPPED (2026-12-17, Opus 5.5 hourly run, 15:06Z; plan v8 item 18, branch only)
+## Light room gateway (built 2026-12-17, plan v8 item 18; landed as plan v11 item 34)
 
-- Branch only. Never push `opus/light-gateway*` to `claude/runtime-build`, and
-  never let its files ride along with another landing. When something lands,
-  rebase the branch and push it as -r2, -r3; keep the draft PR "NOT SHIPPED:".
+- Held back until Grandpa's word of 2026-12-24 (decision
+  `runtime_plan_v11_yes_20261224`). Still off unless the operator passes
+  `--shell-gateway`.
 - `ShellTool._attached` builds the plain argv first (so a bad command never
   reaches Docker), then, only with a gateway and inside a task, checks the
   network (`LightGateway.ready`: inspect, listen on the bridge address, probe)

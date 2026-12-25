@@ -1,8 +1,7 @@
 """The light room's terminal on the network, by operator opt-in only, through the allow-list gateway.
 
-BUILT ON A BRANCH, NOT LANDED. Grandpa's word (2026-12-17, 9:56 AM Eastern): "hold off on internet for
-now or if its a pain in the butt job maybe wire it up just dont ship" (decision
-runtime_light_room_internet_word_20261217; run plan v8 item 18). Landing it needs a new word from him.
+Held back by Grandpa's word of 2026-12-17 (run plan v8 item 18) and landed on his word of 2026-12-24,
+9:22 PM Eastern: "Yeah, I mean, turn on the internet" (decision runtime_plan_v11_yes_20261224; plan v11 item 34).
 
 Without this setting nothing changes: the light room's containers run with --network=none, byte for
 byte as before (shell_tool.ShellTool.argv).

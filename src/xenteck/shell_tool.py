@@ -13,7 +13,7 @@ Jobs live in this runtime process, belong to the task that started them, are cap
 MAX_JOBS per task and are all stopped when that task's run ends (finished, cancelled, held or
 timed out). A runtime that dies leaves containers the next sweep removes.
 
-The one network option (light_gateway.py, built on a branch and not landed, by Grandpa's word):
+The one network option (light_gateway.py), off unless the operator turns it on:
 with an operator's gateway, a task's containers join an internal Docker network whose only
 reachable service is the allow-list gateway, get the task's proxy URL through an env file, and use
 scope shell:gateway, which is not workspace-internal, so an open seat asks before each command.

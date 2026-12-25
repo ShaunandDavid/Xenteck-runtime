@@ -1,7 +1,6 @@
 """The light room's terminal on the network through the allow-list gateway (run plan v8 item 18).
 
-BUILT ON A BRANCH, NOT LANDED, by Grandpa's word of 2026-12-17: "hold off on internet for now or if
-its a pain in the butt job maybe wire it up just dont ship".
+Held back by Grandpa's word of 2026-12-17; landed on his word of 2026-12-24 (plan v11 item 34).
 
 Pass line (RealLightGateway, opt-in, real Docker and an internal network the CI step made): "Light
 room gateway: a listed host passed through the gateway and is in the ledger; an unlisted host, an IP

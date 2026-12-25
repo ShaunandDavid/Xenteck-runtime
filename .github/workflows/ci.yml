@@ -1221,7 +1221,7 @@ jobs:
           grep -Eq '^Ran 1 test' tool-gaps-docker.log
           grep -Fqx 'OK' tool-gaps-docker.log
           rm tool-gaps-docker.log
-          # Run plan v8 item 18, BRANCH ONLY, NOT SHIPPED: the light room's terminal through the allow-list
+          # Run plan v8 item 18, landed as v11 item 34: the light room's terminal through the allow-list
           # gateway on an internal network. The rule after the network is the operator's (docs/LIGHT_GATEWAY.md):
           # that network reaches this machine only at the gateway's port.
           python -m pip install --quiet 'cryptography==51.0.0'

@@ -3179,9 +3179,9 @@ printed no key; with a wrong key it said so plainly."
 | `xenteck hosted check --help` reaches the command through the CLI | Fixture-tested |
 | The check against any real provider; the sample profiles | Unverified (Grandpa's own check, H8) |
 
-## Light room gateway, NOT SHIPPED (2026-12-17, Opus 5.5 hourly run, 15:06Z; plan v8 item 18, branch only)
+## Light room gateway (built 2026-12-17, Opus 5.5 hourly run, plan v8 item 18; landed as plan v11 item 34)
 
-Built on `opus/light-gateway`, never landed (Grandpa's word). `src/xenteck/light_gateway.py`,
+Built on `opus/light-gateway`, held back until Grandpa's word of 2026-12-24 (`runtime_plan_v11_yes_20261224`). `src/xenteck/light_gateway.py`,
 `src/xenteck/shell_tool.py` (`gateway=`), `src/xenteck/cli.py` (`--shell-gateway`),
 `src/xenteck/seat_brief.py`, `tests/test_light_gateway.py` (9). The CI sandbox job runs it
 against real Docker and pins its pass line: "Light room gateway: a listed host passed through

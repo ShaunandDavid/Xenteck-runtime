@@ -1,12 +1,10 @@
 # Internet for the light room's terminal, through the allow-list gateway
 
-**Status: built on a branch, NOT LANDED, by Grandpa's word.** On 2026-12-17 at
-9:56 AM Eastern he said: "hold off on internet for now or if its a pain in the
-butt job maybe wire it up just dont ship" (decision
-`runtime_light_room_internet_word_20261217`; run plan v8 item 18). This lives
-on the branch `opus/light-gateway` with a draft pull request titled
-"NOT SHIPPED: ...". It is not on `claude/runtime-build`. Landing it needs a new
-word from Grandpa.
+**Status: approved to land, off unless the operator turns it on.** It was built
+on a branch and held back by Grandpa's word of 2026-12-17 ("just dont ship",
+decision `runtime_light_room_internet_word_20261217`; run plan v8 item 18). On
+2026-12-24 at 9:22 PM Eastern he said "Yeah, I mean, turn on the internet"
+(decision `runtime_plan_v11_yes_20261224`; run plan v11 item 34).
 
 ## What it is
 

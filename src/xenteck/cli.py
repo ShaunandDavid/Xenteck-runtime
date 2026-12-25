@@ -195,7 +195,7 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
         # head-and-tail summary inside it; the open budget shows the full 48 KB.
         light_gateway = None
         if shell_gateway is not None:
-            # Built on a branch, not landed (run plan v8 item 18): the light room's containers reach
+            # Off unless the operator names a gateway file (plan v11 item 34): the light room's containers reach
             # HTTPS only through the allow-list gateway on an internal Docker network.
             from .light_gateway import LightGateway, LightGatewaySettings
             if Path(shell_gateway).absolute().resolve().is_relative_to(workspace.root.resolve()):
@@ -382,7 +382,7 @@ def add_seat_options(parser):
                              "workspace mounted read-write")
     parser.add_argument("--shell-seconds", type=int, help="Per-command shell limit in seconds (default 120)")
     parser.add_argument("--shell-gateway", metavar="FILE",
-                        help="NOT SHIPPED (built on a branch): let the light room's containers reach HTTPS only "
+                        help="Let the light room's containers reach HTTPS only "
                              "through the allow-list gateway, on the internal Docker network named in this "
                              "private settings file outside the workspace (network, port, allow); every request "
                              "is recorded and every command asks first. See docs/LIGHT_GATEWAY.md")
