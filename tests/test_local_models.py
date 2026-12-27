@@ -22,8 +22,8 @@ try:
 except ImportError:
     httpx = None
 
-from test_chat_window import kinds
-from test_connections import KEYS, ApisWindow
+from test_chat_window import kinds, said
+from test_connections import KEYS, ApisWindow, presets
 from xenteck import local_models, tryout
 from xenteck.connections import Connections
 from xenteck.local_models import LABEL, LocalProgram, canonical, suggested
@@ -34,6 +34,8 @@ SIZE_FIRST = ("A model on this computer: nothing came down before its size was s
               "its pinned SHA-256 before it was unpacked; a file that did not match was thrown away with nothing installed.")
 OWN_PORT = ("A model on this computer: the program ran on a loopback port of its own with its cloud features off, listed "
             "what could use tools, and was gone when the window stopped; one a killed window left behind was ended at the next start.")
+WHAT_GOES = ("A model on this computer: its own conversation reached no provider; moved to a hosted model, the "
+             "conversation took what was said here with it, as the guide says.")
 IN_WINDOW = ("A model on this computer: added in the window with no key, it did a tool job under plain tool names inside its "
              "own window and the record named it; a model with no tools, no memory or no download was refused in plain words; "
              "the wall on addresses stood.")
@@ -329,7 +331,7 @@ class HereWindow(ApisWindow):
         self.program = LocalProgram(self.root / "local-model", pin=self.library.pin, fetch=self.library.fetch,
                                     memory=8 * GIB, graphics=False)
         return Connections(self.config, self.keys, write=tryout.private_write, inside=(self.root / "work",),
-                           network=self.network, timeout=20, local=self.program)
+                           network=self.network, timeout=20, presets=presets(), local=self.program)
 
     def close(self):
         super().close()
@@ -376,7 +378,7 @@ class InTheWindow(unittest.TestCase):
         window = self.window()
         offers = window.http.get("/chat/apis").json()["offers"]
         self.assertEqual(offers[-1], {"label": LABEL, "name": "On this computer", "keys": None, "here": True,
-                                      "about": "A small model that runs here. No key, no cost, nothing leaves"})
+                                      "about": "A small model that runs on this computer. No key, no cost"})
         self.assertEqual(window.http.get("/chat/local").json()["installed"], False)
         # Before anything is downloaded: adding is refused, and so is a download whose size was not asked for.
         for path, body, words in (("/chat/apis", {"api": LABEL, "model": "tiny:1b"}, "the model program is not on this computer yet"),
@@ -412,7 +414,10 @@ class InTheWindow(unittest.TestCase):
                          ("tiny:1b", 16_384, 4_096, False))
         self.assertLessEqual(len(json.dumps(first)) / 2.5 + first["options"]["num_predict"], 16_384)
         self.assertEqual([(m["role"], m.get("tool_name")) for m in second["messages"][-2:]], [("assistant", None), ("tool", "file_write")])
-        self.assertIn("Model: on this computer. You are tiny:1b", first["messages"][0]["content"])
+        # Its brief says what stays here and what does not: its own answers, and not what a tool sends out.
+        self.assertIn("Model: on this computer. You are tiny:1b, run by a program on the operator's own machine. Your own "
+                      "answers go to no provider. A tool that reaches outside (a search, a page, the terminal's internet, "
+                      "a picture, a connected app) still sends what you put into it.", first["messages"][0]["content"])
         # A model that thinks is asked to, so its thinking stays apart from its answer.
         window.post(f"/chats/{key}/messages", text="Once more", model="@this-computer/thinker:1b")
         window.rest(key)
@@ -473,6 +478,22 @@ class InTheWindow(unittest.TestCase):
             asyncio.run(anext(seat.generate([{"role": "user", "content": "hi"}], [], None)))
         self.assertEqual((str(refused.exception), refused.exception.sent),
                          ("the model program is not on this computer yet; add it with the APIs button", False))
+
+        # What the guide says about moving: a conversation with a model here reached no provider, and moved to a
+        # hosted model it takes what was said here with it.
+        window.download("tiny:1b")
+        window.post("/chat/apis", api=LABEL, model="tiny:1b")
+        key = window.post("/chats", text="Write hello.txt, and keep this to yourself")["id"]
+        window.rest(key)
+        self.assertEqual([line for line, _, _ in window.provider.requests if line.startswith("POST")], [])
+        window.post("/chat/apis", api="openrouter", key=KEYS["openrouter"])
+        window.provider.replies = [said("Hosted here.")]
+        window.post(f"/chats/{key}/messages", text="And now you", model="maker/one")
+        self.assertEqual(kinds(window.rest(key), "model")[-1]["text"], "Hosted here.")
+        sent = [body for line, _, body in window.provider.requests if line.startswith("POST")]
+        self.assertEqual(len(sent), 1)
+        self.assertIn("keep this to yourself", json.dumps(sent[0]["messages"]))
+        self.passed.append(WHAT_GOES)
 
 
 if __name__ == "__main__":

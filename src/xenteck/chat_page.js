@@ -463,7 +463,7 @@ function chooseApi(offer) {
   $('api-title').textContent = offer.here ? 'A model on this computer' : had ? 'Change the ' + offer.name + ' key' : 'Add an API';
   $('api-other').hidden = offer.label !== 'other';
   $('api-here').hidden = !offer.here; $('api-key-row').hidden = Boolean(offer.here);
-  $('api-hint').textContent = offer.here ? 'It runs on this computer\'s own processor, or its graphics card if it has one: slower than the big ones, no key, no cost, and nothing you type leaves this computer. Names are the ones at ollama.com/library. Nothing is downloaded until you have seen its size.'
+  $('api-hint').textContent = offer.here ? 'It runs on this computer\'s own processor, or its graphics card if it has one: slower than the big ones, no key, no cost, and what you type goes to no model company. Searches, pages, pictures and connected apps still go out as with any model, and moving a conversation to a hosted model sends it what was said. Names are the ones at ollama.com/library. Nothing is downloaded until you have seen its size.'
     : offer.keys ? 'Keys are made at ' + offer.keys + '. Set a spending limit there if it lets you.' : offer.label === 'other' ? 'Put in the address from its documentation.' : '';
   if (offer.here) guarded(readHere)(); else drawHere();
 }

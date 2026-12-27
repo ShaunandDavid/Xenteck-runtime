@@ -237,6 +237,7 @@ jobs:
           grep -Fqx 'A model on this computer: nothing came down before its size was shown, and the program was checked against its pinned SHA-256 before it was unpacked; a file that did not match was thrown away with nothing installed.' "$scratch/local-models.log"
           grep -Fqx 'A model on this computer: the program ran on a loopback port of its own with its cloud features off, listed what could use tools, and was gone when the window stopped; one a killed window left behind was ended at the next start.' "$scratch/local-models.log"
           grep -Fqx 'A model on this computer: added in the window with no key, it did a tool job under plain tool names inside its own window and the record named it; a model with no tools, no memory or no download was refused in plain words; the wall on addresses stood.' "$scratch/local-models.log"
+          grep -Fqx 'A model on this computer: its own conversation reached no provider; moved to a hosted model, the conversation took what was said here with it, as the guide says.' "$scratch/local-models.log"
           grep -Eq '^Ran 5 tests' "$scratch/local-models.log"
           grep -Fqx 'OK' "$scratch/local-models.log"
           # The runner's own Chrome photographs a page; every test must run.

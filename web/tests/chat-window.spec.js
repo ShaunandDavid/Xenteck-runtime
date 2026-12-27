@@ -222,7 +222,7 @@ test('chat window: a model on this computer is added from the APIs screen, its s
   await apis.getByRole('radio',{name:/On this computer/}).click();
   await expect(apis.getByRole('heading',{name:'A model on this computer'})).toBeVisible();
   await expect(page.locator('#api-key')).toBeHidden();
-  await expect(page.locator('#api-hint')).toContainText('nothing you type leaves this computer');
+  await expect(page.locator('#api-hint')).toContainText('what you type goes to no model company. Searches, pages, pictures and connected apps still go out');
   const model=page.getByLabel('Model',{exact:true}), button=page.locator('#api-add'), said=page.locator('#api-said');
   await expect(model).toHaveValue('qwen3:4b');  // what fits this machine's memory, offered and not started
   await expect(button).toHaveText('Check and add');

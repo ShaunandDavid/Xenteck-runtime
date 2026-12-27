@@ -13,7 +13,7 @@ A model's name in the window is the maker's own name; for any API but the first 
 conversation so far began.
 
 One more kind needs no key and no address: a model that runs on this computer (local_models.py, Grandpa's
-word of 2026-12-27). It is "@this-computer/NAME" in the window, listed last, and sends nothing anywhere.
+word of 2026-12-27). It is "@this-computer/NAME" in the window, listed last, and its own calls go to no provider.
 """
 import asyncio
 import json

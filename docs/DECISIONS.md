@@ -3091,6 +3091,13 @@ Same direction as the open seat. Three changes, each with the default path uncha
   real window server with the whole tool list, the real program and the real qwen3:1.7b: asked for a file, it
   called `file.write`, the file held `hello`, and it said so; 170 and 67 seconds, 2,717 and 2,783 tokens in.
   Alone, on a short prompt: qwen3:4b read 35 tokens a second and wrote 2; qwen3:1.7b read 75 and wrote 4.
+- **What "on this computer" means, corrected before it landed.** The first build's page, guide and brief said
+  nothing leaves the computer. The hourly run looked a second time (room entry
+  `opie_room_20261227_1509z_ATTENDED_CHAT_second_look_at_156_nothing_leaves_is_too_strong`) and showed two ways
+  words went out: a local model called `picture_make` and its prompt went to OpenRouter, and a line typed to a local
+  model went to a hosted one as history after a switch. Searches, pages, the terminal's internet and connected apps
+  do the same. All four places now say that the model's own calls go to no provider and name what still goes out.
+  A switch that keeps a whole conversation on the computer is not built; it is Grandpa's to ask for.
 - **Not covered by any wall.** The program has no password, and Ollama answers pages served from `localhost`. A
   page open in a browser on that computer (one a model built and showed, or any site) that tried this machine's
   ports one by one could find it. It could then use the model, or fetch or delete models in that folder. It could

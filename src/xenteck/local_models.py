@@ -12,7 +12,13 @@ root and nothing outside that folder is changed.
 
 What it opens: nothing. The program listens on this machine's own loopback address, on a port picked at each
 start (never Ollama's well-known 11434, which a web page could guess), with its cloud features off, and it is
-stopped when the window stops. A conversation with a model here sends nothing anywhere: no key, no provider.
+stopped when the window stops.
+
+What stays here and what does not: the model's own calls go to no provider and need no key. The tools are the
+same as for any model, so a search, a page, the terminal's internet, a made picture and a connected app still
+send what they send; and a conversation moved to a hosted model takes what was said here with it. The window,
+the guide and the model's own brief say exactly that (a second look by the hourly run, 2026-12-27, found they
+had said "nothing leaves").
 """
 import asyncio
 from dataclasses import replace
@@ -38,7 +44,7 @@ from .ollama import OllamaProvider, _wire_name
 
 LABEL = "this-computer"
 NAME = "On this computer"
-ABOUT = "A small model that runs here. No key, no cost, nothing leaves"
+ABOUT = "A small model that runs on this computer. No key, no cost"
 FILE = "local-model.json"
 # The one release this runtime installs: the file's size and SHA-256 as its own release lists them, read and
 # checked on 2026-12-27 (docs/DECISIONS.md). A newer model can need a newer program: that is a change here.
@@ -453,8 +459,9 @@ class LocalSeat(OllamaProvider):
         return LocalSeat(self.program, canonical(model), timeout=self.timeout)
 
     def brief_line(self):
-        return (f"Model: on this computer. You are {self.model}, run by a program on the operator's own machine: "
-                "nothing in this task is sent to a provider.")
+        return (f"Model: on this computer. You are {self.model}, run by a program on the operator's own machine. "
+                "Your own answers go to no provider. A tool that reaches outside (a search, a page, the terminal's "
+                "internet, a picture, a connected app) still sends what you put into it.")
 
     def names_of(self, tools):
         plain = hosted.one_name_each(tool["name"] for tool in tools)
