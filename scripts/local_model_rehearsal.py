@@ -6,12 +6,19 @@ is removed at the end; the operator's own tryout folder is not touched. It then 
 the way `xenteck tryout` does, with this machine's real terminal if it has one, adds the model through the window's
 own routes and gives it one small job. No provider is called and no key exists.
 
-    .venv/bin/python scripts/local_model_rehearsal.py [MODEL]
+    .venv/bin/python scripts/local_model_rehearsal.py [MODEL] [--file PATH.gguf]
+
+It then removes that model through the window, and rehearses a model file of the operator's own (the Browse
+button) with the kind of file he would pick: one small model file as LM Studio's own community publishes it
+(Qwen3-0.6B-Q4_K_M.gguf, 0.48 GB, from huggingface.co, checked against its SHA-256), sent in through the window's
+routes in pieces, the way the page sends a file he picked. With --file, that file is sent and none is downloaded.
 
 It ends 0 when the path worked: the size said first, a checked download, the program on a loopback port of its own,
-and a real answer from the model in the record. Whether the model did the job is reported and is not the pass mark:
-that measures the model, not the runtime.
+a real answer from the model in the record; then Remove taking the model off the disk, the file said first, kept
+once under its SHA-256, made a model, loaded by the real program, and a real answer from it. Whether a model did the
+job, and whether a file's model can use tools, are reported and are not the pass mark: they measure the model.
 """
+import hashlib
 import json
 from pathlib import Path
 import secrets
@@ -31,9 +38,15 @@ import uvicorn  # noqa: E402
 
 from xenteck import tryout  # noqa: E402
 from xenteck.api import create_app  # noqa: E402
-from xenteck.local_models import LABEL, PIN  # noqa: E402
+from xenteck.local_models import LABEL, PIN, fetch  # noqa: E402
 
 JOB = "Write a file named hello.txt that contains only the word hello. Then say in one sentence what you did."
+# The file for the Browse leg: LM Studio's community build of a small model, at one commit of its repository, read
+# and checked on 2026-12-27. It is the kind of file an operator has in his LM Studio folder.
+OWN = {"file": "Qwen3-0.6B-Q4_K_M.gguf", "bytes": 484_219_808, "from": "huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF",
+       "sha256": "cd47557a67d7e8f2891d98b5e1dbf2988544569fdf4f1bdb30e92b71aa61b548",
+       "url": "https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/3334d820ab76652cf6e242d7c6302b10f0951f23/"
+              "Qwen3-0.6B-Q4_K_M.gguf"}
 
 
 def own_addresses():
@@ -54,7 +67,45 @@ def answers(address, port):
         return False
 
 
+class Halt(Exception):
+    """A leg that cannot go on; the check before it said why."""
+
+
+def kept_for(models, model):
+    """The file the program keeps for a model it downloaded, to see that Remove takes it off the disk."""
+    name, _, tag = model.partition(":")
+    listed = json.loads((models / "manifests" / "registry.ollama.ai" / "library" / name / tag).read_text())
+    digest = next(layer["digest"] for layer in listed["layers"] if layer["mediaType"] == "application/vnd.ollama.image.model")
+    return models / "blobs" / digest.replace(":", "-")
+
+
+def own_file(folder):
+    """Download the pinned community model file whole and check it; None if what came is not that file."""
+    folder.mkdir()
+    path, seen, size = folder / OWN["file"], hashlib.sha256(), 0
+    with fetch(OWN["url"], None, 120) as reply, open(path, "wb") as out:
+        while chunk := reply.read(1_048_576):
+            size += len(chunk)
+            if size > OWN["bytes"]:
+                break
+            seen.update(chunk)
+            out.write(chunk)
+    return path if size == OWN["bytes"] and seen.hexdigest() == OWN["sha256"] else None
+
+
+def sha256(path):
+    seen = hashlib.sha256()
+    with open(path, "rb") as file:
+        while chunk := file.read(8 * 2**20):
+            seen.update(chunk)
+    return seen.hexdigest()
+
+
 def main(argv):
+    given = None
+    if "--file" in argv:
+        at = argv.index("--file")
+        given, argv = Path(argv[at + 1]).resolve(), argv[:at] + argv[at + 2:]
     model = argv[0] if argv else "qwen3:1.7b"
     bad, marks = 0, []
 
@@ -139,6 +190,71 @@ def main(argv):
             print(("The model did the job: hello.txt holds " + repr(target.read_text()[:40])) if target.exists() else
                   "The model answered but did not write the file (a small model sometimes does not). This is not the pass mark.")
             print("Its last words:", (words[-1] if words else "(none)")[:300].replace("\n", " "))
+
+            # A model file of his own, the way the Browse button brings one in.
+            models = home / "local-model" / "models"
+            kept = kept_for(models, said["model"])
+            status, removed = post("/chat/local/remove", model=said["model"])
+            left = [row["id"] for row in http.get("/chat/local/models").json()]
+            check(status == 200 and removed["removed"] == said["model"] and said["model"] not in left and not kept.exists()
+                  and http.get("/chat/apis").json()["connected"] == [],
+                  f"Remove took {said['model']} off this computer: out of the list, its file gone from the disk, the seat disconnected"
+                  if status == 200 else f"it could not be removed: {removed}")
+            source = given
+            if source is None:
+                began = time.monotonic()
+                source = own_file(root / "own")
+                check(source is not None, f"a model file as LM Studio's community publishes it came down and matched its SHA-256: "
+                      f"{OWN['file']}, {OWN['bytes'] / 1e9:.2f} GB, from {OWN['from']} ({time.monotonic() - began:.0f} s)")
+                if source is None:
+                    raise Halt
+            size, digest = source.stat().st_size, sha256(source)
+            early = [http.post("/chat/local/file/piece?at=0", content=b"GGUF").status_code, http.post("/chat/local/file/done").status_code]
+            check(early == [422, 422], "a piece of a file, or its end, is refused before the file was said")
+            status, told = post("/chat/local/file", name=source.name, bytes=size)
+            check(status == 200 and told["program_bytes"] == 0 and not told["present"] and told["enough"]
+                  and not (home / "local-model" / "file.part").exists() and not (models / "blobs" / f"sha256-{digest}").exists(),
+                  f"the file is said first and nothing has been kept: {source.name}, {size / 1e9:.2f} GB, would be the model {told['model']}"
+                  + ("" if told.get("fits", True) else " (said: it may be too big for this machine's memory)")
+                  if status == 200 else f"the file could not be said: {told}")
+            began, at = time.monotonic(), 0
+            with open(source, "rb") as file:
+                while status == 200 and (chunk := file.read(told["piece"])):
+                    status = http.post(f"/chat/local/file/piece?at={at}", content=chunk).status_code
+                    at += len(chunk)
+            status = http.post("/chat/local/file/done").status_code if status == 200 else status
+            job = {"finished": status != 202, "error": f"the window refused it ({status})", "tools": None, "loads": None}
+            while not job["finished"]:
+                time.sleep(1)
+                job = http.get("/chat/local").json()["job"]
+            blobs = sorted(path.name for path in (models / "blobs").iterdir() if path.stat().st_size == size)
+            check(job["error"] is None and blobs == [f"sha256-{digest}"] and not (home / "local-model" / "file.part").exists(),
+                  f"it went in through the window in {-(-size // told['piece'])} pieces and is kept once, under its SHA-256, "
+                  f"as the model {told['model']} ({time.monotonic() - began:.0f} s)"
+                  if job["error"] is None else f"the file could not be made a model: {job['error']}")
+            check(job["error"] is None and job["loads"] is None,
+                  "the real program loaded it" if not job.get("loads") else f"the real program did not load it: {job['loads']}")
+            print("The file's model can use tools." if job["tools"] else "The file's model can only talk: it was offered no tools.", flush=True)
+            status, added = post("/chat/apis", api=LABEL, model=told["model"])
+            rows = {row["id"]: row for row in http.get("/chat/local/models").json()}
+            check(status == 201 and told["model"] in rows and added.get("tools") == job["tools"],
+                  "it was added with no key and is in the list of models on this computer" if status == 201 else f"it could not be added: {added}")
+            (work / "hello.txt").unlink(missing_ok=True)
+            began = time.monotonic()
+            status, started = post("/chats", text=JOB, model=f"@{LABEL}/{told['model']}")
+            view = {"working": status == 201, "items": []}
+            while view["working"] and time.monotonic() - began < 1_700:
+                time.sleep(2)
+                view = http.get(f"/chats/{started['id']}").json()
+            words = [item.get("text", "") for item in view["items"] if item["type"] == "model"]
+            check(bool(words) and not view["working"],
+                  f"the model from the file answered in {time.monotonic() - began:.0f} s" if words else
+                  f"no answer from the file's model: {[i for i in view['items'] if i['type'] == 'ended']}")
+            print(("It did the job: hello.txt holds " + repr((work / "hello.txt").read_text()[:40])) if (work / "hello.txt").exists() else
+                  "It answered but did not write the file. This is not the pass mark.")
+            print("Its last words:", (words[-1] if words else "(none)")[:300].replace("\n", " "))
+        except Halt:
+            pass  # what stopped it was said by the check before it
         finally:
             http.close()
             server.should_exit = True

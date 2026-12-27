@@ -3107,3 +3107,53 @@ Same direction as the open seat. Three changes, each with the default path uncha
   reach; no machine with one was tried). A model from the operator's own file. Showing the answer as it is written.
   Pictures. Deleting a model from the window. His laptop: nothing was downloaded to it and the window there was not
   touched.
+
+## A model file of his own, and Remove (2026-12-27, Eastern)
+
+- **Ruling built on.** Grandpa, 4:29 PM Eastern: "why don't we just have a browse button ... I had like 2 other smaller
+  models in LM Studios ... a couple of smaller models that I want to try, I'll delete one, put one in ... it's just
+  restrictive. If something don't work, it just isn't going to work ... you could even have it, say like, this is
+  the file extension that would work". At 4:40 PM: "All right, then go do it." Built by Opie on Fable 5.2.
+- **Built.** On the **On this computer** screen: **Browse for a model file**, one line saying model files end in
+  `.gguf`, a list of the models on this computer, and a **Remove** beside each. In `src/xenteck/local_models.py`
+  (`file_statement`, `file_piece`, `begin_file`, `remove`), `connections.py` (`remove_model`) and the window's routes
+  under `/chat/local/`.
+- **Choices of mine, for Grandpa to strike.**
+  1. *The file is copied in, not used where it is.* The window is a web page: the browser hands it the file he
+     picked, never where the file is. So the model is on the disk twice, once where he had it and once in the
+     runtime. Inside the runtime it is kept once: the copy is moved into the program's own store under its SHA-256
+     and not copied a second time. Checked with the real program (0.40.26): after the move it found the file under
+     that SHA-256 and made the model from it.
+  2. *Said first, and the server holds to it.* The name the model gets, the size, whether the program has to come
+     down first, and whether it looks too big for this computer's memory are on the page before a byte is kept. The
+     server refuses a piece of a file it was not told about, and a file whose first four bytes are not `GGUF`; the
+     page checks the same before it sends anything, so a wrong file is said at once.
+  3. *Named for its file*, in the letters a model name can have, ending in `:file`, so the list shows where it came
+     from.
+  4. *Loaded once before he is told it is ready.* Tried with the real program: a speech model's `.gguf` was made
+     into a "model" without complaint and failed only when asked to load ("unknown model architecture"). So after a
+     file is made a model the program is asked to load it, with the window a chat uses; one that does not load stays
+     in the list, with why in plain words and **Remove** beside it.
+  5. *A model with no tools is no longer turned away.* His word was "less restrictive". It is seated to talk only:
+     it is sent no tools, its brief ends by telling it so, and the list marks it "talks only". Before today the
+     window refused it.
+  6. *Not taken:* a model split over several files, and an `mmproj` file (the part of some models that reads
+     pictures). Both are refused by name, in plain words.
+  7. *Remove* deletes through the program's own delete. If new conversations started with that model they start
+     with another one that is here, one that can use tools first; with none left, **On this computer** is
+     disconnected. The **Remove** on the **On this computer** line itself still only disconnects.
+  8. *An unknown refusal carries the program's own words*, cut to 200 characters, as "(it said: ...)". Refusals this
+     runtime has words for (memory, a model that is gone, a kind of model the program does not know) stay in plain
+     words only.
+- **Found on the way, with the real program on a cloud machine with two cores and 7.8 GiB.** The same family of
+  model behaved differently by where its file came from. Qwen3-0.6B as LM Studio's own community publishes it
+  (`lmstudio-community/Qwen3-0.6B-GGUF`, 0.48 GB) went in through the window, loaded, and wrote the file it was
+  asked for in 92 seconds. The file the Ollama library keeps for qwen3:1.7b, brought in bare, was made, loaded and
+  listed with tools; given the same job it thought for 21 minutes and 4,096 tokens before it called the tool, and in
+  one earlier try the program refused its request. A bare file carries only what is inside it: the library's own
+  template and settings for that model do not come with it. That is his "If something don't work, it just isn't
+  going to work", and why the rehearsal uses the kind of file he would pick.
+- **Not done, and not checked.** His two LM Studio models (5.2 GB and 5.0 GB; the runtime's side of his laptop has
+  6.7 GiB of memory, so they probably do not fit as it is set up; neither was tried and nothing was put on his
+  laptop). A graphics card. A window size that grows with the computer. Reading pictures. The gap named above (the
+  program has no password) is still open.

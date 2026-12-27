@@ -79,11 +79,14 @@
       </div>
       <div id="api-here" hidden>
         <label>Model <input id="here-model" maxlength="128" placeholder="qwen3:4b" autocomplete="off" spellcheck="false"></label>
+        <div class="row"><button type="button" id="here-browse" class="quiet">Browse for a model file</button><small class="hint">Model files end in .gguf</small></div>
+        <input type="file" id="here-file" accept=".gguf" hidden>
       </div>
       <label id="api-key-row">API key <input id="api-key" type="password" maxlength="4200" autocomplete="new-password" spellcheck="false" placeholder="Paste it here"></label>
-      <p id="api-hint" class="hint"></p>
       <p id="api-said" class="note" role="status" hidden></p>
       <div class="row"><span class="grow"></span><button id="api-add">Test and save</button></div>
+      <div id="here-list" hidden></div>
+      <p id="api-hint" class="hint"></p>
     </form>
   </div>
 </dialog>

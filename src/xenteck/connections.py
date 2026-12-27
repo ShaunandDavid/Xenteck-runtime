@@ -174,6 +174,8 @@ class Connections:
 
     def _usable(self, label, rows):
         """The listed models that can hold a conversation with tools, as far as the list says."""
+        if label == HERE:
+            return rows  # one that cannot use tools can still talk (local_models.LocalSeat); its row says so
         skip = self.presets.get(label, {}).get("skip")
         return [row for row in rows if row["tools"] is not False and not (skip and re.search(skip, row["id"], re.I))]
 
@@ -210,18 +212,45 @@ class Connections:
             if HERE not in self._bases and len(self._bases) >= MAX_APIS:
                 raise ValueError(f"{MAX_APIS} APIs are already connected")
             rows = await self.local.models()
-            usable = [row["id"] for row in rows if row["tools"]]
-            want = self.local.seat(model).model if model and model.strip() else next(iter(usable), None)
-            if want is None or want not in {row["id"] for row in rows}:
-                raise ValueError((f"the model {want} is" if want else "no model that can use tools is") +
-                                 " not on this computer yet; download it first. Nothing was saved.")
-            if want not in usable:
-                raise ValueError(f"the model {want} cannot use tools, so it cannot do the work here; pick another model. Nothing was saved.")
-            self.write(self.folder / HERE_FILE, json.dumps({"model": want}) + "\n")
-            self._bases[HERE] = self.local.seat(want)
-            self._seats = {pair: seat for pair, seat in self._seats.items() if pair[0] != HERE}
-            self.trouble.pop(HERE, None)
-            return {"label": HERE, "name": HERE_NAME, "models": len(usable), "model": self.joined(HERE, want)}
+            tools = {row["id"]: row["tools"] for row in rows}
+            want = self.local.seat(model).model if model and model.strip() else self._first(rows)
+            if want is None or want not in tools:
+                raise ValueError((f"the model {want} is" if want else "no model is") +
+                                 " not on this computer yet; add it first. Nothing was saved.")
+            self._seat_here(want)
+            return {"label": HERE, "name": HERE_NAME, "models": len(rows), "model": self.joined(HERE, want), "tools": tools[want]}
+
+    @staticmethod
+    def _first(rows):
+        """The model a new conversation on this computer starts with: one that can use tools before one that only talks."""
+        return next((row["id"] for row in sorted(rows, key=lambda row: not row["tools"])), None)
+
+    def _seat_here(self, model):
+        self.write(self.folder / HERE_FILE, json.dumps({"model": model}) + "\n")
+        self._bases[HERE] = self.local.seat(model)
+        self._seats = {pair: seat for pair, seat in self._seats.items() if pair[0] != HERE}
+        self.trouble.pop(HERE, None)
+
+    async def remove_model(self, model):
+        """Take one model off this computer. If new conversations started with it, they start with another
+        model that is here; when none is left, "On this computer" is no longer connected."""
+        if self.local is None:
+            raise ValueError("this window cannot run a model on this computer")
+        async with self._lock:
+            gone = await self.local.remove(model)
+            rows = await self.local.models()
+            base = self._bases.get(HERE)
+            self._seats.pop((HERE, gone), None)
+            if base is not None and base.model == gone:
+                left = self._first(rows)
+                if left is None:
+                    (self.folder / HERE_FILE).unlink(missing_ok=True)
+                    del self._bases[HERE]
+                    self._seats = {pair: seat for pair, seat in self._seats.items() if pair[0] != HERE}
+                else:
+                    self._seat_here(left)
+            return {"removed": gone, "left": [row["id"] for row in rows],
+                    "model": self.joined(HERE, self._bases[HERE].model) if HERE in self._bases else None}
 
     async def add(self, label, key, *, name=None, address=None, model=None):
         """Test a key with the maker, then save the API (or its new key). Returns what the window says.

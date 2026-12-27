@@ -59,17 +59,33 @@ what you type goes to no model company.
 - A model here works with a short memory: 16,384 tokens in all, a good part of it taken by the tools. In a long
   conversation it loses the start sooner than a hosted model does. It does not see pictures, and its answer
   appears whole, not word by word.
-- A model that cannot use tools cannot do the work here. The window says so and keeps it out of the list.
-- **Remove** takes the seat away. The program and the models stay on the disk, in `~/xenteck-tryout/local-model`.
+- A model that cannot use tools can still talk. It is in the list marked "talks only", it is offered no tools, and
+  its brief tells it so. It cannot run programs, search or keep files.
+- **A model file of your own.** **Browse for a model file** takes one model file from this computer, such as one
+  LM Studio downloaded. Model files end in `.gguf`. The window says first what it would do: the name the model
+  gets (the file's own name, ending in `:file`), its size, and whether it looks too big for this computer's memory.
+  Nothing is copied until you press the button. The file is then copied into the runtime; your own file stays
+  where it is and is not changed. So the model is on the disk twice: once where you had it, once in the runtime.
+  If the program that runs models is not here yet, the button says **Download** and its size first.
+- The program then loads the model once. If it does not load, the window says why in plain words (not enough
+  memory, or a kind of model this program does not know yet), and the model stays in the list with **Remove**
+  beside it. Not taken: a model split over several files, and the `mmproj` file that sits beside some models (the
+  part that reads pictures).
+- **Remove**, beside each model under **On this computer now**, takes that model off this computer: the program
+  deletes its copy. A file of your own that it came from is not touched. If new conversations started with that
+  model, they start with another one that is here; when none is left, **On this computer** is disconnected.
+- **Remove** on the **On this computer** line itself only disconnects it. The program and the models stay on the
+  disk, in `~/xenteck-tryout/local-model`.
 - What it opens: nothing. The program answers on this machine's own loopback address only, on a port picked at each
   start, with its cloud features off. It starts when a model here is first used and stops when the window stops.
   The terminal's containers cannot reach it: the firewall rule that closes this machine to them covers every port.
-- Not yet: a model from a file of your own, one already in LM Studio or in another Ollama on this computer, a
-  choice of window size, and deleting a downloaded model from the window. A newer model can need a newer program
-  than the one pinned here; the window says so, and the pin is one line in `src/xenteck/local_models.py`.
+- Not yet: a model that is in another Ollama on this computer, a choice of window size (every model here gets the
+  same 16,384 tokens, whatever the computer), and reading pictures. A newer model can need a newer program than the
+  one pinned here; the window says so, and the pin is one line in `src/xenteck/local_models.py`.
 
-`scripts/local_model_rehearsal.py` does all of it for real in a temporary folder (it downloads 3.1 GB) and says
-what worked. Hosted CI runs it on a new Windows computer (Fresh Windows).
+`scripts/local_model_rehearsal.py` does all of it for real in a temporary folder (it downloads 3.6 GB) and says
+what worked: a model from the library, then Remove, then that model's own file sent back in through the window the
+way Browse sends one. Hosted CI runs it on a new Windows computer (Fresh Windows).
 
 ## What a model can do without asking
 

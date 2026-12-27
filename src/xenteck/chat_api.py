@@ -25,6 +25,7 @@ from .connected_apps import AppError, AppUnconfirmed
 from .governance import GovernanceHeld
 from .hearing import MAX_SOUND
 from .ledger import MAX_TURNS, TERMINAL, Conflict
+from .local_models import PIECE
 from .pictures import MAX_PICTURE, kind_of
 
 PAGE = Path(__file__).parent
@@ -86,6 +87,12 @@ class AddApi(_Model):
 class LocalModel(_Model):
     """A model for this computer, by the name its library gives it (local_models.py)."""
     model: str = Field(min_length=1, max_length=128)
+
+
+class LocalFile(_Model):
+    """A model file of the operator's own, by its file name and size (local_models.file_statement)."""
+    name: str = Field(min_length=1, max_length=255)
+    bytes: int = Field(gt=0)
 
 
 class AddApp(_Model):
@@ -616,6 +623,73 @@ def attach(app, chats, facts):
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         return here().status()
+
+    @app.get("/chat/local/models")
+    async def local_models():
+        """The models on this computer now, for the screen that adds and removes them."""
+        program = here()
+        if not program.installed():
+            return []
+        try:
+            return await program.models()
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, TimeoutError):
+            raise HTTPException(504, "the model program on this computer did not answer") from None
+
+    @app.post("/chat/local/file")
+    async def local_file(request: Request):
+        """What bringing in one of the operator's own model files would do. Copies and downloads nothing."""
+        said = await _body(request, LocalFile)
+        try:
+            with admission():
+                pass
+            return await here().file_statement(said.name, said.bytes)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, TimeoutError):
+            raise HTTPException(504, "the model program on this computer did not answer. Nothing was copied.") from None
+
+    @app.post("/chat/local/file/piece")
+    async def local_file_piece(request: Request, at: int):
+        """One piece of that file, in order. The page sends them; nothing but the file's own bytes is in one."""
+        program, raw = here(), bytearray()
+        async for chunk in request.stream():
+            raw.extend(chunk)
+            if len(raw) > PIECE:
+                raise HTTPException(413, "that piece of the file is too big")
+        try:
+            return {"got": await asyncio.to_thread(program.file_piece, at, bytes(raw))}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except OSError:
+            raise HTTPException(507, "this computer could not keep the file; its disk may be full. Nothing was kept.") from None
+
+    @app.post("/chat/local/file/done", status_code=202)
+    async def local_file_done():
+        """Every piece is here: hand the file to the program as a model; GET /chat/local says how far it is."""
+        try:
+            with admission():
+                pass
+            here().begin_file()
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return here().status()
+
+    @app.post("/chat/local/remove")
+    async def local_remove(request: Request):
+        """Take one model off this computer. The operator's own file it may have come from is not touched."""
+        said = await _body(request, LocalModel)
+        if chats.apis is None or getattr(chats.apis, "local", None) is None:
+            raise HTTPException(409, "this window cannot run a model on this computer")
+        try:
+            removed = await chats.apis.remove_model(said.model)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, TimeoutError):
+            raise HTTPException(504, "the model program on this computer did not answer. Nothing was removed.") from None
+        chats._models = (None, 0.0)
+        return removed
 
     def maker():
         if chats.engine.picture_maker is None:

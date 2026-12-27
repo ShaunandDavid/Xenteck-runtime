@@ -445,7 +445,7 @@ function drawModels() {
   const hits = state.models.filter(model => words.every(word => (model.id + ' ' + model.name + ' ' + (model.api || '')).toLowerCase().includes(word))).slice(0, 150);
   $('models-list').replaceChildren(...hits.map(model => make('button', {type: 'button', class: 'pick', 'aria-current': String(model.id === state.model),
     onclick: () => { pickModel(model.id, true); $('models').close(); $('text').focus(); }},
-    make('span', {textContent: model.name + (model.sees ? ' · sees pictures' : '')}), make('span', {class: 'price', textContent: model.prompt === 0 && model.completion === 0 ? 'free' : model.prompt == null ? '' : per(model.prompt) + ' in · ' + per(model.completion) + ' out'}),
+    make('span', {textContent: model.name + (model.sees ? ' · sees pictures' : '') + (model.tools === false ? ' · talks only' : '')}), make('span', {class: 'price', textContent: model.prompt === 0 && model.completion === 0 ? 'free' : model.prompt == null ? '' : per(model.prompt) + ' in · ' + per(model.completion) + ' out'}),
     make('small', {class: 'mono', textContent: (model.api ? model.api + ' · ' : '') + model.id.replace(/^@[^/]+\//, '')}), make('small', {class: 'price', textContent: model.prompt ? 'per million tokens' : ''}))));
   if (!hits.length) {
     const typed = $('models-find').value.trim();
@@ -462,7 +462,7 @@ function chooseApi(offer) {
   const had = (state.apis || []).some(entry => entry.label === offer.label);
   $('api-title').textContent = offer.here ? 'A model on this computer' : had ? 'Change the ' + offer.name + ' key' : 'Add an API';
   $('api-other').hidden = offer.label !== 'other';
-  $('api-here').hidden = !offer.here; $('api-key-row').hidden = Boolean(offer.here);
+  $('api-here').hidden = $('here-list').hidden = !offer.here; $('api-key-row').hidden = Boolean(offer.here);
   $('api-hint').textContent = offer.here ? 'It runs on this computer\'s own processor, or its graphics card if it has one: slower than the big ones, no key, no cost, and what you type goes to no model company. Searches, pages, pictures and connected apps still go out as with any model, and moving a conversation to a hosted model sends it what was said. Names are the ones at ollama.com/library. Nothing is downloaded until you have seen its size.'
     : offer.keys ? 'Keys are made at ' + offer.keys + '. Set a spending limit there if it lets you.' : offer.label === 'other' ? 'Put in the address from its documentation.' : '';
   if (offer.here) guarded(readHere)(); else drawHere();
@@ -480,6 +480,7 @@ function drawApis() {
       if (!sure) { sure = true; gone.textContent = 'Remove for good?'; setTimeout(() => { sure = false; gone.textContent = 'Remove'; }, 4000); return; }
       await post('chat/apis/' + encodeURIComponent(api.label) + '/remove'); await apisChanged(); drawApis();
     })});
+    if (api.here) gone.title = 'New conversations stop starting here. The models stay on this computer.';
     return make('div', {class: 'api'}, make('span', {}, make('b', {textContent: api.name}), make('small', {textContent: api.host + ' · starts with ' + api.model})),
       make('button', {type: 'button', class: 'quiet', textContent: api.here ? 'Another model' : 'New key', onclick: () => { chooseApi(offered.find(offer => offer.label === api.label) || {label: api.label, name: api.name}); $('api-said').hidden = true; $(api.here ? 'here-model' : 'api-key').focus(); }}), gone);
   }) : [make('p', {class: 'hint', textContent: 'None yet. Pick a company below and paste your key.'})]));
@@ -520,12 +521,15 @@ function saidIn(box, text, good) { $(box).textContent = text.charAt(0).toUpperCa
 const saidApi = (text, good) => saidIn('api-said', text, good);
 // A model on this computer (local_models.py). The first press asks how big it is and shows that; only a second
 // press, on a button that says the size, downloads anything. A model already here is added at once.
-const onHere = {asked: null, busy: false};
+// A model file of his own goes the same way: picked with Browse, its size and what it would do said first, then
+// sent in pieces and handed to the program. Each model here has a Remove of its own.
+const onHere = {asked: null, busy: false, file: null};
 const gigs = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(bytes / 1e6)) + ' MB';
 const hereModel = () => $('here-model').value.trim();
 function drawHere() {
   if (!state.offer || !state.offer.here) { if (!onHere.busy) $('api-add').textContent = 'Test and save'; return; }
   if (onHere.busy) return;
+  if (onHere.file) { const first = onHere.file.said.program_bytes; $('api-add').textContent = first ? 'Download ' + gigs(first) + ' and copy it in' : 'Copy it in'; return; }
   const ready = onHere.asked && onHere.asked.model === hereModel() && onHere.asked.enough;
   $('api-add').textContent = ready ? 'Download ' + gigs(onHere.asked.bytes) : 'Check and add';
 }
@@ -534,30 +538,75 @@ async function readHere() {
   if (!hereModel()) $('here-model').value = now.suggested;
   drawHere();
   if (now.job && !now.job.finished && !onHere.busy) guarded(watchHere)(now.job.model);
+  drawHereList(now.installed ? await get('chat/local/models') : []);
+}
+// The models on this computer now, each with a Remove that asks once more on the button itself.
+function drawHereList(rows) {
+  $('here-list').replaceChildren(...(rows.length ? [make('h2', {textContent: 'On this computer now'})] : []), ...rows.map(row => {
+    let sure = false;
+    const gone = make('button', {type: 'button', class: 'quiet', textContent: 'Remove', 'aria-label': 'Remove ' + row.id, onclick: guarded(async () => {
+      if (!sure) { sure = true; gone.textContent = 'Remove for good?'; setTimeout(() => { sure = false; gone.textContent = 'Remove'; }, 4000); return; }
+      gone.disabled = true;
+      try {
+        const done = await post('chat/local/remove', {model: row.id});
+        await apisChanged(); drawApis();
+        // The message box was on the model that is gone: it moves to the one new conversations start with now.
+        if (state.model === '@this-computer/' + done.removed) { const next = done.model || state.setup.model; pickModel(next, Boolean(next)); }
+        saidApi('Removed: ' + done.removed + ' is off this computer.' + (row.id.endsWith(':file') ? ' Your own file is where it was.' : ''), true);
+      } catch (error) { gone.disabled = false; throw error; }
+    })});
+    return make('div', {class: 'api'}, make('span', {}, make('b', {textContent: row.name}), make('small', {textContent: row.tools ? 'Can use tools' : 'Talks only: it cannot use tools'})), gone);
+  }));
 }
 async function hereConnect(model) {
   const done = await post('chat/apis', {api: 'this-computer', model});
   await apisChanged(); drawApis();
   if (!state.chat || !state.picked) pickModel(done.model, true);
-  saidApi('Ready: ' + model + ' is on this computer now. Pick it in the model list like any other.', true);
+  saidApi('Ready: ' + model + ' is on this computer now. Pick it in the model list like any other.'
+    + (done.tools === false ? ' It can talk, but it cannot use tools: no terminal, files or search.' : ''), true);
 }
 async function watchHere(model) {
-  onHere.busy = true; $('api-add').disabled = true;
-  const words = {program: 'Downloading the model program', unpacking: 'Unpacking the model program', starting: 'Starting it', model: 'Downloading ' + model, done: 'Finishing'};
+  onHere.busy = true; $('api-add').disabled = true; $('here-browse').disabled = true;
+  const words = {program: 'Downloading the model program', unpacking: 'Unpacking the model program', starting: 'Starting it', model: 'Downloading ' + model,
+    adding: 'Adding it', trying: 'Trying it', done: 'Finishing'};
   try {
+    let job;
     for (;;) {
-      const job = (await get('chat/local')).job;
-      if (!job) throw new Error('the download is not running any more');
-      if (job.finished) {
-        if (job.error) throw new Error(job.error);
-        if (job.tools === false) throw new Error('the model ' + model + ' is on this computer now, but it cannot use tools, so it cannot do the work here. Try another model.');
-        break;
-      }
+      job = (await get('chat/local')).job;
+      if (!job) throw new Error('it is not running any more');
+      if (job.finished) { if (job.error) throw new Error(job.error); break; }
       $('api-add').textContent = (words[job.step] || 'Working') + (job.total ? ' · ' + Math.floor(100 * job.done / job.total) + '%' : '…');
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
+    if (job.loads) { await readHere(); throw new Error('the model ' + model + ' is on this computer now, but it did not load: ' + job.loads + '. Remove takes it off again.'); }
     await hereConnect(model);
-  } finally { onHere.busy = false; onHere.asked = null; $('api-add').disabled = false; drawHere(); }
+  } finally { onHere.busy = false; onHere.asked = null; onHere.file = null; $('api-add').disabled = false; $('here-browse').disabled = false; drawHere(); }
+}
+// Browse: the file he picked is looked at here first, so a wrong one is said at once and nothing is sent.
+async function hereFile(file) {
+  onHere.file = null; onHere.asked = null; $('api-said').hidden = true; drawHere();
+  const start = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (!/\.gguf$/i.test(file.name) || String.fromCharCode(...start) !== 'GGUF') throw new Error('that is not a model file. Model files end in .gguf. Nothing was copied.');
+  const said = await post('chat/local/file', {name: file.name, bytes: file.size});
+  if (said.present) return hereConnect(said.model);
+  onHere.file = said.enough ? {file, said} : null;
+  saidApi('This would copy ' + file.name + ' (' + gigs(file.size) + ') into the runtime as ' + said.model + '. Your own file stays where it is.'
+    + (said.program_bytes ? ' First it downloads the program that runs models, ' + said.program.file + ' (' + gigs(said.program_bytes) + '), from ' + said.program.from + '.' : '')
+    + (said.fits ? '' : ' It may be too big to run here: this side of the computer has ' + gigs(said.memory) + ' of memory.')
+    + (said.enough ? ' Nothing has been copied yet. Press the button to start.' : ' This computer does not have the free disk space for it, so nothing was copied.'), said.enough);
+  drawHere();
+}
+async function hereCopy() {
+  const {file, said} = onHere.file;
+  onHere.busy = true; $('api-add').disabled = true; $('here-browse').disabled = true; $('api-said').hidden = true;
+  try {
+    for (let at = 0; at < file.size; at += said.piece) {
+      $('api-add').textContent = 'Copying it in · ' + Math.floor(100 * at / file.size) + '%';
+      await upload('chat/local/file/piece?at=' + at, file.slice(at, at + said.piece), 'The file could not be copied in.');
+    }
+    await post('chat/local/file/done');
+  } catch (error) { onHere.busy = false; onHere.file = null; $('api-add').disabled = false; $('here-browse').disabled = false; throw error; }
+  return watchHere(said.model);
 }
 async function hereStep() {
   const model = hereModel();
@@ -570,10 +619,7 @@ async function hereStep() {
   $('api-add').disabled = true; $('api-add').textContent = 'Checking…'; $('api-said').hidden = true;
   try {
     const said = await post('chat/local/size', {model});
-    if (said.present) {
-      if (said.tools === false) throw new Error('the model ' + said.model + ' is on this computer, but it cannot use tools, so it cannot do the work here. Try another model.');
-      return await hereConnect(said.model);
-    }
+    if (said.present) return await hereConnect(said.model);
     const parts = ['the model ' + said.model + ' (' + gigs(said.model_bytes) + ') from ' + said.library];
     if (said.program_bytes) parts.unshift('the program that runs models, ' + said.program.file + ' (' + gigs(said.program_bytes) + '), from ' + said.program.from);
     onHere.asked = {model, name: said.model, bytes: said.model_bytes + said.program_bytes, enough: said.enough};
@@ -583,7 +629,7 @@ async function hereStep() {
 }
 const addApi = async event => {
   event.preventDefault();
-  if (state.offer && state.offer.here) { try { await hereStep(); } catch (error) { saidApi(error.message, false); onHere.asked = null; drawHere(); } return; }
+  if (state.offer && state.offer.here) { try { await (onHere.file ? hereCopy() : hereStep()); } catch (error) { saidApi(error.message, false); onHere.asked = null; onHere.file = null; drawHere(); } return; }
   const key = $('api-key').value;
   if (!key.trim()) { $('api-key').focus(); return; }
   $('api-add').disabled = true; $('api-add').textContent = 'Testing…'; $('api-said').hidden = true;
@@ -892,7 +938,9 @@ $('edit-delete').addEventListener('click', deleteChat);
 $('edit-name').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); saveName(); } });
 $('apis-close').addEventListener('click', () => { $('api-key').value = ''; $('apis').close(); });
 $('api-form').addEventListener('submit', addApi);
-$('here-model').addEventListener('input', drawHere);
+$('here-model').addEventListener('input', () => { onHere.file = null; drawHere(); });
+$('here-browse').addEventListener('click', () => $('here-file').click());
+$('here-file').addEventListener('change', async () => { const file = $('here-file').files[0]; $('here-file').value = ''; if (file) { try { await hereFile(file); } catch (error) { saidApi(error.message, false); onHere.file = null; drawHere(); } } });
 $('github-open').addEventListener('click', guarded(openGithub));
 $('skills-open').addEventListener('click', guarded(async () => { await readSkills(); drawSkills(); if (!$('skills').open) $('skills').showModal(); }));
 $('connectors-open').addEventListener('click', guarded(async () => { await readConnectors(); drawConnectors(); $('connector-said').hidden = true; if (!$('connectors').open) $('connectors').showModal(); }));

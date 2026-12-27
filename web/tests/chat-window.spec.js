@@ -263,3 +263,72 @@ test('chat window: a model on this computer is added from the APIs screen, its s
   clean();
   console.log('Chat window: a model on this computer was added with no key, its size was on the page before anything came down, and it did a tool job');
 });
+
+// A made-up model file: the four letters every real one starts with, a version, and the kind the made-up program reads.
+const modelFile=(name,kind)=>({name,mimeType:'application/octet-stream',buffer:Buffer.concat([Buffer.from('GGUF\x03\0\0\0'+kind,'latin1'),Buffer.alloc(40000,7)])});
+
+test('chat window: a model file of his own on this computer is browsed for, copied in and removed',async({page})=>{
+  test.setTimeout(90000);
+  const clean=watch(page);
+  await page.goto(window_.url+'/window/#'+window_.code);
+  const apis=page.locator('#apis');
+  await expect(apis).toBeVisible();
+  await apis.getByRole('radio',{name:/On this computer/}).click();
+  const button=page.locator('#api-add'), said=page.locator('#api-said'), pick=page.locator('#here-file'), list=page.locator('#here-list');
+  await expect(apis.getByRole('button',{name:'Browse for a model file'})).toBeVisible();
+  await expect(page.locator('#api-here')).toContainText('Model files end in .gguf');
+  await expect(list.locator('.api')).toHaveCount(0);
+
+  // A file that is not a model is said so at once, by its name or by its first letters, and nothing is sent.
+  await pick.setInputFiles({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('GGUF but only by its letters')});
+  await expect(said).toHaveText('That is not a model file. Model files end in .gguf. Nothing was copied.');
+  await pick.setInputFiles({name:'renamed.gguf',mimeType:'application/octet-stream',buffer:Buffer.from('PK\x03\x04 a zip with a new name')});
+  await expect(said).toHaveText('That is not a model file. Model files end in .gguf. Nothing was copied.');
+  await expect(button).toHaveText('Check and add');
+
+  // His file: what it would do is on the page first, with the program it needs, and nothing has been copied.
+  await pick.setInputFiles(modelFile('Qwen3-0.6B-Q4_K_M.gguf','tools'));
+  await expect(said).toContainText('This would copy Qwen3-0.6B-Q4_K_M.gguf (1 MB) into the runtime as qwen3-0.6b-q4_k_m:file. Your own file stays where it is.');
+  await expect(said).toContainText('First it downloads the program that runs models, ollama-linux-amd64.tar.zst (1 MB), from downloads.test.');
+  await expect(said).toContainText('Nothing has been copied yet. Press the button to start.');
+  await expect(button).toHaveText('Download 1 MB and copy it in');
+  expect(existsSync(window_.program)).toBe(false);
+  // Typing a name from the library instead takes the button back.
+  await page.getByLabel('Model',{exact:true}).fill('tiny:1b');
+  await expect(button).toHaveText('Check and add');
+  await pick.setInputFiles(modelFile('Qwen3-0.6B-Q4_K_M.gguf','tools'));
+  await expect(button).toHaveText('Download 1 MB and copy it in');
+
+  await button.click();
+  await expect(said).toContainText('Ready: qwen3-0.6b-q4_k_m:file is on this computer now.');
+  expect(existsSync(window_.program)).toBe(true);
+  await expect(page.locator('#apis-list .api')).toContainText('this computer · starts with qwen3-0.6b-q4_k_m:file');
+  await expect(list.locator('.api')).toHaveCount(1);
+  await expect(list.locator('.api')).toContainText('Can use tools');
+
+  // A second one, with the program already here: one press copies it in. It can only talk, and the page says so.
+  await pick.setInputFiles(modelFile('Talker.gguf','plain'));
+  await expect(said).not.toContainText('First it downloads');
+  await expect(button).toHaveText('Copy it in');
+  await button.click();
+  await expect(said).toContainText('Ready: talker:file is on this computer now. Pick it in the model list like any other. It can talk, but it cannot use tools');
+  await expect(list.locator('.api')).toHaveCount(2);
+  const talker=list.locator('.api',{hasText:'talker:file'});
+  await expect(talker).toContainText('Talks only');
+
+  // Remove asks once more on the button itself, then the model is off this computer and out of the list.
+  await talker.getByRole('button',{name:'Remove talker:file'}).click();
+  await expect(talker.getByRole('button')).toHaveText('Remove for good?');
+  await talker.getByRole('button').click();
+  await expect(said).toHaveText('Removed: talker:file is off this computer. Your own file is where it was.');
+  await expect(list.locator('.api')).toHaveCount(1);
+  await expect(list).not.toContainText('talker:file');
+
+  // The one that is left does a job with the tools.
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(page.locator('#model')).toContainText('qwen3-0.6b-q4_k_m:file');
+  await say(page,'Write hello.txt with the word hello in it');
+  await expect(page.locator('.model')).toContainText('I wrote hello.txt.');
+  clean();
+  console.log('Chat window: a model file of his own was browsed for, said first, copied in and did a tool job; one that only talks said so, and Remove took it off');
+});

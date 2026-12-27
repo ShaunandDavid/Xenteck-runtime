@@ -14,6 +14,13 @@ What it opens: nothing. The program listens on this machine's own loopback addre
 start (never Ollama's well-known 11434, which a web page could guess), with its cloud features off, and it is
 stopped when the window stops.
 
+A model file of the operator's own (his word, 2026-12-27, 4:29 PM Eastern: "why don't we just have a browse
+button ... a couple of smaller models that I want to try, I'll delete one, put one in"): the window sends the
+file he picked in pieces, it is kept under the tryout's own folder and handed to the program as a model, and
+the program is asked to load it once, so he is told at once whether this computer can run it. A model can be
+taken off again from the same screen. Nothing is downloaded for this but the program itself, if it is not
+here yet, and that is said first, with its size.
+
 What stays here and what does not: the model's own calls go to no provider and need no key. The tools are the
 same as for any model, so a search, a page, the terminal's internet, a made picture and a connected app still
 send what they send; and a conversation moved to a hosted model takes what was said here with it. The window,
@@ -34,6 +41,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -62,6 +70,13 @@ LIBRARY_NAME = "ollama.com/library"
 WINDOW = 16_384
 MODEL_SECONDS = 1_800
 SUGGESTED = ((7.5, "qwen3:4b"), (4.5, "qwen3:1.7b"), (0, "qwen3:0.6b"))  # by this machine's memory in GiB
+# A model file of the operator's own. It is named for its file, with this tag, so the list shows where it came from.
+FILE_TAG = "file"
+MAGIC = b"GGUF"
+PIECE = 8 * 2**20        # the window sends a file in pieces no bigger than this
+MAX_FILE = 256 * 2**30
+ROOM = 3 * 2**29         # what a loaded model takes beside its own file, roughly: 1.5 GiB
+_SPLIT = re.compile(r"-\d{5}-of-\d{5}$")
 _MODEL = re.compile(r"(?:([a-z0-9][a-z0-9._-]{0,63})/)?([a-z0-9][a-z0-9._-]{0,63})(?::([A-Za-z0-9][A-Za-z0-9._-]{0,63}))?")
 _MANIFEST = "application/vnd.docker.distribution.manifest.v2+json"
 MAX_ANSWER = 4_194_304
@@ -93,6 +108,38 @@ def canonical(model):
         raise ValueError(f"give the model's name as {LIBRARY_NAME} writes it, such as qwen3:4b")
     owner, name, tag = found.groups()
     return (f"{owner}/" if owner else "") + name + ":" + (tag or "latest")
+
+
+def named_for(name):
+    """The model name one of the operator's own files gets: its file name in the letters a model's name can
+    have, tagged ":file". ValueError, in plain words, for a file that is not one whole model."""
+    stem = name.strip().replace("\\", "/").rsplit("/", 1)[-1] if type(name) is str else ""
+    if not stem.lower().endswith(".gguf") or len(stem) < 6:
+        raise ValueError("model files end in .gguf; pick one of those")
+    stem = stem[:-5]
+    if "mmproj" in stem.lower():
+        raise ValueError("that file is the part of a model that reads pictures, not the model itself; pick the other .gguf beside it")
+    if _SPLIT.search(stem):
+        raise ValueError("that model is split over several files; this window takes a model that is one file")
+    plain = re.sub(r"[^a-z0-9._-]+", "-", stem.lower()).strip("-._")[:64].rstrip("-._")
+    if not plain:
+        raise ValueError("give the file a name with letters or numbers in it first")
+    return f"{plain}:{FILE_TAG}"
+
+
+def why_not(said, model):
+    """What the program's own refusal means, in plain words. Its own words are shown only for a refusal this
+    runtime has no words for, cut short, so the operator is not left with nothing to go on."""
+    own, said = " ".join("".join(c if c.isprintable() else " " for c in said).split())[:200], said.lower()
+    if "memory" in said:
+        return f"this computer does not have the free memory {model} needs; close other programs or pick a smaller model"
+    if "not found" in said:
+        return f"the model {model} is not on this computer any more; add it again with the APIs button"
+    if "does not support tools" in said:
+        return f"the model {model} cannot use tools"
+    if "unknown model architecture" in said or "error loading model" in said:
+        return f"the model program this runtime installs does not know the kind of model {model} is yet"
+    return f"the model program on this computer refused the request for {model}" + (f" (it said: {own})" if own else "")
 
 
 def _address(model):
@@ -136,6 +183,8 @@ class LocalProgram:
         self.reserved = 20_480  # bytes of a request the tools take; cli.build_runtime says what they are
         self.port, self._process, self._lock = None, None, asyncio.Lock()
         self._job, self._task, self._stated, self._can, self._closing = None, None, None, {}, False
+        self._file = None  # the file the operator picked, while its pieces come in (file_statement)
+        self._pieces = threading.Lock()
 
     # Where things are
 
@@ -232,6 +281,7 @@ class LocalProgram:
                 self._task.cancel()
             except RuntimeError:
                 pass  # its loop is already closed
+        self._drop_file()
         if process is None:
             return
         if process.poll() is None:
@@ -271,6 +321,17 @@ class LocalProgram:
             raise ValueError("the model program on this computer did not answer as expected")
         return found
 
+    def _has(self, digest):
+        """Whether the program holds a file under this SHA-256."""
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        try:
+            conn.request("HEAD", f"/api/blobs/sha256:{digest}", headers={"Connection": "close"})
+            with conn.getresponse() as response:
+                response.read()
+                return response.status == 200
+        finally:
+            conn.close()
+
     async def can(self, model, digest=None):
         """What the program says a model here can do, such as "tools" and "thinking"."""
         key = (model, digest)
@@ -296,6 +357,19 @@ class LocalProgram:
             rows.append({"id": name, "name": name + (f" · {_size(size)}" if type(size) is int else ""), "context": self.window,
                          "prompt": 0.0, "completion": 0.0, "tools": "tools" in can, "sees": False})
         return rows
+
+    async def remove(self, model):
+        """Take one model off this computer: the program deletes what it keeps for it. A file of the operator's
+        own that it was made from is somewhere else and is not touched."""
+        model = canonical(model)
+        await self.ready()
+        status, _ = await asyncio.to_thread(self._ask, "DELETE", "/api/delete", {"model": model})
+        if status == 404:
+            raise ValueError(f"the model {model} is not on this computer")
+        if status != 200:
+            raise ValueError(f"the model program could not take {model} off this computer")
+        self._can = {key: value for key, value in self._can.items() if key[0] != model}
+        return model
 
     # What the window says before anything comes down, and the download itself
 
@@ -333,6 +407,141 @@ class LocalProgram:
             said["enough"] = shutil.disk_usage(self.folder).free >= said["model_bytes"] + said["program_bytes"] + unpacked + 2**30
             self._stated = model if said["enough"] else None
         return said
+
+    # A model file of the operator's own
+
+    def _drop_file(self):
+        file, self._file = self._file, None
+        if file is not None:
+            file["path"].unlink(missing_ok=True)
+
+    async def file_statement(self, name, size):
+        """What bringing in one of the operator's own model files would do: the name it gets, what it takes on
+        the disk, whether the program has to come down first, and whether this computer's memory looks like
+        enough. Nothing is copied or downloaded here; pieces are refused for a file this has not been said for."""
+        model, name = named_for(name), name.strip().replace("\\", "/").rsplit("/", 1)[-1]
+        if type(size) is not int or not 8 < size <= MAX_FILE:
+            raise ValueError("that file is empty, or too big to be a model")
+        if self._task is not None and not self._task.done():
+            raise ValueError("a download is already running; let it finish first")
+        self._drop_file()
+        here = await self.models() if self.installed() else []
+        row = next((row for row in here if row["id"] == model), None)
+        said = {"model": model, "file": name, "file_bytes": size, "present": row is not None, "tools": None if row is None else row["tools"],
+                "program_bytes": 0, "program": {key: self.pin[key] for key in ("file", "from", "version")},
+                "memory": self.memory, "fits": not self.memory or size + ROOM <= self.memory, "enough": True, "piece": PIECE}
+        if row is None:
+            unpacked = 0
+            if not self.installed():
+                said["program_bytes"], unpacked = self.pin["bytes"], UNPACKED[self.graphics]
+            self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            said["enough"] = shutil.disk_usage(self.folder).free >= size + said["program_bytes"] + unpacked + 2**30
+            if said["enough"]:
+                self._file = {"name": name, "model": model, "bytes": size, "got": 0, "seen": hashlib.sha256(),
+                              "path": self.folder / "file.part"}
+                self._file["path"].unlink(missing_ok=True)
+        return said
+
+    def file_piece(self, at, data):
+        """One piece of that file, in order from its start. Returns how much of it is here now."""
+        with self._pieces:
+            file = self._file
+            if file is None:
+                raise ValueError("pick the file again; this window was not told about it first")
+            if at != file["got"] or not data or len(data) > PIECE or at + len(data) > file["bytes"]:
+                self._drop_file()
+                raise ValueError("the file did not arrive whole and in order; pick it again")
+            if at == 0 and data[:4] != MAGIC:
+                self._drop_file()
+                raise ValueError("that file is not a model this program can read: a model file ends in .gguf and starts with "
+                                 "the letters GGUF. Nothing was kept")
+            with open(file["path"], "ab") as out:
+                out.write(data)
+            file["seen"].update(data)
+            file["got"] += len(data)
+            return file["got"]
+
+    def begin_file(self):
+        """Once every piece is here, start what the operator read (file_statement): the program, if this
+        computer has none yet, then the file handed to it as a model and loaded once. One job at a time."""
+        if self._task is not None and not self._task.done():
+            raise ValueError("a download is already running; let it finish first")
+        file = self._file
+        if file is None or file["got"] != file["bytes"]:
+            self._drop_file()
+            raise ValueError("the file is not all here; pick it again")
+        self._file, self._closing = None, False
+        self._job = {"model": file["model"], "step": "starting", "done": 0, "total": 0, "finished": False, "error": None,
+                     "tools": None, "loads": None}
+        self._task = asyncio.get_running_loop().create_task(self._adopt(file, self._job))
+
+    async def _adopt(self, file, job):
+        kept, model = None, file["model"]
+        try:
+            if not self.installed():
+                job.update(step="program", done=0, total=self.pin["bytes"])
+                await asyncio.to_thread(self._install, job)
+            job.update(step="starting", done=0, total=0)
+            await self.ready()
+            job.update(step="adding")
+            digest = file["seen"].hexdigest()
+            kept = await asyncio.to_thread(self._hand_over, file["path"], digest, file["bytes"])
+            status, raw = await asyncio.to_thread(self._ask, "POST", "/api/create", {
+                "model": model, "files": {"model.gguf": "sha256:" + digest}, "stream": False}, MODEL_SECONDS)
+            if status != 200 or _field(raw, "status") != "success":
+                raise ValueError(f"the model program could not read {file['name']} as a model, so nothing was added")
+            kept = None  # the model's own file now; remove() is what takes it away
+            self._can = {key: value for key, value in self._can.items() if key[0] != model}
+            job["tools"] = "tools" in await self.can(model)
+            job.update(step="trying")
+            job["loads"] = await asyncio.to_thread(self._try, model)
+            job.update(step="done", finished=True)
+        except (ValueError, OSError, TimeoutError, subprocess.SubprocessError, http.client.HTTPException) as exc:
+            job.update(finished=True, error=str(exc) if type(exc) is ValueError else
+                       "it stopped before it was finished; nothing half-made was kept. Try it again")
+        except asyncio.CancelledError:
+            job.update(finished=True, error="the window was closed before it was finished")
+            raise
+        finally:
+            file["path"].unlink(missing_ok=True)
+            if kept is not None:
+                kept.unlink(missing_ok=True)
+
+    def _hand_over(self, path, digest, size):
+        """Give the program the file under its SHA-256, the way it keeps files itself: moved into its store,
+        not copied a second time. A program that does not find it there is sent it through its own door.
+        Returns the file to take away again if no model comes of it, or None when it was there before."""
+        if self._has(digest):
+            return None
+        kept = self.folder / "models" / "blobs" / f"sha256-{digest}"
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(path, kept)
+        if self._has(digest):
+            return kept
+        os.replace(kept, path)
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=MODEL_SECONDS)
+        try:
+            with open(path, "rb") as body:
+                conn.request("POST", f"/api/blobs/sha256:{digest}", body=body,
+                             headers={"Content-Length": str(size), "Content-Type": "application/octet-stream", "Connection": "close"})
+                with conn.getresponse() as response:
+                    response.read(MAX_ANSWER)
+                    if response.status not in {200, 201}:
+                        raise ValueError("the model program did not take the file, so nothing was added")
+        finally:
+            conn.close()
+        return None
+
+    def _try(self, model):
+        """Load the model once with the window a chat uses. None when it loads; else why not, in plain words."""
+        try:
+            status, raw = self._ask("POST", "/api/generate", {"model": model, "stream": False, "options": {"num_ctx": self.window}},
+                                    MODEL_SECONDS)
+        except (OSError, ValueError, http.client.HTTPException):
+            return "the model program did not answer while loading it"
+        if status == 200:
+            return None
+        return why_not(str(_field(raw, "error") or ""), model)
 
     def status(self):
         job = None if self._job is None else dict(self._job)
@@ -436,8 +645,28 @@ class LocalProgram:
             conn.close()
 
 
+def _field(raw, name):
+    """One field of the program's JSON answer, or None when it did not answer as an object."""
+    try:
+        found = json.loads(raw)
+    except ValueError:
+        return None
+    return found.get(name) if type(found) is dict else None
+
+
 def _size(count):
     return f"{count / 1e9:.1f} GB" if count >= 1e9 else f"{max(1, round(count / 1e6))} MB"
+
+
+WORDS_ONLY = ("You cannot use tools in this seat: this model has none. Answer in words only, and say so plainly when "
+              "a job needs a tool you do not have.")
+
+
+def _words_only(messages):
+    """The same conversation for a model with no tools: its brief ends by saying it has none."""
+    if messages and messages[0].get("role") == "system":
+        return [messages[0] | {"content": messages[0]["content"] + "\n\n" + WORDS_ONLY}, *messages[1:]]
+    return [{"role": "system", "content": WORDS_ONLY}, *messages]
 
 
 class LocalSeat(OllamaProvider):
@@ -474,18 +703,10 @@ class LocalSeat(OllamaProvider):
 
     def refused(self, response):
         try:
-            said = str(json.loads(response.read(4_096)).get("error", "")).lower()
+            said = str(json.loads(response.read(4_096)).get("error", ""))
         except (ValueError, AttributeError):
             said = ""
-        if "memory" in said:
-            why = f"this computer does not have the free memory {self.model} needs; close other programs or pick a smaller model"
-        elif "not found" in said:
-            why = f"the model {self.model} is not on this computer any more; download it again with the APIs button"
-        elif "does not support tools" in said:
-            why = f"the model {self.model} cannot use tools, so it cannot do the work here; pick another model"
-        else:
-            why = f"the model program on this computer refused the request for {self.model}"
-        raise ProviderRefused(why, sent=True)
+        raise ProviderRefused(why_not(said, self.model), sent=True)
 
     async def models(self):
         return await self.program.models()
@@ -493,9 +714,13 @@ class LocalSeat(OllamaProvider):
     async def generate(self, messages, tools, settings):
         try:
             self.port = await self.program.ready()
-            self._thinks = "thinking" in await self.program.can(self.model, "")
+            can = await self.program.can(self.model, "")
         except ValueError as exc:
             raise ProviderRefused(str(exc), sent=False) from None
+        self._thinks = "thinking" in can
+        if "tools" not in can:
+            # It can talk and nothing more: it is offered no tool, and told so, instead of being turned away.
+            messages, tools = _words_only(messages), ()
         self.busy = f"{self.model} is working on this computer. A small computer can take a few minutes"
         try:
             async for event in super().generate(messages, tools, settings):

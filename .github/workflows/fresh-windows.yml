@@ -67,8 +67,10 @@ jobs:
           & cmd.exe /c "$env:GITHUB_WORKSPACE\infra\tryout\windows\Install-XenTeck.cmd"
           if ($LASTEXITCODE -ne 0) { throw "the second run ended with $LASTEXITCODE" }
       # A model on this computer, for real (docs/TRYOUT.md): the pinned program from GitHub, a small model from
-      # Ollama's library, added through the window's own routes, and one small job. Everything goes into a temporary
-      # folder in that Linux. The pass mark is the path; whether the model did the job is said and not required.
+      # Ollama's library, added through the window's own routes, and one small job. Then Remove, and a model file as
+      # LM Studio's community publishes it (0.48 GB, from Hugging Face, checked against its SHA-256) sent in through
+      # the window the way Browse sends one. Everything goes into a temporary folder in that Linux. The pass mark is
+      # the path; whether a model did the job is said and not required.
       - name: A model on this computer, for real
         shell: powershell
         timeout-minutes: 40

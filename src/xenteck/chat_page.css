@@ -128,6 +128,7 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 .offer[aria-checked=true]{border-color:var(--accent);background:var(--you)}
 #api-form label,#github-form label,#connector-form label{display:block;margin-top:.7rem;font-size:.92rem;color:var(--soft)}
 #api-form input,#github-form input,#connector-form input{display:block;width:100%;margin-top:.2rem;padding:.55rem .75rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#api-here .row{margin-top:.7rem}#api-here .row .hint{margin:0}#api-said{margin:.8rem 0 .2rem}#api-form>.row{margin-top:.7rem}#here-list{margin-top:.4rem}
 .app{border:1px solid var(--line);border-radius:12px;margin-bottom:.6rem;padding:.6rem .8rem}
 .app summary{cursor:pointer}.app summary small{color:var(--soft);margin-left:.4rem}
 .tool{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem .7rem;align-items:center;padding:.45rem 0;border-top:1px solid var(--line)}
