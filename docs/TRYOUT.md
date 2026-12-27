@@ -170,7 +170,26 @@ Make a new GitHub account just for it and a token there (the window's GitHub scr
 tick; docs/SEAT_GITHUB.md has the whole story). Press **GitHub**, type the account's name, paste the token,
 **Test and save**. It never works in your other accounts: a token that is not the named account's is refused.
 
-## Set up a machine (once)
+## Put it on another computer
+
+One file does it, on Windows 11, or Windows 10 with its updates: `infra/tryout/windows/Install-XenTeck.cmd`. Copy that one
+file over, double-click it, and leave it. It fetches the rest from this public repository.
+
+- The computer needs an Intel or AMD processor, 8 GB of memory and 15 GB free. It looks first, and says what is
+  missing before it changes anything.
+- A file from the internet that no company signed: Windows may warn before it runs.
+- A computer without Windows' Linux side (WSL) asks for permission once and restarts once; after the next sign-in
+  it goes on by itself.
+- It makes a Linux of its own, named XenTeck. Another Linux on that computer is not touched.
+- At the end it tries everything with a pretend model, the way out included, and says whether all of it passed.
+- **To update**, close the window and run the same file again. What you made stays.
+- **It starts empty.** Keys, chats, preferences, skills and connected apps do not come along. Paste a key on the
+  **APIs** screen there; a second key with its own limit is better than one key on two computers.
+- **To take it off**, with everything that was made in it: `wsl --unregister XenTeck` in a Windows terminal, then
+  delete the icon.
+- On a computer where XenTeck was put in another way (the steps below), it stops and says so.
+
+## Set up a machine by hand (once)
 
 Ubuntu 24.04, also inside WSL 2 (not Docker Desktop's engine: the gateway cannot listen there):
 
@@ -178,6 +197,7 @@ Ubuntu 24.04, also inside WSL 2 (not Docker Desktop's engine: the gateway cannot
 git clone https://github.com/ShaunandDavid/Xenteck-runtime.git xenteck-runtime
 cd xenteck-runtime
 sudo infra/tryout/setup.sh      # Docker's engine, Chrome, the seat image, the network and its firewall rule, search
+                                # (it lets you start containers from your next sign-in on)
 infra/tryout/app.sh             # the app itself, every package pinned by hash; run it again to update
 .venv/bin/python scripts/tryout_rehearsal.py   # a stand-in model tries everything, and tries to get out
 ```

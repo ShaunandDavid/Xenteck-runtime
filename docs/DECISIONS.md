@@ -3046,3 +3046,18 @@ Same direction as the open seat. Three changes, each with the default path uncha
   free: the terminal has the internet, so a model that believes a page could send
   out what is in its own workspace. That is the freedom the tryout version was
   given; keys, this machine and the home network stay out of its reach.
+
+## Another computer (2026-12-26, Eastern)
+
+- **Ruling built on.** Grandpa, 7:45 PM Eastern: "can we make it so i can install it on a different computer to try
+  it out?"
+- **Built.** `infra/tryout/windows/Install-XenTeck.cmd`: one file to double-click, which also updates. It brings a
+  Windows computer to where `infra/tryout/setup.sh` and `app.sh` can start, runs them and the rehearsal, and makes
+  the icon. `.github/workflows/fresh-windows.yml` runs it on new Windows computers from GitHub.
+- **A gap it found.** The written steps would have failed on a new computer: starting the terminal's containers takes
+  membership of Docker's group, which had been given by hand on Grandpa's laptop and was in no script. `setup.sh` now
+  gives it to the one user who runs it. Whoever has it can become root in that Linux; the model never does.
+- **Choices of mine, for Grandpa to strike.** (1) Its own Linux, named XenTeck, so nothing already there is touched
+  and all of it comes off in one line. (2) Nothing is carried over, keys least of all. (3) It follows the live branch,
+  as the laptop does. (4) It refuses a computer below 8 GB of memory or 15 GB free.
+- **Not done.** A Mac, an ARM computer, the Raspberry Pi, and moving preferences or skills across.

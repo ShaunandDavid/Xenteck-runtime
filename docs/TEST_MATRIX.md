@@ -3341,7 +3341,7 @@ searched, built a program, ran it and pushed it." The test job pins the other on
 | Its window closed (a hang-up) while a program ran: no container left | Integration-tested (same); failed before the fix: 2 containers still up after 25 seconds |
 | With no Docker the command opens all the same, says the terminal is missing, and a model still clones, writes, commits and pushes; a second start while one runs is refused in words and changes nothing | Integration-tested (local; hosted CI's test job as above) |
 | Scratch mutations, each reverted, each failing the file: either fix taken out; the terminal asking again; listening on every address; the merge freed | Fixture-tested |
-| `infra/tryout/setup.sh` (Docker, Chrome, the firewall service, SearXNG) and the desktop icon in hosted CI | Not run there; the attended chat ran them on Grandpa's laptop |
+| `infra/tryout/setup.sh` (Docker, Chrome, the firewall service, SearXNG) and the desktop icon | Run by the hosted check Fresh Windows since 2026-12-26 (below); before that only on Grandpa's laptop |
 | Real SearXNG results, a real maker, the real GitHub in this rehearsal | Not used, on purpose |
 
 ## The check proves a tool call (2026-12-25 UTC, Opus 5.6 hourly run, 11:06Z; plan v11 item 36)
@@ -3398,3 +3398,16 @@ for 3.6 seconds on purpose before that reply. `web/tests/chat-window.spec.js` no
 | From Send to the reply on the page: 4.48 to 4.55 seconds on a quiet machine (6 runs), 4.79 to 4.97 with 6 busy processes on 2 cores (6 runs), against a limit of 5 | Measured (local) |
 | Each later step 0.4 seconds slower: the old test failed 4 of 4 with the hosted run's own message, the new one passed 4 of 4 | Integration-tested (Chromium, local) |
 | 24 busy processes on 2 cores: 2 of 4 still fail, before the test begins, at the 30 seconds its server has to start | Known limit, not changed |
+
+## Another Windows computer (2026-12-26)
+
+Hosted check **Fresh Windows** (`.github/workflows/fresh-windows.yml`), two new Windows Server 2025 computers; first
+passed on 2026-12-27 UTC, run 52034612888 at 173b973.
+
+| What | Label and evidence |
+| --- | --- |
+| From nothing to an open window with one file: a Linux of its own, Docker, Chrome, the real search service, the app, the rehearsal (29 checks), the icon; the icon opens the window, which answers on that computer and refuses without its code | Integration-tested, hosted, 4 minutes |
+| The same file leaves an open window alone, and updates once it is closed | Integration-tested, hosted |
+| A computer without the Linux side: it is added, the restart is asked for, and the line Windows runs after the next sign-in finishes the job | Integration-tested, hosted, with the restart played and not real |
+| Windows 11 or 10 at someone's home; the permission box; the warning about an unsigned file; a real restart; virtualization switched off; Windows in another language | Not run |
+| Two Linuxes with a Docker engine each on one computer | Not run; it stops when XenTeck's doors are taken |
