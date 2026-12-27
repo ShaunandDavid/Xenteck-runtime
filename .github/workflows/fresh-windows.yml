@@ -1,0 +1,75 @@
+# A new Windows computer, from nothing to an open chat window, with the file Grandpa double-clicks
+# (docs/TRYOUT.md, "Put it on another computer"). It runs when that path changes, or by hand.
+name: Fresh Windows
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["infra/tryout/**", "infra/seat/**", "scripts/tryout_rehearsal.py", ".github/workflows/fresh-windows.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: fresh-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    env:
+      WSL_UTF8: "1"
+      XENTECK_AUTO: "1"
+      XENTECK_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, as GitHub resolved it on 2026-12-17
+        with:
+          persist-credentials: false
+      - name: Say what this computer starts with
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          wsl.exe --version
+          wsl.exe -l -v
+          "wsl list ended with $LASTEXITCODE"
+          Get-PSDrive C | Format-Table Used, Free
+          exit 0
+      - name: Double-click the installer
+        shell: cmd
+        run: call "%GITHUB_WORKSPACE%\infra\tryout\windows\Install-XenTeck.cmd"
+      - name: Double-click the icon, and see the window answer
+        shell: powershell
+        run: |
+          $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'XenTeck.lnk'
+          if (-not (Test-Path $icon)) { throw 'no icon on the desktop' }
+          Start-Process $icon
+          $up = $false
+          foreach ($n in 1..90) {
+            try { $up = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/window/).StatusCode -eq 200 } catch { }
+            if ($up) { break }
+            Start-Sleep 1
+          }
+          if (-not $up) { throw 'the window did not answer' }
+          "The window answered on this computer after $n tries."
+          try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/chat/setup | Out-Null; throw 'it answered without its code' }
+          catch { if ($_.Exception.Message -eq 'it answered without its code') { throw } else { "Without its code it refuses: $($_.Exception.Message)" } }
+      - name: The installer leaves an open window alone
+        shell: cmd
+        run: |
+          call "%GITHUB_WORKSPACE%\infra\tryout\windows\Install-XenTeck.cmd" > open.log
+          if %ERRORLEVEL% neq 1 exit /b 1
+          type open.log
+          findstr /c:"XenTeck is open" open.log
+      - name: Close the window, then run the same file again to update
+        shell: powershell
+        run: |
+          Get-CimInstance Win32_Process -Filter "Name='wsl.exe'" | Where-Object CommandLine -like '*start.sh*' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          foreach ($n in 1..60) { if (-not (Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue)) { break }; Start-Sleep 1 }
+          & cmd.exe /c "$env:GITHUB_WORKSPACE\infra\tryout\windows\Install-XenTeck.cmd"
+          if ($LASTEXITCODE -ne 0) { throw "the second run ended with $LASTEXITCODE" }
+      - name: What it takes on the disk
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Get-ChildItem "$env:LOCALAPPDATA\wsl" -Recurse -Filter *.vhdx | ForEach-Object { "{0:N1} GB  {1}" -f ($_.Length / 1GB), $_.Name }
+          wsl.exe -d XenTeck -u root --cd / -e bash -c "tail -n 60 /var/log/xenteck-setup.log; id xenteck; df -h /; free -m"
+          exit 0

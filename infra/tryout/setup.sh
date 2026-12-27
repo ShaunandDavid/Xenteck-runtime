@@ -19,6 +19,10 @@ if [ ! -x /usr/bin/dockerd ] || ! python3.12 -c 'import ensurepip' 2>/dev/null; 
   apt-get install -y -qq --no-install-recommends docker.io docker-buildx iptables python3.12-venv
 fi
 systemctl enable --now docker
+# The person who will use it must be able to start the terminal's containers. (Whoever can do that can become
+# root in this Linux, so give it to that one user.) It counts from their next sign-in to this Linux.
+who="${XENTECK_USER:-${SUDO_USER:-root}}"
+[ "$who" = root ] || usermod --append --groups docker "$who"
 echo "1/5 Docker's engine $(docker version --format '{{.Server.Version}}')"
 
 if ! command -v google-chrome >/dev/null; then

@@ -1,0 +1,2 @@
+# A Windows command file keeps the line ends Windows wants, wherever it is checked out.
+*.cmd -text
