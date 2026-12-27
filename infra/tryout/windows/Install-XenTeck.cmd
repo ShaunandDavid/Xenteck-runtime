@@ -14,6 +14,7 @@ exit /b %XENTECK_CODE%
 # touched. No key is asked for, read or carried: that is the window's APIs screen, afterwards.
 #   XENTECK_REF   another branch or commit to install (the tests use it)
 #   XENTECK_AUTO  no question at the end and no restart (the tests use it)
+#   XENTECK_RESTART  act as if Windows wants its restart after the Linux side went on (the tests use it)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $env:WSL_UTF8 = '1'
@@ -39,18 +40,21 @@ function Linux($user, $script) {
     return $LASTEXITCODE
 }
 
-function Wsl-Version {
-    if (-not (Test-Path $Wsl)) { return $null }
+# What Windows' Linux side answers to a question, as lines; none when it is not there or does not know the question.
+function Ask-Wsl {
+    if (-not (Test-Path $Wsl)) { return @() }
     $before = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try { $said = (& $Wsl --version 2>$null) -join "`n" } catch { $said = '' } finally { $ErrorActionPreference = $before }
-    if ($LASTEXITCODE -eq 0 -and $said -match '\d+\.\d+\.\d+') { return [version]$Matches[0] }
+    try { $said = @(& $Wsl $args 2>$null) } catch { $said = @() } finally { $ErrorActionPreference = $before }
+    if ($LASTEXITCODE -ne 0) { return @() }
+    return @($said | ForEach-Object { ($_ -replace "`0", '').Trim() })
+}
+
+function Wsl-Version {
+    if (((Ask-Wsl --version) -join ' ') -match '\d+\.\d+\.\d+') { return [version]$Matches[0] }
     return $null
 }
 
-function Installed {
-    $names = @(& $Wsl -l -q 2>$null | ForEach-Object { ($_ -replace "`0", '').Trim() })
-    return $names -contains $Name
-}
+function Installed { return (Ask-Wsl -l -q) -contains $Name }
 
 function Listening($port) { return [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) }
 
@@ -65,7 +69,7 @@ function As-Administrator($commands) {
 
 Say ''
 Say 'XenTeck for this computer'
-Say 'It takes about 15 to 30 minutes, most of it downloading. You can leave it alone; this window says when it is done.'
+Say 'The first time takes about 10 to 30 minutes, most of it downloading; an update takes a few. This window says when it is done.'
 
 Step 1 'Looking at this computer'
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -and $env:PROCESSOR_ARCHITEW6432 -ne 'AMD64') {
@@ -103,6 +107,7 @@ foreach ($part in 'VirtualMachinePlatform', 'Microsoft-Windows-Subsystem-Linux')
 exit 0
 '@
     $waiting = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+    if ($env:XENTECK_RESTART) { $waiting = $true }
     $version = Wsl-Version
     if ($waiting -or -not $version) {
         New-Item -Path $Again -Force -ErrorAction SilentlyContinue | Out-Null

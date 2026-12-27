@@ -73,3 +73,45 @@ jobs:
           Get-ChildItem "$env:LOCALAPPDATA\wsl" -Recurse -Filter *.vhdx | ForEach-Object { "{0:N1} GB  {1}" -f ($_.Length / 1GB), $_.Name }
           wsl.exe -d XenTeck -u root --cd / -e bash -c "tail -n 60 /var/log/xenteck-setup.log; id xenteck; df -h /; free -m"
           exit 0
+  # The same on a computer without Windows' Linux side: the file adds it, asks for the restart, and goes on by
+  # itself afterwards. A hosted computer cannot restart, so the restart is played: Windows' own "run this once
+  # after the next sign-in" line is read back and run. The real restart is not covered.
+  no-linux-side:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    env:
+      WSL_UTF8: "1"
+      XENTECK_AUTO: "1"
+      XENTECK_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, as GitHub resolved it on 2026-12-17
+        with:
+          persist-credentials: false
+      - name: Take the Linux side off
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          wsl.exe --uninstall
+          wsl.exe --version
+          if ($LASTEXITCODE -eq 0) { throw 'it is still there' }
+          exit 0
+      - name: Double-click the installer; it adds the Linux side and wants its restart
+        shell: cmd
+        env:
+          XENTECK_RESTART: "1"
+        run: |
+          call "%GITHUB_WORKSPACE%\infra\tryout\windows\Install-XenTeck.cmd"
+          if %ERRORLEVEL% neq 3010 exit /b 1
+          exit /b 0
+      - name: After the restart it goes on by itself
+        shell: powershell
+        run: |
+          wsl.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'the Linux side was not added' }
+          $line = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce').XenTeck
+          "Windows would run: $line"
+          Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name XenTeck
+          if ($line -notmatch '^cmd\.exe (.+)$') { throw 'no line to go on with' }
+          $done = Start-Process cmd.exe -ArgumentList $Matches[1] -Wait -PassThru -NoNewWindow
+          if ($done.ExitCode -ne 0) { throw "it ended with $($done.ExitCode)" }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'XenTeck.lnk'))) { throw 'no icon on the desktop' }
