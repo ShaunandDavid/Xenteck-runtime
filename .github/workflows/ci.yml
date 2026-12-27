@@ -230,6 +230,15 @@ jobs:
             -s tests -p test_connections.py -v 2>&1 | tee "$scratch/connections.log"
           grep -Eq '^Ran 7 tests' "$scratch/connections.log"
           grep -Fqx 'OK' "$scratch/connections.log"
+          # A model on the operator's own computer, against a made-up program, release file and library.
+          command -v zstd
+          uv run --offline --locked --no-sync --all-extras python -m unittest discover \
+            -s tests -p test_local_models.py -v 2>&1 | tee "$scratch/local-models.log"
+          grep -Fqx 'A model on this computer: nothing came down before its size was shown, and the program was checked against its pinned SHA-256 before it was unpacked; a file that did not match was thrown away with nothing installed.' "$scratch/local-models.log"
+          grep -Fqx 'A model on this computer: the program ran on a loopback port of its own with its cloud features off, listed what could use tools, and was gone when the window stopped; one a killed window left behind was ended at the next start.' "$scratch/local-models.log"
+          grep -Fqx 'A model on this computer: added in the window with no key, it did a tool job under plain tool names inside its own window and the record named it; a model with no tools, no memory or no download was refused in plain words; the wall on addresses stood.' "$scratch/local-models.log"
+          grep -Eq '^Ran 5 tests' "$scratch/local-models.log"
+          grep -Fqx 'OK' "$scratch/local-models.log"
           # The runner's own Chrome photographs a page; every test must run.
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_pictures.py -v 2>&1 | tee "$scratch/pictures.log"
@@ -1712,6 +1721,7 @@ jobs:
           grep -Fqx 'Chat window: in a real browser a person started a conversation, watched steps appear, allowed one ask, refused another, switched models, stopped a turn, reopened an old conversation and opened a file it made.' "$scratch/window.log"
           grep -Fqx 'Chat window: a reply was on the page before it was finished, and a stop kept what was there' "$scratch/window.log"
           grep -Fqx 'Chat window on a phone: the list, an ask and a file it made stayed in reach' "$scratch/window.log"
+          grep -Fqx 'Chat window: a model on this computer was added with no key, its size was on the page before anything came down, and it did a tool job' "$scratch/window.log"
       - working-directory: web
         run: node --test scripts/inspect-preview.test.mjs
       - name: Verify one trusted preview button with real Chromium

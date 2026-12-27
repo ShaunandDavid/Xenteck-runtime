@@ -11,6 +11,9 @@ which runs no model and is not billed, so a wrong key is caught before it is sav
 A model's name in the window is the maker's own name; for any API but the first kind it starts with
 "@LABEL/", such as "@openai/gpt-6.3-astra". A name without one belongs to OpenRouter, where every
 conversation so far began.
+
+One more kind needs no key and no address: a model that runs on this computer (local_models.py, Grandpa's
+word of 2026-12-27). It is "@this-computer/NAME" in the window, listed last, and sends nothing anywhere.
 """
 import asyncio
 import json
@@ -18,6 +21,7 @@ from pathlib import Path
 import re
 
 from . import hosted
+from .local_models import ABOUT as HERE_ABOUT, FILE as HERE_FILE, LABEL as HERE, NAME as HERE_NAME
 
 FIRST = "openrouter"
 CAPS = {"tokens_per_task": 3_000_000, "tokens_per_day": 50_000_000}
@@ -61,9 +65,10 @@ def endpoint_for(address):
 class Connections:
     """Registered as the hosted seat: the registry asks it for a model by name (models.ProviderRegistry)."""
 
-    def __init__(self, folder, keys, *, write, inside=(), network=None, timeout=300, presets=PRESETS):
+    def __init__(self, folder, keys, *, write, inside=(), network=None, timeout=300, presets=PRESETS, local=None):
         self.folder, self.keys, self.write = Path(folder), Path(keys), write
         self.inside, self.network, self.timeout, self.presets = tuple(inside), network, timeout, presets
+        self.local = local  # local_models.LocalProgram where this machine can run a model itself, else None
         self._seats, self._bases = {}, {}
         self._lock = asyncio.Lock()
         self.reload()
@@ -88,6 +93,12 @@ class Connections:
                 self._bases[label] = self._seat(profile, hosted.read_key(self.keys, profile.key_name, inside=self.inside))
             except ValueError as exc:
                 self.trouble[label] = str(exc)
+        if self.local is not None and (self.folder / HERE_FILE).exists():
+            try:
+                path, meta = hosted._plain_file(self.folder / HERE_FILE, "profile", private=False, inside=self.inside)
+                self._bases[HERE] = self.local.seat(hosted._read(path, meta, "profile")["model"])
+            except (ValueError, KeyError, TypeError):
+                self.trouble[HERE] = "the model saved for this computer could not be read"
 
     def _seat(self, profile, key):
         return hosted.seat(profile, key, network=self.network, timeout=self.timeout)
@@ -144,7 +155,18 @@ class Connections:
         return self.default()
 
     def _name(self, label):
-        return self.presets[label]["name"] if label in self.presets else label
+        return HERE_NAME if label == HERE else self.presets[label]["name"] if label in self.presets else label
+
+    def reserve(self, tool_bytes):
+        """cli.build_runtime says how many bytes of a request the tools take, so a model on this computer,
+        whose window is small, is given the history that still fits beside them."""
+        if self.local is not None:
+            self.local.reserved = tool_bytes
+
+    def limits_for(self, model, limits):
+        """The engine's budgets for a task on this model: as given, or fitted to this computer's own window."""
+        label = self.split(model or self.default() or "")[0]
+        return self.local.limits(limits) if self.local is not None and label == HERE else limits
 
     async def _list(self, label):
         return [row | {"id": self.joined(label, row["id"]), "api": self._name(label)}
@@ -172,17 +194,41 @@ class Connections:
     # What the window's APIs screen does
 
     def listing(self):
-        return [{"label": label, "name": self._name(label), "host": base.profile.host, "model": base.model}
-                for label, base in self._bases.items()]
+        return [{"label": label, "name": self._name(label), "model": base.model, "here": label == HERE,
+                 "host": base.where if label == HERE else base.profile.host} for label, base in self._bases.items()]
 
     def offers(self):
+        here = [] if self.local is None else [{"label": HERE, "name": HERE_NAME, "about": HERE_ABOUT, "keys": None, "here": True}]
         return [{"label": label, "name": entry["name"], "about": entry["about"], "keys": entry["keys"]}
-                for label, entry in self.presets.items()]
+                for label, entry in self.presets.items()] + here
+
+    async def _add_here(self, model):
+        """Seat a model that is already on this computer. Nothing is downloaded here (local_models.begin)."""
+        if self.local is None:
+            raise ValueError("this window cannot run a model on this computer")
+        async with self._lock:
+            if HERE not in self._bases and len(self._bases) >= MAX_APIS:
+                raise ValueError(f"{MAX_APIS} APIs are already connected")
+            rows = await self.local.models()
+            usable = [row["id"] for row in rows if row["tools"]]
+            want = self.local.seat(model).model if model and model.strip() else next(iter(usable), None)
+            if want is None or want not in {row["id"] for row in rows}:
+                raise ValueError((f"the model {want} is" if want else "no model that can use tools is") +
+                                 " not on this computer yet; download it first. Nothing was saved.")
+            if want not in usable:
+                raise ValueError(f"the model {want} cannot use tools, so it cannot do the work here; pick another model. Nothing was saved.")
+            self.write(self.folder / HERE_FILE, json.dumps({"model": want}) + "\n")
+            self._bases[HERE] = self.local.seat(want)
+            self._seats = {pair: seat for pair, seat in self._seats.items() if pair[0] != HERE}
+            self.trouble.pop(HERE, None)
+            return {"label": HERE, "name": HERE_NAME, "models": len(usable), "model": self.joined(HERE, want)}
 
     async def add(self, label, key, *, name=None, address=None, model=None):
         """Test a key with the maker, then save the API (or its new key). Returns what the window says.
         Raises ValueError, in plain words and without the key, when it is not saved."""
-        key = "".join(key.split())
+        if label == HERE:
+            return await self._add_here(model)
+        key = "".join((key or "").split())
         if not hosted._KEY.fullmatch(key):
             raise ValueError("that does not look like an API key")
         entry = self.presets.get(label)
@@ -194,7 +240,7 @@ class Connections:
             if not name or not _NAME.fullmatch(name.strip()) or not address:
                 raise ValueError("give the company a short name and its API address")
             label = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
-            if not label or label in self.presets:
+            if not label or label in self.presets or label == HERE:
                 raise ValueError("give it a name of its own")
             (endpoint, protocol), start = endpoint_for(address), None
         async with self._lock:
@@ -240,10 +286,13 @@ class Connections:
         async with self._lock:
             if label not in self._bases:
                 raise ValueError("that API is not connected")
-            path, meta = hosted._plain_file(self.keys, "key file", private=True)
-            name = self._bases[label].profile.key_name
-            known = {k: v for k, v in hosted._read(path, meta, "key file").items() if k != name}
-            self.write(self.keys, json.dumps(known))
-            self._path(label).unlink(missing_ok=True)
+            if label == HERE:  # the program and the models it fetched stay on this computer; only the seat goes
+                (self.folder / HERE_FILE).unlink(missing_ok=True)
+            else:
+                path, meta = hosted._plain_file(self.keys, "key file", private=True)
+                name = self._bases[label].profile.key_name
+                known = {k: v for k, v in hosted._read(path, meta, "key file").items() if k != name}
+                self.write(self.keys, json.dumps(known))
+                self._path(label).unlink(missing_ok=True)
             del self._bases[label]
             self._seats = {pair: seat for pair, seat in self._seats.items() if pair[0] != label}

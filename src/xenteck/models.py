@@ -285,8 +285,12 @@ class ProviderRegistry:
         return self._providers[self._seated(profile)]
 
     def limits_for(self, profile: str) -> ProfileLimits:
-        if self._directory(profile) is not None:
-            return self._limits.get(profile.partition(":")[0], ProfileLimits())
+        directory = self._directory(profile)
+        if directory is not None:
+            limits = self._limits.get(profile.partition(":")[0], ProfileLimits())
+            # A model on the operator's own computer has a small window; its seat says what fits (connections.py).
+            fit = getattr(directory[0], "limits_for", None)
+            return limits if fit is None else fit(directory[1], limits)
         return self._limits.get(self._seated(profile), ProfileLimits())
 
     def settings_for(self, profile: str, *, prior_turns: int) -> Settings:

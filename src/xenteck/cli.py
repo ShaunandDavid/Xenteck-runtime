@@ -366,6 +366,9 @@ def build_runtime(db, workspace, model=None, *, postgres_dsn=None, migrate=False
     free = tryout_scopes(tryout)
     if tryout:
         specs = tryout_words(specs)
+    if hasattr(hosted_seat, "reserve"):
+        # A model on the operator's own computer has a small window: its seat is told what the tools take.
+        hosted_seat.reserve(len(json.dumps([spec.schema() for spec in specs]).encode("utf-8")) + 4_096)
     engine = Engine(ledger, ProviderRegistry(configured, profile_limits=profile_limits), Broker(specs, free=free),
                     verifier=verify, workspace=workspace.identity() if workspace else "", governance=governance,
                     wall_seconds=wall_seconds)

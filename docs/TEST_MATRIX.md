@@ -3411,3 +3411,20 @@ passed on 2026-12-27 UTC, run 52034612888 at 173b973.
 | A computer without the Linux side: it is added, the restart is asked for, and the line Windows runs after the next sign-in finishes the job | Integration-tested, hosted, with the restart played and not real |
 | Windows 11 or 10 at someone's home; the permission box; the warning about an unsigned file; a real restart; virtualization switched off; Windows in another language | Not run |
 | Two Linuxes with a Docker engine each on one computer | Not run; it stops when XenTeck's doors are taken |
+
+## A model on this computer (2026-12-27)
+
+`src/xenteck/local_models.py` and the **On this computer** choice in the APIs screen. Decisions and what was measured:
+docs/DECISIONS.md, same date.
+
+| What | Label and evidence |
+| --- | --- |
+| `tests/test_local_models.py` (5), against a made-up program, release file and library: no download before its size was asked for; a release file changed by one byte, or one byte longer, thrown away unpacked; a download stopped by closing the window, with nothing half-made left; the program on a loopback port of its own, not 11434, cloud features off; the graphics-card files unpacked only beside a card; what can use tools; a library with no such model and a model needing a newer program, in plain words; stopped with the window; one left by a killed window ended at the next start | Integration-tested (local and hosted) |
+| The same file, through the window's routes: added with no key; a tool job done under plain tool names inside a 16,384-token window; a thinking model asked to think; the record's seat mark; no memory, no tools and no download each refused in plain words; another company still https by name and not this one's name; a restart; a removal that leaves the files | Integration-tested (local and hosted) |
+| The APIs screen in Chromium (`web/tests/chat-window.spec.js`, fourth test): no key box, the size on the page before anything came down, the button reading Download only for the model the size was shown for, the model in the list as free, a tool job | Integration-tested (Chromium, local and hosted) |
+| `scripts/local_model_rehearsal.py` on a cloud Linux machine, two cores, no graphics card, 2026-12-27: the real release file from GitHub (1.76 GB) matched its pin and was unpacked; the real qwen3:1.7b (1.36 GB) fetched; 37 seconds for both; the program on loopback only; the model wrote the file it was asked for in two steps, 144 and 65 seconds | Run once (local, real downloads, real model) |
+| The same script on a new Windows computer, inside the installer's own Linux, with the real terminal | Hosted check Fresh Windows runs it; see its run on the commit that landed this |
+| qwen3:4b at this window: 4.4 GB of memory, 35 tokens a second read and 2 written on two cores | Measured once (local) |
+| A graphics card of any kind; a computer at someone's home; Grandpa's laptop; a model larger than 4B; a second conversation at the same time on one model | Not run |
+| A model from a file of the operator's own; one already in LM Studio or another Ollama; the answer shown as it is written; pictures | Not built |
+

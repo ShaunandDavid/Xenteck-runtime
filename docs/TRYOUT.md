@@ -23,8 +23,8 @@ to a pushed branch (`tests/test_tryout_rehearsed.py`). No Opie has called a real
 
 The **APIs** button, bottom left, any time, with no restart:
 
-- **Add one.** OpenRouter, OpenAI (GPT), Anthropic (Claude), xAI (Grok), or another company by its
-  address if it speaks one of the same three forms. Its key is tested first, by asking for its list of
+- **Add one.** OpenRouter, OpenAI (GPT), Anthropic (Claude), xAI (Grok), a model on this computer (next
+  section), or another company by its address if it speaks one of the same three forms. Its key is tested first, by asking for its list of
   models (at OpenRouter also for the key's own limit), which runs no model. A refused key is not saved.
 - **New key** replaces a key. **Remove** forgets the API and its key; its conversations stay and go on
   with another model.
@@ -34,6 +34,39 @@ The **APIs** button, bottom left, any time, with no restart:
 Only OpenRouter reports what a call cost, so the dollar figure in the window covers OpenRouter alone.
 Google's Gemini is used through OpenRouter: directly, it refuses a tool's result without a signature
 this runtime does not carry back.
+
+## A model on this computer
+
+**APIs**, then **On this computer**: a small model that runs on this computer itself. No key, no cost, and
+nothing you type leaves the computer.
+
+- Type the model's name the way ollama.com/library writes it. The box starts with one that fits this computer's
+  memory. Press **Check and add**. The window then says what would come down, from where and how big. Nothing is
+  downloaded until you press the button a second time; by then the button itself says **Download** and the size.
+- The first time, that is two things. The program that runs models: Ollama 0.40.26, one file of 1.76 GB from
+  github.com/ollama/ollama, checked against its SHA-256 before it is unpacked. And the model: qwen3:4b is 2.5 GB,
+  qwen3:1.7b is 1.4 GB, from ollama.com/library. After that, only models. A computer with no NVIDIA card does not
+  unpack the graphics-card files, so the program takes 0.1 GB on the disk instead of 2.8.
+- It is then in the model list like any other, marked free. One conversation can move between it and a hosted model.
+- It is slow next to a hosted model. Measured on 2026-12-27 on a computer with two processor cores and no graphics
+  card: qwen3:1.7b did a small job with the whole tool list in two steps, 170 and 67 seconds. More cores are
+  quicker. An NVIDIA card should be much quicker; that is not tested.
+- Memory while it works, measured the same day: qwen3:4b about 4.4 GB, qwen3:1.7b about 2.5 GB. A computer
+  without the free memory is told so in the chat, in plain words.
+- A model here works with a short memory: 16,384 tokens in all, a good part of it taken by the tools. In a long
+  conversation it loses the start sooner than a hosted model does. It does not see pictures, and its answer
+  appears whole, not word by word.
+- A model that cannot use tools cannot do the work here. The window says so and keeps it out of the list.
+- **Remove** takes the seat away. The program and the models stay on the disk, in `~/xenteck-tryout/local-model`.
+- What it opens: nothing. The program answers on this machine's own loopback address only, on a port picked at each
+  start, with its cloud features off. It starts when a model here is first used and stops when the window stops.
+  The terminal's containers cannot reach it: the firewall rule that closes this machine to them covers every port.
+- Not yet: a model from a file of your own, one already in LM Studio or in another Ollama on this computer, a
+  choice of window size, and deleting a downloaded model from the window. A newer model can need a newer program
+  than the one pinned here; the window says so, and the pin is one line in `src/xenteck/local_models.py`.
+
+`scripts/local_model_rehearsal.py` does all of it for real in a temporary folder (it downloads 3.1 GB) and says
+what worked. Hosted CI runs it on a new Windows computer (Fresh Windows).
 
 ## What a model can do without asking
 

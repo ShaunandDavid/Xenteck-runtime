@@ -14,9 +14,11 @@ docker() { /usr/bin/docker --host=unix:///var/run/docker.sock "$@"; }
 export DEBIAN_FRONTEND=noninteractive
 
 dpkg --configure -a  # finish an install that was cut short, if there was one
-if [ ! -x /usr/bin/dockerd ] || ! python3.12 -c 'import ensurepip' 2>/dev/null; then
+# zstd unpacks the program that runs a model on this computer, if the operator ever asks for one in the window
+# (src/xenteck/local_models.py). Nothing of that program is fetched here.
+if [ ! -x /usr/bin/dockerd ] || ! python3.12 -c 'import ensurepip' 2>/dev/null || ! command -v zstd >/dev/null; then
   apt-get update -qq
-  apt-get install -y -qq --no-install-recommends docker.io docker-buildx iptables python3.12-venv
+  apt-get install -y -qq --no-install-recommends docker.io docker-buildx iptables python3.12-venv zstd
 fi
 systemctl enable --now docker
 # The person who will use it must be able to start the terminal's containers. (Whoever can do that can become

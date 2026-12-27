@@ -4,6 +4,10 @@ It starts the operator's own server the way tests/test_chat_window.py does: a st
 loopback with a made-up key, a workspace in a temporary folder, and one real MCP peer whose tool the
 operator must allow each time. It prints one JSON line (where the window is, its code, the peer's own log)
 and serves until its standard input closes. No real provider is called.
+
+With the one argument `here` it starts the window the way tests/test_local_models.py does instead: no API
+connected, and a model on this computer on offer, with a made-up program, release file and library behind it.
+Nothing is downloaded from the internet and no real model runs.
 """
 import json
 from pathlib import Path
@@ -80,7 +84,22 @@ def peer(folder):
     return path, log
 
 
+def here():
+    from test_local_models import HereWindow, Library, archive
+    with TemporaryDirectory(prefix="xt-window-") as folder:
+        root = Path(folder).resolve()
+        window = HereWindow(root, Library(archive(root)))
+        try:
+            print(json.dumps({"url": window.url, "code": window.token, "peer_log": str(root / "none"),
+                              "program": str(root / "local-model" / "program")}), flush=True)
+            sys.stdin.read()
+        finally:
+            window.close()
+
+
 def main():
+    if sys.argv[1:] == ["here"]:
+        return here()
     with TemporaryDirectory(prefix="xt-window-") as folder:
         root = Path(folder).resolve()
         path, log = peer(root / "operator")

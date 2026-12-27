@@ -460,9 +460,12 @@ function chooseApi(offer) {
   state.offer = offer;
   for (const button of $('api-offers').children) button.setAttribute('aria-checked', String(button.dataset.label === offer.label));
   const had = (state.apis || []).some(entry => entry.label === offer.label);
-  $('api-title').textContent = had ? 'Change the ' + offer.name + ' key' : 'Add an API';
+  $('api-title').textContent = offer.here ? 'A model on this computer' : had ? 'Change the ' + offer.name + ' key' : 'Add an API';
   $('api-other').hidden = offer.label !== 'other';
-  $('api-hint').textContent = offer.keys ? 'Keys are made at ' + offer.keys + '. Set a spending limit there if it lets you.' : offer.label === 'other' ? 'Put in the address from its documentation.' : '';
+  $('api-here').hidden = !offer.here; $('api-key-row').hidden = Boolean(offer.here);
+  $('api-hint').textContent = offer.here ? 'It runs on this computer\'s own processor, or its graphics card if it has one: slower than the big ones, no key, no cost, and nothing you type leaves this computer. Names are the ones at ollama.com/library. Nothing is downloaded until you have seen its size.'
+    : offer.keys ? 'Keys are made at ' + offer.keys + '. Set a spending limit there if it lets you.' : offer.label === 'other' ? 'Put in the address from its documentation.' : '';
+  if (offer.here) guarded(readHere)(); else drawHere();
 }
 async function readApis() {
   const found = await get('chat/apis');
@@ -478,7 +481,7 @@ function drawApis() {
       await post('chat/apis/' + encodeURIComponent(api.label) + '/remove'); await apisChanged(); drawApis();
     })});
     return make('div', {class: 'api'}, make('span', {}, make('b', {textContent: api.name}), make('small', {textContent: api.host + ' · starts with ' + api.model})),
-      make('button', {type: 'button', class: 'quiet', textContent: 'New key', onclick: () => { chooseApi(offered.find(offer => offer.label === api.label) || {label: api.label, name: api.name}); $('api-said').hidden = true; $('api-key').focus(); }}), gone);
+      make('button', {type: 'button', class: 'quiet', textContent: api.here ? 'Another model' : 'New key', onclick: () => { chooseApi(offered.find(offer => offer.label === api.label) || {label: api.label, name: api.name}); $('api-said').hidden = true; $(api.here ? 'here-model' : 'api-key').focus(); }}), gone);
   }) : [make('p', {class: 'hint', textContent: 'None yet. Pick a company below and paste your key.'})]));
   $('api-offers').replaceChildren(...offered.map(offer => make('button', {type: 'button', class: 'offer', role: 'radio', 'data-label': offer.label, onclick: () => { chooseApi(offer); $('api-said').hidden = true; }},
     offer.name, make('small', {textContent: offer.about}))));
@@ -512,11 +515,75 @@ async function pickMaker() {
   } catch (error) { saidIn('maker-said', error.message, false); }
   finally { pick.disabled = false; }
 }
-async function openApis() { await readApis(); drawApis(); guarded(readMaker)(); $('api-said').hidden = true; if (!$('apis').open) $('apis').showModal(); $('api-key').focus(); }
+async function openApis() { await readApis(); drawApis(); guarded(readMaker)(); $('api-said').hidden = true; if (!$('apis').open) $('apis').showModal(); $(state.offer && state.offer.here ? 'here-model' : 'api-key').focus(); }
 function saidIn(box, text, good) { $(box).textContent = text.charAt(0).toUpperCase() + text.slice(1); $(box).className = 'note ' + (good ? 'good' : 'bad'); $(box).hidden = false; }
 const saidApi = (text, good) => saidIn('api-said', text, good);
+// A model on this computer (local_models.py). The first press asks how big it is and shows that; only a second
+// press, on a button that says the size, downloads anything. A model already here is added at once.
+const onHere = {asked: null, busy: false};
+const gigs = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(bytes / 1e6)) + ' MB';
+const hereModel = () => $('here-model').value.trim();
+function drawHere() {
+  if (!state.offer || !state.offer.here) { if (!onHere.busy) $('api-add').textContent = 'Test and save'; return; }
+  if (onHere.busy) return;
+  const ready = onHere.asked && onHere.asked.model === hereModel() && onHere.asked.enough;
+  $('api-add').textContent = ready ? 'Download ' + gigs(onHere.asked.bytes) : 'Check and add';
+}
+async function readHere() {
+  const now = await get('chat/local');
+  if (!hereModel()) $('here-model').value = now.suggested;
+  drawHere();
+  if (now.job && !now.job.finished && !onHere.busy) guarded(watchHere)(now.job.model);
+}
+async function hereConnect(model) {
+  const done = await post('chat/apis', {api: 'this-computer', model});
+  await apisChanged(); drawApis();
+  if (!state.chat || !state.picked) pickModel(done.model, true);
+  saidApi('Ready: ' + model + ' is on this computer now. Pick it in the model list like any other.', true);
+}
+async function watchHere(model) {
+  onHere.busy = true; $('api-add').disabled = true;
+  const words = {program: 'Downloading the model program', unpacking: 'Unpacking the model program', starting: 'Starting it', model: 'Downloading ' + model, done: 'Finishing'};
+  try {
+    for (;;) {
+      const job = (await get('chat/local')).job;
+      if (!job) throw new Error('the download is not running any more');
+      if (job.finished) {
+        if (job.error) throw new Error(job.error);
+        if (job.tools === false) throw new Error('the model ' + model + ' is on this computer now, but it cannot use tools, so it cannot do the work here. Try another model.');
+        break;
+      }
+      $('api-add').textContent = (words[job.step] || 'Working') + (job.total ? ' · ' + Math.floor(100 * job.done / job.total) + '%' : '…');
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    await hereConnect(model);
+  } finally { onHere.busy = false; onHere.asked = null; $('api-add').disabled = false; drawHere(); }
+}
+async function hereStep() {
+  const model = hereModel();
+  if (!model) { $('here-model').focus(); return; }
+  if (onHere.asked && onHere.asked.model === model && onHere.asked.enough) {
+    $('api-said').hidden = true;
+    await post('chat/local/setup', {model});
+    return watchHere(onHere.asked.name);
+  }
+  $('api-add').disabled = true; $('api-add').textContent = 'Checking…'; $('api-said').hidden = true;
+  try {
+    const said = await post('chat/local/size', {model});
+    if (said.present) {
+      if (said.tools === false) throw new Error('the model ' + said.model + ' is on this computer, but it cannot use tools, so it cannot do the work here. Try another model.');
+      return await hereConnect(said.model);
+    }
+    const parts = ['the model ' + said.model + ' (' + gigs(said.model_bytes) + ') from ' + said.library];
+    if (said.program_bytes) parts.unshift('the program that runs models, ' + said.program.file + ' (' + gigs(said.program_bytes) + '), from ' + said.program.from);
+    onHere.asked = {model, name: said.model, bytes: said.model_bytes + said.program_bytes, enough: said.enough};
+    saidApi('This would download ' + parts.join(' and ') + (parts.length > 1 ? ': ' + gigs(onHere.asked.bytes) + ' in all' : '') + '. It stays on this computer. '
+      + (said.enough ? 'Nothing has been downloaded yet. Press the button again to start.' : 'This computer does not have the free disk space for it, so nothing was downloaded.'), said.enough);
+  } finally { $('api-add').disabled = false; drawHere(); }
+}
 const addApi = async event => {
   event.preventDefault();
+  if (state.offer && state.offer.here) { try { await hereStep(); } catch (error) { saidApi(error.message, false); onHere.asked = null; drawHere(); } return; }
   const key = $('api-key').value;
   if (!key.trim()) { $('api-key').focus(); return; }
   $('api-add').disabled = true; $('api-add').textContent = 'Testing…'; $('api-said').hidden = true;
@@ -825,6 +892,7 @@ $('edit-delete').addEventListener('click', deleteChat);
 $('edit-name').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); saveName(); } });
 $('apis-close').addEventListener('click', () => { $('api-key').value = ''; $('apis').close(); });
 $('api-form').addEventListener('submit', addApi);
+$('here-model').addEventListener('input', drawHere);
 $('github-open').addEventListener('click', guarded(openGithub));
 $('skills-open').addEventListener('click', guarded(async () => { await readSkills(); drawSkills(); if (!$('skills').open) $('skills').showModal(); }));
 $('connectors-open').addEventListener('click', guarded(async () => { await readConnectors(); drawConnectors(); $('connector-said').hidden = true; if (!$('connectors').open) $('connectors').showModal(); }));

@@ -13,8 +13,10 @@ const ROOT=fileURLToPath(new URL('../..',import.meta.url));
 const expect=within.configure({timeout:20000});
 let fixture, window_;
 
-test.beforeEach(async()=>{
-  fixture=spawn('uv',['run','--locked','--all-extras','python','scripts/chat_window_fixture.py'],
+test.beforeEach(async({},info)=>{
+  // The test of a model on this computer starts the window with none connected and a made-up program on offer.
+  const mode=info.title.includes('on this computer')?['here']:[];
+  fixture=spawn('uv',['run','--locked','--all-extras','python','scripts/chat_window_fixture.py',...mode],
                 {cwd:ROOT,stdio:['pipe','pipe','inherit']});
   const lines=createInterface({input:fixture.stdout});
   window_=JSON.parse(await new Promise((resolve,reject)=>{
@@ -208,4 +210,56 @@ test('chat window: on a phone, in the dark, the list, an ask and a file stay in 
   clean();
   await context.close();
   console.log('Chat window on a phone: the list, an ask and a file it made stayed in reach');
+});
+
+test('chat window: a model on this computer is added from the APIs screen, its size shown before it comes down',async({page})=>{
+  test.setTimeout(90000);
+  const clean=watch(page);
+  await page.goto(window_.url+'/window/#'+window_.code);
+  // With no API yet the APIs screen is open by itself. The choice for this computer asks for no key.
+  const apis=page.locator('#apis');
+  await expect(apis).toBeVisible();
+  await apis.getByRole('radio',{name:/On this computer/}).click();
+  await expect(apis.getByRole('heading',{name:'A model on this computer'})).toBeVisible();
+  await expect(page.locator('#api-key')).toBeHidden();
+  await expect(page.locator('#api-hint')).toContainText('nothing you type leaves this computer');
+  const model=page.getByLabel('Model',{exact:true}), button=page.locator('#api-add'), said=page.locator('#api-said');
+  await expect(model).toHaveValue('qwen3:4b');  // what fits this machine's memory, offered and not started
+  await expect(button).toHaveText('Check and add');
+
+  // The first press says what would come down, from where and how big, and downloads nothing.
+  await model.fill('tiny:1b');
+  await button.click();
+  await expect(said).toContainText('This would download the program that runs models, ollama-linux-amd64.tar.zst');
+  await expect(said).toContainText('from downloads.test and the model tiny:1b (1 MB) from ollama.com/library');
+  await expect(said).toContainText('Nothing has been downloaded yet. Press the button again to start.');
+  await expect(button).toHaveText('Download 1 MB');
+  expect(existsSync(window_.program)).toBe(false);
+  // Another name takes the button back: a size is for the model it was shown for.
+  await model.fill('thinker:1b');
+  await expect(button).toHaveText('Check and add');
+  await model.fill('tiny:1b');
+  await expect(button).toHaveText('Download 1 MB');
+
+  // The second press downloads it, and the model is in the list like any other, at no cost.
+  await button.click();
+  await expect(said).toContainText('Ready: tiny:1b is on this computer now.');
+  expect(existsSync(window_.program)).toBe(true);
+  await expect(page.locator('#apis-list .api')).toContainText('On this computer');
+  await expect(page.locator('#apis-list .api')).toContainText('this computer · starts with tiny:1b');
+  await expect(page.locator('#apis-list .api').getByRole('button',{name:'Another model'})).toBeVisible();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await page.locator('#model').click();
+  const pick=page.locator('#models-list .pick',{hasText:'tiny:1b'});
+  await expect(pick).toContainText('free');
+  await expect(pick).toContainText('On this computer');
+  await pick.click();
+
+  // It does a job with the tools: the file it asked for is written and it says so.
+  await say(page,'Write hello.txt with the word hello in it');
+  await expect(page.locator('.model')).toContainText('I wrote hello.txt.');
+  await page.getByRole('button',{name:'Files',exact:true}).click();
+  await expect(page.locator('#files').getByRole('button',{name:/hello\.txt/})).toBeVisible();
+  clean();
+  console.log('Chat window: a model on this computer was added with no key, its size was on the page before anything came down, and it did a tool job');
 });

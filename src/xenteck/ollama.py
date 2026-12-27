@@ -140,6 +140,14 @@ class OllamaProvider:
         self.model, self.port, self.timeout, self.transport = model, port, timeout, transport
         self.context_tokens = context_tokens
 
+    def refused(self, response):
+        """A reply that is not a 200. Its body is never read here: a seat that knows its server says more."""
+        raise ValueError(f"local {self.SERVER} returned a non-200 response")
+
+    def wire_extras(self):
+        """Fields of the request a seat sets for its own server."""
+        return {"think": False}
+
     def _read_chat(self, body, connected):
         # The socket is already connected to the one permitted address.
         # Disallow HTTPConnection's implicit reconnect path.
@@ -153,7 +161,7 @@ class OllamaProvider:
                                   "Accept-Encoding": "identity"})
             with conn.getresponse() as response:
                 if response.status != 200:
-                    raise ValueError(f"local {self.SERVER} returned a non-200 response")
+                    self.refused(response)
                 transfer = response.headers.get_all("Transfer-Encoding") or []
                 lengths = response.headers.get_all("Content-Length") or []
                 encodings = response.headers.get_all("Content-Encoding") or []
@@ -196,16 +204,16 @@ class OllamaProvider:
                         await asyncio.gather(reader, return_exceptions=True)
 
     async def generate(self, messages, tools, settings):
-        names = {_wire_name(tool["name"]): tool["name"] for tool in tools}
+        names = self.names_of(tools)
         history = []
         for message in messages:
             wire = {key: message[key] for key in ("role", "content")}
             calls = message.get("tool_calls") or ([message["tool_call"]] if message.get("tool_call") else [])
             if calls:
                 wire["tool_calls"] = [{"type": "function", "function": {
-                    "name": _wire_name(call["name"]), "arguments": call["arguments"]}} for call in calls]
+                    "name": self.wire_name(call["name"]), "arguments": call["arguments"]}} for call in calls]
             if message["role"] == "tool":
-                wire["tool_name"] = _wire_name(message["name"])
+                wire["tool_name"] = self.wire_name(message["name"])
             history.append(wire)
         options = wire_options(settings)
         cap = self.context_tokens
@@ -217,8 +225,8 @@ class OllamaProvider:
         # window the frame and size caps would cut it short. The reply is fully
         # buffered before parsing either way, so a large budget asks for it whole.
         streamed = options["num_predict"] <= _WIRE_PREDICTION_TOKENS
-        body = {"model": self.model, "messages": history, "stream": streamed, "think": False,
-                "tools": [{"type": "function", "function": tool | {"name": _wire_name(tool["name"])}} for tool in tools],
+        body = {"model": self.model, "messages": history, "stream": streamed} | self.wire_extras() | {
+                "tools": [{"type": "function", "function": tool | {"name": self.wire_name(tool["name"])}} for tool in tools],
                 "options": options}
         if cap is not None:
             # Ollama silently cuts a prompt longer than its window, and the part it

@@ -33,6 +33,7 @@ import sys
 from . import hosted, seat_github
 from .connections import CAPS, FIRST, PRESETS, Connections
 from .connected_apps import Connectors
+from .local_models import LocalProgram, offered as runs_models
 from .picture_maker import PictureMaker
 from .preferences import Preferences
 
@@ -175,7 +176,9 @@ def prepare(config, home, *, search=SEARCH):
         options["github_account"] = seat_github.Account(config, keys, write=private_write, inside=(home / "work",))
     else:
         gaps.append("GitHub: Git is not installed here")
-    apis = Connections(config, keys, write=private_write, inside=(home / "work",), timeout=MODEL_SECONDS)
+    # A model on this computer (local_models.py): offered wherever its program can run, fetched only when asked.
+    local = LocalProgram(home / "local-model") if runs_models() else None
+    apis = Connections(config, keys, write=private_write, inside=(home / "work",), timeout=MODEL_SECONDS, local=local)
     options["picture_maker"] = PictureMaker(config / "picture-model.json", apis, private_write)
     return options | {
         "hosted": True, "hosted_seat": apis,
@@ -257,7 +260,11 @@ def main(argv=None):
     # Closing the terminal window this runs in hangs up on it. Stop then as Ctrl+C does, so that no program a
     # model started is left running in its container.
     signal.signal(signal.SIGHUP, lambda *_: signal.raise_signal(signal.SIGTERM))
-    uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False, log_level="warning")
+    try:
+        uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False, log_level="warning")
+    finally:
+        if seat["hosted_seat"].local is not None:
+            seat["hosted_seat"].local.stop()  # the model program this window started, if it started one
     return 0
 
 

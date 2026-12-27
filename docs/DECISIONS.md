@@ -3061,3 +3061,42 @@ Same direction as the open seat. Three changes, each with the default path uncha
   and all of it comes off in one line. (2) Nothing is carried over, keys least of all. (3) It follows the live branch,
   as the laptop does. (4) It refuses a computer below 8 GB of memory or 15 GB free.
 - **Not done.** A Mac, an ARM computer, the Raspberry Pi, and moving preferences or skills across.
+
+## A model on this computer (2026-12-27, Eastern)
+
+- **Ruling built on.** Grandpa, 9:04 AM Eastern: "how could we add our own model, a small one ... say a very small
+  model to test on the other computer". Told it was a code change that waited for an Opus session by his rule, he
+  said, 9:10 AM: "rules are more like suggestioons ... when i say this is your job i hold that loosely cause the way
+  i see it is were a team not a bunch of individuals, the hands aare no better than the feet both are needded". Built
+  by Opie on Fable 5.2 on that word.
+- **This departs from AGENTS.md**, which still says model selection and downloads are deferred. His word of today is
+  newer. Nothing is selected or downloaded for him: the window offers it, says the size, and waits for his press.
+- **Built.** `src/xenteck/local_models.py` and the **On this computer** choice in the window's APIs screen. The seat
+  is the Ollama adapter the runtime always had (`ollama.py`), which did a job on his laptop on 2026-12-15 from the
+  command line. It now sends tools under their plain names, as the hosted seats do.
+- **Why plain names.** Tried on 2026-12-27 with Ollama 0.40.26: given the coded names (`xt_` and hex), qwen3:0.6b
+  answered nothing at all; given `shell_run`, it called it. A small model cannot carry a 40-character code.
+- **Why thinking is asked for.** With thinking switched off, qwen3:4b wrote its thinking into its answer and
+  qwen3:0.6b answered nothing; asked to think, all three sizes kept it apart and called the tool.
+- **Choices of mine, for Grandpa to strike.** (1) One pinned release of the program, checked by SHA-256, fetched
+  whole and checked before anything is unpacked: 0.40.26, 1,757,318,934 bytes, the size and hash as its own
+  release lists them, read on 2026-12-27. (2) Its own copy under `~/xenteck-tryout/local-model`, with no root and
+  nothing shared with an Ollama or LM Studio already on the computer. (3) A port picked at each start, not 11434:
+  Ollama has no password, and a web page open in a browser on that computer can guess the well-known port. (4) Its
+  cloud features off (`OLLAMA_NO_CLOUD`). (5) A 16,384-token window for every model here: the window's standing
+  request measured 4,600 tokens by the runtime's own count, and at this size qwen3:4b holds 4.4 GB. (6) The model
+  it offers first goes by memory: qwen3:4b from 7.5 GiB, qwen3:1.7b from 4.5, qwen3:0.6b below. (7) No download
+  starts before its size was asked for and shown: the server refuses it, not only the page.
+- **Measured, 2026-12-27, a cloud machine with two processor cores, 7.8 GiB and no graphics card.** Through the
+  real window server with the whole tool list, the real program and the real qwen3:1.7b: asked for a file, it
+  called `file.write`, the file held `hello`, and it said so; 170 and 67 seconds, 2,717 and 2,783 tokens in.
+  Alone, on a short prompt: qwen3:4b read 35 tokens a second and wrote 2; qwen3:1.7b read 75 and wrote 4.
+- **Not covered by any wall.** The program has no password, and Ollama answers pages served from `localhost`. A
+  page open in a browser on that computer (one a model built and showed, or any site) that tried this machine's
+  ports one by one could find it. It could then use the model, or fetch or delete models in that folder. It could
+  not reach a key, a file, the record or the window. The port picked at each start is what stands in the way, not a
+  lock. Closing it properly means a rule in that Linux that lets only the runtime's own user reach the port.
+- **Not done, and not checked.** A graphics card (the program's own files for one are unpacked when a card is in
+  reach; no machine with one was tried). A model from the operator's own file. Showing the answer as it is written.
+  Pictures. Deleting a model from the window. His laptop: nothing was downloaded to it and the window there was not
+  touched.

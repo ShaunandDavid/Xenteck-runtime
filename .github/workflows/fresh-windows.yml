@@ -4,7 +4,8 @@ name: Fresh Windows
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["infra/tryout/**", "infra/seat/**", "scripts/tryout_rehearsal.py", ".github/workflows/fresh-windows.yml"]
+    paths: ["infra/tryout/**", "infra/seat/**", "scripts/tryout_rehearsal.py", ".github/workflows/fresh-windows.yml",
+            "src/xenteck/local_models.py", "scripts/local_model_rehearsal.py"]
 permissions:
   contents: read
 concurrency:
@@ -65,6 +66,15 @@ jobs:
           foreach ($n in 1..60) { if (-not (Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue)) { break }; Start-Sleep 1 }
           & cmd.exe /c "$env:GITHUB_WORKSPACE\infra\tryout\windows\Install-XenTeck.cmd"
           if ($LASTEXITCODE -ne 0) { throw "the second run ended with $LASTEXITCODE" }
+      # A model on this computer, for real (docs/TRYOUT.md): the pinned program from GitHub, a small model from
+      # Ollama's library, added through the window's own routes, and one small job. Everything goes into a temporary
+      # folder in that Linux. The pass mark is the path; whether the model did the job is said and not required.
+      - name: A model on this computer, for real
+        shell: powershell
+        timeout-minutes: 40
+        run: |
+          wsl.exe -d XenTeck -u xenteck --cd / -e bash -c 'cd ~/xenteck-runtime && .venv/bin/python -u scripts/local_model_rehearsal.py'
+          if ($LASTEXITCODE -ne 0) { throw "the local model rehearsal ended with $LASTEXITCODE" }
       - name: What it takes on the disk
         if: always()
         shell: powershell

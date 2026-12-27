@@ -77,10 +77,15 @@ class AddApi(_Model):
     """One API from the window's APIs screen. The key is used and saved by connections.py and never
     returned; a request that cannot be read is refused without repeating any of it (_body)."""
     api: str = Field(min_length=1, max_length=48)
-    key: str = Field(min_length=8, max_length=4_200)
+    key: str | None = Field(default=None, min_length=8, max_length=4_200)  # none for a model on this computer
     name: str | None = Field(default=None, max_length=40)
     address: str | None = Field(default=None, max_length=512)
     model: str | None = Field(default=None, max_length=128)
+
+
+class LocalModel(_Model):
+    """A model for this computer, by the name its library gives it (local_models.py)."""
+    model: str = Field(min_length=1, max_length=128)
 
 
 class AddApp(_Model):
@@ -384,6 +389,9 @@ class Chats:
         await asyncio.gather(*tasks, return_exceptions=True)
         for key in list(self.running):
             await asyncio.gather(*(release(key) for release in self.engine.releases), return_exceptions=True)
+        program = getattr(self.apis, "local", None)
+        if program is not None:
+            program.stop()  # the model program this window started, and a download of it still on its way
 
     # What the page asks for
 
@@ -573,6 +581,41 @@ def attach(app, chats, facts):
             raise HTTPException(504, "it did not answer in time. Nothing was saved.") from None
         chats._models = (None, 0.0)
         return added
+
+    def here():
+        program = getattr(chats.apis, "local", None)
+        if program is None:
+            raise HTTPException(409, "this window cannot run a model on this computer")
+        return program
+
+    @app.get("/chat/local")
+    def local():
+        return here().status()
+
+    @app.post("/chat/local/size")
+    async def local_size(request: Request):
+        """What adding a model to this computer would download, from where and how big. Downloads nothing."""
+        said = await _body(request, LocalModel)
+        try:
+            with admission():
+                pass
+            return await here().statement(said.model)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (OSError, TimeoutError):
+            raise HTTPException(504, "it did not answer in time. Nothing was downloaded.") from None
+
+    @app.post("/chat/local/setup", status_code=202)
+    async def local_setup(request: Request):
+        """Start the download the operator just read the size of; GET /chat/local says how far it is."""
+        said = await _body(request, LocalModel)
+        try:
+            with admission():
+                pass
+            here().begin(said.model)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return here().status()
 
     def maker():
         if chats.engine.picture_maker is None:
