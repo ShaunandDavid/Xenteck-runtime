@@ -233,6 +233,7 @@ class MakingPictures(unittest.TestCase):
         self.assertEqual(set(tool["parameters"]["properties"]), {"prompt", "path", "seconds", "shape", "start"})
         self.assertIn("Make a short video clip with Veo 3.1, the video model the operator picked.", tool["description"])
         self.assertIn("Each clip costs the operator real money (from $0.20 a second)", tool["description"])
+        self.assertEqual(window.maker.engine.broker.specs["video.make"].timeout, picture_maker.PATIENCE + 240)  # the wait, and time to fetch
 
         # From words: asked for once, looked at until it is made, fetched when it is there, saved as what it is.
         key, view, asked = self.film(window, {"prompt": "A brass gear turning", "path": "media/gear.mov"},
@@ -278,6 +279,8 @@ class MakingPictures(unittest.TestCase):
                 ({"taken": (402, {}, {"error": {"message": "no credit"}})}, 1, "has no credit left"),
                 ({"taken": elsewhere}, 1, "did not say where the clip will be"),
                 ({"taken": (202, {}, {"polling_url": f"https://{HOST}/api/v1/videos/job-1/../../key"})}, 1, "did not say where the clip will be"),
+                ({"taken": (202, {}, {"id": ".."})}, 1, "did not say where the clip will be"),
+                ({"taken": (202, {}, {"polling_url": f"https://{HOST}@elsewhere.test/api/v1/videos/job-1"})}, 1, "did not say where the clip will be"),
                 ({"looks": [{"status": "in_progress"}, {"status": "failed", "error": "SECRET WORDS OF THE PROVIDER"}]}, 3, "the clip was not made"),
                 ({"clip": b"<html>not a video</html>"}, 3, "not a video this runtime can save")):
             with self.subTest(words):

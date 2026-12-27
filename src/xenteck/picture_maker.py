@@ -46,8 +46,8 @@ FILM, FILMS = "/api/v1/videos", "/api/v1/videos/models"
 MAX_CLIPS = 3                       # for each message of the operator's
 MAX_VIDEO = 200 * 1024 * 1024
 LOOK_EVERY = 10                     # seconds between looks at a clip being made; OpenRouter asks for 10 to 30
-PATIENCE = 840                      # seconds to wait for one clip, inside the tool's own 900
-_JOB = re.compile(r"/api/v1/videos/[A-Za-z0-9._-]{1,200}")
+PATIENCE = 840                      # seconds to wait for one clip; the tool's own limit leaves time to ask and to fetch
+_JOB = re.compile(r"/api/v1/videos/[A-Za-z0-9][A-Za-z0-9_-]{0,199}")
 MAX_REPLY = 64 * 1024 * 1024
 MAX_PROMPT = 4_000
 SUFFIX = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif"}
@@ -339,7 +339,8 @@ class PictureMaker:
                                f"happens in it, the look and how the camera moves. {how} It takes a few minutes; the result says "
                                f"where the clip is. Each clip costs the operator real money{price}: make one, tell him it is "
                                "there, and make another only when he asks.",
-                        fields, SCOPE, "allow", self.make_video, timeout=900, types=types, optional=frozenset(fields) - {"prompt", "path"})
+                        fields, SCOPE, "allow", self.make_video, timeout=PATIENCE + 240, types=types,
+                        optional=frozenset(fields) - {"prompt", "path"})
 
     async def make_video(self, prompt, path, seconds=None, shape=None, start=None):
         from .seat_agents import CALLER, admit_caller
