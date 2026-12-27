@@ -43,7 +43,6 @@ what you type goes to no model company.
 - What still goes out, as with any model: its web searches, the pages it reads, what it does on the internet from
   its terminal, the words for a picture if a picture model is picked (to OpenRouter), and whatever it puts into a
   connected app. If you move the conversation to a hosted model, that model is sent everything said so far.
-
 - Type the model's name the way ollama.com/library writes it. The box starts with one that fits this computer's
   memory. Press **Check and add**. The window then says what would come down, from where and how big. Nothing is
   downloaded until you press the button a second time; by then the button itself says **Download** and the size.
