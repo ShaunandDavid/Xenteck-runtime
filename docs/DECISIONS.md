@@ -3211,23 +3211,41 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Built.** `video.make` in `picture_maker.py`, beside `picture.make`; **Video is made by** on the APIs screen; a
   **Level 7** button in the side bar; a clip played in the chat and in Files.
 - **What goes out, and where.** To `openrouter.ai` and nowhere else, with his OpenRouter key: one request that
-  asks for the clip (the video model's name, his words, a length, a size, a shape, and the one picture to start
-  from if there is one, as data inside the request); a look at that job every ten seconds; one fetch of the
-  finished clip. The job's address comes back in OpenRouter's answer: it is used only if it is on OpenRouter's own
-  host and under its video addresses, and a signed link in an answer is never followed. OpenRouter passes the words
+  asks for the clip (the video model's name, his words, a length, a size, a shape, whether to make sound, and the
+  one picture to start from if there is one, as data inside the request); a look at that job every ten seconds; one
+  fetch of the finished clip. The job's address comes back in OpenRouter's answer: it is used only if it is on the
+  host the key was saved for and under its video addresses. An address on any other host, OpenRouter's own regional
+  ones included, is not followed; the job is then looked for by its name on the key's own host. A signed link in an
+  answer is never followed. OpenRouter passes the words
   and the picture on to the video model's maker. Its own page says video is not eligible for zero data retention:
   the maker keeps the media for a time so it can be fetched.
 - **Choices of mine, for Grandpa to strike.** (1) Through OpenRouter, on the key he has, not an account with a
   video company: one key, one bill, and any video model it lists. (2) **Off until he picks a video model.** Pictures
   are picked for him at a cent or a few each; OpenRouter's own guide gives Veo 3.1 as 0.50 for one second of video,
-  so eight seconds is four dollars. The list shows each model's lowest price for a second, read from OpenRouter's
-  own list. (3) The shortest length the model offers, and 720p, unless the model asking says otherwise. (4) Three
+  so eight seconds is four dollars. The list shows what a second costs as a range, lowest to highest, read from
+  OpenRouter's own list, because sound and size change it. (3) The shortest length the model offers, 720p, and
+  silent, unless the model asking says otherwise; each is said in the request and none is left to the maker. (4) Three
   clips for each message of his. (5) The **Level 7** button is a new conversation that starts with a brief under
   **This chat**, where he can read and change it, and four ways in. It is not a mode, nothing is hidden behind it,
   and the tools are the same window's: one base. (6) The same permission as pictures, so a helper gets none of its
   own. (7) The page may play a clip it fetched itself (`media-src blob:` in its content rule); a clip up to 200 MB
   can be opened from Files, where other files stop at 25 MB. (8) `hosted.py`'s sender takes "accepted, to be
   finished later" (HTTP 202) as an answer when a caller says so; only the video job asks for that.
+- **After a second look, before it landed.** The hourly run read 157, 158 and 159 (room entry
+  `opie_room_20261227_2313z_ATTENDED_CHAT_second_look_at_157_158_159`) and found seven things; all are in this
+  commit. In the code that had landed with 157: a long file name was cut at 64 characters, where a file says which
+  version of a model it is, so two versions became one name and the second was called already here (the name now
+  keeps its start and its end); and a disk that filled in the middle of a file was left full (what had arrived is
+  now taken away). In video: the request left sound to the maker, and Veo 3.1 makes sound by itself at twice the
+  price the window showed (sound is now said in the request, silent unless asked for, and the price is a range); a
+  clip made and charged and then lost was missing from the chat's total (`engine.py` now carries a failure's known
+  cost into the record); a job's address on a regional host was refused after the clip was asked for (it is now
+  looked for by name on the key's own host); and running out of time while fetching, or a full disk while saving,
+  gave the model an error with no reason (both now say the clip was made and charged). In the words: what goes out
+  for a model on this computer now names pictures as on unless switched off, and clips.
+- **One thing that second look named and that stays.** Before today, **Off** for pictures only deleted the saved
+  pick, so nothing tells apart someone who pressed Off from someone who never picked. Both now get pictures picked
+  for them. That is what his word asks for; **Off** pressed from today on stays off.
 - **Read for this, 2026-12-27.** OpenRouter's reference page for its video addresses (openrouter.ai/docs,
   api_reference/videos) and its guide to making video; the guide came to me as a copy stored on 2026-11-05.
 - **Not built.** Enoch Lite's flow: an idea, a plan of several clips, each made and tried again. Making a clip

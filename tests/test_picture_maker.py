@@ -4,12 +4,14 @@ https on loopback with a made-up key; no real picture is made and no money is sp
 Pass line: with OpenRouter connected a picture model was picked for him, and a model's picture was saved, shown and
 counted in the conversation's cost; Off took the tool away and stayed off; his key went only to the picture model's host.
 """
+import asyncio
 import base64
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
 import unittest
+import unittest.mock
 
 try:
     import httpx  # noqa: F401
@@ -30,7 +32,7 @@ FILMERS = {"data": [
     {"id": "maker/words-only", "name": "Words Only", "supported_durations": None, "supported_resolutions": ["4K"],
      "supported_aspect_ratios": [], "supported_frame_images": None, "pricing_skus": {"per-generation": "1"}},
     {"id": "google/veo-3.1", "name": "Veo 3.1", "supported_durations": [8, 4, 6, "x", 999], "supported_resolutions": ["1080p", "720p"],
-     "supported_aspect_ratios": ["16:9", "9:16", 7], "supported_frame_images": ["first_frame", "last_frame"],
+     "supported_aspect_ratios": ["16:9", "9:16", 7], "supported_frame_images": ["first_frame", "last_frame"], "generate_audio": True,
      "pricing_skus": {"duration_seconds_with_audio": "0.40", "duration_seconds_without_audio": "0.20", "cents_per_second_4k": "90"}},
     {"id": "bad id"}, 7]}
 JOB = "/api/v1/videos/job-1"
@@ -224,15 +226,18 @@ class MakingPictures(unittest.TestCase):
         self.assertNotIn("video_make", self.tools(window))
         rows = window.http.get("/chat/video-models").json()
         self.assertEqual([(row["id"], row["price"], row["starts"], row["seconds"], row["shapes"]) for row in rows], [
-            ("google/veo-3.1", "from $0.20 a second", True, [4, 6, 8], ["16:9", "9:16"]), ("maker/words-only", "", False, [], [])])
+            ("google/veo-3.1", "$0.20 to $0.40 a second", True, [4, 6, 8], ["16:9", "9:16"]), ("maker/words-only", "", False, [], [])])
+        self.assertEqual([row["sound"] for row in rows], [True, None])  # it makes sound by itself unless told not to
         self.assertEqual(window.http.post("/chat/video-model", json={"model": "maker/nobody"}).status_code, 422)
         self.assertEqual(window.post("/chat/video-model", model="google/veo-3.1")["model"],
-                         {"id": "google/veo-3.1", "name": "Veo 3.1", "price": "from $0.20 a second", "last": None})
+                         {"id": "google/veo-3.1", "name": "Veo 3.1", "price": "$0.20 to $0.40 a second", "last": None})
         self.ask(window, said("I can film."))
         tool = self.tools(window)["video_make"]
-        self.assertEqual(set(tool["parameters"]["properties"]), {"prompt", "path", "seconds", "shape", "start"})
+        self.assertEqual(set(tool["parameters"]["properties"]), {"prompt", "path", "seconds", "shape", "start", "sound"})
+        self.assertEqual(tool["parameters"]["properties"]["sound"], {"type": "boolean"})
         self.assertIn("Make a short video clip with Veo 3.1, the video model the operator picked.", tool["description"])
-        self.assertIn("Each clip costs the operator real money (from $0.20 a second)", tool["description"])
+        self.assertIn("Each clip costs the operator real money ($0.20 to $0.40 a second)", tool["description"])
+        self.assertIn("left out, the clip is asked for silent", tool["description"])
         self.assertEqual(window.maker.engine.broker.specs["video.make"].timeout, picture_maker.PATIENCE + 240)  # the wait, and time to fetch
 
         # From words: asked for once, looked at until it is made, fetched when it is there, saved as what it is.
@@ -241,8 +246,9 @@ class MakingPictures(unittest.TestCase):
                                             {"status": "completed", "usage": {"cost": 0.8, "is_byok": False}, "urls": ["https://elsewhere.test/x"]}],
                                      clip=[(409, {}, {"error": {"message": "not ready"}}), MP4])
         self.assertEqual((self.root / "work" / "media" / "gear.mp4").read_bytes(), MP4)
+        # The shortest, at the plain size, and silent: said, because left out this model makes sound at twice the price.
         self.assertEqual(asked[0], ("POST", "/api/v1/videos", {"model": "google/veo-3.1", "prompt": "A brass gear turning",
-                                                               "duration": 4, "resolution": "720p"}))  # the shortest, at the plain size
+                                                               "duration": 4, "resolution": "720p", "generate_audio": False}))
         # One look that failed was not the clip failing; a clip not there yet was fetched again; no other address was followed.
         self.assertEqual([(verb, path) for verb, path, _ in asked[1:]], [("GET", JOB)] * 4 + [("GET", JOB + "/content?index=0")] * 2)
         result = json.loads(kinds(view, "result")[0]["text"])
@@ -258,8 +264,10 @@ class MakingPictures(unittest.TestCase):
 
         # From a picture: that one picture goes out with the words. A file he has is never saved over.
         (self.root / "work" / "logo.png").write_bytes(PNG)
-        _, view, asked = self.film(window, {"prompt": "The logo spins", "path": "media/gear.mp4", "start": "logo.png", "seconds": 6, "shape": "9:16"})
+        _, view, asked = self.film(window, {"prompt": "The logo spins", "path": "media/gear.mp4", "start": "logo.png", "seconds": 6,
+                                            "shape": "9:16", "sound": True})
         self.assertEqual(asked[0][2], {"model": "google/veo-3.1", "prompt": "The logo spins", "duration": 6, "aspect_ratio": "9:16", "resolution": "720p",
+                                       "generate_audio": True,
                                        "frame_images": [{"type": "image_url", "frame_type": "first_frame", "image_url": {
                                            "url": "data:image/png;base64," + base64.b64encode(PNG).decode()}}]})
         self.assertEqual(sorted(path.name for path in (self.root / "work" / "media").iterdir()), ["gear-2.mp4", "gear.mp4"])
@@ -273,22 +281,42 @@ class MakingPictures(unittest.TestCase):
                 self.assertEqual((kinds(view, "result")[0]["status"], asked), ("error", []))
                 self.assertIn(words, kinds(view, "result")[0]["reason"])
         # What goes wrong afterwards is said, nothing is saved, and nothing is asked for a second time.
-        elsewhere = (202, {}, {"id": "job-1", "polling_url": "https://elsewhere.test/api/v1/videos/job-1"})
+        made = [{"status": "in_progress"}, {"status": "completed", "usage": {"cost": 1.6}}]
         for more, sent, words in (
                 ({"taken": (400, {}, {"error": {"message": "SECRET WORDS OF THE PROVIDER"}})}, 1, "would not make that clip (HTTP 400)"),
                 ({"taken": (402, {}, {"error": {"message": "no credit"}})}, 1, "has no credit left"),
-                ({"taken": elsewhere}, 1, "did not say where the clip will be"),
+                ({"taken": (202, {}, {"polling_url": "https://elsewhere.test/api/v1/videos/job-1"})}, 1, "did not say where the clip will be"),
                 ({"taken": (202, {}, {"polling_url": f"https://{HOST}/api/v1/videos/job-1/../../key"})}, 1, "did not say where the clip will be"),
                 ({"taken": (202, {}, {"id": ".."})}, 1, "did not say where the clip will be"),
                 ({"taken": (202, {}, {"polling_url": f"https://{HOST}@elsewhere.test/api/v1/videos/job-1"})}, 1, "did not say where the clip will be"),
                 ({"looks": [{"status": "in_progress"}, {"status": "failed", "error": "SECRET WORDS OF THE PROVIDER"}]}, 3, "the clip was not made"),
-                ({"clip": b"<html>not a video</html>"}, 3, "not a video this runtime can save")):
+                ({"looks": made, "clip": b"<html>not a video</html>"}, 4, "not a video this runtime can save"),
+                ({"looks": made, "clip": [(410, {}, {"error": {"message": "gone"}})]}, 4, "made and charged, but it could not be fetched")):
             with self.subTest(words):
-                _, view, asked = self.film(window, {"prompt": "A gear", "path": "media/bad.mp4"}, **more)
+                key, view, asked = self.film(window, {"prompt": "A gear", "path": "media/bad.mp4"}, **more)
                 result = kinds(view, "result")[0]
                 self.assertEqual((result["status"], len(asked), sum(verb == "POST" for verb, _, _ in asked)), ("error", sent, 1))
                 self.assertIn(words, result["reason"])
                 self.assertNotIn("SECRET", json.dumps(result))
+                # A clip that was made and charged and then lost is still in the conversation's total; one never made is not.
+                self.assertEqual(view["usage"]["cost"] >= 1.6, more.get("looks") is made, view["usage"])
+        # An address on another host is not followed, even one of OpenRouter's own: the job is looked for by its name on
+        # the host the key was saved for, and the clip is fetched there.
+        _, view, asked = self.film(window, {"prompt": "A gear", "path": "media/regional.mp4"},
+                                   taken=(202, {}, {"id": "job-1", "polling_url": "https://eu.elsewhere.test/api/v1/videos/job-1"}))
+        self.assertEqual(([(verb, path) for verb, path, _ in asked[1:]], kinds(view, "result")[0]["status"]),
+                         ([("GET", JOB), ("GET", JOB + "/content?index=0")], "ok"))
+        # A clip that cannot be saved, or fetched in time, was still made and charged: both are said, with the cost counted.
+        with unittest.mock.patch.object(PictureMaker, "_save", side_effect=OSError(28, "No space left on device")):
+            _, view, _ = self.film(window, {"prompt": "A gear", "path": "media/full.mp4"}, looks=made)
+        self.assertIn("made and charged, but it could not be saved in the workspace", kinds(view, "result")[0]["reason"])
+        self.assertGreaterEqual(view["usage"]["cost"], 1.6)
+        async def slow(seat, job):
+            await asyncio.sleep(30)
+        with unittest.mock.patch.object(picture_maker, "FETCHING", 0.1), unittest.mock.patch.object(PictureMaker, "_fetched", staticmethod(slow)):
+            _, view, _ = self.film(window, {"prompt": "A gear", "path": "media/slow.mp4"}, looks=made)
+        self.assertIn("the clip was made and charged, but fetching it took too long", kinds(view, "result")[0]["reason"])
+        self.assertGreaterEqual(view["usage"]["cost"], 1.6)
         self.assertFalse((self.root / "work" / "media" / "bad.mp4").exists())
 
         # Three clips for one message of his, and no more. A video model that takes no picture is not offered one.
@@ -301,7 +329,7 @@ class MakingPictures(unittest.TestCase):
         window.post("/chat/video-model", model="maker/words-only")
         _, view, asked = self.film(window, {"prompt": "A gear", "path": "media/w.mp4"})
         self.assertEqual(set(self.tools(window)["video_make"]["parameters"]["properties"]), {"prompt", "path"})
-        self.assertEqual(asked[0][2], {"model": "maker/words-only", "prompt": "A gear", "resolution": "4K"})
+        self.assertEqual(asked[0][2], {"model": "maker/words-only", "prompt": "A gear", "resolution": "4K"})  # no word on sound: its list has none
         # Off takes the tool away; so does taking the OpenRouter key away.
         self.assertIsNone(window.post("/chat/video-model", model="")["model"])
         self.ask(window, said("Off."))
@@ -313,12 +341,14 @@ class MakingPictures(unittest.TestCase):
 
     def test_the_list_is_read_field_by_field(self):
         self.assertEqual([(row["id"], row["seconds"], row["price"]) for row in filmed(json.dumps(FILMERS).encode())],
-                         [("google/veo-3.1", [4, 6, 8], "from $0.20 a second"), ("maker/words-only", [], "")])
+                         [("google/veo-3.1", [4, 6, 8], "$0.20 to $0.40 a second"), ("maker/words-only", [], "")])
         with self.assertRaisesRegex(ValueError, "video models could not be read"):
             filmed(b"[]")
         self.assertEqual([picture_maker._price(skus) for skus in ({"per-video-second": "0.50", "per-video-second-1080p": "0.75"},
                                                                   {"cents_per_second": "3"}, {"per_second": "0.004"}, {"per_second": "free"}, None)],
-                         ["from $0.50 a second", "from $0.03 a second", "from $0.0040 a second", "", ""])
+                         ["$0.50 to $0.75 a second", "$0.03 a second", "$0.0040 a second", "", ""])
+        # Asking for the plain size, a price named for a bigger one is left out of what he is shown.
+        self.assertEqual(picture_maker._price({"per-video-second": "0.50", "per-video-second-1080p": "0.75"}, plain=True), "$0.50 a second")
         self.assertEqual([row["id"] for row in listed(json.dumps(PAINTERS).encode())], ["meta/muse-image-2", "maker/plain"])
         self.assertEqual(listed(json.dumps(PAINTERS).encode())[0]["shapes"], ["1:1", "16:9"])
         with self.assertRaisesRegex(ValueError, "could not be read"):

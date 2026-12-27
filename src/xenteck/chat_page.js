@@ -512,7 +512,7 @@ function chooseApi(offer) {
   $('api-hint').textContent = offer.here ? 'No key and no cost. Slower than the big ones. Names are the ones at ollama.com/library.'
     : offer.keys ? 'Keys are made at ' + offer.keys + '. Set a spending limit there if it lets you.' : offer.label === 'other' ? 'Put in the address from its documentation.' : '';
   $('api-more').hidden = !offer.here;
-  $('api-more-text').textContent = offer.here ? 'It runs on this computer\'s own processor, or its graphics card if it has one, and what you type goes to no model company. Searches, pages, pictures and connected apps still go out as with any model, and moving a conversation to a hosted model sends it what was said. Nothing is downloaded until you have seen its size.' : '';
+  $('api-more-text').textContent = offer.here ? 'It runs on this computer\'s own processor, or its graphics card if it has one, and what you type goes to no model company. Searches, pages, pictures, clips and connected apps still go out as with any model, and moving a conversation to a hosted model sends it what was said. Nothing is downloaded until you have seen its size.' : '';
   if (offer.here) guarded(readHere)(); else drawHere();
 }
 async function readApis() {

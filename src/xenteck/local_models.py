@@ -22,8 +22,8 @@ taken off again from the same screen. Nothing is downloaded for this but the pro
 here yet, and that is said first, with its size.
 
 What stays here and what does not: the model's own calls go to no provider and need no key. The tools are the
-same as for any model, so a search, a page, the terminal's internet, a made picture and a connected app still
-send what they send; and a conversation moved to a hosted model takes what was said here with it. The window,
+same as for any model, so a search, a page, the terminal's internet, a made picture or clip and a connected app
+still send what they send; and a conversation moved to a hosted model takes what was said here with it. The window,
 the guide and the model's own brief say exactly that (a second look by the hourly run, 2026-12-27, found they
 had said "nothing leaves").
 """
@@ -121,9 +121,14 @@ def named_for(name):
         raise ValueError("that file is the part of a model that reads pictures, not the model itself; pick the other .gguf beside it")
     if _SPLIT.search(stem):
         raise ValueError("that model is split over several files; this window takes a model that is one file")
-    plain = re.sub(r"[^a-z0-9._-]+", "-", stem.lower()).strip("-._")[:64].rstrip("-._")
+    plain = re.sub(r"[^a-z0-9._-]+", "-", stem.lower()).strip("-._")
     if not plain:
         raise ValueError("give the file a name with letters or numbers in it first")
+    if len(plain) > 64:
+        # A long name keeps its start and its end, where a file says which version of a model it is (Q4_K_M), with a
+        # few letters of its own between, so two versions of one model never become the same name.
+        mark = hashlib.sha256(plain.encode("ascii")).hexdigest()[:5]
+        plain = plain[:36].rstrip("-._") + "-" + mark + "-" + plain[-21:].lstrip("-._")
     return f"{plain}:{FILE_TAG}"
 
 
@@ -455,8 +460,12 @@ class LocalProgram:
                 self._drop_file()
                 raise ValueError("that file is not a model this program can read: a model file ends in .gguf and starts with "
                                  "the letters GGUF. Nothing was kept")
-            with open(file["path"], "ab") as out:
-                out.write(data)
+            try:
+                with open(file["path"], "ab") as out:
+                    out.write(data)
+            except OSError:
+                self._drop_file()  # a full disk is not left full: what had arrived is taken away again
+                raise
             file["seen"].update(data)
             file["got"] += len(data)
             return file["got"]
@@ -690,7 +699,7 @@ class LocalSeat(OllamaProvider):
     def brief_line(self):
         return (f"Model: on this computer. You are {self.model}, run by a program on the operator's own machine. "
                 "Your own answers go to no provider. A tool that reaches outside (a search, a page, the terminal's "
-                "internet, a picture, a connected app) still sends what you put into it.")
+                "internet, a picture, a clip, a connected app) still sends what you put into it.")
 
     def names_of(self, tools):
         plain = hosted.one_name_each(tool["name"] for tool in tools)

@@ -47,6 +47,7 @@ MAX_CLIPS = 3                       # for each message of the operator's
 MAX_VIDEO = 200 * 1024 * 1024
 LOOK_EVERY = 10                     # seconds between looks at a clip being made; OpenRouter asks for 10 to 30
 PATIENCE = 840                      # seconds to wait for one clip; the tool's own limit leaves time to ask and to fetch
+FETCHING = 200                      # seconds to fetch a finished clip in, so running out of them is said in words
 _JOB = re.compile(r"/api/v1/videos/[A-Za-z0-9][A-Za-z0-9_-]{0,199}")
 MAX_REPLY = 64 * 1024 * 1024
 MAX_PROMPT = 4_000
@@ -64,6 +65,7 @@ SEEN = {"meta/muse-image-2": "$0.01 each", "google/gemini-nano-banana-3": "price
 class PictureUnconfirmed(RuntimeError):
     """The request went out and no usable answer came back: a picture may have been made and charged."""
     outcome_unknown = True
+    cost = None  # what it is known to have cost, when its maker had said so before it went wrong (a clip made and then lost)
 
 
 def listed(raw):
@@ -92,10 +94,12 @@ def listed(raw):
     return sorted(found, key=lambda row: (order.get(row["id"], len(order)), row["name"].lower()))
 
 
-def _price(skus):
-    """A video model's lowest price for one second, in words, from OpenRouter's own price list for it; "" when
-    it gives none this runtime can read. Its amounts are dollars unless the name says cents."""
-    amounts = []
+def _price(skus, plain=False):
+    """What a video model costs for one second, in words, from OpenRouter's own price list for it: one amount, or
+    the lowest to the highest, since sound and size change it. plain: this runtime asks for the plain size, so
+    prices named for a bigger one are left out. "" when the list gives none this runtime can read. Its amounts are
+    dollars unless the name says cents."""
+    found = {}
     for name, value in (skus.items() if type(skus) is dict else ()):
         if type(name) is str and "second" in name.lower():
             try:
@@ -103,10 +107,13 @@ def _price(skus):
             except (TypeError, ValueError):
                 continue
             if 0 < amount < 1_000:
-                amounts.append(amount)
+                found[name.lower()] = amount
+    small = [amount for name, amount in found.items() if not re.search(r"4k|2k|1080|1440|2160", name)]
+    amounts = small if plain and small else list(found.values())
     if not amounts:
         return ""
-    return f"from ${min(amounts):.2f} a second" if min(amounts) >= 0.01 else f"from ${min(amounts):.4f} a second"
+    low, high = (f"${amount:.2f}" if amount >= 0.01 else f"${amount:.4f}" for amount in (min(amounts), max(amounts)))
+    return f"{low} a second" if low == high else f"{low} to {high} a second"
 
 
 def filmed(raw):
@@ -123,13 +130,14 @@ def filmed(raw):
         def words(name):
             one = row.get(name)
             return [value for value in one if type(value) is str and len(value) <= 12][:40] if type(one) is list else []
-        seconds = row.get("supported_durations")
-        name = row.get("name")
+        seconds, name, sizes = row.get("supported_durations"), row.get("name"), words("supported_resolutions")
         found.append({"id": row["id"], "name": name[:80] if type(name) is str and name.strip() and name.isprintable() else row["id"],
                       "seconds": sorted({one for one in seconds if type(one) is int and 0 < one <= 120})[:20] if type(seconds) is list else [],
                       "shapes": [shape for shape in words("supported_aspect_ratios") if _SHAPE.fullmatch(shape)],
-                      "sizes": words("supported_resolutions"), "starts": "first_frame" in words("supported_frame_images"),
-                      "price": _price(row.get("pricing_skus"))})
+                      "sizes": sizes, "starts": "first_frame" in words("supported_frame_images"),
+                      # Whether it makes sound by itself, where its list says; None where it does not say.
+                      "sound": row["generate_audio"] if type(row.get("generate_audio")) is bool else None,
+                      "price": _price(row.get("pricing_skus"), plain=bool({"720p", "480p"} & set(sizes)))})
         if len(found) == 500:
             break
     return sorted(found, key=lambda row: row["name"].lower())
@@ -231,7 +239,8 @@ class PictureMaker:
             if hosted._MODEL.fullmatch(saved["id"]) and type(saved["name"]) is str:
                 return {"id": saved["id"], "name": saved["name"][:80], "seconds": [int(one) for one in saved["seconds"]],
                         "shapes": [str(one) for one in saved["shapes"]], "sizes": [str(one) for one in saved["sizes"]],
-                        "starts": saved["starts"] is True, "price": str(saved.get("price", "")), "last": saved.get("last")}
+                        "starts": saved["starts"] is True, "sound": saved.get("sound") if type(saved.get("sound")) is bool else None,
+                        "price": str(saved.get("price", "")), "last": saved.get("last")}
         except (OSError, ValueError, KeyError, TypeError):
             pass
         return None
@@ -334,6 +343,9 @@ class PictureMaker:
         if kept["starts"]:
             fields["start"] = 300
             how += " To start the clip from a picture you have, put the picture's path in start."
+        if kept["sound"] is not None:
+            fields["sound"], types["sound"] = 1, "boolean"
+            how += " sound is true to have sound made with it, which costs more; left out, the clip is asked for silent."
         price = f" ({kept['price']})" if kept["price"] else ""
         return ToolSpec(VIDEO, f"Make a short video clip with {kept['name']}, the video model the operator picked. Describe what "
                                f"happens in it, the look and how the camera moves. {how} It takes a few minutes; the result says "
@@ -342,7 +354,7 @@ class PictureMaker:
                         fields, SCOPE, "allow", self.make_video, timeout=PATIENCE + 240, types=types,
                         optional=frozenset(fields) - {"prompt", "path"})
 
-    async def make_video(self, prompt, path, seconds=None, shape=None, start=None):
+    async def make_video(self, prompt, path, seconds=None, shape=None, start=None, sound=None):
         from .seat_agents import CALLER, admit_caller
         kept, seat = self.video_kept(), self._seat()
         if kept is None:
@@ -368,6 +380,10 @@ class PictureMaker:
         if kept["sizes"]:
             # Named, because a size left out is the maker's own choice, which can be a dearer one.
             body["resolution"] = next((size for size in ("720p", "480p") if size in kept["sizes"]), kept["sizes"][0])
+        if kept["sound"] is not None:
+            # Said, never left to the maker: left out, a model that makes sound by itself does, at its dearer price
+            # (the hourly run's second look, 2026-12-27).
+            body["generate_audio"] = sound is True
         if start:
             if not kept["starts"]:
                 raise ValueError(f"{kept['name']} cannot start a clip from a picture")
@@ -379,8 +395,17 @@ class PictureMaker:
         admit_caller(getattr(self.engine, "governance", None))
         job = self._job(await self._asked(seat, body), seat)
         cost = await self._waited(seat, job)
-        data = await self._fetched(seat, job)
-        saved = self._save(stem, "mp4", data)
+        try:  # from here the clip is made and charged: a failure says so, and what it cost still counts (record)
+            async with asyncio.timeout(FETCHING):
+                data = await self._fetched(seat, job)
+            saved = self._save(stem, "mp4", data)
+        except PictureUnconfirmed as exc:
+            exc.cost = cost
+            raise
+        except TimeoutError:
+            raise self._lost("fetching it took too long", cost) from None
+        except OSError:
+            raise self._lost("it could not be saved in the workspace; its disk may be full", cost) from None
         if cost is not None:
             self.write(self.video_path, json.dumps((self.video_kept() or kept) | {"last": cost}))
         return {"path": saved, "made with": kept["name"], "bytes": len(data)} | ({"seconds": body["duration"]} if "duration" in body else {}) | (
@@ -395,31 +420,37 @@ class PictureMaker:
                 raise PictureUnconfirmed("no answer came back, so the clip may or may not be on its way and charged; "
                                          "nothing was sent again") from None
             if exc.http in {400, 403, 422}:
-                raise ValueError(f"OpenRouter would not make that clip (HTTP {exc.http}): often the words, sometimes the length or "
-                                 "the shape. Nothing was made; say it another way once, or tell the operator") from None
+                raise ValueError(f"OpenRouter would not make that clip (HTTP {exc.http}): often the words, sometimes the length, "
+                                 "the shape or the sound. Nothing was made; say it another way once, or tell the operator") from None
             raise ValueError(f"{exc}. No clip was made") from None
         except TimeoutError:
             raise PictureUnconfirmed("no answer came in time, so the clip may or may not be on its way and charged; "
                                      "nothing was sent again") from None
 
     @staticmethod
+    def _lost(why, cost):
+        exc = PictureUnconfirmed(f"the clip was made and charged, but {why}; the operator can find it at OpenRouter")
+        exc.cost = cost
+        return exc
+
+    @staticmethod
     def _job(raw, seat):
-        """Where OpenRouter says to look for the clip: an address on OpenRouter's own host and under its video
-        addresses, or nothing. The key is never sent to anywhere else a reply names."""
-        host = path = ""
+        """Where to look for the clip: the address OpenRouter gives, when it is on the host the key was saved for
+        and under its video addresses. An address anywhere else, one of OpenRouter's own regional hosts included,
+        is not followed: the job is looked for by its name on the key's own host instead. The key goes nowhere a
+        reply names."""
         try:
             said = json.loads(raw)
-            where = said["polling_url"] if type(said.get("polling_url")) is str else "/api/v1/videos/" + said["id"]
-            if where.startswith("https://"):
-                host, _, rest = where[len("https://"):].partition("/")
-                path = "/" + rest
-            elif where.startswith("/"):
-                host, path = seat.profile.host, where
-        except (ValueError, RecursionError, KeyError, TypeError, AttributeError):
-            pass
-        if host != seat.profile.host or not _JOB.fullmatch(path):
-            raise PictureUnconfirmed("OpenRouter answered, but did not say where the clip will be; it may have been charged")
-        return path
+        except (ValueError, RecursionError):
+            said = None
+        said = said if type(said) is dict else {}
+        where, home = said.get("polling_url"), "https://" + seat.profile.host
+        for path in ((where[len(home):] if type(where) is str and where.startswith(home + "/") else None),
+                     (where if type(where) is str and where.startswith("/") else None),
+                     ("/api/v1/videos/" + said["id"] if type(said.get("id")) is str else None)):
+            if path is not None and _JOB.fullmatch(path):
+                return path
+        raise PictureUnconfirmed("OpenRouter answered, but did not say where the clip will be; it may have been charged")
 
     @staticmethod
     async def _waited(seat, job):
@@ -508,11 +539,12 @@ class PictureMaker:
 
     @staticmethod
     def record(name, payload):
-        """What a finished picture or clip cost, for the conversation's total (model_usage.py)."""
-        if name not in {NAME, VIDEO} or payload.get("status") != "ok":
+        """What a finished picture or clip cost, for the conversation's total (model_usage.py). A clip that was
+        made, charged and then lost counts too: its failure carries the cost (engine.py puts it in the record)."""
+        if name not in {NAME, VIDEO}:
             return []
         try:
-            cost = json.loads(payload["content"]).get("cost")
+            cost = json.loads(payload["content"]).get("cost") if payload.get("status") == "ok" else payload.get("cost")
         except (KeyError, TypeError, ValueError, AttributeError):
             return []
         return [(model_usage.PICTURE_KIND, {"cost": cost})] if type(cost) in {int, float} else []

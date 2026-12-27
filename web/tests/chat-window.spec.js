@@ -227,7 +227,7 @@ test('chat window: a model on this computer is added from the APIs screen, its s
   // The longer words are one press away, and say what still goes out.
   await expect(page.locator('#api-more-text')).toBeHidden();
   await page.locator('#api-more summary').click();
-  await expect(page.locator('#api-more-text')).toContainText('what you type goes to no model company. Searches, pages, pictures and connected apps still go out');
+  await expect(page.locator('#api-more-text')).toContainText('what you type goes to no model company. Searches, pages, pictures, clips and connected apps still go out');
   const model=page.getByLabel('Model',{exact:true}), button=page.locator('#api-add'), said=page.locator('#api-said');
   await expect(model).toHaveValue('qwen3:4b');  // what fits this machine's memory, offered and not started
   await expect(button).toHaveText('Check and add');
@@ -390,7 +390,7 @@ test('chat window: Level 7 starts a media conversation, and a clip a model made 
   await page.getByRole('button',{name:'Settings'}).click();
   await page.getByRole('menuitem',{name:'APIs'}).click();
   await expect(page.locator('#maker-model option:checked')).toHaveText('Muse Image 2 · $0.01 each');
-  await expect(page.locator('#film-model option:checked')).toHaveText('Veo 3.1 · from $0.20 a second');
+  await expect(page.locator('#film-model option:checked')).toHaveText('Veo 3.1 · $0.20 to $0.40 a second');
   await page.getByRole('button',{name:'Close',exact:true}).click();
   // Files plays the clip too.
   await page.getByRole('button',{name:'Files',exact:true}).click();

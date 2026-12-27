@@ -778,6 +778,8 @@ class Engine:
                     reason = conversation.tool_reason(exc) if conversation.is_chat(scopes) else None
                     if reason is not None:
                         payload["reason"] = reason  # so the model can fix its call instead of guessing
+                    if type(getattr(exc, "cost", None)) in {int, float}:
+                        payload["cost"] = exc.cost  # a failure that knows what it cost says so (picture_maker.py: a clip lost)
                 if ledger.get(task_id)["state"] == "CANCELLED":
                     return ledger.get(task_id)
                 if pending.get("note"):

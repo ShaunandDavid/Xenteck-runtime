@@ -53,8 +53,9 @@ this runtime does not carry back.
 what you type goes to no model company.
 
 - What still goes out, as with any model: its web searches, the pages it reads, what it does on the internet from
-  its terminal, the words for a picture if a picture model is picked (to OpenRouter), and whatever it puts into a
-  connected app. If you move the conversation to a hosted model, that model is sent everything said so far.
+  its terminal, the words for a picture (to OpenRouter, whenever its key is connected: pictures are on unless you
+  switch them off), the words and the starting picture for a clip if you picked a video model, and whatever it puts
+  into a connected app. If you move the conversation to a hosted model, that model is sent everything said so far.
 - Type the model's name the way ollama.com/library writes it. The box starts with one that fits this computer's
   memory. Press **Check and add**. The window then says what would come down, from where and how big. Nothing is
   downloaded until you press the button a second time; by then the button itself says **Download** and the size.
@@ -161,9 +162,11 @@ One base for both businesses, with a **Level 7** button for the media work (Gran
   you picked, which keeps them for a time: OpenRouter says video cannot be had with nothing kept.
 - A clip takes a few minutes. It is asked for once, looked for every ten seconds for up to 14 minutes, then fetched
   from OpenRouter and saved in the workspace as an `.mp4`, never over a file you have. It plays in the chat and in
-  **Files**, and its real cost is in the chat's total.
-- It is the shortest length the model offers unless you say another, and 720p when the model has it: a size left
-  out is the maker's own choice, which can be a dearer one.
+  **Files**, and its real cost is in the chat's total. A clip that was made and then could not be fetched or
+  saved is said so, and its cost is still in the total.
+- It is the shortest length the model offers unless you say another, 720p when the model has it, and silent
+  unless you ask for sound: each of these left out is the maker's own choice, which can be the dearer one. The
+  price beside a model's name is a range for that reason, such as "$0.20 to $0.40 a second".
 - At most three clips for each message you send. If no finished clip comes back, the chat says it may have been
   charged, and nothing is asked for a second time. **Stop** does not take back a clip already asked for.
 - Not here yet: a plan of several clips made in one go (the way Enoch Lite worked), a clip made longer or changed,

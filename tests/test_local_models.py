@@ -491,6 +491,14 @@ class TheProgram(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((job["error"], job["tools"], job["loads"]), (None, True, None))
         self.assertEqual(((folder / "models" / "own" / digest).read_bytes(), (folder / "models" / "blobs" / f"sha256-{digest}").exists(),
                           (folder / "file.part").exists()), (good, False, False))
+        # A disk that fills in the middle of a file is not left full: what had arrived is taken away again.
+        await program.file_statement("full.gguf", len(good))
+        program.file_piece(0, good[:100])
+        with unittest.mock.patch("builtins.open", side_effect=OSError(28, "No space left on device")), self.assertRaises(OSError):
+            program.file_piece(100, good[100:200])
+        self.assertFalse((folder / "file.part").exists())
+        with self.assertRaisesRegex(ValueError, "this window was not told about it first"):
+            program.file_piece(100, good[100:200])
         # A window closed while a file is on its way leaves no half of it behind.
         await program.file_statement("half.gguf", len(good))
         program.file_piece(0, good[:100])
@@ -505,8 +513,15 @@ class TheProgram(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "give the model's name as ollama.com/library writes it"):
                 canonical(odd)
         # A file's model name is its own file name in the letters a model name can have, and is one canonical() takes.
-        named = [local_models.named_for(name) for name in ("Qwen3-0.6B-Q4_K_M.gguf", "/home/him/gemma 4 (E4B) it.GGUF", "a" * 90 + ".gguf", "x..gguf")]
+        named = [local_models.named_for(name) for name in ("Qwen3-0.6B-Q4_K_M.gguf", "/home/him/gemma 4 (E4B) it.GGUF", "a" * 64 + ".gguf", "x..gguf")]
         self.assertEqual(named, ["qwen3-0.6b-q4_k_m:file", "gemma-4-e4b-it:file", "a" * 64 + ":file", "x:file"])
+        # A long name keeps its start and its end, so two versions of one model stay two models (the hourly run's
+        # second look, 2026-12-27: cut at 64, both became one name and the second file was called already here).
+        long = "DavidAU-Qwen3.5-9B-Heretic-Uncensored-Thinking-Instruct-Abliterated-GGUF-"
+        one, two = (local_models.named_for(long + version + ".gguf") for version in ("IQ3_M", "Q4_K_M"))
+        self.assertTrue(one != two and one.endswith("-iq3_m:file") and two.endswith("-q4_k_m:file") and one.startswith("davidau-qwen3.5-9b-heretic"), (one, two))
+        self.assertEqual([len(name.partition(":")[0]) <= 64 for name in (one, two)], [True, True])
+        named += [one, two]
         self.assertEqual([canonical(name) for name in named], named)
         self.assertEqual([suggested(int(size * GIB)) for size in (31, 7.6, 7.4, 4.6, 4.4, 0)],
                          ["qwen3:4b", "qwen3:4b", "qwen3:1.7b", "qwen3:1.7b", "qwen3:0.6b", "qwen3:0.6b"])
@@ -623,7 +638,7 @@ class InTheWindow(unittest.TestCase):
         # Its brief says what stays here and what does not: its own answers, and not what a tool sends out.
         self.assertIn("Model: on this computer. You are tiny:1b, run by a program on the operator's own machine. Your own "
                       "answers go to no provider. A tool that reaches outside (a search, a page, the terminal's internet, "
-                      "a picture, a connected app) still sends what you put into it.", first["messages"][0]["content"])
+                      "a picture, a clip, a connected app) still sends what you put into it.", first["messages"][0]["content"])
         # A model that thinks is asked to, so its thinking stays apart from its answer.
         window.post(f"/chats/{key}/messages", text="Once more", model="@this-computer/thinker:1b")
         window.rest(key)
