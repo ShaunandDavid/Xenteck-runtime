@@ -3237,7 +3237,9 @@ Same direction as the open seat. Three changes, each with the default path uncha
   version of a model it is, so two versions became one name and the second was called already here (the name now
   keeps its start and its end); and a disk that filled in the middle of a file was left full (what had arrived is
   now taken away). In video: the request left sound to the maker, and Veo 3.1 makes sound by itself at twice the
-  price the window showed (sound is now said in the request, silent unless asked for, and the price is a range); a
+  price the window showed (for a model whose list says it can make sound, sound is now said in the request, silent
+  unless asked for, and the price is a range; OpenRouter's reference says a request with no word on sound takes the
+  model's own setting); a
   clip made and charged and then lost was missing from the chat's total (`engine.py` now carries a failure's known
   cost into the record); a job's address on a regional host was refused after the clip was asked for (it is now
   looked for by name on the key's own host); and running out of time while fetching, or a full disk while saving,

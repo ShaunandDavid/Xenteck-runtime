@@ -30,7 +30,7 @@ VIDEO_LINE = ("No video tool until he picked a video model; then a clip was aske
 MP4 = b"\x00\x00\x00\x18ftypmp42" + b"made up"
 FILMERS = {"data": [
     {"id": "maker/words-only", "name": "Words Only", "supported_durations": None, "supported_resolutions": ["4K"],
-     "supported_aspect_ratios": [], "supported_frame_images": None, "pricing_skus": {"per-generation": "1"}},
+     "supported_aspect_ratios": [], "supported_frame_images": None, "generate_audio": False, "pricing_skus": {"per-generation": "1"}},
     {"id": "google/veo-3.1", "name": "Veo 3.1", "supported_durations": [8, 4, 6, "x", 999], "supported_resolutions": ["1080p", "720p"],
      "supported_aspect_ratios": ["16:9", "9:16", 7], "supported_frame_images": ["first_frame", "last_frame"], "generate_audio": True,
      "pricing_skus": {"duration_seconds_with_audio": "0.40", "duration_seconds_without_audio": "0.20", "cents_per_second_4k": "90"}},
@@ -227,7 +227,7 @@ class MakingPictures(unittest.TestCase):
         rows = window.http.get("/chat/video-models").json()
         self.assertEqual([(row["id"], row["price"], row["starts"], row["seconds"], row["shapes"]) for row in rows], [
             ("google/veo-3.1", "$0.20 to $0.40 a second", True, [4, 6, 8], ["16:9", "9:16"]), ("maker/words-only", "", False, [], [])])
-        self.assertEqual([row["sound"] for row in rows], [True, None])  # it makes sound by itself unless told not to
+        self.assertEqual([row["sound"] for row in rows], [True, False])  # the first makes sound unless told not to
         self.assertEqual(window.http.post("/chat/video-model", json={"model": "maker/nobody"}).status_code, 422)
         self.assertEqual(window.post("/chat/video-model", model="google/veo-3.1")["model"],
                          {"id": "google/veo-3.1", "name": "Veo 3.1", "price": "$0.20 to $0.40 a second", "last": None})
@@ -329,7 +329,7 @@ class MakingPictures(unittest.TestCase):
         window.post("/chat/video-model", model="maker/words-only")
         _, view, asked = self.film(window, {"prompt": "A gear", "path": "media/w.mp4"})
         self.assertEqual(set(self.tools(window)["video_make"]["parameters"]["properties"]), {"prompt", "path"})
-        self.assertEqual(asked[0][2], {"model": "maker/words-only", "prompt": "A gear", "resolution": "4K"})  # no word on sound: its list has none
+        self.assertEqual(asked[0][2], {"model": "maker/words-only", "prompt": "A gear", "resolution": "4K"})  # it cannot make sound: no word on it
         # Off takes the tool away; so does taking the OpenRouter key away.
         self.assertIsNone(window.post("/chat/video-model", model="")["model"])
         self.ask(window, said("Off."))
@@ -342,6 +342,7 @@ class MakingPictures(unittest.TestCase):
     def test_the_list_is_read_field_by_field(self):
         self.assertEqual([(row["id"], row["seconds"], row["price"]) for row in filmed(json.dumps(FILMERS).encode())],
                          [("google/veo-3.1", [4, 6, 8], "$0.20 to $0.40 a second"), ("maker/words-only", [], "")])
+        self.assertIsNone(filmed(json.dumps({"data": [{"id": "maker/quiet", "generate_audio": "yes"}]}).encode())[0]["sound"])
         with self.assertRaisesRegex(ValueError, "video models could not be read"):
             filmed(b"[]")
         self.assertEqual([picture_maker._price(skus) for skus in ({"per-video-second": "0.50", "per-video-second-1080p": "0.75"},

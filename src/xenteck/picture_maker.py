@@ -135,7 +135,7 @@ def filmed(raw):
                       "seconds": sorted({one for one in seconds if type(one) is int and 0 < one <= 120})[:20] if type(seconds) is list else [],
                       "shapes": [shape for shape in words("supported_aspect_ratios") if _SHAPE.fullmatch(shape)],
                       "sizes": sizes, "starts": "first_frame" in words("supported_frame_images"),
-                      # Whether it makes sound by itself, where its list says; None where it does not say.
+                      # Whether it can make sound with the clip, where its list says; None where it does not say.
                       "sound": row["generate_audio"] if type(row.get("generate_audio")) is bool else None,
                       "price": _price(row.get("pricing_skus"), plain=bool({"720p", "480p"} & set(sizes)))})
         if len(found) == 500:
@@ -343,7 +343,7 @@ class PictureMaker:
         if kept["starts"]:
             fields["start"] = 300
             how += " To start the clip from a picture you have, put the picture's path in start."
-        if kept["sound"] is not None:
+        if kept["sound"]:
             fields["sound"], types["sound"] = 1, "boolean"
             how += " sound is true to have sound made with it, which costs more; left out, the clip is asked for silent."
         price = f" ({kept['price']})" if kept["price"] else ""
@@ -380,9 +380,10 @@ class PictureMaker:
         if kept["sizes"]:
             # Named, because a size left out is the maker's own choice, which can be a dearer one.
             body["resolution"] = next((size for size in ("720p", "480p") if size in kept["sizes"]), kept["sizes"][0])
-        if kept["sound"] is not None:
-            # Said, never left to the maker: left out, a model that makes sound by itself does, at its dearer price
-            # (the hourly run's second look, 2026-12-27).
+        if kept["sound"]:
+            # Said, never left to the maker: OpenRouter's reference has a request with no word on sound take the
+            # model's own setting, so a model that can make sound does, at its dearer price (the hourly run's
+            # second look, 2026-12-27). A model that cannot is sent no word on it and offered none.
             body["generate_audio"] = sound is True
         if start:
             if not kept["starts"]:
