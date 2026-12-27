@@ -3444,3 +3444,15 @@ docs/DECISIONS.md, same date.
 | The same script on a new Windows computer, inside the installer's own Linux | Hosted check Fresh Windows runs it; see its run on the commit that landed this |
 | His two LM Studio models (5 GB each); any file over 1.4 GB; a graphics card; his laptop | Not run |
 
+## A quieter window, and pictures that just happen (2026-12-27)
+
+Decisions: docs/DECISIONS.md, same date, two entries.
+
+| What | Label and evidence |
+| --- | --- |
+| The five browser tests in `web/tests/chat-window.spec.js` on the rebuilt page, their pass lines unchanged: a conversation from the first message to a file; a reply as it is written; a phone in the dark; a model on this computer; a model file of his own | Integration-tested (Chromium, local and hosted) |
+| New in the fourth of them: Settings is one button with a menu; Esc closes it and so does a choice; with an API connected the form that adds another is folded until **Another model** opens it; the short line for a model on this computer, with the longer words one press away; **Add or change APIs** in the model list | Integration-tested (Chromium, local and hosted) |
+| The page in Chrome at 1366 by 768, light and dark, and at 390 by 780, by eye, with a stand-in provider | Looked at once (local) |
+| `tests/test_picture_maker.py` (5), against a stand-in OpenRouter: no picture tool with no OpenRouter key; connecting it picked the picture model with one request for a list and nothing made; the tool's words and fields; a picture saved, shown and counted in the cost; a model he picks is his pick; Off took the tool away and stayed off through the list and a restart; a window that starts with nothing saved settles it by itself; the tool goes when the key goes | Integration-tested (local and hosted) |
+| A real picture; a real provider; pictures through an OpenAI key alone | Not run, and the last one not built |
+

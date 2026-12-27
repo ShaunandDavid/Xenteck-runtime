@@ -115,8 +115,11 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
 
     @asynccontextmanager
     async def lifespan(_):
+        if chats is not None:
+            settling = asyncio.create_task(chats.pictures())  # which model makes pictures, without holding up the start
         yield
         if chats is not None:
+            settling.cancel()
             await chats.close()
 
     app = FastAPI(dependencies=[Depends(authorize)], openapi_url=None, docs_url=None, redoc_url=None,

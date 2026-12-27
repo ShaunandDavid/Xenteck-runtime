@@ -5,10 +5,16 @@ operator picked, through his OpenRouter connection: its key, its host, its check
 comes back is saved in the workspace under a free name, never over another file, and shown in the conversation,
 to him and to the model that asked for it.
 
-A picture costs money each time, so there is no such tool until he picks a picture model, and picking one is
-his yes to it. What each one cost, as OpenRouter reports it, is in the record and in the conversation's total.
-A model gets MAX_AT_ONCE pictures for each message of his, so one lost in a loop cannot run up a bill. A
-request whose answer never came may have been charged: that is said, and it is never sent again by itself.
+Pictures just happen when he asks for one (his word, 2026-12-27, 4:22 PM Eastern: "I just say make a picture
+... And they automatically do ... it's not like I have to choose something different unless I wanted to").
+So with OpenRouter connected and nothing picked, the window picks the picture model for him: the most used one
+OpenRouter lists (settle). Before that day there was no such tool until he picked one. He can pick another, or
+switch pictures off, on the APIs screen; Off stays off until he picks a model again.
+
+A picture costs money each time. What each one cost, as OpenRouter reports it, is in the record and in the
+conversation's total. A model gets MAX_AT_ONCE pictures for each message of his, so one lost in a loop cannot
+run up a bill. A request whose answer never came may have been charged: that is said, and it is never sent
+again by itself.
 """
 import base64
 import json
@@ -74,21 +80,44 @@ class PictureMaker:
 
     def join(self, engine):
         self.engine, engine.picture_maker = engine, self
-        self._serve()
+        self.serve()
 
     # The operator's side
 
-    def kept(self):
-        """The picked model as it was listed when he picked it, or None."""
+    def _saved(self):
         try:
             saved = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return saved if type(saved) is dict else {}
+
+    def kept(self):
+        """The picture model in use, as it was listed when it was picked: by him, or for him (its "auto"). None
+        when there is none."""
+        saved = self._saved()
+        try:
             if hosted._MODEL.fullmatch(saved["id"]) and type(saved["name"]) is str:
                 return {"id": saved["id"], "name": saved["name"][:80], "shapes": [str(one) for one in saved["shapes"]],
                         "sizes": [str(one) for one in saved["sizes"]], "changes": saved["changes"] is True,
-                        "price": str(saved.get("price", "")), "last": saved.get("last")}
-        except (OSError, ValueError, KeyError, TypeError):
+                        "price": str(saved.get("price", "")), "last": saved.get("last"), "auto": saved.get("auto") is True}
+        except (ValueError, KeyError, TypeError):
             pass
         return None
+
+    def off(self):
+        """Whether he switched making pictures off. It stays off until he picks a model again."""
+        return self._saved().get("off") is True
+
+    async def settle(self, rows=None):
+        """With OpenRouter connected, nothing picked and pictures not switched off, pick the picture model for
+        him: the most used one OpenRouter lists now, else the first it lists. Asks OpenRouter for its list,
+        which makes nothing and costs nothing. Does nothing when there is nothing to settle."""
+        if self.kept() is None and not self.off() and self.connections.connected(self.connections.FIRST) is not None:
+            rows = await self.models() if rows is None else rows
+            row = next((row for row in rows if row["id"] in SEEN), rows[0] if rows else None)
+            if row is not None and self.kept() is None and not self.off():  # he may have chosen while it was asked
+                self.write(self.path, json.dumps(row | {"auto": True}))
+        self.serve()
 
     def _seat(self):
         seat = self.connections.connected(self.connections.FIRST)
@@ -98,29 +127,33 @@ class PictureMaker:
 
     def view(self):
         kept = self.kept()
-        return {"offered": True, "ready": self.connections.connected(self.connections.FIRST) is not None,
-                "model": kept and {key: kept[key] for key in ("id", "name", "price", "last")}}
+        return {"offered": True, "ready": self.connections.connected(self.connections.FIRST) is not None, "off": self.off(),
+                "model": kept and {key: kept[key] for key in ("id", "name", "price", "last", "auto")}}
 
     async def models(self):
         """What can be picked. Asks OpenRouter for its list, which makes nothing and costs nothing."""
         return listed(await self._seat()._send(None, path=LIST))
 
     async def pick(self, model):
-        """Make pictures with this model from now on, or with none."""
+        """Make pictures with this model from now on, or, with no model named, switch them off."""
         if not model:
-            self.path.unlink(missing_ok=True)
+            self.write(self.path, json.dumps({"off": True}))
         else:
             row = next((row for row in await self.models() if row["id"] == model), None)
             if row is None:
                 raise ValueError("OpenRouter does not list that picture model")
             self.write(self.path, json.dumps(row))
-        self._serve()
+        self.serve()
         return self.view()
 
-    def _serve(self):
+    def serve(self):
+        """Give the models the picture tool, or take it away: it is there when a picture model is in use and
+        OpenRouter, which makes the pictures, is connected."""
+        if self.engine is None:
+            return
         kept, specs = self.kept(), self.engine.broker.specs
         specs.pop(NAME, None)
-        if kept is not None:
+        if kept is not None and self.connections.connected(self.connections.FIRST) is not None:
             specs[NAME] = self.spec(kept)
 
     # The model's side
@@ -134,7 +167,7 @@ class PictureMaker:
         if kept["changes"]:
             fields["change"] = 300
             how += " To change a picture you already have, put its path in change and say in prompt what should be different."
-        return ToolSpec(NAME, f"Make a picture from words with {kept['name']}, the picture model the operator picked. Describe what is "
+        return ToolSpec(NAME, f"Make a picture from words with {kept['name']}, this window's picture model. Describe what is "
                               f"in it, the style, the light and any words written in it. {how} It comes right after the result, so "
                               "look at it before you say it is right. Each one costs the operator money: make one, and another only "
                               "when it is needed.",

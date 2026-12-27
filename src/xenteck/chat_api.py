@@ -386,6 +386,21 @@ class Chats:
         except Exception as exc:
             self.problems[key] = f"something in the runtime failed ({type(exc).__name__})"
 
+    async def pictures(self):
+        """Settle which model makes pictures, now that the window started or its APIs changed
+        (picture_maker.settle). It asks OpenRouter for a list at most, and never while the stop cord is on.
+        Trouble here is nobody's to see: the APIs screen settles it again when it is opened."""
+        maker = self.engine.picture_maker
+        if maker is None:
+            return
+        try:
+            if self.governance is not None:
+                with self.governance.admission():
+                    pass
+            await maker.settle()
+        except (GovernanceHeld, ValueError, OSError, TimeoutError):
+            maker.serve()
+
     async def close(self):
         """The server is stopping: end every running turn and every job a conversation left running."""
         if self.hearing is not None:
@@ -587,6 +602,7 @@ def attach(app, chats, facts):
         except (OSError, TimeoutError):
             raise HTTPException(504, "it did not answer in time. Nothing was saved.") from None
         chats._models = (None, 0.0)
+        await chats.pictures()
         return added
 
     def here():
@@ -713,7 +729,9 @@ def attach(app, chats, facts):
 
     @app.get("/chat/picture-models")
     async def picture_models():
-        return await of_pictures(maker().models())
+        rows = await of_pictures(maker().models())
+        await of_pictures(maker().settle(rows))
+        return rows
 
     @app.post("/chat/picture-model")
     async def pick_picture_model(request: Request):
@@ -729,6 +747,7 @@ def attach(app, chats, facts):
         except ValueError as exc:
             raise HTTPException(404, str(exc)) from None
         chats._models = (None, 0.0)
+        await chats.pictures()
         return {"removed": label}
 
     @app.get("/chat/github")

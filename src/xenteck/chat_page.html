@@ -11,14 +11,19 @@
 <div id="app" hidden>
   <aside id="side" aria-label="Conversations">
     <div class="brand"><span class="mark" aria-hidden="true"></span><b>XenTeck</b></div>
-    <button id="new" class="wide">New conversation</button>
+    <button id="new" class="plain wide"><span class="plus" aria-hidden="true">+</span>New conversation</button>
     <nav id="list"></nav>
-    <button id="apis-open" class="quiet wide">APIs</button>
-    <button id="github-open" class="quiet wide" hidden>GitHub</button>
-    <button id="prefs-open" class="quiet wide" hidden>Preferences</button>
-    <button id="connectors-open" class="quiet wide" hidden>Connectors</button>
-    <button id="skills-open" class="quiet wide" hidden>Skills</button>
-    <button id="stop-all" class="quiet wide">Stop everything</button>
+    <div id="foot">
+      <div id="settings-menu" class="menu" role="menu" aria-label="Settings" hidden>
+        <button id="apis-open" class="item" role="menuitem">APIs</button>
+        <button id="prefs-open" class="item" role="menuitem" hidden>Preferences</button>
+        <button id="connectors-open" class="item" role="menuitem" hidden>Connectors</button>
+        <button id="skills-open" class="item" role="menuitem" hidden>Skills</button>
+        <button id="github-open" class="item" role="menuitem" hidden>GitHub</button>
+      </div>
+      <button id="settings" class="plain" aria-haspopup="menu" aria-expanded="false">Settings</button>
+      <button id="stop-all" class="plain" title="Stop every conversation, and every job one left running">Stop everything</button>
+    </div>
   </aside>
   <div id="shade"></div>
   <main>
@@ -26,8 +31,8 @@
       <button id="menu" class="icon" aria-label="Show conversations">☰</button>
       <h1 id="title">New conversation</h1>
       <span id="cost" title="What this conversation has cost so far"></span>
-      <button id="note-open" class="quiet" title="What the model should know in this conversation only">This chat</button>
-      <button id="files-open" class="quiet">Files</button>
+      <button id="note-open" class="ghost" title="What the model should know in this conversation only">This chat</button>
+      <button id="files-open" class="ghost">Files</button>
     </header>
     <section id="thread" aria-live="polite"></section>
     <form id="composer">
@@ -36,12 +41,11 @@
         <div id="attached" hidden></div>
         <textarea id="text" rows="1" placeholder="What do you want done?" aria-label="Your message"></textarea>
         <div class="row">
-          <button type="button" id="attach" class="quiet" title="Attach files. You can also drop them here or paste a picture.">Attach</button>
+          <button type="button" id="attach" class="ghost round" aria-label="Attach" title="Attach files. You can also drop them here or paste a picture.">+</button>
           <input type="file" id="attach-pick" multiple hidden>
-          <button type="button" id="talk" class="quiet" title="Say it instead of typing it. Press again when you are done; Esc throws it away." hidden>Talk</button>
-          <button type="button" id="model" class="quiet" aria-haspopup="dialog">model</button>
-          <span id="tools"></span>
+          <button type="button" id="talk" class="ghost" title="Say it instead of typing it. Press again when you are done; Esc throws it away." hidden>Talk</button>
           <span class="grow"></span>
+          <button type="button" id="model" class="ghost" aria-haspopup="dialog">model</button>
           <button type="button" id="stop" class="stop" hidden>Stop</button>
           <button type="submit" id="send">Send</button>
         </div>
@@ -58,17 +62,22 @@
   <div class="head"><b>Pick a model</b><button id="models-close" class="icon" aria-label="Close">✕</button></div>
   <input id="models-find" type="search" placeholder="Search by name" autocomplete="off">
   <div id="models-list"></div>
+  <div id="models-foot" class="foot"><button type="button" id="models-apis" class="ghost">Add or change APIs</button></div>
 </dialog>
 <dialog id="apis" aria-label="Your APIs">
   <div class="head"><b>Your APIs</b><button id="apis-close" class="icon" aria-label="Close">✕</button></div>
   <div class="body">
     <div id="apis-list"></div>
     <section id="maker" hidden>
-      <h2>Making pictures</h2>
-      <label>Which model makes them <select id="maker-model"></select></label>
-      <p class="hint">Off until you pick one. Each picture costs money on your OpenRouter key; the price is as OpenRouter showed it on December 25, 2026, and each one's real cost is added to the chat's total. At most ten for each message you send. What goes out: the words, and a picture if you ask for it to be changed.</p>
+      <label>Pictures are made by <select id="maker-model"></select></label>
+      <details class="hint"><summary>What a picture costs and what goes out</summary>
+        <p>Ask any model for a picture and it makes one with this picture model. The first one was picked for you: the most used on OpenRouter. Pick another here, or Off.</p>
+        <p>Each picture costs money on your OpenRouter key; the price is as OpenRouter showed it on December 25, 2026, and each one's real cost is added to the chat's total. At most ten for each message you send. What goes out: the words, and a picture if you ask for it to be changed.</p>
+      </details>
       <p id="maker-said" class="note" role="status" hidden></p>
     </section>
+    <details id="api-adder" open>
+    <summary>Add an API, or a model on this computer</summary>
     <form id="api-form" autocomplete="off">
       <h2 id="api-title">Add an API</h2>
       <div id="api-offers" role="radiogroup" aria-label="Which company"></div>
@@ -87,7 +96,9 @@
       <div class="row"><span class="grow"></span><button id="api-add">Test and save</button></div>
       <div id="here-list" hidden></div>
       <p id="api-hint" class="hint"></p>
+      <details id="api-more" class="hint" hidden><summary>How it works, and what still goes out</summary><p id="api-more-text"></p></details>
     </form>
+    </details>
   </div>
 </dialog>
 <dialog id="edit" aria-label="Rename or delete a conversation">
@@ -103,7 +114,7 @@
   <div class="head"><b id="prefs-title">Preferences</b><button id="prefs-close" class="icon" aria-label="Close">✕</button></div>
   <div class="body">
     <p class="hint" id="prefs-hint"></p>
-    <textarea id="prefs-text" spellcheck="true" aria-label="Preferences"></textarea>
+    <textarea id="prefs-text" spellcheck="true" aria-label="Preferences" placeholder="What to call you, how you like things done, what never to do without asking."></textarea>
     <p class="hint">Whatever model you pick reads this, so leave out keys, passwords and anything private.</p>
     <p id="prefs-said" class="note bad" role="status" hidden></p>
     <div class="row"><small id="prefs-count"></small><span class="grow"></span><button id="prefs-save" type="button">Save</button></div>
@@ -116,12 +127,14 @@
     <div id="connectors-list"></div>
     <form id="connector-form" autocomplete="off">
       <h2>Connect an app</h2>
-      <p class="hint">Any app with an MCP address. When you press Connect, runtime asks the app what it can do and shows you every tool. The ones that only read are switched on. Everything else stays off until you switch it on. Deleting and importing are never given to a model.</p>
       <label>Name <input id="connector-name" maxlength="30" spellcheck="false" placeholder="what you call it"></label>
       <label>Address <input id="connector-address" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="https://..."></label>
       <label>Token, if it needs one <input id="connector-token" type="password" maxlength="4200" autocomplete="new-password" spellcheck="false" placeholder="Paste it here"></label>
-      <p class="hint">What goes out: whatever a model writes into one of these tools, to that address, with that token. The address and the token stay in your private key file on this computer.</p>
       <div class="row"><span class="grow"></span><button id="connector-add">Connect</button></div>
+      <details class="hint"><summary>How connecting works, and what goes out</summary>
+        <p>Any app with an MCP address. When you press Connect, runtime asks the app what it can do and shows you every tool. The ones that only read are switched on. Everything else stays off until you switch it on. Deleting and importing are never given to a model.</p>
+        <p>What goes out: whatever a model writes into one of these tools, to that address, with that token. The address and the token stay in your private key file on this computer.</p>
+      </details>
     </form>
   </div>
 </dialog>
@@ -138,7 +151,7 @@
 <dialog id="skills" aria-label="Skills">
   <div class="head"><b>Skills</b><button id="skills-close" class="icon" aria-label="Close">✕</button></div>
   <div class="body">
-    <p class="hint">After a job that taught it something, a model writes it down here. Nothing is used until you keep it. Every model sees the ones you kept.</p>
+    <p class="hint">A model writes down what a job taught it. Nothing is used until you keep it.</p>
     <div id="skills-waiting"></div>
     <div id="skills-kept"></div>
   </div>
@@ -149,10 +162,11 @@
     <div id="github-now"></div>
     <form id="github-form" autocomplete="off">
       <h2 id="github-title">Connect an account</h2>
-      <p class="hint">Make a new GitHub account just for it, not your own. It works freely there on its own branches. Merging, making a repository public and creating one wait for your OK.</p>
+      <p class="hint">Make a new GitHub account just for it, not your own.</p>
       <label>Account name <input id="github-account" maxlength="60" autocomplete="off" spellcheck="false" placeholder="as it is on GitHub"></label>
       <label>Token <input id="github-token" type="password" maxlength="4200" autocomplete="new-password" spellcheck="false" placeholder="Paste it here"></label>
-      <details class="hint"><summary>How to make the token</summary>
+      <details class="hint"><summary>What it can do there, and how to make the token</summary>
+        <p>It works freely there on its own branches. Merging, making a repository public and creating one wait for your OK.</p>
         <p>Signed in to that new account: Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Choose All repositories, then these permissions:</p>
         <ul><li>Contents: read and write</li><li>Pull requests: read and write</li><li>Issues: read</li><li>Actions: read</li><li>Administration: read and write (only for creating repositories and making them public)</li></ul>
       </details>

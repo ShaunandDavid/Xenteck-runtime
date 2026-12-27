@@ -222,7 +222,11 @@ test('chat window: a model on this computer is added from the APIs screen, its s
   await apis.getByRole('radio',{name:/On this computer/}).click();
   await expect(apis.getByRole('heading',{name:'A model on this computer'})).toBeVisible();
   await expect(page.locator('#api-key')).toBeHidden();
-  await expect(page.locator('#api-hint')).toContainText('what you type goes to no model company. Searches, pages, pictures and connected apps still go out');
+  await expect(page.locator('#api-hint')).toHaveText('No key and no cost. Slower than the big ones. Names are the ones at ollama.com/library.');
+  // The longer words are one press away, and say what still goes out.
+  await expect(page.locator('#api-more-text')).toBeHidden();
+  await page.locator('#api-more summary').click();
+  await expect(page.locator('#api-more-text')).toContainText('what you type goes to no model company. Searches, pages, pictures and connected apps still go out');
   const model=page.getByLabel('Model',{exact:true}), button=page.locator('#api-add'), said=page.locator('#api-said');
   await expect(model).toHaveValue('qwen3:4b');  // what fits this machine's memory, offered and not started
   await expect(button).toHaveText('Check and add');
@@ -249,7 +253,25 @@ test('chat window: a model on this computer is added from the APIs screen, its s
   await expect(page.locator('#apis-list .api')).toContainText('this computer · starts with tiny:1b');
   await expect(page.locator('#apis-list .api').getByRole('button',{name:'Another model'})).toBeVisible();
   await page.getByRole('button',{name:'Close',exact:true}).click();
+  // Settings is one button, and the APIs screen is behind it. Esc closes the menu, and so does a choice.
+  const menu=page.getByRole('menu',{name:'Settings'});
+  await expect(menu).toBeHidden();
+  await page.getByRole('button',{name:'Settings'}).click();
+  await expect(menu.getByRole('menuitem')).toHaveText(['APIs']);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await page.getByRole('button',{name:'Settings'}).click();
+  await menu.getByRole('menuitem',{name:'APIs'}).click();
+  await expect(apis).toBeVisible();
+  await expect(menu).toBeHidden();
+  // With an API connected, adding another is folded away until it is asked for.
+  await expect(page.locator('#api-form')).toBeHidden();
+  await apis.getByRole('button',{name:'Another model'}).click();
+  await expect(page.locator('#api-form')).toBeVisible();
+  await expect(model).toBeFocused();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
   await page.locator('#model').click();
+  await expect(page.getByRole('button',{name:'Add or change APIs'})).toBeVisible();
   const pick=page.locator('#models-list .pick',{hasText:'tiny:1b'});
   await expect(pick).toContainText('free');
   await expect(pick).toContainText('On this computer');

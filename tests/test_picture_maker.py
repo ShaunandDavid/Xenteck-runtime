@@ -1,13 +1,14 @@
 """Making pictures in the chat window (picture_maker.py; Grandpa's list of 2026-12-25). OpenRouter is a stand-in over
 https on loopback with a made-up key; no real picture is made and no money is spent.
 
-Pass line: no picture tool until he picked a picture model; then a model's picture was saved, shown and counted in
-the conversation's cost, and his key went only to the picture model's host.
+Pass line: with OpenRouter connected a picture model was picked for him, and a model's picture was saved, shown and
+counted in the conversation's cost; Off took the tool away and stayed off; his key went only to the picture model's host.
 """
 import base64
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import time
 import unittest
 
 try:
@@ -20,8 +21,8 @@ except ImportError:
 from xenteck import tryout
 from xenteck.picture_maker import MAX_AT_ONCE, SEEN, PictureMaker, listed
 
-PASS_LINE = ("No picture tool until he picked a picture model; then a model's picture was saved, shown and counted in the "
-             "conversation's cost, and his key went only to the picture model's host")
+PASS_LINE = ("With OpenRouter connected a picture model was picked for him, and a model's picture was saved, shown and counted "
+             "in the conversation's cost; Off took the tool away and stayed off; his key went only to the picture model's host")
 JPEG = b"\xff\xd8\xff\xe0" + b"made up"
 PNG = b"\x89PNG\r\n\x1a\n" + b"made up"
 PAINTERS = {"data": [
@@ -70,15 +71,24 @@ class MakingPictures(unittest.TestCase):
 
     def test_from_no_picture_model_to_a_picture_in_the_conversation(self):
         window = self.window(picked=None)
-        self.assertEqual(window.http.get("/chat/picture-model").json(), {"offered": True, "ready": False, "model": None})
+        self.assertEqual(window.http.get("/chat/picture-model").json(), {"offered": True, "ready": False, "off": False, "model": None})
         self.assertIn("OpenRouter, and it is not connected", window.http.get("/chat/picture-models").text)
+        self.assertNotIn("picture.make", window.maker.engine.broker.specs)  # no key that makes pictures, no picture tool
+        self.assertFalse(any("/images" in line for line, _, _ in window.provider.requests))
+        # Connecting OpenRouter picks the picture model for him: its most used one. That asked for a list and made nothing.
         window.post("/chat/apis", api="openrouter", key=KEYS["openrouter"])
+        self.assertEqual(window.http.get("/chat/picture-model").json(), {"offered": True, "ready": True, "off": False, "model": {
+            "id": "meta/muse-image-2", "name": "Muse Image 2", "price": SEEN["meta/muse-image-2"], "last": None, "auto": True}})
+        self.assertEqual([line.split()[:2] for line, _, _ in window.provider.requests if "/images" in line], [["GET", "/api/v1/images/models"]])
         rows = window.http.get("/chat/picture-models").json()
         self.assertEqual([(row["id"], row["price"], row["changes"]) for row in rows],
                          [("meta/muse-image-2", SEEN["meta/muse-image-2"], True), ("maker/plain", "", False)])
-        self.ask(window, said("I cannot draw."))
-        self.assertNotIn("picture_make", self.tools(window))  # nothing that costs money before he picks one
-        self.assertEqual(window.post("/chat/picture-model", model="meta/muse-image-2")["model"]["name"], "Muse Image 2")
+        self.ask(window, said("I can draw."))
+        self.assertIn("Make a picture from words with Muse Image 2, this window's picture model.", self.tools(window)["picture_make"]["description"])
+        self.assertEqual(set(self.tools(window)["picture_make"]["parameters"]["properties"]), {"prompt", "path", "shape", "change"})
+        # A model he picks himself is his pick; one OpenRouter does not list is refused.
+        picked = window.post("/chat/picture-model", model="meta/muse-image-2")["model"]
+        self.assertEqual((picked["name"], picked["auto"]), ("Muse Image 2", False))
         self.assertEqual(window.http.post("/chat/picture-model", json={"model": "maker/nobody"}).status_code, 422)
 
         key, view = self.ask(window, called(("picture_make", {"prompt": "A brass gear", "path": "art/gear.png", "shape": "16:9"})),
@@ -96,10 +106,35 @@ class MakingPictures(unittest.TestCase):
         self.assertEqual(window.http.get("/chat/picture-model").json()["model"]["last"], 0.01)
         everything = json.dumps([view, posts[-1][2], window.http.get("/chat/picture-model").json()])
         self.assertNotIn(KEYS["openrouter"], everything)
-        window.post("/chat/picture-model", model="")
-        self.assertIsNone(window.http.get("/chat/picture-model").json()["model"])
+        # Off takes the tool away, and it stays off: no model is picked for him again, by the list or by a restart.
+        self.assertEqual(window.post("/chat/picture-model", model=""), {"offered": True, "ready": True, "off": True, "model": None})
         self.ask(window, said("Off."))
         self.assertNotIn("picture_make", self.tools(window))
+        window.http.get("/chat/picture-models")
+        window.http.close()
+        window.server.should_exit = True
+        window.thread.join(15)
+        window.start()
+        self.assertEqual(window.http.get("/chat/picture-model").json()["off"], True)
+        self.ask(window, said("Still off."))
+        self.assertNotIn("picture_make", self.tools(window))
+        # With nothing saved, a window that starts with OpenRouter connected settles it by itself, as it did on connecting.
+        (window.config / "picture-model.json").unlink()
+        window.http.close()
+        window.server.should_exit = True
+        window.thread.join(15)
+        window.start()
+        for _ in range(200):
+            if window.http.get("/chat/picture-model").json()["model"]:
+                break
+            time.sleep(0.02)
+        self.assertEqual(window.http.get("/chat/picture-model").json()["model"]["auto"], True)
+        self.ask(window, said("On again."))
+        self.assertIn("picture_make", self.tools(window))
+        # Without OpenRouter there is nothing to make pictures with, so the tool goes with the key.
+        window.post("/chat/apis/openrouter/remove")
+        self.assertNotIn("picture.make", window.maker.engine.broker.specs)
+        self.assertNotIn(KEYS["openrouter"], json.dumps(window.http.get("/chat/picture-model").json()))
         print(PASS_LINE)
 
     def test_changing_a_picture_and_never_saving_over_a_file(self):

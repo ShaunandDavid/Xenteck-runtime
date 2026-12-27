@@ -19,9 +19,20 @@ to a pushed branch (`tests/test_tryout_rehearsed.py`). No Opie has called a real
 
 `xenteck tryout check` says what is ready and what is missing, and starts nothing.
 
+## The window
+
+Made to stay out of the way (Grandpa, 2026-12-27: "it's starting to get clogged ... Very explanatory").
+
+- Left: your conversations, **New conversation**, and at the bottom **Settings** and **Stop everything**.
+- **Settings** opens a short menu: **APIs**, **Preferences**, **Connectors**, **Skills**, **GitHub**. Each opens
+  its own screen. Longer explanations on those screens are folded; press the line with the small arrow to read one.
+- The message box: **+** attaches files, **Talk** takes your voice, the model's name picks another model, **Send**.
+- An empty window says what the models can use here, in one line.
+
 ## Your APIs
 
-The **APIs** button, bottom left, any time, with no restart:
+**Settings**, then **APIs**, any time, with no restart. Once one is connected, adding another is folded behind
+**Add an API, or a model on this computer**:
 
 - **Add one.** OpenRouter, OpenAI (GPT), Anthropic (Claude), xAI (Grok), a model on this computer (next
   section), or another company by its address if it speaks one of the same three forms. Its key is tested first, by asking for its list of
@@ -37,7 +48,7 @@ this runtime does not carry back.
 
 ## A model on this computer
 
-**APIs**, then **On this computer**: a small model that runs on this computer itself. No key, no cost, and
+**Settings**, **APIs**, then **On this computer**: a small model that runs on this computer itself. No key, no cost, and
 what you type goes to no model company.
 
 - What still goes out, as with any model: its web searches, the pages it reads, what it does on the internet from
@@ -106,7 +117,7 @@ never stopped on tokens; a paid one pauses at 3 million tokens a conversation wi
 
 ## Preferences
 
-**Preferences** in the side bar is one text every model reads at the start of every chat: what to call you, how
+**Preferences**, under **Settings**, is one text every model reads at the start of every chat: what to call you, how
 you like things done, what never to do without asking. **This chat**, at the top right, is the same for one
 conversation only, and wins where the two differ; a check mark shows a chat has one.
 
@@ -118,20 +129,24 @@ conversation only, and wins where the two differ; a check mark shows a chat has 
 
 ## Making pictures
 
-**APIs** in the side bar, under your companies: **Making pictures**. It is off until you pick a model there, and
-picking one is your yes to what its pictures cost.
+Ask any model for a picture and it makes one (Grandpa, 2026-12-27: "I just say make a picture ... And they
+automatically do"). Nothing to set up first, once OpenRouter is connected.
 
-- It goes through your OpenRouter key. The price beside a name is what OpenRouter showed on December 25, 2026; what
-  each picture really cost is on its step in the chat and in the chat's total.
-- In a new conversation, just ask for a picture. It is saved in the workspace, shown in the chat, and the model looks
-  at it too if it can see. It never saves over a file you have.
+- The window picks the picture model for you: the most used one OpenRouter lists. **Settings**, **APIs**,
+  **Pictures are made by** shows which, and lets you pick another or **Off**. Off stays off until you pick one again.
+- It goes through your OpenRouter key and each picture costs money on it. The price beside a name is what OpenRouter
+  showed on December 25, 2026; what each picture really cost is on its step in the chat and in the chat's total.
+- It is saved in the workspace, shown in the chat, and the model looks at it too if it can see. It never saves over
+  a file you have.
+- With no OpenRouter key there is no picture tool, whatever other keys are connected: pictures are made through
+  OpenRouter only.
 - Ask for a picture to be changed and that one picture goes out with the words, if the model you picked can do that.
 - At most ten for each message you send. If no answer comes back, the chat says it may have been charged, and nothing
   is sent a second time by itself.
 
 ## Connect an app
 
-**Connectors** in the side bar: a name, the app's MCP address, and its token if it has one. Pressing Connect asks
+**Connectors**, under **Settings**: a name, the app's MCP address, and its token if it has one. Pressing Connect asks
 the app what it can do, and calls none of it. You then see every tool in the app's own words.
 
 - **On**: a model uses it by itself. **Asks me**: it stops each time and shows you exactly what it would send.
@@ -174,7 +189,7 @@ then. If it did, it writes a short skill: a name, when to use it, the steps, wha
 - **Keep** puts it to use: every model, in every later conversation, is told its name and its one line, and
   reads the rest when it fits. **Toss** throws it away. **Change it** first if you want it said differently.
   Until you say so, nobody uses it.
-- **Skills** in the side bar lists what waits for you and what you kept, to read, change or delete.
+- **Skills**, under **Settings**, lists what waits for you and what you kept, to read, change or delete.
 - You can also just ask: "write that down as a skill". A model improves a kept one by using its name.
 - Read one before you keep it. It is advice to every later model, so a wrong one misleads them all, and a web
   page the model read can have put words in it. The card names the sites that job read from.
@@ -219,7 +234,7 @@ then. If it did, it writes a short skill: a name, when to use it, the steps, wha
 ## Give it a GitHub account
 
 Make a new GitHub account just for it and a token there (the window's GitHub screen says which boxes to
-tick; docs/SEAT_GITHUB.md has the whole story). Press **GitHub**, type the account's name, paste the token,
+tick; docs/SEAT_GITHUB.md has the whole story). Press **Settings**, **GitHub**, type the account's name, paste the token,
 **Test and save**. It never works in your other accounts: a token that is not the named account's is refused.
 
 ## Put it on another computer

@@ -242,6 +242,7 @@ async function readSkills() {
   const found = await get('chat/skills');
   state.skills = found; $('skills-open').hidden = !found.offered;
   $('skills-open').textContent = 'Skills' + (found.waiting.length ? ' · ' + found.waiting.length + ' to look at' : '');
+  $('settings').textContent = 'Settings' + (found.waiting.length ? ' · ' + found.waiting.length : ''); $('settings').classList.toggle('lit', found.waiting.length > 0);
   for (const one of found.waiting) { const card = state.cards.get(one.id); if (card) card.about(one); }
 }
 function drawSkills() {
@@ -381,10 +382,11 @@ async function refresh(now) {
 
 async function listChats() {
   const chats = await get('chats');
+  document.body.classList.toggle('busy', chats.some(chat => chat.working || chat.state === 'WAITING_APPROVAL'));
   $('list').replaceChildren(...chats.map(chat => {
-    const words = chat.state === 'WAITING_APPROVAL' ? 'needs your OK' : chat.working ? 'working' : plainModel(chat.model);
-    return make('div', {class: 'line'}, make('button', {type: 'button', class: 'chat', 'aria-current': String(chat.id === state.chat), onclick: () => open(chat)},
-      make('span', {textContent: chat.title}), make('small', {}, chat.working || chat.state === 'WAITING_APPROVAL' ? make('span', {class: 'dot', textContent: '●'}) : null, words)),
+    const words = chat.state === 'WAITING_APPROVAL' ? 'needs your OK' : chat.working ? 'working' : '';
+    return make('div', {class: 'line'}, make('button', {type: 'button', class: 'chat', title: plainModel(chat.model), 'aria-current': String(chat.id === state.chat), onclick: () => open(chat)},
+      make('span', {textContent: chat.title}), words ? make('small', {}, make('span', {class: 'dot', textContent: '●'}), words) : null),
       make('button', {type: 'button', class: 'icon', title: deletes() ? 'Rename or delete' : 'Rename', 'aria-label': (deletes() ? 'Rename or delete: ' : 'Rename: ') + chat.title, textContent: '⋯', onclick: () => editChat(chat)}));
   }));
   const mine = chats.find(chat => chat.id === state.chat);
@@ -425,7 +427,8 @@ function clear() {
 function open(chat) { clear(); state.chat = chat.id; $('title').textContent = chat.title; pickModel(chat.model, false); refresh(true).then(() => { $('thread').scrollTop = $('thread').scrollHeight; }); listChats(); }
 function fresh() {
   clear(); state.chat = null; $('title').textContent = 'New conversation';
-  $('thread').replaceChildren(make('div', {class: 'empty'}, make('h2', {textContent: 'Ready when you are.'}), 'Pick any model below. It can write and run programs, look things up and keep its files here.'));
+  $('thread').replaceChildren(make('div', {class: 'empty'}, make('h2', {textContent: 'Ready when you are.'}),
+    make('p', {id: 'tools', title: state.setup.note || '', textContent: (state.setup.can || []).join(' · ')})));
   listChats().catch(error => toast(error.message)); $('text').focus();
 }
 
@@ -463,14 +466,16 @@ function chooseApi(offer) {
   $('api-title').textContent = offer.here ? 'A model on this computer' : had ? 'Change the ' + offer.name + ' key' : 'Add an API';
   $('api-other').hidden = offer.label !== 'other';
   $('api-here').hidden = $('here-list').hidden = !offer.here; $('api-key-row').hidden = Boolean(offer.here);
-  $('api-hint').textContent = offer.here ? 'It runs on this computer\'s own processor, or its graphics card if it has one: slower than the big ones, no key, no cost, and what you type goes to no model company. Searches, pages, pictures and connected apps still go out as with any model, and moving a conversation to a hosted model sends it what was said. Names are the ones at ollama.com/library. Nothing is downloaded until you have seen its size.'
+  $('api-hint').textContent = offer.here ? 'No key and no cost. Slower than the big ones. Names are the ones at ollama.com/library.'
     : offer.keys ? 'Keys are made at ' + offer.keys + '. Set a spending limit there if it lets you.' : offer.label === 'other' ? 'Put in the address from its documentation.' : '';
+  $('api-more').hidden = !offer.here;
+  $('api-more-text').textContent = offer.here ? 'It runs on this computer\'s own processor, or its graphics card if it has one, and what you type goes to no model company. Searches, pages, pictures and connected apps still go out as with any model, and moving a conversation to a hosted model sends it what was said. Nothing is downloaded until you have seen its size.' : '';
   if (offer.here) guarded(readHere)(); else drawHere();
 }
 async function readApis() {
   const found = await get('chat/apis');
   state.apis = found.connected; offered = found.fixed ? [] : [...found.offers, OTHER];
-  $('apis-open').hidden = found.fixed;
+  $('apis-open').hidden = $('models-foot').hidden = found.fixed;
   return found;
 }
 function drawApis() {
@@ -482,8 +487,9 @@ function drawApis() {
     })});
     if (api.here) gone.title = 'New conversations stop starting here. The models stay on this computer.';
     return make('div', {class: 'api'}, make('span', {}, make('b', {textContent: api.name}), make('small', {textContent: api.host + ' · starts with ' + api.model})),
-      make('button', {type: 'button', class: 'quiet', textContent: api.here ? 'Another model' : 'New key', onclick: () => { chooseApi(offered.find(offer => offer.label === api.label) || {label: api.label, name: api.name}); $('api-said').hidden = true; $(api.here ? 'here-model' : 'api-key').focus(); }}), gone);
-  }) : [make('p', {class: 'hint', textContent: 'None yet. Pick a company below and paste your key.'})]));
+      make('button', {type: 'button', class: 'quiet', textContent: api.here ? 'Another model' : 'New key', onclick: () => { $('api-adder').open = true; chooseApi(offered.find(offer => offer.label === api.label) || {label: api.label, name: api.name}); $('api-said').hidden = true; $(api.here ? 'here-model' : 'api-key').focus(); }}), gone);
+  }) : []));
+  if (!state.apis.length) $('api-adder').open = true;
   $('api-offers').replaceChildren(...offered.map(offer => make('button', {type: 'button', class: 'offer', role: 'radio', 'data-label': offer.label, onclick: () => { chooseApi(offer); $('api-said').hidden = true; }},
     offer.name, make('small', {textContent: offer.about}))));
   chooseApi(state.offer && offered.some(offer => offer.label === state.offer.label) ? state.offer : offered.find(offer => !state.apis.some(api => api.label === offer.label)) || offered[0]);
@@ -496,7 +502,7 @@ async function apisChanged() {
 }
 // The model that makes pictures. Its list is asked for when this screen opens; that makes nothing and costs nothing.
 async function readMaker() {
-  const now = await get('chat/picture-model');
+  let now = await get('chat/picture-model');
   $('maker').hidden = !now.offered || !now.ready;
   if ($('maker').hidden) return;
   const pick = $('maker-model'), fill = rows => {
@@ -506,17 +512,22 @@ async function readMaker() {
   fill(now.model ? [now.model] : []);
   $('maker-said').hidden = !(now.model && now.model.last != null);
   if (now.model && now.model.last != null) saidIn('maker-said', 'The last picture cost ' + money(now.model.last) + '.', true);
-  try { fill(await get('chat/picture-models')); } catch (error) { saidIn('maker-said', error.message, false); }
+  // Reading the list also settles which model makes them when none was picked yet, so the pick is read again after it.
+  try { const rows = await get('chat/picture-models'); now = await get('chat/picture-model'); fill(rows); } catch (error) { saidIn('maker-said', error.message, false); }
 }
 async function pickMaker() {
   const pick = $('maker-model'); pick.disabled = true;
   try {
     const now = await post('chat/picture-model', {model: pick.value});
-    saidIn('maker-said', now.model ? now.model.name + ' makes the pictures now. Start a new conversation and ask for one.' : 'No model can make pictures now.', true);
+    saidIn('maker-said', now.model ? now.model.name + ' makes the pictures now. Start a new conversation and ask for one.' : 'Pictures are off until you pick a model here.', true);
   } catch (error) { saidIn('maker-said', error.message, false); }
   finally { pick.disabled = false; }
 }
-async function openApis() { await readApis(); drawApis(); guarded(readMaker)(); $('api-said').hidden = true; if (!$('apis').open) $('apis').showModal(); $(state.offer && state.offer.here ? 'here-model' : 'api-key').focus(); }
+async function openApis() {
+  await readApis(); $('api-adder').open = !state.apis.length || onHere.busy; drawApis(); guarded(readMaker)(); $('api-said').hidden = true;
+  if (!$('apis').open) $('apis').showModal();
+  if ($('api-adder').open) $(state.offer && state.offer.here ? 'here-model' : 'api-key').focus();
+}
 function saidIn(box, text, good) { $(box).textContent = text.charAt(0).toUpperCase() + text.slice(1); $(box).className = 'note ' + (good ? 'good' : 'bad'); $(box).hidden = false; }
 const saidApi = (text, good) => saidIn('api-said', text, good);
 // A model on this computer (local_models.py). The first press asks how big it is and shows that; only a second
@@ -537,6 +548,7 @@ async function readHere() {
   const now = await get('chat/local');
   if (!hereModel()) $('here-model').value = now.suggested;
   drawHere();
+  if (now.job && !now.job.finished) $('api-adder').open = true;  // what is on its way stays in sight
   if (now.job && !now.job.finished && !onHere.busy) guarded(watchHere)(now.job.model);
   drawHereList(now.installed ? await get('chat/local/models') : []);
 }
@@ -653,7 +665,7 @@ async function openPrefs(here) {
   if (!here) { const found = await get('chat/preferences'); text = found.text; prefs.most = found.most; } else prefs.most = 3000;
   $('prefs-title').textContent = here ? 'For this chat only' : 'Preferences';
   $('prefs-hint').textContent = here ? 'Only this conversation sees this. Where it differs from your Preferences, this wins.'
-    : 'Every model reads this at the start of every chat: what to call you, how you like things done, what never to do without asking. Change it any time; it counts from the next message.';
+    : 'Every model reads this at the start of every chat.';
   $('prefs-text').value = text; $('prefs-said').hidden = true; countPrefs();
   if (!$('prefs').open) $('prefs').showModal(); $('prefs-text').focus();
 }
@@ -899,9 +911,8 @@ function gate() { clearTimeout(state.poll); $('app').hidden = true; $('gate').hi
 async function begin() {
   state.setup = await get('chat/setup');
   $('gate').hidden = true; $('app').hidden = false;
-  $('tools').textContent = (state.setup.can || []).join(' · ');
-  $('tools').title = state.setup.note || '';
   await readApis(); await readGithub(); await readSkills(); await readConnectors(); await readVoice(); $('prefs-open').hidden = !(await get('chat/preferences')).offered;
+  $('settings').hidden = !firstSetting();  // a window with nothing to set has no Settings button
   const last = recall('model'), own = /^@([^/]+)\//.exec(last), known = !last || $('apis-open').hidden || state.apis.some(api => api.label === (own ? own[1] : 'openrouter'));
   pickModel(known && last ? last : state.setup.model, false);
   fresh();
@@ -956,6 +967,14 @@ $('github-close').addEventListener('click', () => { $('github-token').value = ''
 $('github-form').addEventListener('submit', connectGithub);
 $('files-open').addEventListener('click', guarded(() => $('files').hidden ? showFiles() : ($('files').hidden = true)));
 $('files-close').addEventListener('click', () => { $('files').hidden = true; });
+// Settings: one button, and behind it what used to be a column of them. It closes on a choice, on Esc and on a click elsewhere.
+const settings = show => { $('settings-menu').hidden = !show; $('settings').setAttribute('aria-expanded', String(show)); };
+const firstSetting = () => $('settings-menu').querySelector('.item:not([hidden])');
+$('settings').addEventListener('click', event => { event.stopPropagation(); settings($('settings-menu').hidden && Boolean(firstSetting())); if (!$('settings-menu').hidden) firstSetting().focus(); });
+$('settings-menu').addEventListener('click', () => { settings(false); document.body.classList.remove('open'); });
+document.addEventListener('click', event => { if (!$('settings-menu').hidden && !$('foot').contains(event.target)) settings(false); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('settings-menu').hidden) { settings(false); $('settings').focus(); } });
+$('models-apis').addEventListener('click', guarded(async () => { $('models').close(); await openApis(); }));
 $('menu').addEventListener('click', () => document.body.classList.toggle('open'));
 $('shade').addEventListener('click', () => document.body.classList.remove('open'));
 $('gate-form').addEventListener('submit', guarded(async () => { state.token = $('gate-code').value.trim(); remember('code', state.token); $('gate-code').value = ''; await begin(); }));

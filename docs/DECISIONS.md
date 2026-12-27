@@ -3157,3 +3157,46 @@ Same direction as the open seat. Three changes, each with the default path uncha
   6.7 GiB of memory, so they probably do not fit as it is set up; neither was tried and nothing was put on his
   laptop). A graphics card. A window size that grows with the computer. Reading pictures. The gap named above (the
   program has no password) is still open.
+
+## A quieter window (2026-12-27, Eastern)
+
+- **Ruling built on.** Grandpa, 4:22 PM Eastern, about the window beside Claude's own app: "a lot of information on
+  there ... when I open yours up ... it's clean. There's not a lot of buttons ... it's starting to get clogged ...
+  Very explanatory. Everything's like boom, right in your face kind of thing." And: "if you just want to rebuild it,
+  just rebuild it ... Whatever you think." Built by Opie on Fable 5.2.
+- **What changed, all of it in `chat_page.html`, `.css` and `.js`.** The six buttons at the foot of the side bar
+  are two: **Settings**, which opens a short menu (APIs, Preferences, Connectors, Skills, GitHub), and **Stop
+  everything**. The list of conversations shows titles only. The message box is **+**, **Talk**, the model's name
+  and **Send**. What the models can use here moved from the message box to one line in the empty window. Long
+  explanations on the APIs, Connectors, Skills, GitHub and Preferences screens are folded behind one line each. On
+  the APIs screen, adding another API is folded once one is connected. No route, record or rule changed.
+- **Choices of mine, for Grandpa to strike.** (1) A Settings menu, not one settings page with tabs: the screens
+  behind it stay as they are and as they are tested. (2) **Stop everything** stays in sight, grey until something
+  is running, then red: it is the stop cord and is not put behind a menu. (3) Explanations are folded, not removed:
+  what goes out is still one press away on the screen it belongs to. (4) A conversation's model is on its title's
+  tooltip; "working" and "needs your OK" still show under the title. (5) The runtime's own messages still say "the
+  APIs button": APIs is now under Settings, and the model list has **Add or change APIs**.
+- **Looked at.** In Chrome at 1366 by 768 in light and in dark, and at a phone's width, with a stand-in provider.
+- **Not done, and not checked.** One settings page. Icons. How it looks on his own laptop's screen.
+
+## Pictures that just happen (2026-12-27, Eastern)
+
+- **Ruling built on.** Grandpa, 4:22 PM Eastern: "I just say make a picture ... And they automatically do ... it's
+  not like I have to choose something different unless I wanted to". Before today `picture_maker.py` gave no picture
+  tool until he picked a picture model, and called the pick his yes to the cost. His word of today is the yes.
+- **Built.** With OpenRouter connected and nothing picked, the window picks the picture model for him
+  (`PictureMaker.settle`): the first of the ones seen most used on OpenRouter's own collection page on 2026-12-25
+  that OpenRouter lists now, else the first it lists. Any model in the seat then has `picture.make`. The APIs screen
+  shows which model it is under **Pictures are made by**, where he can pick another or **Off**.
+- **Choices of mine, for Grandpa to strike.** (1) **Off** is a state of its own and stays off: no model is picked
+  for him again until he picks one. (2) The tool follows the key: with no OpenRouter key there is no picture tool,
+  where before a picked model left a tool that could only fail. (3) It settles when an API is added or removed, when
+  the APIs screen reads the picture list, and once when the window starts with nothing saved. That is one request
+  for a list, which makes nothing and costs nothing, and it is not sent while the stop cord is on. (4) The limits
+  did not move: ten pictures for each message of his, each one's real cost in the chat's total, nothing sent twice.
+- **Not built.** Pictures through an OpenAI key alone. OpenAI's Responses API has an image tool of its own (read on
+  developers.openai.com on 2026-12-27), and it would let GPT draw with no second model. The runtime's reader of a
+  reply takes text and tool calls only, and this could not be tried without a real call to OpenAI; the first call to
+  each provider is his. Today pictures go through OpenRouter only, with any model in the seat asking for them.
+- **Not checked.** No Opie made a real picture or called a real provider. Which picture model OpenRouter lists
+  first today is not known to me: the order is from 2026-12-25.
