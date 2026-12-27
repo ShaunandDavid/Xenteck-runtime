@@ -3406,7 +3406,7 @@ passed on 2026-12-27 UTC, run 52034612888 at 173b973.
 
 | What | Label and evidence |
 | --- | --- |
-| From nothing to an open window with one file: a Linux of its own, Docker, Chrome, the real search service, the app, the rehearsal (29 checks), the icon; the icon opens the window, which answers on that computer and refuses without its code | Integration-tested, hosted, 4 minutes |
+| From nothing to an open window with one file: a Linux of its own, Docker, Chrome, the real search service, the app, the rehearsal (28 checks), the icon; the icon opens the window, which answers on that computer and refuses without its code | Integration-tested, hosted, 4 minutes |
 | The same file leaves an open window alone, and updates once it is closed | Integration-tested, hosted |
 | A computer without the Linux side: it is added, the restart is asked for, and the line Windows runs after the next sign-in finishes the job | Integration-tested, hosted, with the restart played and not real |
 | Windows 11 or 10 at someone's home; the permission box; the warning about an unsigned file; a real restart; virtualization switched off; Windows in another language | Not run |
