@@ -26,13 +26,14 @@ from .governance import GovernanceHeld
 from .hearing import MAX_SOUND
 from .ledger import MAX_TURNS, TERMINAL, Conflict
 from .local_models import PIECE
+from .picture_maker import MAX_VIDEO
 from .pictures import MAX_PICTURE, kind_of
 
 PAGE = Path(__file__).parent
 ASSETS = {"": ("chat_page.html", "text/html; charset=utf-8"), "chat.js": ("chat_page.js", "text/javascript; charset=utf-8"),
           "chat.css": ("chat_page.css", "text/css; charset=utf-8")}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob: data:; "
-       "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+       "media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 MAX_REQUEST = 160_000
 MAX_WORKING = 4          # conversations working at the same time
 MAX_CHATS = 200
@@ -54,6 +55,7 @@ _SHOWN = {".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8
           ".wasm": "application/wasm", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf",
           ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm"}
 _IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+_VIDEOS = {".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime"}
 
 
 class _Model(BaseModel):
@@ -556,7 +558,7 @@ class Chats:
         found.sort(reverse=True)
         return [{"path": path, "size": size, "changed": at} for at, size, path in found[:MAX_FILES]]
 
-    def file(self, path):
+    def file(self, path, most=MAX_SHOWN_FILE):
         """One workspace file's bytes, opened without following any link."""
         try:
             with self.workspace.entry(path) as (folder, name):
@@ -565,9 +567,9 @@ class Chats:
                     meta = os.fstat(file.fileno())
                     if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
                         raise ValueError("not a plain file")
-                    if meta.st_size > MAX_SHOWN_FILE:
+                    if meta.st_size > most:
                         raise HTTPException(413, "that file is too big to open here; it is in the workspace folder")
-                    return name, file.read(MAX_SHOWN_FILE + 1)
+                    return name, file.read(most + 1)
         except (OSError, ValueError):
             raise HTTPException(404, "that file is not in the workspace") from None
 
@@ -737,6 +739,19 @@ def attach(app, chats, facts):
     async def pick_picture_model(request: Request):
         said = await _body(request, PickPictureModel)
         return await of_pictures(maker().pick(said.model))
+
+    @app.get("/chat/video-model")
+    def video_model():
+        return maker().video_view() if chats.engine.picture_maker is not None else {"offered": False, "ready": False, "model": None}
+
+    @app.get("/chat/video-models")
+    async def video_models():
+        return await of_pictures(maker().video_models())
+
+    @app.post("/chat/video-model")
+    async def pick_video_model(request: Request):
+        said = await _body(request, PickPictureModel)
+        return await of_pictures(maker().video_pick(said.model))
 
     @app.post("/chat/apis/{label}/remove")
     async def remove_api(label: str):
@@ -1095,8 +1110,9 @@ def attach(app, chats, facts):
 
     @app.get("/chat/file")
     def file(path: str):
-        name, data = chats.file(path)
-        kind = _IMAGES.get(Path(name).suffix.lower(), "application/octet-stream")
+        suffix = Path(path).suffix.lower()  # a clip a model made (picture_maker.py) is bigger than other files shown here
+        name, data = chats.file(path, MAX_VIDEO if suffix in _VIDEOS else MAX_SHOWN_FILE)
+        kind = _IMAGES.get(suffix) or _VIDEOS.get(suffix, "application/octet-stream")
         return Response(data, media_type=kind, headers={"content-disposition": "attachment"})
 
 

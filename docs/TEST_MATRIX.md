@@ -3456,3 +3456,15 @@ Decisions: docs/DECISIONS.md, same date, two entries.
 | `tests/test_picture_maker.py` (5), against a stand-in OpenRouter: no picture tool with no OpenRouter key; connecting it picked the picture model with one request for a list and nothing made; the tool's words and fields; a picture saved, shown and counted in the cost; a model he picks is his pick; Off took the tool away and stayed off through the list and a restart; a window that starts with nothing saved settles it by itself; the tool goes when the key goes | Integration-tested (local and hosted) |
 | A real picture; a real provider; pictures through an OpenAI key alone | Not run, and the last one not built |
 
+## Level 7: a button, and video (2026-12-27)
+
+Decisions, and exactly what goes out: docs/DECISIONS.md, same date.
+
+| What | Label and evidence |
+| --- | --- |
+| `tests/test_picture_maker.py` (now 6), against a stand-in OpenRouter: no video tool until a video model is picked; the list with each model's lowest price for a second; the tool's words and fields; a clip from words asked for once with the shortest length at 720p, looked at through one failed look until made, fetched again when not there yet, saved as `.mp4` and served as video; its cost in the chat's total; the key on every request and in no answer; a clip from a picture carrying that one picture; never saved over a file; a wrong length, shape, path or missing picture refused before anything is asked for; a refusal, no credit, an address on another host, an address that climbs out of the video addresses, a failed job and a clip that is no video each said in the runtime's own words with nothing saved and nothing asked twice; three clips for one message; a model that takes no picture offered none; Off, and the key taken away | Integration-tested (local and hosted) |
+| The sixth browser test: the **Level 7** button, its brief under **This chat**, a way in filling the message box, the clip played in the chat from the workspace file with its cost in the total, both picks on the APIs screen, the clip played in Files | Integration-tested (Chromium, local and hosted) |
+| The Level 7 screen, a clip in the chat and the APIs screen, by eye, at 1366 by 768 | Looked at once (local) |
+| A real clip; a real provider; a clip that takes longer than 14 minutes; a clip over 25 MB | Not run |
+| Enoch Lite's flow; a longer or changed clip; sound, a logo, cancelling | Not built |
+

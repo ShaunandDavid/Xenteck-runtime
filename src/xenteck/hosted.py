@@ -475,7 +475,7 @@ class HostedProvider(OllamaProvider):
         plain = [value if type(value) in {int, float} and math.isfinite(value) else None for value in (limit, left)]
         return {"limit": plain[0], "left": plain[1]}
 
-    async def _send(self, body, path=None, most=None):
+    async def _send(self, body, path=None, most=None, ok=(200,)):
         # Same shape as the loopback adapter: one connect awaited here, the blocking exchange in a
         # thread, and a duplicate descriptor that shuts the socket if the call is cancelled (a hold,
         # a cancel or a timeout), so the provider sees the connection close.
@@ -493,7 +493,7 @@ class HostedProvider(OllamaProvider):
                                        code="unreachable") from None
                 connected.settimeout(self.timeout)
                 with connected.dup() as interrupter:
-                    reader = asyncio.create_task(asyncio.to_thread(self._exchange, encoded, connected, path, most))
+                    reader = asyncio.create_task(asyncio.to_thread(self._exchange, encoded, connected, path, most, ok))
                     try:
                         return await asyncio.shield(reader)
                     finally:
@@ -510,7 +510,7 @@ class HostedProvider(OllamaProvider):
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         return context  # verifies the certificate chain and the host name
 
-    def _exchange(self, encoded, connected, path=None, most=None):
+    def _exchange(self, encoded, connected, path=None, most=None, ok=(200,)):
         host = self.profile.host
         try:
             tls = self._context().wrap_socket(connected, server_hostname=host)
@@ -540,7 +540,7 @@ class HostedProvider(OllamaProvider):
                     if response.status in {401, 403}:
                         raise HostedFailed(f"the provider at {host} refused the key (HTTP {response.status})",
                                            http=response.status, code=_code(_peek(response), self._secret))
-                    if response.status != 200:
+                    if response.status not in ok:  # a job taken on to be finished later answers 202 (picture_maker.py, video)
                         raise self._failure(response)
                     show = LIVE.get() if encoded is not None else None
                     if show is not None and response.headers.get_content_type() == "text/event-stream":

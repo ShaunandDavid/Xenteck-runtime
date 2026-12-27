@@ -8,6 +8,10 @@ and serves until its standard input closes. No real provider is called.
 With the one argument `here` it starts the window the way tests/test_local_models.py does instead: no API
 connected, and a model on this computer on offer, with a made-up program, release file and library behind it.
 Nothing is downloaded from the internet and no real model runs.
+
+With `media` it starts the window the way tests/test_picture_maker.py does: a made-up OpenRouter connected, a
+picture model picked for the operator, a video model he picked, and a stand-in that "makes" one clip when asked.
+No real picture or video is made and no money is spent.
 """
 import json
 from pathlib import Path
@@ -19,7 +23,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
 
-from test_chat_window import USAGE, Pieces, Window, called, said  # noqa: E402
+from test_chat_window import HOST, USAGE, Pieces, Window, called, said  # noqa: E402
 from test_hosted_stream import END, chunk, counted  # noqa: E402
 from test_seat_mcp import PEER, SCHEMA, input_contract  # noqa: E402
 from xenteck.hosted import plain_name  # noqa: E402
@@ -97,9 +101,51 @@ def here():
             window.close()
 
 
+def media():
+    from test_connections import KEYS
+    from test_picture_maker import FILMERS, JOB, MP4, PAINTERS, PaintWindow
+    from xenteck import picture_maker
+    picture_maker.LOOK_EVERY = 0.05  # the stand-in's clip is "made" at once; a real one is looked for every ten seconds
+
+    def film(body):
+        """The stand-in's answers: a chat model that asks for one clip, and OpenRouter taking the job on."""
+        if "messages" not in body:
+            return 202, {}, {"id": "job-1", "polling_url": f"https://{HOST}{JOB}", "status": "pending"}
+        last = body["messages"][-1]
+        if last["role"] == "tool":
+            return said("Your clip is in media/clip.mp4.")
+        if last["content"].startswith("Make a short clip of "):
+            return called((plain_name("video.make"), {"prompt": last["content"].removeprefix("Make a short clip of "), "path": "media/clip.mp4"}))
+        return said("You said: " + last["content"])
+
+    class Films(list):
+        def __bool__(self):
+            return True
+
+        def pop(self, index=-1):
+            return film
+
+    with TemporaryDirectory(prefix="xt-window-") as folder:
+        root = Path(folder).resolve()
+        window = PaintWindow(root)
+        try:
+            window.provider.painters, window.provider.filmers = PAINTERS, FILMERS
+            window.provider.pages = {JOB: [{"status": "in_progress"}, {"status": "completed", "usage": {"cost": 0.8, "is_byok": False}}],
+                                     JOB + "/content?index=0": [MP4]}
+            window.post("/chat/apis", api="openrouter", key=KEYS["openrouter"])
+            window.post("/chat/video-model", model="google/veo-3.1")
+            window.provider.replies = Films()
+            print(json.dumps({"url": window.url, "code": window.token, "peer_log": str(root / "none")}), flush=True)
+            sys.stdin.read()
+        finally:
+            window.close()
+
+
 def main():
     if sys.argv[1:] == ["here"]:
         return here()
+    if sys.argv[1:] == ["media"]:
+        return media()
     with TemporaryDirectory(prefix="xt-window-") as folder:
         root = Path(folder).resolve()
         path, log = peer(root / "operator")

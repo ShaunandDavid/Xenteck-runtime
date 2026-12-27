@@ -97,7 +97,14 @@ class Provider(StandIn):
             if self.keys is not None and sent not in self.keys:
                 status, answer = 401, {"error": {"message": f"Incorrect API key provided: {sent}"}}
             elif head[0].startswith("GET "):
-                answer = self.painters if "/images/models" in head[0] else self.catalog if "/models" in head[0] else {"data": {"limit": 10, "limit_remaining": 9.5, "usage": 0.5}}
+                scripted = self.pages.get(head[0].split()[1])
+                if scripted:  # a page with answers of its own, in turn; the last one stays
+                    answer = scripted.pop(0) if len(scripted) > 1 else scripted[0]
+                    if type(answer) is tuple:
+                        status, extra, answer = answer
+                else:
+                    answer = (self.painters if "/images/models" in head[0] else self.filmers if "/videos/models" in head[0]
+                              else self.catalog if "/models" in head[0] else {"data": {"limit": 10, "limit_remaining": 9.5, "usage": 0.5}})
             else:
                 answer = self.replies.pop(0) if self.replies else said("Nothing more to say.")
                 if callable(answer):
@@ -106,8 +113,8 @@ class Provider(StandIn):
                     return await self.write_pieces(answer, reader, writer)
                 if type(answer) is tuple:
                     status, extra, answer = answer
-            data = json.dumps(answer).encode()
-            lines = [f"HTTP/1.1 {status} X", "Content-Type: application/json", f"Content-Length: {len(data)}",
+            data = answer if type(answer) is bytes else json.dumps(answer).encode()
+            lines = [f"HTTP/1.1 {status} X", "Content-Type: " + ("video/mp4" if type(answer) is bytes else "application/json"), f"Content-Length: {len(data)}",
                      "Connection: close", *(f"{k}: {v}" for k, v in extra.items())]
             writer.write("\r\n".join(lines).encode() + b"\r\n\r\n" + data)
             await writer.drain()
@@ -118,6 +125,8 @@ class Provider(StandIn):
 
     keys = None  # the keys it takes; None: any
     painters = {"data": []}
+    filmers = {"data": []}
+    pages = {}  # a GET address -> its answers in turn (the stand-in for a job that is looked at until it is done)
     catalog = {"data": [
         {"id": "maker/one", "name": "Maker: One", "context_length": 200000, "supported_parameters": ["tools"],
          "pricing": {"prompt": "0.000004", "completion": "0.00002"}},
@@ -611,7 +620,8 @@ class FreeInside(unittest.TestCase):
         broker = Broker(specs, free=tryout.FREE)
         shelf = broker.catalog(scopes)
         self.assertEqual([tool["name"] for tool in shelf], [*FIRST, "notes.search"])  # a connected tool is always shown
-        self.assertEqual((len(shelf), len(SPARE)), (24, 16))
+        # 25 with video.make, which is only there once the operator picked a video model (picture_maker.py).
+        self.assertEqual((len(shelf), len(SPARE)), (25, 16))
         self.assertEqual(set(shelf.also), set(SPARE))
         self.assertEqual([tool["name"] for tool in broker.catalog(scopes, {"file.grep"})], [*FIRST, "file.grep", "notes.search"])
         call = hosted.HostedOpenAIProvider.names_of(mock.Mock(wire_name=hosted.plain_name), shelf)

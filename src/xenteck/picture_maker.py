@@ -15,12 +15,23 @@ A picture costs money each time. What each one cost, as OpenRouter reports it, i
 conversation's total. A model gets MAX_AT_ONCE pictures for each message of his, so one lost in a loop cannot
 run up a bill. A request whose answer never came may have been charged: that is said, and it is never sent
 again by itself.
+
+Video, for Level 7 Media (his words, 2026-12-27: "image to picture, image to video, text"; told the video maker
+is one more company his words go to: "I mean, what is to come back? Because we are level 7 media. LOL.").
+video.make sends words, and a picture to start from if the model gives one, to the video model he picked, through
+the same OpenRouter connection and key. A clip is asked for, waited for (it takes minutes) and then fetched from
+OpenRouter itself; the key goes to no other host and no address a reply names is followed anywhere else. It is
+saved in the workspace as an .mp4 under a free name. A clip can cost dollars, not cents, so there is no video tool
+until he picks a video model: that pick is his yes, and the list shows each one's price as OpenRouter gives it.
+MAX_CLIPS for each message of his. OpenRouter's own pages for this were read on 2026-12-27 (docs/DECISIONS.md).
 """
+import asyncio
 import base64
 import json
 import os
 from pathlib import Path
 import re
+from time import monotonic
 
 from . import conversation, hosted, model_usage
 from .pictures import MAX_PICTURE, kind_of
@@ -30,6 +41,13 @@ NAME = "picture.make"
 SCOPE = "picture:make"
 MAKE, LIST = "/api/v1/images", "/api/v1/images/models"
 MAX_AT_ONCE = 10
+VIDEO = "video.make"
+FILM, FILMS = "/api/v1/videos", "/api/v1/videos/models"
+MAX_CLIPS = 3                       # for each message of the operator's
+MAX_VIDEO = 200 * 1024 * 1024
+LOOK_EVERY = 10                     # seconds between looks at a clip being made; OpenRouter asks for 10 to 30
+PATIENCE = 840                      # seconds to wait for one clip, inside the tool's own 900
+_JOB = re.compile(r"/api/v1/videos/[A-Za-z0-9._-]{1,200}")
 MAX_REPLY = 64 * 1024 * 1024
 MAX_PROMPT = 4_000
 SUFFIX = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif"}
@@ -74,9 +92,53 @@ def listed(raw):
     return sorted(found, key=lambda row: (order.get(row["id"], len(order)), row["name"].lower()))
 
 
+def _price(skus):
+    """A video model's lowest price for one second, in words, from OpenRouter's own price list for it; "" when
+    it gives none this runtime can read. Its amounts are dollars unless the name says cents."""
+    amounts = []
+    for name, value in (skus.items() if type(skus) is dict else ()):
+        if type(name) is str and "second" in name.lower():
+            try:
+                amount = float(value) / (100 if "cent" in name.lower() else 1)
+            except (TypeError, ValueError):
+                continue
+            if 0 < amount < 1_000:
+                amounts.append(amount)
+    if not amounts:
+        return ""
+    return f"from ${min(amounts):.2f} a second" if min(amounts) >= 0.01 else f"from ${min(amounts):.4f} a second"
+
+
+def filmed(raw):
+    """OpenRouter's video models, checked field by field; what is odd is left out."""
+    try:
+        rows = json.loads(raw)["data"]
+    except (ValueError, RecursionError, KeyError, TypeError):
+        raise ValueError("OpenRouter's list of video models could not be read") from None
+    found = []
+    for row in rows if type(rows) is list else []:
+        if type(row) is not dict or type(row.get("id")) is not str or not hosted._MODEL.fullmatch(row["id"]):
+            continue
+
+        def words(name):
+            one = row.get(name)
+            return [value for value in one if type(value) is str and len(value) <= 12][:40] if type(one) is list else []
+        seconds = row.get("supported_durations")
+        name = row.get("name")
+        found.append({"id": row["id"], "name": name[:80] if type(name) is str and name.strip() and name.isprintable() else row["id"],
+                      "seconds": sorted({one for one in seconds if type(one) is int and 0 < one <= 120})[:20] if type(seconds) is list else [],
+                      "shapes": [shape for shape in words("supported_aspect_ratios") if _SHAPE.fullmatch(shape)],
+                      "sizes": words("supported_resolutions"), "starts": "first_frame" in words("supported_frame_images"),
+                      "price": _price(row.get("pricing_skus"))})
+        if len(found) == 500:
+            break
+    return sorted(found, key=lambda row: row["name"].lower())
+
+
 class PictureMaker:
     def __init__(self, path, connections, write):
         self.path, self.connections, self.write, self.engine = Path(path), connections, write, None
+        self.video_path = self.path.with_name("video-model.json")
 
     def join(self, engine):
         self.engine, engine.picture_maker = engine, self
@@ -151,10 +213,49 @@ class PictureMaker:
         OpenRouter, which makes the pictures, is connected."""
         if self.engine is None:
             return
-        kept, specs = self.kept(), self.engine.broker.specs
+        kept, film, specs = self.kept(), self.video_kept(), self.engine.broker.specs
         specs.pop(NAME, None)
-        if kept is not None and self.connections.connected(self.connections.FIRST) is not None:
-            specs[NAME] = self.spec(kept)
+        specs.pop(VIDEO, None)
+        if self.connections.connected(self.connections.FIRST) is not None:
+            if kept is not None:
+                specs[NAME] = self.spec(kept)
+            if film is not None:
+                specs[VIDEO] = self.video_spec(film)
+
+    # Video: the operator's side
+
+    def video_kept(self):
+        """The video model he picked, as it was listed when he picked it, or None."""
+        try:
+            saved = json.loads(self.video_path.read_text(encoding="utf-8"))
+            if hosted._MODEL.fullmatch(saved["id"]) and type(saved["name"]) is str:
+                return {"id": saved["id"], "name": saved["name"][:80], "seconds": [int(one) for one in saved["seconds"]],
+                        "shapes": [str(one) for one in saved["shapes"]], "sizes": [str(one) for one in saved["sizes"]],
+                        "starts": saved["starts"] is True, "price": str(saved.get("price", "")), "last": saved.get("last")}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return None
+
+    def video_view(self):
+        kept = self.video_kept()
+        return {"offered": True, "ready": self.connections.connected(self.connections.FIRST) is not None,
+                "model": kept and {key: kept[key] for key in ("id", "name", "price", "last")}}
+
+    async def video_models(self):
+        """What can be picked. Asks OpenRouter for its list, which makes nothing and costs nothing."""
+        return filmed(await self._seat()._send(None, path=FILMS))
+
+    async def video_pick(self, model):
+        """Make video with this model from now on, or, with no model named, with none."""
+        if not model:
+            self.video_path.unlink(missing_ok=True)
+        else:
+            row = next((row for row in await self.video_models() if row["id"] == model), None)
+            if row is None:
+                raise ValueError("OpenRouter does not list that video model")
+            self.write(self.video_path, json.dumps(row))
+        self.serve()
+        return self.video_view()
 
     # The model's side
 
@@ -173,13 +274,13 @@ class PictureMaker:
                               "when it is needed.",
                         fields, SCOPE, "allow", self.make, timeout=320, optional=frozenset(fields) - {"prompt", "path"})
 
-    def _made(self, task_id):
+    def _made(self, task_id, name=NAME):
         """How many were started since the operator's last message, this one included."""
         count = 0
         for event in self.engine.ledger.events(task_id):
             if event["kind"] == conversation.MESSAGE:
                 count = 0
-            elif event["kind"] == "tool_started" and event["payload"].get("name") == NAME:
+            elif event["kind"] == "tool_started" and event["payload"].get("name") == name:
                 count += 1
         return count
 
@@ -218,6 +319,147 @@ class PictureMaker:
             self.write(self.path, json.dumps((self.kept() or kept) | {"last": cost}))
         return {"path": saved, "made with": kept["name"], "bytes": len(data)} | ({"cost": cost} if cost is not None else {}) | (
             {"picture": pictures.keep(data)} if len(data) <= MAX_PICTURE else {"note": "too big to show here; it is in the file"})
+
+    # Video: the model's side
+
+    def video_spec(self, kept):
+        fields, types = {"prompt": MAX_PROMPT, "path": 300}, {}
+        how = "path is where it is saved, such as media/clip.mp4."
+        if kept["seconds"]:
+            fields["seconds"], types["seconds"] = max(kept["seconds"]), "integer"
+            how += " seconds is how long, one of " + ", ".join(map(str, kept["seconds"])) + "; left out, it is the shortest."
+        if kept["shapes"]:
+            fields["shape"] = 9
+            how += " shape is width:height, one of " + ", ".join(kept["shapes"][:14]) + "."
+        if kept["starts"]:
+            fields["start"] = 300
+            how += " To start the clip from a picture you have, put the picture's path in start."
+        price = f" ({kept['price']})" if kept["price"] else ""
+        return ToolSpec(VIDEO, f"Make a short video clip with {kept['name']}, the video model the operator picked. Describe what "
+                               f"happens in it, the look and how the camera moves. {how} It takes a few minutes; the result says "
+                               f"where the clip is. Each clip costs the operator real money{price}: make one, tell him it is "
+                               "there, and make another only when he asks.",
+                        fields, SCOPE, "allow", self.make_video, timeout=900, types=types, optional=frozenset(fields) - {"prompt", "path"})
+
+    async def make_video(self, prompt, path, seconds=None, shape=None, start=None):
+        from .seat_agents import CALLER, admit_caller
+        kept, seat = self.video_kept(), self._seat()
+        if kept is None:
+            raise ValueError("the operator switched making video off")
+        if not prompt.strip():
+            raise ValueError("say in prompt what the clip should show")
+        caller = CALLER.get()
+        if caller is not None and self._made(caller[0], VIDEO) > MAX_CLIPS:
+            raise ValueError(f"{MAX_CLIPS} clips is the most for one message of the operator's; tell him what you have and ask")
+        pictures = self.engine.pictures
+        stem = re.sub(r"\.(mp4|mov|webm)$", "", path, flags=re.I)
+        with pictures.workspace.entry(stem + ".mp4", create=True):
+            pictures.workspace.writable(stem)  # a place it cannot be saved in is refused before anything is paid for
+        body = {"model": kept["id"], "prompt": prompt}
+        if kept["seconds"]:
+            if seconds is not None and seconds not in kept["seconds"]:
+                raise ValueError(f"{kept['name']} makes clips of these lengths in seconds: " + ", ".join(map(str, kept["seconds"])))
+            body["duration"] = seconds if seconds is not None else min(kept["seconds"])
+        if shape:
+            if shape not in kept["shapes"]:
+                raise ValueError(f"{kept['name']} makes these shapes: " + ", ".join(kept["shapes"]))
+            body["aspect_ratio"] = shape
+        if kept["sizes"]:
+            # Named, because a size left out is the maker's own choice, which can be a dearer one.
+            body["resolution"] = next((size for size in ("720p", "480p") if size in kept["sizes"]), kept["sizes"][0])
+        if start:
+            if not kept["starts"]:
+                raise ValueError(f"{kept['name']} cannot start a clip from a picture")
+            data = pictures.read(start, MAX_PICTURE)
+            if kind_of(data) is None:
+                raise ValueError("the file in start is not a picture")
+            body["frame_images"] = [{"type": "image_url", "frame_type": "first_frame", "image_url": {
+                "url": f"data:{kind_of(data)};base64," + base64.b64encode(data).decode("ascii")}}]
+        admit_caller(getattr(self.engine, "governance", None))
+        job = self._job(await self._asked(seat, body), seat)
+        cost = await self._waited(seat, job)
+        data = await self._fetched(seat, job)
+        saved = self._save(stem, "mp4", data)
+        if cost is not None:
+            self.write(self.video_path, json.dumps((self.video_kept() or kept) | {"last": cost}))
+        return {"path": saved, "made with": kept["name"], "bytes": len(data)} | ({"seconds": body["duration"]} if "duration" in body else {}) | (
+            {"cost": cost} if cost is not None else {})
+
+    @staticmethod
+    async def _asked(seat, body):
+        try:
+            return await seat._send(body, path=FILM, ok=(200, 202))
+        except hosted.HostedFailed as exc:
+            if exc.http is None and getattr(exc, "sent", True):
+                raise PictureUnconfirmed("no answer came back, so the clip may or may not be on its way and charged; "
+                                         "nothing was sent again") from None
+            if exc.http in {400, 403, 422}:
+                raise ValueError(f"OpenRouter would not make that clip (HTTP {exc.http}): often the words, sometimes the length or "
+                                 "the shape. Nothing was made; say it another way once, or tell the operator") from None
+            raise ValueError(f"{exc}. No clip was made") from None
+        except TimeoutError:
+            raise PictureUnconfirmed("no answer came in time, so the clip may or may not be on its way and charged; "
+                                     "nothing was sent again") from None
+
+    @staticmethod
+    def _job(raw, seat):
+        """Where OpenRouter says to look for the clip: an address on OpenRouter's own host and under its video
+        addresses, or nothing. The key is never sent to anywhere else a reply names."""
+        host = path = ""
+        try:
+            said = json.loads(raw)
+            where = said["polling_url"] if type(said.get("polling_url")) is str else "/api/v1/videos/" + said["id"]
+            if where.startswith("https://"):
+                host, _, rest = where[len("https://"):].partition("/")
+                path = "/" + rest
+            elif where.startswith("/"):
+                host, path = seat.profile.host, where
+        except (ValueError, RecursionError, KeyError, TypeError, AttributeError):
+            pass
+        if host != seat.profile.host or not _JOB.fullmatch(path):
+            raise PictureUnconfirmed("OpenRouter answered, but did not say where the clip will be; it may have been charged")
+        return path
+
+    @staticmethod
+    async def _waited(seat, job):
+        """Look until the clip is made. Returns what it cost, if OpenRouter says."""
+        end = monotonic() + PATIENCE
+        while True:
+            await asyncio.sleep(LOOK_EVERY)
+            try:
+                said = json.loads(await seat._send(None, path=job))
+                state = said.get("status")
+            except (hosted.HostedFailed, TimeoutError, ValueError, RecursionError, AttributeError):
+                state = None  # one look that failed is not the clip failing
+            if state == "completed":
+                usage = said.get("usage")
+                cost = usage.get("cost") if type(usage) is dict else None
+                return round(cost, 6) if type(cost) in {int, float} and 0 <= cost < 100_000 else None
+            if state in {"failed", "cancelled", "expired"}:
+                raise ValueError("the clip was not made: its maker refused it or failed, often over the words or the picture. "
+                                 "Nothing was saved. It may still have been charged; the operator can see that at OpenRouter")
+            if monotonic() > end:
+                raise PictureUnconfirmed(f"no finished clip after {PATIENCE // 60} minutes; it may still be made and charged, and "
+                                         "it was not asked for again")
+
+    @staticmethod
+    async def _fetched(seat, job):
+        """The finished clip's bytes, from OpenRouter itself."""
+        for attempt in range(6):
+            try:
+                data = await seat._send(None, path=job + "/content?index=0", most=MAX_VIDEO)
+            except hosted.HostedFailed as exc:
+                if exc.http == 409 and attempt < 5:
+                    await asyncio.sleep(LOOK_EVERY / 2)  # made, and not yet there to fetch
+                    continue
+                raise PictureUnconfirmed("the clip was made and charged, but it could not be fetched from OpenRouter; "
+                                         "the operator can find it at OpenRouter") from None
+            except TimeoutError:
+                raise PictureUnconfirmed("the clip was made and charged, but fetching it took too long; "
+                                         "the operator can find it at OpenRouter") from None
+            if data[4:8] != b"ftyp":
+                raise PictureUnconfirmed("what came back is not a video this runtime can save; it was charged as one")
+            return data
 
     @staticmethod
     async def _sent(seat, body):
@@ -265,8 +507,8 @@ class PictureMaker:
 
     @staticmethod
     def record(name, payload):
-        """What a finished picture cost, for the conversation's total (model_usage.py)."""
-        if name != NAME or payload.get("status") != "ok":
+        """What a finished picture or clip cost, for the conversation's total (model_usage.py)."""
+        if name not in {NAME, VIDEO} or payload.get("status") != "ok":
             return []
         try:
             cost = json.loads(payload["content"]).get("cost")

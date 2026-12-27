@@ -12,6 +12,7 @@
   <aside id="side" aria-label="Conversations">
     <div class="brand"><span class="mark" aria-hidden="true"></span><b>XenTeck</b></div>
     <button id="new" class="plain wide"><span class="plus" aria-hidden="true">+</span>New conversation</button>
+    <button id="level7" class="plain wide" title="Pictures and video, for Level 7 Media" hidden><span class="plus seven" aria-hidden="true">7</span>Level 7</button>
     <nav id="list"></nav>
     <div id="foot">
       <div id="settings-menu" class="menu" role="menu" aria-label="Settings" hidden>
@@ -70,9 +71,11 @@
     <div id="apis-list"></div>
     <section id="maker" hidden>
       <label>Pictures are made by <select id="maker-model"></select></label>
-      <details class="hint"><summary>What a picture costs and what goes out</summary>
+      <label>Video is made by <select id="film-model"></select></label>
+      <details class="hint"><summary>What pictures and video cost, and what goes out</summary>
         <p>Ask any model for a picture and it makes one with this picture model. The first one was picked for you: the most used on OpenRouter. Pick another here, or Off.</p>
         <p>Each picture costs money on your OpenRouter key; the price is as OpenRouter showed it on December 25, 2026, and each one's real cost is added to the chat's total. At most ten for each message you send. What goes out: the words, and a picture if you ask for it to be changed.</p>
+        <p>Video is off until you pick a video model, because one clip can cost dollars. The price beside a name is OpenRouter's own, for one second of video. Then ask any model for a clip: it takes a few minutes, three for each message at most, and its real cost is added to the chat's total. What goes out: the words, and the picture to start from if you give one. Stopping a conversation does not take back a clip already asked for.</p>
       </details>
       <p id="maker-said" class="note" role="status" hidden></p>
     </section>

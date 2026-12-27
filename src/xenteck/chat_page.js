@@ -163,6 +163,7 @@ function plain(tool, args) {
     case 'skill.list': return ['Looked at its skills', '', ''];
     case 'picture.look': return ['Looked at', a.path || '', ''];
     case 'picture.make': return [a.change ? 'Changed a picture' : 'Made a picture', a.path || '', a.prompt];
+    case 'video.make': return [a.start ? 'Made a clip from a picture' : 'Made a clip', a.path || '', a.prompt];
     case 'tools.more': return [a.need ? 'Asked for another tool to' : 'Looked at its other tools', a.need || '', ''];
     case 'plan.update': return ['Updated its plan', '', a.text];
     case 'memory.save': return ['Saved a note', '', a.text || a.content];
@@ -201,7 +202,7 @@ function step(item) {
   const inside = make('div');
   if (body) inside.append(make('pre', {textContent: body}));
   const node = make('details', {class: 'step'}, make('summary', {}, make('b', {textContent: verb}), make('span', {class: 'what mono', textContent: what || ''}), mark), inside);
-  state.steps.set(item.operation, {node, mark, inside});
+  state.steps.set(item.operation, {node, mark, inside, tool: item.tool});
   return node;
 }
 
@@ -277,6 +278,23 @@ function shot(item) {
   return box;
 }
 
+// A clip a model made (video.make): played here from the workspace file its result names. A big one waits for a press.
+function clip(text, under) {
+  let made;
+  try { made = JSON.parse(text); } catch { return; }
+  if (!made || typeof made.path !== 'string') return;
+  const box = make('div', {class: 'shot'}), line = make('small', {textContent: 'Made ' + made.path + ' '});
+  const show = () => call('chat/file?path=' + encodeURIComponent(made.path)).then(answer => answer.blob()).then(blob => {
+    const url = URL.createObjectURL(blob), stay = pin();
+    state.shots.push(url);
+    box.replaceChildren(make('video', {src: url, controls: true, preload: 'metadata', 'aria-label': 'The clip ' + made.path}), line);
+    line.append(make('a', {href: url, download: made.path.split('/').pop(), textContent: 'Save the clip'}));
+    if (stay) $('thread').scrollTop = $('thread').scrollHeight;
+  }).catch(() => { box.replaceChildren('(this clip could not be shown here; it is in Files)'); });
+  if ((made.bytes || 0) <= 60e6) show(); else box.append(make('button', {type: 'button', class: 'quiet', textContent: 'Show the clip', onclick: show}), line);
+  under.after(box);
+}
+
 function draw(item) {
   const c = column();
   switch (item.type) {
@@ -288,7 +306,10 @@ function draw(item) {
       const failed = item.status !== 'ok' || item.timed_out || (item.exit !== undefined && item.exit !== 0);
       const words = item.status === 'unknown' ? 'cut off' : item.status !== 'ok' ? 'did not work' : item.timed_out ? 'ran out of time'
         : item.exit ? 'exit ' + item.exit : 'done';
-      settle(item.operation, failed ? 'bad' : 'good', words, [item.reason, item.note && 'Put right: ' + item.note, item.text].filter(Boolean).join('\n')); break;
+      settle(item.operation, failed ? 'bad' : 'good', words, [item.reason, item.note && 'Put right: ' + item.note, item.text].filter(Boolean).join('\n'));
+      const made = state.steps.get(item.operation);
+      if (made && made.tool === 'video.make' && !failed) clip(item.text, made.node);
+      break;
     }
     case 'refused':
       if (item.operation) settle(item.operation, 'bad', 'not done', item.reason);
@@ -432,6 +453,27 @@ function fresh() {
   listChats().catch(error => toast(error.message)); $('text').focus();
 }
 
+// Level 7 (Grandpa, 2026-12-27: one base, "a Level 7 Media button"): a new conversation that starts with the brief
+// below as its "This chat" note, where he can read and change it, and four ways in. The tools are the same window's.
+const LEVEL7 = 'This is Level 7 Media work: pictures and video for the operator\'s media company. When he asks for a picture, make it with picture_make. '
+  + 'To change a picture he attached or one you made, give its path in change. When he asks for a clip, make it with video_make; to start the clip from a picture, give that picture\'s path in start. '
+  + 'Save what you make under media/. Make one, say in a line where it is, and make another only when he asks: each one costs him money. '
+  + 'If the tool for it is missing, say which one, and that pictures and video are switched on under Settings, APIs. Keep your answers short.';
+function level7() {
+  fresh(); state.note = LEVEL7; lightNote(); $('title').textContent = 'Level 7';
+  const way = (label, text) => make('button', {type: 'button', class: 'quiet', textContent: label, onclick: () => { $('text').value = text; grow(); $('text').focus(); $('text').setSelectionRange(text.length, text.length); }});
+  const status = make('p', {id: 'level7-status'});
+  $('thread').replaceChildren(make('div', {class: 'empty'}, make('h2', {textContent: 'Level 7 Media'}), make('p', {textContent: 'Make a picture, change one, or turn one into a clip.'}),
+    make('div', {class: 'starters'}, way('A picture', 'Make a picture of '), way('Change a picture', 'Change the picture I attached: '),
+      way('Picture to video', 'Turn the picture I attached into a short clip: '), way('Words to video', 'Make a short clip of ')), status));
+  guarded(async () => {
+    const [pictures, video] = await Promise.all([get('chat/picture-model'), get('chat/video-model')]);
+    status.append(pictures.ready ? 'Pictures: ' + (pictures.model ? pictures.model.name : 'off') + ' · Video: ' + (video.model ? video.model.name : 'off') + ' '
+      : 'Pictures and video are made through OpenRouter. Add its key first. ');
+    if (!$('apis-open').hidden) status.append(make('button', {type: 'button', class: 'ghost', textContent: pictures.ready ? 'Change' : 'APIs', onclick: guarded(openApis)}));
+  })();
+}
+
 // "@openai/gpt-x" is OpenAI's own gpt-x; a name without a label is OpenRouter's.
 const plainModel = id => { const own = /^@([^/]+)\/(.+)$/.exec(id || ''); if (!own) return id || 'Add an API'; const api = (state.apis || []).find(entry => entry.label === own[1]); return own[2] + ' · ' + (api ? api.name : own[1]); };
 function pickModel(id, chosen) { state.model = id || ''; if (chosen) state.picked = true; $('model').textContent = plainModel(id); $('model').title = 'Change the model'; if (chosen) remember('model', id); }
@@ -514,6 +556,24 @@ async function readMaker() {
   if (now.model && now.model.last != null) saidIn('maker-said', 'The last picture cost ' + money(now.model.last) + '.', true);
   // Reading the list also settles which model makes them when none was picked yet, so the pick is read again after it.
   try { const rows = await get('chat/picture-models'); now = await get('chat/picture-model'); fill(rows); } catch (error) { saidIn('maker-said', error.message, false); }
+  await readFilm();
+}
+// The model that makes video. Off until he picks one: a clip can cost dollars, and the list says each one's price.
+async function readFilm() {
+  const now = await get('chat/video-model'), pick = $('film-model'), fill = rows => {
+    pick.replaceChildren(make('option', {value: '', textContent: 'Off'}), ...rows.map(row => make('option', {value: row.id, textContent: row.name + (row.price ? ' · ' + row.price : '')})));
+    pick.value = now.model ? now.model.id : '';
+  };
+  fill(now.model ? [now.model] : []);
+  try { fill(await get('chat/video-models')); } catch (error) { saidIn('maker-said', error.message, false); }
+}
+async function pickFilm() {
+  const pick = $('film-model'); pick.disabled = true;
+  try {
+    const now = await post('chat/video-model', {model: pick.value});
+    saidIn('maker-said', now.model ? now.model.name + ' makes the video now' + (now.model.price ? ', ' + now.model.price : '') + '. Start a new conversation and ask for a clip.' : 'Video is off until you pick a model here.', true);
+  } catch (error) { saidIn('maker-said', error.message, false); }
+  finally { pick.disabled = false; }
 }
 async function pickMaker() {
   const pick = $('maker-model'); pick.disabled = true;
@@ -775,6 +835,7 @@ async function showFile(file) {
   const view = [make('div', {class: 'row'}, make('b', {class: 'mono', textContent: file.path}), make('span', {class: 'grow'}),
     ...(BUILT.test(file.path) ? [make('a', {href: showUrl(file.path), target: '_blank', rel: 'noopener noreferrer', textContent: 'Open'})] : []), save)];
   if (blob.type.startsWith('image/')) view.push(make('img', {src: shownUrl, alt: file.path}));
+  else if (blob.type.startsWith('video/')) view.push(make('video', {src: shownUrl, controls: true, preload: 'metadata', 'aria-label': file.path}));
   else {
     const text = blob.size <= 400000 ? await blob.text() : null;
     view.push(text === null || text.includes('\u0000') ? make('p', {class: 'note', textContent: 'This one does not show as text. Download it to open it.'}) : make('pre', {textContent: text}));
@@ -913,6 +974,7 @@ async function begin() {
   $('gate').hidden = true; $('app').hidden = false;
   await readApis(); await readGithub(); await readSkills(); await readConnectors(); await readVoice(); $('prefs-open').hidden = !(await get('chat/preferences')).offered;
   $('settings').hidden = !firstSetting();  // a window with nothing to set has no Settings button
+  $('level7').hidden = !(await get('chat/picture-model')).offered;
   const last = recall('model'), own = /^@([^/]+)\//.exec(last), known = !last || $('apis-open').hidden || state.apis.some(api => api.label === (own ? own[1] : 'openrouter'));
   pickModel(known && last ? last : state.setup.model, false);
   fresh();
@@ -943,6 +1005,8 @@ $('models-find').addEventListener('input', drawModels);
 $('models-close').addEventListener('click', () => $('models').close());
 $('apis-open').addEventListener('click', guarded(openApis));
 $('maker-model').addEventListener('change', guarded(pickMaker));
+$('film-model').addEventListener('change', guarded(pickFilm));
+$('level7').addEventListener('click', level7);
 $('edit-close').addEventListener('click', () => $('edit').close());
 $('edit-save').addEventListener('click', saveName);
 $('edit-delete').addEventListener('click', deleteChat);

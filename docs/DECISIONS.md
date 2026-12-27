@@ -3200,3 +3200,39 @@ Same direction as the open seat. Three changes, each with the default path uncha
   each provider is his. Today pictures go through OpenRouter only, with any model in the seat asking for them.
 - **Not checked.** No Opie made a real picture or called a real provider. Which picture model OpenRouter lists
   first today is not known to me: the order is from 2026-12-25.
+
+## Level 7: a button, and video (2026-12-27, Eastern)
+
+- **Ruling built on.** Grandpa, 4:12 PM Eastern, asked whether to fork the runtime for Level 7 Media ("image to
+  picture, image to video, text") or keep one with "a Level 7 Media button". Told one base and a button, 4:22 PM:
+  "Yeah, I agree with you ... we can do the button". Told at 4:41 PM that the video part reaches one more company
+  and that he would see what it sends first, 4:44 PM: "I mean, what is to come back? Because we are level 7 media.
+  LOL." So it was built without stopping to ask. Built by Opie on Fable 5.2.
+- **Built.** `video.make` in `picture_maker.py`, beside `picture.make`; **Video is made by** on the APIs screen; a
+  **Level 7** button in the side bar; a clip played in the chat and in Files.
+- **What goes out, and where.** To `openrouter.ai` and nowhere else, with his OpenRouter key: one request that
+  asks for the clip (the video model's name, his words, a length, a size, a shape, and the one picture to start
+  from if there is one, as data inside the request); a look at that job every ten seconds; one fetch of the
+  finished clip. The job's address comes back in OpenRouter's answer: it is used only if it is on OpenRouter's own
+  host and under its video addresses, and a signed link in an answer is never followed. OpenRouter passes the words
+  and the picture on to the video model's maker. Its own page says video is not eligible for zero data retention:
+  the maker keeps the media for a time so it can be fetched.
+- **Choices of mine, for Grandpa to strike.** (1) Through OpenRouter, on the key he has, not an account with a
+  video company: one key, one bill, and any video model it lists. (2) **Off until he picks a video model.** Pictures
+  are picked for him at a cent or a few each; OpenRouter's own guide gives Veo 3.1 as 0.50 for one second of video,
+  so eight seconds is four dollars. The list shows each model's lowest price for a second, read from OpenRouter's
+  own list. (3) The shortest length the model offers, and 720p, unless the model asking says otherwise. (4) Three
+  clips for each message of his. (5) The **Level 7** button is a new conversation that starts with a brief under
+  **This chat**, where he can read and change it, and four ways in. It is not a mode, nothing is hidden behind it,
+  and the tools are the same window's: one base. (6) The same permission as pictures, so a helper gets none of its
+  own. (7) The page may play a clip it fetched itself (`media-src blob:` in its content rule); a clip up to 200 MB
+  can be opened from Files, where other files stop at 25 MB. (8) `hosted.py`'s sender takes "accepted, to be
+  finished later" (HTTP 202) as an answer when a caller says so; only the video job asks for that.
+- **Read for this, 2026-12-27.** OpenRouter's reference page for its video addresses (openrouter.ai/docs,
+  api_reference/videos) and its guide to making video; the guide came to me as a copy stored on 2026-11-05.
+- **Not built.** Enoch Lite's flow: an idea, a plan of several clips, each made and tried again. Making a clip
+  longer or changing one, a last frame, a choice about sound, a logo, cancelling a job, and picking a clip up again
+  after the 14 minutes ran out.
+- **Not checked.** No real clip was made and no real provider was called: the first one is his. The real
+  service's answers were read from its pages, not seen; where they differ from the pages the tool says the clip is
+  unconfirmed and asks for nothing twice. A price name this runtime cannot read shows no price.

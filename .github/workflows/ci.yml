@@ -264,7 +264,8 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_picture_maker.py -v 2>&1 | tee "$scratch/picture-maker.log"
           grep -Fq "With OpenRouter connected a picture model was picked for him, and a model's picture was saved, shown and counted in the conversation's cost; Off took the tool away and stayed off; his key went only to the picture model's host" "$scratch/picture-maker.log"
-          grep -Eq '^Ran 5 tests' "$scratch/picture-maker.log"
+          grep -Fq "No video tool until he picked a video model; then a clip was asked for, waited for and fetched from OpenRouter alone, saved and counted in the conversation's cost; one from a picture sent that picture; three for one message at most" "$scratch/picture-maker.log"
+          grep -Eq '^Ran 6 tests' "$scratch/picture-maker.log"
           grep -Fqx 'OK' "$scratch/picture-maker.log"
           # The voice model itself (1.4 GB) is not fetched here: its own test is the one that is skipped.
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
@@ -1726,6 +1727,7 @@ jobs:
           grep -Fqx 'Chat window on a phone: the list, an ask and a file it made stayed in reach' "$scratch/window.log"
           grep -Fqx 'Chat window: a model on this computer was added with no key, its size was on the page before anything came down, and it did a tool job' "$scratch/window.log"
           grep -Fqx 'Chat window: a model file of his own was browsed for, said first, copied in and did a tool job; one that only talks said so, and Remove took it off' "$scratch/window.log"
+          grep -Fqx 'Chat window: Level 7 started a conversation with its own brief, and a clip a model made was fetched, played in the chat and counted in its cost' "$scratch/window.log"
       - working-directory: web
         run: node --test scripts/inspect-preview.test.mjs
       - name: Verify one trusted preview button with real Chromium

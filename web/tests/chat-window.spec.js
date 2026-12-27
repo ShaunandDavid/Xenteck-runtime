@@ -15,7 +15,8 @@ let fixture, window_;
 
 test.beforeEach(async({},info)=>{
   // The test of a model on this computer starts the window with none connected and a made-up program on offer.
-  const mode=info.title.includes('on this computer')?['here']:[];
+  // The Level 7 test starts it with a made-up OpenRouter connected and a video model picked.
+  const mode=info.title.includes('on this computer')?['here']:info.title.includes('Level 7')?['media']:[];
   fixture=spawn('uv',['run','--locked','--all-extras','python','scripts/chat_window_fixture.py',...mode],
                 {cwd:ROOT,stdio:['pipe','pipe','inherit']});
   const lines=createInterface({input:fixture.stdout});
@@ -353,4 +354,48 @@ test('chat window: a model file of his own on this computer is browsed for, copi
   await expect(page.locator('.model')).toContainText('I wrote hello.txt.');
   clean();
   console.log('Chat window: a model file of his own was browsed for, said first, copied in and did a tool job; one that only talks said so, and Remove took it off');
+});
+
+test('chat window: Level 7 starts a media conversation, and a clip a model made plays in it',async({page})=>{
+  test.setTimeout(90000);
+  const clean=watch(page);
+  await page.goto(window_.url+'/window/#'+window_.code);
+  await expect(page.getByRole('heading',{name:'Ready when you are.'})).toBeVisible();
+  // One button under New conversation. It opens a conversation that starts with the Level 7 brief, which he can read.
+  await page.getByRole('button',{name:'Level 7'}).click();
+  await expect(page.getByRole('heading',{name:'Level 7 Media'})).toBeVisible();
+  await expect(page.locator('#level7-status')).toContainText('Pictures: Muse Image 2 · Video: Veo 3.1');
+  await expect(page.locator('#note-open')).toHaveText('This chat ✓');
+  await page.locator('#note-open').click();
+  await expect(page.locator('#prefs-text')).toHaveValue(/^This is Level 7 Media work/);
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+
+  // A way in fills the message box, and he finishes the sentence.
+  await page.getByRole('button',{name:'Words to video'}).click();
+  await expect(page.getByLabel('Your message')).toHaveValue('Make a short clip of ');
+  await page.getByLabel('Your message').pressSequentially('a brass gear turning');
+  await page.getByRole('button',{name:'Send'}).click();
+
+  // The model asks for the clip. It is made, fetched, saved in the workspace and played here; its cost is in the total.
+  await expect(page.locator('details.step',{hasText:'Made a clip'})).toContainText('media/clip.mp4');
+  const clip=page.locator('.shot video');
+  await expect(clip).toBeVisible();
+  await expect(clip).toHaveAttribute('src',/^blob:/);
+  await expect(page.locator('.shot')).toContainText('Made media/clip.mp4');
+  await expect(page.getByRole('link',{name:'Save the clip'})).toBeVisible();
+  await expect(page.locator('.model')).toContainText('Your clip is in media/clip.mp4.');
+  await expect(page.locator('#cost')).toContainText('$0.8');
+
+  // The video model and its price are on the APIs screen, under the picture model that was picked for him.
+  await page.getByRole('button',{name:'Settings'}).click();
+  await page.getByRole('menuitem',{name:'APIs'}).click();
+  await expect(page.locator('#maker-model option:checked')).toHaveText('Muse Image 2 · $0.01 each');
+  await expect(page.locator('#film-model option:checked')).toHaveText('Veo 3.1 · from $0.20 a second');
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  // Files plays the clip too.
+  await page.getByRole('button',{name:'Files',exact:true}).click();
+  await page.locator('#files').getByRole('button',{name:/clip\.mp4/}).click();
+  await expect(page.locator('#file-view video')).toBeVisible();
+  clean();
+  console.log('Chat window: Level 7 started a conversation with its own brief, and a clip a model made was fetched, played in the chat and counted in its cost');
 });

@@ -23,7 +23,8 @@ to a pushed branch (`tests/test_tryout_rehearsed.py`). No Opie has called a real
 
 Made to stay out of the way (Grandpa, 2026-12-27: "it's starting to get clogged ... Very explanatory").
 
-- Left: your conversations, **New conversation**, and at the bottom **Settings** and **Stop everything**.
+- Left: your conversations, **New conversation**, **Level 7** for media work, and at the bottom **Settings** and
+  **Stop everything**.
 - **Settings** opens a short menu: **APIs**, **Preferences**, **Connectors**, **Skills**, **GitHub**. Each opens
   its own screen. Longer explanations on those screens are folded; press the line with the small arrow to read one.
 - The message box: **+** attaches files, **Talk** takes your voice, the model's name picks another model, **Send**.
@@ -143,6 +144,30 @@ automatically do"). Nothing to set up first, once OpenRouter is connected.
 - Ask for a picture to be changed and that one picture goes out with the words, if the model you picked can do that.
 - At most ten for each message you send. If no answer comes back, the chat says it may have been charged, and nothing
   is sent a second time by itself.
+
+## Level 7: pictures and video
+
+One base for both businesses, with a **Level 7** button for the media work (Grandpa, 2026-12-27).
+
+- **Level 7**, under **New conversation**, opens a conversation that starts with a short brief for media work. The
+  brief is under **This chat**, where you can read it and change it. Four buttons put a start in the message box: a
+  picture, change a picture, picture to video, words to video. Attach a picture with **+** when the work starts
+  from one.
+- Pictures work as in the section above.
+- **Video is off until you pick a video model**: **Settings**, **APIs**, **Video is made by**. One clip can cost
+  dollars, so the pick is your yes. The price beside each name is OpenRouter's own, for one second of video.
+- Then ask for a clip, in any conversation. It goes through your OpenRouter key, and your key goes to OpenRouter
+  only. OpenRouter passes the words, and the picture to start from if you gave one, to the maker of the video model
+  you picked, which keeps them for a time: OpenRouter says video cannot be had with nothing kept.
+- A clip takes a few minutes. It is asked for once, looked for every ten seconds for up to 14 minutes, then fetched
+  from OpenRouter and saved in the workspace as an `.mp4`, never over a file you have. It plays in the chat and in
+  **Files**, and its real cost is in the chat's total.
+- It is the shortest length the model offers unless you say another, and 720p when the model has it: a size left
+  out is the maker's own choice, which can be a dearer one.
+- At most three clips for each message you send. If no finished clip comes back, the chat says it may have been
+  charged, and nothing is asked for a second time. **Stop** does not take back a clip already asked for.
+- Not here yet: a plan of several clips made in one go (the way Enoch Lite worked), a clip made longer or changed,
+  a last frame, a logo laid over it, and a choice about sound.
 
 ## Connect an app
 
