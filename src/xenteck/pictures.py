@@ -81,9 +81,13 @@ class Pictures:
         if not place.exists():
             fresh = self.folder / f".{sha}.{os.getpid()}.{os.urandom(4).hex()}"
             fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-            with os.fdopen(fd, "wb") as file:
-                file.write(data)
-            fresh.replace(place)
+            try:
+                with os.fdopen(fd, "wb") as file:
+                    file.write(data)
+                fresh.replace(place)
+            except BaseException:
+                fresh.unlink(missing_ok=True)  # a disk that fills is not left with half a picture on it
+                raise
         return {"sha256": sha, "kind": kind, "bytes": len(data)}
 
     def drop(self, sha):

@@ -3256,6 +3256,17 @@ Same direction as the open seat. Three changes, each with the default path uncha
   picture or clip was being saved kept the half-written file; it is now taken away. Time: the request for a clip
   has 120 seconds of its own and each look 30, and the tool's limit is every step at its longest and a minute
   over (1,260 seconds), so a slow clip is always stopped by a step that says why.
+- **What the third look left over, taken by the hourly run at the attended chat's hand-over** (2026-12-28,
+  `opie_room_20261228_0324z_laptop_xenteck_updated_to_52c9c13_rehearsal_passed`). A picture that was made and
+  charged and then could not be saved gave the model an error with no reason, and its cost was missing from the
+  chat's total. It now says what a clip already said: made and charged, not saved, with the cost counted. It does
+  not say he can find it at OpenRouter, as a clip's words do, because a picture comes inside the answer and nothing
+  read for this says OpenRouter keeps one; it says to tell him before making it again. Every other step after the
+  answer was walked the same way. An answer that names its cost and holds no usable picture is counted at that
+  cost. A name with no free number left says made and charged (pictures and clips). A picture or clip that is
+  already saved stays a finished one when the copy the chat shows, or the note of what the last one cost, finds no
+  room: before, that was an error with no reason too, though the file was there. The half-written copy for the
+  chat is taken away. Tried on a really full disk, a small one made for it, with the old code and the new.
 - **One thing that second look named and that stays.** Before today, **Off** for pictures only deleted the saved
   pick, so nothing tells apart someone who pressed Off from someone who never picked. Both now get pictures picked
   for them. That is what his word asks for; **Off** pressed from today on stays off.

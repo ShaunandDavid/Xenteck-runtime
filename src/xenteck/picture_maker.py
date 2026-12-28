@@ -68,9 +68,13 @@ SEEN = {"meta/muse-image-2": "$0.01 each", "google/gemini-nano-banana-3": "price
 
 
 class PictureUnconfirmed(RuntimeError):
-    """The request went out and no usable answer came back: a picture may have been made and charged."""
+    """The request went out and nothing usable came of it: a picture or a clip may have been, or was, made and
+    charged. cost: what it is known to have cost, when its maker had said so before it went wrong."""
     outcome_unknown = True
-    cost = None  # what it is known to have cost, when its maker had said so before it went wrong (a clip made and then lost)
+
+    def __init__(self, words, cost=None):
+        super().__init__(words)
+        self.cost = cost
 
 
 def listed(raw):
@@ -328,11 +332,13 @@ class PictureMaker:
         admit_caller(getattr(self.engine, "governance", None))
         data, cost = self._answer(await self._sent(seat, body))
         kind = kind_of(data)
-        saved = self._save(stem, SUFFIX[kind], data)
-        if cost is not None:
-            self.write(self.path, json.dumps((self.kept() or kept) | {"last": cost}))
-        return {"path": saved, "made with": kept["name"], "bytes": len(data)} | ({"cost": cost} if cost is not None else {}) | (
-            {"picture": pictures.keep(data)} if len(data) <= MAX_PICTURE else {"note": "too big to show here; it is in the file"})
+        saved = self._landed("picture", stem, SUFFIX[kind], data, cost)
+        self._noted(self.path, self.kept() or kept, cost)
+        try:
+            shown = {"picture": pictures.keep(data)} if len(data) <= MAX_PICTURE else {"note": "too big to show here; it is in the file"}
+        except OSError:  # it is in the workspace all the same: a finished picture, not a failure to be made again
+            shown = {"note": "it could not be shown here, the disk may be full; it is in the file"}
+        return {"path": saved, "made with": kept["name"], "bytes": len(data)} | ({"cost": cost} if cost is not None else {}) | shown
 
     # Video: the model's side
 
@@ -404,16 +410,13 @@ class PictureMaker:
         try:  # from here the clip is made and charged: a failure says so, and what it cost still counts (record)
             async with asyncio.timeout(FETCHING):
                 data = await self._fetched(seat, job)
-            saved = self._save(stem, "mp4", data)
         except PictureUnconfirmed as exc:
             exc.cost = cost
             raise
         except TimeoutError:
-            raise self._lost("fetching it took too long", cost) from None
-        except OSError:
-            raise self._lost("it could not be saved in the workspace; its disk may be full", cost) from None
-        if cost is not None:
-            self.write(self.video_path, json.dumps((self.video_kept() or kept) | {"last": cost}))
+            raise self._lost("clip", "fetching it took too long", cost) from None
+        saved = self._landed("clip", stem, "mp4", data, cost)
+        self._noted(self.video_path, self.video_kept() or kept, cost)
         return {"path": saved, "made with": kept["name"], "bytes": len(data)} | ({"seconds": body["duration"]} if "duration" in body else {}) | (
             {"cost": cost} if cost is not None else {})
 
@@ -451,10 +454,31 @@ class PictureMaker:
                                      "nothing was sent again") from None
 
     @staticmethod
-    def _lost(why, cost):
-        exc = PictureUnconfirmed(f"the clip was made and charged, but {why}; the operator can find it at OpenRouter")
-        exc.cost = cost
-        return exc
+    def _lost(what, why, cost):
+        # A clip is a job at OpenRouter that he can look up. A picture comes inside the answer, and nothing read for
+        # this says OpenRouter keeps one, so that is not promised.
+        then = "the operator can find it at OpenRouter" if what == "clip" else "tell the operator before making it again"
+        return PictureUnconfirmed(f"the {what} was made and charged, but {why}; {then}", cost)
+
+    def _landed(self, what, stem, suffix, data, cost):
+        """Save what was made and charged, and say its name. When it cannot be saved the model is told that it was
+        made and charged, or it asks again and the operator pays twice, and its cost still counts (record)."""
+        try:
+            return self._save(stem, suffix, data)
+        except OSError:
+            why = "it could not be saved in the workspace; its disk may be full"
+        except ValueError as exc:
+            why = f"it could not be saved: {exc}"
+        raise self._lost(what, why, cost)
+
+    def _noted(self, path, row, cost):
+        """Keep what the last one cost, for the window to show. No room for that note is no failure: it is made
+        and saved by now, and its cost is in the record."""
+        if cost is not None:
+            try:
+                self.write(path, json.dumps(row | {"last": cost}))
+            except OSError:
+                pass
 
     @staticmethod
     def _job(raw, seat):
@@ -535,6 +559,7 @@ class PictureMaker:
 
     @staticmethod
     def _answer(raw):
+        cost = None
         try:
             said = json.loads(raw)
             usage = said.get("usage")
@@ -542,9 +567,9 @@ class PictureMaker:
             cost = round(cost, 6) if type(cost) in {int, float} and 0 <= cost < 1_000 else None
             data = base64.b64decode(said["data"][0]["b64_json"], validate=True)
         except (ValueError, RecursionError, KeyError, IndexError, TypeError, AttributeError):
-            raise PictureUnconfirmed("OpenRouter answered, but there was no picture in it; it may have been charged") from None
+            raise PictureUnconfirmed("OpenRouter answered, but there was no picture in it; it may have been charged", cost) from None
         if kind_of(data) is None:
-            raise PictureUnconfirmed("what came back is not a picture this runtime can show; it was charged as one")
+            raise PictureUnconfirmed("what came back is not a picture this runtime can show; it was charged as one", cost)
         return data, cost
 
     def _save(self, stem, suffix, data):
@@ -577,8 +602,8 @@ class PictureMaker:
 
     @staticmethod
     def record(name, payload):
-        """What a finished picture or clip cost, for the conversation's total (model_usage.py). A clip that was
-        made, charged and then lost counts too: its failure carries the cost (engine.py puts it in the record)."""
+        """What a finished picture or clip cost, for the conversation's total (model_usage.py). One that was made,
+        charged and then lost counts too: its failure carries the cost (engine.py puts it in the record)."""
         if name not in {NAME, VIDEO}:
             return []
         try:

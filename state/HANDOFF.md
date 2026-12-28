@@ -2603,3 +2603,12 @@ and ninth hold these notes, the eighth fixes one test fixture. Read docs/GOVERNA
   (`post.tryout.test`), and its site serves a small Python package index.
 - To run it here: Docker, an image tagged `xenteck-seat:local` with Python and Git,
   the internal network and the two firewall lines from the CI step.
+
+## A picture made and charged and then not saved (2026-12-28 UTC, Opus 5.6 hourly run, 04:06Z)
+
+- After OpenRouter has answered, save with `PictureMaker._landed`, never `_save` alone: it
+  turns a failed save into `PictureUnconfirmed` with the cost, which the engine records.
+- `PictureUnconfirmed(words, cost)` takes the cost where it is raised. Give it whenever it
+  is known, or the chat's total misses money that was spent.
+- `_noted` is for the price note only and swallows a full disk on purpose: by then the
+  picture or clip is saved and its cost is in the result.

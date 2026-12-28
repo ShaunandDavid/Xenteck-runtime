@@ -4090,3 +4090,13 @@ X07/X11: The tryout version (plan v11 items 36 to 41 and 43) gives the operator 
 - What: `web/tests/chat-window.spec.js` gives each check up to 20 seconds instead of
   5. A reply that takes 4.5 seconds by design had turned one hosted run red. The
   window itself is unchanged.
+
+## A picture made and charged and then not saved (2026-12-28 UTC, Opus 5.6 hourly run, 04:06Z; handed over by the attended chat)
+
+- Status: Integration-tested against a stand-in, and once by hand on a really full
+  disk (local; the room entry names the hosted runs). A real provider: Unverified.
+- What changed: `picture_maker.py` tells the model a picture was made and charged when
+  it cannot be saved, and counts its cost; an answer with a price and no usable picture
+  is counted; a picture or clip already saved stays finished when the chat's copy or the
+  price note finds no room. `pictures.py` leaves no half-written copy.
+- CI: the test job pins `tests/test_picture_maker.py` at `Ran 7 tests` and its new line.

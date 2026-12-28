@@ -28,6 +28,8 @@ PASS_LINE = ("With OpenRouter connected a picture model was picked for him, and 
              "in the conversation's cost; Off took the tool away and stayed off; his key went only to the picture model's host")
 VIDEO_LINE = ("No video tool until he picked a video model; then a clip was asked for, waited for and fetched from OpenRouter "
               "alone, saved and counted in the conversation's cost; one from a picture sent that picture; three for one message at most")
+LOST_LINE = ("A picture that was made and charged and then could not be saved said so, with its cost in the conversation's total; one that "
+             "was saved but could not be shown, or whose price could not be noted, was still a finished picture")
 MP4 = b"\x00\x00\x00\x18ftypmp42" + b"made up"
 FILMERS = {"data": [
     {"id": "maker/words-only", "name": "Words Only", "supported_durations": None, "supported_resolutions": ["4K"],
@@ -200,6 +202,73 @@ class MakingPictures(unittest.TestCase):
         with unittest.mock.patch.object(PictureMaker, "_put", staticmethod(full_disk)):
             result, count = trouble([made(PNG)])
         self.assertEqual((result["status"], count, list((self.root / "work").iterdir())), ("error", 1, []))
+
+    def test_made_and_charged_and_then_lost_is_said_and_counted(self):
+        window = self.window()
+        work = self.root / "work"
+
+        def paint(reply, path="g.png"):
+            before = sum("POST /api/v1/images" in line for line, _, _ in window.provider.requests)
+            _, view = self.ask(window, called(("picture_make", {"prompt": "A gear", "path": path})), reply, said("ok"))
+            self.assertEqual(sum("POST /api/v1/images" in line for line, _, _ in window.provider.requests) - before, 1)
+            return kinds(view, "result")[0], view
+
+        def no_room(*_, **__):
+            raise OSError(28, "No space left on device")
+        # Lost on the way into the workspace: the model is told it was made and charged, so it does not just ask again.
+        with unittest.mock.patch.object(PictureMaker, "_put", staticmethod(full_disk)):
+            result, view = paint(made(PNG, cost=4))
+        self.assertEqual((result["status"], list(work.iterdir())), ("error", []))
+        self.assertIn("the picture was made and charged, but it could not be saved in the workspace; its disk may be full", result["reason"])
+        self.assertIn("tell the operator before making it again", result["reason"])
+        self.assertGreaterEqual(view["usage"]["cost"], 4)
+        # A disk that has no room even to begin the file is the same thing.
+        with unittest.mock.patch.object(PictureMaker, "_save", no_room):
+            result, view = paint(made(PNG, cost=4))
+        self.assertIn("the picture was made and charged, but it could not be saved", result["reason"])
+        self.assertGreaterEqual(view["usage"]["cost"], 4)
+        # So is a name that has no free number left: what it is saved as is known only once it is made.
+        (work / "many").mkdir()
+        for number in range(1, 1_000):
+            (work / "many" / f"g{'' if number == 1 else f'-{number}'}.png").touch()
+        result, view = paint(made(PNG, cost=4), path="many/g.png")
+        self.assertIn("the picture was made and charged, but it could not be saved: too many files have that name", result["reason"])
+        self.assertGreaterEqual(view["usage"]["cost"], 4)
+        # An answer that says what it cost and holds no picture that can be used is counted at what it says.
+        for reply, words in ((made(b"<svg/>", cost=4), "not a picture this runtime can show"),
+                             ({"created": 1, "data": [], "usage": {"cost": 4}}, "there was no picture in it")):
+            with self.subTest(words):
+                result, view = paint(reply)
+                self.assertIn(words, result["reason"])
+                self.assertGreaterEqual(view["usage"]["cost"], 4)
+        # Once it is saved it is a finished picture, whatever else there is no room for: the copy shown in the
+        # conversation, or the note of what the last one cost.
+        shelf, moved = window.maker.engine.pictures.folder, Path.replace
+        with unittest.mock.patch.object(Path, "replace", lambda one, to: no_room() if one.parent == shelf else moved(one, to)):
+            result, view = paint(made(PNG, cost=4), path="unseen.png")
+        self.assertEqual(list(shelf.iterdir()), [])  # and no half copy is left on the full disk
+        self.assertEqual((result["status"], (work / "unseen.png").read_bytes(), kinds(view, "picture")), ("ok", PNG, []))
+        self.assertIn("could not be shown here", json.dumps(view))
+        self.assertGreaterEqual(view["usage"]["cost"], 4)
+        with unittest.mock.patch.object(window.maker, "write", no_room):
+            result, view = paint(made(PNG, cost=4), path="unnoted.png")
+        self.assertEqual((result["status"], (work / "unnoted.png").read_bytes(), len(kinds(view, "picture"))), ("ok", PNG, 1))
+        self.assertGreaterEqual(view["usage"]["cost"], 4)
+        # The same two for a clip, which costs dollars.
+        window.provider.filmers = FILMERS
+        window.post("/chat/video-model", model="google/veo-3.1")
+        for number in range(1, 1_000):
+            (work / "many" / f"c{'' if number == 1 else f'-{number}'}.mp4").touch()
+        with unittest.mock.patch.object(picture_maker, "LOOK_EVERY", 0.01):
+            dear = [{"status": "completed", "usage": {"cost": 8}}]
+            _, view, _ = self.film(window, {"prompt": "A gear", "path": "many/c.mp4"}, looks=dear)
+            self.assertIn("the clip was made and charged, but it could not be saved: too many files have that name", kinds(view, "result")[0]["reason"])
+            self.assertGreaterEqual(view["usage"]["cost"], 8)
+            with unittest.mock.patch.object(window.maker, "write", no_room):
+                _, view, _ = self.film(window, {"prompt": "A gear", "path": "media/unnoted.mp4"}, looks=dear)
+        self.assertEqual((kinds(view, "result")[0]["status"], (work / "media" / "unnoted.mp4").read_bytes()), ("ok", MP4))
+        self.assertGreaterEqual(view["usage"]["cost"], 8)
+        print(LOST_LINE)
 
     def test_no_more_than_ten_for_one_message(self):
         window = self.window()
