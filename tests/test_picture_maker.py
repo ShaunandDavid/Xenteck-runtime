@@ -7,6 +7,7 @@ counted in the conversation's cost; Off took the tool away and stayed off; his k
 import asyncio
 import base64
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
@@ -43,6 +44,13 @@ PAINTERS = {"data": [
     {"id": "meta/muse-image-2", "name": "Muse Image 2", "supported_parameters": {
         "aspect_ratio": {"type": "enum", "values": ["1:1", "16:9", "auto", 7]}, "input_references": {"type": "range", "min": 0, "max": 4},
         "resolution": {"type": "enum", "values": ["1K", "2K"]}}}, {"id": "bad id"}, 7]}
+
+
+def full_disk(fd, data):
+    """A disk that fills in the middle of a file: some of it is written, then no more."""
+    with os.fdopen(fd, "wb") as file:
+        file.write(data[:12])
+    raise OSError(28, "No space left on device")
 
 
 def made(data, cost=0.01, **more):
@@ -173,6 +181,8 @@ class MakingPictures(unittest.TestCase):
                 ([(402, {}, {"error": {"message": "no credit"}})], 1, "has no credit left"),
                 ([(400, {}, {"error": {"message": "SECRET WORDS OF THE PROVIDER"}})], 1, "would not make that picture (HTTP 400)"),
                 ([(503, {}, {"error": {"message": "full"}})], 1, "is busy"),
+                ([(502, {}, {"error": {"message": "SECRET WORDS OF THE PROVIDER"}})], 1, "(HTTP 502), which can come after the work was done, so the picture may or may not have been made and charged"),
+                ([(408, {}, {"error": {"message": "slow"}})], 1, "(HTTP 408), which can come after the work was done"),
                 ([{"created": 1, "data": []}], 1, "may have been charged"),
                 ([made(b"<svg/>")], 1, "not a picture this runtime can show")):
             with self.subTest(words):
@@ -187,6 +197,9 @@ class MakingPictures(unittest.TestCase):
                 self.assertEqual((result["status"], count), ("error", 0))  # refused before anything is paid for
                 self.assertIn(words, result["reason"])
         self.assertEqual(list((self.root / "work").iterdir()), [])
+        with unittest.mock.patch.object(PictureMaker, "_put", staticmethod(full_disk)):
+            result, count = trouble([made(PNG)])
+        self.assertEqual((result["status"], count, list((self.root / "work").iterdir())), ("error", 1, []))
 
     def test_no_more_than_ten_for_one_message(self):
         window = self.window()
@@ -238,7 +251,8 @@ class MakingPictures(unittest.TestCase):
         self.assertIn("Make a short video clip with Veo 3.1, the video model the operator picked.", tool["description"])
         self.assertIn("Each clip costs the operator real money ($0.20 to $0.40 a second)", tool["description"])
         self.assertIn("left out, the clip is asked for silent", tool["description"])
-        self.assertEqual(window.maker.engine.broker.specs["video.make"].timeout, picture_maker.PATIENCE + 240)  # the wait, and time to fetch
+        # The tool's own limit is every step at its longest and a minute over: a slow clip is stopped by a step, which says why.
+        self.assertEqual((window.maker.engine.broker.specs["video.make"].timeout, picture_maker.CLIP_LIMIT), (1260, 120 + 840 + 10 + 30 + 200 + 60))
 
         # From words: asked for once, looked at until it is made, fetched when it is there, saved as what it is.
         key, view, asked = self.film(window, {"prompt": "A brass gear turning", "path": "media/gear.mov"},
@@ -285,6 +299,11 @@ class MakingPictures(unittest.TestCase):
         for more, sent, words in (
                 ({"taken": (400, {}, {"error": {"message": "SECRET WORDS OF THE PROVIDER"}})}, 1, "would not make that clip (HTTP 400)"),
                 ({"taken": (402, {}, {"error": {"message": "no credit"}})}, 1, "has no credit left"),
+                ({"taken": (503, {}, {"error": {"message": "full"}})}, 1, "is busy (HTTP 503). No clip was made"),
+                # An error of OpenRouter's own can come after the clip was taken on: never "no clip was made", or it is asked for twice.
+                *(({"taken": (status, {}, {"error": {"message": "SECRET WORDS OF THE PROVIDER"}})}, 1,
+                   f"(HTTP {status}), which can come after the work was done, so the clip may or may not be on its way and charged")
+                  for status in (408, 500, 502, 504, 524)),
                 ({"taken": (202, {}, {"polling_url": "https://elsewhere.test/api/v1/videos/job-1"})}, 1, "did not say where the clip will be"),
                 ({"taken": (202, {}, {"polling_url": f"https://{HOST}/api/v1/videos/job-1/../../key"})}, 1, "did not say where the clip will be"),
                 ({"taken": (202, {}, {"id": ".."})}, 1, "did not say where the clip will be"),
@@ -307,10 +326,23 @@ class MakingPictures(unittest.TestCase):
         self.assertEqual(([(verb, path) for verb, path, _ in asked[1:]], kinds(view, "result")[0]["status"]),
                          ([("GET", JOB), ("GET", JOB + "/content?index=0")], "ok"))
         # A clip that cannot be saved, or fetched in time, was still made and charged: both are said, with the cost counted.
-        with unittest.mock.patch.object(PictureMaker, "_save", side_effect=OSError(28, "No space left on device")):
+        with unittest.mock.patch.object(PictureMaker, "_put", staticmethod(full_disk)):
             _, view, _ = self.film(window, {"prompt": "A gear", "path": "media/full.mp4"}, looks=made)
         self.assertIn("made and charged, but it could not be saved in the workspace", kinds(view, "result")[0]["reason"])
         self.assertGreaterEqual(view["usage"]["cost"], 1.6)
+        self.assertFalse((self.root / "work" / "media" / "full.mp4").exists())  # and the full disk is not left with half a clip on it
+        # A request for a clip that gets no answer in its own time says so; the tool's limit is never what stops it.
+        seat = type(window.maker._seat())
+        real = seat._send
+
+        async def unanswered(self, body, path=None, **more):
+            if path == picture_maker.FILM:
+                await asyncio.sleep(30)
+            return await real(self, body, path=path, **more)
+        with unittest.mock.patch.object(picture_maker, "ASKING", 0.1), unittest.mock.patch.object(seat, "_send", unanswered):
+            _, view, asked = self.film(window, {"prompt": "A gear", "path": "media/unanswered.mp4"}, taken=False)
+        self.assertIn("no answer came in time, so the clip may or may not be on its way and charged", kinds(view, "result")[0]["reason"])
+        self.assertEqual(asked, [])
         async def slow(seat, job):
             await asyncio.sleep(30)
         with unittest.mock.patch.object(picture_maker, "FETCHING", 0.1), unittest.mock.patch.object(PictureMaker, "_fetched", staticmethod(slow)):

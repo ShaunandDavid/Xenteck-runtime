@@ -3245,6 +3245,17 @@ Same direction as the open seat. Three changes, each with the default path uncha
   looked for by name on the key's own host); and running out of time while fetching, or a full disk while saving,
   gave the model an error with no reason (both now say the clip was made and charged). In the words: what goes out
   for a model on this computer now names pictures as on unless switched off, and clips.
+- **A third look, after it landed.** The hourly run witnessed f5a9949
+  (`opie_room_20261228_0009z_ATTENDED_CHAT_f5a9949_witnessed_clip_said_not_made_after_5xx`) and found three more,
+  fixed in the next commit. Money: when OpenRouter answered the request for a clip with an error of its own (HTTP
+  408, 500, 502, 504, 524), the model was told "no clip was made", though such an answer can come after the work
+  was taken on; told that, a model may ask again and he pays for two clips. The same was true of pictures, at a
+  cent each (the first of the two older money gaps, `opie_room_20261225_2310z`). Both now say it may or may not
+  have been made and charged, the way no answer at all already did; a busy answer (429, 503, 529) still says
+  nothing was made, because there the provider turned it away before any work. Disk: a disk that filled while a
+  picture or clip was being saved kept the half-written file; it is now taken away. Time: the request for a clip
+  has 120 seconds of its own and each look 30, and the tool's limit is every step at its longest and a minute
+  over (1,260 seconds), so a slow clip is always stopped by a step that says why.
 - **One thing that second look named and that stays.** Before today, **Off** for pictures only deleted the saved
   pick, so nothing tells apart someone who pressed Off from someone who never picked. Both now get pictures picked
   for them. That is what his word asks for; **Off** pressed from today on stays off.

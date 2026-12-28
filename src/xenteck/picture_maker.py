@@ -48,6 +48,11 @@ MAX_VIDEO = 200 * 1024 * 1024
 LOOK_EVERY = 10                     # seconds between looks at a clip being made; OpenRouter asks for 10 to 30
 PATIENCE = 840                      # seconds to wait for one clip; the tool's own limit leaves time to ask and to fetch
 FETCHING = 200                      # seconds to fetch a finished clip in, so running out of them is said in words
+ASKING = 120                        # seconds for the request that asks for a clip
+LOOKING = 30                        # seconds for one look at a clip being made
+# The clip tool's own limit: every step above at its longest, and a minute over, so what stops a slow clip is always
+# one of those steps, which says why, and never the tool's limit, which cannot.
+CLIP_LIMIT = ASKING + PATIENCE + LOOK_EVERY + LOOKING + FETCHING + 60
 _JOB = re.compile(r"/api/v1/videos/[A-Za-z0-9][A-Za-z0-9_-]{0,199}")
 MAX_REPLY = 64 * 1024 * 1024
 MAX_PROMPT = 4_000
@@ -351,7 +356,7 @@ class PictureMaker:
                                f"happens in it, the look and how the camera moves. {how} It takes a few minutes; the result says "
                                f"where the clip is. Each clip costs the operator real money{price}: make one, tell him it is "
                                "there, and make another only when he asks.",
-                        fields, SCOPE, "allow", self.make_video, timeout=PATIENCE + 240, types=types,
+                        fields, SCOPE, "allow", self.make_video, timeout=CLIP_LIMIT, types=types,
                         optional=frozenset(fields) - {"prompt", "path"})
 
     async def make_video(self, prompt, path, seconds=None, shape=None, start=None, sound=None):
@@ -413,13 +418,30 @@ class PictureMaker:
             {"cost": cost} if cost is not None else {})
 
     @staticmethod
+    def _unsure(exc, what):
+        """Words for a failed request that may still have been taken and charged, or None when it surely was not.
+        No answer after it was sent, a 408 and a 5xx can all come after the work was done (hosted.trouble counts
+        them the same way); a busy answer (429, 503, 529) is the provider turning it away before any. Told
+        "nothing was made" after one of the first kind, a model may ask again and the operator pay twice (the
+        hourly run, 2026-12-28)."""
+        if not getattr(exc, "sent", True) or isinstance(exc, hosted.HostedBusy):
+            return None
+        if exc.http is None:
+            return f"no answer came back, so {what}; nothing was sent again"
+        if exc.http == 408 or exc.http >= 500:
+            return (f"OpenRouter answered with an error of its own (HTTP {exc.http}), which can come after the work was "
+                    f"done, so {what}; nothing was sent again, and the operator can see at OpenRouter which it was")
+        return None
+
+    @staticmethod
     async def _asked(seat, body):
         try:
-            return await seat._send(body, path=FILM, ok=(200, 202))
+            async with asyncio.timeout(ASKING):
+                return await seat._send(body, path=FILM, ok=(200, 202))
         except hosted.HostedFailed as exc:
-            if exc.http is None and getattr(exc, "sent", True):
-                raise PictureUnconfirmed("no answer came back, so the clip may or may not be on its way and charged; "
-                                         "nothing was sent again") from None
+            unsure = PictureMaker._unsure(exc, "the clip may or may not be on its way and charged")
+            if unsure:
+                raise PictureUnconfirmed(unsure) from None
             if exc.http in {400, 403, 422}:
                 raise ValueError(f"OpenRouter would not make that clip (HTTP {exc.http}): often the words, sometimes the length, "
                                  "the shape or the sound. Nothing was made; say it another way once, or tell the operator") from None
@@ -460,7 +482,8 @@ class PictureMaker:
         while True:
             await asyncio.sleep(LOOK_EVERY)
             try:
-                said = json.loads(await seat._send(None, path=job))
+                async with asyncio.timeout(LOOKING):
+                    said = json.loads(await seat._send(None, path=job))
                 state = said.get("status")
             except (hosted.HostedFailed, TimeoutError, ValueError, RecursionError, AttributeError):
                 state = None  # one look that failed is not the clip failing
@@ -499,9 +522,9 @@ class PictureMaker:
         try:
             return await seat._send(body, path=MAKE, most=MAX_REPLY)
         except hosted.HostedFailed as exc:
-            if exc.http is None and getattr(exc, "sent", True):
-                raise PictureUnconfirmed("no answer came back, so the picture may or may not have been made and charged; "
-                                         "nothing was sent again") from None
+            unsure = PictureMaker._unsure(exc, "the picture may or may not have been made and charged")
+            if unsure:
+                raise PictureUnconfirmed(unsure) from None
             if exc.http in {400, 403, 422}:
                 raise ValueError(f"OpenRouter would not make that picture (HTTP {exc.http}): often the words, sometimes the shape. "
                                  "Nothing was made; say it another way once, or tell the operator") from None
@@ -533,10 +556,24 @@ class PictureMaker:
                     fd = os.open(last, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
             except FileExistsError:
                 continue
-            with os.fdopen(fd, "wb") as file:
-                file.write(data)
+            try:
+                self._put(fd, data)
+            except OSError:
+                # A disk that fills is not left with half a file on it, and he is not shown one that will not open
+                # (the hourly run, 2026-12-28).
+                try:
+                    with workspace.entry(free) as (folder, last):
+                        os.unlink(last, dir_fd=folder)
+                except OSError:
+                    pass
+                raise
             return free
         raise ValueError("too many files have that name")
+
+    @staticmethod
+    def _put(fd, data):
+        with os.fdopen(fd, "wb") as file:
+            file.write(data)
 
     @staticmethod
     def record(name, payload):
