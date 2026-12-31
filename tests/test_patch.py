@@ -17,7 +17,7 @@ class StructuredPatchTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(preview["sha256"], search["sha256"])
             self.assertIn("+size = 11", preview["diff"])
             applied = await ws.patch("part.txt", preview["sha256"], "size = 10", "size = 11")
-            with self.assertRaisesRegex(ValueError, "since preview"):
+            with self.assertRaisesRegex(ValueError, "is not what expected_sha256 says it is, so nothing was changed"):
                 await ws.patch("part.txt", preview["sha256"], "size = 11", "size = 12")
             await ws.patch("part.txt", applied["after"], "size = 11", "size = 10")
             self.assertEqual(path.read_text(), "size = 10\nfinish = 62\n")
