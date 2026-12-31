@@ -533,8 +533,12 @@ class Engine:
         try:
             text, ended, count = "", False, 0
             began = monotonic()
+            # A summary is asked for in words alone. A picture in the history is here only as its name and mark
+            # (pictures.message): sent on like that it broke every summary of a conversation with a picture in
+            # it, before any request was made (three KeyErrors in Grandpa's run of 2026-12-31).
+            worded = [{key: value for key, value in message.items() if key != "images"} for message in messages]
             async with asyncio.timeout(limits.provider_seconds), aclosing(
-                    provider.generate([*messages, request], [], settings)) as stream:
+                    provider.generate([*worded, request], [], settings)) as stream:
                 while True:
                     try:
                         event = await self._cancellable(task_id, lambda: anext_await(stream), lease)
@@ -897,6 +901,15 @@ class Engine:
                 spent = ([model_usage.record("turn", row["turns"] + 1, monotonic() - began, usage, "failed")]
                          if began is not None and type(exc) is not ProviderLimit and getattr(exc, "sent", True)
                          else [])
+                if chat and isinstance(exc, hosted.StepCut):
+                    # A step that ran into the length limit (Grandpa, 2026-12-31: "I at least wanted to see the
+                    # response"): what arrived is kept for him, and the model is sent on in smaller pieces
+                    # without him, a few times a message. After that the turn ends and he is asked.
+                    cut = conversation.step_cut(exc)
+                    if conversation.cuts(events) < conversation.MAX_CUTS:
+                        row = self._change(row, records=[*spent, cut])
+                        continue
+                    return self._fail(row, str(exc), records=[*spent, cut])
                 if chat and pictured and self.pictures.hold(row["profile"], exc):
                     row = self._change(row, records=[*spent, (conversation.PICTURE_HELD, {
                         "reason": getattr(exc, "detail", None) or f"HTTP {exc.http}"})])

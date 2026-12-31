@@ -186,3 +186,4 @@ details.hint{margin-top:.7rem}details.hint>summary{width:fit-content}details.hin
   header{padding:.55rem .7rem}#thread{padding:1rem .9rem 1.5rem}#composer{padding:0 .7rem calc(.7rem + env(safe-area-inset-bottom))}
   #model{max-width:55%}
 }
+details.arrived{margin:.35rem 0}details.arrived>summary{cursor:pointer;color:var(--soft,inherit);width:fit-content}details.arrived pre{max-height:340px;margin:.35rem 0;white-space:pre-wrap;overflow-wrap:anywhere}

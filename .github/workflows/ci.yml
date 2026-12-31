@@ -219,12 +219,13 @@ jobs:
           grep -Fqx 'OK' "$scratch/hosted-trouble.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_chat_window.py -v 2>&1 | tee "$scratch/chat-window.log"
-          grep -Eq '^Ran 29 tests' "$scratch/chat-window.log"
+          grep -Fqx 'A step cut at the length limit was kept for the operator to read, the model went on in smaller pieces without him, and a third cut on one message ended the turn and asked him' "$scratch/chat-window.log"
+          grep -Eq '^Ran 30 tests' "$scratch/chat-window.log"
           grep -Fqx 'OK' "$scratch/chat-window.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_hosted_stream.py -v 2>&1 | tee "$scratch/hosted-stream.log"
           grep -Fqx "Word by word: a reply was on the page before it was finished and was recorded once, whole, with its counts; a stop in the middle closed the provider's connection and kept what was seen; a reply that broke off was named and not asked for again; every other task still asked for its replies whole." "$scratch/hosted-stream.log"
-          grep -Eq '^Ran 11 tests' "$scratch/hosted-stream.log"
+          grep -Eq '^Ran 12 tests' "$scratch/hosted-stream.log"
           grep -Fqx 'OK' "$scratch/hosted-stream.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_connections.py -v 2>&1 | tee "$scratch/connections.log"
@@ -304,7 +305,8 @@ jobs:
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_summary.py -v 2>&1 | tee "$scratch/summary.log"
           grep -Fqx 'The seat summarized its older turns before they left view and kept working from its summary' "$scratch/summary.log"
-          grep -Eq '^Ran 7 tests' "$scratch/summary.log"
+          grep -Fqx 'A conversation with a picture in it was summarized in words, and a real turn was still sent the picture' "$scratch/summary.log"
+          grep -Eq '^Ran 8 tests' "$scratch/summary.log"
           grep -Fqx 'OK' "$scratch/summary.log"
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_review.py -v 2>&1 | tee "$scratch/review.log"

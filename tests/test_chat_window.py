@@ -303,6 +303,50 @@ class ChatWindow(unittest.TestCase):
         long = [{"kind": "assistant", "payload": {}}] * 15
         self.assertLess(len(conversation.step_back(long, "y" * 30_000)[1]["text"]), 1800)
 
+    def test_a_step_cut_at_the_length_limit_is_kept_and_the_model_goes_on_in_smaller_pieces(self):
+        """Grandpa, 2026-12-31, after a report written in one step was thrown away unseen: "I at least wanted to
+        see the response." What arrived is kept for him; the model is told and goes on without him; a third cut
+        on one message ends the turn and asks him."""
+        half = '{"path": "report.md", "text": "# Report\\nLine one.\\nHalf of line tw'
+        arrived = "# Report\nLine one.\nHalf of line tw"
+
+        def cut(text=None):
+            body = reply({"role": "assistant", "content": text, "tool_calls": [
+                {"id": "c0", "type": "function", "function": {"name": "file_write", "arguments": half}}]}, USAGE)
+            body["choices"][0]["finish_reason"] = "length"
+            return body
+        window = self.window(cut("Writing it."), called(("file_write", {"path": "report-1.md", "text": "part one"})),
+                             said("Done in parts."))
+        key = window.post("/chats", text="Write the report")["id"]
+        view = window.rest(key)
+        self.assertEqual(view["state"], conversation.WAITING)
+        (item,) = kinds(view, "cut")
+        self.assertEqual((item["tool"], item["arrived"], item["chars"], item["said"]),
+                         ("file.write", arrived, len(arrived), "Writing it."))
+        self.assertEqual(kinds(view, "model")[-1]["text"], "Done in parts.")
+        self.assertEqual((window.root / "work" / "report-1.md").read_text(), "part one")
+        self.assertFalse((window.root / "work" / "report.md").exists())  # the cut-off call was never run
+        self.assertEqual(len(window.provider.requests), 3)               # and nothing was asked of him in between
+        first, second = (window.provider.requests[n][2]["messages"] for n in (0, 1))
+        self.assertIn("One step of yours has a length limit", first[0]["content"])  # it was told its limits up front
+        self.assertEqual(second[-1]["role"], "user")
+        self.assertIn("your last step was cut off at the length limit for one step in the middle of a call to file.write, so that "
+                      "call was not run and nothing from it was saved. Do it again in smaller pieces", second[-1]["content"])
+        self.assertNotIn("Half of line", json.dumps(second))  # the cut-off call is no part of its history
+        self.assertAlmostEqual(view["usage"]["cost"], 0.0375)  # the cut step is paid for and counted
+        # Three in a row on one message: sent on twice, then the turn ends, he is told why, and all three are kept.
+        window = self.window(cut(), cut(), cut(), said("never asked for"))
+        view = window.rest(window.post("/chats", text="Write the report")["id"])
+        self.assertEqual((len(kinds(view, "cut")), len(window.provider.requests)), (3, 3))
+        self.assertIn("length limit in the middle of a step", kinds(view, "ended")[-1]["reason"])
+        self.assertEqual({item["arrived"] for item in kinds(view, "cut")}, {arrived})
+        # A cut that cannot be closed into text is shown as it came; plain words cut at the limit stay an answer.
+        self.assertEqual(conversation.readable('[1, 2'), '[1, 2')
+        self.assertEqual(conversation.readable('{"text": "caf\\u00e'), "caf")
+        self.assertEqual(conversation.readable(None), "")
+        print("A step cut at the length limit was kept for the operator to read, the model went on in smaller pieces without him, "
+              "and a third cut on one message ended the turn and asked him")
+
     def test_stopping_a_turn_keeps_the_conversation(self):
         gate = threading.Event()
         window = self.window(lambda body: (gate.wait(10), said("Too late."))[1], said("Fresh start."))

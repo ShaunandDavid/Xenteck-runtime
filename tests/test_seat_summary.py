@@ -105,6 +105,43 @@ class SeatSummary(unittest.TestCase):
         self.assertNotIn([FAILED, FAILED], [between[i:i + 2] for i in range(len(between) - 1)])
         self.assertIn("Older saved turns omitted", seat.turns(False)[-1][0]["content"])
 
+    def test_a_conversation_with_a_picture_in_it_is_summarized_in_words(self):
+        """Grandpa's run of 2026-12-31: three summaries in a row broke with KeyError before any request was
+        made, because a picture in the history went to the summary request as its name and mark, without its
+        bytes. Nine turns then left the model's view with no summary at all."""
+        class Shown:
+            def record(self, name, payload):
+                done = payload.get("status") == "ok" and '"f0.txt"' in payload.get("content", "")
+                return [("picture", {"path": "f0.txt", "by": "model", "sha256": "0" * 64, "kind": "image/png"})] if done else []
+
+            async def seen_by(self, profile):
+                return True
+
+            def held(self, profile):
+                return False
+
+            def hold(self, profile, exc):
+                return False
+
+            def shown(self, messages, sees, held=False):
+                return [message | {"images": [{"kind": image["kind"], "data": "QUJD"} for image in message["images"]]}
+                        if message.get("images") else message for message in messages]
+        seat = Seat()
+        engine = self.engine(seat)
+        engine.pictures = Shown()
+        task = self.start(engine)
+        self.assertEqual(asyncio.run(engine.run(task))["state"], "COMPLETE")
+        self.assertEqual(self.kinds(engine, task, FAILED), [])
+        self.assertTrue(self.kinds(engine, task, KIND))
+        first = seat.turns(True)[0]
+        self.assertIn("[Picture that you asked to look at: f0.txt]", json.dumps(first))  # named in words
+        self.assertFalse([message for asked in seat.turns(True) for message in asked if "images" in message])
+        # A real turn is still sent the picture itself, bytes in place.
+        with_pictures = [message for asked in seat.turns(False) for message in asked if "images" in message]
+        self.assertTrue(with_pictures)
+        self.assertEqual({image["data"] for message in with_pictures for image in message["images"]}, {"QUJD"})
+        print("A conversation with a picture in it was summarized in words, and a real turn was still sent the picture")
+
     def test_a_long_summary_is_clipped_and_never_overflows_the_prompt(self):
         seat = Seat(summary=(ModelEvent("text", text="s" * 9_000), ModelEvent("done")))
         engine = self.engine(seat, output_bytes=16_000)

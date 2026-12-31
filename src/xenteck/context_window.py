@@ -1,7 +1,7 @@
 """Deterministic model view of durable history; never a source of authority."""
 import json
 
-from .conversation import MESSAGE, PICTURE, SKILL_ASK, STEP_BACK
+from .conversation import MESSAGE, PICTURE, SKILL_ASK, STEP_BACK, STEP_CUT
 from .reference_context import size
 from .seat_brief import NUDGE, NUDGE_EVENT
 
@@ -48,6 +48,13 @@ def _history(events, preview_chars):
             if queue or not turns:
                 raise ValueError("saved runtime reminder has no complete exchange before it")
             turns[-1].append({"role": "user", "content": payload["text"]})
+        elif kind == STEP_CUT:
+            # The cut-off step itself is no part of the history; the runtime's words about it are. One that
+            # came before any answer is shown by compact() with the first message.
+            if queue:
+                raise ValueError("saved cut-off step arrived inside a tool exchange")
+            if turns:
+                turns[-1].append({"role": "user", "content": payload["text"]})
         elif kind == "tool_pending":
             if not turns or len(turns[-1]) != 1:
                 raise ValueError("saved tool call has no matching assistant turn")
@@ -110,7 +117,7 @@ def compact(system, user, events, budget, *, preview_chars=_TEXT_LIMIT):
     for event in events:
         if event["kind"] == "assistant":
             break
-        if event["kind"] == MESSAGE:
+        if event["kind"] in {MESSAGE, STEP_CUT}:
             lead.append({"role": "user", "content": event["payload"]["text"]})
         elif event["kind"] == PICTURE:
             from .pictures import message as picture

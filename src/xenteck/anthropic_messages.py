@@ -42,10 +42,20 @@ STOPPED = {
     "pause_turn": "the provider paused a server-side loop, which this runtime does not continue",
 }
 SKIPPED = {"thinking", "redacted_thinking"}  # the model's own reasoning blocks: not text, not a call
+CUT_AT = "max_tokens"
 
 
 class ReplyStopped(ProviderRefused):
     """A reply the provider stopped short; the message is runtime-written and names the stop reason."""
+
+
+class ReplyCut(ReplyStopped):
+    """A reply that ended at the output limit. `text` is what it had said; `cut` is (tool name, what arrived
+    of its input) when it ended inside a call, else None. Nothing in it was run."""
+
+    def __init__(self, message, *, text="", cut=None, **options):
+        super().__init__(message, **options)
+        self.text, self.cut = text, cut
 
 
 def _text(content):
@@ -151,17 +161,26 @@ def parse(raw, names):
     if type(content) is not list or len(content) > MAX_BLOCKS or type(stop) is not str:
         raise ValueError("invalid provider reply fields")
     usage = _usage(reply.get("usage"))
-    text, calls = "", []
-    for block in content:
+    text, calls, cut = "", [], None
+    for index, block in enumerate(content):
         kind = block.get("type") if type(block) is dict else None
         if kind == "text" and type(block.get("text")) is str:
             text += block["text"]
         elif kind == "tool_use" and type(block.get("id")) is str and type(block.get("name")) is str:
+            if stop == CUT_AT and index == len(content) - 1:
+                # The reply ended at the output limit inside this call. Whether its input is whole cannot be
+                # known, so it is never run; what arrived is kept for the operator (hosted_stream.Messages.whole).
+                given = block.get("cut") if type(block.get("cut")) is str else (
+                    json.dumps(block["input"], ensure_ascii=False) if block.get("input") else "")
+                cut = (names.get(block["name"], "unknown"), given)
+                continue
             if type(block.get("input")) is not dict:
                 raise ValueError("provider tool arguments are not an object")
             calls.append(ToolCall(names.get(block["name"], "unknown"), block["input"]))
         elif kind not in SKIPPED:
             raise ValueError("unsupported provider reply block")
+    if stop == CUT_AT:
+        raise ReplyCut(f"{STOPPED[stop]} (stop_reason {stop})", text=text, cut=cut, usage=usage)
     if stop in STOPPED:
         raise ReplyStopped(f"{STOPPED[stop]} (stop_reason {stop}); it was not used", usage=usage)
     if stop == CALLING:

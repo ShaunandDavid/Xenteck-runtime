@@ -256,6 +256,9 @@ def items(events):
             out.append(base | {"type": "picture", "path": payload["path"], "by": payload["by"], "picture": payload["sha256"]})
         elif kind == conversation.STEP_BACK:
             out.append(base | {"type": "reminded", "steps": payload["steps"]})
+        elif kind == conversation.STEP_CUT:
+            out.append(base | {"type": "cut", "tool": payload.get("tool"), "arrived": payload.get("arrived", ""),
+                               "chars": payload.get("chars", 0)} | ({"said": payload["said"]} if payload.get("said") else {}))
         elif kind == "seat_changed":
             out.append(base | {"type": "switched", "model": payload["to"].partition(":")[2] or payload["to"]})
         elif kind == hosted.CAP_EVENT:

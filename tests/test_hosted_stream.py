@@ -242,6 +242,27 @@ class Reader(unittest.TestCase):
         self.assertEqual((reply["usage"], reply["stop_reason"]),
                          ({"input_tokens": 3, "cache_read_input_tokens": 7, "output_tokens": 5}, "tool_use"))
 
+    def test_an_anthropic_call_cut_at_the_limit_is_kept_as_it_came(self):
+        """Grandpa's run of 2026-12-31: a report written in one step ran into the length limit inside its
+        file.write, and the reader called the whole reply malformed and threw three minutes of writing away."""
+        def cut(stop):
+            return ({"type": "message_start", "message": {"type": "message", "role": "assistant", "usage": {"input_tokens": 9}}},
+                    {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+                    {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Writing it now."}},
+                    {"type": "content_block_start", "index": 1, "content_block": {"type": "tool_use", "id": "t1", "name": "file_write",
+                                                                                  "input": {}}},
+                    {"type": "content_block_delta", "index": 1, "delta": {"type": "input_json_delta",
+                                                                          "partial_json": '{"path": "report.md", "text": "# Report\\nHalf of the fir'}},
+                    {"type": "message_delta", "delta": {"stop_reason": stop}, "usage": {"output_tokens": 16384}}, {"type": "message_stop"})
+        reply, shown = self.read("anthropic", *cut("max_tokens"))
+        self.assertEqual(reply["content"], [{"type": "text", "text": "Writing it now."}, {
+            "type": "tool_use", "id": "t1", "name": "file_write", "cut": '{"path": "report.md", "text": "# Report\\nHalf of the fir'}])
+        self.assertEqual((reply["stop_reason"], reply["usage"], shown),
+                         ("max_tokens", {"input_tokens": 9, "output_tokens": 16384}, ["Writing it now."]))
+        # A broken input with any other ending is still a reply that makes no sense.
+        with self.assertRaisesRegex(ValueError, "Unterminated|Expecting|Invalid"):
+            self.read("anthropic", *cut("tool_use"))
+
     def test_a_responses_reply_cut_short_keeps_its_text(self):
         reply, _ = self.read("responses", {"type": "response.output_text.delta", "delta": "Half"}, {
             "type": "response.incomplete", "response": {"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"},

@@ -67,7 +67,7 @@ import stat
 from urllib.parse import urlsplit
 
 from . import anthropic_messages, hosted_stream, openai_responses
-from .models import ADMIT, BYTES_PER_TOKEN, LIVE, ProviderLimit, ProviderRefused, reported_usage
+from .models import ADMIT, BYTES_PER_TOKEN, LIVE, ModelEvent, ProviderLimit, ProviderRefused, reported_usage
 from .ollama import MAX_RESPONSE, OllamaProvider, _LocalResponse, _wire_name, wire_options
 from .openai_compat import OpenAICompatProvider, _strict, parse, weight
 
@@ -117,6 +117,17 @@ class HostedFailed(ProviderRefused):
 class HostedCut(HostedFailed):
     """A reply the provider stopped short (its length limit in the middle of a step, a content filter). It
     is what this request got, not trouble at the provider: asking the same again may well get the same."""
+
+
+class StepCut(HostedCut):
+    """A step that ran into the length limit for one step. `text` is what the model had said, `tool` the call
+    it was in the middle of (None when it was in none), `arrived` what had come of that call's input, as it
+    came, and `limit` the limit in tokens. The call was not run. In a conversation the engine keeps what
+    arrived for the operator and tells the model to go on in smaller pieces (conversation.step_cut)."""
+
+    def __init__(self, message, *, text="", tool=None, arrived="", limit=None, **options):
+        super().__init__(message, **options)
+        self.text, self.tool, self.arrived, self.limit = text, tool, arrived, limit
 
 
 class HostedBusy(HostedFailed):
@@ -682,7 +693,11 @@ class HostedOpenAIProvider(HostedProvider, OpenAICompatProvider):
             exc.detail = _detail(json.dumps({"error": error}), self._secret, self.model)
             raise exc
         if stop == "length" and calls:
-            raise HostedCut(LONG_STEP, usage=usage)
+            last = calls[-1].get("function") if type(calls[-1]) is dict else None
+            last = last if type(last) is dict else {}
+            raise StepCut(LONG_STEP, usage=usage, text=message.get("content") if type(message.get("content")) is str else "",
+                          tool=names.get(last.get("name"), "unknown") if type(last.get("name")) is str else None,
+                          arrived=last.get("arguments") if type(last.get("arguments")) is str else "")
         if stop == "content_filter" and not calls and not (message.get("content") or "").strip():
             raise HostedCut(f"the content filter at {host} stopped the reply", usage=usage)
         for call in calls if type(calls) is list else []:
@@ -734,7 +749,8 @@ class HostedResponsesProvider(HostedProvider):
         if short == "max_output_tokens" and text.strip() and not calls:
             text += CUT
         elif short == "max_output_tokens":
-            raise HostedCut(LONG_STEP, usage=usage)
+            raise StepCut(LONG_STEP, usage=usage, text=text, tool=calls[-1].name if calls else None,
+                          arrived=json.dumps(calls[-1].arguments, ensure_ascii=False) if calls else "", limit=predict)
         elif short == "content_filter":
             raise HostedCut(f"the content filter at {host} stopped the reply", usage=usage)
         elif short is not None:
@@ -779,6 +795,14 @@ class HostedAnthropicProvider(HostedProvider):
             raise exc
         try:
             events = list(anthropic_messages.parse(raw, names))
+        except anthropic_messages.ReplyCut as cut:
+            if cut.cut is None and cut.text.strip():
+                # Plain words cut at the limit are kept and marked, as for the other makers.
+                events = [ModelEvent("text", cut.text + CUT), ModelEvent("done", usage=cut.usage)]
+            else:
+                # Cut in the middle of a call (or before a word): never "malformed", never thrown away unseen.
+                raise StepCut(LONG_STEP, usage=cut.usage, text=cut.text, tool=cut.cut[0] if cut.cut else None,
+                              arrived=cut.cut[1] if cut.cut else "", limit=predict) from None
         except ProviderRefused:
             raise
         except ValueError:

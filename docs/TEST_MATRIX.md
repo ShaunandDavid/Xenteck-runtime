@@ -3472,3 +3472,13 @@ Decisions, and exactly what goes out: docs/DECISIONS.md, same date.
 | A real clip; a real provider; a clip that takes longer than 14 minutes; a clip over 25 MB | Not run |
 | Enoch Lite's flow; a longer or changed clip; sound, a logo, cancelling | Not built |
 
+## A step cut at the length limit, and the shrinking step (2026-12-31)
+
+| What | Evidence |
+|---|---|
+| `tests/test_hosted_stream.py` (now 12): an Anthropic reply that ends at `max_tokens` inside a call comes out whole, its words kept and the call's input as it came; the same broken input with any other ending is still refused | Unit-tested (local and hosted) |
+| `tests/test_hosted_anthropic.py`: at the output limit the reader hands on the words said and, of a call it was in, the name and the input so far; a whole-looking last call is not run either, nor a whole one before it; a plain task ends with the same sentence the other protocols use, its counts kept and nothing written | Integration-tested (local and hosted) |
+| `tests/test_chat_window.py` (now 30): in a conversation a step cut inside `file.write` is shown with what had arrived as readable text, the model is told by the runtime and goes on without the operator, the cut-off call is never run and never in its history, its cost is counted; three cuts on one message end the turn and ask him; the brief states the limit | Integration-tested (local and hosted) |
+| `tests/test_seat_summary.py` (now 8): a conversation with a picture in it is summarized in words, no summary fails, and a real turn is still sent the picture (fails without the fix) | Integration-tested (local and hosted) |
+| The window drawing a cut step ("What had arrived") in a browser | Not run |
+| A real provider cutting a real step; a real model going on in smaller pieces | Not run |

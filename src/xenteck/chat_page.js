@@ -321,6 +321,12 @@ function draw(item) {
     case 'skill': { const card = skillCard({id: item.draft, name: item.name, when: item.when, steps: item.steps}); state.cards.set(item.draft, card); c.append(card); readSkills().catch(() => {}); break; }
     case 'skill_decided': { const card = state.cards.get(item.draft); if (card) card.settle(item.kept); readSkills().catch(() => {}); break; }
     case 'reminded': c.append(make('div', {class: 'note', textContent: item.steps + ' steps in: reminded of what you asked, and to move on if stuck'})); break;
+    case 'cut': {
+      // A step that ran into the length limit: nothing of it is thrown away unseen.
+      if (item.said) { const said = markdown(item.said); said.classList.add('cut'); c.append(said); }
+      c.append(make('div', {class: 'note', textContent: 'A step was cut off at the length limit' + (item.tool ? ' in the middle of ' + item.tool : '') + '. It was told to go on in smaller pieces.'}));
+      if (item.arrived) c.append(make('details', {class: 'arrived'}, make('summary', {textContent: 'What had arrived (' + Number(item.chars).toLocaleString() + ' characters' + (item.chars > item.arrived.length ? ', the first ' + item.arrived.length.toLocaleString() + ' shown' : '') + ')'}), make('pre', {textContent: item.arrived})));
+      break; }
     case 'ended': if (item.partial) { const cut = markdown(item.partial); cut.classList.add('cut'); c.append(cut); }
       c.append(make('div', {class: 'note' + (item.reason === 'stopped by you' ? '' : ' bad'),
       textContent: item.reason === 'stopped by you' ? 'You stopped it here.' : 'It stopped: ' + item.reason})); break;

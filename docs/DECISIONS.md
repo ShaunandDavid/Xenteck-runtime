@@ -3278,3 +3278,40 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not checked.** No real clip was made and no real provider was called: the first one is his. The real
   service's answers were read from its pages, not seen; where they differ from the pages the tool says the clip is
   unconfirmed and asks for nothing twice. A price name this runtime cannot read shows no price.
+
+## Two seats looked from the inside; a step cut at the limit is kept (2026-12-31, Eastern)
+
+- **What happened.** Grandpa seated gpt-6.3-astra and then claude-fable-5-2 in the tryout window, each on his own
+  key, each with the same job: look the runtime over from the inside and write it up (team room,
+  `opie_room_20261231_2018z...`). The Claude seat wrote its whole report in one step. The step ran three minutes,
+  reached the 16,384-token limit for one step inside its `file.write`, and the runtime answered "the reply from
+  api.anthropic.com was malformed" and stopped. Nothing of the step was shown or kept, its tokens were not counted,
+  and he was told nothing of the 23 steps before it. His words: "I at least wanted to see the response."
+- **Why it said malformed.** Anthropic ends such a reply with `stop_reason: max_tokens` and the call's input cut in
+  the middle. The stream reader (`hosted_stream.Messages.whole`) parsed that broken input before anyone looked at
+  the stop reason, and every `ValueError` there became "malformed" (`hosted.py`, `_exchange`). The other two
+  protocols already named a step cut in a call (`LONG_STEP`), and then threw it away too and waited for him.
+- **What is done now, for all three protocols.** A step that runs into the limit raises `hosted.StepCut` with what
+  the model had said, the call it was in, and that call's input as far as it came. In a conversation the engine
+  records it (`conversation.STEP_CUT`): the window shows what had arrived, as readable text where the broken end
+  can be closed, and the model is told, by the runtime and marked as such, to do it again in smaller pieces. It
+  goes on without him twice on one message; a third cut ends the turn and asks him, with all three kept. The
+  cut-off call is never run and is no part of the model's history, whole-looking or not: at the limit nobody can
+  know that a call's input is complete. Plain words cut at the limit stay an answer with the "Cut off here" mark,
+  now on the Anthropic protocol too (they were thrown away there). The step's tokens are counted.
+- **The seat is told its limits.** Both seats asked for it; the Claude seat lost a step and nine turns' evidence
+  to limits nobody had told it. The window's brief now says that one step has a length limit, about 16,000 tokens
+  for most models, to write long things in parts, and to keep needed facts in the plan because old steps leave
+  its view.
+- **The step that shrinks a long conversation was broken for any conversation with a picture in it.** Three
+  `context_summary_failed` records with `KeyError` in his run, each in a millisecond: `_summarize` sent the
+  history on with a picture as its name and mark only (`pictures.message`), without the bytes the turn path puts
+  in, and the Anthropic request builder read `image["data"]`. A summary is now asked for in words alone; the
+  picture is named in the text. Before this, old turns simply left the model's view with nothing in their place.
+- **Not done here, and why.** The limit itself stays at 16,384 tokens a step: the seat's reply timeout is 300
+  seconds and a step that long already takes about 190. Showing in the window that a file is being written while
+  a long call arrives is not built. The record still keeps one summed input count (cache reads and writes are not
+  kept apart), and dollars are shown only where a provider reports them.
+- **Not checked.** No real provider was called: the tests use stand-ins that answer the way the makers' pages
+  describe. The raw reply of his failed step was never kept, so the cause rests on the code path, the timing (184
+  seconds at about 85 tokens a second) and the missing report file.

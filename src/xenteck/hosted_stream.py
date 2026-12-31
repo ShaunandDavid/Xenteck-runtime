@@ -178,7 +178,14 @@ class Messages:
         for at in sorted(self.blocks):
             block = self.blocks[at]
             if block.get("type") == "tool_use" and self.inputs[at].strip():
-                block = block | {"input": _strict(self.inputs[at])}
+                try:
+                    block = block | {"input": _strict(self.inputs[at])}
+                except ValueError:
+                    if self.reply.get("stop_reason") != "max_tokens":
+                        raise
+                    # Cut at the output limit in the middle of this call. What arrived is kept as it came, for
+                    # the operator to see; the call is never run (anthropic_messages.parse, 2026-12-31).
+                    block = {key: value for key, value in block.items() if key != "input"} | {"cut": self.inputs[at]}
             content.append(block)
         return self.reply | {"content": content, "usage": self.usage}
 

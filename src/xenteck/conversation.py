@@ -34,6 +34,9 @@ TURN_ENDED = "turn_ended"   # a turn that ended without an answer, and why
 PICTURE = "picture"         # a picture the model is shown (pictures.py), after a complete exchange
 STEP_BACK = "step_back"     # the runtime's reminder in a long turn: what was asked, and to move on
 PICTURE_HELD = "picture_held"  # the provider would not take a picture, so the turn goes on without it
+STEP_CUT = "step_cut"       # a step that ran into the length limit: what arrived is kept, the model is told to go on smaller
+MAX_CUTS = 2                # so many times on one message the model is sent on by itself; after that the operator is asked
+MAX_ARRIVED = 60_000        # characters of a cut-off step kept for the operator to read
 EVERY_STEPS = 15
 SKILL_ASK = "skill_ask"     # after a job that taught something: would a later model want it as a skill?
 SKILL_DECIDED = "skill_decided"  # the operator's word on a skill the model wrote (own_skills.py)
@@ -63,7 +66,10 @@ BRIEF = (
     "State as fact only what you saw in a result, and say where; call a guess a guess, in your answer and in "
     "what you make. A time given without its time zone has none you know. "
     "Say in a few plain words what you did and what is left. Markdown is shown formatted. Your answer ends your "
-    "turn and the operator can reply.")
+    "turn and the operator can reply. "
+    "One step of yours has a length limit, for most models about 16,000 tokens: write a long file or a long "
+    "report in several parts, one part a step. In a long job your oldest steps leave your view and a short "
+    "summary takes their place: put the facts you will need later in your plan as you go.")
 
 
 def brief(today=None, began=None):
@@ -125,6 +131,50 @@ def step_back(events, prompt):
             "You were reminded before. If a part is still not started, your very next step must start it, for example "
             "by writing its file; do not search or look any further first.]" if told else
             "If the work is moving, carry on.]"))})
+
+
+def readable(arrived):
+    """What a cut-off call's input held, as text a person can read: the longest piece of text in it when the
+    broken end can be closed, else as it came."""
+    def strings(value):
+        if type(value) is str:
+            yield value
+        elif type(value) is dict:
+            for item in value.values():
+                yield from strings(item)
+        elif type(value) is list:
+            for item in value:
+                yield from strings(item)
+
+    if type(arrived) is not str:
+        return ""
+    for trim in range(7):  # the end may be half an escape, such as a lone backslash or a cut \u00e
+        for tail in ('"}', '"]}', '"}}', "}", ""):
+            try:
+                found = list(strings(json.loads(arrived[:len(arrived) - trim] + tail)))
+            except (ValueError, RecursionError):
+                continue
+            if found:
+                return max(found, key=len)
+    return arrived
+
+
+def cuts(events):
+    """How many steps of this message's turn ran into the length limit."""
+    return sum(event["kind"] == STEP_CUT for event in _this_turn(events))
+
+
+def step_cut(cut):
+    """The record of a step cut at the length limit (hosted.StepCut): what arrived, for the operator, and the
+    runtime's words to the model. The cut-off call was not run and is no part of the model's history."""
+    limit = f" (about {cut.limit:,} tokens)" if type(cut.limit) is int else ""
+    where = f" in the middle of a call to {cut.tool}, so that call was not run and nothing from it was saved" if cut.tool else (
+        ", so nothing from it was used")
+    text = readable(cut.arrived) if cut.tool else cut.text
+    return (STEP_CUT, {"tool": cut.tool, "arrived": text[:MAX_ARRIVED], "chars": len(text), "text": (
+        f"[Runtime, not the operator: your last step was cut off at the length limit for one step{limit}{where}. "
+        "Do it again in smaller pieces: a long file or a long report in several parts, one part a step.]")}
+        | ({"said": cut.text[:MAX_PARTIAL]} if cut.tool and cut.text.strip() else {}))
 
 
 def _this_turn(events):

@@ -184,6 +184,24 @@ class AnthropicWire(unittest.TestCase):
             self.assertIn(stop, str(caught.exception))
             self.assertTrue(caught.exception.sent)
             self.assertEqual(caught.exception.usage, Usage(50, 7))
+        # At the output limit what arrived is kept, not thrown away: the words it had said, and of a call it was
+        # in the middle of, the name and the input as far as it came. That call is never run, whole-looking or not.
+        for blocks, text, cut in (
+                ([{"type": "text", "text": "Half an ans"}], "Half an ans", None),
+                ([{"type": "text", "text": "Writing."}, tool_use("t", WRITE, {"path": "a"})], "Writing.", ("file.write", '{"path": "a"}')),
+                ([{"type": "tool_use", "id": "t", "name": WRITE, "cut": '{"path": "r.md", "text": "# Rep'}], "",
+                 ("file.write", '{"path": "r.md", "text": "# Rep')),
+                ([{"type": "tool_use", "id": "t", "name": WRITE, "input": {}}], "", ("file.write", ""))):
+            with self.assertRaises(anthropic_messages.ReplyCut) as caught:
+                list(anthropic_messages.parse(json.dumps(message(blocks, "max_tokens", {"input_tokens": 5, "output_tokens": 9})), names))
+            self.assertEqual((caught.exception.text, caught.exception.cut, caught.exception.usage), (text, cut, Usage(5, 9)))
+        # A call before the last one is whole and still is not run: the step as a whole was cut.
+        with self.assertRaises(anthropic_messages.ReplyCut):
+            list(anthropic_messages.parse(json.dumps(message([tool_use("a", WRITE, {"path": "a"}), tool_use("b", WRITE, {"path": "b"})],
+                                                             "max_tokens")), names))
+        # A call cut short with any other ending is still refused as a reply that makes no sense.
+        with self.assertRaises(ValueError):
+            list(anthropic_messages.parse(json.dumps(message([{"type": "tool_use", "id": "t", "name": WRITE, "cut": "{"}], "tool_use")), names))
         PARTS.add("reply")
 
 
@@ -367,8 +385,8 @@ class AnthropicSeat(unittest.TestCase):
         self.assertEqual(unkeyed.requests[0][1]["x-api-key"], lab.secret)
         # A reply cut at the output limit runs none of its tool calls, says why, and its counts are kept.
         state, code, usage, _ = refusals["cut short"]
-        self.assertEqual((state, code), ("FAILED", "provider failed: ReplyStopped: the provider stopped the reply at "
-                                                   "its output limit (stop_reason max_tokens); it was not used"))
+        self.assertEqual((state, code), ("FAILED", "provider failed: StepCut: the model hit its length limit in the middle of a "
+                                                   "step, so the step was not run; ask it to go on in smaller steps"))
         self.assertEqual([(u["outcome"], u["prompt_tokens"], u["output_tokens"]) for u in usage],
                          [("failed", 900, 2000)])
         self.assertFalse((lab.work / "cut.txt").exists())
