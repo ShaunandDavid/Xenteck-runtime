@@ -41,6 +41,29 @@ class WebFetchError(ValueError):
     """A refused or failed fetch; its message names the rule, never page content."""
 
 
+class LoadFailed(WebFetchError):
+    """A page that could not be loaded. Nothing was refused: the site was down, slow or out of reach."""
+
+
+NOT_A_REFUSAL = "that is a failure to load, not a refusal"
+
+
+def load_failed(exc):
+    """The LoadFailed for an httpx error, saying which of the three it was (both seats of 2026-12-31 read
+    "the fetch failed (connection, TLS or timeout)" beside the word refused and took a dead site for the wall)."""
+    import httpx
+    said = f"{exc} {exc.__cause__ or ''}".upper()
+    if isinstance(exc, httpx.TimeoutException):
+        what = "the site did not answer in time"
+    elif isinstance(exc, httpx.ConnectError) and ("CERTIFICATE" in said or "SSL" in said or "TLS" in said):
+        what = "the site's certificate was not accepted"
+    elif isinstance(exc, httpx.ConnectError):
+        what = "the site could not be reached"
+    else:
+        what = "the connection broke while the page was being read"
+    return LoadFailed(f"{what}; {NOT_A_REFUSAL}")
+
+
 def checked_url(url):
     if type(url) is not str or not url or len(url) > MAX_URL or any(ord(c) < 33 or ord(c) == 127 for c in url):
         raise WebFetchError("give one https:// URL without spaces")
@@ -69,6 +92,34 @@ def public(address):
     return ip.is_global and not ip.is_multicast and not ip.is_reserved
 
 
+def _way_out(family):
+    """Whether this machine has a way out for this kind of address. Nothing is sent: a UDP socket is only
+    pointed at an address kept for documentation, which fails at once where there is no route."""
+    try:
+        with socket.socket(family, socket.SOCK_DGRAM) as probe:
+            probe.connect(("192.0.2.1" if family == socket.AF_INET else "2001:db8::1", 443))
+        return True
+    except OSError:
+        return False
+
+
+def ordered(addresses, way_out=_way_out):
+    """Every address a name has, the one to use in front: a kind this machine has a way out for before a kind
+    it has none for, IPv4 before IPv6, then by its text so the choice is the same each time.
+
+    Every caller checks the whole list and then uses the first. Sorted as text alone, an IPv6 address stood
+    before any IPv4 address that begins with 3 to 9, so on a machine without IPv6 a site with both kinds could
+    not be reached at all, by reader, browser, gateway or provider call (Grandpa's two seats, 2026-12-31:
+    httpbin.org and httpbingo.org, while his own Chrome reached them)."""
+    def version(address):
+        try:
+            return ipaddress.ip_address(address).version
+        except ValueError:
+            return 9  # not an address: left for the caller's own check to refuse
+    reach = {4: way_out(socket.AF_INET), 6: way_out(socket.AF_INET6)}
+    return sorted(set(addresses), key=lambda address: (not reach.get(version(address), False), version(address), address))
+
+
 async def resolve(host):
     try:
         ipaddress.ip_address(host)
@@ -79,7 +130,7 @@ async def resolve(host):
         rows = await asyncio.get_running_loop().getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     except OSError:
         raise WebFetchError("the host name did not resolve") from None
-    return sorted({row[4][0] for row in rows})
+    return ordered(row[4][0] for row in rows)
 
 
 async def checked_address(host, resolver=resolve):
@@ -180,8 +231,8 @@ class WebFetch:
                             clipped = True
                             break
                     text = bytes(body).decode(response.encoding or "utf-8", "replace")
-            except httpx.HTTPError:
-                raise WebFetchError("the fetch failed (connection, TLS or timeout)") from None
+            except httpx.HTTPError as exc:
+                raise load_failed(exc) from None
         links, scripted = [], False
         if kind in ("text/html", "application/xhtml+xml"):
             parser = _Text(url)

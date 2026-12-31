@@ -346,7 +346,7 @@ jobs:
           grep -Fqx 'A web fetch never contacted a host that resolves to a private or loopback address' "$scratch/web.log"
           grep -Fqx 'An open seat waited for the operator before a web fetch, then fetched the approved URL once' "$scratch/web.log"
           grep -Fqx 'A hold committed before a web fetch was sent stopped it' "$scratch/web.log"
-          grep -Eq '^Ran 11 tests' "$scratch/web.log"
+          grep -Eq '^Ran 13 tests' "$scratch/web.log"
           grep -Fqx 'OK (skipped=1)' "$scratch/web.log"  # the real-internet test is opt-in
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_search.py -v 2>&1 | tee "$scratch/search.log"
@@ -362,7 +362,8 @@ jobs:
           grep -Fqx 'An open seat waited for the operator before opening a page, then opened the approved URL once' "$scratch/browser.log"
           grep -Fqx 'A hold committed while a page loaded stopped the browser before it fetched anything more' "$scratch/browser.log"
           grep -Fqx 'A browser start that stayed silent was stopped and the browser started once more; the second start read the page' "$scratch/browser.log"
-          grep -Eq '^Ran 14 tests' "$scratch/browser.log"
+          grep -Fqx "A page out of reach was listed as failed to load, with the browser's own connection error, and a rule was still a refusal" "$scratch/browser.log"
+          grep -Eq '^Ran 15 tests' "$scratch/browser.log"
           grep -Fqx 'OK' "$scratch/browser.log"
           # Row 10 with a browser whose first start stays silent: started once more, the row still passes.
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \

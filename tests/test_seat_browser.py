@@ -347,6 +347,30 @@ class SeatBrowserLive(unittest.TestCase):
         print("A browser start that stayed silent was stopped and the browser started once more; "
               "the second start read the page")
 
+    def test_a_page_that_cannot_be_reached_is_a_failure_to_load_not_a_refusal(self):
+        """Both seats of 2026-12-31 saw a site that was out of reach listed as "refused" with the browser's own
+        "blocked" error, and took it for the wall."""
+        class Down(Site):
+            def __call__(self, request):
+                if request.url.path in {"/style.css", "/down"}:
+                    self.requests.append(request)
+                    raise httpx.ConnectError("All connection attempts failed")
+                return super().__call__(request)
+        words = "the site could not be reached; that is a failure to load, not a refusal"
+        result = self.open("https://docs.example.org/seat", Down())
+        listed = {(r["method"], r["url"]): r for r in result["requests"]}
+        style = listed[("GET", "https://docs.example.org/style.css")]
+        self.assertEqual((style["decision"], style["reason"], result["failed to load"]), ("failed", words, 1))
+        self.assertIn("Read in a real browser.", result["content"])  # the page itself still opened
+        self.assertEqual(listed[("POST", "https://docs.example.org/save")]["decision"], "refused")  # a rule is still a refusal
+        # The page asked for, itself out of reach: the browser's own error is a connection error, not "blocked".
+        result = self.open("https://docs.example.org/down", Down())
+        self.assertEqual([(r["decision"], r["reason"]) for r in result["requests"]], [("failed", words)])
+        self.assertIn("ERR_CONNECTION_FAILED", result["error"])
+        self.assertNotIn("BLOCKED", result["error"])
+        self.assertEqual(result["refused"], 0)
+        print("A page out of reach was listed as failed to load, with the browser's own connection error, and a rule was still a refusal")
+
     def test_the_browser_has_no_network_of_its_own(self):
         connections = []
 

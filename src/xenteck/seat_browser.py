@@ -33,8 +33,8 @@ from urllib.parse import quote, unquote, urlsplit
 
 from .policy import ToolSpec
 from .seat_web import (
-    AGENT, MAX_BYTES, MAX_LINKS, MAX_TEXT, MAX_URL, TIMEOUT, WebFetchError, checked_address, checked_url,
-    pinned_url, resolve,
+    AGENT, MAX_BYTES, MAX_LINKS, MAX_TEXT, MAX_URL, TIMEOUT, LoadFailed, WebFetchError, checked_address, checked_url,
+    load_failed, pinned_url, resolve,
 )
 
 SCOPE = "web:browse"
@@ -165,7 +165,7 @@ class _Page:
 
     def __init__(self, host, address, client, governance):
         self.host, self.address, self.client, self.governance = host, address, client, governance
-        self.requests, self.unlisted, self.refused = [], 0, 0
+        self.requests, self.unlisted, self.refused, self.failed = [], 0, 0, 0
         self.count, self.total, self.busy = 0, 0, 0
         self.last = asyncio.get_running_loop().time()
         self.loaded, self.failure, self.tasks, self.armed = asyncio.Event(), None, set(), False
@@ -223,8 +223,8 @@ class _Page:
                 kept = [{"name": name, "value": value[:MAX_URL]} for name, value in response.headers.items()
                         if name.lower() in self.pass_headers]
                 return response.status_code, kept, bytes(body)
-        except httpx.HTTPError:
-            raise WebFetchError("the fetch failed (connection, TLS or timeout)") from None
+        except httpx.HTTPError as exc:
+            raise load_failed(exc) from None
 
     async def decide(self, pipe, session, params):
         self.busy += 1
@@ -246,6 +246,12 @@ class _Page:
                     reply = ("Fetch.fulfillRequest", {"requestId": params["requestId"], "responseCode": status,
                                                       "responseHeaders": headers,
                                                       "body": base64.b64encode(body).decode("ascii")})
+                except LoadFailed as exc:
+                    # Not the wall: the site was down, slow or out of reach. Said as that, to the page (so the
+                    # browser's own error is a connection error, not "blocked") and in the list of requests.
+                    self.failed += 1
+                    entry.update(decision="failed", reason=str(exc))
+                    reply = ("Fetch.failRequest", {"requestId": params["requestId"], "errorReason": "ConnectionFailed"})
                 except WebFetchError as exc:
                     reason = str(exc)
             if reply is None:
@@ -387,7 +393,8 @@ class SeatBrowser:
         if "picture" not in seen:
             raise BrowserError(f"that page did not open: {seen.get('error', 'the browser said nothing')}")
         text = seen.get("content", "")
-        refused = [f"{entry['url']}: {entry['reason']}" for entry in seen["requests"] if entry.get("decision") == "refused"]
+        refused = [f"{entry['url']}: {entry['reason']}" for entry in seen["requests"]
+                   if entry.get("decision") in {"refused", "failed"}]
         missing = [entry["url"].replace(f"https://{BUILT_HOST}/", "") for entry in seen["requests"]
                    if entry.get("status") == 404 and not entry["url"].endswith("/favicon.ico")]
         return {"title": seen.get("title", ""), "text": text[:4_000], "errors": seen["errors"], "picture": seen["picture"]} | (
@@ -474,6 +481,8 @@ class SeatBrowser:
                 if page.unlisted:
                     result["requests_not_listed"] = page.unlisted
                 result["refused"] = page.refused
+                if page.failed:
+                    result["failed to load"] = page.failed
                 return result
         finally:
             if pump is not None:

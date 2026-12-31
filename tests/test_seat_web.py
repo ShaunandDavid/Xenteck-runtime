@@ -71,6 +71,10 @@ async def public_dns(host):
     return ["93.184.216.34"]
 
 
+async def _later(value):
+    return value
+
+
 @unittest.skipIf(httpx is None, "requires httpx (the search extra)")
 class SeatWeb(unittest.TestCase):
     def setUp(self):
@@ -97,6 +101,55 @@ class SeatWeb(unittest.TestCase):
                 self.assertFalse(public(address))
         self.assertTrue(public("93.184.216.34"))
         self.assertTrue(public("2606:2800:220:1:248:1893:25c8:1946"))
+
+    def test_the_address_used_is_one_this_machine_can_reach(self):
+        """Grandpa's two seats, 2026-12-31: httpbin.org and httpbingo.org could not be reached by reader, browser
+        or terminal, while his own Chrome reached them. Their addresses were sorted as text and only the first was
+        tried: an IPv6 one, on a Linux side with no IPv6 way out."""
+        from unittest import mock
+        import socket
+        from xenteck import seat_web
+        bin_ = ["54.172.45.38", "3.221.253.123", "44.209.237.184", "2600:1f18:2da1:d400:5c03:f07e:e0be:7edd"]
+        bingo = ["66.241.125.232", "2a09:8280:1:7fcb:9efa:a365:aa2a:d036"]
+        only4, only6 = (lambda family: family == socket.AF_INET), (lambda family: family == socket.AF_INET6)
+        self.assertEqual(sorted(bin_)[0], bin_[3])      # what was used before: the one it could not reach
+        self.assertEqual(sorted(bingo)[0], bingo[1])
+        self.assertEqual(seat_web.ordered(bin_, only4), ["3.221.253.123", "44.209.237.184", "54.172.45.38", bin_[3]])
+        self.assertEqual(seat_web.ordered(bingo, only4)[0], "66.241.125.232")
+        self.assertEqual(seat_web.ordered(bingo, lambda family: True)[0], "66.241.125.232")   # both ways out: the older kind first
+        self.assertEqual(seat_web.ordered(bingo, only6)[0], bingo[1])                         # a machine with IPv6 only
+        self.assertEqual(seat_web.ordered(bingo, lambda family: False)[0], "66.241.125.232")  # no way out seen: unchanged order
+        self.assertEqual(seat_web.ordered(["not-an-address", *bingo, bingo[0]], only4), ["66.241.125.232", bingo[1], "not-an-address"])
+        # The whole list still goes to the caller, so one private address among them still refuses the name.
+        with self.assertRaises(WebFetchError):
+            asyncio.run(seat_web.checked_address("x.test", lambda host: _later(seat_web.ordered([*bingo, "10.0.0.1"], only4))))
+        self.assertEqual(asyncio.run(seat_web.checked_address("x.test", lambda host: _later(seat_web.ordered(bingo, only4)))), "66.241.125.232")
+
+        async def looked_up():
+            rows = [(socket.AF_INET6, 1, 6, "", (bingo[1], 443, 0, 0)), (socket.AF_INET, 1, 6, "", (bingo[0], 443))]
+            with mock.patch.object(asyncio.get_running_loop(), "getaddrinfo", mock.AsyncMock(return_value=rows)), \
+                    mock.patch.object(seat_web, "_way_out", only4):
+                return await seat_web.resolve("httpbingo.test")
+        self.assertEqual(asyncio.run(looked_up()), bingo)
+        self.assertIn(seat_web._way_out(socket.AF_INET), (True, False))  # asks this machine, sends nothing, never raises
+        self.assertIn(seat_web._way_out(socket.AF_INET6), (True, False))
+
+    def test_a_page_that_did_not_load_is_said_as_that_and_which_way(self):
+        from xenteck.seat_web import LoadFailed, load_failed
+        for error, words in ((httpx.ConnectTimeout("slow"), "the site did not answer in time"),
+                             (httpx.ReadTimeout("slow"), "the site did not answer in time"),
+                             (httpx.ConnectError("All connection attempts failed"), "the site could not be reached"),
+                             (httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"),
+                              "the site's certificate was not accepted"),
+                             (httpx.RemoteProtocolError("peer closed"), "the connection broke while the page was being read")):
+            failed = load_failed(error)
+            self.assertIsInstance(failed, LoadFailed)
+            self.assertEqual(str(failed), f"{words}; that is a failure to load, not a refusal")
+
+        def down(request):
+            raise httpx.ConnectError("All connection attempts failed")
+        with self.assertRaisesRegex(LoadFailed, "could not be reached; that is a failure to load, not a refusal"):
+            asyncio.run(WebFetch(resolver=public_dns, transport=httpx.MockTransport(down)).fetch("https://example.com/"))
 
     def test_fetch_pins_the_checked_address_and_returns_text(self):
         site = Site()

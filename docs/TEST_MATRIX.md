@@ -3482,3 +3482,13 @@ Decisions, and exactly what goes out: docs/DECISIONS.md, same date.
 | `tests/test_seat_summary.py` (now 8): a conversation with a picture in it is summarized in words, no summary fails, and a real turn is still sent the picture (fails without the fix) | Integration-tested (local and hosted) |
 | The window drawing a cut step ("What had arrived") in a browser | Not run |
 | A real provider cutting a real step; a real model going on in smaller pieces | Not run |
+
+## A site with both kinds of address, and a failure to load (2026-12-31)
+
+| What | Evidence |
+|---|---|
+| `tests/test_seat_web.py` (now 13): the two sites' own addresses, sorted as before, put the unreachable one first; ordered by what the machine can reach they put an IPv4 one first, an IPv6 one first on a machine with IPv6 only, and are unchanged where no way out is seen; a private address among them still refuses the name; a look-up is put in that order; asking the machine sends nothing and never raises | Unit-tested (local and hosted) |
+| The same file: an out-of-time, an out-of-reach, a certificate and a broken connection each get their own sentence ending "not a refusal"; the reader raises it | Unit-tested (local and hosted) |
+| `tests/test_seat_browser.py` (now 15), a real headless browser: a file of the page that is out of reach is listed "failed" with that sentence and counted apart, a rule is still "refused", and a page itself out of reach ends with the browser's own connection error, never "blocked" | Integration-tested (local and hosted) |
+| The gateway and a provider call choosing the reachable address | By reading: both take the first of the same ordered list. Not run against a real site |
+| His laptop reaching httpbin.org and httpbingo.org from the seat | Not run: after he updates |

@@ -3315,3 +3315,29 @@ Same direction as the open seat. Three changes, each with the default path uncha
 - **Not checked.** No real provider was called: the tests use stand-ins that answer the way the makers' pages
   describe. The raw reply of his failed step was never kept, so the cause rests on the code path, the timing (184
   seconds at about 85 tokens a second) and the missing report file.
+
+## A site with both kinds of address could not be reached (2026-12-31, Eastern)
+
+- **What the seats met.** Asked to open a page that shows a visitor its own address and headers, gpt-6.3-astra
+  tried httpbin.org and then httpbingo.org, by page reader, browser and terminal: three failures each, listed as
+  "refused". The Claude seat met the same on httpbin.org and ifconfig.me. Grandpa's own Chrome opened httpbingo.org
+  at once. Other sites worked for both seats.
+- **The cause.** `seat_web.resolve` returned every address of a name sorted as text, and every caller (the reader,
+  the browser, the gateway, a provider call, GitHub, a connected app) checks the whole list and then uses the
+  first. As text an IPv6 address such as `2600:...` stands before any IPv4 address that begins with 3 to 9. His
+  laptop's Linux side has no IPv6 way out: on 2026-12-31 every IPv6 connect from it failed and every IPv4 connect
+  worked, and the two sites that failed are the two whose first sorted address is IPv6.
+- **The fix.** `seat_web.ordered`: a kind of address this machine has a way out for comes before a kind it has
+  none for, IPv4 before IPv6, then by text so the choice is the same each time. Whether there is a way out is
+  asked of the machine itself by pointing a UDP socket at an address kept for documentation; nothing is sent. The
+  rule that every address of the name must be public is unchanged and still reads the whole list.
+- **A failure to load is said as one.** The reader and the browser said "the fetch failed (connection, TLS or
+  timeout)" for three different things, and the browser listed it as "refused" and failed the request to the page
+  as blocked. Both seats, told not to work around a refusal, stopped. Now `seat_web.LoadFailed` says which it was
+  (did not answer in time, could not be reached, certificate not accepted, connection broke) and adds "that is a
+  failure to load, not a refusal"; the browser lists the request as "failed", counts it apart from refusals, and
+  fails it to the page as a connection failure, so the browser's own error reads that way too.
+- **Not done.** One address is still chosen and used; a second is not tried when the first cannot be connected
+  to. The gateway's 502 to the terminal still reads "CONNECT tunnel failed" in curl; its own sentence ("could not
+  connect to the host") is in the reply curl does not show.
+- **Not checked.** The fix has not run on his laptop: it lands when he updates. A machine with IPv6 only.
