@@ -52,6 +52,7 @@ header .ghost{padding:.35rem .65rem;font-size:.92rem}
 .writing>:last-child::after{content:"";display:inline-block;width:.5em;height:1em;margin-left:.15em;vertical-align:text-bottom;background:var(--accent);border-radius:2px}
 .cut{opacity:.75}
 .model>:first-child{margin-top:0}.model>:last-child{margin-bottom:0}
+.keep{margin:-.5rem 0 1rem;font-size:.85rem}.keep a{color:var(--soft)}
 .model h2,.model h3,.model h4{font-size:1.05rem;margin:1.2em 0 .4em}
 .model p,.model ul,.model ol{margin:.6em 0}.model ul,.model ol{padding-left:1.4rem}
 a{color:var(--accent)}

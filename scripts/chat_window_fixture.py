@@ -51,6 +51,7 @@ const frame = document.createElement('iframe'); frame.src = 'OUT/frame'; documen
 fetch('OUT/fetch').then(() => 'reached', () => 'stopped').then(how => { document.getElementById('out').textContent = 'outside: ' + how; });
 </script></body></html>
 """
+LONG = "# Seat report\n\n" + "\n\n".join(f"## Part {n}\n\n" + "A finding, said plainly, with where it was seen. " * 8 for n in range(1, 5))
 HALF = '{"path": "report.md", "text": "# Report\\nLine one.\\nHalf of line tw'
 outside = ""
 
@@ -91,6 +92,8 @@ def model(body):
                        (WRITE, {"path": "site/own.js", "text": "window.OWN = 7;\n"}),
                        (WRITE, {"path": "site/own.css", "text": "#own { color: rgb(1, 2, 3); }\n"})),
                 said("Built `site/index.html`.")][min(steps, 1)]
+    if asked.startswith("Give me the whole report"):
+        return said(LONG)
     if asked.startswith("Which model"):
         return said("I am " + body["model"] + ".")
     return said("You said: " + asked)

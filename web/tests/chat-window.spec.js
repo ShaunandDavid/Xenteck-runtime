@@ -231,6 +231,34 @@ test('chat window: a page a model built runs its own files and reaches no other 
   console.log('Chat window: a page a model built ran its own script, style and file, and a sheet, picture, script, fetch, beacon, socket, frame and form to another address all stayed in');
 });
 
+test('chat window: a report it wrote reads in the window, and a long answer is saved as a file',async({page})=>{
+  test.setTimeout(90000);
+  const clean=watch(page);
+  await enter(page);
+  await say(page,'Write a long report');
+  await expect(page.locator('.model').last()).toHaveText('Done, in two parts.');
+  await expect(page.locator('.keep')).toHaveCount(0);  // a short answer gets no link
+  await page.getByRole('button',{name:'Files',exact:true}).click();
+  const files=page.getByRole('complementary',{name:'Files'});
+  await files.getByRole('button',{name:/report-1\.md/}).click();
+  await expect(files.locator('#file-view').getByRole('heading',{name:'Report'})).toBeVisible();  // formatted, not raw marks
+  await expect(files.locator('#file-view pre')).toHaveCount(0);
+  const [report]=await Promise.all([page.waitForEvent('download'),files.getByRole('link',{name:'Download'}).click()]);
+  expect(report.suggestedFilename()).toBe('report-1.md');
+  expect(readFileSync(await report.path(),'utf8')).toBe('# Report\nLine one.\n');
+  await say(page,'Give me the whole report');
+  const link=page.getByRole('link',{name:'Save this answer as a file'});
+  await expect(link).toHaveCount(1);
+  const [answer]=await Promise.all([page.waitForEvent('download'),link.click()]);
+  expect(answer.suggestedFilename()).toBe('Seat report.md');
+  const kept=readFileSync(await answer.path(),'utf8');
+  expect(kept.startsWith('# Seat report\n\n## Part 1\n\nA finding, said plainly')).toBe(true);  // the answer's own text, marks and all
+  expect(kept.length).toBeGreaterThan(1500);
+  expect(kept).toContain('## Part 4');
+  clean();
+  console.log('Chat window: a Markdown report it wrote read formatted in the window and came down whole, and a long answer was saved as a Markdown file');
+});
+
 test('chat window: on a phone, in the dark, the list, an ask and a file stay in reach',async({browser})=>{
   test.setTimeout(90000);
   const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',hasTouch:true,isMobile:true});

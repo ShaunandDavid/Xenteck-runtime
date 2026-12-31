@@ -257,6 +257,8 @@ then. If it did, it writes a short skill: a name, when to use it, the steps, wha
 - Under each picture: **Save the picture**, and **Open the page** when it is a page a model built.
 - When a model's provider will not take a picture, the job goes on without it, the model is told, and pictures are
   tried again after ten minutes. A line in the conversation says so.
+- A long answer has **Save this answer as a file** under it: the answer's own text as a Markdown file. A report
+  it wrote as a `.md` file reads formatted under **Files**, with **Download** beside it.
 - A web page a model builds opens in its own tab: click its name in the answer, or **Open** in the files
   list. It is served under `localhost`, not the window's `127.0.0.1`. To a browser those are two sites, so
   the page cannot read the window's code or act in it. It can read the workspace's other files.

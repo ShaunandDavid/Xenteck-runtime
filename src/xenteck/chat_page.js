@@ -76,6 +76,19 @@ function codeBlock(text) {
   return make('div', {class: 'code'}, make('pre', {}, make('code', {textContent: text})), button);
 }
 
+// A long answer is his to keep: one quiet link under it saves the answer's own text as a Markdown file.
+// Grandpa, 2026-12-31: "we have the option to download it ... I actually kind of prefer the MD file or a .text file."
+const LONG_ANSWER = 1500;
+function keep(text) {
+  const first = (text.split('\n').find(line => line.trim()) || '').replace(/^[#>*\-\s]+/, '').replace(/[^\p{L}\p{N} ]+/gu, ' ').trim().split(/\s+/).slice(0, 6).join(' ');
+  const link = make('a', {href: '#', textContent: 'Save this answer as a file', download: (first || 'answer') + '.md', onclick: () => {
+    const url = URL.createObjectURL(new Blob([text], {type: 'text/markdown'}));
+    link.href = url;  // set before the browser follows the click
+    setTimeout(() => { URL.revokeObjectURL(url); link.href = '#'; }, 60000);
+  }});
+  return make('div', {class: 'keep'}, link);
+}
+
 function markdown(source) {
   const root = make('div', {class: 'model'});
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
@@ -299,7 +312,9 @@ function draw(item) {
   const c = column();
   switch (item.type) {
     case 'you': c.append(make('div', {class: 'you', textContent: item.text})); break;
-    case 'model': c.append(markdown(item.text)); break;
+    case 'model': c.append(markdown(item.text));
+      if (item.text.length >= LONG_ANSWER) c.append(keep(item.text));  // a long answer can be kept as a file
+      break;
     case 'step': c.append(step(item)); break;
     case 'started': settle(item.operation, 'busy', 'working'); break;
     case 'result': {
@@ -845,7 +860,9 @@ async function showFile(file) {
   else if (blob.type.startsWith('video/')) view.push(make('video', {src: shownUrl, controls: true, preload: 'metadata', 'aria-label': file.path}));
   else {
     const text = blob.size <= 400000 ? await blob.text() : null;
-    view.push(text === null || text.includes('\u0000') ? make('p', {class: 'note', textContent: 'This one does not show as text. Download it to open it.'}) : make('pre', {textContent: text}));
+    // A report it wrote in Markdown reads here as it would in an answer; any other text shows as it is.
+    view.push(text === null || text.includes('\u0000') ? make('p', {class: 'note', textContent: 'This one does not show as text. Download it to open it.'})
+      : /\.(md|markdown)$/i.test(file.path) ? markdown(text) : make('pre', {textContent: text}));
   }
   $('file-view').hidden = false; $('file-view').replaceChildren(...view);
 }

@@ -3505,3 +3505,10 @@ Decisions, and exactly what goes out: docs/DECISIONS.md, same date.
 | `tests/test_tryout_rehearsed.py`: starting the window asked the stand-in search service `/healthz` and nothing else | Integration-tested (local and hosted) |
 | `tests/test_chat_window.py`: with a kept home the terminal's path ends with the home's programs and begins with the image's | Unit-tested |
 | A real maker accepting the request; GitHub accepting it; a real SearXNG at start-up; a seat's commit pushed with the new identity; the kept home on a real terminal | Not run here. The hosted Windows run starts the real search service and the real terminal; makers and GitHub are his first calls |
+
+## Keeping a long answer and a report (2026-12-31)
+
+| What | Evidence |
+|---|---|
+| `web/tests/chat-window.spec.js`, a real browser: a `.md` file a model wrote reads formatted in Files (a heading, no raw block) and comes down whole and unchanged; a short answer has no link; a long answer has one, and the file it saves is named from its first line and holds the answer's own text | Browser-tested (local; hosted on its pull request) |
+| Word, PDF, a whole conversation as one file | Not built |

@@ -1730,6 +1730,7 @@ jobs:
           grep -Fqx 'Chat window: a reply was on the page before it was finished, and a stop kept what was there' "$scratch/window.log"
           grep -Fqx 'Chat window: a step cut at the length limit was on the page with what had arrived, and the model went on in a smaller piece' "$scratch/window.log"
           grep -Fqx 'Chat window: a page a model built ran its own script, style and file, and a sheet, picture, script, fetch, beacon, socket, frame and form to another address all stayed in' "$scratch/window.log"
+          grep -Fqx 'Chat window: a Markdown report it wrote read formatted in the window and came down whole, and a long answer was saved as a Markdown file' "$scratch/window.log"
           grep -Fqx 'Chat window on a phone: the list, an ask and a file it made stayed in reach' "$scratch/window.log"
           grep -Fqx 'Chat window: a model on this computer was added with no key, its size was on the page before anything came down, and it did a tool job' "$scratch/window.log"
           grep -Fqx 'Chat window: a model file of his own was browsed for, said first, copied in and did a tool job; one that only talks said so, and Remove took it off' "$scratch/window.log"

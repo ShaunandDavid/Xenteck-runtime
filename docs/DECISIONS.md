@@ -3381,3 +3381,16 @@ stranger could see. These are the ones that were ours to stop.
 - **Not checked.** A real maker with the new words in the request: his first call after the update is the test,
   and if a maker turns it away the words are in `seat_web.agent`. A real SearXNG's `/healthz` from the starter
   (the hosted Windows run does it).
+
+## A long answer and a written report are his to keep (2026-12-31, Eastern)
+
+Grandpa, 2026-12-31, after a seat's report came as four files he had to go and find: "what if we pasted all 4 in
+the window, and then we have the option to download it ... I actually kind of prefer the MD file or a .text file."
+
+- **A long answer.** Under an answer of 1,500 characters or more there is one quiet link, **Save this answer as a
+  file**. It saves the answer's own text, marks and all, as a Markdown file named from its first line. A short
+  answer gets no link: the window stays quiet.
+- **A report it wrote.** A `.md` file opened from Files reads formatted, as an answer does, in place of raw
+  marks. **Download** beside it was already there and brings the file down whole.
+- **Not done.** Word or PDF. One file for a whole conversation. A file name in an answer is a link only when it is
+  a page (`.html`); a report's name is not yet one.
