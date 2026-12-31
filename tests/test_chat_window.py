@@ -570,9 +570,20 @@ class ChatWindow(unittest.TestCase):
             self.assertEqual((got.status_code, got.headers["content-type"].split(";")[0]), (200, kind), path)
             self.assertEqual((got.headers["x-content-type-options"], got.headers["referrer-policy"]), ("nosniff", "no-referrer"))
             self.assertNotIn("access-control-allow-origin", got.headers)
+            # The page runs in his own browser, outside the wall: it gets its own files and scripts, and no other address.
+            policy = dict(part.strip().split(" ", 1) for part in got.headers["content-security-policy"].split(";"))
+            self.assertEqual(got.headers["content-security-policy"], chat_api.SHOWN_CSP)
+            self.assertEqual(policy["default-src"], "'self' data: blob:")
+            self.assertEqual(policy["connect-src"], "'self' data: blob:")
+            self.assertEqual((policy["form-action"], policy["base-uri"], policy["object-src"]), ("'self'", "'self'", "'none'"))
+            self.assertIn("'unsafe-inline'", policy["script-src"])  # a page in one file still runs
+            for name, sources in policy.items():
+                self.assertNotRegex(sources, r"\*|https?:|wss?:", name)  # no source is an outside address or any address
         for path in ("sneaky.html", ".env", ".git/a.html", "nothing.html", "%2e%2e/state.sqlite", "site/..%2f..%2fstate.sqlite"):
             self.assertEqual(there.get(base + path).status_code, 404, path)
         self.assertEqual(there.get("/show/wrong/site/index.html").status_code, 404)
+        self.assertEqual(there.get("/show/wrong/site/index.html").headers["content-security-policy"], chat_api.SHOWN_CSP)
+        self.assertEqual(window.http.get("/window/").headers["content-security-policy"], chat_api.CSP)  # the window keeps its own
         # That address answers nothing of the window's, not even with the code; the window's shows no page.
         code = {"authorization": window.http.headers["authorization"]}
         for path in ("/window/", "/chats", "/chat/setup", "/chat/file?path=blob.bin", "/tasks"):
@@ -622,6 +633,10 @@ class FreeInside(unittest.TestCase):
             argv = shell(tmp=root / "tmp").argv("x", root, "true")
             self.assertIn(f"type=bind,src={root}/tmp,dst=/tmp,bind-propagation=rprivate", argv)
             self.assertIn("--env=PYTHONPYCACHEPREFIX=/pycache", argv)  # the cache still goes with the container
+            # The kept home's programs are found, and last: none there can stand in for the image's own git or python.
+            (path,) = [item for item in argv if item.startswith("--env=PATH=")]
+            self.assertEqual(path.split("=", 2)[2].split(":")[-1], "/home/seat/.local/bin")
+            self.assertEqual(path.split("=", 2)[2].split(":")[0], "/usr/local/sbin")
             self.assertFalse(any(item.startswith("--tmpfs=/tmp") for item in argv))
             self.assertIn("/workspace, /tmp and your home folder last", shell(tmp=root / "tmp").spec().description)
             self.assertTrue(any(item.startswith("--tmpfs=/tmp") for item in shell().argv("x", root, "true")))

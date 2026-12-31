@@ -260,6 +260,9 @@ then. If it did, it writes a short skill: a name, when to use it, the steps, wha
 - A web page a model builds opens in its own tab: click its name in the answer, or **Open** in the files
   list. It is served under `localhost`, not the window's `127.0.0.1`. To a browser those are two sites, so
   the page cannot read the window's code or act in it. It can read the workspace's other files.
+  The page runs its own scripts and uses the workspace's own files, and reaches no other address: no library,
+  font or picture from the internet, and nothing sent out. A page that needs one keeps a copy beside it in the
+  workspace. A link in the page that you click still takes you where it says.
 - No claim of absolute security.
 
 ## Give it a GitHub account

@@ -69,7 +69,7 @@ class SeatGitTools(unittest.TestCase):
         clone = self.work / ".worktrees" / "fix"
         self.assertEqual(self.git("show", "seat/fix:app.py", cwd=clone), "print('fixed')\n")
         self.assertEqual(self.git("log", "-1", "--format=%H %an <%ae> %s", "seat/fix", cwd=clone).strip(),
-                         f"{made['commit']} XenTeck seat <seat@xenteck.invalid> Fix the greeting")
+                         f"{made['commit']} Seat <seat@seat.invalid> Fix the greeting")
         self.assertEqual(self.operator_view(), before)
         self.assertFalse((self.work / ".git" / "worktrees").exists())
         print("The seat committed on its own branch in an isolated clone and the operator's checkout was unchanged")

@@ -33,7 +33,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 from .policy import ToolSpec
 from .seat_web import (
-    AGENT, MAX_BYTES, MAX_LINKS, MAX_TEXT, MAX_URL, TIMEOUT, LoadFailed, WebFetchError, checked_address, checked_url,
+    MAX_BYTES, MAX_LINKS, MAX_TEXT, MAX_URL, TIMEOUT, LoadFailed, WebFetchError, agent, checked_address, checked_url,
     load_failed, pinned_url, resolve,
 )
 
@@ -203,13 +203,14 @@ class _Page:
         else:
             self.unlisted += 1
 
-    async def get(self, url, accept):
+    async def get(self, url, accept, browser=None):
         import httpx
         from .seat_agents import admit_caller
 
         host, address = await self.where(url)
         pinned, netloc = pinned_url(url, address)
-        headers = {"host": netloc, "user-agent": AGENT, "accept": accept}
+        # The page's requests say what the browser itself says it is; the runtime adds no name of its own.
+        headers = {"host": netloc, "user-agent": browser or agent(), "accept": accept}
         admit_caller(self.governance)
         try:
             async with self.client.stream("GET", pinned, headers=headers,
@@ -240,8 +241,11 @@ class _Page:
                 accept = str((request.get("headers") or {}).get("Accept", "*/*"))
                 if len(accept) > 256 or not accept.isprintable():
                     accept = "*/*"
+                browser = str((request.get("headers") or {}).get("User-Agent", ""))
+                if len(browser) > 256 or not browser.isprintable():
+                    browser = ""
                 try:
-                    status, headers, body = await self.get(url, accept)
+                    status, headers, body = await self.get(url, accept, browser)
                     entry.update(decision="fetched", status=status)
                     reply = ("Fetch.fulfillRequest", {"requestId": params["requestId"], "responseCode": status,
                                                       "responseHeaders": headers,
@@ -338,10 +342,10 @@ class _Built(_Page):
             self.known[host] = await checked_address(host, self.resolver)
         return host, self.known[host]
 
-    async def get(self, url, accept):
+    async def get(self, url, accept, browser=None):
         parts = urlsplit(url)
         if parts.hostname != BUILT_HOST:
-            return await super().get(url, accept)
+            return await super().get(url, accept, browser)
         path = unquote(parts.path).lstrip("/")
         try:
             data = self.read(path, MAX_TOTAL)

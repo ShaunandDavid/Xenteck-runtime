@@ -178,6 +178,59 @@ test('chat window: a reply appears as it is written, and a stop keeps what was t
   console.log('Chat window: a reply was on the page before it was finished, and a stop kept what was there');
 });
 
+test('chat window: a step cut at the length limit is shown with what had arrived, and the model goes on',async({page})=>{
+  test.setTimeout(90000);
+  const clean=watch(page);
+  await enter(page);
+  await say(page,'Write a long report');
+  const note=page.getByText('A step was cut off at the length limit in the middle of file.write. It was told to go on in smaller pieces.');
+  await expect(note).toBeVisible();
+  await expect(page.locator('.model.cut')).toHaveText('Writing it in one go.');  // what it said before the cut is kept too
+  const arrived=page.locator('details.arrived');
+  await expect(arrived.locator('summary')).toHaveText('What had arrived (34 characters)');
+  await expect(arrived.locator('pre')).toBeHidden();  // folded until he asks
+  await arrived.locator('summary').click();
+  await expect(arrived.locator('pre')).toHaveText('# Report\nLine one.\nHalf of line tw');
+  await expect(step(page,'Wrote report-1.md')).toHaveClass(/good/);  // it went on by itself, in a smaller piece
+  await expect(page.locator('.model').last()).toHaveText('Done, in two parts.');
+  await expect(page.getByText('It stopped:')).toHaveCount(0);
+  await page.reload();
+  await page.locator('#list .chat').click();
+  await expect(note).toBeVisible();  // it is in the record
+  await expect(page.locator('details.arrived summary')).toHaveText('What had arrived (34 characters)');
+  clean();
+  console.log('Chat window: a step cut at the length limit was on the page with what had arrived, and the model went on in a smaller piece');
+});
+
+test('chat window: a page a model built runs its own files and reaches no other address',async({page,context})=>{
+  test.setTimeout(90000);
+  const came=()=>readFileSync(window_.outside_log,'utf8').trim().split('\n').filter(Boolean);
+  const clean=watch(page);
+  await enter(page);
+  await say(page,'Build a page');
+  const open=page.locator('.model a',{hasText:'site/index.html'});
+  await expect(open).toBeVisible();
+  const refused=[];
+  context.on('console',message=>{if(/Content Security Policy/.test(message.text()))refused.push(message.text());});
+  const [built]=await Promise.all([context.waitForEvent('page'),open.click()]);
+  await expect(built.locator('#own')).toHaveText('own script ran: 7');        // its own script file and its own inline script
+  await expect(built.locator('#file')).toHaveText('own file read: 16');       // its own file, read by its own script
+  await expect(built.locator('#own')).toHaveCSS('color','rgb(1, 2, 3)');      // its own style sheet
+  await expect(built.locator('#out')).toHaveText('outside: stopped');
+  expect(new URL(built.url()).hostname).toBe('localhost');                    // not the window's address
+  await built.evaluate(()=>{document.getElementById('post').submit();});      // and a form sent to the other address
+  await page.waitForTimeout(1500);                                            // a beacon, a socket or a form would have landed by now
+  expect(came()).toEqual([]);                                                 // nothing reached the other address
+  for(const way of ['style-src','img-src','script-src','connect-src','frame-src','form-action'])
+    expect(refused.some(text=>text.includes(way)),way).toBe(true);            // and the browser said it was the page's policy
+  // The stand-in for the internet does answer, and anything may read it: without the policy every one of those arrives.
+  expect(await (await fetch(window_.outside+'/control')).text()).toBe('ok');
+  expect(came()).toEqual(['GET /control']);
+  await built.close();
+  clean();
+  console.log('Chat window: a page a model built ran its own script, style and file, and a sheet, picture, script, fetch, beacon, socket, frame and form to another address all stayed in');
+});
+
 test('chat window: on a phone, in the dark, the list, an ask and a file stay in reach',async({browser})=>{
   test.setTimeout(90000);
   const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',hasTouch:true,isMobile:true});

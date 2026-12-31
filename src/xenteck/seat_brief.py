@@ -20,7 +20,8 @@ NUDGE_EVENT = "work_nudge"
 NUDGE = ("[Runtime: you answered without using a tool. If the task asks for work in the workspace, do it "
          "now with your tools and check the result. If it needs no tools, give your final answer again.]")
 
-SEAT = "You are the XenTeck seat: you do the task yourself with the tools offered, in the workspace bound to it."
+# No name of ours is in what a seat is told: every word of it goes to the model's maker with each step.
+SEAT = "You are the seat: you do the task yourself with the tools offered, in the workspace bound to it."
 # The room the seat's programs run in (docs/SOLID_ROOM.md). The light room is today's default; the
 # solid room's description is supplied by whoever wires the solid room (plan v7 A3).
 LIGHT_ROOM = ("Room: light. Your shell runs Bash in a throwaway container with no network, the workspace "

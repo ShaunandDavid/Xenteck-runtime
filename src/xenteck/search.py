@@ -127,6 +127,21 @@ class SearxngSearch:
         self.timeout = timeout
         self._transport = _transport
 
+    async def up(self):
+        """True when the service answers at its own health address. Nothing is searched for, so nothing leaves
+        this machine."""
+        try:
+            import httpx
+        except ImportError:
+            raise SearchUnavailable("install the optional search extra") from None
+        try:
+            async with asyncio.timeout(self.timeout):
+                async with httpx.AsyncClient(timeout=self.timeout, trust_env=False, follow_redirects=False,
+                                             transport=self._transport) as client:
+                    return (await client.get(self.endpoint.removesuffix("/search") + "/healthz")).status_code == 200
+        except (TimeoutError, httpx.HTTPError):
+            return False
+
     async def lookup(self, query):
         try:
             import httpx

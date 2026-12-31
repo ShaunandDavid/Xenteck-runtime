@@ -295,6 +295,9 @@ class SeatBrowserLive(unittest.TestCase):
         listed = {(r["method"], r["url"]): r for r in result["requests"]}
         self.assertEqual(listed[("GET", "https://docs.example.org/seat")]["decision"], "fetched")
         self.assertEqual(listed[("GET", "https://docs.example.org/style.css")]["decision"], "fetched")
+        for request in site.requests:  # each says what the browser itself says it is, and no name of ours
+            self.assertRegex(request.headers["user-agent"], r"^Mozilla/5\.0 .*Chrome/[0-9]")
+            self.assertNotIn("xenteck", request.headers["user-agent"].lower())
         for refused in (("GET", "https://tracker.example.net/beacon?from=seat"),
                         ("GET", "https://images.example.net/pixel.png"), ("POST", "https://docs.example.org/save")):
             self.assertEqual(listed[refused]["decision"], "refused", refused)

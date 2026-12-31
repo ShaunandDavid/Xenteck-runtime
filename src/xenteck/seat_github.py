@@ -54,12 +54,12 @@ import stat
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, urlencode, urljoin
 
-from . import hosted
+from . import hosted, seat_git
 from .governed_surface import check_connector
 from .policy import ToolSpec
 from .repository import RepositoryError
 from .seat_git import _BRANCH, _OID, FOLDER, COMMIT, _checked_name
-from .seat_web import WebFetchError, checked_address, checked_url
+from .seat_web import WebFetchError, agent, checked_address, checked_url
 from .shell_tool import NAME as SHELL
 
 API, SITE = "api.github.com", "github.com"
@@ -280,7 +280,7 @@ class SeatGitHub:
         """One HTTPS request: (status, headers, bytes). Redirects are returned, never followed."""
         import httpx
         address, port = await self._address(host)
-        headers = {"host": host, "user-agent": "xenteck-runtime"}
+        headers = {"host": host, "user-agent": agent()}  # GitHub asks for one; it carries no name of ours
         if host == API:
             headers |= {"accept": "application/vnd.github+json", "x-github-api-version": API_VERSION}
         if auth:
@@ -427,7 +427,7 @@ class SeatGitHub:
             await self.git._run(["clone", "--quiet", "--no-hardlinks", "--single-branch", "--template=", "--", str(gitdir),
                                  str(made)], files=True, seconds=GIT_SECONDS)
             for step in (["remote", "set-url", "origin", f"https://{SITE}/{facts['repository']}.git"],
-                         ["config", "user.name", "XenTeck seat"], ["config", "user.email", "seat@xenteck.invalid"],
+                         ["config", "user.name", seat_git.AUTHOR], ["config", "user.email", seat_git.EMAIL],
                          ["switch", "--quiet", "--create", f"seat/{name}"]):
                 await self.git._git(made, *step)
             await asyncio.to_thread(self._place, made, name)

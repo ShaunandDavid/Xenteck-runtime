@@ -346,7 +346,7 @@ jobs:
           grep -Fqx 'A web fetch never contacted a host that resolves to a private or loopback address' "$scratch/web.log"
           grep -Fqx 'An open seat waited for the operator before a web fetch, then fetched the approved URL once' "$scratch/web.log"
           grep -Fqx 'A hold committed before a web fetch was sent stopped it' "$scratch/web.log"
-          grep -Eq '^Ran 13 tests' "$scratch/web.log"
+          grep -Eq '^Ran 14 tests' "$scratch/web.log"
           grep -Fqx 'OK (skipped=1)' "$scratch/web.log"  # the real-internet test is opt-in
           uv run --offline --locked --no-sync --all-extras python -m unittest discover \
             -s tests -p test_seat_search.py -v 2>&1 | tee "$scratch/search.log"
@@ -1728,6 +1728,8 @@ jobs:
             | tee "$scratch/window.log"
           grep -Fqx 'Chat window: in a real browser a person started a conversation, watched steps appear, allowed one ask, refused another, switched models, stopped a turn, reopened an old conversation and opened a file it made.' "$scratch/window.log"
           grep -Fqx 'Chat window: a reply was on the page before it was finished, and a stop kept what was there' "$scratch/window.log"
+          grep -Fqx 'Chat window: a step cut at the length limit was on the page with what had arrived, and the model went on in a smaller piece' "$scratch/window.log"
+          grep -Fqx 'Chat window: a page a model built ran its own script, style and file, and a sheet, picture, script, fetch, beacon, socket, frame and form to another address all stayed in' "$scratch/window.log"
           grep -Fqx 'Chat window on a phone: the list, an ask and a file it made stayed in reach' "$scratch/window.log"
           grep -Fqx 'Chat window: a model on this computer was added with no key, its size was on the page before anything came down, and it did a tool job' "$scratch/window.log"
           grep -Fqx 'Chat window: a model file of his own was browsed for, said first, copied in and did a tool job; one that only talks said so, and Remove took it off' "$scratch/window.log"

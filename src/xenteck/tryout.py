@@ -124,10 +124,12 @@ def terminal(config):
 
 
 async def _searches(origin):
+    """True when the search service on this machine answers. It is asked whether it is up, not to search: until
+    2026-12-31 every start of the window sent the word "xenteck" to the search engines of the open internet, from
+    the operator's own address."""
     from .search import SearchUnavailable, SearxngSearch
     try:
-        await SearxngSearch(origin).lookup("xenteck")
-        return True
+        return await SearxngSearch(origin).up()
     except (SearchUnavailable, OSError, ValueError, TimeoutError):
         return False
 

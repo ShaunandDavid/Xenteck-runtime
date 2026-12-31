@@ -69,7 +69,9 @@ BRIEF = (
     "turn and the operator can reply. "
     "One step of yours has a length limit, for most models about 16,000 tokens: write a long file or a long "
     "report in several parts, one part a step. In a long job your oldest steps leave your view and a short "
-    "summary takes their place: put the facts you will need later in your plan as you go.")
+    "summary takes their place: put the facts you will need later in your plan as you go. "
+    "A web page you build is opened in the operator's own browser with no reach to any other address: put every "
+    "library, font and picture it needs in the workspace beside it.")
 
 
 def brief(today=None, began=None):

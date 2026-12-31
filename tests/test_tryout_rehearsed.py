@@ -334,6 +334,8 @@ class WithoutATerminal(Case):
         command = self.run_command(*start)
         window = self.opened(command)
         self.assertRegex(command.said, r"(?m)^Ready: files, web search, reads pages")
+        # Starting the window asked the search service whether it is up, and searched for nothing.
+        self.assertEqual(search.asked, ["/healthz"])
         self.assertRegex(command.said, r"(?m)^Missing\. Terminal: Docker's own engine is not running here\.$")
         self.assertIn("none yet. The window asks for your first one.", command.said)
         self.assertIn("Docker's own engine is not running here", window.http.get("/chat/setup").json()["note"])
@@ -434,7 +436,7 @@ class Rehearsed(Case):
         self.assertIn(FACT, steps[0][3])
         self.assertEqual([(code, text.strip()) for tool, _, code, text in steps if tool == "shell.run"],
                          [(0, "2"), (1, "2 hours: None, not 7200\n24 hours: None, not 86400\n2 wrong"), (0, "all right"),
-                          (0, "XenTeck seat: Turn hours into seconds")])
+                          (0, "Seat: Turn hours into seconds")])
         self.assertIn("/cases.txt", self.site.asked)
         self.assertEqual([(item["host"], item["allowed"]) for item in chat.kinds(view, "site")], [(SITE, True)])
         self.assertTrue([path for path in search.asked if "hour" in path])

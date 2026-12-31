@@ -34,6 +34,14 @@ ASSETS = {"": ("chat_page.html", "text/html; charset=utf-8"), "chat.js": ("chat_
           "chat.css": ("chat_page.css", "text/css; charset=utf-8")}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob: data:; "
        "media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+# A page a model built opens in the operator's own browser, which is outside the wall: it has his address, his
+# sign-ins and the open internet. The page may run its own scripts and use the workspace's own files, and nothing
+# else: no library, font, picture, frame or request from or to any other address, the window's own included.
+# A browser still lets a page send its visitor somewhere else (a link, or a script that changes the address); the
+# address bar then shows it. No content policy stops that.
+SHOWN_CSP = ("default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
+             "style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; worker-src 'self' blob:; "
+             "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; webrtc 'block'")
 MAX_REQUEST = 160_000
 MAX_WORKING = 4          # conversations working at the same time
 MAX_CHATS = 200

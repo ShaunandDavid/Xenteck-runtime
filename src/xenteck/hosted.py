@@ -543,7 +543,7 @@ class HostedProvider(OllamaProvider):
             try:
                 conn.request("GET" if encoded is None else "POST", path or self.PATH, body=encoded, headers={
                     **self._headers(), **({"Content-Type": "application/json"} if encoded is not None else {}), "Accept": "application/json",
-                    "Connection": "close", "Accept-Encoding": "identity", "User-Agent": "xenteck-runtime"})
+                    "Connection": "close", "Accept-Encoding": "identity", "User-Agent": _agent()})
                 with conn.getresponse() as response:
                     if response.status in _REDIRECTS:
                         raise HostedRefused(f"the provider at {host} answered with a redirect, which is never "
@@ -989,7 +989,18 @@ def raise_cap(ledger, task_id, tokens, by):
                                                       "by": by})])
 
 
-CHECK_SYSTEM = ("The XenTeck runtime's operator is checking that you answer and that you can use a tool. Nothing here "
+def _agent():
+    """What a call to a maker says it comes from: no name of ours. The same words the runtime's other requests
+    carry (seat_web.agent) where that library is installed, and this language's own name where it is not."""
+    try:
+        from .seat_web import agent
+        return agent()
+    except ImportError:
+        import sys
+        return f"Python/{sys.version_info[0]}.{sys.version_info[1]}"
+
+
+CHECK_SYSTEM = ("The operator of this runtime is checking that you answer and that you can use a tool. Nothing here "
                 "is real work.")
 CHECK_ITEM = "lamp"
 CHECK_PROMPT = (f"Call the tool check_lookup once, with the item {CHECK_ITEM}. Then answer in one short sentence that "

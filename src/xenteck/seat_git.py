@@ -5,7 +5,7 @@ git.worktree(name): a standalone clone of the workspace repository at .worktrees
   gains no worktree records, only one line in its .git/info/exclude so the clone stays out
   of `git status`. The operator's HEAD, index, branches and tracked files never change.
 git.commit(name, message): commits everything changed in that clone on its seat branch,
-  as the fixed identity "XenTeck seat".
+  as the fixed identity "Seat".
 forge.pull_request(name, title, body): only when the operator configured a local forge (a
   private folder outside the workspace): pushes the seat branch and its base into the
   forge's bare repository, never forcing, and records the request there. It never
@@ -61,7 +61,10 @@ MAX_BUNDLE = 8_388_608
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}", re.ASCII)
 _BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,99}){0,7}", re.ASCII)
 _OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}", re.ASCII)
-_IDENTITY = ("-c", "user.name=XenTeck seat", "-c", "user.email=seat@xenteck.invalid")
+# Who a seat's commits say they are by: a seat, at an address that cannot exist, and no name of ours. What a seat
+# pushes is read by whoever reads that repository.
+AUTHOR, EMAIL = "Seat", "seat@seat.invalid"
+_IDENTITY = ("-c", f"user.name={AUTHOR}", "-c", f"user.email={EMAIL}")
 # No automatic housekeeping: newer Git starts `git maintenance` detached after a fetch, push or
 # commit, a process that would outlive the tool call and change the repository behind it.
 _QUIET = ("-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "receive.autogc=false")

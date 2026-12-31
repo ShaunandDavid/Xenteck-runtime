@@ -3341,3 +3341,43 @@ Same direction as the open seat. Three changes, each with the default path uncha
   to. The gateway's 502 to the terminal still reads "CONNECT tunnel failed" in curl; its own sentence ("could not
   connect to the host") is in the reply curl does not show.
 - **Not checked.** The fix has not run on his laptop: it lands when he updates. A machine with IPv6 only.
+
+## A built page reaches no other address; our name is off what leaves (2026-12-31, Eastern)
+
+Grandpa, 2026-12-31, on what he wants most from this: "I want invisible. That's kind of the bigger reason why
+I'm actually doing this." and "I don't want our work to be able to be studied." Both seats had listed what a
+stranger could see. These are the ones that were ours to stop.
+
+- **A page a model built.** It opens in his own browser, which is outside the wall: it has his address, his
+  sign-ins and the open internet. It was served with no content policy, so one line in a page could load from or
+  send to any address. It is now served with `chat_api.SHOWN_CSP`: its own scripts (in the page too, since a
+  model writes a page as one file), its own files, `data:` and `blob:`, and no other source for anything; forms
+  post only to itself. In a real browser a page that tried a style sheet, a picture, a script, a fetch, a beacon,
+  a socket, a frame and a form to another address reached it with none, and with the policy taken away the same
+  test fails. The seat is told, so it keeps a copy of what its page needs beside it.
+- **Not closed by that.** A browser lets a page send its visitor to another address (a link, or a script that
+  changes the address); no content policy stops it, and the address bar shows it. `webrtc 'block'` is in the
+  policy; whether a given browser obeys it was not checked.
+- **What a request says it comes from.** Every site a seat read was told `XenTeck-seat/0 (fetch approved by its
+  operator)`; every maker, GitHub and connected app `xenteck-runtime`. Now the reader, GitHub, a connected app
+  and a maker call say what the library that sends such requests says of itself (`python-httpx/` and its
+  version; the maker call is sent with Python's own `http.client` and carries the same words, so there is one
+  face), and the browser's requests say what the browser itself says it is.
+- **What a seat is told, and what it pushes.** "You are the XenTeck seat" went to the model's maker with every
+  step, and the connect check named us too. Both now say "the seat" and "this runtime". A seat's commits were by
+  `XenTeck seat <seat@xenteck.invalid>`; they are by `Seat <seat@seat.invalid>`, still plainly a seat's.
+- **Starting the window.** To see whether search was up it searched for the word "xenteck", which the search
+  service passed to the open internet's engines from his address, each start. It now asks the service's own
+  health address (`SearxngSearch.up`), as the installer already did, and searches for nothing. The search
+  service's own page is titled Search.
+- **The terminal's kept home.** Its `~/.local/bin` came first on the path, and every conversation shares that
+  home, so a program one conversation left there under the name `git` or `python` was the one the next ran. It
+  now comes last. That is one way in closed. A shell start file or a Python start-up file kept in the home still
+  runs for every conversation: the wall between projects is not built.
+- **Still ours on this computer, on purpose for now:** the window's title, the shortcut, the Linux side's name
+  and folders, container and service names. They leave with nothing; a person at the computer sees them.
+- **Still seen by others, and not ours to hide in code:** his address, by every site and maker he reaches;
+  everything a seat is sent and says, by its maker; the public repository.
+- **Not checked.** A real maker with the new words in the request: his first call after the update is the test,
+  and if a maker turns it away the words are in `seat_web.agent`. A real SearXNG's `/healthz` from the starter
+  (the hosted Windows run does it).

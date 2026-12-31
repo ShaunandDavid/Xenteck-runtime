@@ -23,7 +23,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
 
-from test_chat_window import HOST, USAGE, Pieces, Window, called, said  # noqa: E402
+from test_chat_window import HOST, USAGE, Pieces, Window, called, reply, said  # noqa: E402
 from test_hosted_stream import END, chunk, counted  # noqa: E402
 from test_seat_mcp import PEER, SCHEMA, input_contract  # noqa: E402
 from xenteck.hosted import plain_name  # noqa: E402
@@ -34,6 +34,33 @@ PROGRAM = 'print("hello from the window")\n'
 ANSWER = ("Done. **hello.py** greets you:\n\n```python\n" + PROGRAM + "```\n\n- it is one line\n- it runs with Python\n\n"
           "<img src=x onerror=\"document.title='owned'\">")
 closing = threading.Event()
+# A page a model built that tries every way out a page has: a style sheet, a picture, a script, a fetch, a beacon,
+# a socket and a frame, all to another address (OUT, the stand-in for the internet), beside its own files. The test
+# sends its form last: a browser test waits on a page whose form was stopped.
+BUILT = """<!doctype html><html><head><meta charset="utf-8"><title>built</title>
+<link rel="stylesheet" href="OUT/style.css"><link rel="stylesheet" href="own.css"></head><body>
+<p id="own">waiting</p><p id="file">waiting</p><p id="out">waiting</p>
+<img src="OUT/pixel.png" alt=""><script src="OUT/lib.js"></script><script src="own.js"></script>
+<form id="post" method="post" action="OUT/form"><input name="a" value="b"></form>
+<script>
+document.getElementById('own').textContent = 'own script ran: ' + window.OWN;
+fetch('own.js').then(r => r.text()).then(t => { document.getElementById('file').textContent = 'own file read: ' + t.length; });
+try { navigator.sendBeacon('OUT/beacon', 'x'); } catch (e) {}
+try { new WebSocket('OUT/socket'.replace('http', 'ws')); } catch (e) {}
+const frame = document.createElement('iframe'); frame.src = 'OUT/frame'; document.body.append(frame);
+fetch('OUT/fetch').then(() => 'reached', () => 'stopped').then(how => { document.getElementById('out').textContent = 'outside: ' + how; });
+</script></body></html>
+"""
+HALF = '{"path": "report.md", "text": "# Report\\nLine one.\\nHalf of line tw'
+outside = ""
+
+
+def cut():
+    """A step that ran into the length limit in the middle of writing a file."""
+    body = reply({"role": "assistant", "content": "Writing it in one go.", "tool_calls": [
+        {"id": "c0", "type": "function", "function": {"name": WRITE, "arguments": HALF}}]}, USAGE)
+    body["choices"][0]["finish_reason"] = "length"
+    return body
 
 
 def model(body):
@@ -55,6 +82,15 @@ def model(body):
         words = "Once there was a **window** that showed each word as it came, and nobody had to wait.".split(" ")
         pieces = [item for word in words for item in (chunk(word + " "), 0.12)]
         return Pieces(*pieces, *([60.0] if "endless" in asked else []), chunk(stop="stop"), counted(USAGE), END)
+    if "your last step was cut off" in asked:  # the runtime's own note, after the cut below
+        return [called((WRITE, {"path": "report-1.md", "text": "# Report\nLine one.\n"})), said("Done, in two parts.")][min(steps, 1)]
+    if asked.startswith("Write a long report"):
+        return cut()
+    if asked.startswith("Build a page"):
+        return [called((WRITE, {"path": "site/index.html", "text": BUILT.replace("OUT", outside)}),
+                       (WRITE, {"path": "site/own.js", "text": "window.OWN = 7;\n"}),
+                       (WRITE, {"path": "site/own.css", "text": "#own { color: rgb(1, 2, 3); }\n"})),
+                said("Built `site/index.html`.")][min(steps, 1)]
     if asked.startswith("Which model"):
         return said("I am " + body["model"] + ".")
     return said("You said: " + asked)
@@ -141,7 +177,31 @@ def media():
             window.close()
 
 
+def internet(log):
+    """The stand-in for every other address: it answers anything, lets any page read it, and writes down who came."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Anything(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            with log.open("a") as book:
+                book.write(self.command + " " + self.path + "\n")
+            self.send_response(200)
+            for name, value in (("content-type", "text/plain"), ("content-length", "2"), ("access-control-allow-origin", "*")):
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(b"ok")
+        do_POST = do_GET
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Anything)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{server.server_address[1]}"
+
+
 def main():
+    global outside
     if sys.argv[1:] == ["here"]:
         return here()
     if sys.argv[1:] == ["media"]:
@@ -153,8 +213,12 @@ def main():
         place.mkdir()
         window = Window(place, seat_mcp=str(path))
         window.provider.replies = Always()
+        came = root / "outside.log"
+        came.write_text("")
+        outside = internet(came)
         try:
-            print(json.dumps({"url": window.url, "code": window.token, "peer_log": str(log)}), flush=True)
+            print(json.dumps({"url": window.url, "code": window.token, "peer_log": str(log), "outside": outside,
+                              "outside_log": str(came)}), flush=True)
             sys.stdin.read()
         finally:
             closing.set()

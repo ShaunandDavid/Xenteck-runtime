@@ -151,6 +151,24 @@ class SeatWeb(unittest.TestCase):
         with self.assertRaisesRegex(LoadFailed, "could not be reached; that is a failure to load, not a refusal"):
             asyncio.run(WebFetch(resolver=public_dns, transport=httpx.MockTransport(down)).fetch("https://example.com/"))
 
+    def test_a_request_carries_no_name_of_ours(self):
+        """Until 2026-12-31 every site a seat read was told "XenTeck-seat/0 (fetch approved by its operator)"."""
+        from xenteck import connected_apps, hosted, seat_brief, seat_git, seat_github, seat_web
+        site = Site()
+        self.fetch("https://example.com/", site)
+        (request,) = site.requests
+        self.assertEqual(request.headers["user-agent"], f"python-httpx/{httpx.__version__}")
+        self.assertEqual(seat_web.agent(), hosted._agent())  # a maker, GitHub and a connected app are told the same
+        for name, value in request.headers.items():
+            self.assertNotIn("xenteck", (name + value).lower())
+        import inspect
+        for module in (seat_web, seat_github, connected_apps, hosted):
+            self.assertNotRegex(inspect.getsource(module), r"(?i)user-agent[\"']?\s*:\s*[\"'][^\"']*xenteck")
+        # Nor is it in what a seat is told, which goes to its maker with every step, nor on what a seat pushes.
+        for words in (seat_brief.SEAT, hosted.CHECK_SYSTEM, hosted.CHECK_PROMPT, seat_git.AUTHOR, seat_git.EMAIL):
+            self.assertNotIn("xenteck", words.lower())
+        self.assertEqual((seat_git.AUTHOR, seat_git.EMAIL), ("Seat", "seat@seat.invalid"))
+
     def test_fetch_pins_the_checked_address_and_returns_text(self):
         site = Site()
         result = self.fetch("https://example.com/physics?q=1", site)

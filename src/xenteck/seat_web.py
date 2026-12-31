@@ -30,7 +30,18 @@ MAX_TEXT = 48 * 1024
 THIN = 200  # characters of a page of scripts below which it says next to nothing without them
 MAX_LINKS = 30
 TIMEOUT = 20
-AGENT = "XenTeck-seat/0 (fetch approved by its operator)"
+
+
+def agent():
+    """What a request of the runtime's says it comes from: the library that sends such requests, by that library's
+    own name for itself, and no name of ours. Until 2026-12-31 every site a seat read was told "XenTeck-seat/0" and
+    every maker, GitHub and connected app "xenteck-runtime" (the Claude seat measured the first on a page that shows
+    a visitor its own headers). Grandpa: "I don't want our work to be able to be studied."
+    """
+    import httpx
+    return f"python-httpx/{httpx.__version__}"
+
+
 _TEXT = ("text/", "application/json", "application/xml", "application/xhtml+xml")
 _SKIP = {"script", "style", "noscript", "template", "svg"}
 _BLOCK = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "section", "article",
@@ -205,7 +216,7 @@ class WebFetch:
         host, url = checked_url(url)
         address = await checked_address(host, self.resolver)
         pinned, netloc = pinned_url(url, address)
-        headers = {"host": netloc, "user-agent": AGENT,
+        headers = {"host": netloc, "user-agent": agent(),
                    "accept": "text/html, text/plain, application/json, application/xml;q=0.9, */*;q=0.1"}
         admit_caller(getattr(self.engine, "governance", None))
         async with httpx.AsyncClient(trust_env=False, follow_redirects=False, transport=self.transport,

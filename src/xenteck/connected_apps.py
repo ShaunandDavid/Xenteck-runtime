@@ -24,7 +24,7 @@ import ssl
 
 from . import conversation, hosted
 from .policy import ToolSpec
-from .seat_web import WebFetchError, checked_address
+from .seat_web import WebFetchError, agent, checked_address
 
 SCOPE = "app:use"
 PREFIX = "app."
@@ -154,7 +154,7 @@ class App:
         except WebFetchError:
             raise AppError(f"{self.name}'s address could not be used: it must be a public one that resolves") from None
         address, port = (address, 443) if self.network.dial is None else self.network.dial(address, 443)
-        headers = {"host": self.host, "user-agent": "xenteck-runtime", "accept": "application/json, text/event-stream",
+        headers = {"host": self.host, "user-agent": agent(), "accept": "application/json, text/event-stream",
                    "accept-encoding": "identity"}
         if self.token:
             headers["authorization"] = "Bearer " + self.token

@@ -155,6 +155,8 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
                 "img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         if request.url.path.startswith("/window"):
             response.headers["content-security-policy"] = chat_api.CSP
+        if chats is not None and request.url.path.startswith("/show/"):
+            response.headers["content-security-policy"] = chat_api.SHOWN_CSP
         return response
 
     @app.exception_handler(GovernanceHeld)

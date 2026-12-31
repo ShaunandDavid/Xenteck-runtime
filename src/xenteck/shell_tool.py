@@ -162,7 +162,11 @@ class ShellTool:
     def _home(self):
         if self.home is None:
             return ["--env=HOME=/tmp", "--env=PATH=" + _PATH]
-        return ["--env=HOME=" + HOME, f"--env=PATH={HOME}/.local/bin:{_PATH}", "--env=NPM_CONFIG_PREFIX=" + HOME + "/.local",
+        # The home lasts and every conversation shares it, so its programs come last: one a conversation put there
+        # under the name of the image's own (git, python, ls) is not the one a later conversation runs. That is one
+        # way in closed, not the wall between projects: a shell start file or a Python start-up file kept in the
+        # home still runs for every conversation.
+        return ["--env=HOME=" + HOME, f"--env=PATH={_PATH}:{HOME}/.local/bin", "--env=NPM_CONFIG_PREFIX=" + HOME + "/.local",
                 # pip sees the read-only image and installs into this home by itself; PIP_USER would break venvs.
                 "--env=PIP_DISABLE_PIP_VERSION_CHECK=1",
                 "--mount", f"type=bind,src={self.home},dst={HOME},bind-propagation=rprivate"]

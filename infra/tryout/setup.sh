@@ -68,7 +68,7 @@ echo "4/5 the terminal's network and its firewall rule"
 install -d -m 755 /etc/xenteck /etc/xenteck/searxng
 cat > /etc/xenteck/searxng/settings.yml <<'YAML'
 use_default_settings: true
-general: {instance_name: XenTeck}
+general: {instance_name: Search}
 search: {formats: [html, json], safe_search: 0}
 server: {limiter: false, image_proxy: false}
 YAML

@@ -3492,3 +3492,16 @@ Decisions, and exactly what goes out: docs/DECISIONS.md, same date.
 | `tests/test_seat_browser.py` (now 15), a real headless browser: a file of the page that is out of reach is listed "failed" with that sentence and counted apart, a rule is still "refused", and a page itself out of reach ends with the browser's own connection error, never "blocked" | Integration-tested (local and hosted) |
 | The gateway and a provider call choosing the reachable address | By reading: both take the first of the same ordered list. Not run against a real site |
 | His laptop reaching httpbin.org and httpbingo.org from the seat | Not run: after he updates |
+
+## A built page's reach, and our name on what leaves (2026-12-31)
+
+| What | Evidence |
+|---|---|
+| `web/tests/chat-window.spec.js`, a real browser: a page a model built ran its own script file, its own script in the page, its own style sheet and read its own file; a style sheet, picture, script, fetch, beacon, socket, frame and form to another address (a stand-in that answers anything and lets any page read it) arrived with none; the browser named the page's policy for each | Browser-tested (local and hosted). Mutation: with the header taken away, "outside: reached" |
+| The same file: a step cut at the length limit is on the page with what it said, the tool, the count and what had arrived, folded; the model goes on; it is there after a reload | Browser-tested (local and hosted) |
+| `tests/test_chat_window.py`: every shown file and a wrong-key 404 carry the policy; no source in it is an outside or any address; the window keeps its own | Unit-tested |
+| `tests/test_seat_web.py` (now 14): the reader's request says `python-httpx/` and its version and has "xenteck" in no header; a maker call is given the same words; no module sets a user agent with our name; the seat's brief, the connect check and the commit identity have no name of ours | Unit-tested |
+| `tests/test_seat_browser.py`: every request of a real headless browser's page carries that browser's own user agent | Integration-tested |
+| `tests/test_tryout_rehearsed.py`: starting the window asked the stand-in search service `/healthz` and nothing else | Integration-tested (local and hosted) |
+| `tests/test_chat_window.py`: with a kept home the terminal's path ends with the home's programs and begins with the image's | Unit-tested |
+| A real maker accepting the request; GitHub accepting it; a real SearXNG at start-up; a seat's commit pushed with the new identity; the kept home on a real terminal | Not run here. The hosted Windows run starts the real search service and the real terminal; makers and GitHub are his first calls |
