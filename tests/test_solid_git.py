@@ -479,7 +479,7 @@ class RealSolidGit(unittest.TestCase):
                                     "where": "the operator's local forge (not GitHub)"})
         ran = shown[5]
         self.assertEqual(ran["exit_code"], 0, ran)
-        self.assertEqual(ran["output"].split(), [str(uid), str(uid), "XenTeck", "seat", commit],
+        self.assertEqual(ran["output"].split(), [str(uid), str(uid), "Seat", commit],
                          "Git ran on the room as the room's account, with the seat's fixed identity")
         forge = rig.root / "forge"
         self.assertEqual(subprocess.run(["git", "--git-dir", str(forge / "repo.git"), "show",
