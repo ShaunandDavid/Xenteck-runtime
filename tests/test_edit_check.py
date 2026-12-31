@@ -40,4 +40,14 @@ class EditCheck(unittest.TestCase):
             fixed = asyncio.run(work.patch("calc.py", digest, '."\n', '."""\n'))
             self.assertEqual(fixed["check"], "python parses")
             self.assertNotIn("check", asyncio.run(work.write("notes.txt", "x")))
+            # Both seats of 2026-12-31 read a file, went to patch it, and had no hash and no word on where one comes
+            # from. The tool and both of its refusals now say.
+            said = {spec.name: spec.description for spec in work.specs()}
+            self.assertIn("file.diff returns it as sha256", said["file.patch"])
+            self.assertIn("which file.patch asks for", said["file.diff"])
+            for wrong, words in (("0" * 64, "is not what expected_sha256 says it is, so nothing was changed"),
+                                 ("short", "file.diff returns it as sha256; in a terminal, sha256sum gives the same")):
+                with self.assertRaisesRegex(ValueError, words):
+                    asyncio.run(work.patch("notes.txt", wrong, "x", "y"))
+            self.assertEqual((Path(directory) / "notes.txt").read_text(), "x")
             print("A broken Python write was reported to the seat and the patched file parsed")

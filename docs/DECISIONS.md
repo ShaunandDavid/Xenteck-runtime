@@ -3394,3 +3394,11 @@ the window, and then we have the option to download it ... I actually kind of pr
   marks. **Download** beside it was already there and brings the file down whole.
 - **Not done.** Word or PDF. One file for a whole conversation. A file name in an answer is a link only when it is
   a page (`.html`); a report's name is not yet one.
+
+## The patch tool says where its hash comes from (2026-12-31, Eastern)
+
+Both seats of 2026-12-31 read a file, went to change one fragment of it, and were asked for a hash they had no way
+to know: `file.read` gives none and nothing said where one comes from. Each found its own way round, and
+gpt-6.3-astra wrote itself a skill for it. `file.diff` has returned that hash all along. The words of `file.diff`,
+of `file.patch` and of both of its refusals now say so, and name `sha256sum` for a seat with a terminal. Nothing a
+tool takes or returns changed.

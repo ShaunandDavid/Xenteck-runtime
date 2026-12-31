@@ -132,12 +132,15 @@ class Workspace:
     async def patch(self, path, expected_sha256, old, new):
         self.writable(path)
         if not old or len(expected_sha256) != 64:
-            raise ValueError("expected content digest and unique nonempty match required")
+            raise ValueError("file.patch needs old (the fragment to replace) and expected_sha256, the 64 hex characters of the "
+                             "SHA-256 of the file's text as it is now. file.diff returns it as sha256; in a terminal, "
+                             "sha256sum gives the same")
         with self.entry(path) as (fd, name):
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             previous = self._read(fd, name)
             if sha256(previous.encode()).hexdigest() != expected_sha256:
-                raise ValueError("workspace changed since preview")
+                raise ValueError("the file's text is not what expected_sha256 says it is, so nothing was changed. Take the hash "
+                                 "again (file.diff returns it as sha256) and read the file if it may have changed")
             if previous.count(old) != 1 or previous.find(old) != previous.rfind(old):
                 raise ValueError("patch requires an unambiguous match")
             data = previous.replace(old, new, 1).encode()
@@ -280,9 +283,13 @@ class Workspace:
             ToolSpec("file.read", "Read a workspace UTF-8 file", {"path": 1024}, "files:read", "allow", self.read),
             ToolSpec("file.search", "Find literal matches in one workspace file", {"path": 1024, "term": 256},
                      "files:read", "allow", self.search),
-            ToolSpec("file.diff", "Preview a proposed file replacement", {"path": 1024, "text": MAX_FILE},
+            ToolSpec("file.diff", "Preview a proposed file replacement; also returns sha256, the hash of the file as it is "
+                     "now, which file.patch asks for", {"path": 1024, "text": MAX_FILE},
                      "files:read", "allow", self.diff),
-            ToolSpec("file.patch", "Replace one uniquely matching fragment if the file hash matches",
+            # Both seats of 2026-12-31 read a file, went to patch it, and had no hash: file.read gives none, and nothing
+            # said where one comes from. One wrote itself a skill for the way round. Now the tool says.
+            ToolSpec("file.patch", "Replace one uniquely matching fragment of a file. expected_sha256 is the SHA-256 of the "
+                     "file's text as it is now: file.diff returns it as sha256, and sha256sum in a terminal gives the same",
                      {"path": 1024, "expected_sha256": 64, "old": MAX_FILE, "new": MAX_FILE},
                      "files:write", "ask", self.patch),
             ToolSpec("file.write", "Replace a workspace UTF-8 file", {"path": 1024, "text": MAX_FILE},
