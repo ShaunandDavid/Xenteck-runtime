@@ -3512,3 +3512,12 @@ Decisions, and exactly what goes out: docs/DECISIONS.md, same date.
 |---|---|
 | `web/tests/chat-window.spec.js`, a real browser: a `.md` file a model wrote reads formatted in Files (a heading, no raw block) and comes down whole and unchanged; a short answer has no link; a long answer has one, and the file it saves is named from its first line and holds the answer's own text | Browser-tested (local; hosted on its pull request) |
 | Word, PDF, a whole conversation as one file | Not built |
+
+## Projects (2026-12-31)
+
+| What | Evidence |
+|---|---|
+| `tests/test_projects.py` (5): names; the main project is the home folder itself and no part of one room is inside a part of another; choosing makes a new project private to the operator and changes only the next start; a link, a file, a wrong name or a kept choice that names nothing opens the main project; the start hands the terminal the project's own home and `/tmp` and the same skills and preferences in every project | Unit-tested |
+| `tests/test_tryout_rehearsed.py`, the real launcher: started with `--project`, a model's file and the record are in that project's folders and nowhere in the main one; the window names the project and refuses `../work`; choosing the main project changes nothing running; the next start opens the main project with none of the other's conversations or files, and the operator's key still connected | Integration-tested (local and hosted) |
+| `web/tests/chat-window.spec.js`, a real browser: Settings, Projects shows the one open; a wrong name is said and makes nothing; a new name is kept for the next start; picking the main one again deletes nothing | Browser-tested (local; hosted on its pull request) |
+| A named project with the real terminal in Docker; switching on his laptop | Not run |

@@ -726,7 +726,8 @@ jobs:
           scratch="$(mktemp -d)"
           trap 'rm -rf "$scratch"' EXIT
           uv run --offline --locked --no-sync --all-extras python -m unittest discover -s tests -p test_tryout_rehearsed.py -v 2>&1 | tee "$scratch/tryout.log"
-          grep -Eq '^Ran 3 tests' "$scratch/tryout.log"
+          grep -Fqx 'Projects: a project opened by name kept its files and its record in a room of its own, and the main project opened next with none of them and its own exactly where they always were' "$scratch/tryout.log"
+          grep -Eq '^Ran 4 tests' "$scratch/tryout.log"
           grep -Fqx 'OK (skipped=2)' "$scratch/tryout.log"  # the whole rehearsal needs real Docker: the sandbox job
       - name: Verify a conversation and its look-ups through the chat window
         run: |
@@ -1670,7 +1671,7 @@ jobs:
           XENTECK_TEST_TRYOUT=1 PYTHONPATH="$PWD/src:$PWD/tests" .venv/bin/python -m unittest discover -s tests -p test_tryout_rehearsed.py -v 2>&1 | tee tryout.log
           grep -Fqx 'Tryout rehearsed: one command to a working chat window; a stand-in model talked, searched, built a program, ran it and pushed it.' tryout.log
           grep -Fqx 'Tryout mode: a seat installed a package from the internet, wrote a program, ran it and fixed it with no ask; each thing on the stop list stopped and asked, once each; without the switch every default was as before.' tryout.log
-          grep -Eq '^Ran 3 tests' tryout.log
+          grep -Eq '^Ran 4 tests' tryout.log
           grep -Fqx 'OK' tryout.log
           rm tryout.log
   console:
@@ -1731,6 +1732,7 @@ jobs:
           grep -Fqx 'Chat window: a step cut at the length limit was on the page with what had arrived, and the model went on in a smaller piece' "$scratch/window.log"
           grep -Fqx 'Chat window: a page a model built ran its own script, style and file, and a sheet, picture, script, fetch, beacon, socket, frame and form to another address all stayed in' "$scratch/window.log"
           grep -Fqx 'Chat window: a Markdown report it wrote read formatted in the window and came down whole, and a long answer was saved as a Markdown file' "$scratch/window.log"
+          grep -Fqx 'Chat window: a new project was named in Settings, a wrong name was said and made nothing, and the choice was kept for the next start' "$scratch/window.log"
           grep -Fqx 'Chat window on a phone: the list, an ask and a file it made stayed in reach' "$scratch/window.log"
           grep -Fqx 'Chat window: a model on this computer was added with no key, its size was on the page before anything came down, and it did a tool job' "$scratch/window.log"
           grep -Fqx 'Chat window: a model file of his own was browsed for, said first, copied in and did a tool job; one that only talks said so, and Remove took it off' "$scratch/window.log"

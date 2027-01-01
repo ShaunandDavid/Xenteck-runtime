@@ -10,7 +10,7 @@
 <body>
 <div id="app" hidden>
   <aside id="side" aria-label="Conversations">
-    <div class="brand"><span class="mark" aria-hidden="true"></span><b>XenTeck</b></div>
+    <div class="brand"><span class="mark" aria-hidden="true"></span><b>XenTeck</b><span id="project-now" class="room" title="The project open now" hidden></span></div>
     <button id="new" class="plain wide"><span class="plus" aria-hidden="true">+</span>New conversation</button>
     <button id="level7" class="plain wide" title="Pictures and video, for Level 7 Media" hidden><span class="plus seven" aria-hidden="true">7</span>Level 7</button>
     <nav id="list"></nav>
@@ -20,6 +20,7 @@
         <button id="prefs-open" class="item" role="menuitem" hidden>Preferences</button>
         <button id="connectors-open" class="item" role="menuitem" hidden>Connectors</button>
         <button id="skills-open" class="item" role="menuitem" hidden>Skills</button>
+        <button id="projects-open" class="item" role="menuitem" hidden>Projects</button>
         <button id="github-open" class="item" role="menuitem" hidden>GitHub</button>
       </div>
       <button id="settings" class="plain" aria-haspopup="menu" aria-expanded="false">Settings</button>
@@ -149,6 +150,17 @@
     <progress id="voice-bar" max="1" value="0" hidden></progress>
     <p class="hint" id="voice-said" role="status"></p>
     <div class="row"><span class="grow"></span><button id="voice-get" type="button">Get it</button></div>
+  </div>
+</dialog>
+<dialog id="projects" aria-label="Projects">
+  <div class="head"><b>Projects</b><button id="projects-close" class="icon" aria-label="Close">✕</button></div>
+  <div class="body">
+    <p class="hint">A project is its own room: its own files, its own terminal and its own conversations. A model working in one cannot see or leave anything in another. Your APIs, preferences, kept skills and models on this computer are the same in every project.</p>
+    <p id="projects-now" class="note"></p>
+    <div id="projects-list" role="radiogroup" aria-label="Which project opens next"></div>
+    <label>Or a new project <input id="projects-name" maxlength="40" placeholder="client-a" autocomplete="off" spellcheck="false"></label>
+    <p id="projects-said" class="note" role="status" hidden></p>
+    <div class="row"><span class="grow"></span><button id="projects-save" type="button">Open it next time</button></div>
   </div>
 </dialog>
 <dialog id="skills" aria-label="Skills">

@@ -259,6 +259,36 @@ test('chat window: a report it wrote reads in the window, and a long answer is s
   console.log('Chat window: a Markdown report it wrote read formatted in the window and came down whole, and a long answer was saved as a Markdown file');
 });
 
+test('chat window: a new project is named in Settings and opens at the next start',async({page})=>{
+  test.setTimeout(60000);
+  const clean=watch(page);
+  await enter(page);
+  await expect(page.locator('#project-now')).toBeHidden();  // the main project needs no label
+  await page.getByRole('button',{name:'Settings'}).click();
+  await page.getByRole('menuitem',{name:'Projects'}).click();
+  const box=page.getByRole('dialog',{name:'Projects'});
+  await expect(box.locator('#projects-now')).toHaveText('Open now: Main.');
+  await expect(box.getByRole('radio',{name:'Main'})).toBeChecked();
+  await box.getByLabel('Or a new project').fill('../escape');
+  await box.getByRole('button',{name:'Open it next time'}).click();
+  await expect(box.locator('#projects-said')).toContainText('lower-case letters, digits and hyphens');  // a wrong name is said, nothing made
+  expect(existsSync(window_.project_file)).toBe(false);
+  await box.getByLabel('Or a new project').fill('Client A');
+  await box.getByRole('button',{name:'Open it next time'}).click();
+  await expect(box.locator('#projects-said')).toHaveText('XenTeck opens in client-a the next time it starts. To switch now, close its black window and open XenTeck again.');
+  await expect(box.locator('#projects-now')).toHaveText('Open now: Main. Opens next time: client-a.');
+  await expect(box.getByRole('radio',{name:'client-a'})).toBeChecked();
+  expect(readFileSync(window_.project_file,'utf8')).toBe('client-a\n');
+  expect(existsSync(window_.rooms+'/projects/client-a')).toBe(true);
+  await box.getByRole('radio',{name:'Main'}).check();  // and back, by picking it
+  await box.getByRole('button',{name:'Open it next time'}).click();
+  await expect(box.locator('#projects-said')).toHaveText('That is the project open now.');
+  expect(readFileSync(window_.project_file,'utf8')).toBe('\n');
+  expect(existsSync(window_.rooms+'/projects/client-a')).toBe(true);  // going back deletes nothing
+  clean();
+  console.log('Chat window: a new project was named in Settings, a wrong name was said and made nothing, and the choice was kept for the next start');
+});
+
 test('chat window: on a phone, in the dark, the list, an ask and a file stay in reach',async({browser})=>{
   test.setTimeout(90000);
   const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',hasTouch:true,isMobile:true});

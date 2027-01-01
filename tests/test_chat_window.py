@@ -157,7 +157,7 @@ class Window:
             return [PUBLIC]
         network = hosted.Network(resolver=resolver, dial=lambda a, p: ("127.0.0.1", self.provider.port), cafile=str(cert))
         self.token = secrets.token_urlsafe(48)
-        window = {"can": ["files"]} | ({"hearing": seat.pop("hearing")} if "hearing" in seat else {})
+        window = {"can": ["files"]} | {name: seat.pop(name) for name in ("hearing", "projects") if name in seat}
         app = create_app(str(self.root / "state.sqlite"), str(self.root / "work"), self.token, chat=window,
                          seat={"seat_budget": "open", "tryout": True, "hosted": True, "hosted_profile": str(profile),
                                "hosted_keys": str(self.keys), "hosted_network": network} | seat)

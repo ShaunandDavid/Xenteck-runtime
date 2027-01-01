@@ -3402,3 +3402,29 @@ to know: `file.read` gives none and nothing said where one comes from. Each foun
 gpt-6.3-astra wrote itself a skill for it. `file.diff` has returned that hash all along. The words of `file.diff`,
 of `file.patch` and of both of its refusals now say so, and name `sha256sum` for a seat with a terminal. Nothing a
 tool takes or returns changed.
+
+## Projects: a wall between one job and the next (2026-12-31, Eastern)
+
+Both seats of 2026-12-31 wrote the same thing from inside: every conversation shared one workspace and one kept
+terminal home, so a model working on one job could read another job's files and leave a program behind for the next
+one to run. Grandpa approved the wall that day, and on its design said nothing had to be asked twice: "Yes, I 100%
+agree with you."
+
+- **A project is a room of its own** (`src/xenteck/projects.py`): its own workspace, its own kept terminal home, its
+  own `/tmp` and its own record, so its own conversations and notes. While one project is open, no folder of another
+  is mounted into the terminal or opened by a file tool.
+- **Nothing of his moves.** Everything he had is the main project, in the folders it was always in. A named project
+  is under `projects/NAME`.
+- **Shared on purpose:** his API keys, his preferences, the skills he kept by hand, the models on this computer.
+  They are his, not a job's. A kept skill is the one thing a model wrote that crosses projects, and he keeps each
+  one by hand.
+- **Chosen at the start.** `xenteck tryout --project NAME`, or **Settings**, **Projects** in the window, which keeps
+  the choice in his private config folder for the next start. The project open now stays open until the window is
+  closed. Switching with no restart is not built.
+- **A name cannot be a way out.** It is 1 to 40 lower-case letters, digits and hyphens. A link under `projects`, a
+  file, or a kept choice that names no project here opens the main project.
+- **What the wall is not.** It is between projects, not inside one: conversations of one project still share its
+  files and its terminal home. It does not hide one project from the operator's own machine, and it deletes nothing:
+  there is no Delete for a project yet.
+- **Not checked.** A named project with the real terminal (Docker): the start hands the terminal that project's own
+  home and `/tmp`, which a test reads, but no container has been started in one. His laptop.

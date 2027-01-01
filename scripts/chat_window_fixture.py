@@ -214,14 +214,18 @@ def main():
         path, log = peer(root / "operator")
         place = root / "run"
         place.mkdir()
-        window = Window(place, seat_mcp=str(path))
+        from xenteck.projects import Projects
+        from xenteck.tryout import folder, private_write
+        rooms = Projects(folder(root / "config"), folder(root / "rooms"), write=private_write, folder=folder)
+        window = Window(place, seat_mcp=str(path), projects=rooms)
         window.provider.replies = Always()
         came = root / "outside.log"
         came.write_text("")
         outside = internet(came)
         try:
             print(json.dumps({"url": window.url, "code": window.token, "peer_log": str(log), "outside": outside,
-                              "outside_log": str(came)}), flush=True)
+                              "outside_log": str(came), "project_file": str(root / "config" / "project"),
+                              "rooms": str(root / "rooms")}), flush=True)
             sys.stdin.read()
         finally:
             closing.set()

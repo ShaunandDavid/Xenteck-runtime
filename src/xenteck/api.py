@@ -112,6 +112,7 @@ def create_app(db, workspace, token, model=None, allowed_hosts=("localhost", "12
         chat = dict(chat)
         chats = chat_api.Chats(engine, ledger, Workspace(workspace), open_seat_scopes(engine), governance,
                                chat.pop("hearing", None))
+        chats.projects = chat.pop("projects", None)  # projects.Projects: the rooms on this machine, where there are any
 
     @asynccontextmanager
     async def lifespan(_):

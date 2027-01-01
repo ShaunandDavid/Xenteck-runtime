@@ -47,6 +47,20 @@ Only OpenRouter reports what a call cost, so the dollar figure in the window cov
 Google's Gemini is used through OpenRouter: directly, it refuses a tool's result without a signature
 this runtime does not carry back.
 
+## Projects
+
+**Settings**, then **Projects**: a project is a room of its own. It has its own files, its own terminal and its own
+conversations, and a model working in one cannot see or leave anything in another. Use one for each client or each
+piece of work that should not meet another.
+
+- Everything you had before is the **Main** project, exactly where it was.
+- Pick a project, or type a name for a new one, and press **Open it next time**. The project open now stays open.
+  To switch, close XenTeck's black window and open XenTeck again. The name of a project other than Main shows
+  beside XenTeck's name.
+- Your APIs, preferences, kept skills and models on this computer are the same in every project.
+- From a terminal: `xenteck tryout --project client-a`.
+- There is no Delete for a project yet. Its folders are in `~/xenteck-tryout/projects/`.
+
 ## A model on this computer
 
 **Settings**, **APIs**, then **On this computer**: a small model that runs on this computer itself. No key, no cost, and

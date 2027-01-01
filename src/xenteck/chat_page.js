@@ -993,10 +993,43 @@ const send = guarded(async () => {
 });
 
 function gate() { clearTimeout(state.poll); $('app').hidden = true; $('gate').hidden = false; }
+// Projects (projects.py): separate rooms on this computer. The one open now stays open, with its own files and
+// conversations; choosing another, or naming a new one, takes effect the next time the window starts.
+const rooms = {said: null, pick: ''};
+const roomName = name => name || (rooms.said && rooms.said.main) || 'Main';
+async function readProjects() {
+  rooms.said = await get('chat/projects');
+  $('projects-open').hidden = !rooms.said.offered;
+  $('project-now').hidden = !rooms.said.offered || !rooms.said.current;  // the main project needs no label
+  $('project-now').textContent = rooms.said.current;
+}
+function drawProjects() {
+  const said = rooms.said;
+  $('projects-now').textContent = 'Open now: ' + roomName(said.current) + '.' + (said.next !== said.current ? ' Opens next time: ' + roomName(said.next) + '.' : '');
+  $('projects-list').replaceChildren(...['', ...said.names].map(name => make('label', {},
+    make('input', {type: 'radio', name: 'project', value: name, checked: name === rooms.pick, onchange: () => { rooms.pick = name; $('projects-name').value = ''; }}), roomName(name))));
+}
+async function saveProject() {
+  const typed = $('projects-name').value.trim(), said = $('projects-said');
+  // The same rule the server keeps (projects.py), said here first so a slip of the keys costs no round trip.
+  if (typed && !/^[a-z0-9][a-z0-9-]{0,39}$/.test(typed.toLowerCase().replace(/[ _]/g, '-'))) {
+    said.className = 'note bad'; said.hidden = false;
+    said.textContent = 'A project\'s name is 1 to 40 lower-case letters, digits and hyphens, starting with a letter or digit.';
+    return;
+  }
+  try {
+    rooms.said = await post('chat/project', {text: typed || rooms.pick});
+    rooms.pick = rooms.said.next; $('projects-name').value = ''; drawProjects();
+    said.className = 'note'; said.textContent = rooms.said.next === rooms.said.current ? 'That is the project open now.'
+      : 'XenTeck opens in ' + roomName(rooms.said.next) + ' the next time it starts. To switch now, close its black window and open XenTeck again.';
+  } catch (error) { said.className = 'note bad'; said.textContent = error.message; }
+  said.hidden = false;
+}
+
 async function begin() {
   state.setup = await get('chat/setup');
   $('gate').hidden = true; $('app').hidden = false;
-  await readApis(); await readGithub(); await readSkills(); await readConnectors(); await readVoice(); $('prefs-open').hidden = !(await get('chat/preferences')).offered;
+  await readApis(); await readGithub(); await readSkills(); await readConnectors(); await readVoice(); await readProjects(); $('prefs-open').hidden = !(await get('chat/preferences')).offered;
   $('settings').hidden = !firstSetting();  // a window with nothing to set has no Settings button
   $('level7').hidden = !(await get('chat/picture-model')).offered;
   const last = recall('model'), own = /^@([^/]+)\//.exec(last), known = !last || $('apis-open').hidden || state.apis.some(api => api.label === (own ? own[1] : 'openrouter'));
@@ -1051,6 +1084,9 @@ $('prefs-close').addEventListener('click', () => $('prefs').close());
 $('prefs-text').addEventListener('input', countPrefs);
 $('prefs-save').addEventListener('click', guarded(savePrefs));
 $('skills-close').addEventListener('click', () => $('skills').close());
+$('projects-open').addEventListener('click', guarded(async () => { await readProjects(); rooms.pick = rooms.said.next; $('projects-said').hidden = true; drawProjects(); if (!$('projects').open) $('projects').showModal(); }));
+$('projects-close').addEventListener('click', () => $('projects').close());
+$('projects-save').addEventListener('click', guarded(saveProject));
 $('github-close').addEventListener('click', () => { $('github-token').value = ''; $('github').close(); });
 $('github-form').addEventListener('submit', connectGithub);
 $('files-open').addEventListener('click', guarded(() => $('files').hidden ? showFiles() : ($('files').hidden = true)));

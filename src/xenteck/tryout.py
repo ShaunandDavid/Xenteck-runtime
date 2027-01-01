@@ -146,12 +146,15 @@ def empty(path):
             entry.unlink(missing_ok=True)
 
 
-def prepare(config, home, *, search=SEARCH):
-    """Everything the chat window can use on this machine: (seat options, what it can do, what is missing)."""
+def prepare(config, home, *, search=SEARCH, room=None):
+    """Everything the chat window can use on this machine: (seat options, what it can do, what is missing).
+    room: the project's own folder (projects.py). Its workspace, terminal home and /tmp are there; the operator's
+    own things (skills he kept, preferences, models on this computer) stay in `home` for every project."""
+    room = home if room is None else room
     options, missing = terminal(config)
     if "shell_image" in options:
-        options["shell_home"] = str(folder(home / "home"))
-        options["shell_tmp"] = str(folder(home / "tmp"))
+        options["shell_home"] = str(folder(room / "home"))
+        options["shell_tmp"] = str(folder(room / "tmp"))
     can, gaps = ["files"], []
     if "shell_image" in options:
         can.insert(0, "terminal with internet" if "shell_gateway" in options else "terminal")
@@ -173,14 +176,14 @@ def prepare(config, home, *, search=SEARCH):
     else:
         gaps.append("Browser: Chrome or Chromium is not installed here")
     keys = Path(hosted.DEFAULT_KEYS).expanduser()
-    options["connectors"] = Connectors(config / "connectors", keys, write=private_write, inside=(home / "work",))
+    options["connectors"] = Connectors(config / "connectors", keys, write=private_write, inside=(room / "work",))
     if shutil.which("git"):
-        options["github_account"] = seat_github.Account(config, keys, write=private_write, inside=(home / "work",))
+        options["github_account"] = seat_github.Account(config, keys, write=private_write, inside=(room / "work",))
     else:
         gaps.append("GitHub: Git is not installed here")
     # A model on this computer (local_models.py): offered wherever its program can run, fetched only when asked.
     local = LocalProgram(home / "local-model") if runs_models() else None
-    apis = Connections(config, keys, write=private_write, inside=(home / "work",), timeout=MODEL_SECONDS, local=local)
+    apis = Connections(config, keys, write=private_write, inside=(room / "work",), timeout=MODEL_SECONDS, local=local)
     options["picture_maker"] = PictureMaker(config / "picture-model.json", apis, private_write)
     return options | {
         "hosted": True, "hosted_seat": apis,
@@ -217,19 +220,33 @@ def main(argv=None):
     cli.add_argument("--port", type=int, default=PORT)
     cli.add_argument("--search", default=SEARCH, metavar="ORIGIN", help="Your own search service (SearXNG) on this machine")
     cli.add_argument("--no-open", action="store_true", help="Print the address instead of opening it")
+    cli.add_argument("--project", default=None, metavar="NAME",
+                     help="Open this project: its own files, terminal home and conversations. Without it, the one "
+                          "last chosen in the window, or the main one")
     args = cli.parse_args(argv)
     config, home = folder(CONFIG), folder(HOME)
-    work = folder(home / "work")
+    from .projects import MAIN, MAIN_SHOWN, Projects
+    try:
+        rooms = Projects(config, home, write=private_write, folder=folder)
+        if args.project is not None:
+            rooms.choose(args.project)  # asked for by name: made if new, and the one the next start opens too
+        rooms.current = rooms.chosen()
+    except (OSError, ValueError) as exc:
+        print(f"It cannot start: {exc}", file=sys.stderr)
+        return 2
+    room = folder(rooms.room()) if rooms.current != MAIN else home
+    work = folder(room / "work")
     from .governance import GovernanceHeld
     from .governed_surface import recover_on_start, selected_gate
     try:
         # An operator who enrolled the signed stop cord (XENTECK_GOVERNANCE_CONFIG, docs/GOVERNANCE_HOLD.md)
         # has it here too; without it this mode has the window's Stop and Stop everything.
         gate = selected_gate(None, outside=work)
-        seat, can, gaps = prepare(config, home, search=args.search)
+        seat, can, gaps = prepare(config, home, search=args.search, room=room)
     except (GovernanceHeld, OSError, ValueError) as exc:
         print(f"It cannot start: {exc}", file=sys.stderr)
         return 2
+    print("Project: " + (rooms.current or MAIN_SHOWN) + ".")
     print("Ready: " + ", ".join(can) + ".")
     for gap in gaps:
         print("Missing. " + gap + ".")
@@ -246,14 +263,14 @@ def main(argv=None):
         print(f"Something is already using port {args.port}. If the chat window is already running, use that one.",
               file=sys.stderr)
         return 2
-    empty(home / "tmp")
+    empty(room / "tmp")
     import uvicorn
     from .api import create_app
     from .hearing import Hearing
     token = secrets.token_urlsafe(48)
     recover_on_start(gate)
-    app = create_app(str(folder(home / "state") / "record.sqlite"), str(work), token, seat=seat, governance=gate,
-                     chat={"can": can, "note": "\n".join(gaps), "hearing": Hearing(home / "voice")})
+    app = create_app(str(folder(room / "state") / "record.sqlite"), str(work), token, seat=seat, governance=gate,
+                     chat={"can": can, "note": "\n".join(gaps), "hearing": Hearing(home / "voice"), "projects": rooms})
     url = f"http://127.0.0.1:{args.port}/window/#{token}"
     print(f"\nChat window: {url}\nIts files: {work}\nLeave this open while you use it. Ctrl+C stops everything.\n", flush=True)
     if not args.no_open:

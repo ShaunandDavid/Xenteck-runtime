@@ -282,6 +282,7 @@ class Chats:
 
     def __init__(self, engine, ledger, workspace, scopes, governance=None, hearing=None):
         self.hearing = hearing  # hearing.Hearing: talking to the window, on this machine
+        self.projects = None    # projects.Projects: the separate rooms on this machine, where the start gave one
         self.engine, self.ledger, self.workspace, self.governance = engine, ledger, workspace, governance
         self.scopes = tuple(sorted({"files:read", *scopes, conversation.SCOPE}))
         self.running, self.problems = {}, {}
@@ -825,6 +826,26 @@ def attach(app, chats, facts):
         try:
             return preferences.checked(text, most)
         except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @app.get("/chat/projects")
+    def read_projects():
+        """The projects on this machine: the one open now, the one the next start opens, and all their names."""
+        if chats.projects is None:
+            return {"offered": False, "current": "", "next": "", "names": [], "main": "Main"}
+        return {"offered": True} | chats.projects.said()
+
+    @app.post("/chat/project")
+    async def choose_project(request: Request):
+        """Choose the project the window opens in next, making it if it is new. Nothing running changes: the one
+        open now stays open, with its own files and conversations, until the window is closed."""
+        said = await _body(request, Words)
+        if chats.projects is None:
+            raise HTTPException(409, "this window has one project only")
+        try:
+            with admission():
+                return {"offered": True} | chats.projects.choose(said.text)
+        except (OSError, ValueError) as exc:
             raise HTTPException(422, str(exc)) from None
 
     @app.get("/chat/preferences")

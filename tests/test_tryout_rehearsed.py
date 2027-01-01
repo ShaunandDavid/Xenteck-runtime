@@ -358,6 +358,56 @@ class WithoutATerminal(Case):
         self.assertEqual(window.http.get("/chats").json()[0]["id"], key)
 
 
+    def test_a_project_is_a_room_of_its_own(self):
+        """Both seats of 2026-12-31: every conversation shared one workspace and one kept home. A project now has
+        its own files and its own record, and the main one is exactly where everything already was."""
+        search = self.standin()
+        origin = f"http://127.0.0.1:{search.server_address[1]}"
+        start = (self.launcher, "tryout", "--no-open", "--port", self.port, "--search", origin)
+        base = self.home / "xenteck-tryout"
+
+        def write(window, text):
+            self.maker.replies = [chat.called(("file_write", {"path": "note.txt", "text": text})), chat.said("Done.")]
+            key = window.post("/chats", text="Write the note")["id"]
+            view = window.until(key, lambda view: not view["working"], seconds=60)
+            self.assertEqual([(tool, status) for tool, status, _, _ in self.results(view)], [("file.write", "ok")], view)
+            return key
+
+        # Opened by name: it is made, and it is the one open.
+        command = self.run_command(*start, "--project", "Client A")
+        window = self.opened(command)
+        self.assertRegex(command.said, r"(?m)^Project: client-a\.$")
+        window.post("/chat/apis", api="openrouter", key=self.secret)
+        inside = write(window, "for client a\n")
+        room = base / "projects" / "client-a"
+        self.assertEqual((room / "work" / "note.txt").read_text(), "for client a\n")
+        self.assertTrue((room / "state" / "record.sqlite").is_file())
+        self.assertFalse((base / "work" / "note.txt").exists())        # nothing of it is in the main room
+        self.assertFalse((base / "state").exists())
+        self.assertEqual(window.http.get("/chat/projects").json(),
+                         {"offered": True, "current": "client-a", "next": "client-a", "names": ["client-a"], "main": "Main"})
+        self.assertEqual(window.http.post("/chat/project", json={"text": "../work"}).status_code, 422)
+        # Choosing another changes only the next start: this one still works in its own room.
+        chosen = window.post("/chat/project", text="main")
+        self.assertEqual((chosen["current"], chosen["next"]), ("client-a", ""))
+        self.assertEqual([row["id"] for row in window.http.get("/chats").json()], [inside])
+        self.assertEqual(command.stop(), 0, command.said)
+        # The next start is the main project: where everything always was, with none of the other's files or conversations.
+        command = self.run_command(*start)
+        window = self.opened(command)
+        self.assertRegex(command.said, r"(?m)^Project: Main\.$")
+        self.assertEqual(window.http.get("/chats").json(), [])
+        self.assertNotIn("note.txt", [file["path"] for file in window.http.get("/chat/files").json()])
+        self.assertEqual(window.http.get("/chat/apis").json()["connected"][0]["label"], "openrouter")  # his key is his in every project
+        outside = write(window, "main\n")
+        self.assertEqual((base / "work" / "note.txt").read_text(), "main\n")
+        self.assertEqual((room / "work" / "note.txt").read_text(), "for client a\n")
+        self.assertNotEqual(inside, outside)
+        self.assertEqual(window.http.get("/chat/projects").json()["names"], ["client-a"])
+        print("Projects: a project opened by name kept its files and its record in a room of its own, and the main project "
+              "opened next with none of them and its own exactly where they always were")
+
+
 @unittest.skipUnless(os.environ.get("XENTECK_TEST_TRYOUT") == "1",
                      "opt-in: needs real Docker with infra/tryout/setup.sh's image and network, and port 8888 free")
 class Rehearsed(Case):

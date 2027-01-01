@@ -17,6 +17,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,
 #app{display:grid;grid-template-columns:264px minmax(0,1fr) auto;height:100dvh}
 #side{background:var(--panel);border-right:1px solid var(--line);padding:.9rem .7rem .7rem;display:flex;flex-direction:column;gap:.55rem;min-height:0}
 .brand{display:flex;align-items:center;gap:.55rem;font-size:1.05rem;letter-spacing:.01em;padding:.1rem .45rem .35rem}
+.room{font-size:.8rem;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:.05rem .55rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#projects label{display:block;margin-top:.7rem;font-size:.92rem;color:var(--soft)}#projects-list label{color:inherit;margin-top:.35rem}#projects-list input{margin-right:.45rem}
 #new,#level7{display:flex;align-items:center;gap:.6rem;padding:.5rem .45rem}
 .plus{display:grid;place-items:center;width:1.45rem;height:1.45rem;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:600;line-height:1}
 #foot{position:relative;display:flex;align-items:center;gap:.2rem;border-top:1px solid var(--line);padding-top:.55rem}
